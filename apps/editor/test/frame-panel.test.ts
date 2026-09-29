@@ -241,4 +241,47 @@ describe("Inspector — Background & frame categories", () => {
     });
     expect(doc?.frameStyle?.padding).toBe(12.5);
   });
+
+  it("color presets update the background color, and gradient direction thumbnails update direction", async () => {
+    let doc: OverrideDoc | undefined;
+    await render({
+      initialDoc: { frameStyle: defaultFrameStyle() },
+      onDocChange: (d) => (doc = d),
+    });
+    // Color tab & presets
+    await click("frame-tab-color");
+    expectOne("frame-color-preset-7C3AED");
+    await click("frame-color-preset-7C3AED");
+    expect(doc?.frameStyle?.background).toEqual({ type: "color", color: "#7C3AED" });
+
+    // Gradient tab & direction thumbnails & Apply Colors
+    await click("frame-tab-gradient");
+    expectOne("frame-grad-dir-to-right");
+    await click("frame-grad-dir-to-right");
+    expect(doc?.frameStyle?.background).toEqual({
+      type: "gradient",
+      start: "#6366f1",
+      end: "#9ca9ff",
+      direction: "to right",
+    });
+    await click("frame-grad-dir-circle-out");
+    expect(doc?.frameStyle?.background).toEqual({
+      type: "gradient",
+      start: "#6366f1",
+      end: "#9ca9ff",
+      direction: "circle-out",
+    });
+    expectOne("frame-grad-apply");
+    await click("frame-grad-apply");
+    expect(doc?.frameStyle?.background).toEqual({
+      type: "gradient",
+      start: "#6366f1",
+      end: "#9ca9ff",
+      direction: "circle-out",
+    });
+
+    // Image tab & dropzone
+    await click("frame-tab-image");
+    expectOne("frame-image-dropzone");
+  });
 });
