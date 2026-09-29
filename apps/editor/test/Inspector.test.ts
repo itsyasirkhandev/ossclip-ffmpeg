@@ -893,44 +893,32 @@ describe("Inspector — the global Captions toggle (no-selection view)", () => {
     expect(box.checked).toBe(false);
   });
 
-  it("names --no-captions when the last produce pinned the flag — the toggle can't out-vote it", async () => {
+  it("names --no-captions when the last produce pinned the flag — the toggle is disabled and theme is hidden", async () => {
     await act(async () => {
       root.render(React.createElement(GlobalHarness, { captionsHiddenByFlag: true }));
     });
     expect(container.querySelector('[data-testid="captions-flag-note"]')).not.toBeNull();
-    // Review minor 2: flag-hidden with a CLEAN doc must read unchecked AND
-    // disabled — a checked box over a captionless preview was a lie, and
-    // the toggle writes only the override half of the OR, so enabling it
-    // would promise a power it doesn't have.
     const box = container.querySelector<HTMLInputElement>('[data-testid="captions-visible-toggle"]')!;
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
+    // Theme section is hidden under the flag
+    expect(container.querySelector('[data-testid="theme-fontDisplay"]')).toBeNull();
+    expect(container.querySelector('#accent')).toBeNull();
   });
 
-  it("under the flag, a doc-hidden entry keeps the box ENABLED so the user's own override stays clearable", async () => {
-    let doc: OverrideDoc | undefined;
+  it("under the flag, the switch is disabled and off even if a doc-hidden entry exists", async () => {
     await act(async () => {
       root.render(
         React.createElement(GlobalHarness, {
           captionsHiddenByFlag: true,
           initialDoc: { captionsHidden: true },
-          onDocChange: (d) => {
-            doc = d;
-          },
         }),
       );
     });
     const box = container.querySelector<HTMLInputElement>('[data-testid="captions-visible-toggle"]')!;
     expect(box.checked).toBe(false);
-    expect(box.disabled).toBe(false);
-    // Clicking clears the DOC override (the key is deleted), then the box
-    // lands on the disabled-by-flag state — the flag still keeps captions off.
-    await act(async () => {
-      box.click();
-    });
-    expect(doc && "captionsHidden" in doc).toBe(false);
-    expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="captions-flag-note"]')).not.toBeNull();
   });
 
   it("no flag note on an ordinary workdir", async () => {
@@ -988,10 +976,7 @@ describe("Inspector — per-scene caption controls under a global hide", () => {
     expect(container.querySelector('[data-testid="captions-hidden-hint"]')).toBeNull();
   });
 
-  // Review minor 3: the FLAG-sourced variant of the hint — clean doc, the
-  // last produce typed --no-captions. The hint must show AND name the flag,
-  // not the Theme panel (there is no doc entry for that panel to clear).
-  it("flag-sourced hide: the hint shows and names --no-captions", async () => {
+  it("under --no-captions flag, the entire scene caption section is hidden", async () => {
     await act(async () => {
       root.render(
         React.createElement(GlobalHarness, {
@@ -1001,9 +986,9 @@ describe("Inspector — per-scene caption controls under a global hide", () => {
         }),
       );
     });
-    const hint = container.querySelector('[data-testid="captions-hidden-hint"]')!;
-    expect(hint).not.toBeNull();
-    expect(hint.textContent).toContain("--no-captions");
-    expect(hint.textContent).not.toContain("Theme panel");
+    expect(container.querySelector('[data-testid="captions-hidden-hint"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-slider"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-scale-slider"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-all"]')).toBeNull();
   });
 });

@@ -2137,6 +2137,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           );
         })()}
         {(() => {
+          if (captionsHiddenByFlag === true) return null;
           // Caption position (R15 §56) and size (R16 §64) — per scene, with
           // the bulk fan-out the author actually asked for ("the captions
           // are too low for this whole video"). Shown for takes too:
@@ -2155,10 +2156,9 @@ export const Inspector: React.FC<InspectorProps> = ({
                   these per-scene keys are kept, not cleared, by the global
                   switch, so editing them while hidden is real work, not a
                   trap. */}
-              {edits.doc.captionsHidden === true || captionsHiddenByFlag === true ? (
+              {edits.doc.captionsHidden === true ? (
                 <div data-testid="captions-hidden-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
-                  Captions are hidden globally
-                  {captionsHiddenByFlag === true ? " (--no-captions)" : " (Theme panel)"} — these
+                  Captions are hidden globally (Theme panel) — these
                   settings are kept and apply when captions are shown again.
                 </div>
               ) : null}
@@ -2424,75 +2424,98 @@ export const Inspector: React.FC<InspectorProps> = ({
   const clip = runInfo?.production?.clip ?? null;
   return (
     <div>
-      <div style={section}>
-        <span style={label}>Theme</span>
-        <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected — global tokens.</div>
-      </div>
-      <div style={section}>
-        <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
-        <ThemeField id="bg" value={theme.bg ?? resolvedTheme.bg} isColor onCommit={(v) => patch("bg", v)} />
-        <ThemeField id="fg" value={theme.fg ?? resolvedTheme.fg} isColor onCommit={(v) => patch("fg", v)} />
-        <NumberField id="radiusPx" value={theme.radiusPx ?? resolvedTheme.radiusPx} min={0} dragStep={0.5} onCommit={(v) => patch("radiusPx", v)} />
-        {/* Not a ThemeField: the token's one text field is now a searchable
-            picker, because the stack it writes only does anything when the
-            machine rendering the video has the family in it (see
-            FontCombobox for the open/close rules the field follows). */}
-        <FontCombobox
-          label="fontDisplay"
-          testId="theme-fontDisplay"
-          value={theme.fontDisplay ?? resolvedTheme.fontDisplay}
-          onCommit={(stack) => patch("fontDisplay", stack)}
-        />
-      </div>
-      <div style={section}>
+      {!captionsHiddenByFlag ? (
+        <>
+          <div style={section}>
+            <span style={label}>Theme</span>
+            <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected — global tokens.</div>
+          </div>
+          <div style={section}>
+            <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
+            <ThemeField id="bg" value={theme.bg ?? resolvedTheme.bg} isColor onCommit={(v) => patch("bg", v)} />
+            <ThemeField id="fg" value={theme.fg ?? resolvedTheme.fg} isColor onCommit={(v) => patch("fg", v)} />
+            <NumberField id="radiusPx" value={theme.radiusPx ?? resolvedTheme.radiusPx} min={0} dragStep={0.5} onCommit={(v) => patch("radiusPx", v)} />
+            {/* Not a ThemeField: the token's one text field is now a searchable
+                picker, because the stack it writes only does anything when the
+                machine rendering the video has the family in it (see
+                FontCombobox for the open/close rules the field follows). */}
+            <FontCombobox
+              label="fontDisplay"
+              testId="theme-fontDisplay"
+              value={theme.fontDisplay ?? resolvedTheme.fontDisplay}
+              onCommit={(stack) => patch("fontDisplay", stack)}
+            />
+          </div>
+        </>
+      ) : null}
+      <div style={section} data-testid="captions-section">
         <span style={label}>Captions</span>
-        {/* Doc-global like the theme tokens above it, which is why it lives
-            on the no-selection panel and not per scene: one switch for the
-            whole video (`captionsHidden`), undo-able like every edit and
-            saved through the same PUT. Checked = visible, so the checkbox
-            reads as the feature ("show captions"), never as the negation
-            the stored key spells. */}
-        <label
+        <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 8,
-            fontSize: 13,
-            color: "#EDEDF2",
-            cursor: "pointer",
+            justifyContent: "space-between",
+            padding: "2px 0",
           }}
         >
-          {/* Flag-aware (review minor 2): on a --no-captions workdir with a
-              CLEAN doc, a checked box over a captionless preview was a lie —
-              the truthful reading is unchecked+disabled (captions are off,
-              and this toggle writes only the OVERRIDE half of produce's OR,
-              so it cannot turn them on; the flag note below is the reason).
-              A doc-hidden entry keeps its semantics untouched: the box stays
-              ENABLED even under the flag, so the user can still clear their
-              own override — it just lands on the disabled-by-flag state. */}
-          <input
-            type="checkbox"
-            data-testid="captions-visible-toggle"
-            checked={edits.doc.captionsHidden !== true && captionsHiddenByFlag !== true}
-            disabled={captionsHiddenByFlag === true && edits.doc.captionsHidden !== true}
-            onChange={(e) => edits.setCaptionsHidden(!e.target.checked)}
-          />
-          Show captions
-        </label>
-        {edits.doc.captionsHidden === true ? (
-          <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+          <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
+            Enable captions
+          </span>
+          <label
+            className="ossclip-switch"
+            data-testid="captions-enable-switch"
+            style={{
+              opacity: captionsHiddenByFlag === true ? 0.4 : 1,
+              cursor: captionsHiddenByFlag === true ? "not-allowed" : "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              role="switch"
+              data-testid="captions-visible-toggle"
+              aria-checked={captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true}
+              checked={captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true}
+              disabled={captionsHiddenByFlag === true}
+              onChange={(e) => edits.setCaptionsHidden(!e.target.checked)}
+            />
+            <span
+              className="ossclip-switch-track"
+              style={{
+                background:
+                  captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
+                    ? "var(--accent-select)"
+                    : "var(--bg-input)",
+                borderColor:
+                  captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
+                    ? "var(--accent-select)"
+                    : "var(--border-default)",
+              }}
+            >
+              <span
+                className="ossclip-switch-thumb"
+                style={{
+                  transform:
+                    captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
+                      ? "translateX(16px)"
+                      : "translateX(0px)",
+                  background:
+                    captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
+                      ? "#ffffff"
+                      : "var(--text-muted)",
+                }}
+              />
+            </span>
+          </label>
+        </div>
+        {captionsHiddenByFlag === true ? (
+          <div data-testid="captions-flag-note" style={{ fontSize: 12, color: "#FFE14D", marginTop: 4 }}>
+            This project was produced with --no-captions, which Render replays — captions cannot be
+            enabled here; re-run produce without the flag.
+          </div>
+        ) : edits.doc.captionsHidden === true ? (
+          <div style={{ fontSize: 12, color: "#9A9AA3", marginTop: 4 }}>
             Hidden everywhere — the CTA keyword styling rides the caption track, so it is hidden
             too. Per-scene caption position/scale edits are kept.
-          </div>
-        ) : null}
-        {captionsHiddenByFlag === true ? (
-          // The toggle writes only the OVERRIDE half of produce's OR — a
-          // --no-captions pinned into command.json replays on every Render,
-          // and pretending the checkbox could out-vote it would be a lie
-          // the user discovers on upload.
-          <div data-testid="captions-flag-note" style={{ fontSize: 12, color: "#FFE14D" }}>
-            This project was produced with --no-captions, which Render replays — the toggle
-            can't bring captions back here; re-run produce without the flag.
           </div>
         ) : null}
       </div>
