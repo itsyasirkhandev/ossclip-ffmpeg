@@ -1331,12 +1331,13 @@ export const App: React.FC = () => {
       // Background & frame — doc-global like the grade, taken from the
       // overrides rather than inherited from the spread for the same reason
       // colourGrade is: the bake records what the LAST render used, and only
-      // the doc has the absent-equals-off say. Omitting the key when the doc
-      // has none keeps VideoStage on its full-bleed path, so a project that
-      // never touched the feature previews exactly as it did before it.
-      ...(edits.doc.frameStyle !== undefined
-        ? { frameStyle: { ...edits.doc.frameStyle, background: previewBackground(edits.doc.frameStyle.background) } }
-        : {}),
+      // the doc has the absent-equals-off say. Explicit undefined overrides
+      // any baked frameStyle from renderProps so toggling off works on an
+      // already-produced project.
+      frameStyle:
+        edits.doc.frameStyle !== undefined
+          ? { ...edits.doc.frameStyle, background: previewBackground(edits.doc.frameStyle.background) }
+          : undefined,
       videoFileName: `/media/${renderProps.videoFileName}`,
       // The `--cover-in-video` overlay, re-pointed at the server's `/media/`
       // mount exactly like the video above: produce stages the image into the
