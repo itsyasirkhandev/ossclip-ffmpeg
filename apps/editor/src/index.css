@@ -233,6 +233,67 @@ button:disabled {
   cursor: pointer;
 }
 
+/* Feature toggle switch (Background & frame, etc.) */
+.ossclip-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.ossclip-switch input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  margin: 0;
+  pointer-events: none;
+}
+
+.ossclip-switch-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-default);
+  box-sizing: border-box;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.ossclip-switch:hover .ossclip-switch-track {
+  border-color: var(--border-strong);
+}
+
+.ossclip-switch input:checked + .ossclip-switch-track {
+  background: var(--accent-select);
+  border-color: var(--accent-select);
+}
+
+.ossclip-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  box-sizing: border-box;
+  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease;
+}
+
+.ossclip-switch input:checked + .ossclip-switch-track .ossclip-switch-thumb {
+  transform: translateX(16px);
+  background: #ffffff;
+}
+
+.ossclip-switch input:focus-visible + .ossclip-switch-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 /* Dropdown / popover rows (YouTube menu, etc.). Transparent base so the
  * hover background is not outranked by an inline style. */
 .ossclip-menu-item {

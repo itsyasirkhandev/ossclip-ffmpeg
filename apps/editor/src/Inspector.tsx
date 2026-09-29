@@ -906,146 +906,187 @@ const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> =
     <div style={section} data-testid="frame-section">
       <span style={label}>Background &amp; frame</span>
 
-      <FrameCard
-        testId="frame-card-background"
-        title="Background"
-        hint="Choose how your video background looks"
-        glyph={<GlyphBackground />}
-        open={open.background}
-        onToggle={() => setCard("background")}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "2px 0",
+        }}
       >
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {TABS.map(([id, text]) => (
-            <button
-              key={id}
-              type="button"
-              data-testid={`frame-tab-${id}`}
-              style={tabStyle(active && bg.type === id)}
-              onClick={() => selectBackground(id)}
-            >
-              {text}
-            </button>
-          ))}
-          <label htmlFor="frame-image-input" style={tabStyle(active && bg.type === "image")}>
-            Image
-          </label>
-        </div>
-        <input
-          id="frame-image-input"
-          data-testid="frame-image-input"
-          type="file"
-          accept="image/jpeg,image/png,image/webp"
-          style={{ display: "none" }}
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            // Reset so re-picking the SAME file still fires change.
-            e.target.value = "";
-            if (file) uploadBackground(file);
-          }}
-        />
-
-        {bg.type === "color" ? colorRow("background color", bg.color, (v) => write({ background: { ...bg, color: v } }, "frame:bg-color"), "frame-bg-color") : null}
-
-        {bg.type === "gradient" ? (
-          <>
-            <div style={pairGrid}>
-              <div style={row}>
-                <span style={label}>start</span>
-                <input
-                  type="color"
-                  data-testid="frame-grad-start"
-                  value={swatch(bg.start)}
-                  onChange={(e) => write({ background: { ...bg, start: e.target.value } }, "frame:grad-start")}
-                  style={{ width: "100%", height: 28, border: "1px solid #2A2A33", borderRadius: 6, padding: 0, background: "none" }}
-                />
-              </div>
-              <div style={row}>
-                <span style={label}>end</span>
-                <input
-                  type="color"
-                  data-testid="frame-grad-end"
-                  value={swatch(bg.end)}
-                  onChange={(e) => write({ background: { ...bg, end: e.target.value } }, "frame:grad-end")}
-                  style={{ width: "100%", height: 28, border: "1px solid #2A2A33", borderRadius: 6, padding: 0, background: "none" }}
-                />
-              </div>
-            </div>
-            <div style={row}>
-              <span style={label}>direction</span>
-              <select
-                data-testid="frame-grad-direction"
-                style={numberInput}
-                value={bg.direction}
-                onChange={(e) =>
-                  write({ background: { ...bg, direction: e.target.value as GradientDirection } }, "frame:grad-direction")
-                }
-              >
-                {GRADIENT_DIRECTIONS.map((d) => (
-                  <option key={d} value={d}>
-                    {d}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div
-              data-testid="frame-gradient-preview"
+        <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
+          Enable background
+        </span>
+        <label className="ossclip-switch" data-testid="frame-enable-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            data-testid="frame-enable-toggle"
+            aria-checked={active}
+            checked={active}
+            onChange={(e) => {
+              if (e.target.checked) {
+                edits.setFrameStyle(defaultFrameStyle());
+              } else {
+                edits.setFrameStyle(undefined);
+              }
+            }}
+          />
+          <span
+            className="ossclip-switch-track"
+            style={{
+              background: active ? "var(--accent-select)" : "var(--bg-input)",
+              borderColor: active ? "var(--accent-select)" : "var(--border-default)",
+            }}
+          >
+            <span
+              className="ossclip-switch-thumb"
               style={{
-                borderRadius: 8,
-                border: "1px solid #2A2A33",
-                height: 44,
-                background: `linear-gradient(${bg.direction.replace(/^to /, "")}, ${bg.start}, ${bg.end})`,
+                transform: active ? "translateX(16px)" : "translateX(0px)",
+                background: active ? "#ffffff" : "var(--text-muted)",
               }}
             />
-          </>
-        ) : null}
+          </span>
+        </label>
+      </div>
 
-        {bg.type === "wallpaper" ? (
-          <div data-testid="frame-wallpaper-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
-            {Array.from({ length: WALLPAPER_COUNT }, (_, i) => i + 1).map((n) => {
-              const selected = bg.file === wallpaperFile(n);
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  data-testid={`frame-wallpaper-${n}`}
-                  aria-pressed={selected}
-                  onClick={() => write({ background: { type: "wallpaper", file: wallpaperFile(n) } })}
-                  style={{
-                    padding: 0,
-                    background: "none",
-                    border: selected ? "2px solid #FFE14D" : "1px solid #2A2A33",
-                    borderRadius: 6,
-                    overflow: "hidden",
-                    cursor: "pointer",
-                  }}
-                >
-                  <img
-                    src={`/${wallpaperThumb(n)}`}
-                    alt={`Wallpaper ${n}`}
-                    style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
-                  />
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-
-        {bg.type === "image" ? (
-          <div style={{ fontSize: 12, color: "#9A9AA3" }} data-testid="frame-image-note">
-            {bg.file}. Use the Image tab to replace it.
-          </div>
-        ) : null}
-
-        {!active ? (
-          <div style={{ fontSize: 12, color: "#9A9AA3" }} data-testid="frame-off-hint">
-            Pick a background type to switch the frame on. Padding, shadow and border appear
-            below, each with its own reset.
-          </div>
-        ) : null}
-      </FrameCard>
-
-      {active ? (
+      {!active ? (
+        <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.4 }} data-testid="frame-off-hint">
+          Turn on to frame your video with wallpapers, solid colors, gradients, padding, shadows, and borders.
+        </div>
+      ) : (
         <>
+          <FrameCard
+            testId="frame-card-background"
+            title="Background"
+            hint="Choose how your video background looks"
+            glyph={<GlyphBackground />}
+            open={open.background}
+            onToggle={() => setCard("background")}
+          >
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              {TABS.map(([id, text]) => (
+                <button
+                  key={id}
+                  type="button"
+                  data-testid={`frame-tab-${id}`}
+                  style={tabStyle(active && bg.type === id)}
+                  onClick={() => selectBackground(id)}
+                >
+                  {text}
+                </button>
+              ))}
+              <label htmlFor="frame-image-input" style={tabStyle(active && bg.type === "image")}>
+                Image
+              </label>
+            </div>
+            <input
+              id="frame-image-input"
+              data-testid="frame-image-input"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                // Reset so re-picking the SAME file still fires change.
+                e.target.value = "";
+                if (file) uploadBackground(file);
+              }}
+            />
+
+            {bg.type === "color" ? colorRow("background color", bg.color, (v) => write({ background: { ...bg, color: v } }, "frame:bg-color"), "frame-bg-color") : null}
+
+            {bg.type === "gradient" ? (
+              <>
+                <div style={pairGrid}>
+                  <div style={row}>
+                    <span style={label}>start</span>
+                    <input
+                      type="color"
+                      data-testid="frame-grad-start"
+                      value={swatch(bg.start)}
+                      onChange={(e) => write({ background: { ...bg, start: e.target.value } }, "frame:grad-start")}
+                      style={{ width: "100%", height: 28, border: "1px solid #2A2A33", borderRadius: 6, padding: 0, background: "none" }}
+                    />
+                  </div>
+                  <div style={row}>
+                    <span style={label}>end</span>
+                    <input
+                      type="color"
+                      data-testid="frame-grad-end"
+                      value={swatch(bg.end)}
+                      onChange={(e) => write({ background: { ...bg, end: e.target.value } }, "frame:grad-end")}
+                      style={{ width: "100%", height: 28, border: "1px solid #2A2A33", borderRadius: 6, padding: 0, background: "none" }}
+                    />
+                  </div>
+                </div>
+                <div style={row}>
+                  <span style={label}>direction</span>
+                  <select
+                    data-testid="frame-grad-direction"
+                    style={numberInput}
+                    value={bg.direction}
+                    onChange={(e) =>
+                      write({ background: { ...bg, direction: e.target.value as GradientDirection } }, "frame:grad-direction")
+                    }
+                  >
+                    {GRADIENT_DIRECTIONS.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div
+                  data-testid="frame-gradient-preview"
+                  style={{
+                    borderRadius: 8,
+                    border: "1px solid #2A2A33",
+                    height: 44,
+                    background: `linear-gradient(${bg.direction.replace(/^to /, "")}, ${bg.start}, ${bg.end})`,
+                  }}
+                />
+              </>
+            ) : null}
+
+            {bg.type === "wallpaper" ? (
+              <div data-testid="frame-wallpaper-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+                {Array.from({ length: WALLPAPER_COUNT }, (_, i) => i + 1).map((n) => {
+                  const selected = bg.file === wallpaperFile(n);
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      data-testid={`frame-wallpaper-${n}`}
+                      aria-pressed={selected}
+                      onClick={() => write({ background: { type: "wallpaper", file: wallpaperFile(n) } })}
+                      style={{
+                        padding: 0,
+                        background: "none",
+                        border: selected ? "2px solid #FFE14D" : "1px solid #2A2A33",
+                        borderRadius: 6,
+                        overflow: "hidden",
+                        cursor: "pointer",
+                      }}
+                    >
+                      <img
+                        src={`/${wallpaperThumb(n)}`}
+                        alt={`Wallpaper ${n}`}
+                        style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+
+            {bg.type === "image" ? (
+              <div style={{ fontSize: 12, color: "#9A9AA3" }} data-testid="frame-image-note">
+                {bg.file}. Use the Image tab to replace it.
+              </div>
+            ) : null}
+          </FrameCard>
+
           <FrameCard
             testId="frame-card-padding"
             title="Padding"
@@ -1192,7 +1233,7 @@ const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> =
             </button>
           </div>
         </>
-      ) : null}
+      )}
     </div>
   );
 };

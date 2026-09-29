@@ -2670,7 +2670,7 @@ export const App: React.FC = () => {
             <button
               data-testid="view-zoom-out"
               className="ossclip-btn ossclip-btn-sm" style={viewZoomButton}
-              onClick={() => applyViewZoom(viewZoom / 2)}
+              onClick={() => applyViewZoom(Math.round((viewZoom - 0.25) * 100) / 100)}
               disabled={viewZoom <= 0.25}
               title="Zoom the preview out — below 100% shrinks under the fitted size"
             >
@@ -2682,7 +2682,7 @@ export const App: React.FC = () => {
             <button
               data-testid="view-zoom-in"
               className="ossclip-btn ossclip-btn-sm" style={viewZoomButton}
-              onClick={() => applyViewZoom(viewZoom * 2)}
+              onClick={() => applyViewZoom(Math.round((viewZoom + 0.25) * 100) / 100)}
               disabled={viewZoom >= 8}
               title="Zoom the preview in — a viewing magnifier, it never edits the video"
             >

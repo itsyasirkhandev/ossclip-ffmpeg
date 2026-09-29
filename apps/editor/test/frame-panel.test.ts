@@ -82,25 +82,44 @@ describe("Inspector — Background & frame categories", () => {
     expectOne(testId).getAttribute(name);
   const val = (testId: string): string => (expectOne(testId) as HTMLInputElement).value;
 
-  it("opens Background by default; the other three categories do not exist while the feature is off", async () => {
+  it("shows the toggle off by default; no category cards exist while the feature is off", async () => {
     await render({});
-    expect(attr("frame-card-background-toggle", "aria-expanded")).toBe("true");
+    expect(attr("frame-enable-toggle", "aria-checked")).toBe("false");
+    expect((expectOne("frame-enable-toggle") as HTMLInputElement).checked).toBe(false);
     expectOne("frame-off-hint");
-    for (const card of ["padding", "shadow", "border"]) {
+    for (const card of ["background", "padding", "shadow", "border"]) {
       expect(find(`frame-card-${card}`), card).toBeNull();
     }
   });
 
-  it("picking a type turns the feature on: the three cards appear, collapsed, and the off-hint goes", async () => {
+  it("toggling the switch turns the feature on: cards appear and the off-hint goes", async () => {
     let doc: OverrideDoc | undefined;
     await render({ onDocChange: (d) => (doc = d) });
-    await click("frame-tab-wallpaper");
-    expect(doc?.frameStyle?.background).toEqual({ type: "wallpaper", file: wallpaperFile(1) });
+    await click("frame-enable-toggle");
+    expect(doc?.frameStyle).toBeDefined();
+    expect(doc?.frameStyle?.background).toEqual(defaultFrameStyle().background);
     expect(find("frame-off-hint")).toBeNull();
+    expect(attr("frame-enable-toggle", "aria-checked")).toBe("true");
+    expect(attr("frame-card-background-toggle", "aria-expanded")).toBe("true");
     for (const card of ["padding", "shadow", "border"]) {
       expect(attr(`frame-card-${card}-toggle`, "aria-expanded"), card).toBe("false");
       expect(find(`slider-${card === "padding" ? "padding" : card}`), card).toBeNull();
     }
+  });
+
+  it("toggling the switch off removes the feature entirely", async () => {
+    let doc: OverrideDoc | undefined;
+    await render({
+      initialDoc: { frameStyle: defaultFrameStyle() },
+      onDocChange: (d) => (doc = d),
+    });
+    expect(attr("frame-enable-toggle", "aria-checked")).toBe("true");
+    expectOne("frame-card-background");
+    await click("frame-enable-toggle");
+    expect(doc && "frameStyle" in doc).toBe(false);
+    expect(find("frame-card-background")).toBeNull();
+    expectOne("frame-off-hint");
+    expect(attr("frame-enable-toggle", "aria-checked")).toBe("false");
   });
 
   it("a header click expands one card and leaves its neighbours closed; again collapses it", async () => {
@@ -182,7 +201,10 @@ describe("Inspector — Background & frame categories", () => {
 
   it("each tab seeds its own background kind and shows that kind's controls", async () => {
     let doc: OverrideDoc | undefined;
-    await render({ onDocChange: (d) => (doc = d) });
+    await render({
+      initialDoc: { frameStyle: defaultFrameStyle() },
+      onDocChange: (d) => (doc = d),
+    });
     await click("frame-tab-color");
     expect(doc?.frameStyle?.background).toEqual({ type: "color", color: "#ffffff" });
     expectOne("frame-bg-color-swatch");

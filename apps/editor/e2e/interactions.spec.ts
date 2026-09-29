@@ -743,10 +743,10 @@ test("view zoom magnifies the preview and NEVER writes an override (R15 §55b)",
   expect(before.height).toBeGreaterThan(500);
 
   await page.getByTestId("view-zoom-in").click();
-  await expect(page.getByTestId("view-zoom-level")).toHaveText("200%");
+  await expect(page.getByTestId("view-zoom-level")).toHaveText("125%");
   await expect
     .poll(async () => (await page.getByTestId("stage").boundingBox())!.width)
-    .toBeGreaterThan(before.width * 1.8);
+    .toBeGreaterThan(before.width * 1.2);
 
   // Alt-drag pans the magnified view — the camera moves, the document does
   // not: no dirty flag, no selection, nothing in the override layer.
@@ -1374,10 +1374,13 @@ test("view zoom shrinks below 100% for arranging, floored at 25% (R17 §82)", as
   // − below the fitted size actually shrinks the Player — real width, not a
   // CSS transform, so gesture calibration holds at every zoom.
   await page.getByTestId("view-zoom-out").click();
-  await expect(page.getByTestId("view-zoom-level")).toHaveText("50%");
+  await expect(page.getByTestId("view-zoom-level")).toHaveText("75%");
   await expect
     .poll(async () => (await page.getByTestId("stage").boundingBox())!.width)
-    .toBeLessThan(fitWidth * 0.6);
+    .toBeLessThan(fitWidth * 0.85);
+
+  await page.getByTestId("view-zoom-out").click();
+  await expect(page.getByTestId("view-zoom-level")).toHaveText("50%");
 
   await page.getByTestId("view-zoom-out").click();
   await expect(page.getByTestId("view-zoom-level")).toHaveText("25%");
