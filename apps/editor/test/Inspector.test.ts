@@ -903,7 +903,7 @@ describe("Inspector — the global Captions toggle (no-selection view)", () => {
     expect(box.disabled).toBe(true);
     // Theme section is hidden under the flag
     expect(container.querySelector('[data-testid="theme-fontDisplay"]')).toBeNull();
-    expect(container.querySelector('#accent')).toBeNull();
+    expect(container.querySelector('[data-testid="theme-accent"]')).toBeNull();
   });
 
   it("under the flag, the switch is disabled and off even if a doc-hidden entry exists", async () => {
@@ -919,6 +919,43 @@ describe("Inspector — the global Captions toggle (no-selection view)", () => {
     expect(box.checked).toBe(false);
     expect(box.disabled).toBe(true);
     expect(container.querySelector('[data-testid="captions-flag-note"]')).not.toBeNull();
+  });
+
+  it("when captions are turned off via switch, theme settings are hidden until turned on again", async () => {
+    let doc: OverrideDoc | undefined;
+    await act(async () => {
+      root.render(
+        React.createElement(GlobalHarness, {
+          onDocChange: (d) => {
+            doc = d;
+          },
+        }),
+      );
+    });
+    // Initially enabled: theme is visible
+    expect(container.querySelector('[data-testid="theme-fontDisplay"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="theme-accent"]')).not.toBeNull();
+
+    const box = container.querySelector<HTMLInputElement>('[data-testid="captions-visible-toggle"]')!;
+    // Toggle captions off
+    await act(async () => {
+      box.click();
+    });
+    expect(doc?.captionsHidden).toBe(true);
+    expect(box.checked).toBe(false);
+    // Theme section is hidden when switch is off
+    expect(container.querySelector('[data-testid="theme-fontDisplay"]')).toBeNull();
+    expect(container.querySelector('[data-testid="theme-accent"]')).toBeNull();
+
+    // Toggle captions back on
+    await act(async () => {
+      box.click();
+    });
+    expect(doc && "captionsHidden" in doc).toBe(false);
+    expect(box.checked).toBe(true);
+    // Theme section is restored
+    expect(container.querySelector('[data-testid="theme-fontDisplay"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="theme-accent"]')).not.toBeNull();
   });
 
   it("no flag note on an ordinary workdir", async () => {
@@ -946,7 +983,7 @@ describe("Inspector — per-scene caption controls under a global hide", () => {
     container.remove();
   });
 
-  it("shows the hidden-globally hint, and keeps the sliders usable (hint over disable — see Inspector's own comment)", async () => {
+  it("under a global hide (switch off), the entire scene caption section is hidden until enabled", async () => {
     await act(async () => {
       root.render(
         React.createElement(GlobalHarness, {
@@ -956,15 +993,13 @@ describe("Inspector — per-scene caption controls under a global hide", () => {
         }),
       );
     });
-    expect(container.querySelector('[data-testid="captions-hidden-hint"]')).not.toBeNull();
-    // Deliberately NOT disabled: "reposition now, un-hide later" is a real
-    // edit the global switch keeps, so the controls stay live.
-    const slider = container.querySelector<HTMLInputElement>('[data-testid="caption-y-slider"]')!;
-    expect(slider).not.toBeNull();
-    expect(slider.disabled).toBe(false);
+    expect(container.querySelector('[data-testid="captions-hidden-hint"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-slider"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-scale-slider"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-all"]')).toBeNull();
   });
 
-  it("no hint when captions are visible", async () => {
+  it("when captions are visible, the scene caption controls are rendered", async () => {
     await act(async () => {
       root.render(
         React.createElement(GlobalHarness, {
@@ -974,6 +1009,9 @@ describe("Inspector — per-scene caption controls under a global hide", () => {
       );
     });
     expect(container.querySelector('[data-testid="captions-hidden-hint"]')).toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-slider"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="caption-scale-slider"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="caption-y-all"]')).not.toBeNull();
   });
 
   it("under --no-captions flag, the entire scene caption section is hidden", async () => {

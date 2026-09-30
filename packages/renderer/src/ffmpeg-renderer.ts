@@ -410,8 +410,8 @@ export function buildFfmpegRenderArgs(params: {
   frameInputs?: string[];
   fps?: number;
 }) {
-  const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "medium";
-  const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "18");
+  const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
+  const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
   const inputArgs = params.concatScriptPath
     ? ["-f", "concat", "-safe", "0", "-i", resolve(params.concatScriptPath)]
     : ["-i", resolve(params.inputVideo)];

@@ -2520,7 +2520,7 @@ export const Inspector: React.FC<InspectorProps> = ({
           );
         })()}
         {(() => {
-          if (captionsHiddenByFlag === true) return null;
+          if (captionsHiddenByFlag === true || edits.doc.captionsHidden === true) return null;
           // Caption position (R15 §56) and size (R16 §64) — per scene, with
           // the bulk fan-out the author actually asked for ("the captions
           // are too low for this whole video"). Shown for takes too:
@@ -2532,19 +2532,6 @@ export const Inspector: React.FC<InspectorProps> = ({
           return (
             <div style={section}>
               <span style={label}>Captions</span>
-              {/* The honest CHEAP option is this hint, not disabling the
-                  sliders: disabled controls would need the same sentence to
-                  explain themselves anyway, and they would also block the
-                  legitimate "reposition now, un-hide later" prep edit —
-                  these per-scene keys are kept, not cleared, by the global
-                  switch, so editing them while hidden is real work, not a
-                  trap. */}
-              {edits.doc.captionsHidden === true ? (
-                <div data-testid="captions-hidden-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
-                  Captions are hidden globally (Theme panel) — these
-                  settings are kept and apply when captions are shown again.
-                </div>
-              ) : null}
               <div style={row}>
                 <span style={label}>
                   position{"  "}
@@ -2805,32 +2792,9 @@ export const Inspector: React.FC<InspectorProps> = ({
   const totals = runInfo?.usage?.totals ?? null;
   const producer = runInfo?.production?.producer ?? null;
   const clip = runInfo?.production?.clip ?? null;
+  const captionsEnabled = captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true;
   return (
     <div>
-      {!captionsHiddenByFlag ? (
-        <>
-          <div style={section}>
-            <span style={label}>Theme</span>
-            <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected — global tokens.</div>
-          </div>
-          <div style={section}>
-            <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
-            <ThemeField id="bg" value={theme.bg ?? resolvedTheme.bg} isColor onCommit={(v) => patch("bg", v)} />
-            <ThemeField id="fg" value={theme.fg ?? resolvedTheme.fg} isColor onCommit={(v) => patch("fg", v)} />
-            <NumberField id="radiusPx" value={theme.radiusPx ?? resolvedTheme.radiusPx} min={0} dragStep={0.5} onCommit={(v) => patch("radiusPx", v)} />
-            {/* Not a ThemeField: the token's one text field is now a searchable
-                picker, because the stack it writes only does anything when the
-                machine rendering the video has the family in it (see
-                FontCombobox for the open/close rules the field follows). */}
-            <FontCombobox
-              label="fontDisplay"
-              testId="theme-fontDisplay"
-              value={theme.fontDisplay ?? resolvedTheme.fontDisplay}
-              onCommit={(stack) => patch("fontDisplay", stack)}
-            />
-          </div>
-        </>
-      ) : null}
       <div style={section} data-testid="captions-section">
         <span style={label}>Captions</span>
         <div
@@ -2856,35 +2820,23 @@ export const Inspector: React.FC<InspectorProps> = ({
               type="checkbox"
               role="switch"
               data-testid="captions-visible-toggle"
-              aria-checked={captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true}
-              checked={captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true}
+              aria-checked={captionsEnabled}
+              checked={captionsEnabled}
               disabled={captionsHiddenByFlag === true}
               onChange={(e) => edits.setCaptionsHidden(!e.target.checked)}
             />
             <span
               className="ossclip-switch-track"
               style={{
-                background:
-                  captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
-                    ? "var(--accent-select)"
-                    : "var(--bg-input)",
-                borderColor:
-                  captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
-                    ? "var(--accent-select)"
-                    : "var(--border-default)",
+                background: captionsEnabled ? "var(--accent-select)" : "var(--bg-input)",
+                borderColor: captionsEnabled ? "var(--accent-select)" : "var(--border-default)",
               }}
             >
               <span
                 className="ossclip-switch-thumb"
                 style={{
-                  transform:
-                    captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
-                      ? "translateX(16px)"
-                      : "translateX(0px)",
-                  background:
-                    captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true
-                      ? "#ffffff"
-                      : "var(--text-muted)",
+                  transform: captionsEnabled ? "translateX(16px)" : "translateX(0px)",
+                  background: captionsEnabled ? "#ffffff" : "var(--text-muted)",
                 }}
               />
             </span>
@@ -2902,6 +2854,28 @@ export const Inspector: React.FC<InspectorProps> = ({
           </div>
         ) : null}
       </div>
+      {captionsEnabled ? (
+        <>
+          <div style={section}>
+            <span style={label}>Theme</span>
+            <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected — global tokens.</div>
+          </div>
+          <div style={section}>
+            <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
+            <ThemeField id="fg" value={theme.fg ?? resolvedTheme.fg} isColor onCommit={(v) => patch("fg", v)} />
+            {/* Not a ThemeField: the token's one text field is now a searchable
+                picker, because the stack it writes only does anything when the
+                machine rendering the video has the family in it (see
+                FontCombobox for the open/close rules the field follows). */}
+            <FontCombobox
+              label="fontDisplay"
+              testId="theme-fontDisplay"
+              value={theme.fontDisplay ?? resolvedTheme.fontDisplay}
+              onCommit={(stack) => patch("fontDisplay", stack)}
+            />
+          </div>
+        </>
+      ) : null}
       {(() => {
         // Color grade — doc-global like the Captions switch above (one look
         // for the whole video, `OverrideDocSchema.colorGrade`), so it lives

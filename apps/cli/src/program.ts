@@ -351,7 +351,7 @@ export function buildProgram(): Command {
     )
     .option(
       "--preset <preset>",
-      "x264 encoding preset (ultrafast | veryfast | fast | medium | slow | slower | veryslow). Default: medium. Config key: \"ffmpegPreset\"",
+      "x264 encoding preset (ultrafast | veryfast | fast | medium | slow | slower | veryslow). Default: veryfast. Config key: \"ffmpegPreset\"",
     )
     .option("--produce", "run the LLM producer brain to plan title cards & graphics", false)
     .option(

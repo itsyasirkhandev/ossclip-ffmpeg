@@ -161,10 +161,10 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
     expect(args).toContain("[acat]");
     expect(args).toContain("-preset");
     const presetIndex = args.indexOf("-preset");
-    expect(args[presetIndex + 1]).toBe("medium");
+    expect(args[presetIndex + 1]).toBe("veryfast");
     expect(args).toContain("-crf");
     const crfIndex = args.indexOf("-crf");
-    expect(args[crfIndex + 1]).toBe("18");
+    expect(args[crfIndex + 1]).toBe("20");
     expect(args).toContain("-pix_fmt");
     const pixFmtIndex = args.indexOf("-pix_fmt");
     expect(args[pixFmtIndex + 1]).toBe("yuv420p");
@@ -178,11 +178,11 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
       filterScriptPath: "/path/to/workdir/filter_complex.txt",
       audioOutLabel: "[acat]",
       outPath: "/path/to/out.mp4",
-      preset: "veryfast",
+      preset: "medium",
       crf: 16,
     });
     const presetIndex = args.indexOf("-preset");
-    expect(args[presetIndex + 1]).toBe("veryfast");
+    expect(args[presetIndex + 1]).toBe("medium");
     const crfIndex = args.indexOf("-crf");
     expect(args[crfIndex + 1]).toBe("16");
   });
