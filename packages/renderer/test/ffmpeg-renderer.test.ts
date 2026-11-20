@@ -1,13 +1,19 @@
-import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { loadConfig } from "@ossclip/core";
+import { renderCover } from "../src";
 import {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
   generateAssSubtitles,
+  generateCoverAss,
   generateFfconcatScript,
   parseFfmpegRenderProgress,
 } from "../src/ffmpeg-renderer";
-import type { CaptionLine } from "@ossclip/core/browser";
+import { defaultTheme, type CaptionLine } from "@ossclip/core/browser";
 
 describe("ffmpeg-renderer subtitle generation", () => {
   it("generates valid ASS header and dialogue lines with correct time formatting", () => {
@@ -307,5 +313,136 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
   });
 });
 
+describe("generateCoverAss (native cover banner)", () => {
+  it("generates valid ASS script with styled banner box for short headline", () => {
+    const ass = generateCoverAss({
+      frameFileName: "frame.png",
+      text: "hello world",
+      theme: defaultTheme,
+      frame: { width: 1080, height: 1920 },
+    });
 
+    expect(ass).toContain("[Script Info]");
+    expect(ass).toContain("PlayResX: 1080");
+    expect(ass).toContain("PlayResY: 1920");
+    expect(ass).toContain("WrapStyle: 2");
+    expect(ass).toContain("Style: Banner,");
+    expect(ass).toContain(",3,"); // BorderStyle: 3 (opaque box)
+    expect(ass).toContain("HELLO WORLD");
+    expect(ass).toContain("\\pos(486,");
+  });
+
+  it("splits headlines with more than 4 words across two lines", () => {
+    const ass = generateCoverAss({
+      frameFileName: "frame.png",
+      text: "how to build apps with ai",
+      theme: defaultTheme,
+      frame: { width: 1080, height: 1920 },
+    });
+
+    expect(ass).toContain("HOW TO BUILD\\NAPPS WITH AI");
+  });
+
+  it("shifts position to avoid speaker's face when face is detected", () => {
+    const noFace = generateCoverAss({
+      frameFileName: "frame.png",
+      text: "test headline",
+      theme: defaultTheme,
+      frame: { width: 1080, height: 1920 },
+    });
+
+    const withFace = generateCoverAss({
+      frameFileName: "frame.png",
+      text: "test headline",
+      theme: defaultTheme,
+      face: { centerYFrac: 0.36, sizeFrac: 0.38 },
+      frame: { width: 1080, height: 1920 },
+    });
+
+    const getPos = (str: string) => {
+      const match = str.match(/\\pos\((\d+),(\d+)\)/);
+      return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
+    };
+
+    const posNoFace = getPos(noFace)!;
+    const posWithFace = getPos(withFace)!;
+
+    expect(posNoFace).not.toBeNull();
+    expect(posWithFace).not.toBeNull();
+    expect(posWithFace.y).not.toBe(posNoFace.y);
+  });
+
+  it("includes byline dialogue and style when byline is provided", () => {
+    const ass = generateCoverAss({
+      frameFileName: "frame.png",
+      text: "test headline",
+      theme: defaultTheme,
+      byline: "@ahsanayaz",
+      frame: { width: 1080, height: 1920 },
+    });
+
+    expect(ass).toContain("Style: Byline,");
+    expect(ass).toContain("@AHSANAYAZ");
+  });
+
+  it("renders a cover JPEG with banner overlay via FFmpeg without Remotion", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-test-"));
+    try {
+      const framePath = join(dir, "frame.png");
+      const outPath = join(dir, "out.cover.jpg");
+      const cfg = loadConfig();
+      const ffmpeg = cfg.ffmpegPath || "ffmpeg";
+      execFileSync(ffmpeg, [
+        "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=blue:s=360x640:d=1",
+        "-frames:v", "1", framePath,
+      ]);
+
+      await renderCover(
+        {
+          frameFileName: "frame.png",
+          text: "TEST COVER",
+          theme: defaultTheme,
+          frame: { width: 360, height: 640 },
+        },
+        { publicDir: dir, outPath },
+      );
+
+      expect(existsSync(outPath)).toBe(true);
+      expect(statSync(outPath).size).toBeGreaterThan(1000);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("renders a clean cover JPEG when text is empty", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-empty-"));
+    try {
+      const framePath = join(dir, "frame.png");
+      const outPath = join(dir, "out.cover.jpg");
+      const cfg = loadConfig();
+      const ffmpeg = cfg.ffmpegPath || "ffmpeg";
+      execFileSync(ffmpeg, [
+        "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=green:s=360x640:d=1",
+        "-frames:v", "1", framePath,
+      ]);
+
+      await renderCover(
+        {
+          frameFileName: "frame.png",
+          text: "",
+          theme: defaultTheme,
+          frame: { width: 360, height: 640 },
+        },
+        { publicDir: dir, outPath },
+      );
+
+      expect(existsSync(outPath)).toBe(true);
+      expect(statSync(outPath).size).toBeGreaterThan(1000);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 

@@ -3,7 +3,9 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { loadConfig, parseFfmpegProgress } from "@ossclip/core";
-import { frameGeometry, type CaptionLine, type Theme } from "@ossclip/core/browser";
+import { defaultTheme, frameGeometry, type CaptionLine, type Theme } from "@ossclip/core/browser";
+import { coverTextRect } from "@ossclip/scenes";
+import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
 import { ensureFrameAssets } from "./frame-assets";
 import type { RenderJobOptions } from "./render-options";
@@ -595,3 +597,161 @@ export async function renderProductionFfmpeg(
     });
   });
 }
+
+/**
+ * Pure generator for the cover still's ASS script (FINDINGS §31).
+ *
+ * Places a high-contrast headline banner inside the grid-safe crop
+ * and clear of any detected face, matching CoverComposition's layout.
+ * Pure so the geometry and style tags are assertable without FFmpeg or I/O.
+ */
+export function generateCoverAss(props: CoverCompProps): string {
+  const width = props.frame?.width ?? 1080;
+  const height = props.frame?.height ?? 1920;
+  const words = props.text.trim().split(/\s+/).filter(Boolean);
+
+  const base = words.length <= 4 ? 96 : words.length <= 6 ? 78 : 64;
+  const fontSize = Math.round(base * (Math.min(width, height) / 1080));
+  const rect = coverTextRect(
+    props.face && props.face.sizeFrac > 0 ? props.face : null,
+    { width, height },
+  );
+
+  const posX = Math.round((rect.x + rect.w / 2) * width);
+  const posY = Math.round((rect.y + rect.h / 2) * height);
+
+  let formattedText: string;
+  if (words.length <= 4) {
+    formattedText = escapeAssText(words.join(" ").toUpperCase());
+  } else {
+    const mid = Math.ceil(words.length / 2);
+    const line1 = escapeAssText(words.slice(0, mid).join(" ").toUpperCase());
+    const line2 = escapeAssText(words.slice(mid).join(" ").toUpperCase());
+    formattedText = `${line1}\\N${line2}`;
+  }
+
+  const theme = props.theme ?? defaultTheme;
+  const fontName =
+    theme.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Arial Black";
+
+  // Banner box matches Remotion: background is theme.fg (usually white) and text is theme.bg (usually dark)
+  const textAss = hexToAssColor(theme.bg, "&H000E0B0B&");
+  const boxAss = hexToAssColor(theme.fg, "&H00FFFFFF&");
+  const outline = Math.round(fontSize * 0.35);
+
+  let ass = `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${width}
+PlayResY: ${height}
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Banner,${fontName},${fontSize},${textAss},&H000000FF,${boxAss},${boxAss},-1,0,0,0,100,100,0,0,3,${outline},0,5,30,30,30,1
+`;
+
+  if (props.byline && props.byline.trim().length > 0) {
+    const bylineSize = Math.round(34 * (Math.min(width, height) / 1080));
+    const bylineFg = hexToAssColor(theme.fg, "&H00FFFFFF&");
+    ass += `Style: Byline,${fontName},${bylineSize},${bylineFg},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,8,5,30,30,30,1\n`;
+  }
+
+  ass += `
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.00,0:00:05.00,Banner,,0,0,0,,{\\pos(${posX},${posY})}${formattedText}
+`;
+
+  if (props.byline && props.byline.trim().length > 0) {
+    const bylineY = posY + Math.round(rect.h * height * 0.35);
+    ass += `Dialogue: 0,0:00:00.00,0:00:05.00,Byline,,0,0,0,,{\\pos(${posX},${bylineY})}${escapeAssText(props.byline.trim().toUpperCase())}\n`;
+  }
+
+  return ass;
+}
+
+/**
+ * Native FFmpeg cover renderer.
+ *
+ * Renders the still frame with a darkened scrim and a styled headline banner
+ * via libass, completely bypassing Remotion and headless Chrome.
+ */
+export async function renderCoverFfmpeg(
+  props: CoverCompProps,
+  opts: { publicDir: string; outPath: string },
+): Promise<void> {
+  const src = isAbsolute(props.frameFileName)
+    ? props.frameFileName
+    : join(opts.publicDir, props.frameFileName);
+  if (!existsSync(src)) {
+    throw new Error(`cover frame not found: ${src}`);
+  }
+
+  const words = props.text.trim().split(/\s+/).filter(Boolean);
+  const cfg = loadConfig();
+  const ffmpegBin = process.env.OSSCLIP_FFMPEG ?? cfg.ffmpegPath ?? "ffmpeg";
+
+  // Empty headline means the frame itself is the cover (FINDINGS §34) — no banner and no scrim
+  if (words.length === 0) {
+    return new Promise<void>((resolvePromise, rejectPromise) => {
+      const child = spawn(
+        ffmpegBin,
+        ["-v", "error", "-y", "-i", resolve(src), "-frames:v", "1", resolve(opts.outPath)],
+        { stdio: ["ignore", "pipe", "pipe"] },
+      );
+      let stderr = "";
+      child.stderr?.on("data", (chunk: Buffer) => {
+        stderr += chunk.toString();
+      });
+      child.on("error", (err) => {
+        rejectPromise(new Error(`ffmpeg spawn failed: ${err.message}`));
+      });
+      child.on("close", (code) => {
+        if (code === 0) resolvePromise();
+        else rejectPromise(new Error(`ffmpeg cover render failed (exit code ${code}): ${stderr}`));
+      });
+    });
+  }
+
+  const assPath = join(opts.publicDir, "cover.ass");
+  const assContent = generateCoverAss(props);
+  await writeFile(assPath, assContent, "utf8");
+
+  // A subtle gradient scrim (15% at top, 55% at bottom) keeps the text readable
+  const vf = [
+    "geq=r='r(X,Y)*(1-(0.15+0.40*(Y/H)))':g='g(X,Y)*(1-(0.15+0.40*(Y/H)))':b='b(X,Y)*(1-(0.15+0.40*(Y/H)))'",
+    `ass='${escapeFilterPath(assPath)}'`,
+  ].join(",");
+
+  const ffmpegArgs = [
+    "-v",
+    "error",
+    "-y",
+    "-i",
+    resolve(src),
+    "-frames:v",
+    "1",
+    "-vf",
+    vf,
+    resolve(opts.outPath),
+  ];
+
+  return new Promise<void>((resolvePromise, rejectPromise) => {
+    const child = spawn(ffmpegBin, ffmpegArgs, {
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stderr = "";
+    child.stderr?.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString();
+    });
+    child.on("error", (err) => {
+      rejectPromise(new Error(`ffmpeg spawn failed: ${err.message}`));
+    });
+    child.on("close", (code) => {
+      if (code === 0) resolvePromise();
+      else rejectPromise(new Error(`ffmpeg cover render failed (exit code ${code}): ${stderr}`));
+    });
+  });
+}
+

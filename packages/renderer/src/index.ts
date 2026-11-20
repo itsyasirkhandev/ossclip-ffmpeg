@@ -24,12 +24,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 /** Entry point path — also used by `ossclip studio` to launch studio. */
 export const STUDIO_ENTRY = join(HERE, "entry.tsx");
 
-import { existsSync } from "node:fs";
-import { copyFile } from "node:fs/promises";
-import { isAbsolute } from "node:path";
 import {
   renderProductionFfmpeg,
+  renderCoverFfmpeg,
   generateAssSubtitles,
+  generateCoverAss,
   parseFfmpegRenderProgress,
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
@@ -37,7 +36,9 @@ import {
 } from "./ffmpeg-renderer";
 export {
   renderProductionFfmpeg,
+  renderCoverFfmpeg,
   generateAssSubtitles,
+  generateCoverAss,
   parseFfmpegRenderProgress,
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
@@ -96,13 +97,7 @@ export async function renderCover(
   opts: { publicDir: string; outPath: string; browserExecutable?: string },
 ): Promise<void> {
   if (process.env.OSSCLIP_RENDERER !== "remotion") {
-    const src = isAbsolute(props.frameFileName)
-      ? props.frameFileName
-      : join(opts.publicDir, props.frameFileName);
-    if (existsSync(src)) {
-      await copyFile(src, opts.outPath);
-      return;
-    }
+    return renderCoverFfmpeg(props, opts);
   }
   const serveUrl = await bundle({ entryPoint: STUDIO_ENTRY, publicDir: opts.publicDir });
   const inputProps = props as unknown as Record<string, unknown>;
