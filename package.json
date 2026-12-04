@@ -15,15 +15,21 @@
     "bench:pixels": "tsx scripts/bench-pixels.ts",
     "check:urls": "tsx scripts/check-manifest-urls.ts",
     "build": "pnpm --filter @ossclip/editor build",
-    "release:publish": "pnpm -r publish --access public"
+    "release:publish": "pnpm -r publish --access public",
+    "check:react": "react-doctor --yes --no-telemetry",
+    "check:react:changed": "react-doctor --yes --no-telemetry --scope changed",
+    "check:fallow": "fallow",
+    "check:fallow:audit": "fallow audit"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
     "@types/node": "^22.10.0",
+    "fallow": "^3.53.0",
     "fast-check": "^3.23.0",
     "jsdom": "^25.0.0",
     "oxlint": "^1.96.0",
     "prettier": "^3.10.2",
+    "react-doctor": "^0.9.23",
     "tsx": "^4.23.1",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"

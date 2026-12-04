@@ -1,0 +1,33 @@
+{
+  "blocking": "error",
+  "warnings": true,
+  "projects": ["*"],
+  "adoptExistingLintConfig": true,
+  "ignore": {
+    "files": [
+      "apps/cli/editor-dist/**",
+      "apps/editor/test-results/**",
+      "apps/editor/playwright-report/**",
+      "fixtures/**",
+      ".ossclip/**",
+      ".agents/**"
+    ]
+  },
+  "rules": {
+    "react-doctor/exhaustive-deps": "error",
+    "react-doctor/no-fetch-in-effect": "error",
+    "react-doctor/no-fetch-response-used-without-status-check": "error",
+    "react-doctor/no-adjust-state-on-prop-change": "error",
+    "react-doctor/no-effect-chain": "error",
+    "react-doctor/no-side-effect-in-state-updater-function": "error",
+    "react-doctor/no-async-event-handler-without-reentry-guard": "error",
+    "react-doctor/rerender-functional-setstate": "error",
+    "react-doctor/no-array-index-as-key": "error",
+    "react-doctor/no-high-complexity-react-function": "error",
+    "react-doctor/no-giant-component": "error",
+    "react-doctor/async-await-in-loop": "error",
+    "react-doctor/no-transition-all": "error",
+    "react-doctor/no-placeholder-only-field": "error",
+    "react-doctor/js-set-map-lookups": "error"
+  }
+}
