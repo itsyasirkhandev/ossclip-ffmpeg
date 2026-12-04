@@ -828,3 +828,106 @@ describe("⌘B split under a live cleanup veto — old-clock write, revived-mate
     area.remove();
   });
 });
+
+describe("Overlay rAF rect tracking — avoids idle 60fps re-renders", () => {
+  let container: HTMLDivElement;
+  let root: ReturnType<typeof createRoot>;
+
+  beforeEach(() => {
+    container = document.createElement("div");
+    document.body.appendChild(container);
+    root = createRoot(container);
+    document.elementFromPoint = () => null;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    act(() => {
+      root.unmount();
+    });
+    container.remove();
+  });
+
+  it("skips state updates when a selected redaction box rect is unchanged across frames", async () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    let currentRect = new DOMRect(10, 20, 100, 40);
+    const onOverlayRender = vi.fn();
+
+    function RedactionHarness() {
+      const edits = useEdits();
+      const stageRef = useRef<HTMLDivElement>(null);
+      const playerRef = useRef<PlayerRef>({ getCurrentFrame: () => 0 } as unknown as PlayerRef);
+      return React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(
+          "div",
+          { ref: stageRef, "data-testid": "stage" },
+          React.createElement("div", {
+            "data-redaction-id": "redact-0",
+            ref: (el: HTMLDivElement | null) => {
+              if (el) el.getBoundingClientRect = () => new DOMRect(
+                currentRect.x,
+                currentRect.y,
+                currentRect.width,
+                currentRect.height,
+              );
+            },
+          }),
+        ),
+        React.createElement(
+          React.Profiler,
+          { id: "overlay", onRender: onOverlayRender },
+          React.createElement(Overlay, {
+            stageRef,
+            selection: null,
+            onSelect: vi.fn(),
+            edits,
+            onSave: vi.fn(),
+            settings: { width: 1920, height: 1080, fps: 30 },
+            cues: [],
+            onToggleHelp: vi.fn(),
+            playerRef,
+            onTransport: vi.fn(),
+            onVideoPreview: vi.fn(),
+            onGraphicPreview: vi.fn(),
+            cue: null,
+            redactionSelection: "redact-0",
+          }),
+        ),
+      );
+    }
+
+    await act(async () => {
+      root.render(React.createElement(RedactionHarness));
+    });
+    expect(onOverlayRender).toHaveBeenCalledTimes(1);
+
+    // First rAF measures the box and triggers one update to display it.
+    await act(async () => {
+      rafCallbacks.shift()?.(16);
+    });
+    const afterFirstFrame = onOverlayRender.mock.calls.length;
+    expect(afterFirstFrame).toBeGreaterThanOrEqual(2);
+
+    // Subsequent frames with identical geometry must not re-render Overlay.
+    await act(async () => {
+      rafCallbacks.shift()?.(32);
+      rafCallbacks.shift()?.(48);
+    });
+    expect(onOverlayRender).toHaveBeenCalledTimes(afterFirstFrame);
+
+    // Once the box actually moves, Overlay updates on the next frame.
+    currentRect = new DOMRect(25, 30, 100, 40);
+    await act(async () => {
+      rafCallbacks.shift()?.(64);
+    });
+    expect(onOverlayRender).toHaveBeenCalledTimes(afterFirstFrame + 1);
+  });
+});

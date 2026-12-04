@@ -418,6 +418,18 @@ export function elementTextOf(
  * contentEditable): a dropdown or a range slider has no free-typed value a
  * click could discard, so there is nothing here for them to lose.
  */
+function sameRect(a: DOMRect | null, b: DOMRect | null): boolean {
+  return (
+    a === b ||
+    (a !== null &&
+      b !== null &&
+      a.left === b.left &&
+      a.top === b.top &&
+      a.width === b.width &&
+      a.height === b.height)
+  );
+}
+
 export function blurTypingElement(): void {
   const active = document.activeElement;
   if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
@@ -641,21 +653,26 @@ export const Overlay: React.FC<OverlayProps> = ({
   // Re-measure whenever the selection changes or the frame advances — the
   // Player re-renders on every frame, so the box must track it live. Gated on
   // `selection` so the rAF loop doesn't spin every frame with nothing to
-  // measure.
+  // measure, and bails out when the rect hasn't moved so idle frames don't
+  // trigger 60fps React re-renders.
   useEffect(() => {
     if (!selection) {
       setRect(null);
       return;
     }
     let raf: number;
+    let prev: DOMRect | null | undefined;
     const tick = () => {
       const stage = stageRef.current;
       if (stage) {
-        const r = selection.elementId
+        const next = selection.elementId
           ? rectOf(stage, selection.sceneId, selection.elementId)
           : stage.querySelector<HTMLElement>(`[data-edit-scene="${selection.sceneId}"]`)
               ?.getBoundingClientRect() ?? null;
-        setRect(r);
+        if (prev === undefined || !sameRect(prev, next)) {
+          prev = next;
+          setRect(next);
+        }
       }
       raf = requestAnimationFrame(tick);
     };
@@ -669,6 +686,7 @@ export const Overlay: React.FC<OverlayProps> = ({
       return;
     }
     let raf: number;
+    let prev: DOMRect | null | undefined;
     const tick = () => {
       const stage = stageRef.current;
       if (stage) {
@@ -676,7 +694,11 @@ export const Overlay: React.FC<OverlayProps> = ({
           `[data-redaction-id="${redactionSelection}"]`,
         );
         const r = el?.getBoundingClientRect() ?? null;
-        setRedactionBoxRect(r && r.width > 0 && r.height > 0 ? r : null);
+        const next = r && r.width > 0 && r.height > 0 ? r : null;
+        if (prev === undefined || !sameRect(prev, next)) {
+          prev = next;
+          setRedactionBoxRect(next);
+        }
       }
       raf = requestAnimationFrame(tick);
     };
