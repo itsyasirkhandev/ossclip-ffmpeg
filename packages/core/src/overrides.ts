@@ -12,6 +12,7 @@ import {
   type Theme,
 } from "./scene-schema";
 import { RemovalReasonSchema, type ProductionSfx } from "./schema";
+import { RedactionSchema } from "./redactions";
 import type { TimeMap } from "./timemap";
 import { resolveSceneProps } from "./scene-registry";
 import type { CaptionLine, CaptionWord } from "./captions";
@@ -892,6 +893,18 @@ export const OverrideDocSchema = z.object({
       added: z.array(SfxAddedPlacementSchema).default([]),
     })
     .optional(),
+  /**
+   * User-edited or manual credential redaction regions, anchored in SOURCE
+   * seconds and normalized 0..1 source-frame coordinates.
+   *
+   * Source-anchored like `cleanup.kept` and `captionLineWindows`, so this
+   * array is recut-immune by construction: `remapOverridesThroughRecut`'s
+   * `...doc` spread passes it through untouched, and `resolveRedactions`
+   * re-projects each `[srcStart, srcEnd]` through the active `TimeMap` on
+   * every render. `.default([])` keeps pre-existing `overrides.json` files
+   * parsing unchanged.
+   */
+  redactions: z.array(RedactionSchema).default([]),
 });
 export type OverrideDoc = z.infer<typeof OverrideDocSchema>;
 

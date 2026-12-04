@@ -8,6 +8,7 @@ import {
   AudioEnhancePresetSchema,
   CleanupLevelSchema,
   COVER_MAX_WORDS,
+  REDACTION_STYLES,
   RESOLUTION_CHOICES,
   ResolutionChoiceSchema,
   SceneComponentIdSchema,
@@ -18,7 +19,15 @@ import { loadEnvFiles } from "./env";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
 import { expandHome } from "./paths";
 import { phaseBucketProps } from "./phase-timing";
-import { dictionaryFlag, jumpCutsFlag, produce, reviewFlag, sfxFlag } from "./produce";
+import {
+  compileRedactPattern,
+  dictionaryFlag,
+  jumpCutsFlag,
+  produce,
+  redactStyleFlag,
+  reviewFlag,
+  sfxFlag,
+} from "./produce";
 import { accountsFlag, atFlag, deliveryFlag, platformsFlag, youtubePrivacyFlag } from "./publish";
 // The one interactive import that is STATIC rather than `await import()`: the
 // `resetInputSource()` run boundary in `buildProgram` has to run synchronously
@@ -655,6 +664,49 @@ export function buildProgram(): Command {
         "not one frame failing",
       concurrencyFlag,
     )
+    // Tri-state like --watermark/--captions (positive declared first so
+    // commander's default stays undefined = "not typed"): auto credential OCR
+    // is OPT-IN (default OFF) — `--redact` enables the scan, and `--no-redact`
+    // stays parseable for older scripts/replays while keeping it off.
+    .option(
+      "--redact",
+      "scan frames with OCR to blur/redact exposed API keys and credentials (default: off)",
+    )
+    .option(
+      "--no-redact",
+      "disable automatic credential OCR detection (default; manual overrides still apply)",
+    )
+    .option(
+      "--redact-style <style>",
+      `redaction style for detected credentials: ${REDACTION_STYLES.join(" | ")} (default: blur)`,
+      (v: string) => {
+        // Parse, never coerce (AGENTS.md): reject typos loudly rather than
+        // silently falling back to blur.
+        try {
+          return redactStyleFlag(v);
+        } catch (err) {
+          throw new InvalidArgumentError(err instanceof Error ? err.message : String(err));
+        }
+      },
+      "blur",
+    )
+    .option(
+      "--redact-text <text>",
+      "literal secret text to redact in addition to built-in patterns (repeatable; commas preserved)",
+      (val: string, prev: string[] = []) => [...prev, val],
+    )
+    .option(
+      "--redact-pattern <regex>",
+      "custom regular expression to redact in addition to built-in patterns (repeatable)",
+      (val: string, prev: string[] = []) => {
+        try {
+          compileRedactPattern(val);
+        } catch (err) {
+          throw new InvalidArgumentError(err instanceof Error ? err.message : String(err));
+        }
+        return [...prev, val];
+      },
+    )
     .action(async (input: string | undefined, opts, command: Command) => {
       if (input === undefined) {
         // commander 12's parseAsync does not reset option state between calls,
@@ -857,6 +909,10 @@ export function buildProgram(): Command {
           resolution: opts.resolution,
           preset: opts.preset,
           crf: opts.crf,
+          redact: opts.redact,
+          redactStyle: opts.redactStyle,
+          redactText: opts.redactText,
+          redactPattern: opts.redactPattern,
         });
         // Counts, buckets and names only — the duration crosses the wire as a
         // bucket, and nothing here can carry a path (assertSafeProps enforces

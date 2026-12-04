@@ -144,4 +144,13 @@ describe("produce flag forwarding", () => {
     await runProduce(["produce", "in.mp4", "--no-render", "--open-editor", "--editor-port", "5200"]);
     expect(offerEditorSpy.mock.calls[0]![1]).toMatchObject({ port: 5200, portPinned: true });
   });
+
+  it("--redact reaches produce as true, --no-redact as false, and untyped stays undefined (off)", async () => {
+    const on = await runProduce(["produce", "in.mp4", "--redact", "--no-render"]);
+    expect(on.redact).toBe(true);
+    const off = await runProduce(["produce", "in.mp4", "--no-redact", "--no-render"]);
+    expect(off.redact).toBe(false);
+    const untyped = await runProduce(["produce", "in.mp4", "--no-render"]);
+    expect(untyped.redact).toBeUndefined();
+  });
 });

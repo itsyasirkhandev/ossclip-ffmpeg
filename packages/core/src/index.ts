@@ -49,4 +49,6 @@ export * from "./export-premiere-project";
 export * from "./export-xmeml-util";
 export * from "./config";
 export * from "./resolution";
+export * from "./redactions";
+export * from "./redact-detect";
 export { run } from "./exec";

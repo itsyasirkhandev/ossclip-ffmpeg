@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
-import { CaptionTrack, CoverInVideo, EdlVideo, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, punchPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
+import { CaptionTrack, CoverInVideo, EdlVideo, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
 import {
   defaultTheme,
   type CaptionLine,
@@ -10,6 +10,7 @@ import {
   type FrameStyle,
   type KeptSpan,
   type RenderSettings,
+  type ResolvedRedaction,
   type SceneCue,
   type Theme,
   type ZoomSegment,
@@ -168,6 +169,13 @@ export interface ProductionCompProps {
    * opinion about where the padded box is.
    */
   frameStyle?: FrameStyle;
+  /**
+   * Resolved credential redaction regions in OUTPUT time and normalized 0..1
+   * source-frame coordinates. Optional and absent-means-none so every
+   * pre-feature render-props.json parses and renders byte-identically — gated
+   * through `redactionsPropsFor` below (parse, never coerce).
+   */
+  redactions?: ResolvedRedaction[];
 }
 
 export const defaultProductionProps: ProductionCompProps = {
@@ -207,6 +215,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
   sfxCues,
   colorGrade,
   frameStyle,
+  redactions,
 }) => {
   if (!videoFileName) {
     return (
@@ -241,6 +250,9 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
   // Gated here for the same once-per-render reason; VideoStage receives an
   // already-parsed spec (or null) and never sees the raw props value.
   const grade = colorGradePropsFor(colorGrade);
+  // Gated once per render (parse, never coerce) so malformed entries drop
+  // cleanly and absent/empty produces zero extra props or DOM in EdlVideo.
+  const resolvedRedactions = redactionsPropsFor(redactions);
   // Per-window user gain (`video.volume` on a cue, 2026-08-31): cue windows
   // become EdlVideo gain segments. Only non-unity entries — an empty list is
   // the pre-feature audio graph, byte for byte.
@@ -278,6 +290,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
           {...(punchPlan ? { punch: punchPlan } : {})}
           {...(sourceFit === "contain" ? { punchInScale: 1, background: "transparent" } : {})}
           {...(staticCamera === true ? { punchInScale: 1 } : {})}
+          {...(resolvedRedactions.length > 0 ? { redactions: resolvedRedactions } : {})}
         />
       </VideoStage>
       <SceneLayer cues={sceneCues} theme={theme} />

@@ -228,6 +228,14 @@ import {
   type Transcript,
   wallpaperFile,
   wallpaperIndex,
+  REDACTION_STYLES,
+  RedactionStyleSchema,
+  detectRedactions,
+  resolveRedactions,
+  type OcrWorkerLike,
+  type Redaction,
+  type RedactionStyle,
+  type ResolvedRedaction,
 } from "@ossclip/core";
 import { recordRecentProject, resolveEditorPageDir } from "./edit";
 import { binOnPath, detectionLine, fallbackLine } from "./llm-detect";
@@ -874,6 +882,23 @@ export interface ProduceOptions {
    * for.
    */
   sortExplicit?: boolean;
+  /**
+   * Automatic credential OCR redaction (default OFF; `--redact` enables).
+   * Manual `overrideDoc.redactions` are still resolved through `TimeMap` even
+   * when this is false/unset.
+   */
+  redact?: boolean;
+  /** Visual style applied to auto-detected credential regions (default `"blur"`). */
+  redactStyle?: RedactionStyle;
+  /** Repeatable literal secret strings to redact (`--redact-text`). */
+  redactText?: string[];
+  /** Repeatable custom regex patterns to redact (`--redact-pattern`). */
+  redactPattern?: string[];
+  /**
+   * Optional OCR worker factory forwarded to `detectRedactions`, allowing
+   * offline tests to exercise `produce()` without fetching traineddata.
+   */
+  createOcrWorker?: () => Promise<OcrWorkerLike>;
 }
 
 /**
@@ -1197,6 +1222,75 @@ export function resolveYoutube(
   configValue: boolean | undefined,
 ): boolean {
   return flag ?? configValue === true;
+}
+
+/**
+ * Parse `--redact-style` with zod, never coercing: a typo'd `--redact-style blr`
+ * must fail loudly naming the allowed styles rather than silently falling back.
+ */
+export function redactStyleFlag(value: string): RedactionStyle {
+  const parsed = RedactionStyleSchema.safeParse(value.trim());
+  if (!parsed.success) {
+    throw new Error(`--redact-style wants one of ${REDACTION_STYLES.join(", ")}, got "${value}"`);
+  }
+  return parsed.data;
+}
+
+/**
+ * Validate and compile a `--redact-pattern` regular expression. Rejecting an
+ * invalid or empty pattern up front prevents silently shipping unredacted
+ * credentials or crashing mid-pipeline after expensive transcription.
+ */
+export function compileRedactPattern(raw: string): RegExp {
+  if (raw.length === 0) {
+    throw new Error("--redact-pattern wants a non-empty regular expression");
+  }
+  try {
+    return new RegExp(raw);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    throw new Error(`--redact-pattern invalid regex "${raw}": ${msg}`);
+  }
+}
+
+/**
+ * Merge auto-detected credential redactions with manual `overrides.json`
+ * entries. Manual entries override auto entries sharing the same `id`, and
+ * additional manual regions are appended.
+ */
+export function mergeRedactions(
+  autoRedactions: readonly Redaction[],
+  manualRedactions: readonly Redaction[],
+): Redaction[] {
+  if (manualRedactions.length === 0) return [...autoRedactions];
+  if (autoRedactions.length === 0) return [...manualRedactions];
+  const overriddenIds = new Set(manualRedactions.map((r) => r.id));
+  return [...autoRedactions.filter((r) => !overriddenIds.has(r.id)), ...manualRedactions];
+}
+
+/**
+ * Format the single `▸ redactions:` run-log line. Pure so every branch
+ * (disabled, none found, cut away, manual-only, active styles) stays
+ * testable without running ffmpeg or OCR.
+ */
+export function formatRedactionStatus(opts: {
+  enabled: boolean;
+  autoCount: number;
+  resolved: readonly ResolvedRedaction[];
+}): string {
+  if (opts.resolved.length === 0) {
+    if (!opts.enabled) return "▸ redactions: off (--redact to scan)";
+    if (opts.autoCount > 0) {
+      return `▸ redactions: ${opts.autoCount} detected in cut footage, 0 in output`;
+    }
+    return "▸ redactions: none found";
+  }
+  const styles = [...new Set(opts.resolved.map((r) => r.style))].join(", ");
+  if (!opts.enabled) {
+    return `▸ redactions: ${opts.resolved.length} manual region(s) (${styles})`;
+  }
+  const verb = styles === "blur" ? "blurred" : styles === "pixelate" ? "pixelated" : "redacted";
+  return `▸ redactions: ${opts.resolved.length} region(s) ${verb} (${styles})`;
 }
 
 /**
@@ -2564,6 +2658,13 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   if (opts.clipWindow !== undefined && opts.clip === undefined) {
     throw new Error("--clip-window is recorded by --clip runs for replay — pass --clip too.");
   }
+
+  // Parse, never coerce (AGENTS.md): validate --redact-style and compile
+  // --redact-pattern up front so typos fail immediately before spending work.
+  const redactEnabled = opts.redact === true;
+  const redactStyle: RedactionStyle =
+    opts.redactStyle !== undefined ? RedactionStyleSchema.parse(opts.redactStyle) : "blur";
+  const compiledRedactPatterns = (opts.redactPattern ?? []).map((p) => compileRedactPattern(p));
 
   // Resolved HERE, not at the render section (2026-08-16 field incident): a
   // bad out path must fail (or be healed) in the first second, not at the
@@ -4747,6 +4848,51 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     console.log(`▸ ${sfxLine}`);
   }
 
+  // ---- Credential OCR redaction (default OFF; --redact enables OCR) ----
+  // Detection runs in SOURCE time and normalized source-frame coordinates so
+  // auto-detected spans stay recut-immune like `overrideDoc.redactions`. Even
+  // when OCR is off, manual overrides still resolve through `TimeMap` so
+  // user-drawn redactions are never dropped.
+  let autoRedactions: Redaction[] = [];
+  if (redactEnabled) {
+    const redactAnim = isInteractive()
+      ? new StageAnimator(
+          "CREDENTIAL SCAN",
+          "Scanning source frames for exposed API keys & credentials...",
+          "render",
+        ).start()
+      : null;
+    try {
+      const detectResult = await detectRedactions(tools, input, sourceProbe, {
+        cacheDir: work,
+        texts: opts.redactText,
+        patterns: compiledRedactPatterns,
+        style: redactStyle,
+        ...(opts.createOcrWorker ? { createOcrWorker: opts.createOcrWorker } : {}),
+      });
+      autoRedactions = detectResult.redactions;
+      if (detectResult.warning) {
+        console.log(`  ⚠ redactions: ${detectResult.warning}`);
+      }
+    } catch (err) {
+      // OCR failure must degrade gracefully rather than aborting the whole
+      // produce run (missing traineddata, offline CI, etc.).
+      console.log(
+        `  ⚠ redactions: OCR scan skipped (${err instanceof Error ? err.message : String(err)})`,
+      );
+    } finally {
+      if (redactAnim) redactAnim.stop();
+    }
+  }
+  const mergedRedactions = mergeRedactions(autoRedactions, overrideDoc.redactions);
+  const resolvedRedactions = resolveRedactions(mergedRedactions, map, redactStyle);
+  const redactionsLine = formatRedactionStatus({
+    enabled: redactEnabled,
+    autoCount: autoRedactions.length,
+    resolved: resolvedRedactions,
+  });
+  console.log(redactionsLine);
+
   const production: Production = {
     version: 1,
     // `originalInput`, not `input`: for a folder run `input` is by now
@@ -4782,6 +4928,9 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     // production.json is byte-identical to a pre-feature one.
     sfx: sfxPlan,
     producer: producerStamp,
+    // Absent when empty so clean runs keep production.json byte-identical to
+    // pre-feature artifacts (`ProductionSchema`: optional, absent-means-none).
+    ...(autoRedactions.length > 0 ? { redactions: autoRedactions } : {}),
     theme,
     // The EFFECTIVE output size, not the base frame (`--resolution`): this is
     // what the file on disk actually is, and it is read downstream by the
@@ -4877,6 +5026,9 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     report +=
       `\n${sfxLine}\n` +
       sfxAllIssues.map((i) => `  ⚠ placement ${i.placement}: ${i.issue}\n`).join("");
+  }
+  if (resolvedRedactions.length > 0) {
+    report += `\n${redactionsLine.replace(/^▸\s*/, "")}\n`;
   }
   if (provider) {
     report += formatUsageReport(provider.usage, cfg.pricing);
@@ -5666,6 +5818,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     // both renderers read it as "not opted in" and build the tree and
     // the filter graph they built before this feature existed.
     ...(frameStyle ? { frameStyle } : {}),
+    // Credential redactions, written only when resolved non-empty (the
+    // absent-means-off contract): clean runs omit `redactions` completely so
+    // render-props.json stays byte-identical to pre-feature props.
+    ...(resolvedRedactions.length > 0 ? { redactions: resolvedRedactions } : {}),
   };
   await writeFile(join(work, "render-props.json"), JSON.stringify(props, null, 2));
 

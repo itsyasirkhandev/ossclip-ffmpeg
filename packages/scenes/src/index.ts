@@ -13,3 +13,4 @@ export * from "./sfx-track";
 export * from "./punch-plan";
 export * from "./color-grade";
 export * from "./caption-visibility";
+export * from "./redactions";

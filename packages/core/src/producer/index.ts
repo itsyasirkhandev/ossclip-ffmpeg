@@ -81,11 +81,11 @@ export const DEFAULT_FAST_MODEL: Partial<Record<ProviderName, string>> = {
   claude: "claude-haiku-4-5-20251001",
   "claude-cli": "claude-haiku-4-5-20251001",
   gemini: "gemini-3.5-flash-lite",
-  // Substring-matches the `gemini-3.7-flash` pricing family, so mechanical
-  // calls price from the existing table with no changes; the editorial tier
-  // (agy's own default, reported as "antigravity-default") matches nothing and
-  // reports "cost unknown" — the house honesty rule, not an oversight.
-  antigravity: "gemini-3.7-flash-low",
+  // Gemini 4 Hydrogen (Low) is the active fast tier offered by `agy models`
+  // (replacing the retired gemini-3.7-flash-low). Matches nothing in
+  // DEFAULT_PRICING so unpriced subscription calls stay reported as cost
+  // unknown rather than guessed.
+  antigravity: "gemini-4-hydrogen-low",
 };
 
 export interface TieringOptions {
@@ -128,7 +128,7 @@ export function createTieredProvider(
   opts: TieringOptions = {},
 ): LlmProvider {
   // The §143 effort knob rides the editorial call only — see TieringOptions.
-  const agyModel = process.env.OSSCLIP_AGY_MODEL ?? "gemini-3.7-flash-low";
+  const agyModel = process.env.OSSCLIP_AGY_MODEL ?? "gemini-4-hydrogen-low";
   let editorial = createProvider(
     name,
     opts.model ?? (name === "antigravity" ? agyModel : undefined),

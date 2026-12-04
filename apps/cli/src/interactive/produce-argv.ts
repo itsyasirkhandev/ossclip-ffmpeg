@@ -38,6 +38,9 @@ export interface ProduceExtras {
   /** Subject tracking (per-span face measurement): default OFF, so the
    * wizard only ever turns it ON (`true` → `--subject-tracking`). */
   subjectTracking?: boolean;
+  /** Automatic credential OCR redaction: default OFF, so the wizard only
+   * ever turns it ON (`true` → `--redact`). */
+  redact?: boolean;
   /** Sound effects, the watermark's polarity with a level attached: PRESENT
    * means on (the wizard only ever turns it ON — off is the default, there is
    * no `--no-sfx` spelling to mirror, and a config-on user who wants silence
@@ -132,6 +135,7 @@ export function produceArgv(a: ProduceAnswers): string[] {
   // command line restates a default.
   if (e.jumpCuts === false) argv.push("--no-jump-cuts");
   if (e.subjectTracking === true) argv.push("--subject-tracking");
+  if (e.redact === true) argv.push("--redact");
   // One flag, never both: `--sfx-level` already implies `--sfx` (program.ts's
   // `sfxFlag`), which is why replay-argv pins a level WITHOUT the switch too —
   // emitting the pair would teach a flag that changes nothing. And `normal` is

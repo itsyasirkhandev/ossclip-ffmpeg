@@ -109,6 +109,7 @@ describe("edit server", () => {
       captionLineWindows: {},
       splits: [],
       cuts: [],
+      redactions: [],
       cleanup: { reasons: {}, kept: [], dismissed: [] },
     });
   });

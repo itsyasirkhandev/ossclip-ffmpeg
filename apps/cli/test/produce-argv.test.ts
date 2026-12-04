@@ -263,4 +263,16 @@ describe("produceArgv", () => {
     ]);
     expect(produceArgv(answers())).toEqual(["produce", "./take.mp4"]);
   });
+
+  // Credential OCR scan shares watermark's opt-in polarity: OFF is the default,
+  // so only true emits --redact and false/undefined stay omitted.
+  it("emits --redact for redact: true, and nothing for false/unset", () => {
+    expect(produceArgv(answers({ extras: { redact: true } }))).toEqual([
+      "produce", "./take.mp4", "--redact",
+    ]);
+    expect(produceArgv(answers({ extras: { redact: false } }))).toEqual([
+      "produce", "./take.mp4",
+    ]);
+    expect(produceArgv(answers())).toEqual(["produce", "./take.mp4"]);
+  });
 });

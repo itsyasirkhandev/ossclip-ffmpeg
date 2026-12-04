@@ -102,6 +102,7 @@ export const RenderSettingsSchema = z.object({
 export type RenderSettings = z.infer<typeof RenderSettingsSchema>;
 
 import { SceneSchema, ThemeSchema } from "./scene-schema";
+import { RedactionSchema } from "./redactions";
 
 /**
  * The sound-effect plan as `production.json` STORES it: the level it was
@@ -255,6 +256,12 @@ export const ProductionSchema = z.object({
       at: z.string().optional(),
     })
     .optional(),
+  /**
+   * Auto-detected credential redactions in SOURCE time and normalized 0..1
+   * source-frame coordinates. Optional and absent-means-none so every
+   * pre-feature `production.json` parses unchanged.
+   */
+  redactions: z.array(RedactionSchema).optional(),
   theme: ThemeSchema.optional(),
   render: RenderSettingsSchema,
 });

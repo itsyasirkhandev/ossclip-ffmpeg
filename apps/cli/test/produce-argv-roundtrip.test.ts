@@ -360,10 +360,20 @@ describe("wizard argv survives the real commander parse", () => {
       expect(entry?.hint).toMatch(/--youtube/);
       expect(entry?.hint).toMatch(/approve the thumbnail concept before render/);
     }
-    // 13 since 8fb917f added subjectTracking to EXTRAS without re-pinning
-    // these counts (the pin had already gone stale once by then).
-    expect(extrasFor(true)).toHaveLength(13);
-    expect(extrasFor(false)).toHaveLength(11); // graphicsClip + sfx filtered out
+    // 14 after adding opt-in credential redaction (--redact) to EXTRAS.
+    expect(extrasFor(true)).toHaveLength(14);
+    expect(extrasFor(false)).toHaveLength(12); // graphicsClip + sfx filtered out
+  });
+
+  it("offers opt-in credential redaction in extras regardless of graphics", async () => {
+    for (const graphics of [false, true]) {
+      const entry = extrasFor(graphics).find((e) => e.value === "redact");
+      expect(entry?.hint).toBe("--redact");
+    }
+    const off = await parse(produceArgv(answers()));
+    expect(off.redact).toBeUndefined();
+    const on = await parse(produceArgv(answers({ extras: { redact: true } })));
+    expect(on.redact).toBe(true);
   });
 
   // Sound effects (2026-08-29) follow the clip extra's gate: they are placed

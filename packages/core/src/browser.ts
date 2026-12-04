@@ -144,6 +144,38 @@ export {
 // `overrides.json`; the server that re-decodes the audio never writes it, so
 // the re-key has to run in the browser.
 export { rekeyCaptionRecords, type RekeyResult, type StampMove } from "./restamp";
+// Credential redaction schemas, pure secret matching/merging, and TimeMap
+// projection. Pure zod + math (type-only TimeMap, zero node built-ins, zero
+// tesseract.js) so the editor preview and Remotion bundle share the exact same
+// resolver and schemas as produce.
+export {
+  DEFAULT_MATCH_PAD_FRAC,
+  DEFAULT_SECRET_PATTERNS,
+  MIN_REDACTION_RECT_SIZE,
+  REDACTION_MATCHER_VERSION,
+  REDACTION_STYLES,
+  RedactionRectSchema,
+  RedactionSchema,
+  RedactionSourceSchema,
+  RedactionStyleSchema,
+  coalesceKeyframeRedactions,
+  looksLikeHighEntropySecret,
+  mergeAdjacentRects,
+  mergeDetectionFrames,
+  matchSecretTokens,
+  resolveRedactions,
+  type CoalesceKeyframeOptions,
+  type DetectedFrameRedaction,
+  type MatchSecretTokensOptions,
+  type MergeDetectionFramesOptions,
+  type OcrWord,
+  type Redaction,
+  type RedactionInput,
+  type RedactionRect,
+  type RedactionSource,
+  type RedactionStyle,
+  type ResolvedRedaction,
+} from "./redactions";
 export type {
   Probe,
   Production,

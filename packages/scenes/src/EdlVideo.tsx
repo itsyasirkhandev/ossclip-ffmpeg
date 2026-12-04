@@ -1,8 +1,9 @@
 import React, { useMemo } from "react";
-import { AbsoluteFill, OffthreadVideo, Sequence, useVideoConfig } from "remotion";
-import type { KeptSpan } from "@ossclip/core/browser";
+import { AbsoluteFill, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
+import type { KeptSpan, ResolvedRedaction } from "@ossclip/core/browser";
 import { frameWindow, playableSpans } from "./frames";
 import { punchScalesFor, type PunchPlan } from "./punch-plan";
+import { activeRedactionsAt, redactionOverlayStyle } from "./redactions";
 
 export interface EdlVideoProps {
   src: string;
@@ -39,6 +40,12 @@ export interface EdlVideoProps {
    * Renders the spans with NO audio.
    */
   muted?: boolean;
+  /**
+   * Resolved credential redaction masks in OUTPUT time and normalized 0..1
+   * source-frame coordinates. Optional and absent-means-none so pre-feature
+   * render-props mount zero extra DOM.
+   */
+  redactions?: readonly ResolvedRedaction[];
 }
 
 /**
@@ -75,6 +82,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
   background = "black",
   gain = [],
   muted = false,
+  redactions,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -150,10 +158,37 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
                 allowAmplificationDuringRender
                 useWebAudioApi={gain.some((g) => g.gain > 1)}
               />
+              {redactions && redactions.length > 0 ? (
+                <RedactionMaskLayer redactions={redactions} from={from} />
+              ) : null}
             </AbsoluteFill>
           </Sequence>
         );
       })}
     </AbsoluteFill>
+  );
+};
+
+/**
+ * Renders active redaction masks inside the span's `<AbsoluteFill>` wrapper so
+ * punch-in, VideoStage zoom/pan, pip-bubble, contain, and frameStyle all
+ * transform the mask in lockstep with the underlying video.
+ */
+const RedactionMaskLayer: React.FC<{
+  redactions: readonly ResolvedRedaction[];
+  from: number;
+}> = ({ redactions, from }) => {
+  const localFrame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  // Skip during `premountFor` warm-up frames before this span begins.
+  if (localFrame < 0) return null;
+  const active = activeRedactionsAt(redactions, (from + localFrame) / fps);
+  if (active.length === 0) return null;
+  return (
+    <>
+      {active.map((r, idx) => (
+        <div key={`${r.id}:${idx}`} data-redaction-id={r.id} style={redactionOverlayStyle(r)} />
+      ))}
+    </>
   );
 };

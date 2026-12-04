@@ -67,6 +67,11 @@ const EXTRAS = [
     label: "Track subject per span (face vs screen)",
     hint: "--subject-tracking",
   },
+  {
+    value: "redact",
+    label: "Blur exposed API keys & tokens (OCR scan)",
+    hint: "--redact",
+  },
   // Watermark/youtube polarity: OFF is the default and the entry only ever
   // turns it ON — `--no-sfx` does not exist (program.ts declares `--sfx`
   // alone so the config's `sfx` key can still supply it), so there is no OFF
@@ -405,6 +410,7 @@ export async function produceWizard(
   // to `jumpCuts: false` and produceArgv emits `--no-jump-cuts`.
   if (chosen.includes("jumpCutsOff")) extras.jumpCuts = false;
   if (chosen.includes("subjectTracking")) extras.subjectTracking = true;
+  if (chosen.includes("redact")) extras.redact = true;
   if (chosen.includes("sfx")) {
     // Follow-up under the same extra, like --clip's seconds prompt: the level
     // only means anything once effects are on. `normal` is preselected

@@ -3,8 +3,8 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { loadConfig, parseFfmpegProgress } from "@ossclip/core";
-import { defaultTheme, frameGeometry, type CaptionLine, type Theme } from "@ossclip/core/browser";
-import { coverTextRect } from "@ossclip/scenes";
+import { defaultTheme, frameGeometry, type CaptionLine, type ResolvedRedaction, type Theme } from "@ossclip/core/browser";
+import { coverTextRect, redactionsPropsFor } from "@ossclip/scenes";
 import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
 import { ensureFrameAssets } from "./frame-assets";
@@ -202,6 +202,143 @@ export function generateFfconcatScript(
  * The returned `frameInputs` are the extra files to pass as `-i` AFTER input 0,
  * in this exact order — the graph above refers to them by position.
  */
+function formatNormCoord(n: number) {
+  return Number(Math.min(1, Math.max(0, n)).toFixed(6)).toString();
+}
+
+function formatPositiveNormSize(n: number) {
+  return Number(Math.min(1, Math.max(0.0001, n)).toFixed(6)).toString();
+}
+
+function isValidRenderRedaction(r: ResolvedRedaction) {
+  return (
+    Number.isFinite(r.outStart) &&
+    Number.isFinite(r.outEnd) &&
+    r.outStart >= 0 &&
+    r.outEnd > r.outStart &&
+    Number.isFinite(r.rect.x) &&
+    Number.isFinite(r.rect.y) &&
+    Number.isFinite(r.rect.w) &&
+    Number.isFinite(r.rect.h) &&
+    r.rect.w > 0 &&
+    r.rect.h > 0
+  );
+}
+
+/**
+ * Append output-time credential redaction filters onto `inputLabel` at full
+ * source resolution, BEFORE any `cropVf`, `scale`, or `buildFrameGraph` stage.
+ * Returns `inputLabel` untouched when no valid redactions are present so
+ * unredacted renders stay byte-identical.
+ */
+function appendRedactionFilters(
+  filterParts: string[],
+  inputLabel: string,
+  redactions?: readonly ResolvedRedaction[],
+) {
+  if (!redactions || redactions.length === 0) return inputLabel;
+  const valid = redactions.filter(isValidRenderRedaction);
+  if (valid.length === 0) return inputLabel;
+
+  const blurIndices: number[] = [];
+  const pixIndices: number[] = [];
+  for (let i = 0; i < valid.length; i++) {
+    if (valid[i]!.style === "blur") blurIndices.push(i);
+    else if (valid[i]!.style === "pixelate") pixIndices.push(i);
+  }
+
+  let curLabel = inputLabel;
+  const blurOutputs = new Map<number, string>();
+  const pixOutputs = new Map<number, string>();
+
+  // Build at most ONE full-frame blurred stream and ONE pixelated stream for the
+  // entire video, then crop each active box from it. Running gblur/scale once
+  // at 1/12th resolution keeps multi-secret tutorial renders ~100x faster than
+  // repeating split+scale2ref+gblur per box.
+  if (blurIndices.length > 0 || pixIndices.length > 0) {
+    const splitTargets = ["[vredmain]"];
+    if (blurIndices.length > 0) splitTargets.push("[vredb_in]", "[vredb_ref]");
+    if (pixIndices.length > 0) splitTargets.push("[vredp_in]", "[vredp_ref]");
+    filterParts.push(`${inputLabel}split=${splitTargets.length}${splitTargets.join("")}`);
+    curLabel = "[vredmain]";
+
+    if (blurIndices.length > 0) {
+      filterParts.push(
+        `[vredb_in]scale=w='max(2,round(iw/12))':h='max(2,round(ih/12))':flags=area,gblur=sigma=2[vredb_sm]`,
+      );
+      const blurFull = blurIndices.length === 1 ? `[vredb_s0]` : `[vredb_full]`;
+      filterParts.push(
+        `[vredb_sm][vredb_ref]scale2ref=w=rw:h=rh:flags=bicubic${blurFull}[vredb_drop]`,
+      );
+      filterParts.push(`[vredb_drop]nullsink`);
+      if (blurIndices.length === 1) {
+        blurOutputs.set(blurIndices[0]!, blurFull);
+      } else {
+        const labels = blurIndices.map((_, k) => `[vredb_s${k}]`);
+        filterParts.push(`${blurFull}split=${labels.length}${labels.join("")}`);
+        blurIndices.forEach((idx, k) => blurOutputs.set(idx, labels[k]!));
+      }
+    }
+
+    if (pixIndices.length > 0) {
+      filterParts.push(
+        `[vredp_in]scale=w='max(2,round(iw/12))':h='max(2,round(ih/12))':flags=area[vredp_sm]`,
+      );
+      const pixFull = pixIndices.length === 1 ? `[vredp_s0]` : `[vredp_full]`;
+      filterParts.push(
+        `[vredp_sm][vredp_ref]scale2ref=w=rw:h=rh:flags=neighbor${pixFull}[vredp_drop]`,
+      );
+      filterParts.push(`[vredp_drop]nullsink`);
+      if (pixIndices.length === 1) {
+        pixOutputs.set(pixIndices[0]!, pixFull);
+      } else {
+        const labels = pixIndices.map((_, k) => `[vredp_s${k}]`);
+        filterParts.push(`${pixFull}split=${labels.length}${labels.join("")}`);
+        pixIndices.forEach((idx, k) => pixOutputs.set(idx, labels[k]!));
+      }
+    }
+  }
+
+  for (let i = 0; i < valid.length; i++) {
+    const r = valid[i]!;
+    const x = formatNormCoord(r.rect.x);
+    const y = formatNormCoord(r.rect.y);
+    const w = formatPositiveNormSize(r.rect.w);
+    const h = formatPositiveNormSize(r.rect.h);
+    const enable = `between(t,${r.outStart.toFixed(4)},${r.outEnd.toFixed(4)})`;
+    const outLabel = `[vred${i}]`;
+
+    if (r.style === "solid") {
+      filterParts.push(
+        `${curLabel}drawbox=x='round(iw*${x})':y='round(ih*${y})':w='max(2,round(iw*${w}))':h='max(2,round(ih*${h}))':color=black:t=fill:enable='${enable}'${outLabel}`,
+      );
+      curLabel = outLabel;
+      continue;
+    }
+
+    const srcLabel = r.style === "blur" ? blurOutputs.get(i)! : pixOutputs.get(i)!;
+    const patchLabel = `[vredpatch${i}]`;
+    // Even dimensions clamped >= 2 satisfy yuv420p chroma alignment, and
+    // min(iw-ow, ...) guarantees the crop rectangle never exceeds source bounds.
+    const cropW = `min(iw,max(2,round(iw*${w}/2)*2))`;
+    const cropH = `min(ih,max(2,round(ih*${h}/2)*2))`;
+    const cropX = `min(iw-ow,max(0,round(iw*${x}/2)*2))`;
+    const cropY = `min(ih-oh,max(0,round(ih*${y}/2)*2))`;
+    const ovX = `min(W-w,max(0,round(W*${x}/2)*2))`;
+    const ovY = `min(H-h,max(0,round(H*${y}/2)*2))`;
+
+    filterParts.push(
+      `${srcLabel}crop=w='${cropW}':h='${cropH}':x='${cropX}':y='${cropY}'${patchLabel}`,
+    );
+    filterParts.push(
+      `${curLabel}${patchLabel}overlay=x='${ovX}':y='${ovY}':enable='${enable}'${outLabel}`,
+    );
+    curLabel = outLabel;
+  }
+
+  return curLabel;
+}
+
 export function buildFfmpegFilterGraph(params: {
   spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
   cropVf?: string;
@@ -210,6 +347,7 @@ export function buildFfmpegFilterGraph(params: {
   assPath?: string | null;
   useConcatDemuxer?: boolean;
   frame?: FrameGraphSpec;
+  redactions?: readonly ResolvedRedaction[];
 }) {
   const spans = params.spans && params.spans.length > 0 ? params.spans : [];
   const filterParts: string[] = [];
@@ -254,6 +392,10 @@ export function buildFfmpegFilterGraph(params: {
     }
     audioOutLabel = "[aout]";
   }
+
+  // Apply redactions at full source resolution and output timestamps AFTER
+  // trim/concat and BEFORE cropVf / scale / buildFrameGraph.
+  videoOutLabel = appendRedactionFilters(filterParts, videoOutLabel, params.redactions);
 
   if (params.frame) {
     const graph = buildFrameGraph({
@@ -520,6 +662,7 @@ export async function renderProductionFfmpeg(
     };
   }
 
+  const redactions = props.redactions ? redactionsPropsFor(props.redactions) : undefined;
   const graph = buildFfmpegFilterGraph({
     spans,
     cropVf: props.cropVf,
@@ -528,6 +671,7 @@ export async function renderProductionFfmpeg(
     assPath,
     useConcatDemuxer: spans.length > 0,
     frame,
+    redactions,
   });
 
   // Windows CreateProcess has an lpCommandLine limit of 32,767 characters.
