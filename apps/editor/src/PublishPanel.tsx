@@ -98,9 +98,9 @@ export const NOT_CONFIGURED_MESSAGE =
   '"postizUrl" in ~/.ossclip/config.json and OSSCLIP_POSTIZ_API_KEY in ~/.ossclip/.env, ' +
   "then restart the editor.";
 export const NO_PACK_MESSAGE =
-  "No captions to post yet — run produce with --youtube (or approve a pack in the SEO " +
+  "No captions to post yet. Run produce with --youtube (or approve a pack in the SEO " +
   "panel) so publish has copy to send.";
-export const NO_RENDER_MESSAGE = "No finished render to publish — render first.";
+export const NO_RENDER_MESSAGE = "No finished render to publish yet. Render first.";
 
 /** Seconds → "5:20" — mirrors the CLI's formatMinSec, hardcoded for the same
  * reason as PANEL_CAPTION_CAPS (importing the CLI would drag node built-ins
@@ -214,12 +214,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
   const [selected, setSelected] = useState<Record<string, boolean>>({});
   const [captions, setCaptions] = useState<Record<string, string>>({});
   const [scheduleLocal, setScheduleLocal] = useState("");
-  // YouTube's privacy for THIS publish, always starting at private
-  // (2026-08-29). Deliberately not persisted anywhere — not the pack, not the
-  // workdir, not localStorage: postiz.ts defaults an absent privacy to
-  // private precisely because publishing to a subscriber list must be an act,
-  // and a remembered "public" would turn the next publish into one nobody
-  // chose. Every open of this modal asks again.
+  // Always reset YouTube privacy to private on open so public uploads require explicit choice.
   const [youtubePrivacy, setYoutubePrivacy] = useState<PanelYoutubePrivacy>("private");
   const scheduleRef = React.useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -308,12 +303,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
   const onPublish = async (): Promise<void> => {
     setBusy(true);
     setSendError(null);
-    // Poll the encode's progress while the POST is in flight (2026-08-29):
-    // the server runs the delivery encode synchronously behind this one
-    // fetch, so this side-channel is the only live feedback. First tick
-    // fires immediately — a 1s blank stare before the first number would
-    // read as a hang. Poll errors are swallowed: the POST's own error
-    // handling is the loud path, a missed sample is not.
+    // Poll encode progress while POST is in flight; ignore transient poll errors.
     const tick = (): void => {
       void fetch("/api/publish/progress")
         .then((res) => res.json() as Promise<{ progress?: PublishProgressInfo | null }>)
@@ -479,12 +469,12 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
       title="Publish to social"
       testId="publish-modal"
       width={640}
-      panelStyle={{ maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100vh - 96px)", padding: 24 }}
+      panelStyle={{ maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100dvh - 96px)", padding: 24 }}
       footer={
         info !== null && info.configured && info.reachable !== false && info.packAvailable && !loadError ? (
           <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
-              Sends through your Postiz instance, on your accounts — nothing goes anywhere
+              Sends through your Postiz instance on your connected accounts. Nothing goes anywhere
               until you press the button.
             </div>
             <button
@@ -571,15 +561,15 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
             {receipt !== null ? (
               <div data-testid="publish-receipt-note" style={{ ...subtitle, marginTop: 8 }}>
                 This project already published on {receipt.publishedAt} to{" "}
-                {receipt.targets.map((t) => t.provider).join(", ")} — publishing again will post
+                {receipt.targets.map((t) => t.provider).join(", ")}. Publishing again will post
                 it again.
               </div>
             ) : null}
             <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>Accounts</label>
+              <div style={labelStyle}>Accounts</div>
               {(info.integrations ?? []).length === 0 ? (
                 <div style={subtitle}>
-                  No accounts connected in Postiz yet — connect them there first.
+                  No accounts connected in Postiz yet. Connect them there first.
                 </div>
               ) : null}
               <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
@@ -658,7 +648,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
                               }}
                             >
                               {channel.name}
-                              {note !== null ? ` — ${note}` : ""}
+                              {note !== null ? ` (${note})` : ""}
                             </button>
                           );
                         })}
@@ -671,7 +661,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
                             data-testid={`publish-mixed-${group.network}`}
                             style={{ ...subtitle, marginBottom: 6 }}
                           >
-                            These channels had different captions — editing here sets one for
+                            These channels had different captions. Editing here sets one for
                             every channel you pick in this group.
                           </div>
                         ) : null}
@@ -700,13 +690,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
                             : ""}
                         </div>
                         {group.network === "youtube" ? (
-                          // The one platform whose upload carries a privacy
-                          // status, so the control lives in ITS group rather
-                          // than in the shared footer. Before this, every
-                          // panel publish took postiz.ts's private default
-                          // with no way to override it, and two videos the
-                          // user believed were published sat private on the
-                          // channel (2026-08-29).
+                          // YouTube privacy lives in its network group so uploads can override the private default.
                           <div style={{ marginTop: 8 }}>
                             <label style={{ ...counterText, marginRight: 8 }} htmlFor="publish-youtube-privacy">
                               Privacy
@@ -833,20 +817,16 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
               })}
             </div>
             <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>When</label>
+              <label htmlFor="publish-schedule-input" style={labelStyle}>When</label>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input
+                  id="publish-schedule-input"
                   ref={scheduleRef}
                   data-testid="publish-schedule"
                   type="datetime-local"
                   value={scheduleLocal}
                   onChange={(e) => setScheduleLocal(e.target.value)}
-                  // The WHOLE field opens the calendar, not just the browser's
-                  // 12px icon (2026-08-29): the native control reads as a text
-                  // mask, so it looked like something to type by hand.
-                  // `showPicker` throws without a user gesture and is absent in
-                  // some engines — either way typing still works, which is why
-                  // this is a bare try/catch rather than a capability probe.
+                  // Open the native date picker on field click; fall back to typing if unsupported.
                   onClick={() => {
                     try {
                       scheduleRef.current?.showPicker?.();
@@ -889,7 +869,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
             ) : null}
             {busy ? (
               <div data-testid="publish-busy-note" style={{ ...subtitle, marginTop: 12 }}>
-                Encoding the delivery file and uploading through Postiz — this can take a few
+                Encoding the delivery file and uploading through Postiz. This can take a few
                 minutes for a long video.
               </div>
             ) : null}
@@ -906,7 +886,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
   );
 };
 
-// ---- styles (the YoutubePanel palette) -------------------------------------
+// Styles
 
 const backdrop: React.CSSProperties = {
   position: "fixed",
@@ -921,7 +901,7 @@ const backdrop: React.CSSProperties = {
 const panel: React.CSSProperties = {
   width: 640,
   maxWidth: "calc(100vw - 48px)",
-  maxHeight: "calc(100vh - 96px)",
+  maxHeight: "calc(100dvh - 96px)",
   overflowY: "auto",
   background: "#121218",
   border: "1px solid #2C2C38",

@@ -76,12 +76,12 @@ export function unavailableMessage(reason: ThumbnailReason | undefined): string 
     case "no-youtube":
       return (
         "This project was produced without the YouTube pack. The AI thumbnail needs " +
-        "--youtube — run produce with it (or set \"youtube\": true in " +
+        "--youtube. Run produce with it (or set \"youtube\": true in " +
         "~/.ossclip/config.json) and render once."
       );
     case "no-portrait":
       return (
-        "No portrait photo is configured — the thumbnail uses it as the likeness " +
+        "No portrait photo is configured. The thumbnail uses it as the likeness " +
         "reference. Set \"portrait\" in ~/.ossclip/config.json or run produce with " +
         "--portrait <path>."
       );
@@ -269,7 +269,7 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
         <>
           {info.status === "skipped" ? (
             <div data-testid="thumbnail-skipped-note" style={{ ...subtitle, marginTop: 8 }}>
-              Thumbnail was skipped at the concept approval prompt — regenerating
+              Thumbnail was skipped at the concept approval prompt. Regenerating
               replaces that decision.
             </div>
           ) : null}
@@ -283,7 +283,7 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
                 />
               ) : (
                 <div data-testid="thumbnail-placeholder" style={placeholder}>
-                  No thumbnail generated yet — edit the concept and hit Regenerate.
+                  No thumbnail generated yet. Edit the concept and click Regenerate.
                 </div>
               )}
             </div>
@@ -343,10 +343,11 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
               </div>
             ) : null}
             <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>
-                Overlay text — the words ON the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
+              <label htmlFor="thumbnail-overlay-input" style={labelStyle}>
+                Overlay text: words on the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
               </label>
               <input
+                id="thumbnail-overlay-input"
                 data-testid="thumbnail-overlay-input"
                 type="text"
                 maxLength={OVERLAY_CHAR_CAP}
@@ -356,8 +357,9 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
               />
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Scene — what the image shows</label>
+              <label htmlFor="thumbnail-scene-input" style={labelStyle}>Scene: what the image shows</label>
               <textarea
+                id="thumbnail-scene-input"
                 data-testid="thumbnail-scene-input"
                 value={scene}
                 onChange={(e) => setScene(e.target.value)}
@@ -366,8 +368,9 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
               />
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Style notes — palette, lighting, mood</label>
+              <label htmlFor="thumbnail-style-input" style={labelStyle}>Style notes: palette, lighting, mood</label>
               <textarea
+                id="thumbnail-style-input"
                 data-testid="thumbnail-style-input"
                 value={styleNotes}
                 onChange={(e) => setStyleNotes(e.target.value)}

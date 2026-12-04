@@ -146,7 +146,7 @@ export const ProjectPicker: React.FC<{
       title={required ? "open a project" : "switch project"}
       subtitle={
         <>
-          A project is a work directory a `ossclip produce` run wrote — the folder holding
+          A project is a work directory written by `ossclip produce`, holding
           render-props.json.
         </>
       }
@@ -211,7 +211,7 @@ export const ProjectPicker: React.FC<{
         <div style={browseSection}>
           <div style={sectionTitle}>browse</div>
           <div style={{ color: "#85858F", fontSize: 12, marginBottom: 6 }}>
-            Folders only — hidden ones are omitted, and any projects produced inside a folder
+            Folders only. Hidden ones are omitted, and any projects produced inside a folder
             show up directly as <span style={{ color: "#FFE14D" }}>▸ .ossclip/…</span> entries.
           </div>
           {listing ? (

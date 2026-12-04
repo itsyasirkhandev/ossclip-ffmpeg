@@ -209,6 +209,6 @@ export function chipMenuLabels(seam: Pick<RemovalSeam, "vetoed" | "reason">): {
 } {
   return {
     keep: seam.vetoed ? "Re-remove" : "Keep this (preview plays it)",
-    dismiss: seam.reason !== undefined ? `Not a ${seam.reason} — remove marker` : "Remove marker — keep as footage",
+    dismiss: seam.reason !== undefined ? `Not a ${seam.reason} (remove marker)` : "Remove marker (keep as footage)",
   };
 }

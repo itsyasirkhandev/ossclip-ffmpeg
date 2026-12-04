@@ -1476,14 +1476,14 @@ export const TranscriptPanel: React.FC<{
     if (key === null) return undefined;
     const win = edits.doc.captionLineWindows[key];
     if (win !== undefined) {
-      return `caption placed at ${win.srcStart.toFixed(2)}s–${win.srcEnd.toFixed(2)}s of the source — Timing to change`;
+      return `caption placed at ${win.srcStart.toFixed(2)}s–${win.srcEnd.toFixed(2)}s of the source (use Timing to change)`;
     }
     const nudge = edits.doc.captionLineTiming[key];
     return nudge === undefined
       ? undefined
       : // ms readout, the doc's own unit rounded for humans — `in` is the
         // caption's opening seam, `out` its closing one.
-        `caption timing adjusted (${Math.round(nudge.lead * 1000)}ms in / ${Math.round(nudge.tail * 1000)}ms out) — Timing to change`;
+        `caption timing adjusted (${Math.round(nudge.lead * 1000)}ms in / ${Math.round(nudge.tail * 1000)}ms out, use Timing to change)`;
   };
 
   /** How many CAPTIONS the current selection covers — the gesture snaps to
@@ -1950,15 +1950,15 @@ export const TranscriptPanel: React.FC<{
         </div>
         {helpOpen ? (
           <div data-testid="transcript-help" style={scopeNote}>
-            Drag across words — or shift-click — to mark a run. Its toolbar
-            offers Edit (rewrite freely — word count may change, captions
+            Drag across words (or shift-click) to mark a run. Its toolbar
+            offers Edit (rewrite freely; word count may change, captions
             only; works on a single word too, the way to split a merged one),
-            Timing (whole CAPTIONS — drag the waveform handles to move when
+            Timing (whole captions: drag the waveform handles to move when
             they come in and go out, or drag between them to shift them all,
-            taking the time from the captions either side) and Delete —
-            from the captions only (restorable — the word stays here and in
+            taking the time from the captions either side), and Delete
+            from the captions only (restorable: the word stays here and in
             the audio) or from the video too, on the next Render. Double-click
-            retype stays 1:1 — word count and timing fixed, so scene anchors
+            retype stays 1:1 with word count and timing fixed so scene anchors
             and the caption highlight keep working.
           </div>
         ) : null}
@@ -2110,19 +2110,19 @@ export const TranscriptPanel: React.FC<{
             return key !== null && overlappingKeys.has(key);
           })();
           const baseTitle = isHidden(w)
-            ? "hidden from captions — select and Restore"
+            ? "hidden from captions (select and Restore)"
             : rangeEntry !== undefined
               ? // Inside a LIVE rewrite: the 1:1 retype is refused
                 // (`openRetype`), so the title routes to the one
                 // gesture that works, naming the run it belongs to.
-                `part of a rewritten range (was “${rangeEntry.was}”) — select it and use Edit`
+                `part of a rewritten range (was “${rangeEntry.was}”), select it and use Edit`
               : w.synthetic
                 ? // A minted word whose entry is gone (hand-edited
                   // doc): no base WORD to name, so the title names
                   // its own base fallback.
-                  `rewritten (was “${w.base}”) — select and Edit to change`
+                  `rewritten (was “${w.base}”), select and Edit to change`
                 : w.live !== w.base
-                  ? `edited (was “${w.base}”) — double-click to retype`
+                  ? `edited (was “${w.base}”), double-click to retype`
                   : "click to jump · double-click to retype";
           return (
             <React.Fragment key={w.index}>
@@ -2295,15 +2295,15 @@ export const TranscriptPanel: React.FC<{
                 anySelectedAnchorless
                   ? // The §137 refusal, same wording as the delete items: a
                     // word with no source anchor cannot carry an edit.
-                    "A selected word has no source anchor (this project predates them) — re-run produce first"
+                    "A selected word has no source anchor (this project predates them). Re-run produce first."
                   : selectionRangeEntry !== undefined
                     ? // The gesture expands to the covered entry's whole run
                       // (`openRangeEdit`) — say so, instead of promising a
                       // 1:1 retype a covered word cannot carry.
                       "Re-edit the rewritten range this selection touches"
                     : selected.length === 1
-                      ? "Retype this word (1:1 — same as double-click)"
-                      : "Rewrite these words as free text — word count may change"
+                      ? "Retype this word (1:1, same as double-click)"
+                      : "Rewrite these words as free text (word count may change)"
               }
             >
               Edit
@@ -2321,7 +2321,7 @@ export const TranscriptPanel: React.FC<{
                   ? // The §137 refusal — a timing nudge is keyed by the
                     // caption's first word's source anchor like every other
                     // caption edit.
-                    "A selected word has no source anchor (this project predates them) — re-run produce first"
+                    "A selected word has no source anchor (this project predates them). Re-run produce first."
                   : selectedCaptionCount === 1
                     ? "Adjust when this caption appears and leaves"
                     : `Adjust when these ${selectedCaptionCount} captions appear and leave`
@@ -2353,7 +2353,7 @@ export const TranscriptPanel: React.FC<{
                     // Each open starts on the base two rows, never mid-accordion.
                     setDeleteAllOpen(false);
                   }}
-                  title="Delete these words — from the captions only, or from the video too"
+                  title="Delete these words from the captions only, or from the video too"
                 >
                   Delete ▾
                 </MenuItem>
@@ -2371,8 +2371,8 @@ export const TranscriptPanel: React.FC<{
                       disabled={anySelectedAnchorless}
                       title={
                         anySelectedAnchorless
-                          ? "A selected word has no source anchor (this project predates them) — re-run produce first"
-                          : "Hide these words from the captions — restorable, the words stay here and in the audio"
+                          ? "A selected word has no source anchor (this project predates them). Re-run produce first."
+                          : "Hide these words from the captions (restorable; words stay here and in the audio)"
                       }
                     >
                       Delete captions
@@ -2392,8 +2392,8 @@ export const TranscriptPanel: React.FC<{
                           ? // The §137 refusal, worded: a word with no source anchor
                             // cannot carry a hide, and disabling with the reason
                             // beats a delete that silently skips part of the selection.
-                            "A selected word has no source anchor (this project predates them) — re-run produce first"
-                          : "Delete these words — from the captions only, or from the video too"
+                            "A selected word has no source anchor (this project predates them). Re-run produce first."
+                          : "Delete these words from the captions only, or from the video too"
                       }
                     >
                       Delete + video…
@@ -2410,7 +2410,7 @@ export const TranscriptPanel: React.FC<{
                         onClick={() => setDeleteAllOpen((v) => !v)}
                         title={`This ${selected.length === 1 ? "word" : "phrase"} occurs in ${
                           deleteAll.others
-                        } other place${deleteAll.others === 1 ? "" : "s"} — delete every occurrence`}
+                        } other place${deleteAll.others === 1 ? "" : "s"} (delete every occurrence)`}
                       >
                         {`Delete all (${deleteAll.others}) ${deleteAllOpen ? "▴" : "▾"}`}
                       </MenuItem>
@@ -2427,7 +2427,7 @@ export const TranscriptPanel: React.FC<{
                           disabled={!deleteAll.plan.targets.includes("caption")}
                           title={
                             deleteAll.plan.targets.includes("caption")
-                              ? "Hide every occurrence from the captions — restorable, the words stay here and in the audio"
+                              ? "Hide every occurrence from the captions (restorable; words stay here and in the audio)"
                               : "Every occurrence is already hidden from the captions"
                           }
                         >
@@ -2448,8 +2448,8 @@ export const TranscriptPanel: React.FC<{
                           disabled={!deleteAll.plan.targets.includes("caption-video")}
                           title={
                             deleteAll.plan.targets.includes("caption-video")
-                              ? "Cut every occurrence out of the video on the next Render — the captions disappear now"
-                              : "Can't cut these occurrences from the video — a rewritten word has interpolated timestamps, or every range is already cut"
+                              ? "Cut every occurrence out of the video on the next Render (captions disappear now)"
+                              : "Can't cut these occurrences from the video: a rewritten word has interpolated timestamps, or every range is already cut"
                           }
                         >
                           Delete all + video…
@@ -2526,7 +2526,7 @@ export const TranscriptPanel: React.FC<{
                 data-testid="transcript-apply-all"
                 style={toolbarButton}
                 onClick={() => commitRangeAll(rangeEditing)}
-                title="Rewrite this selection AND every other place the same words occur — one undo step"
+                title="Rewrite this selection and every other place the same words occur (one undo step)"
               >
                 Apply to all ({occurrences.length})
               </button>
@@ -2715,7 +2715,7 @@ export const TranscriptPanel: React.FC<{
                 title={
                   timedCaptionCount === 1
                     ? "Store where this caption sits in the source audio"
-                    : "Store where these captions sit in the source audio — one undo step for the whole gesture"
+                    : "Store where these captions sit in the source audio (one undo step for the whole gesture)"
                 }
               >
                 Apply
