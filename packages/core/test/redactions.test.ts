@@ -12,9 +12,11 @@ import {
   RedactionStyleSchema,
   TimeMap,
   coalesceKeyframeRedactions,
+  clampRedactionRect,
   matchSecretTokens,
   mergeAdjacentRects,
   mergeDetectionFrames,
+  mergeRedactions,
   resolveRedactions,
   type OcrWord,
 } from "../src/browser";
@@ -550,5 +552,77 @@ describe("browser safety of redactions contract", () => {
     expect(src).not.toMatch(/from\s+["']node:/);
     expect(src).not.toMatch(/from\s+["']tesseract\.js["']/);
     expect(src).not.toMatch(/import\(\s*["']tesseract\.js["']\s*\)/);
+  });
+});
+
+describe("clampRedactionRect & mergeRedactions", () => {
+  it("clamps coordinates and enforces MIN_REDACTION_RECT_SIZE", () => {
+    expect(clampRedactionRect({ x: -0.2, y: 0.99, w: 0.001, h: 0.5 })).toEqual({
+      x: 0,
+      y: 0.5,
+      w: MIN_REDACTION_RECT_SIZE,
+      h: 0.5,
+    });
+    expect(clampRedactionRect({ x: 0.9, y: 0.2, w: 0.3, h: 0.2 })).toEqual({
+      x: 0.7,
+      y: 0.2,
+      w: 0.3,
+      h: 0.2,
+    });
+  });
+
+  it("merges auto and manual redactions while honoring hiddenRedactions", () => {
+    const auto = [
+      RedactionSchema.parse({
+        id: "auto-0",
+        srcStart: 1,
+        srcEnd: 3,
+        rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 },
+        source: "auto",
+      }),
+      RedactionSchema.parse({
+        id: "auto-1",
+        srcStart: 4,
+        srcEnd: 6,
+        rect: { x: 0.2, y: 0.2, w: 0.2, h: 0.05 },
+        source: "auto",
+      }),
+    ];
+    const manual = [
+      RedactionSchema.parse({
+        id: "auto-0",
+        srcStart: 1,
+        srcEnd: 3,
+        rect: { x: 0.15, y: 0.15, w: 0.25, h: 0.05 },
+        style: "solid",
+        source: "manual",
+      }),
+      RedactionSchema.parse({
+        id: "blur-1",
+        srcStart: 7,
+        srcEnd: 9,
+        rect: { x: 0.3, y: 0.4, w: 0.3, h: 0.1 },
+        style: "pixelate",
+        source: "manual",
+      }),
+    ];
+    const merged = mergeRedactions(auto, manual, ["auto-1"]);
+    expect(merged.map((r) => r.id)).toEqual(["auto-0", "blur-1"]);
+    expect(merged[0]!.style).toBe("solid");
+  });
+
+  it("preserves hiddenRedactions through OverrideDocSchema and remapOverridesThroughRecut", () => {
+    const base = OverrideDocSchema.parse({});
+    expect("hiddenRedactions" in base && base.hiddenRedactions !== undefined).toBe(false);
+
+    const withHidden = OverrideDocSchema.parse({ hiddenRedactions: ["auto-0"] });
+    const oldMap = new TimeMap([{ srcIn: 0, srcOut: 10, kind: "keep" }]);
+    const newMap = new TimeMap([
+      { srcIn: 0, srcOut: 3, kind: "keep" },
+      { srcIn: 3, srcOut: 4, kind: "remove" },
+      { srcIn: 4, srcOut: 10, kind: "keep" },
+    ]);
+    const remapped = remapOverridesThroughRecut(withHidden, oldMap, newMap);
+    expect(remapped.doc.hiddenRedactions).toEqual(["auto-0"]);
   });
 });

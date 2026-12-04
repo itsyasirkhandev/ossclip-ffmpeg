@@ -3,6 +3,7 @@ import {
   captionEditWas,
   captionKeyFor,
   captionRangeEditWas,
+  clampRedactionRect,
   isLegacyCaptionKey,
   clearElementTransform,
   clearGraphicRect,
@@ -16,6 +17,9 @@ import {
   type ElementTransform,
   type Layout,
   type OverrideDoc,
+  type Redaction,
+  type RedactionRect,
+  type RedactionStyle,
   type RemovalReason,
   type SceneComponentId,
   type SceneCue,
@@ -333,6 +337,24 @@ export type EditAction =
   /** Delete an ADDED placement: spliced out, not muted — there is no plan
    * entry left behind for a ghost to negate. */
   | { type: "removeSfxAdded"; id: string }
+  | { type: "addRedaction"; redaction: Redaction }
+  | {
+      type: "patchRedaction";
+      id: string;
+      patch: {
+        srcStart?: number;
+        srcEnd?: number;
+        rect?: RedactionRect;
+        style?: RedactionStyle;
+        label?: string;
+      };
+      /** Provided when editing an auto-detected redaction not yet in `doc.redactions`. */
+      base?: Redaction;
+      coalesce?: string;
+    }
+  | { type: "removeRedaction"; id: string; isAuto?: boolean }
+  | { type: "restoreRedaction"; id: string }
+  | { type: "resetRedaction"; id: string }
   | { type: "patchTheme"; patch: Record<string, unknown> }
   | { type: "undo" }
   | { type: "redo" }
@@ -1358,6 +1380,96 @@ export function editReducer(state: EditState, action: EditAction): EditState {
       if (added.length === slot.added.length) return state;
       return commit(withSfx(state.doc, { ...slot, added }));
     }
+    case "addRedaction": {
+      const r: Redaction = {
+        ...action.redaction,
+        rect: clampRedactionRect(action.redaction.rect),
+      };
+      if (!(r.srcEnd > r.srcStart)) return state;
+      const filtered = state.doc.redactions.filter((x) => x.id !== r.id);
+      const nextHidden = state.doc.hiddenRedactions?.filter((id) => id !== r.id);
+      const doc: OverrideDoc = {
+        ...state.doc,
+        redactions: [...filtered, r],
+      };
+      if (nextHidden && nextHidden.length > 0) doc.hiddenRedactions = nextHidden;
+      else delete doc.hiddenRedactions;
+      return commit(doc);
+    }
+    case "patchRedaction": {
+      const idx = state.doc.redactions.findIndex((x) => x.id === action.id);
+      const existing = idx >= 0 ? state.doc.redactions[idx]! : action.base;
+      if (!existing) return state;
+      const srcStart = Math.max(0, action.patch.srcStart ?? existing.srcStart);
+      const rawEnd = Math.max(0, action.patch.srcEnd ?? existing.srcEnd);
+      const srcEnd = rawEnd > srcStart ? rawEnd : srcStart + 0.05;
+      const rect = action.patch.rect ? clampRedactionRect(action.patch.rect) : existing.rect;
+      const style = action.patch.style ?? existing.style;
+      const label =
+        action.patch.label !== undefined
+          ? action.patch.label.trim()
+            ? action.patch.label
+            : undefined
+          : existing.label;
+      const next: Redaction = {
+        id: existing.id,
+        srcStart,
+        srcEnd,
+        rect,
+        style,
+        ...(label !== undefined ? { label } : {}),
+        source: "manual",
+      };
+      if (
+        idx >= 0 &&
+        existing.srcStart === next.srcStart &&
+        existing.srcEnd === next.srcEnd &&
+        existing.style === next.style &&
+        existing.label === next.label &&
+        existing.rect.x === next.rect.x &&
+        existing.rect.y === next.rect.y &&
+        existing.rect.w === next.rect.w &&
+        existing.rect.h === next.rect.h
+      ) {
+        return state;
+      }
+      const nextRedactions =
+        idx >= 0
+          ? state.doc.redactions.map((x, i) => (i === idx ? next : x))
+          : [...state.doc.redactions, next];
+      return commit({ ...state.doc, redactions: nextRedactions }, action.coalesce);
+    }
+    case "removeRedaction": {
+      const nextRedactions = state.doc.redactions.filter((x) => x.id !== action.id);
+      const removedManual = nextRedactions.length !== state.doc.redactions.length;
+      const alreadyHidden = state.doc.hiddenRedactions?.includes(action.id) ?? false;
+      if (!removedManual && (!action.isAuto || alreadyHidden)) return state;
+      const doc: OverrideDoc = { ...state.doc, redactions: nextRedactions };
+      if (action.isAuto && !alreadyHidden) {
+        doc.hiddenRedactions = [...(state.doc.hiddenRedactions ?? []), action.id];
+      }
+      return commit(doc);
+    }
+    case "restoreRedaction": {
+      const cur = state.doc.hiddenRedactions;
+      if (!cur || !cur.includes(action.id)) return state;
+      const nextHidden = cur.filter((id) => id !== action.id);
+      const doc: OverrideDoc = { ...state.doc };
+      if (nextHidden.length > 0) doc.hiddenRedactions = nextHidden;
+      else delete doc.hiddenRedactions;
+      return commit(doc);
+    }
+    case "resetRedaction": {
+      const nextRedactions = state.doc.redactions.filter((x) => x.id !== action.id);
+      const nextHidden = state.doc.hiddenRedactions?.filter((id) => id !== action.id);
+      const changedManual = nextRedactions.length !== state.doc.redactions.length;
+      const changedHidden = (nextHidden?.length ?? 0) !== (state.doc.hiddenRedactions?.length ?? 0);
+      if (!changedManual && !changedHidden) return state;
+      const doc: OverrideDoc = { ...state.doc, redactions: nextRedactions };
+      if (nextHidden && nextHidden.length > 0) doc.hiddenRedactions = nextHidden;
+      else delete doc.hiddenRedactions;
+      return commit(doc);
+    }
     case "patchTheme":
       return commit({ ...state.doc, theme: { ...state.doc.theme, ...action.patch } });
     case "undo": {
@@ -1554,6 +1666,23 @@ export function useEdits() {
       coalesce?: string,
     ) => dispatch({ type: "patchSfxAdded", id, patch, coalesce }),
     removeSfxAdded: (id: string) => dispatch({ type: "removeSfxAdded", id }),
+    addRedaction: (redaction: Redaction) => dispatch({ type: "addRedaction", redaction }),
+    patchRedaction: (
+      id: string,
+      patch: {
+        srcStart?: number;
+        srcEnd?: number;
+        rect?: RedactionRect;
+        style?: RedactionStyle;
+        label?: string;
+      },
+      base?: Redaction,
+      coalesce?: string,
+    ) => dispatch({ type: "patchRedaction", id, patch, base, coalesce }),
+    removeRedaction: (id: string, isAuto?: boolean) =>
+      dispatch({ type: "removeRedaction", id, isAuto }),
+    restoreRedaction: (id: string) => dispatch({ type: "restoreRedaction", id }),
+    resetRedaction: (id: string) => dispatch({ type: "resetRedaction", id }),
     patchTheme: (patch: Record<string, unknown>) => dispatch({ type: "patchTheme", patch }),
   };
 }

@@ -71,6 +71,41 @@ export interface ResolvedRedaction {
 const OVERLAP_EPS = 1e-9;
 
 /**
+ * Clamp a redaction rect into normalized `[0, 1]` bounds while keeping `w` and
+ * `h` at least `MIN_REDACTION_RECT_SIZE` so schema validation never fails.
+ */
+export function clampRedactionRect(rect: RedactionRect): RedactionRect {
+  const w = Math.max(MIN_REDACTION_RECT_SIZE, Math.min(1, rect.w));
+  const h = Math.max(MIN_REDACTION_RECT_SIZE, Math.min(1, rect.h));
+  const x = Math.max(0, Math.min(1 - w, rect.x));
+  const y = Math.max(0, Math.min(1 - h, rect.y));
+  return { x, y, w, h };
+}
+
+/**
+ * Merge auto-detected credential redactions with manual `overrides.json`
+ * entries and optional hidden auto-redaction ids. Manual entries override auto
+ * entries sharing the same `id`, hidden ids suppress matching auto/manual
+ * entries, and remaining manual regions are appended.
+ */
+export function mergeRedactions(
+  autoRedactions: readonly Redaction[],
+  manualRedactions: readonly Redaction[],
+  hiddenIds: readonly string[] = [],
+): Redaction[] {
+  const hidden = hiddenIds.length > 0 ? new Set(hiddenIds) : null;
+  const overriddenIds =
+    manualRedactions.length > 0 ? new Set(manualRedactions.map((r) => r.id)) : null;
+  const visibleAuto = autoRedactions.filter(
+    (r) => !hidden?.has(r.id) && !overriddenIds?.has(r.id),
+  );
+  const visibleManual = hidden
+    ? manualRedactions.filter((r) => !hidden.has(r.id))
+    : [...manualRedactions];
+  return [...visibleAuto, ...visibleManual];
+}
+
+/**
  * Project source-anchored redactions through `timeMap.spans` onto output time.
  *
  * A span that crosses a cut is split into one entry per surviving kept span;

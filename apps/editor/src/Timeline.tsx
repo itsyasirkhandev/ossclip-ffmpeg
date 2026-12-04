@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { KeptSpan, SceneCue, Segment } from "@ossclip/core/browser";
+import type {
+  KeptSpan,
+  Redaction,
+  ResolvedRedaction,
+  SceneCue,
+  Segment,
+} from "@ossclip/core/browser";
 import { chipMenuLabels, removalSeams, type RemovalSeam } from "./cleanup";
 import { ContextMenu } from "./ContextMenu";
 import {
@@ -149,6 +155,10 @@ interface TimelineProps {
    * one-selection-at-a-time rule App owns. */
   sfxSelected?: string | null;
   onSelectSfx?: (key: string | null) => void;
+  redactions?: readonly Redaction[];
+  resolvedRedactions?: readonly ResolvedRedaction[];
+  redactionSelected?: string | null;
+  onSelectRedaction?: (id: string | null) => void;
 }
 
 interface DragState {
@@ -429,6 +439,10 @@ export const Timeline: React.FC<TimelineProps> = ({
   sfxWords = [],
   sfxSelected = null,
   onSelectSfx,
+  redactions = [],
+  resolvedRedactions = [],
+  redactionSelected = null,
+  onSelectRedaction,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef<DragState | null>(null);
@@ -463,6 +477,23 @@ export const Timeline: React.FC<TimelineProps> = ({
   // render — React warns, and the warning is right).
   const sfxDragRef = useRef(sfxDrag);
   sfxDragRef.current = sfxDrag;
+  const blurPressRef = useRef<{
+    id: string;
+    idx: number;
+    mode: "move" | "start" | "end";
+    startX: number;
+    origStart: number;
+    origEnd: number;
+    moved: boolean;
+  } | null>(null);
+  const [blurDrag, setBlurDrag] = useState<{
+    id: string;
+    idx: number;
+    outStart: number;
+    outEnd: number;
+  } | null>(null);
+  const blurDragRef = useRef(blurDrag);
+  blurDragRef.current = blurDrag;
   const [dragPreview, setDragPreview] = useState<{
     sceneId: string;
     startSec: number;
@@ -700,6 +731,33 @@ export const Timeline: React.FC<TimelineProps> = ({
         setSfxDrag({ key: sfxPress.marker.key, word, atSec });
         return;
       }
+      const blurPress = blurPressRef.current;
+      if (blurPress && durationSec > 0) {
+        if (!blurPress.moved && Math.abs(e.clientX - blurPress.startX) < MOVE_THRESHOLD_PX) return;
+        blurPress.moved = true;
+        const r = trackRef.current?.getBoundingClientRect();
+        if (!r || r.width <= 0) return;
+        const deltaSec = ((e.clientX - blurPress.startX) / r.width) * durationSec;
+        const minDur = Math.min(0.1, durationSec);
+        let nextStart = blurPress.origStart;
+        let nextEnd = blurPress.origEnd;
+        if (blurPress.mode === "move") {
+          const span = blurPress.origEnd - blurPress.origStart;
+          nextStart = Math.max(0, Math.min(durationSec - span, blurPress.origStart + deltaSec));
+          nextEnd = nextStart + span;
+        } else if (blurPress.mode === "start") {
+          nextStart = Math.max(0, Math.min(blurPress.origEnd - minDur, blurPress.origStart + deltaSec));
+        } else {
+          nextEnd = Math.min(durationSec, Math.max(blurPress.origStart + minDur, blurPress.origEnd + deltaSec));
+        }
+        setBlurDrag({
+          id: blurPress.id,
+          idx: blurPress.idx,
+          outStart: nextStart,
+          outEnd: nextEnd,
+        });
+        return;
+      }
       // A track scrub follows the pointer continuously (Task 3) — like any
       // video player's seek bar, not click-only.
       if (scrubbingRef.current) {
@@ -845,6 +903,27 @@ export const Timeline: React.FC<TimelineProps> = ({
         }
         return;
       }
+      const blurPress = blurPressRef.current;
+      if (blurPress) {
+        blurPressRef.current = null;
+        const drag = blurDragRef.current;
+        setBlurDrag(null);
+        if (blurPress.moved && drag && drag.id === blurPress.id) {
+          const base = redactions.find((r) => r.id === drag.id);
+          if (base) {
+            const toSrc = (t: number): number =>
+              Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+            const srcStart = Math.max(0, toSrc(drag.outStart));
+            const rawEnd = toSrc(drag.outEnd);
+            const srcEnd =
+              rawEnd > srcStart + 0.05
+                ? rawEnd
+                : Math.round((srcStart + Math.max(0.1, drag.outEnd - drag.outStart)) * 1000) / 1000;
+            edits.patchRedaction(drag.id, { srcStart, srcEnd }, base);
+          }
+        }
+        return;
+      }
       const press = blockPressRef.current;
       if (press) {
         blockPressRef.current = null;
@@ -903,7 +982,7 @@ export const Timeline: React.FC<TimelineProps> = ({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords]);
+  }, [cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, redactions]);
 
   const playheadPct = durationSec > 0 ? Math.min(1, frame / fps / durationSec) * 100 : 0;
 
@@ -1200,6 +1279,71 @@ export const Timeline: React.FC<TimelineProps> = ({
                         opacity: m.muted ? 0.45 : 1,
                         ...(m.kind === "added" ? { borderStyle: "dashed" } : {}),
                       }}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {resolvedRedactions.length === 0 ? null : (
+            <div data-testid="blur-lane" style={blurLane}>
+              {resolvedRedactions.map((r, idx) => {
+                const dragging = blurDrag?.id === r.id && blurDrag.idx === idx;
+                const outStart = dragging ? blurDrag.outStart : r.outStart;
+                const outEnd = dragging ? blurDrag.outEnd : r.outEnd;
+                const leftPct =
+                  durationSec > 0 ? Math.min(100, Math.max(0, (outStart / durationSec) * 100)) : 0;
+                const widthPct =
+                  durationSec > 0
+                    ? Math.min(100 - leftPct, Math.max(0, ((outEnd - outStart) / durationSec) * 100))
+                    : 0;
+                const selected = redactionSelected === r.id;
+                const meta = redactions.find((m) => m.id === r.id);
+                const labelText = meta?.label || r.id;
+                const startDrag =
+                  (mode: "move" | "start" | "end") => (e: React.MouseEvent) => {
+                    if (e.button === 2) return;
+                    e.stopPropagation();
+                    e.preventDefault();
+                    onSelectRedaction?.(r.id);
+                    blurPressRef.current = {
+                      id: r.id,
+                      idx,
+                      mode,
+                      startX: e.clientX,
+                      origStart: r.outStart,
+                      origEnd: r.outEnd,
+                      moved: false,
+                    };
+                  };
+                return (
+                  <div
+                    key={`${r.id}:${idx}`}
+                    data-testid={`blur-block-${r.id}`}
+                    {...(selected ? { "data-selected": "true" } : {})}
+                    title={`${labelText} (${r.style}) · drag to move or trim edges`}
+                    onMouseDown={startDrag("move")}
+                    style={{
+                      ...blurBlock,
+                      left: `${leftPct}%`,
+                      width: `${widthPct}%`,
+                      borderColor: selected ? "#5b8cff" : BLUR_COLOR,
+                      background: selected ? "rgba(91, 140, 255, 0.28)" : "rgba(167, 139, 250, 0.22)",
+                      zIndex: selected || dragging ? 3 : 1,
+                    }}
+                  >
+                    <span style={blurBlockLabel}>
+                      {labelText} · {r.style}
+                    </span>
+                    <div
+                      data-testid={`blur-edge-start-${r.id}`}
+                      onMouseDown={startDrag("start")}
+                      style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }}
+                    />
+                    <div
+                      data-testid={`blur-edge-end-${r.id}`}
+                      onMouseDown={startDrag("end")}
+                      style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }}
                     />
                   </div>
                 );
@@ -1815,6 +1959,39 @@ const markerChip: React.CSSProperties = {
  * playhead's yellow, the cut's red, or the kept band's violet: an effect is
  * neither a time, a removal, nor a revival. */
 const SFX_COLOR = "#4ECDC4";
+const BLUR_COLOR = "#A78BFA";
+
+const blurLane: React.CSSProperties = {
+  position: "relative",
+  height: 18,
+  marginBottom: 2,
+};
+
+const blurBlock: React.CSSProperties = {
+  position: "absolute",
+  top: 1,
+  bottom: 1,
+  minWidth: 10,
+  borderRadius: 4,
+  border: `1px solid ${BLUR_COLOR}`,
+  display: "flex",
+  alignItems: "center",
+  padding: "0 5px",
+  overflow: "hidden",
+  boxSizing: "border-box",
+  cursor: "grab",
+  userSelect: "none",
+};
+
+const blurBlockLabel: React.CSSProperties = {
+  fontSize: 10,
+  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  color: "#EDEDF2",
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  pointerEvents: "none",
+};
 
 /** The SFX row (Phase 4), above the ruler and inside the zoom-width content so
  * the diamonds scroll and zoom with the track — the removal lane's shape at

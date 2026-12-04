@@ -231,6 +231,7 @@ import {
   REDACTION_STYLES,
   RedactionStyleSchema,
   detectRedactions,
+  mergeRedactions,
   resolveRedactions,
   type OcrWorkerLike,
   type Redaction,
@@ -1258,15 +1259,7 @@ export function compileRedactPattern(raw: string): RegExp {
  * entries. Manual entries override auto entries sharing the same `id`, and
  * additional manual regions are appended.
  */
-export function mergeRedactions(
-  autoRedactions: readonly Redaction[],
-  manualRedactions: readonly Redaction[],
-): Redaction[] {
-  if (manualRedactions.length === 0) return [...autoRedactions];
-  if (autoRedactions.length === 0) return [...manualRedactions];
-  const overriddenIds = new Set(manualRedactions.map((r) => r.id));
-  return [...autoRedactions.filter((r) => !overriddenIds.has(r.id)), ...manualRedactions];
-}
+export { mergeRedactions };
 
 /**
  * Format the single `▸ redactions:` run-log line. Pure so every branch
@@ -4884,7 +4877,11 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
       if (redactAnim) redactAnim.stop();
     }
   }
-  const mergedRedactions = mergeRedactions(autoRedactions, overrideDoc.redactions);
+  const mergedRedactions = mergeRedactions(
+    autoRedactions,
+    overrideDoc.redactions,
+    overrideDoc.hiddenRedactions,
+  );
   const resolvedRedactions = resolveRedactions(mergedRedactions, map, redactStyle);
   const redactionsLine = formatRedactionStatus({
     enabled: redactEnabled,
