@@ -662,7 +662,7 @@ describe("CoverPanel", () => {
     );
     expect(
       container.querySelector('[data-testid="cover-preview-badge"]')?.textContent,
-    ).toContain("Preview — not saved");
+    ).toContain("Preview (not saved)");
     expect(container.querySelector('[data-testid="cover-notes"]')?.textContent).toContain("one-off");
     // A real Apply replaces the preview with the freshly SAVED cover.
     await act(async () => {

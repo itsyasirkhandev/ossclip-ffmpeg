@@ -788,7 +788,7 @@ describe("Timeline — marker context menu, dismissal, revived block", () => {
     const menu = container.querySelector('[data-testid="context-menu"]')!;
     expect(menu).not.toBeNull();
     const dismiss = container.querySelector<HTMLElement>(
-      '[data-testid="context-menu-item-Not a retake — remove marker"]',
+      '[data-testid="context-menu-item-Not a retake (remove marker)"]',
     )!;
     expect(dismiss).not.toBeNull();
     await act(async () => {
@@ -819,7 +819,7 @@ describe("Timeline — marker context menu, dismissal, revived block", () => {
     });
     await act(async () => {
       container
-        .querySelector<HTMLElement>('[data-testid="context-menu-item-Not a retake — remove marker"]')!
+        .querySelector<HTMLElement>('[data-testid="context-menu-item-Not a retake (remove marker)"]')!
         .click();
     });
     expect(cleanup.kept).toEqual([]);

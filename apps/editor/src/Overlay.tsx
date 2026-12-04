@@ -1470,7 +1470,7 @@ export const Overlay: React.FC<OverlayProps> = ({
         const at = hasOldClockPreimage(t) ? Math.round(fromLive(t) * 1000) / 1000 : undefined;
         if (at === undefined && src === undefined) {
           onClockRefused(
-            "Can't split here: this moment isn't anchorable yet — render once and try again.",
+            "Can't split here: this moment isn't anchorable yet. Render once and try again.",
           );
           return;
         }

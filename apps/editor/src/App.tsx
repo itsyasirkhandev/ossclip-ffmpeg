@@ -208,7 +208,7 @@ const previewBackground = (bg: Background): Background =>
 const reportCaptionMigrationLoss = (unresolved: CaptionKeyMigration["unresolved"]): void => {
   const lines = migrationLossNotices(unresolved);
   unresolved.forEach((u, i) => {
-    console.warn(`ossclip §137: dropped caption edit ${JSON.stringify(u)} — ${lines[i]}`);
+    console.warn(`ossclip: dropped caption edit ${JSON.stringify(u)}: ${lines[i]}`);
   });
 };
 
@@ -1073,7 +1073,7 @@ export const App: React.FC = () => {
       // wholesale, so say so while there is still a way back.
       if (
         edits.dirty &&
-        !window.confirm("Unsaved edits will be lost — switch projects anyway?")
+        !window.confirm("Unsaved edits will be lost. Switch projects anyway?")
       ) {
         return null;
       }
@@ -1993,16 +1993,15 @@ export const App: React.FC = () => {
     viewZoom,
   );
 
-  // ONE toggle, rendered inside whichever status row is up (2026-08-18): it
-  // used to live inside the `render.running` row only, so a finished run's
-  // log — the state that most needs re-reading — had no way open. The three
-  // rows are mutually exclusive, so the testid stays unique for the e2e.
+  // Shared across the three mutually exclusive render-status rows so the testid stays unique.
   const renderLogsToggle = (
     <button
+      type="button"
       data-testid="render-logs-toggle"
       className="ossclip-btn"
       style={{ ...ghostButton, padding: "2px 8px" }}
       onClick={() => setLogsOpen((v) => !v)}
+      aria-expanded={logsOpen}
       title={logsOpen ? "Collapse the log" : "Expand the log"}
     >
       {logsOpen ? "▾ logs" : "▸ logs"}
@@ -2010,36 +2009,37 @@ export const App: React.FC = () => {
   );
 
   return (
-    <div style={shell}>
-      <div style={topBar}>
-        <span style={wordmark}>ossclip</span>
+    <div className="ossclip-shell" style={shell}>
+      <a href="#editor-main" className="ossclip-skip-link">
+        Skip to editor
+      </a>
+      <header className="ossclip-topbar" style={topBar}>
+        <h1 style={wordmark}>ossclip</h1>
         {workdirPath ? (
-          // Which project is open — the answer to "wait, which video is
-          // this?" once switching exists. Last two segments, because the
-          // default workdir is always literally named `.ossclip`.
+          // Show the last two path segments because the default workdir is always `.ossclip`.
           <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
             {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
           </span>
         ) : null}
-        <div style={{ display: "flex", gap: 8 }}>
-          {/* The file menu, sized to what it holds (R17 §83): one action.
-              Opens/switches the project without restarting the server. */}
+        <div className="ossclip-topbar-actions">
+          {/* Switch projects without restarting the editor server. */}
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="open-button"
             style={ghostButton}
             onClick={() => setShowPicker(true)}
             title={
               workdirPath
-                ? `Open another project — currently ${workdirPath}`
+                ? `Open another project (currently ${workdirPath})`
                 : "Open another project"
             }
           >
             Open
           </button>
-          {/* Undo/redo as icons (R17 §80) — the pair every editor's toolbar
-              has, ⌘Z / ⌘⇧Z on the keyboard. */}
+          {/* Undo and redo controls (⌘Z / ⌘⇧Z). */}
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="undo-button"
             style={ghostButton}
@@ -2051,6 +2051,7 @@ export const App: React.FC = () => {
             <UndoIcon />
           </button>
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="redo-button"
             style={ghostButton}
@@ -2062,8 +2063,10 @@ export const App: React.FC = () => {
             <RedoIcon />
           </button>
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="transcript-toggle"
+            aria-pressed={showTranscript}
             style={{ ...ghostButton, ...(showTranscript ? { borderColor: "#5b8cff" } : {}) }}
             onClick={() => setShowTranscript((v) => !v)}
             title="Find and retype caption words across the whole transcript"
@@ -2071,27 +2074,28 @@ export const App: React.FC = () => {
             Transcript
           </button>
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="cover-button"
             style={{ ...ghostButton, ...(showCover ? { borderColor: "#5b8cff" } : {}) }}
             onClick={() => setShowCover(true)}
-            title="Retype the cover headline or re-cut its frame — seconds, no re-render"
+            title="Retype the cover headline or re-cut its frame in seconds without a full re-render"
           >
             Cover
           </button>
-          {/* Cut review step 3 — the Cover button precedent: its own top-bar
-              button, not a menu item, because reviewing the cut is a
-              first-class pass over every produce run. */}
+          {/* Top-bar access to cut-review cleanup categories. */}
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="cleanup-button"
             style={{ ...ghostButton, ...(showCleanup ? { borderColor: "#5b8cff" } : {}) }}
             onClick={() => setShowCleanup(true)}
-            title="Review what produce removed — keep whole categories; the preview plays your choices immediately"
+            title="Review what produce removed and keep whole categories; the preview plays your choices immediately"
           >
             Cleanup
           </button>
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="add-blur-top-button"
             style={ghostButton}
@@ -2101,11 +2105,10 @@ export const App: React.FC = () => {
           >
             + Blur
           </button>
-          {/* One menu for the --youtube extras (2026-08-17): the thumbnail
-              and the SEO pack are two panels over one feature, and two
-              top-bar buttons were the bar's first scaling failure. */}
+          {/* Group YouTube thumbnail and SEO metadata panels under one menu. */}
           <div style={{ position: "relative" }}>
             <button
+              type="button"
               className="ossclip-btn"
               data-testid="youtube-menu"
               style={{
@@ -2123,12 +2126,20 @@ export const App: React.FC = () => {
             </button>
             {showYoutubeMenu ? (
               <>
-                {/* Click-away closer UNDER the menu — the RenderModal
-                    backdrop idea without the dimming, since this is a menu,
-                    not a dialog. */}
+                {/* Transparent click-away layer below the menu popover. */}
                 <div style={menuBackdrop} onMouseDown={() => setShowYoutubeMenu(false)} />
-                <div style={menuPopover} role="menu">
+                <div
+                  style={menuPopover}
+                  role="menu"
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.stopPropagation();
+                      setShowYoutubeMenu(false);
+                    }
+                  }}
+                >
                   <button
+                    type="button"
                     data-testid="youtube-menu-thumbnail"
                     className="ossclip-menu-item" style={menuItem}
                     role="menuitem"
@@ -2140,6 +2151,7 @@ export const App: React.FC = () => {
                     Thumbnail
                   </button>
                   <button
+                    type="button"
                     data-testid="youtube-menu-seo"
                     className="ossclip-menu-item" style={menuItem}
                     role="menuitem"
@@ -2155,6 +2167,7 @@ export const App: React.FC = () => {
             ) : null}
           </div>
           <button
+            type="button"
             className="ossclip-btn"
             data-testid="publish-button"
             style={{ ...ghostButton, ...(showPublish ? { borderColor: "#5b8cff" } : {}) }}
@@ -2164,14 +2177,11 @@ export const App: React.FC = () => {
             Publish
           </button>
           <button
+            type="button"
             className={edits.dirty ? "ossclip-btn ossclip-btn-primary" : "ossclip-btn"}
             style={{ ...ghostButton, ...(edits.dirty ? primaryButton : {}) }}
             onClick={onSave}
-            // Finding 1, PLAN 2026-08-04 fix wave final review: belt-and-
-            // braces alongside `onSave`'s own guard (save.ts) — a render in
-            // flight means produce already wrote its src-resolved
-            // overrides.json for THIS render, and a Save now would PUT the
-            // stale pre-render doc back over it.
+            // Block saving while a render is running so stale pre-render overrides cannot overwrite produce's file.
             disabled={!edits.dirty || render?.running === true}
             title={
               render?.running === true
@@ -2183,6 +2193,7 @@ export const App: React.FC = () => {
           </button>
           <div style={{ display: "inline-flex", alignItems: "center" }}>
             <button
+              type="button"
               className="ossclip-btn"
               data-testid="render-button"
               style={{
@@ -2199,17 +2210,19 @@ export const App: React.FC = () => {
                     // completed produce (command.json), so pipeline-level flags
                     // (source fit, cleanup, provider) come from that run; your
                     // saved edits are re-applied on top.
-                    "Saves if needed, then replays the last completed produce command — " +
-                    "pipeline flags come from that run; your saved edits apply on top"
-                  : "No command.json in this workdir — run `ossclip produce` once in a " +
-                    "terminal; it records the invocation and Render replays it"
+                    "Saves if needed, then replays the last completed produce command. " +
+                    "Pipeline flags come from that run, with your saved edits applied on top."
+                  : "No command.json found in this folder. Run `ossclip produce` once in a " +
+                    "terminal so Render can replay it."
               }
             >
               {render?.running ? "Rendering…" : "Render Now"}
             </button>
             <button
+              type="button"
               className="ossclip-btn"
               data-testid="render-destination-button"
+              aria-label="Choose export file destination"
               style={{
                 ...ghostButton,
                 borderTopLeftRadius: 0,
@@ -2220,11 +2233,13 @@ export const App: React.FC = () => {
               disabled={!canRender || render?.running === true}
               title="Choose export file destination (Browse…)"
             >
-              ▾
+              <span aria-hidden="true">▾</span>
             </button>
           </div>
         </div>
         <span
+          role="status"
+          aria-live="polite"
           style={{
             ...statusText,
             color: edits.dirty ? "var(--accent-brand)" : "var(--accent-success)",
@@ -2234,15 +2249,18 @@ export const App: React.FC = () => {
           {edits.dirty ? "● Unsaved changes" : "✓ Saved"}
         </span>
         <button
+          type="button"
           className="ossclip-btn"
           data-testid="shortcuts-button"
+          aria-label="Keyboard shortcuts"
+          aria-expanded={showShortcuts}
           style={{ ...ghostButton, padding: "7px 10px" }}
           onClick={() => setShowShortcuts((v) => !v)}
           title="Keyboard shortcuts (?)"
         >
           ?
         </button>
-      </div>
+      </header>
       {showShortcuts ? <ShortcutsModal onClose={() => setShowShortcuts(false)} /> : null}
       {showThumbnail ? <ThumbnailPanel onClose={() => setShowThumbnail(false)} /> : null}
       {showCleanup ? (
@@ -2257,31 +2275,8 @@ export const App: React.FC = () => {
       {showCover ? (
         <CoverPanel
           onClose={() => setShowCover(false)}
-          // A GETTER, read on click: App does not re-render per frame, so a
-          // number prop would freeze at whatever the playhead was when the
-          // panel opened. Mapped through `clock.fromLive` — the REVERSE
-          // direction of every other surface's mapping, deliberately: the
-          // server extracts the `--from final` frame from the FINISHED
-          // RENDERED mp4 (cover.ts seeks `timeSec` into it), and that file's
-          // timeline is the OLD clock — the last render's own output time —
-          // while a live veto puts the player on the new one. Unmapped, the
-          // grabbed frame sat exactly the revived seconds early; a playhead
-          // INSIDE revived material has no frame in that mp4 at all and
-          // clamps to the nearest kept edge (`fromLive`'s doc). `--from
-          // source` instead seeks the ORIGINAL take in SOURCE seconds; the
-          // panel has always sent last-render output seconds for that case
-          // too (its prop doc), and `fromLive` preserves exactly that value —
-          // the pre-existing source-case semantics are unchanged. Identity
-          // when no veto is live, so the seconds go through untouched — see
-          // CoverPanel's prop doc.
-          //
-          // The clamp rides back as `snapped` rather than staying private to
-          // this call: inside revived material `fromLive` returns the seam,
-          // and a cover silently cut from the seam frame is §156's "same wrong
-          // frame every time" one clock further in. `hasOldClockPreimage` is
-          // `fromLive`'s own guard, asked on the SAME live instant `t` — hence
-          // computing `t` once — so the verdict describes the very number
-          // being handed over. The panel says it; nothing refuses.
+          // Getter reads the current playhead on click and maps it back to last-render output time via clock.fromLive.
+          // `snapped` flags when the playhead sits inside revived material and clamped to the nearest rendered seam.
           playheadSec={() => {
             const t = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
             return { sec: clock.fromLive(t), snapped: !clock.hasOldClockPreimage(t) };
@@ -2342,7 +2337,7 @@ export const App: React.FC = () => {
                 edits.cutChunk(record.startSec, record.endSec, src);
               } else if (range.kind === "degenerate") {
                 setClockRefusedNotice(
-                  "Can't cut this window: it isn't in the last render yet — render once (or re-remove the pause) to cut it.",
+                  "Can't cut this window: it isn't in the last render yet. Render once (or re-remove the pause) to cut it.",
                 );
               } else {
                 // The no-mapper fallback, pre-rework verbatim: a window that
@@ -2544,7 +2539,7 @@ export const App: React.FC = () => {
         // something away, so it says exactly that rather than being a
         // routine "we refreshed" banner nobody needs to read.
         <div data-testid="reanchor-notice" style={reanchorNotice}>
-          Render re-anchored your saved cuts and splits — edits made while it
+          Render re-anchored your saved cuts and splits. Edits made while it
           ran were dropped, not merged, to avoid overwriting that anchor.
           <button
             className="ossclip-btn"
@@ -2618,7 +2613,7 @@ export const App: React.FC = () => {
         // and `onSaveEffect`'s doc comment (save.ts) explains why this must
         // never route through `setError` instead.
         <div data-testid="save-blocked-notice" style={reanchorNotice}>
-          Can't save while a render is running — it's writing its own
+          Can't save while a render is running because it's writing its own
           overrides.json right now. Wait for it to finish (or cancel it)
           before saving.
           <button
@@ -2660,7 +2655,7 @@ export const App: React.FC = () => {
           </button>
         </div>
       ) : null}
-      <div style={mainRow}>
+      <div className="ossclip-workspace" style={mainRow}>
         {showTranscript ? (
           <>
             <TranscriptPanel
@@ -2699,15 +2694,7 @@ export const App: React.FC = () => {
               // `/media/*` resolves against the CURRENT workdir, so the
               // waveform cache is keyed by it (`loadSourceAudio`).
               workdir={workdirPath}
-              // Step 4 follow-up: the panel's lines are pre-retime (old
-              // clock) BY DESIGN — see the liveLines comment above — so its
-              // seeks and playhead reads convert at the boundary instead.
-              // Identity when no veto is live (the panel's own prop doc).
-              // Phase 2: REBUILT lines are already on the player's clock, so
-              // converting them would move every word by the revived seconds
-              // a second time — the identity is the whole point of feeding
-              // the live streams, and it must be routed on the SAME boolean
-              // the streams are (`liveTranscript`), never re-derived.
+              // Rebuilt live transcripts already use the player clock; pre-retime streams convert at the boundary.
               toPlayerSec={liveTranscript ? identitySec : clock.toLive}
               fromPlayerSec={liveTranscript ? identitySec : clock.fromLive}
             />
@@ -2715,16 +2702,35 @@ export const App: React.FC = () => {
                 press from starting a text selection across the transcript. */}
             <div
               data-testid="transcript-divider"
+              className="ossclip-resize-handle"
+              role="separator"
+              tabIndex={0}
+              aria-orientation="vertical"
+              aria-label="Resize transcript pane"
               style={divider}
-              title="Drag to resize the transcript pane"
+              title="Drag or use left/right arrow keys to resize the transcript pane"
               onMouseDown={(e) => {
                 e.preventDefault();
                 dividerDragRef.current = { startX: e.clientX, startW: transcriptWidth };
               }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  const next = clampTranscriptWidth(
+                    transcriptWidth + (e.key === "ArrowRight" ? 20 : -20),
+                  );
+                  setTranscriptWidth(next);
+                  try {
+                    localStorage.setItem(TRANSCRIPT_WIDTH_KEY, String(next));
+                  } catch {
+                    // Storage unavailable; width resets next session.
+                  }
+                }
+              }}
             />
           </>
         ) : null}
-        <div style={stageWrap}>
+        <main id="editor-main" tabIndex={-1} style={stageWrap}>
           <div
             ref={stageAreaRefCb}
             style={{ ...stageArea, overflow: stageNeedsScroll ? "auto" : "hidden" }}
@@ -2817,9 +2823,11 @@ export const App: React.FC = () => {
                 only reachable by keyboard is a rate users lose track of.
                 Clicking cycles the forward ladder; J/K/L drive it too. */}
             <button
+              type="button"
               data-testid="rate-chip"
+              aria-label={`Playback speed ${rate < 0 ? `reverse ${Math.abs(rate)}x` : `${rate}x`}, click to speed up`}
               onClick={() => onTransport("L")}
-              title="Playback rate — click to speed up (J/K/L on the keyboard)"
+              title="Playback rate: click to speed up (J/K/L on the keyboard)"
               style={rateChip}
             >
               {rate < 0 ? `◂◂ ${Math.abs(rate)}×` : `${rate}×`}
@@ -2831,11 +2839,13 @@ export const App: React.FC = () => {
               content, so it stays reachable while magnified. */}
           <div style={viewZoomBar}>
             <button
+              type="button"
               data-testid="view-zoom-out"
+              aria-label="Zoom preview out"
               className="ossclip-btn ossclip-btn-sm" style={viewZoomButton}
               onClick={() => applyViewZoom(Math.round((viewZoom - 0.25) * 100) / 100)}
               disabled={viewZoom <= 0.25}
-              title="Zoom the preview out — below 100% shrinks under the fitted size"
+              title="Zoom the preview out (below 100% shrinks under the fitted size)"
             >
               −
             </button>
@@ -2843,15 +2853,18 @@ export const App: React.FC = () => {
               {Math.round(viewZoom * 100)}%
             </span>
             <button
+              type="button"
               data-testid="view-zoom-in"
+              aria-label="Zoom preview in"
               className="ossclip-btn ossclip-btn-sm" style={viewZoomButton}
               onClick={() => applyViewZoom(Math.round((viewZoom + 0.25) * 100) / 100)}
               disabled={viewZoom >= 8}
-              title="Zoom the preview in — a viewing magnifier, it never edits the video"
+              title="Zoom the preview in (viewing magnifier only; never edits the video)"
             >
               +
             </button>
             <button
+              type="button"
               data-testid="view-zoom-fit"
               style={{ ...viewZoomButton, width: "auto", padding: "0 8px" }}
               onClick={() => applyViewZoom(1)}
@@ -2862,23 +2875,38 @@ export const App: React.FC = () => {
             </button>
             <span style={viewZoomHint}>⌥-drag pans</span>
           </div>
-        </div>
-        <div
-          data-testid="sidebar"
-          style={{ ...sidebar, width: sidebarW, position: "relative" }}
-          onMouseDown={(e) => {
-            // Click-away in the panel too (field report 2026-08-31): only a
-            // press on the container's OWN empty run (below the last
-            // section) clears — anything inside a section belongs to its
-            // controls.
-            if (e.target === e.currentTarget) selectScene(null);
-          }}
+        </main>
+        <aside
+          aria-label="Inspector"
+          className="ossclip-sidebar"
+          style={{ "--sidebar-w": `${sidebarW}px` } as React.CSSProperties}
         >
-          {/* Resize handle (field report 2026-08-31): drag the panel's left
-              edge. Width persists per browser as a convenience; failure to
-              read/write storage silently keeps the default. */}
+          <div
+            data-testid="sidebar"
+            style={{ ...sidebar, width: "100%", flex: 1, position: "relative" }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) selectScene(null);
+            }}
+          >
           <div
             data-testid="sidebar-resize"
+            className="ossclip-resize-handle"
+            role="separator"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label="Resize inspector pane"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                const next = Math.min(560, Math.max(220, sidebarW + (e.key === "ArrowLeft" ? 20 : -20)));
+                setSidebarW(next);
+                try {
+                  localStorage.setItem("ossclip-sidebar-w", String(next));
+                } catch {
+                  // Storage unavailable; width resets next session.
+                }
+              }
+            }}
             onPointerDown={(e) => {
               e.preventDefault();
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -2962,7 +2990,8 @@ export const App: React.FC = () => {
             onAddBlur={addBlurAtPlayhead}
             onSeekSec={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
           />
-        </div>
+          </div>
+        </aside>
       </div>
       <Timeline
         cues={live.sceneCues}
@@ -3053,14 +3082,14 @@ const LogTail: React.FC<{ lines: string[] }> = ({ lines }) => {
 /** Curved-arrow undo/redo glyphs — inline SVG so they inherit the button's
  * disabled color like text would. */
 const UndoIcon: React.FC = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
     <path d="M9 14 4 9l5-5" />
     <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   </svg>
 );
 
 const RedoIcon: React.FC = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
     <path d="m15 14 5-5-5-5" />
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </svg>
@@ -3070,13 +3099,6 @@ const shell: React.CSSProperties = {
   fontFamily: "var(--font-sans)",
   background: "var(--bg-app)",
   color: "var(--text-primary)",
-  // HEIGHT, not minHeight: the editor is an app frame, not a document. With
-  // minHeight, a tall Inspector panel stretched the whole page and pushed
-  // the timeline below the fold — the sidebar's own overflowY:auto only
-  // scrolls when this row is actually height-capped (found when R11 Task
-  // 2's Graphic-box section made the scene panel taller than the viewport).
-  height: "100vh",
-  overflow: "hidden",
   display: "flex",
   flexDirection: "column",
 };
@@ -3093,13 +3115,12 @@ const stateScreen: React.CSSProperties = {
 const topBar: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 14,
-  padding: "10px 20px",
   borderBottom: "1px solid var(--border-subtle)",
   background: "var(--bg-panel)",
 };
 
 const wordmark: React.CSSProperties = {
+  margin: 0,
   fontWeight: 800,
   fontSize: 14,
   letterSpacing: "0.02em",

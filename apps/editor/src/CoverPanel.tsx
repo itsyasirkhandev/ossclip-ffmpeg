@@ -109,7 +109,7 @@ export function parseAtSeconds(
   if (raw.trim() === "") return { ok: true };
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) {
-    return { ok: false, message: `"${raw}" is not a timestamp in seconds — 0 or more, please.` };
+    return { ok: false, message: `"${raw}" is not a valid timestamp in seconds (enter 0 or greater).` };
   }
   return { ok: true, atSec: n };
 }
@@ -151,7 +151,7 @@ export function sourceFrameOption(provenance: CoverProvenanceView | null): Sourc
 export function frameSourceNote(from: CoverFrom): string {
   return from === "final"
     ? "A frame from the finished video carries the burned-in captions, graphics and watermark."
-    : "The original take — clean, framed the way produce framed it. Needs a cover.json.";
+    : "The original take: clean, framed the way produce framed it. Requires a cover.json.";
 }
 
 /**
@@ -211,7 +211,7 @@ export function playheadAtSeconds(args: {
     return {
       atSec: args.playheadOutSec,
       note:
-        "Couldn't convert to the original take's clock — this render recorded no cutlist, so " +
+        "Couldn't convert to the original take's clock because this render recorded no cutlist, so " +
         `${args.playheadOutSec.toFixed(1)}s of the finished video is being used as-is.`,
     };
   }
@@ -245,7 +245,7 @@ export function playheadAtSeconds(args: {
  */
 export function snappedPlayheadNote(playheadOutSec: number): string {
   return (
-    `That moment isn't in the rendered video yet — snapped to the nearest rendered moment, ` +
+    `That moment isn't in the rendered video yet. Snapped to the nearest rendered moment, ` +
     `${playheadOutSec.toFixed(2)}s. The mp4 genuinely lacks the frame until the next render; ` +
     `render once to take a cover from it, or read it off the original take by typing that ` +
     `take's own seconds.`
@@ -281,7 +281,7 @@ export function atFieldOnFromToggle(args: {
     return {
       atRaw: args.atRaw,
       note:
-        "Couldn't convert between clocks — this render recorded no cutlist; " +
+        "Couldn't convert between clocks because this render recorded no cutlist; " +
         "the seconds are unchanged.",
     };
   }
@@ -303,7 +303,7 @@ export function atFieldOnFromToggle(args: {
   return {
     atRaw: clamped.toFixed(2),
     note:
-      `${at.atSec.toFixed(1)}s of the original take was cut from the finished video — ` +
+      `${at.atSec.toFixed(1)}s of the original take was cut from the finished video, ` +
       `snapped to the nearest kept moment, ${clamped.toFixed(1)}s.`,
   };
 }
@@ -384,14 +384,8 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
         setCutlist(body.cutlist ?? []);
         if (body.provenance) {
           setText(body.provenance.text);
-          // NOT the persisted timestamp: an empty field means "re-use the
-          // still already on disk", which is the cheap path and the right
-          // default. Prefilling it would make every Apply re-extract a frame.
-          //
-          // Guarded by the same rule that disables the button: a frame read
-          // from the source implies a recorded source, so this only bites a
-          // hand-edited cover.json — and a disabled option must never be the
-          // selected one.
+          // Leave timestamp blank by default so Apply reuses the existing still.
+          // Only select the recorded frame source when that option is enabled.
           if (sourceFrameOption(body.provenance).enabled) setFrom(body.provenance.frame.source);
         }
       } catch (err) {
@@ -446,12 +440,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
         setInfo((prev) => (prev ? { ...prev, provenance: written, status: "ready" } : prev));
         setText(written.text);
       }
-      // The seconds it used stay VISIBLE in the field (handoff problem 2):
-      // clearing it made the applied frame's timestamp unrecoverable, so
-      // iterating meant re-hunting with the playhead. Kept, a repeat Apply
-      // with the field untouched re-extracts the same instant — idempotent,
-      // just not the no-ffmpeg path — which is the price of being able to
-      // nudge the number. Blank-for-cheap-path is the INITIAL state only.
+      // Keep the applied timestamp visible so the user can nudge it without re-hunting.
     } catch (err) {
       setApplyError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -519,7 +508,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
           <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
               {info.outPath
-                ? `Writes ${info.outPath} — the video itself is untouched.`
+                ? `Writes ${info.outPath}. The video itself is untouched.`
                 : "The video itself is untouched."}
             </div>
             <div style={{ display: "flex", gap: 8 }}>
@@ -575,18 +564,19 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
                 <img data-testid="cover-image" src={imageUrl} alt="Current cover" style={imageStyle} />
               ) : (
                 <div data-testid="cover-placeholder" style={placeholder}>
-                  No cover on disk yet — set a headline and hit Apply.
+                  No cover on disk yet. Set a headline and click Apply.
                 </div>
               )}
             </div>
             {previewUrl ? (
               <div data-testid="cover-preview-badge" style={previewBadge}>
-                Preview — not saved. The cover on disk is unchanged; Apply writes it for real.
+                Preview (not saved). The cover on disk is unchanged until you click Apply.
               </div>
             ) : null}
             <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>Headline — at most {COVER_MAX_WORDS} words (§35)</label>
+              <label htmlFor="cover-text-input" style={labelStyle}>Headline (up to {COVER_MAX_WORDS} words)</label>
               <input
+                id="cover-text-input"
                 data-testid="cover-text-input"
                 type="text"
                 value={text}
@@ -600,23 +590,17 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
               ) : null}
             </div>
             <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>Frame</label>
+              <label htmlFor="cover-at-input" style={labelStyle}>Frame</label>
               <div style={rowStyle}>
                 <button
                   data-testid="cover-playhead-btn"
                   style={ghostBtn}
                   onClick={() => {
-                    // The getter answers in OUTPUT time (the prop contract);
-                    // the helper converts it onto the SELECTED video's clock,
-                    // and its sentence explains any crossing.
+                    // Convert output playhead time onto the selected video's clock.
                     const live = playheadSec();
                     const r = playheadAtSeconds({ playheadOutSec: live.sec, from, cutlist });
                     setAtRaw(r.atSec.toFixed(2));
-                    // The field still takes the clamped value — it is the only
-                    // frame that exists to grab — but a snap gets SAID (§156).
-                    // Both sentences ride when both apply: the snap explains
-                    // where `live.sec` came from, the conversion explains what
-                    // the field now holds.
+                    // Keep the clamped timestamp and surface both snap and clock-conversion notes.
                     setClockNote(
                       live.snapped
                         ? [snappedPlayheadNote(live.sec), r.note].filter((n) => n !== null).join(" ")
@@ -628,17 +612,15 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
                   Use current playhead
                 </button>
                 <input
+                  id="cover-at-input"
                   data-testid="cover-at-input"
                   type="text"
                   inputMode="decimal"
-                  placeholder="seconds — blank keeps the current still"
+                  placeholder="seconds (blank keeps current still)"
                   value={atRaw}
                   onChange={(e) => {
                     setAtRaw(e.target.value);
-                    // A retyped field no longer holds the number the
-                    // conversion sentence describes (the clockNote state's
-                    // rule) — only the gesture that WROTE the field may
-                    // caption it.
+                    // Clear clock note when the user edits the timestamp manually.
                     setClockNote(null);
                   }}
                   style={{ ...textInput, flex: 1 }}
@@ -704,7 +686,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
                 </div>
               ) : null}
               <div style={{ ...footNote, marginTop: 4 }}>
-                Leave the seconds blank and the cover re-uses the still it already has — no
+                Leave the seconds blank and the cover re-uses the still it already has, with no
                 frame extraction at all, and this choice does not apply.
               </div>
             </div>

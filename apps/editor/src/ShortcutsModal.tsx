@@ -1,16 +1,10 @@
 import React from "react";
 import { ModalShell } from "./ModalShell";
 
-/**
- * The keybinds reference (R16 §63) — a modal listing every shortcut the app
- * answers to, grouped the way the work is grouped. STATIC data, maintained
- * beside the handlers it documents: a list generated from the handlers would
- * be over-engineering, and a stale row here fails the e2e that greps for the
- * bindings it exercises.
- */
+/** Static keybind reference maintained beside the editor shortcut handlers. */
 const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string]> }> = [
   {
-    title: "transport",
+    title: "Transport",
     rows: [
       ["space", "play / pause"],
       ["J / K / L", "reverse · pause · forward (tap again to speed up)"],
@@ -19,7 +13,7 @@ const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string
     ],
   },
   {
-    title: "selection",
+    title: "Selection",
     rows: [
       ["click", "select scene or element"],
       ["⌥ + ← / →", "select previous / next scene"],
@@ -27,10 +21,10 @@ const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string
     ],
   },
   {
-    title: "editing",
+    title: "Editing",
     rows: [
       ["⌘/ctrl + B", "split the scene at the playhead"],
-      ["delete / backspace", "delete the selected scene — asks graphic or whole take (§139)"],
+      ["delete / backspace", "delete the selected scene (choose graphic or whole take)"],
       ["enter (in that dialog)", "confirm the highlighted option"],
       ["⌘/ctrl + Z", "undo"],
       ["⌘/ctrl + ⇧ + Z", "redo (⌘Y works too)"],
@@ -49,7 +43,7 @@ const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string
     ],
   },
   {
-    title: "view",
+    title: "View",
     rows: [
       ["⌘/ctrl + scroll on preview", "zoom the view (never edits)"],
       ["⌥-drag / middle-drag", "pan the zoomed view"],
@@ -62,48 +56,34 @@ const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string
 export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <ModalShell
     onClose={onClose}
-    title="keybinds"
-    subtitle="available commands and configured shortcuts"
+    title="Keyboard shortcuts"
+    subtitle="Available commands and configured shortcuts"
     testId="shortcuts-modal"
     close="chip"
     closeLabel="esc close"
     mono
     width={620}
-    panelStyle={{ maxHeight: "82vh", padding: "20px 26px 26px" }}
+    panelStyle={{ maxHeight: "82dvh", padding: "20px 26px 26px" }}
   >
     {SECTIONS.map((s) => (
-      <div key={s.title} style={{ marginTop: 18 }}>
-        <div style={sectionTitle}>{s.title}</div>
+      <section key={s.title} style={{ marginTop: 18 }}>
+        <h2 style={sectionTitle}>{s.title}</h2>
         {s.rows.map(([keys, action]) => (
-          <div key={keys} style={row}>
-            <span style={keyText}>{keys}</span>
+          <div key={keys} className="ossclip-shortcut-row">
+            <kbd className="ossclip-shortcut-key">{keys}</kbd>
             <span style={actionText}>{action}</span>
           </div>
         ))}
-      </div>
+      </section>
     ))}
   </ModalShell>
 );
 
 const sectionTitle: React.CSSProperties = {
+  margin: "0 0 6px",
   fontSize: 14,
   fontWeight: 700,
   color: "#8ab4f8",
-  marginBottom: 6,
-};
-
-const row: React.CSSProperties = {
-  display: "flex",
-  gap: 16,
-  padding: "3px 0",
-};
-
-const keyText: React.CSSProperties = {
-  width: 290,
-  flexShrink: 0,
-  color: "#c5a3ff",
-  fontWeight: 600,
-  fontSize: 13,
 };
 
 const actionText: React.CSSProperties = {

@@ -123,7 +123,7 @@ export function angleLabel(angle: TitleAngle): string {
  * thumbnail panel's unavailableMessage posture, with one reason to name. */
 export const NO_PACK_MESSAGE =
   "This run never generated YouTube metadata. Run produce with --youtube (and an " +
-  "LLM provider) once — the pack lands here afterwards.";
+  "LLM provider) once, and the pack will appear here.";
 
 export interface YoutubePanelProps {
   onClose: () => void;
@@ -256,9 +256,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
       ) : (
         <>
           <div style={{ marginTop: 16 }}>
-            <label style={labelStyle}>
+            <div style={labelStyle}>
               Title options ({TITLES_MIN}–{TITLES_MAX}, up to 100 chars each)
-            </label>
+            </div>
               {titles.map((t, i) => (
                 <div key={i} style={titleRow}>
                   {titleAngles?.[i] !== undefined ? (
@@ -310,8 +310,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
               </button>
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Description</label>
+              <label htmlFor="youtube-description-input" style={labelStyle}>Description</label>
               <textarea
+                id="youtube-description-input"
                 data-testid="youtube-description-input"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -320,8 +321,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
               />
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Hashtags — space-separated, # added if missing</label>
+              <label htmlFor="youtube-hashtags-input" style={labelStyle}>Hashtags (space-separated, # added if missing)</label>
               <input
+                id="youtube-hashtags-input"
                 data-testid="youtube-hashtags-input"
                 type="text"
                 value={hashtagsLine}
@@ -330,8 +332,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
               />
             </div>
             <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Tags — comma-separated</label>
+              <label htmlFor="youtube-tags-input" style={labelStyle}>Tags (comma-separated)</label>
               <input
+                id="youtube-tags-input"
                 data-testid="youtube-tags-input"
                 type="text"
                 value={tagsLine}
@@ -349,14 +352,14 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
                 }}
               >
                 {tagsUsed} / {TAGS_CHAR_LIMIT}
-                {tagsUsed > TAGS_CHAR_LIMIT ? " — tags past the budget are dropped on save" : ""}
+                {tagsUsed > TAGS_CHAR_LIMIT ? " (tags past the budget are dropped on save)" : ""}
               </div>
             </div>
             {info.pack?.chapters && info.pack.chapters.length > 0 ? (
               <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>
-                  Chapters (read-only — embedded in the description on save/render)
-                </label>
+                <div style={labelStyle}>
+                  Chapters (read-only, embedded in the description on save/render)
+                </div>
                 <div data-testid="youtube-chapters" style={chaptersBox}>
                   {info.pack.chapters.map((c, i) => (
                     <div key={i}>
@@ -373,8 +376,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
             ) : null}
             {hook60 !== null ? (
               <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>First-60s hook strategy (for you — never uploaded)</label>
+                <label htmlFor="youtube-hook60-input" style={labelStyle}>First-60s hook strategy (internal note, never uploaded)</label>
                 <textarea
+                  id="youtube-hook60-input"
                   data-testid="youtube-hook60-input"
                   value={hook60}
                   onChange={(e) => setHook60(e.target.value)}
@@ -385,8 +389,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
             ) : null}
             {linkedinPost !== null ? (
               <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>LinkedIn post</label>
+                <label htmlFor="youtube-linkedin-input" style={labelStyle}>LinkedIn post</label>
                 <textarea
+                  id="youtube-linkedin-input"
                   data-testid="youtube-linkedin-input"
                   value={linkedinPost}
                   onChange={(e) => setLinkedinPost(e.target.value)}
@@ -397,8 +402,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
             ) : null}
             {communityPost !== null ? (
               <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>Community post</label>
+                <label htmlFor="youtube-community-input" style={labelStyle}>Community post</label>
                 <textarea
+                  id="youtube-community-input"
                   data-testid="youtube-community-input"
                   value={communityPost}
                   onChange={(e) => setCommunityPost(e.target.value)}
