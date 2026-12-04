@@ -905,6 +905,12 @@ export const OverrideDocSchema = z.object({
    * parsing unchanged.
    */
   redactions: z.array(RedactionSchema).default([]),
+  /**
+   * Auto-detected redaction ids the user explicitly dismissed/deleted in the
+   * web editor. Optional with no default so pre-existing overrides.json files
+   * stay byte-identical when unused.
+   */
+  hiddenRedactions: z.array(z.string()).optional(),
 });
 export type OverrideDoc = z.infer<typeof OverrideDocSchema>;
 

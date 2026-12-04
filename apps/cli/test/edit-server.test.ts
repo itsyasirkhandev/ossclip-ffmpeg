@@ -112,6 +112,33 @@ describe("edit server", () => {
       redactions: [],
       cleanup: { reasons: {}, kept: [], dismissed: [] },
     });
+    expect("autoRedactions" in body).toBe(false);
+  });
+
+  it("serves autoRedactions from production.json on /api/production when present", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({
+        redactions: [
+          {
+            id: "auto-0",
+            srcStart: 1.5,
+            srcEnd: 4.0,
+            rect: { x: 0.1, y: 0.2, w: 0.3, h: 0.05 },
+            style: "blur",
+            source: "auto",
+          },
+        ],
+      }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS });
+    close = server.close;
+    const res = await fetch(`${server.url}/api/production`);
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.autoRedactions).toHaveLength(1);
+    expect(body.autoRedactions[0].id).toBe("auto-0");
   });
 
   it("identifies itself and its project on /api/health", async () => {

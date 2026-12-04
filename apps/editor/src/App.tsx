@@ -26,7 +26,9 @@ import {
   livePreviewMap,
   mapFromKeptSpans,
   mapsClose,
+  mergeRedactions,
   previewClockMappers,
+  resolveRedactions,
   retimeForPreview,
   sceneStartSeconds,
   type AppliedCaptionEdits,
@@ -34,6 +36,7 @@ import {
   type TimeMap,
   type CaptionKeyMigration,
   type OverrideDoc,
+  type Redaction,
   type SceneCue,
   type Segment,
   type Theme,
@@ -52,7 +55,13 @@ import {
   type SfxPlan,
   type SfxWordAnchor,
 } from "./sfxLane";
-import { Overlay, type GraphicPreview, type Selection, type VideoPreview } from "./Overlay";
+import {
+  Overlay,
+  type GraphicPreview,
+  type RedactionPreview,
+  type Selection,
+  type VideoPreview,
+} from "./Overlay";
 import { Inspector, type RunInfo } from "./Inspector";
 import { EMPTY_LUT_MENU, liveGradeSpec, type LutMenu } from "./colorPanel";
 import { Timeline } from "./Timeline";
@@ -351,6 +360,9 @@ export const App: React.FC = () => {
    * marker is not a scene cue and has no `sceneId` to borrow — the two
    * namespaces stay exclusive through `selectScene`/`selectSfx` below. */
   const [sfxSelection, setSfxSelection] = useState<string | null>(null);
+  const [autoRedactions, setAutoRedactions] = useState<Redaction[]>([]);
+  const [redactionSelection, setRedactionSelection] = useState<string | null>(null);
+  const [redactionPreview, setRedactionPreview] = useState<RedactionPreview | null>(null);
   /**
    * One range re-decode in flight at a time, client side (Phase A,
    * 2026-08-26). The server single-flights too (409), but a chip that fires
@@ -440,10 +452,21 @@ export const App: React.FC = () => {
   const selectScene = useCallback((sel: Selection | null) => {
     setSelection(sel);
     setSfxSelection(null);
+    setRedactionSelection(null);
   }, []);
   const selectSfx = useCallback((key: string | null) => {
     setSfxSelection(key);
-    if (key !== null) setSelection(null);
+    if (key !== null) {
+      setSelection(null);
+      setRedactionSelection(null);
+    }
+  }, []);
+  const selectRedaction = useCallback((id: string | null) => {
+    setRedactionSelection(id);
+    if (id !== null) {
+      setSelection(null);
+      setSfxSelection(null);
+    }
   }, []);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
@@ -756,10 +779,12 @@ export const App: React.FC = () => {
             const prod = (await p.json()) as {
               renderProps: RawRenderProps;
               overrides?: OverrideDoc;
+              autoRedactions?: Redaction[];
               canRender?: boolean;
             };
             const props = anchored(prod.renderProps);
             setRenderProps(props);
+            setAutoRedactions(prod.autoRedactions ?? []);
             setCanRender(Boolean(prod.canRender));
             // Finding 2, PLAN 2026-08-04 Task 4c fix wave — see
             // `renderCompleteReload`'s own doc comment (renderStatus.ts) for
@@ -867,6 +892,7 @@ export const App: React.FC = () => {
     const body = (await res.json()) as {
       renderProps?: RawRenderProps;
       overrides?: OverrideDoc;
+      autoRedactions?: Redaction[];
       canRender?: boolean;
       defaultOutPath?: string;
       workdir?: string;
@@ -886,6 +912,7 @@ export const App: React.FC = () => {
     }
     const props = anchored(body.renderProps!);
     setRenderProps(props);
+    setAutoRedactions(body.autoRedactions ?? []);
     const prevWorkdir = loadedWorkdirRef.current;
     const nextWorkdir = body.workdir ?? null;
     loadedWorkdirRef.current = nextWorkdir;
@@ -968,6 +995,8 @@ export const App: React.FC = () => {
     // A marker key belongs to the project that was open when it was picked
     // (the §137 Task 6 review's Minor 6 rule, applied to this selection).
     setSfxSelection(null);
+    setRedactionSelection(null);
+    setRedactionPreview(null);
     // Resume a render already in flight (R16 §60): a refresh used to
     // orphan the panel — the child kept rendering server-side with no
     // progress, no logs, and no way to cancel it from the UI. Since
@@ -1032,6 +1061,10 @@ export const App: React.FC = () => {
         const body = (await res.json().catch(() => ({}))) as { error?: string };
         if (!res.ok) return body.error ?? `open failed: ${res.status}`;
         setSelection(null);
+        setSfxSelection(null);
+        setRedactionSelection(null);
+        setRedactionPreview(null);
+        setAutoRedactions([]);
         setVideoPreview(null);
         setGraphicPreview(null);
         setRender(null);
@@ -1153,6 +1186,23 @@ export const App: React.FC = () => {
   // clocks are produce's own functions end to end (`applyCleanupChoices` +
   // `subtractRangesFromCutlist` + `TimeMap`), so the preview's re-cut and
   // the next render's cannot drift.
+  const mergedRedactions = useMemo(
+    () => mergeRedactions(autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions),
+    [autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions],
+  );
+  const autoRedactionIds = useMemo(
+    () => new Set(autoRedactions.map((r) => r.id)),
+    [autoRedactions],
+  );
+  const manualRedactionIds = useMemo(
+    () => new Set(edits.doc.redactions.map((r) => r.id)),
+    [edits.doc.redactions],
+  );
+  const hiddenAutoRedactions = useMemo(() => {
+    const hidden = new Set(edits.doc.hiddenRedactions ?? []);
+    return autoRedactions.filter((r) => hidden.has(r.id));
+  }, [autoRedactions, edits.doc.hiddenRedactions]);
+
   const liveRecut = useMemo<LivePreviewClocks | null>(() => {
     if (!renderProps) return null;
     return livePreviewMap(
@@ -1411,8 +1461,36 @@ export const App: React.FC = () => {
       // stay byte-identical: no rebuild, and the early return below is the
       // one this function has always taken.
       const rebuildCaptions = transcriptDoc !== null && (ranges.length > 0 || liveRecut !== null);
+      const previewedRedactions = redactionPreview
+        ? mergedRedactions.map((r) =>
+            r.id === redactionPreview.id ? { ...r, rect: redactionPreview.rect } : r,
+          )
+        : mergedRedactions;
+      const redactionMap =
+        clockMap ??
+        (previewedRedactions.length > 0 && renderProps.outputDurationSec > 0
+          ? mapFromKeptSpans([
+              {
+                srcIn: 0,
+                srcOut: renderProps.outputDurationSec,
+                outIn: 0,
+                outOut: renderProps.outputDurationSec,
+              },
+            ])
+          : null);
+      const resolvedRedactions =
+        redactionMap && previewedRedactions.length > 0
+          ? resolveRedactions(previewedRedactions, redactionMap)
+          : [];
+      const applyRedactions = (target: PlayerProductionProps): PlayerProductionProps => {
+        if (resolvedRedactions.length > 0) {
+          return { ...target, redactions: resolvedRedactions };
+        }
+        const { redactions: _dropped, ...rest } = target;
+        return rest;
+      };
       if (clockMap === null || (ranges.length === 0 && srcOnly.length === 0 && !rebuildCaptions)) {
-        return { props, reports: priorReports };
+        return { props: applyRedactions(props), reports: priorReports };
       }
       const carved = carveKeptTakes(props.sceneCues ?? [], ranges, clockMap);
       const resolved = resolveSplitPoints(srcOnly, clockMap);
@@ -1458,7 +1536,7 @@ export const App: React.FC = () => {
         captionLines = transcript.lines;
       }
       return {
-        props: { ...props, sceneCues: finalCues, captionLines },
+        props: applyRedactions({ ...props, sceneCues: finalCues, captionLines }),
         reports: [...priorReports, ...carved.reports, ...resolved.reports, ...pinned.reports],
         transcript,
       };
@@ -1466,7 +1544,7 @@ export const App: React.FC = () => {
     if (!liveRecut) return finishOnClock(base, [], oldClockMap);
     const { fields, reports } = retimeForPreview(base, liveRecut.oldMap, liveRecut.newMap);
     return finishOnClock({ ...base, ...fields }, reports, liveRecut.newMap);
-  }, [renderProps, edits.doc, videoPreview, graphicPreview, appliedCaptionWindows, liveRecut, cleanupCutlist, transcriptDoc]);
+  }, [renderProps, edits.doc, videoPreview, graphicPreview, redactionPreview, mergedRedactions, appliedCaptionWindows, liveRecut, cleanupCutlist, transcriptDoc]);
   const live = liveRetimed === null ? null : liveRetimed.props;
   // ONE boolean for the two surfaces that must agree about which clock the
   // Transcript panel speaks (cut-review rework phase 2): the panel wiring
@@ -1574,6 +1652,49 @@ export const App: React.FC = () => {
     () => sfxMarkers.find((m) => m.key === sfxSelection) ?? null,
     [sfxMarkers, sfxSelection],
   );
+  const selectedRedaction = useMemo(
+    () => mergedRedactions.find((r) => r.id === redactionSelection) ?? null,
+    [mergedRedactions, redactionSelection],
+  );
+  const addBlurAtPlayhead = useCallback(() => {
+    if (!live) return;
+    const tOut = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
+    const activeCue = live.sceneCues.find((c) => tOut >= c.startSec && tOut < c.endSec);
+    const dur = live.outputDurationSec;
+    let outStart: number;
+    let outEnd: number;
+    if (activeCue && activeCue.kind !== "plain" && activeCue.endSec > activeCue.startSec) {
+      outStart = activeCue.startSec;
+      outEnd = activeCue.endSec;
+    } else {
+      outStart = dur > 3 ? Math.max(0, Math.min(tOut, dur - 3)) : 0;
+      outEnd = dur > 0 ? Math.min(dur, Math.max(outStart + 0.5, outStart + 3)) : outStart + 3;
+    }
+    const rawStart = clock.toSourceSec ? clock.toSourceSec(outStart) : outStart;
+    const rawEnd = clock.toSourceSec ? clock.toSourceSec(outEnd) : outEnd;
+    const srcStart = Math.round(Math.max(0, rawStart) * 1000) / 1000;
+    const srcEnd =
+      rawEnd > rawStart + 0.05
+        ? Math.round(rawEnd * 1000) / 1000
+        : Math.round((srcStart + Math.max(0.5, outEnd - outStart)) * 1000) / 1000;
+    const used = new Set<string>([
+      ...autoRedactions.map((r) => r.id),
+      ...edits.doc.redactions.map((r) => r.id),
+      ...(edits.doc.hiddenRedactions ?? []),
+    ]);
+    let idx = 1;
+    while (used.has(`blur-${idx}`)) idx += 1;
+    const id = `blur-${idx}`;
+    edits.addRedaction({
+      id,
+      srcStart,
+      srcEnd,
+      rect: { x: 0.25, y: 0.42, w: 0.5, h: 0.1 },
+      style: "blur",
+      source: "manual",
+    });
+    selectRedaction(id);
+  }, [live, clock, autoRedactions, edits, selectRedaction]);
   // The dismissal is aimed at ONE list, not at the notice forever: a later,
   // DIFFERENT drop raises it again. Held as the dismissed list itself rather
   // than a boolean for exactly that (§137 Task 6 review, Important 4 — a
@@ -1943,6 +2064,16 @@ export const App: React.FC = () => {
             title="Review what produce removed — keep whole categories; the preview plays your choices immediately"
           >
             Cleanup
+          </button>
+          <button
+            className="ossclip-btn"
+            data-testid="add-blur-top-button"
+            style={ghostButton}
+            onClick={addBlurAtPlayhead}
+            disabled={!live}
+            title="Add a manual blur / redaction box at the playhead"
+          >
+            + Blur
           </button>
           {/* One menu for the --youtube extras (2026-08-17): the thumbnail
               and the SEO pack are two panels over one feature, and two
@@ -2650,6 +2781,11 @@ export const App: React.FC = () => {
               hasOldClockPreimage={clock.hasOldClockPreimage}
               toSourceSec={clock.toSourceSec}
               onClockRefused={setClockRefusedNotice}
+              redactionSelection={redactionSelection}
+              onSelectRedaction={selectRedaction}
+              activeRedactions={mergedRedactions}
+              autoRedactionIds={autoRedactionIds}
+              onRedactionPreview={setRedactionPreview}
             />
             {/* The rate, visible and mouse-reachable (PLAN Task 2.4): a rate
                 only reachable by keyboard is a rate users lose track of.
@@ -2789,6 +2925,16 @@ export const App: React.FC = () => {
               const t = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
               return nearestSfxWord(sfxWords, t);
             }}
+            redactions={mergedRedactions}
+            resolvedRedactions={live.redactions ?? []}
+            selectedRedaction={selectedRedaction}
+            redactionSelection={redactionSelection}
+            onSelectRedaction={selectRedaction}
+            autoRedactionIds={autoRedactionIds}
+            manualRedactionIds={manualRedactionIds}
+            hiddenAutoRedactions={hiddenAutoRedactions}
+            onAddBlur={addBlurAtPlayhead}
+            onSeekSec={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
           />
         </div>
       </div>
@@ -2831,6 +2977,10 @@ export const App: React.FC = () => {
         sfxWords={sfxWords}
         sfxSelected={sfxSelection}
         onSelectSfx={selectSfx}
+        redactions={mergedRedactions}
+        resolvedRedactions={live.redactions ?? []}
+        redactionSelected={redactionSelection}
+        onSelectRedaction={selectRedaction}
         toSourceSec={(outSec) => {
           // Output→source through the spans (R20 §97) — the filmstrip frame
           // must be the source second actually playing there, not the raw

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
 import {
   OverrideDocSchema,
+  RedactionSchema,
   THUMBNAIL_APPROVED_BASENAME,
   YOUTUBE_APPROVED_BASENAME,
   YoutubePackSchema,
@@ -904,9 +905,23 @@ export async function startEditServer(
           // the repair, at the one point that holds anchored lines and the doc
           // at the same time (App.tsx's load path), and it loses no reach:
           // this endpoint has exactly one consumer.
+          let autoRedactions: Array<z.infer<typeof RedactionSchema>> = [];
+          try {
+            const prodPath = join(workdir, "production.json");
+            if (existsSync(prodPath)) {
+              const prodJson = JSON.parse(await readFile(prodPath, "utf8")) as {
+                redactions?: unknown;
+              };
+              const parsed = z.array(RedactionSchema).safeParse(prodJson?.redactions);
+              if (parsed.success) autoRedactions = parsed.data;
+            }
+          } catch {
+            // Corrupt/missing production.json degrades to no auto redactions
+          }
           return send(200, {
             renderProps,
             overrides,
+            ...(autoRedactions.length > 0 ? { autoRedactions } : {}),
             workdir,
             videoFileName: renderProps.videoFileName,
             // Whether the Render button has a recorded invocation to replay.

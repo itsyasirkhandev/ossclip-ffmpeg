@@ -1,11 +1,13 @@
 import React from "react";
 import {
+  clampRedactionRect,
   cutRangeToOldClock,
   defaultFrameStyle,
   FRAME_STYLE_DEFAULTS,
   GRADIENT_DIRECTIONS,
   LayoutSchema,
   parseCssColor,
+  REDACTION_STYLES,
   scalarPropControls,
   SceneComponentIdSchema,
   splitRootId,
@@ -15,6 +17,9 @@ import {
   type Background,
   type FrameStyle,
   type GradientDirection,
+  type Redaction,
+  type RedactionStyle,
+  type ResolvedRedaction,
   type SceneCue,
   type Theme,
 } from "@ossclip/core/browser";
@@ -191,6 +196,16 @@ interface InspectorProps {
    * like it did nothing until playback entered the window).
    */
   playheadSec?: () => number;
+  redactions?: readonly Redaction[];
+  resolvedRedactions?: readonly ResolvedRedaction[];
+  selectedRedaction?: Redaction | null;
+  redactionSelection?: string | null;
+  onSelectRedaction?: (id: string | null) => void;
+  autoRedactionIds?: ReadonlySet<string>;
+  manualRedactionIds?: ReadonlySet<string>;
+  hiddenAutoRedactions?: readonly Redaction[];
+  onAddBlur?: () => void;
+  onSeekSec?: (sec: number) => void;
 }
 
 const row: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6 };
@@ -1676,7 +1691,268 @@ export const Inspector: React.FC<InspectorProps> = ({
   deletedScenes = [],
   sfxWordAtPlayhead = (): number | null => null,
   playheadSec,
+  redactions = [],
+  resolvedRedactions = [],
+  selectedRedaction = null,
+  redactionSelection = null,
+  onSelectRedaction,
+  autoRedactionIds,
+  manualRedactionIds,
+  hiddenAutoRedactions = [],
+  onAddBlur,
+  onSeekSec,
 }) => {
+  if (selectedRedaction) {
+    const r = selectedRedaction;
+    const isAuto = autoRedactionIds?.has(r.id) ?? false;
+    const isManualOverride = manualRedactionIds?.has(r.id) ?? false;
+    const isEditedAuto = isAuto && isManualOverride;
+    const resolvedSpans = resolvedRedactions.filter((x) => x.id === r.id);
+    const outStart = resolvedSpans.length > 0 ? resolvedSpans[0]!.outStart : null;
+    const outEnd =
+      resolvedSpans.length > 0 ? resolvedSpans[resolvedSpans.length - 1]!.outEnd : null;
+    const displayStart = outStart ?? r.srcStart;
+    const displayEnd = outEnd ?? r.srcEnd;
+    const toSrc = (outSec: number): number =>
+      round3(Math.max(0, toSourceSec ? toSourceSec(outSec) : outSec));
+    const commitTime = (kind: "start" | "end", outSec: number): void => {
+      if (outStart !== null && outEnd !== null) {
+        if (kind === "start") {
+          const clampedOut = Math.max(0, Math.min(outEnd - 0.1, outSec));
+          const srcStart = toSrc(clampedOut);
+          const srcEnd = r.srcEnd > srcStart + 0.05 ? r.srcEnd : round3(srcStart + 0.1);
+          edits.patchRedaction(r.id, { srcStart, srcEnd }, r, `redaction:${r.id}:time`);
+        } else {
+          const clampedOut = Math.max(outStart + 0.1, outSec);
+          const srcEnd = toSrc(clampedOut);
+          const srcStart = r.srcStart < srcEnd - 0.05 ? r.srcStart : round3(Math.max(0, srcEnd - 0.1));
+          edits.patchRedaction(r.id, { srcStart, srcEnd }, r, `redaction:${r.id}:time`);
+        }
+      } else if (kind === "start") {
+        const srcStart = round3(Math.max(0, Math.min(r.srcEnd - 0.1, outSec)));
+        edits.patchRedaction(r.id, { srcStart }, r, `redaction:${r.id}:time`);
+      } else {
+        const srcEnd = round3(Math.max(r.srcStart + 0.1, outSec));
+        edits.patchRedaction(r.id, { srcEnd }, r, `redaction:${r.id}:time`);
+      }
+    };
+    const commitRect = (key: "x" | "y" | "w" | "h", v: number): void => {
+      const next = clampRedactionRect({ ...r.rect, [key]: v });
+      edits.patchRedaction(
+        r.id,
+        {
+          rect: {
+            x: Math.round(next.x * 10000) / 10000,
+            y: Math.round(next.y * 10000) / 10000,
+            w: Math.round(next.w * 10000) / 10000,
+            h: Math.round(next.h * 10000) / 10000,
+          },
+        },
+        r,
+        `redaction:${r.id}:${key}`,
+      );
+    };
+    const ph = playheadSec?.();
+    const outOfWindow =
+      ph !== undefined && outStart !== null && outEnd !== null && (ph < outStart || ph > outEnd);
+    return (
+      <div data-testid="redaction-inspector">
+        <div style={section}>
+          <span style={label}>Blur region</span>
+          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
+            {r.id}{" "}
+            <span style={{ fontSize: 11, fontWeight: 500, color: "#9A9AA3" }}>
+              ({isEditedAuto ? "auto · edited" : isAuto ? "auto" : "manual"})
+            </span>
+          </div>
+          {outStart === null ? (
+            <div style={{ fontSize: 12, color: "#FFE14D" }}>
+              In cut footage — restore the cut or adjust source times ({r.srcStart.toFixed(2)}s –{" "}
+              {r.srcEnd.toFixed(2)}s).
+            </div>
+          ) : outOfWindow ? (
+            <div style={{ fontSize: 12, color: "#FFE14D" }}>
+              Playhead is outside {outStart.toFixed(2)}s – {outEnd!.toFixed(2)}s.{" "}
+              {onSeekSec ? (
+                <button
+                  style={{
+                    ...button,
+                    padding: "2px 6px",
+                    fontSize: 11,
+                    marginLeft: 4,
+                  }}
+                  onClick={() => {
+                    blurActive();
+                    onSeekSec(outStart);
+                  }}
+                >
+                  Jump here
+                </button>
+              ) : null}
+            </div>
+          ) : (
+            <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+              Drag or resize the dashed box on the video stage, or drag edges on the timeline.
+            </div>
+          )}
+        </div>
+        <div style={section}>
+          <div style={row}>
+            <span style={label}>Style</span>
+            <select
+              data-testid="redaction-style"
+              style={numberInput}
+              value={r.style}
+              onChange={(e) =>
+                edits.patchRedaction(r.id, { style: e.target.value as RedactionStyle }, r)
+              }
+            >
+              {REDACTION_STYLES.map((s) => (
+                <option key={s} value={s}>
+                  {s === "blur" ? "Blur" : s === "pixelate" ? "Pixelate" : "Solid black"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div style={row}>
+            <span style={label}>Label (optional)</span>
+            <input
+              type="text"
+              data-testid="redaction-label"
+              style={textInput}
+              placeholder="e.g. API key"
+              value={r.label ?? ""}
+              onChange={(e) =>
+                edits.patchRedaction(
+                  r.id,
+                  { label: e.target.value },
+                  r,
+                  `redaction:${r.id}:label`,
+                )
+              }
+            />
+          </div>
+        </div>
+        <div style={section}>
+          <span style={label}>{outStart !== null ? "Timing (sec)" : "Source timing (sec)"}</span>
+          <div style={pairGrid}>
+            <NumberField
+              id="blur-start"
+              value={displayStart}
+              min={0}
+              dragStep={0.05}
+              onCommit={(v) => commitTime("start", v)}
+            />
+            <NumberField
+              id="blur-end"
+              value={displayEnd}
+              min={0.1}
+              dragStep={0.05}
+              onCommit={(v) => commitTime("end", v)}
+            />
+          </div>
+          {ph !== undefined && outStart !== null ? (
+            <div style={pairGrid}>
+              <button
+                data-testid="blur-set-start-playhead"
+                style={button}
+                onClick={() => {
+                  blurActive();
+                  commitTime("start", ph);
+                }}
+              >
+                Start = playhead
+              </button>
+              <button
+                data-testid="blur-set-end-playhead"
+                style={button}
+                onClick={() => {
+                  blurActive();
+                  commitTime("end", ph);
+                }}
+              >
+                End = playhead
+              </button>
+            </div>
+          ) : null}
+        </div>
+        <div style={section}>
+          <span style={label}>Box (source fractions)</span>
+          <div style={pairGrid}>
+            <NumberField
+              id="blur-x"
+              value={r.rect.x}
+              min={0}
+              max={1}
+              dragStep={0.002}
+              onCommit={(v) => commitRect("x", v)}
+            />
+            <NumberField
+              id="blur-y"
+              value={r.rect.y}
+              min={0}
+              max={1}
+              dragStep={0.002}
+              onCommit={(v) => commitRect("y", v)}
+            />
+          </div>
+          <div style={pairGrid}>
+            <NumberField
+              id="blur-w"
+              value={r.rect.w}
+              min={0.005}
+              max={1}
+              dragStep={0.002}
+              onCommit={(v) => commitRect("w", v)}
+            />
+            <NumberField
+              id="blur-h"
+              value={r.rect.h}
+              min={0.005}
+              max={1}
+              dragStep={0.002}
+              onCommit={(v) => commitRect("h", v)}
+            />
+          </div>
+        </div>
+        <div style={section}>
+          {isEditedAuto ? (
+            <button
+              data-testid="blur-reset-auto"
+              style={button}
+              onClick={() => {
+                blurActive();
+                edits.resetRedaction(r.id);
+              }}
+            >
+              Reset to auto-detected
+            </button>
+          ) : null}
+          <button
+            data-testid="blur-delete"
+            style={dangerButton}
+            onClick={() => {
+              blurActive();
+              edits.removeRedaction(r.id, isAuto);
+              onSelectRedaction?.(null);
+            }}
+          >
+            {isAuto ? "Hide auto blur" : "Delete blur"}
+          </button>
+          <button
+            data-testid="blur-done"
+            style={button}
+            onClick={() => {
+              blurActive();
+              onSelectRedaction?.(null);
+            }}
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    );
+  }
   if (sfxMarker) {
     // The selected sound effect. FIRST branch on purpose: an SFX selection is
     // exclusive with the scene/element one (App clears each when the other is
@@ -2945,6 +3221,90 @@ export const Inspector: React.FC<InspectorProps> = ({
         );
       })()}
       <BackgroundFrameSection edits={edits} />
+      <div style={section} data-testid="redactions-section">
+        <span style={label}>Blur & Redactions</span>
+        {onAddBlur ? (
+          <button
+            data-testid="add-blur-button"
+            style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
+            onClick={() => {
+              blurActive();
+              onAddBlur();
+            }}
+          >
+            + Add blur at playhead
+          </button>
+        ) : null}
+        {redactions.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            {redactions.map((r) => {
+              const span = resolvedRedactions.find((x) => x.id === r.id);
+              const isAuto = autoRedactionIds?.has(r.id) ?? false;
+              const selected = redactionSelection === r.id;
+              return (
+                <button
+                  key={r.id}
+                  data-testid={`redaction-item-${r.id}`}
+                  style={{
+                    ...button,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    textAlign: "left",
+                    borderColor: selected ? "#5b8cff" : "var(--border-default)",
+                  }}
+                  onClick={() => {
+                    blurActive();
+                    onSelectRedaction?.(r.id);
+                    if (span && onSeekSec) onSeekSec(span.outStart);
+                  }}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {r.label || r.id}
+                  </span>
+                  <span style={{ fontSize: 11, color: "#9A9AA3", marginLeft: 8, flexShrink: 0 }}>
+                    {r.style} · {isAuto ? "auto" : "manual"}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+            No blurs yet — click above or + Blur in the toolbar to mask part of the video.
+          </div>
+        )}
+        {hiddenAutoRedactions.length > 0 ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+            <span style={label}>Hidden auto-detected</span>
+            {hiddenAutoRedactions.map((r) => (
+              <div
+                key={r.id}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  fontSize: 12,
+                  color: "#9A9AA3",
+                }}
+              >
+                <span>{r.label || r.id}</span>
+                <button
+                  data-testid={`restore-redaction-${r.id}`}
+                  style={{ ...button, padding: "4px 8px", fontSize: 11 }}
+                  onClick={() => {
+                    blurActive();
+                    edits.restoreRedaction(r.id);
+                  }}
+                >
+                  Restore
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {sfxEnabled ? (
         // The palette lives on the no-selection panel beside the global
         // Captions switch, because "add a sound" is a decision about the whole

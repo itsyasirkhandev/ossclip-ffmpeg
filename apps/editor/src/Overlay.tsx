@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import { SPLIT_MIN_PIECE_SEC, type SceneCue } from "@ossclip/core/browser";
+import {
+  MIN_REDACTION_RECT_SIZE,
+  SPLIT_MIN_PIECE_SEC,
+  type Redaction,
+  type RedactionRect,
+  type SceneCue,
+} from "@ossclip/core/browser";
 import { clampGraphicRect, layoutSlots, safeAreaFor } from "@ossclip/renderer/composition";
 import { findEditableFrom, findVideoFrom, rectOf } from "./hitTest";
 import { guideSnap, THRESHOLD_FRAC, type Guide } from "./guides";
@@ -28,10 +34,64 @@ export interface GraphicPreview {
   rect: GraphicRect;
 }
 
+export interface RedactionPreview {
+  id: string;
+  rect: RedactionRect;
+}
+
 /** Which part of the box a handle drags. Compass points resize; "move" is
  * the titlebar-style grip along the top edge. Exported for `guides.ts`
  * (`guideSnap` reuses these exact semantics — see `applyBoxHandle` below). */
 export type BoxHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "move";
+
+function clampRedactionBoxHandle(
+  start: RedactionRect,
+  handle: BoxHandle,
+  fdx: number,
+  fdy: number,
+): RedactionRect {
+  if (handle === "move") {
+    const x = Math.max(0, Math.min(1 - start.w, start.x + fdx));
+    const y = Math.max(0, Math.min(1 - start.h, start.y + fdy));
+    return { x: round4(x), y: round4(y), w: round4(start.w), h: round4(start.h) };
+  }
+  let left = start.x;
+  let top = start.y;
+  let right = start.x + start.w;
+  let bottom = start.y + start.h;
+  if (handle.includes("w")) {
+    left = Math.max(0, Math.min(right - MIN_REDACTION_RECT_SIZE, start.x + fdx));
+  }
+  if (handle.includes("e")) {
+    right = Math.min(1, Math.max(left + MIN_REDACTION_RECT_SIZE, start.x + start.w + fdx));
+  }
+  if (handle.includes("n")) {
+    top = Math.max(0, Math.min(bottom - MIN_REDACTION_RECT_SIZE, start.y + fdy));
+  }
+  if (handle.includes("s")) {
+    bottom = Math.min(1, Math.max(top + MIN_REDACTION_RECT_SIZE, start.y + start.h + fdy));
+  }
+  return {
+    x: round4(left),
+    y: round4(top),
+    w: round4(right - left),
+    h: round4(bottom - top),
+  };
+}
+
+function findRedactionAt(stage: HTMLElement, clientX: number, clientY: number): string | null {
+  if (clientY >= stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX) return null;
+  const nodes = stage.querySelectorAll<HTMLElement>("[data-redaction-id]");
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const el = nodes[i]!;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) continue;
+    if (clientX >= r.left && clientX <= r.right && clientY >= r.top && clientY <= r.bottom) {
+      return el.dataset.redactionId || null;
+    }
+  }
+  return null;
+}
 
 /** One resize/move step, in frame fractions. */
 function applyBoxHandle(start: GraphicRect, handle: BoxHandle, fdx: number, fdy: number): GraphicRect {
@@ -140,6 +200,11 @@ interface OverlayProps {
    * App renders it as a dismissible notice beside its other non-fatal
    * banners, never `setError` (that path is fatal, the `onSave` rule). */
   onClockRefused?: (message: string) => void;
+  redactionSelection?: string | null;
+  onSelectRedaction?: (id: string | null) => void;
+  activeRedactions?: readonly Redaction[];
+  autoRedactionIds?: ReadonlySet<string>;
+  onRedactionPreview?: (preview: RedactionPreview | null) => void;
 }
 
 const HANDLE = 9;
@@ -386,8 +451,32 @@ export const Overlay: React.FC<OverlayProps> = ({
   hasOldClockPreimage = (): boolean => true,
   toSourceSec = null,
   onClockRefused = (): void => {},
+  redactionSelection = null,
+  onSelectRedaction,
+  activeRedactions = [],
+  autoRedactionIds,
+  onRedactionPreview,
 }) => {
   const [rect, setRect] = useState<DOMRect | null>(null);
+  const [redactionBoxRect, setRedactionBoxRect] = useState<DOMRect | null>(null);
+  const redactionBoxRef = useRef<HTMLDivElement>(null);
+  const redactionDragRef = useRef<{
+    id: string;
+    base: Redaction;
+    handle: BoxHandle;
+    startX: number;
+    startY: number;
+    dx: number;
+    dy: number;
+    startRect: RedactionRect;
+    frameW: number;
+    frameH: number;
+  } | null>(null);
+  const redactionRafRef = useRef(0);
+  const redactionSelectionRef = useRef(redactionSelection);
+  useEffect(() => {
+    redactionSelectionRef.current = redactionSelection;
+  }, [redactionSelection]);
   /** An in-progress drag-to-pan on the video slot (PLAN Task B). `base` is
    * the override's dx/dy at mousedown, so the drag ADDS to it. */
   const videoDragRef = useRef<{
@@ -574,6 +663,27 @@ export const Overlay: React.FC<OverlayProps> = ({
     return () => cancelAnimationFrame(raf);
   }, [stageRef, selection]);
 
+  useEffect(() => {
+    if (!redactionSelection) {
+      setRedactionBoxRect(null);
+      return;
+    }
+    let raf: number;
+    const tick = () => {
+      const stage = stageRef.current;
+      if (stage) {
+        const el = stage.querySelector<HTMLElement>(
+          `[data-redaction-id="${redactionSelection}"]`,
+        );
+        const r = el?.getBoundingClientRect() ?? null;
+        setRedactionBoxRect(r && r.width > 0 && r.height > 0 ? r : null);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [stageRef, redactionSelection]);
+
   // The SELECTIVE swallow (PLAN Task 2). The Player treats any press on its
   // surface as click-to-toggle-playback, wired to `pointerdown` on its outer
   // div. The overlay's hit layer is deliberately `pointer-events: none` (so
@@ -603,6 +713,9 @@ export const Overlay: React.FC<OverlayProps> = ({
       if (e.altKey || e.button !== 0) return;
       const editorOwnsIt =
         (selectionRef.current?.elementId && boxRef.current?.contains(e.target as Node)) ||
+        (redactionSelectionRef.current &&
+          redactionBoxRef.current?.contains(e.target as Node)) ||
+        findRedactionAt(stage, e.clientX, e.clientY) !== null ||
         findEditableFrom(elementBelow(e.clientX, e.clientY)) !== null;
       if (editorOwnsIt) e.stopPropagation();
     };
@@ -732,9 +845,51 @@ export const Overlay: React.FC<OverlayProps> = ({
         }
         return;
       }
+      const redactionFrameDims = (id: string): { w: number; h: number } | null => {
+        const node = stage.querySelector<HTMLElement>(`[data-redaction-id="${id}"]`);
+        const pr = node?.parentElement?.getBoundingClientRect();
+        if (pr && pr.width > 0 && pr.height > 0) return { w: pr.width, h: pr.height };
+        const canvas = canvasBox();
+        return canvas ? { w: canvas.w, h: canvas.h } : null;
+      };
+      const startRedactionDrag = (id: string, handle: BoxHandle): boolean => {
+        const base = activeRedactions.find((r) => r.id === id);
+        const dims = redactionFrameDims(id);
+        if (!base || !dims) return false;
+        redactionDragRef.current = {
+          id,
+          base,
+          handle,
+          startX: e.clientX,
+          startY: e.clientY,
+          dx: 0,
+          dy: 0,
+          startRect: base.rect,
+          frameW: dims.w,
+          frameH: dims.h,
+        };
+        return true;
+      };
+      const redHandleEl =
+        e.target instanceof Element
+          ? e.target.closest<HTMLElement>("[data-redaction-handle]")
+          : null;
+      const curRedId = redactionSelectionRef.current;
+      if (redHandleEl && curRedId) {
+        if (startRedactionDrag(curRedId, redHandleEl.dataset.redactionHandle as BoxHandle)) return;
+      }
+      if (curRedId && redactionBoxRef.current?.contains(e.target as Node)) {
+        if (startRedactionDrag(curRedId, "move")) return;
+      }
       const el = elementBelow(e.clientX, e.clientY);
       const hit = findEditableFrom(el);
       if (!hit) {
+        const hitRedactionId = findRedactionAt(stage, e.clientX, e.clientY);
+        if (hitRedactionId && onSelectRedaction) {
+          onSelectRedaction(hitRedactionId);
+          startRedactionDrag(hitRedactionId, "move");
+          return;
+        }
         // Missed every tagged leaf — still select the scene itself if the
         // click landed inside one, so the Inspector can offer scene-level
         // controls instead of going straight back to the theme panel.
@@ -789,7 +944,7 @@ export const Overlay: React.FC<OverlayProps> = ({
     };
     window.addEventListener("mousedown", onWindowMouseDown);
     return () => window.removeEventListener("mousedown", onWindowMouseDown);
-  }, [stageRef, select, edits, canvasBox, cues, settings]);
+  }, [stageRef, select, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction]);
 
   useEffect(() => {
     // Page px → composition px. The factor comes from the Player's own
@@ -813,7 +968,7 @@ export const Overlay: React.FC<OverlayProps> = ({
       // never the style-juggling hit walk, which is for presses only.
       const stage = stageRef.current;
       if (stage) {
-        if (rectDragRef.current || elResizeRef.current) {
+        if (rectDragRef.current || elResizeRef.current || redactionDragRef.current) {
           // A handle drag: the handle's own cursor is right; leave it be.
         } else if (pipDragRef.current) {
           stage.style.cursor = "move";
@@ -838,6 +993,26 @@ export const Overlay: React.FC<OverlayProps> = ({
             })();
           stage.style.cursor = overVideo ? (overPip ? "move" : "grab") : "";
         }
+      }
+      const redDrag = redactionDragRef.current;
+      if (redDrag) {
+        redDrag.dx = e.clientX - redDrag.startX;
+        redDrag.dy = e.clientY - redDrag.startY;
+        if (!redactionRafRef.current) {
+          redactionRafRef.current = requestAnimationFrame(() => {
+            redactionRafRef.current = 0;
+            const drag = redactionDragRef.current;
+            if (!drag || !onRedactionPreview) return;
+            const next = clampRedactionBoxHandle(
+              drag.startRect,
+              drag.handle,
+              drag.dx / drag.frameW,
+              drag.dy / drag.frameH,
+            );
+            onRedactionPreview({ id: drag.id, rect: next });
+          });
+        }
+        return;
       }
       const elResize = elResizeRef.current;
       if (elResize) {
@@ -947,6 +1122,25 @@ export const Overlay: React.FC<OverlayProps> = ({
       setDragOffset({ dx: drag.dx, dy: drag.dy });
     };
     const onUp = (e: MouseEvent) => {
+      const redDrag = redactionDragRef.current;
+      if (redDrag) {
+        redactionDragRef.current = null;
+        if (redactionRafRef.current) {
+          cancelAnimationFrame(redactionRafRef.current);
+          redactionRafRef.current = 0;
+        }
+        if (redDrag.dx !== 0 || redDrag.dy !== 0) {
+          const next = clampRedactionBoxHandle(
+            redDrag.startRect,
+            redDrag.handle,
+            redDrag.dx / redDrag.frameW,
+            redDrag.dy / redDrag.frameH,
+          );
+          edits.patchRedaction(redDrag.id, { rect: next }, redDrag.base);
+        }
+        onRedactionPreview?.(null);
+        return;
+      }
       const elResize = elResizeRef.current;
       if (elResize) {
         elResizeRef.current = null;
@@ -1060,7 +1254,7 @@ export const Overlay: React.FC<OverlayProps> = ({
       window.removeEventListener("mousemove", onMove);
       window.removeEventListener("mouseup", onUp);
     };
-  }, [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, canvasBox, cues]);
+  }, [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onRedactionPreview, canvasBox, cues]);
 
   // Element INLINE editing is gone (R12 §49, the author's call): the
   // floating input painted over the element while the un-edited render was
@@ -1306,6 +1500,13 @@ export const Overlay: React.FC<OverlayProps> = ({
         // than at the whole scene. Selection is kept across the whole
         // gesture so the Inspector's Restore is one click away afterwards.
         if (isTypingContext()) return;
+        const activeRedId = redactionSelectionRef.current;
+        if (activeRedId && onSelectRedaction) {
+          e.preventDefault();
+          edits.removeRedaction(activeRedId, autoRedactionIds?.has(activeRedId));
+          onSelectRedaction(null);
+          return;
+        }
         const sel = selectionRef.current;
         if (!sel || sel.elementId !== null) return;
         if (!cue || cue.id !== sel.sceneId) return;
@@ -1317,7 +1518,7 @@ export const Overlay: React.FC<OverlayProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [select, edits, captionEdit, onSave, playerRef, stageRef, onTransport, cue, cues, settings, onToggleHelp, onRequestDelete, fromLive, hasOldClockPreimage, toSourceSec, onClockRefused]);
+  }, [select, edits, captionEdit, onSave, playerRef, stageRef, onTransport, cue, cues, settings, onToggleHelp, onRequestDelete, fromLive, hasOldClockPreimage, toSourceSec, onClockRefused, autoRedactionIds, onSelectRedaction]);
 
   return (
     <div
@@ -1468,6 +1669,55 @@ export const Overlay: React.FC<OverlayProps> = ({
               ))}
             </>
           ) : null}
+        </div>
+      ) : null}
+      {redactionBoxRect && redactionSelection ? (
+        <div
+          ref={redactionBoxRef}
+          data-testid="redaction-overlay-box"
+          style={{
+            position: "fixed",
+            pointerEvents: "auto",
+            boxSizing: "border-box",
+            left: redactionBoxRect.left,
+            top: redactionBoxRect.top,
+            width: redactionBoxRect.width,
+            height: redactionBoxRect.height,
+            border: "2px dashed #5b8cff",
+            borderRadius: 4,
+            boxShadow: "0 0 0 1px rgba(0,0,0,0.45)",
+            cursor: "move",
+            zIndex: 8,
+          }}
+        >
+          <div
+            style={{
+              position: "absolute",
+              bottom: "100%",
+              left: 0,
+              marginBottom: 4,
+              fontSize: 10,
+              fontFamily: "ui-monospace, 'SF Mono', monospace",
+              letterSpacing: "0.04em",
+              textTransform: "uppercase",
+              color: "#fff",
+              background: "#5b8cff",
+              padding: "2px 6px",
+              borderRadius: 3,
+              whiteSpace: "nowrap",
+              pointerEvents: "none",
+            }}
+          >
+            {redactionSelection}
+          </div>
+          {(["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const).map((h) => (
+            <div
+              key={h}
+              data-redaction-handle={h}
+              data-testid={`redaction-handle-${h}`}
+              style={{ ...boxHandleBase, ...HANDLE_POS[h] }}
+            />
+          ))}
         </div>
       ) : null}
       {captionEdit ? (
