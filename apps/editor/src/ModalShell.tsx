@@ -78,6 +78,29 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     };
   }, []);
 
+  // Wire native <dialog> `cancel` and `close` events directly (React 18 does
+  // not map `onCancel` as a synthetic event) and guard against stale async
+  // `close` events queued during React StrictMode's simulated unmount/remount.
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const handleCancel = (e: Event) => {
+      e.preventDefault();
+      if (dismissable) onClose();
+    };
+    const handleClose = () => {
+      if (!unmountingRef.current && !dialog.open && dismissable) {
+        onClose();
+      }
+    };
+    dialog.addEventListener("cancel", handleCancel);
+    dialog.addEventListener("close", handleClose);
+    return () => {
+      dialog.removeEventListener("cancel", handleCancel);
+      dialog.removeEventListener("close", handleClose);
+    };
+  }, [dismissable, onClose]);
+
   // Fallback for browsers without declarative <dialog closedby="any"> (e.g. Safari):
   // require both pointerdown and pointerup outside the dialog box so a text-selection
   // drag ending on the backdrop does not dismiss the modal.
@@ -170,13 +193,6 @@ export const ModalShell: React.FC<ModalShellProps> = ({
             onClose();
           }
         }
-      }}
-      onCancel={(e) => {
-        e.preventDefault();
-        if (dismissable) onClose();
-      }}
-      onClose={() => {
-        if (!unmountingRef.current && dismissable) onClose();
       }}
     >
       {asForm ? (
