@@ -212,6 +212,26 @@ const reportCaptionMigrationLoss = (unresolved: CaptionKeyMigration["unresolved"
   });
 };
 
+/**
+ * Compute the stage Player's width and whether the scroll viewport needs
+ * scrollbars. Uses `Math.floor` so a half-pixel round-up never pushes width
+ * or `width / aspect` past `stageAvail` at `viewZoom <= 1`.
+ */
+export const computeStageLayout = (
+  stageAvail: { w: number; h: number } | null,
+  aspect: number,
+  viewZoom: number,
+) => {
+  const fitW = stageAvail
+    ? Math.max(220, Math.floor(Math.min(stageAvail.w, stageAvail.h * aspect)))
+    : 380;
+  const playerW = Math.floor(fitW * viewZoom);
+  const needsScroll =
+    viewZoom > 1 ||
+    (stageAvail !== null && (playerW > stageAvail.w || playerW / aspect > stageAvail.h));
+  return { fitW, playerW, needsScroll };
+};
+
 export const App: React.FC = () => {
   const edits = useEdits();
   // Finding 2, PLAN 2026-08-04 Task 4c fix wave: `beginRenderPoll` below is a
@@ -526,11 +546,16 @@ export const App: React.FC = () => {
     stageResizeObsRef.current?.disconnect();
     stageResizeObsRef.current = null;
     if (!el) return;
-    const measure = () =>
-      setStageAvail({
-        w: Math.max(0, el.clientWidth - STAGE_PAD * 2),
-        h: Math.max(0, el.clientHeight - STAGE_PAD * 2),
-      });
+    const measure = () => {
+      // Measure offsetWidth/offsetHeight (layout box, unaffected by transient
+      // scrollbar tracks) so a scrollbar never shrinks the target and starts a
+      // ResizeObserver oscillation loop.
+      const nextW = Math.max(0, el.offsetWidth - STAGE_PAD * 2);
+      const nextH = Math.max(0, el.offsetHeight - STAGE_PAD * 2);
+      setStageAvail((prev) =>
+        prev && prev.w === nextW && prev.h === nextH ? prev : { w: nextW, h: nextH },
+      );
+    };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -741,9 +766,9 @@ export const App: React.FC = () => {
       player.removeEventListener("play", onPlay);
       player.removeEventListener("pause", onPause);
     };
-    // Re-attach once the Player has mounted (playerRef fills after the first
-    // render that has props).
-  });
+    // Re-attach once the Player has mounted/unmounted with the stage container
+    // (playerRef fills on the first render that renders stageAreaEl).
+  }, [stageAreaEl]);
 
   // The poll loop, shared by the Render button and the mount-time resume
   // (R16 §60): one interval, guarded so a double start can't stack two.
@@ -1960,12 +1985,13 @@ export const App: React.FC = () => {
 
   const aspect = live.settings.width / live.settings.height;
   // Fit to the available box, aspect-preserving, then magnified by the view
-  // zoom. The floor keeps the preview usable while the window is being
-  // dragged around; before the first measurement the old constant stands in.
-  const fitW = stageAvail
-    ? Math.max(220, Math.min(stageAvail.w, stageAvail.h * aspect))
-    : 380;
-  const playerW = Math.round(fitW * viewZoom);
+  // zoom. Floor rather than round so a half-pixel round-up never makes width
+  // or `width / aspect` exceed `stageAvail` and trigger phantom scrollbars.
+  const { playerW, needsScroll: stageNeedsScroll } = computeStageLayout(
+    stageAvail,
+    aspect,
+    viewZoom,
+  );
 
   // ONE toggle, rendered inside whichever status row is up (2026-08-18): it
   // used to live inside the `render.running` row only, so a finished run's
@@ -2701,7 +2727,7 @@ export const App: React.FC = () => {
         <div style={stageWrap}>
           <div
             ref={stageAreaRefCb}
-            style={stageArea}
+            style={{ ...stageArea, overflow: stageNeedsScroll ? "auto" : "hidden" }}
             onMouseDown={(e) => {
               // Click-away deselects (field report 2026-08-31): a press on
               // the empty dark area AROUND the player clears the selection —
@@ -2738,7 +2764,7 @@ export const App: React.FC = () => {
             data-testid="stage"
             data-playing={playing ? "true" : "false"}
             data-rate={rate}
-            style={{ position: "relative", display: "inline-block" }}
+            style={{ position: "relative", display: "block" }}
           >
             <Player<AnyZodObject, PlayerProductionProps>
               ref={playerRef}
