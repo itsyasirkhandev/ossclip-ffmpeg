@@ -100,7 +100,7 @@ export const NOT_CONFIGURED_MESSAGE =
 export const NO_PACK_MESSAGE =
   "No captions to post yet. Run produce with --youtube (or approve a pack in the SEO " +
   "panel) so publish has copy to send.";
-export const NO_RENDER_MESSAGE = "No finished render to publish yet. Render first.";
+const NO_RENDER_MESSAGE = "No finished render to publish yet. Render first.";
 
 /** Seconds → "5:20" — mirrors the CLI's formatMinSec, hardcoded for the same
  * reason as PANEL_CAPTION_CAPS (importing the CLI would drag node built-ins

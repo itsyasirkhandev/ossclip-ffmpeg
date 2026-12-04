@@ -2704,13 +2704,28 @@ export const App: React.FC = () => {
               data-testid="transcript-divider"
               className="ossclip-resize-handle"
               role="separator"
+              tabIndex={0}
               aria-orientation="vertical"
               aria-label="Resize transcript pane"
               style={divider}
-              title="Drag to resize the transcript pane"
+              title="Drag or use left/right arrow keys to resize the transcript pane"
               onMouseDown={(e) => {
                 e.preventDefault();
                 dividerDragRef.current = { startX: e.clientX, startW: transcriptWidth };
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                  e.preventDefault();
+                  const next = clampTranscriptWidth(
+                    transcriptWidth + (e.key === "ArrowRight" ? 20 : -20),
+                  );
+                  setTranscriptWidth(next);
+                  try {
+                    localStorage.setItem(TRANSCRIPT_WIDTH_KEY, String(next));
+                  } catch {
+                    // Storage unavailable; width resets next session.
+                  }
+                }
               }}
             />
           </>
@@ -2864,25 +2879,34 @@ export const App: React.FC = () => {
         <aside
           aria-label="Inspector"
           className="ossclip-sidebar"
-          data-testid="sidebar"
-          style={{ ...sidebar, width: sidebarW, position: "relative" }}
-          onMouseDown={(e) => {
-            // Click-away in the panel too (field report 2026-08-31): only a
-            // press on the container's OWN empty run (below the last
-            // section) clears — anything inside a section belongs to its
-            // controls.
-            if (e.target === e.currentTarget) selectScene(null);
-          }}
+          style={{ "--sidebar-w": `${sidebarW}px` } as React.CSSProperties}
         >
-          {/* Resize handle (field report 2026-08-31): drag the panel's left
-              edge. Width persists per browser as a convenience; failure to
-              read/write storage silently keeps the default. */}
+          <div
+            data-testid="sidebar"
+            style={{ ...sidebar, width: "100%", flex: 1, position: "relative" }}
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) selectScene(null);
+            }}
+          >
           <div
             data-testid="sidebar-resize"
             className="ossclip-resize-handle"
             role="separator"
+            tabIndex={0}
             aria-orientation="vertical"
             aria-label="Resize inspector pane"
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+                e.preventDefault();
+                const next = Math.min(560, Math.max(220, sidebarW + (e.key === "ArrowLeft" ? 20 : -20)));
+                setSidebarW(next);
+                try {
+                  localStorage.setItem("ossclip-sidebar-w", String(next));
+                } catch {
+                  // Storage unavailable; width resets next session.
+                }
+              }
+            }}
             onPointerDown={(e) => {
               e.preventDefault();
               (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -2966,6 +2990,7 @@ export const App: React.FC = () => {
             onAddBlur={addBlurAtPlayhead}
             onSeekSec={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
           />
+          </div>
         </aside>
       </div>
       <Timeline
@@ -3074,8 +3099,6 @@ const shell: React.CSSProperties = {
   fontFamily: "var(--font-sans)",
   background: "var(--bg-app)",
   color: "var(--text-primary)",
-  // Height-capped via .ossclip-shell so the inspector sidebar scrolls internally instead of pushing the timeline off-screen.
-  overflow: "hidden",
   display: "flex",
   flexDirection: "column",
 };
@@ -3092,8 +3115,6 @@ const stateScreen: React.CSSProperties = {
 const topBar: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
-  gap: 14,
-  padding: "10px 20px",
   borderBottom: "1px solid var(--border-subtle)",
   background: "var(--bg-panel)",
 };

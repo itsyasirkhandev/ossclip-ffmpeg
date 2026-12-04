@@ -1,0 +1,111 @@
+/* Shell, responsive layout, and coarse-pointer touch targets. */
+
+.ossclip-shell {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.ossclip-topbar {
+  gap: 14px;
+  padding: 10px 20px;
+}
+
+.ossclip-topbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ossclip-workspace {
+  flex-direction: row;
+}
+
+.ossclip-workspace > * {
+  min-width: 0;
+}
+
+.ossclip-sidebar {
+  width: var(--sidebar-w, 260px);
+  flex-shrink: 0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ossclip-shortcut-row {
+  display: flex;
+  gap: 16px;
+  padding: 3px 0;
+  align-items: baseline;
+}
+
+.ossclip-shortcut-key {
+  width: 260px;
+  max-width: 100%;
+  flex-shrink: 0;
+  color: #c5a3ff;
+  font-weight: 600;
+  font-size: 13px;
+  font-family: inherit;
+}
+
+@media (max-width: 960px) {
+  .ossclip-topbar {
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 560px) {
+  .ossclip-shell {
+    height: auto;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: visible;
+  }
+
+  .ossclip-workspace {
+    flex-direction: column;
+  }
+
+  .ossclip-sidebar {
+    width: 100%;
+  }
+
+  .ossclip-resize-handle {
+    display: none;
+  }
+
+  .ossclip-modal-panel {
+    padding: 18px 16px;
+  }
+
+  .ossclip-shortcut-row {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 0;
+  }
+
+  .ossclip-shortcut-key {
+    width: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .ossclip-btn,
+  .ossclip-menu-item,
+  .ossclip-modal-close,
+  .ossclip-picker-row {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .ossclip-input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}

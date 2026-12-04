@@ -5,7 +5,6 @@
   color-scheme: dark;
   accent-color: var(--accent-select);
 
-  /* Surfaces */
   --bg-app: #0b0b0e;
   --bg-panel: #111116;
   --bg-modal: #12121a;
@@ -13,36 +12,32 @@
   --bg-input: #0f0f14;
   --bg-input-deep: #09090d;
 
-  /* Borders: interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116). */
+  /* Interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116). */
   --border-subtle: #24242d;
   --border-default: #4a4a5a;
   --border-strong: #68687c;
   --border-input: #626274;
 
-  /* Text: every step meets WCAG AA (>= 4.5:1) on panel, modal, and elevated surfaces. */
+  /* Text ladder meets WCAG AA (>= 4.5:1) on panel, modal, and elevated surfaces. */
   --text-primary: #ededf2;
   --text-secondary: #c9c9d4;
   --text-muted: #9a9aa3;
   --text-faint: #85858f;
 
-  /* Accents: yellow for primary actions/playhead, blue for selection, green for saved, red for danger. */
   --accent-brand: #ffe14d;
   --accent-select: #5b8cff;
   --accent-success: #5fbf77;
   --accent-danger: #ff5c5c;
   --focus-ring: #8ab4f8;
 
-  /* Radius scale */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 10px;
 
-  /* Elevation: shadows mark raised surfaces only (menus, modals). */
   --shadow-menu: 0 10px 24px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 20px 40px rgba(0, 0, 0, 0.6);
 
-  /* z-index tiers */
   --z-menu: 30;
   --z-modal: 40;
   --z-toast: 60;
@@ -66,25 +61,27 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Pointer cursor base layer for all enabled interactive controls. */
+/* Pointer cursor base layer for enabled interactive controls. */
 a[href],
 button,
 summary,
 select,
-label[for],
-label:has(> input[type="checkbox"], > input[type="radio"]),
+label[for] {
+  cursor: pointer;
+}
+
 [role="button"],
 [role="link"],
 [role="tab"],
 [role="menuitem"],
 [role="option"],
-[role="switch"],
+[role="switch"] {
+  cursor: pointer;
+}
+
 input[type="checkbox"],
 input[type="radio"],
 input[type="file"],
-input[type="submit"],
-input[type="button"],
-input[type="reset"],
 input[type="range"],
 input[type="color"] {
   cursor: pointer;
@@ -95,7 +92,6 @@ input[type="color"] {
   cursor: not-allowed;
 }
 
-/* Skip link and visually hidden utility */
 .ossclip-skip-link {
   position: fixed;
   top: -100px;
@@ -116,19 +112,6 @@ input[type="color"] {
   outline-offset: 2px;
 }
 
-.ossclip-sr-only:where(:not(:focus-within, :active)) {
-  position: absolute !important;
-  clip-path: inset(50%) !important;
-  overflow: hidden !important;
-  width: 1px !important;
-  height: 1px !important;
-  margin: -1px !important;
-  padding: 0 !important;
-  border: 0 !important;
-  white-space: nowrap !important;
-}
-
-/* Focus rings: :focus-visible everywhere, plus :focus on programmatic arrow-key rows. */
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -157,7 +140,6 @@ textarea {
   outline-color: transparent;
 }
 
-/* Shared button chrome */
 .ossclip-btn {
   font-family: var(--font-sans);
   font-size: 12px;
@@ -237,7 +219,6 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-/* Frame disclosure header and range sliders */
 .ossclip-frame-card-toggle {
   background: transparent;
   border: none;
@@ -259,7 +240,6 @@ textarea {
   cursor: pointer;
 }
 
-/* Feature toggle switch */
 .ossclip-switch {
   position: relative;
   display: inline-flex;
@@ -320,7 +300,6 @@ textarea {
   outline-offset: 2px;
 }
 
-/* Popover menu items */
 .ossclip-menu-item {
   font-family: var(--font-sans);
   font-size: 12px;
@@ -339,7 +318,6 @@ textarea {
   background: #22222c;
 }
 
-/* Text inputs */
 .ossclip-input {
   font-family: var(--font-sans);
   background: var(--bg-input);
@@ -355,7 +333,6 @@ textarea {
   border-color: var(--focus-ring);
 }
 
-/* Native <dialog> modal chrome */
 .ossclip-modal-panel {
   width: 560px;
   max-width: 92vw;
@@ -467,7 +444,6 @@ textarea {
   width: 100%;
 }
 
-/* Functional progress spinner */
 @keyframes ossclip-spin {
   to {
     transform: rotate(360deg);
@@ -491,15 +467,13 @@ textarea {
     border-right-color: var(--accent-brand);
   }
 
-  .ossclip-progress,
   .ossclip-switch-track,
   .ossclip-switch-thumb {
     transition: none;
   }
 }
 
-/* Keep transcript drag-select yellow so mouseup does not flash from UA blue.
- * Separate rules are required because browsers drop comma-joined unknown pseudo-elements. */
+/* Keep transcript drag-select yellow; separate rules prevent engines from dropping unknown pseudo-elements. */
 [data-testid="transcript-body"] ::selection {
   background: #ffe14d;
   color: #111;
@@ -510,7 +484,6 @@ textarea {
   color: #111;
 }
 
-/* Project picker rows: colors live here so inline styles do not override hover/focus states. */
 .ossclip-picker-row {
   color: var(--text-secondary);
   background: transparent;
@@ -579,101 +552,5 @@ textarea {
   .ossclip-scroll-list::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 4px;
-  }
-}
-
-/* Shell and responsive layout */
-.ossclip-shell {
-  height: 100vh;
-  height: 100dvh;
-}
-
-.ossclip-topbar-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.ossclip-shortcut-row {
-  display: flex;
-  gap: 16px;
-  padding: 3px 0;
-  align-items: baseline;
-}
-
-.ossclip-shortcut-key {
-  width: 260px;
-  max-width: 100%;
-  flex-shrink: 0;
-  color: #c5a3ff;
-  font-weight: 600;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-@media (max-width: 960px) {
-  .ossclip-shell {
-    height: auto;
-    min-height: 100vh;
-    min-height: 100dvh;
-    overflow: visible !important;
-  }
-
-  .ossclip-topbar {
-    flex-wrap: wrap;
-    padding: 10px 14px !important;
-    gap: 10px !important;
-  }
-
-  .ossclip-workspace {
-    flex-direction: column !important;
-    overflow: visible !important;
-  }
-
-  .ossclip-workspace > * {
-    min-width: 0;
-  }
-
-  .ossclip-sidebar {
-    width: 100% !important;
-    border-left: none !important;
-    border-top: 1px solid var(--border-subtle);
-    max-height: none;
-  }
-
-  .ossclip-resize-handle {
-    display: none;
-  }
-}
-
-@media (max-width: 600px) {
-  .ossclip-modal-panel {
-    padding: 18px 16px;
-  }
-
-  .ossclip-shortcut-row {
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px 0;
-  }
-
-  .ossclip-shortcut-key {
-    width: auto;
-  }
-}
-
-@media (pointer: coarse) {
-  .ossclip-btn,
-  .ossclip-menu-item,
-  .ossclip-modal-close,
-  .ossclip-picker-row {
-    min-height: 44px;
-    min-width: 44px;
-  }
-
-  .ossclip-input {
-    min-height: 44px;
-    font-size: 16px;
   }
 }
