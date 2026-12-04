@@ -1973,6 +1973,7 @@ export const TranscriptPanel: React.FC<{
               // Enter walks the hits, ⇧Enter walks them backwards — the
               // universal finder contract.
               if (e.key === "Enter") {
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 gotoMatch(e.shiftKey ? -1 : 1);
               }
@@ -2152,7 +2153,10 @@ export const TranscriptPanel: React.FC<{
                   onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
                   onBlur={() => commit(editing)}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                    if (e.key === "Enter") {
+                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+                      (e.target as HTMLInputElement).blur();
+                    }
                     if (e.key === "Escape") setEditing(null);
                   }}
                 />
@@ -2502,6 +2506,7 @@ export const TranscriptPanel: React.FC<{
               // stays a newline for a long rewrite being drafted.
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 commitRange(rangeEditing);
               }
               if (e.key === "Escape") setRangeEditing(null);

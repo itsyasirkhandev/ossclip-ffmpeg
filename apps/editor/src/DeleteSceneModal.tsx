@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import { ModalShell } from "./ModalShell";
 import type { DeletePlan, DeleteTarget } from "./deleteScene";
 
@@ -36,44 +36,6 @@ export const DeleteSceneModal: React.FC<{
   onCancel: () => void;
 }> = ({ plan, onConfirm, onCancel }) => {
   const [target, setTarget] = useState<DeleteTarget>(plan.targets[0]!);
-  const panelRef = useRef<HTMLFormElement>(null);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-
-  // Focus trap. Not politeness: with focus loose, Tab reaches the
-  // Timeline's blocks behind the backdrop and a Space or Enter there
-  // edits the document the dialog is still asking permission about.
-  // Escape is ModalShell's capture-phase handler.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusable = panel.querySelectorAll<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]):not([tabindex="-1"])',
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
-
-  // Focus the DEFAULT ACTION on open, and hand focus back to whatever had it
-  // when this closes — the timeline block the user selected, in practice, so
-  // the next ⌥-arrow keeps walking scenes instead of going nowhere.
-  useEffect(() => {
-    const returnTo = document.activeElement as HTMLElement | null;
-    confirmRef.current?.focus();
-    return () => returnTo?.focus?.();
-  }, []);
 
   return (
     <ModalShell
@@ -99,7 +61,6 @@ export const DeleteSceneModal: React.FC<{
       closeLabel="esc cancel"
       mono
       width={420}
-      panelRef={panelRef}
       panelStyle={{ padding: "18px 22px 20px", maxHeight: "none" }}
       footer={
         <>
@@ -107,7 +68,7 @@ export const DeleteSceneModal: React.FC<{
             Cancel
           </button>
           <button
-            ref={confirmRef}
+            autoFocus
             type="submit"
             data-testid="delete-confirm"
             className="ossclip-btn ossclip-btn-danger"

@@ -264,17 +264,6 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
   const [genError, setGenError] = useState<string | null>(null);
   const [genUsage, setGenUsage] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
-
   const load = useCallback(async (): Promise<void> => {
     try {
       const res = await fetch("/api/publish");

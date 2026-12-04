@@ -1758,7 +1758,10 @@ export const Overlay: React.FC<OverlayProps> = ({
             setCaptionEdit(null);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            if (e.key === "Enter") {
+              if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+              (e.target as HTMLInputElement).blur();
+            }
             if (e.key === "Escape") setCaptionEdit(null);
           }}
           style={{

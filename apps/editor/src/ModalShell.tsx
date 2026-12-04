@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 
 export interface ModalShellProps {
   onClose: () => void;
@@ -6,7 +6,7 @@ export interface ModalShellProps {
   /** Screen-reader name when `title` is not a plain string. */
   ariaLabel?: string;
   subtitle?: React.ReactNode;
-  /** Stable for e2e (`data-testid` on the panel). */
+  /** Stable for e2e (`data-testid` on the dialog). */
   testId?: string;
   /** Buttons / controls pinned under the body. */
   footer?: React.ReactNode;
@@ -24,19 +24,18 @@ export interface ModalShellProps {
   dismissable?: boolean;
   /** Mono type for keybinds / delete / picker panels. */
   mono?: boolean;
+  /** Flex column layout scoped to `dialog[open]` (never set `display` unconditionally on `<dialog>`). */
+  layout?: "default" | "flex";
   panelStyle?: React.CSSProperties;
-  panelRef?: React.Ref<HTMLFormElement | HTMLDivElement>;
 }
 
 /**
- * One modal chrome for the editor. The nine panels each carried a
- * copy-pasted backdrop/panel/header/close block that had already drifted
- * (two radii, three backdrop alphas, green-confirm glow on five of them).
- * Escape and click-away both close when `dismissable` (default), matching
- * the delete dialogs' contract.
+ * One modal chrome for the editor, backed by native `<dialog>` + `showModal()`.
+ * The browser provides the top layer, inert background, focus containment,
+ * `::backdrop`, `Esc` dismissal, and focus return to the invoker.
  *
- * Focus: Escape is capture-phase so app-level shortcuts under the modal
- * never see the press (same rule as App's YouTube menu).
+ * Light dismiss uses declarative `closedby="any"` with a pointerdown/pointerup
+ * coordinate fallback when `closedBy` is not yet supported (e.g. Safari).
  */
 export const ModalShell: React.FC<ModalShellProps> = ({
   onClose,
@@ -54,45 +53,66 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   closeTestId,
   dismissable = true,
   mono = false,
+  layout = "default",
   panelStyle,
-  panelRef,
 }) => {
-  const innerRef = useRef<HTMLFormElement | HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const unmountingRef = useRef(false);
+  const titleId = useId();
 
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    unmountingRef.current = false;
+    if (typeof dialog.showModal === "function") {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      // jsdom does not implement HTMLDialogElement.prototype.showModal.
+      dialog.setAttribute("open", "");
+    }
+    return () => {
+      unmountingRef.current = true;
+      if (typeof dialog.close === "function" && dialog.open) {
+        dialog.close();
+      }
+    };
+  }, []);
+
+  // Fallback for browsers without declarative <dialog closedby="any"> (e.g. Safari):
+  // require both pointerdown and pointerup outside the dialog box so a text-selection
+  // drag ending on the backdrop does not dismiss the modal.
   useEffect(() => {
-    if (!dismissable) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
+    const dialog = dialogRef.current;
+    if (!dialog || !dismissable) return;
+    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
+      return;
+    }
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        pressedOutside = false;
         onClose();
       }
     };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose, dismissable]);
-
-  const setRefs = (node: HTMLFormElement | HTMLDivElement | null) => {
-    innerRef.current = node;
-    if (typeof panelRef === "function") panelRef(node);
-    else if (panelRef) (panelRef as React.MutableRefObject<typeof node>).current = node;
-  };
-
-  const resolvedAria = ariaLabel ?? (typeof title === "string" ? title : undefined);
-
-  const panelProps = {
-    ref: setRefs,
-    className: "ossclip-modal-panel",
-    "data-testid": testId,
-    role: "dialog" as const,
-    "aria-modal": true,
-    "aria-label": resolvedAria,
-    style: {
-      ...(width !== undefined ? { width } : undefined),
-      ...(mono ? { fontFamily: "var(--font-mono)" } : undefined),
-      ...panelStyle,
-    },
-    onMouseDown: (e: React.MouseEvent) => e.stopPropagation(),
-  };
+    dialog.addEventListener("pointerdown", onPointerDown);
+    dialog.addEventListener("pointerup", onPointerUp);
+    return () => {
+      dialog.removeEventListener("pointerdown", onPointerDown);
+      dialog.removeEventListener("pointerup", onPointerUp);
+    };
+  }, [dismissable, onClose]);
 
   const headerClose =
     close === "none" ? null : close === "chip" ? (
@@ -114,7 +134,9 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   const inner = (
     <>
       <div className="ossclip-modal-header">
-        <div className="ossclip-modal-title">{title}</div>
+        <h1 id={titleId} className="ossclip-modal-title">
+          {title}
+        </h1>
         {headerClose}
       </div>
       {subtitle != null ? <div className="ossclip-modal-subtitle">{subtitle}</div> : null}
@@ -123,18 +145,47 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     </>
   );
 
+  const dialogClassName =
+    layout === "flex" ? "ossclip-modal-panel ossclip-modal-panel-flex" : "ossclip-modal-panel";
+
   return (
-    <div
-      className="ossclip-modal-backdrop"
-      onMouseDown={dismissable ? onClose : undefined}
+    <dialog
+      ref={dialogRef}
+      className={dialogClassName}
+      data-testid={testId}
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabel ? undefined : titleId}
+      {...({ closedby: dismissable ? "any" : "none" } as Record<string, string>)}
+      style={{
+        ...(width !== undefined ? { width } : undefined),
+        ...(mono ? { fontFamily: "var(--font-mono)" } : undefined),
+        ...panelStyle,
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          // Stop Escape from bubbling to window-level editor shortcuts (e.g.
+          // Overlay clearing selection) while keeping native <dialog> cancel.
+          e.stopPropagation();
+          if (typeof dialogRef.current?.showModal !== "function" && dismissable) {
+            onClose();
+          }
+        }
+      }}
+      onCancel={(e) => {
+        e.preventDefault();
+        if (dismissable) onClose();
+      }}
+      onClose={() => {
+        if (!unmountingRef.current && dismissable) onClose();
+      }}
     >
       {asForm ? (
-        <form {...panelProps} onSubmit={onSubmit}>
+        <form onSubmit={onSubmit} className="ossclip-modal-form">
           {inner}
         </form>
       ) : (
-        <div {...panelProps}>{inner}</div>
+        inner
       )}
-    </div>
+    </dialog>
   );
 };
