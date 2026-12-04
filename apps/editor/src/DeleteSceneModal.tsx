@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
 import type { DeletePlan, DeleteTarget } from "./deleteScene";
 
@@ -36,6 +36,11 @@ export const DeleteSceneModal: React.FC<{
   onCancel: () => void;
 }> = ({ plan, onConfirm, onCancel }) => {
   const [target, setTarget] = useState<DeleteTarget>(plan.targets[0]!);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    confirmRef.current?.focus();
+  }, []);
 
   return (
     <ModalShell
@@ -68,6 +73,7 @@ export const DeleteSceneModal: React.FC<{
             Cancel
           </button>
           <button
+            ref={confirmRef}
             autoFocus
             type="submit"
             data-testid="delete-confirm"

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
 import type { DeleteWordsPlan, DeleteWordsTarget } from "./deleteWords";
 
@@ -46,6 +46,11 @@ export const DeleteWordsModal: React.FC<{
   // `DeleteWordsPlan.defaultTarget`). The keyboard path sets none and keeps
   // the safe `targets[0]` default.
   const [target, setTarget] = useState<DeleteWordsTarget>(plan.defaultTarget ?? plan.targets[0]!);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    confirmRef.current?.focus();
+  }, []);
 
   const n = plan.words.length;
   const places = plan.windows.length > 1 ? ` in ${plan.windows.length} places` : "";
@@ -78,6 +83,7 @@ export const DeleteWordsModal: React.FC<{
             Cancel
           </button>
           <button
+            ref={confirmRef}
             autoFocus
             type="submit"
             data-testid="delete-words-confirm"

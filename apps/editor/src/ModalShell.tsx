@@ -192,6 +192,23 @@ export const ModalShell: React.FC<ModalShellProps> = ({
           if (typeof dialogRef.current?.showModal !== "function" && dismissable) {
             onClose();
           }
+        } else if (e.key === "Tab" && dialogRef.current) {
+          const focusable = Array.from(
+            dialogRef.current.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ),
+          ).filter((el) => el.tabIndex >= 0);
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (first && last) {
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
         }
       }}
     >
