@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveCaptionsHidden } from "../src/produce";
+import { resolveCaptionsHidden, shouldRepairTranscript } from "../src/produce";
 
 /**
  * The global captions OFF switch. The matrix under test is the whole
@@ -37,5 +37,28 @@ describe("resolveCaptionsHidden", () => {
 
   it("an explicit override false is not hidden — only true means hidden", () => {
     expect(resolveCaptionsHidden(undefined, false)).toBe(false);
+  });
+});
+
+describe("shouldRepairTranscript", () => {
+  it("runs by default when captions are on", () => {
+    expect(shouldRepairTranscript({})).toBe(true);
+    expect(shouldRepairTranscript({ captions: true })).toBe(true);
+  });
+
+  it("skips when --no-captions is set and neither --produce nor --youtube is on", () => {
+    expect(shouldRepairTranscript({ captions: false })).toBe(false);
+    expect(shouldRepairTranscript({ captions: false, produce: false, youtube: false })).toBe(false);
+  });
+
+  it("still runs under --no-captions when --produce or --youtube needs the transcript", () => {
+    expect(shouldRepairTranscript({ captions: false, produce: true })).toBe(true);
+    expect(shouldRepairTranscript({ captions: false, youtube: true })).toBe(true);
+    expect(shouldRepairTranscript({ captions: false, produce: true, youtube: true })).toBe(true);
+  });
+
+  it("respects --no-repair regardless of other flags", () => {
+    expect(shouldRepairTranscript({ repair: false })).toBe(false);
+    expect(shouldRepairTranscript({ repair: false, produce: true, youtube: true })).toBe(false);
   });
 });

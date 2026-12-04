@@ -2199,6 +2199,25 @@ export function resolveCaptionsHidden(
 }
 
 /**
+ * Whether the LLM phonetic repair pass should run. When `--no-captions` is on
+ * and neither `--produce` nor `--youtube` is enabled, nothing rendered on
+ * screen or generated downstream consumes repaired words, so skipping repair
+ * also avoids waking up an auto-detected LLM provider (e.g. `agy`).
+ */
+export function shouldRepairTranscript(opts: {
+  repair?: boolean;
+  captions?: boolean;
+  produce?: boolean;
+  youtube?: boolean;
+}) {
+  if (opts.repair === false) return false;
+  if (opts.captions === false && opts.produce !== true && opts.youtube !== true) {
+    return false;
+  }
+  return true;
+}
+
+/**
  * Caption packing per orientation (2026-08-16 v2 review, user screenshot:
  * "we can actually even have more letters at a time on the screen").
  * Landscape draws captions at 44px on a 1920px frame against portrait's
@@ -3304,11 +3323,18 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   // LLM must count as opting into one. This also turns transcript repair on
   // for such runs, which is the dictionary's caption-side fix ("Jason" →
   // "JSON") — biasing whisper alone does not correct what ASR already heard.
+  const youtubeEnabled = resolveYoutube(opts.youtube, cfg.youtube);
+  const runRepair = shouldRepairTranscript({
+    repair: opts.repair,
+    captions: opts.captions,
+    produce: opts.produce,
+    youtube: youtubeEnabled,
+  });
   const needsLlm =
     opts.produce === true ||
-    resolveYoutube(opts.youtube, cfg.youtube) ||
+    youtubeEnabled ||
     opts.provider !== undefined ||
-    (!process.env.VITEST && opts.repair !== false);
+    (!process.env.VITEST && runRepair);
   if (needsLlm) {
     // Only when auto-detected: a typed --llm needs no explanation. The line
     // itself lives in llm-detect.ts so a drift test covers every provider —
@@ -3329,7 +3355,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
 
   let rawTranscript = transcript;
   let repairs: AppliedRepair[] = [];
-  if (provider && opts.repair !== false) {
+  if (provider && runRepair) {
     // Parameterized on the provider so the WRITE below can re-key on who
     // actually answered (§143) — the same read/write split as the beat-sheet
     // caches, and load-bearing beyond attribution: repairs REWRITE the words,
