@@ -15,6 +15,16 @@ import {
 } from "../src/ffmpeg-renderer";
 import { defaultTheme, type CaptionLine } from "@ossclip/core/browser";
 
+const hasFfmpeg = (() => {
+  try {
+    const cfg = loadConfig();
+    execFileSync(cfg.ffmpegPath || "ffmpeg", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 describe("ffmpeg-renderer subtitle generation", () => {
   it("generates valid ASS header and dialogue lines with correct time formatting", () => {
     const lines: CaptionLine[] = [
@@ -385,7 +395,7 @@ describe("generateCoverAss (native cover banner)", () => {
     expect(ass).toContain("@AHSANAYAZ");
   });
 
-  it("renders a cover JPEG with banner overlay via FFmpeg without Remotion", async () => {
+  it.skipIf(!hasFfmpeg)("renders a cover JPEG with banner overlay via FFmpeg without Remotion", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-test-"));
     try {
       const framePath = join(dir, "frame.png");
@@ -415,7 +425,7 @@ describe("generateCoverAss (native cover banner)", () => {
     }
   });
 
-  it("renders a clean cover JPEG when text is empty", async () => {
+  it.skipIf(!hasFfmpeg)("renders a clean cover JPEG when text is empty", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-empty-"));
     try {
       const framePath = join(dir, "frame.png");
