@@ -990,6 +990,7 @@ const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> =
           <input
             type="checkbox"
             role="switch"
+            {...({ switch: "" } as Record<string, string>)}
             data-testid="frame-enable-toggle"
             aria-checked={active}
             checked={active}
@@ -3095,6 +3096,7 @@ export const Inspector: React.FC<InspectorProps> = ({
             <input
               type="checkbox"
               role="switch"
+              {...({ switch: "" } as Record<string, string>)}
               data-testid="captions-visible-toggle"
               aria-checked={captionsEnabled}
               checked={captionsEnabled}

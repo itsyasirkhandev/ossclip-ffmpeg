@@ -148,17 +148,6 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
-
   const load = useCallback(async (): Promise<void> => {
     try {
       const res = await fetch("/api/youtube");

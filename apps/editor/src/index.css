@@ -12,6 +12,9 @@
  * buys nothing a dense tool needs. */
 
 :root {
+  color-scheme: dark;
+  accent-color: var(--accent-select);
+
   /* Surfaces — one dark per role, not one per file. */
   --bg-app: #0b0b0e;
   --bg-panel: #111116;
@@ -331,24 +334,14 @@ button:disabled {
   border-color: var(--focus-ring);
 }
 
-/* Modal chrome (ModalShell). One backdrop, one panel, one close. */
-.ossclip-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal);
-  background: rgba(5, 5, 8, 0.75);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
+/* Modal chrome (ModalShell — native <dialog> + showModal()). */
 .ossclip-modal-panel {
   width: 560px;
   max-width: 92vw;
   max-height: 90vh;
   overflow: auto;
   box-sizing: border-box;
+  margin: auto;
   background: var(--bg-modal);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xl);
@@ -356,6 +349,26 @@ button:disabled {
   box-shadow: var(--shadow-modal);
   font-family: var(--font-sans);
   color: var(--text-primary);
+}
+
+.ossclip-modal-panel-flex[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ossclip-modal-panel:modal {
+  overscroll-behavior: contain;
+}
+
+.ossclip-modal-panel::backdrop {
+  background: rgba(5, 5, 8, 0.75);
+  backdrop-filter: blur(4px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.ossclip-modal-form {
+  display: contents;
 }
 
 .ossclip-modal-header {
@@ -366,6 +379,7 @@ button:disabled {
 }
 
 .ossclip-modal-title {
+  margin: 0;
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -376,7 +390,7 @@ button:disabled {
   background: transparent;
   border: none;
   color: var(--text-muted);
-  font-size: 16;
+  font-size: 16px;
   line-height: 1;
   cursor: pointer;
   padding: 6px 10px;
@@ -534,19 +548,35 @@ button:disabled {
 }
 
 .ossclip-scroll-list {
-  scrollbar-width: thin;
-  scrollbar-color: #3a3a44 transparent;
+  /* #6c6c78 against #12121a / #111116 is ~3.6:1 (meets WCAG 1.4.11 >= 3:1). */
+  --scrollbar-thumb: #6c6c78;
+  --scrollbar-track: transparent;
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-.ossclip-scroll-list::-webkit-scrollbar {
-  width: 8px;
+@media (prefers-contrast: more) {
+  .ossclip-scroll-list {
+    --scrollbar-thumb: #ffffff;
+    --scrollbar-track: #000000;
+  }
 }
 
-.ossclip-scroll-list::-webkit-scrollbar-track {
-  background: transparent;
-}
+@supports not (scrollbar-color: auto) {
+  .ossclip-scroll-list {
+    scrollbar-width: auto;
+  }
 
-.ossclip-scroll-list::-webkit-scrollbar-thumb {
-  background: #3a3a44;
-  border-radius: 4px;
+  .ossclip-scroll-list::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  .ossclip-scroll-list::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
+
+  .ossclip-scroll-list::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
 }

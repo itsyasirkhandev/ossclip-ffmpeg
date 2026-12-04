@@ -32,6 +32,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Enter" && !isPicking) {
+        if (e.isComposing || e.keyCode === 229) return;
         const t = e.target as HTMLElement | null;
         const inDialog = t?.closest?.('[data-testid="render-modal"]') != null;
         if (!inDialog) return;

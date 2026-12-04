@@ -273,7 +273,11 @@ export const FontCombobox: React.FC<{
               }
               if (
                 e.key === "Escape" ||
-                (e.key === "Enter" && isOpen && highlightedIndex < 0)
+                (e.key === "Enter" &&
+                  !e.nativeEvent.isComposing &&
+                  e.keyCode !== 229 &&
+                  isOpen &&
+                  highlightedIndex < 0)
               ) {
                 // Menu open with nothing to pick: downshift just closes it,
                 // so the search text has to come back to rule 1 here.

@@ -46,38 +46,10 @@ export const DeleteWordsModal: React.FC<{
   // `DeleteWordsPlan.defaultTarget`). The keyboard path sets none and keeps
   // the safe `targets[0]` default.
   const [target, setTarget] = useState<DeleteWordsTarget>(plan.defaultTarget ?? plan.targets[0]!);
-  const panelRef = useRef<HTMLFormElement>(null);
   const confirmRef = useRef<HTMLButtonElement>(null);
 
-  // Focus trap + focus default action / restore on close — same contract as
-  // DeleteSceneModal (its comments carry the why).
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Tab") return;
-      const panel = panelRef.current;
-      if (!panel) return;
-      const focusable = panel.querySelectorAll<HTMLElement>(
-        'input:not([disabled]), button:not([disabled]):not([tabindex="-1"])',
-      );
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) return;
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, []);
-
-  useEffect(() => {
-    const returnTo = document.activeElement as HTMLElement | null;
     confirmRef.current?.focus();
-    return () => returnTo?.focus?.();
   }, []);
 
   const n = plan.words.length;
@@ -99,7 +71,6 @@ export const DeleteWordsModal: React.FC<{
       closeLabel="esc cancel"
       mono
       width={420}
-      panelRef={panelRef}
       panelStyle={{ padding: "18px 22px 20px", maxHeight: "none" }}
       footer={
         <>
@@ -113,6 +84,7 @@ export const DeleteWordsModal: React.FC<{
           </button>
           <button
             ref={confirmRef}
+            autoFocus
             type="submit"
             data-testid="delete-words-confirm"
             className="ossclip-btn ossclip-btn-danger"

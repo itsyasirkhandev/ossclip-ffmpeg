@@ -157,11 +157,10 @@ export const ProjectPicker: React.FC<{
       dismissable={!required}
       mono
       width={620}
+      layout="flex"
       panelStyle={{
         maxHeight: "82vh",
         padding: "20px 26px 26px",
-        display: "flex",
-        flexDirection: "column",
         overflow: "hidden",
       }}
     >
