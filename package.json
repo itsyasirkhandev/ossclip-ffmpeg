@@ -8,6 +8,9 @@
     "ossclip": "tsx apps/cli/src/index.ts",
     "osscliper": "tsx apps/cli/src/index.ts",
     "typecheck": "pnpm -r --parallel exec tsc --noEmit",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "fixture": "node scripts/make-fixture.mjs",
     "bench:pixels": "tsx scripts/bench-pixels.ts",
     "check:urls": "tsx scripts/check-manifest-urls.ts",
@@ -19,6 +22,8 @@
     "@types/node": "^22.10.0",
     "fast-check": "^3.23.0",
     "jsdom": "^25.0.0",
+    "oxlint": "^1.96.0",
+    "prettier": "^3.10.2",
     "tsx": "^4.23.1",
     "typescript": "^5.7.0",
     "vitest": "^2.1.0"

@@ -1,0 +1,14 @@
+node_modules/
+dist/
+apps/cli/editor-dist/
+apps/editor/test-results/
+apps/editor/playwright-report/
+.ossclip/
+.agents/
+fixtures/
+docs/assets/
+docs/local/
+docs/verification/
+pnpm-lock.yaml
+*.min.js
+*.min.css

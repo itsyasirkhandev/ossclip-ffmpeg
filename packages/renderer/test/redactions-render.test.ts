@@ -14,6 +14,16 @@ import {
 import { buildFfmpegFilterGraph, renderProductionFfmpeg, type FrameGraphSpec } from "../src/ffmpeg-renderer";
 import { defaultProductionProps, type ProductionCompProps } from "../src/ProductionComposition";
 
+const hasFfmpeg = (() => {
+  try {
+    const cfg = loadConfig();
+    execFileSync(cfg.ffmpegPath || "ffmpeg", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
 const sampleFrame: FrameGraphSpec = {
   geometry: { content: { x: 65, y: 115, width: 950, height: 1690 }, radius: 24 },
   background: "/pub/frame/background.png",
@@ -193,38 +203,42 @@ describe("buildFfmpegFilterGraph — redaction styles & ordering", () => {
     expect(f2).toContain("[vred0]scale=950:1690");
   });
 
-  it("safely clamps thin token boxes and edge coordinates without crashing ffmpeg", async () => {
-    const thinBlur: ResolvedRedaction = {
+  const thinRedactions: ResolvedRedaction[] = [
+    {
       id: "thin-blur",
       outStart: 0.1,
       outEnd: 0.4,
       rect: { x: 0.97, y: 0.98, w: 0.005, h: 0.005 },
       style: "blur",
-    };
-    const thinPixelate: ResolvedRedaction = {
+    },
+    {
       id: "thin-pix",
       outStart: 0.1,
       outEnd: 0.4,
       rect: { x: 0.1, y: 0.2, w: 0.12, h: 0.015 }, // ~11px on 720p, ~16px on 1080p
       style: "pixelate",
-    };
-    const thinSolid: ResolvedRedaction = {
+    },
+    {
       id: "thin-solid",
       outStart: 0.1,
       outEnd: 0.4,
       rect: { x: 0.5, y: 0.5, w: 0.001, h: 0.001 },
       style: "solid",
-    };
+    },
+  ];
 
+  it("clamps thin token boxes and edge coordinates in the generated filter graph", () => {
     const g = buildFfmpegFilterGraph({
       width: 640,
       height: 360,
-      redactions: [thinBlur, thinPixelate, thinSolid],
+      redactions: thinRedactions,
     });
     expect(g.filterComplex).toContain("max(2,round(iw*0.005/2)*2)");
     expect(g.filterComplex).toContain("min(iw-ow,max(0,round(iw*0.97/2)*2))");
     expect(g.filterComplex).toContain("max(2,round(iw*0.001))");
+  });
 
+  it.skipIf(!hasFfmpeg)("safely clamps thin token boxes and edge coordinates without crashing ffmpeg", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-redact-render-"));
     try {
       const cfg = loadConfig();
@@ -245,7 +259,7 @@ describe("buildFfmpegFilterGraph — redaction styles & ordering", () => {
         spans: [{ srcIn: 0, srcOut: 0.5, outIn: 0, outOut: 0.5 }],
         settings: { width: 640, height: 360, fps: 30 },
         outputDurationSec: 0.5,
-        redactions: [thinBlur, thinPixelate, thinSolid],
+        redactions: thinRedactions,
       };
 
       await renderProductionFfmpeg(props, {
@@ -261,7 +275,7 @@ describe("buildFfmpegFilterGraph — redaction styles & ordering", () => {
     }
   });
 
-  it("blurs across the full width of the redacted box rather than shrinking to 1/10th", async () => {
+  it.skipIf(!hasFfmpeg)("blurs across the full width of the redacted box rather than shrinking to 1/10th", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-redact-fullbox-"));
     try {
       const cfg = loadConfig();

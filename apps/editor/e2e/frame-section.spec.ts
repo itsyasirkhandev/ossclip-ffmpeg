@@ -18,24 +18,29 @@ test("Background & frame: four tabs, three collapsible categories, one reset eac
   // opens on.
   await expect(page.getByTestId("frame-section")).toBeVisible();
 
-  // OFF: Background open by default, the other three categories not rendered
-  // at all, and the hint saying what turns them on.
-  await expect(page.getByTestId("frame-card-background-toggle")).toHaveAttribute("aria-expanded", "true");
+  // OFF: switch is off, hint says what turns it on, and no category cards are
+  // rendered at all.
+  await expect(page.getByTestId("frame-enable-toggle")).toHaveAttribute("aria-checked", "false");
   await expect(page.getByTestId("frame-off-hint")).toBeVisible();
-  await expect(page.getByTestId("frame-card-padding")).toHaveCount(0);
-  await expect(page.getByTestId("frame-card-shadow")).toHaveCount(0);
-  await expect(page.getByTestId("frame-card-border")).toHaveCount(0);
+  for (const card of ["background", "padding", "shadow", "border"]) {
+    await expect(page.getByTestId(`frame-card-${card}`)).toHaveCount(0);
+  }
+  await page.getByTestId("frame-section").screenshot({ path: join(SHOTS, "1-off.png") });
+
+  // Turning the switch on seeds the whole ScreenArc default set at once:
+  // Background opens with the four tabs, and the other three categories arrive
+  // collapsed.
+  await page.getByTestId("frame-enable-switch").click();
+  await expect(page.getByTestId("frame-enable-toggle")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("frame-off-hint")).toHaveCount(0);
+  await expect(page.getByTestId("frame-card-background-toggle")).toHaveAttribute("aria-expanded", "true");
   // Reference design's tab order: Wallpaper, Color, Gradient, Image.
   await expect(page.getByTestId("frame-tab-wallpaper")).toHaveText("Wallpaper");
   await expect(page.getByTestId("frame-tab-color")).toHaveText("Color");
   await expect(page.getByTestId("frame-tab-gradient")).toHaveText("Gradient");
+  await expect(page.getByTestId("frame-tab-image")).toHaveText("Image");
   await expect(page.getByRole("button", { name: "Wallpaper" })).toBeVisible();
-  await page.getByTestId("frame-section").screenshot({ path: join(SHOTS, "1-off.png") });
-
-  // Turning a type on seeds the whole ScreenArc default set at once and
-  // brings the three categories in, collapsed.
   await page.getByTestId("frame-tab-wallpaper").click();
-  await expect(page.getByTestId("frame-off-hint")).toHaveCount(0);
   await expect(page.getByTestId("frame-wallpaper-grid")).toBeVisible();
   for (const card of ["padding", "shadow", "border"]) {
     await expect(page.getByTestId(`frame-card-${card}`)).toBeVisible();
