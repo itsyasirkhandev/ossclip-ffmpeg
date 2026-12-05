@@ -631,6 +631,158 @@ function useTimelineState(props: TimelineProps) {
 }
 type TimelineState = ReturnType<typeof useTimelineState>;
 
+function resolveSfxDropWord(
+  track: HTMLDivElement | null,
+  clientX: number,
+  durationSec: number,
+  sfxWords: readonly SfxWordAnchor[],
+): { word: number; atSec: number } | null {
+  const r = track?.getBoundingClientRect();
+  if (!r || durationSec <= 0) return null;
+  const word = nearestSfxWord(sfxWords, timeAtX(clientX, r.left, r.width, durationSec));
+  if (word === null) return null;
+  const atSec = sfxWords.find((w) => w.word === word)?.atSec;
+  return atSec === undefined ? null : { word, atSec };
+}
+
+function achievedSnapTarget(
+  snappedAt: number | null,
+  startSec: number,
+  endSec: number,
+): number | null {
+  if (snappedAt === null) return null;
+  const hit = Math.abs(startSec - snappedAt) < 1e-6 || Math.abs(endSec - snappedAt) < 1e-6;
+  return hit ? snappedAt : null;
+}
+
+function computeBlurDragWindow(
+  press: { mode: "move" | "start" | "end"; origStart: number; origEnd: number },
+  deltaSec: number,
+  durationSec: number,
+): { outStart: number; outEnd: number } {
+  const minDur = Math.min(0.1, durationSec);
+  if (press.mode === "move") {
+    const span = press.origEnd - press.origStart;
+    const outStart = Math.max(0, Math.min(durationSec - span, press.origStart + deltaSec));
+    return { outStart, outEnd: outStart + span };
+  }
+  if (press.mode === "start") {
+    return {
+      outStart: Math.max(0, Math.min(press.origEnd - minDur, press.origStart + deltaSec)),
+      outEnd: press.origEnd,
+    };
+  }
+  return {
+    outStart: press.origStart,
+    outEnd: Math.min(durationSec, Math.max(press.origStart + minDur, press.origEnd + deltaSec)),
+  };
+}
+
+function pickNearestEdgeSnap(
+  deltaSec: number,
+  wantStart: number,
+  wantEnd: number,
+  snapStart: { sec: number; snapped: number | null },
+  snapEnd: { sec: number; snapped: number | null },
+): { correctedDelta: number; snappedAt: number | null } {
+  const distStart = snapStart.snapped === null ? Infinity : Math.abs(snapStart.sec - wantStart);
+  const distEnd = snapEnd.snapped === null ? Infinity : Math.abs(snapEnd.sec - wantEnd);
+  if (distStart <= distEnd && snapStart.snapped !== null) {
+    return { correctedDelta: deltaSec + (snapStart.sec - wantStart), snappedAt: snapStart.snapped };
+  }
+  if (snapEnd.snapped !== null) {
+    return { correctedDelta: deltaSec + (snapEnd.sec - wantEnd), snappedAt: snapEnd.snapped };
+  }
+  return { correctedDelta: deltaSec, snappedAt: null };
+}
+
+function snapMovedBlockDelta(args: {
+  cues: readonly SceneCue[];
+  sceneId: string;
+  deltaSec: number;
+  rect: DOMRect | undefined;
+  altKey: boolean;
+  playheadSec: number;
+  durationSec: number;
+}): { correctedDelta: number; snappedAt: number | null } {
+  const { cues, sceneId, deltaSec, rect, altKey, playheadSec, durationSec } = args;
+  if (!rect || rect.width <= 0 || altKey) return { correctedDelta: deltaSec, snappedAt: null };
+  const cue = cues.find((c) => c.id === sceneId);
+  if (!cue) return { correctedDelta: deltaSec, snappedAt: null };
+  const thresholdSec = SNAP_PX / (rect.width / durationSec);
+  const targets = snapTargets(cues, sceneId, playheadSec, durationSec);
+  const wantStart = cue.startSec + deltaSec;
+  const wantEnd = cue.endSec + deltaSec;
+  return pickNearestEdgeSnap(
+    deltaSec,
+    wantStart,
+    wantEnd,
+    applySnap(wantStart, targets, thresholdSec),
+    applySnap(wantEnd, targets, thresholdSec),
+  );
+}
+
+function snapEdgeDragWindow(args: {
+  cues: readonly SceneCue[];
+  drag: { sceneId: string; edge: "start" | "end"; origStart: number; origEnd: number };
+  deltaSec: number;
+  rectWidth: number;
+  altKey: boolean;
+  playheadSec: number;
+  durationSec: number;
+}): { wantStart: number; wantEnd: number; snappedAt: number | null } {
+  const { cues, drag, deltaSec, rectWidth, altKey, playheadSec, durationSec } = args;
+  let wantStart = drag.edge === "start" ? drag.origStart + deltaSec : drag.origStart;
+  let wantEnd = drag.edge === "end" ? drag.origEnd + deltaSec : drag.origEnd;
+  if (altKey || rectWidth <= 0) return { wantStart, wantEnd, snappedAt: null };
+  const thresholdSec = SNAP_PX / (rectWidth / durationSec);
+  const targets = snapTargets(cues, drag.sceneId, playheadSec, durationSec);
+  const raw = drag.edge === "start" ? wantStart : wantEnd;
+  const snap = applySnap(raw, targets, thresholdSec);
+  if (drag.edge === "start") wantStart = snap.sec;
+  else wantEnd = snap.sec;
+  return { wantStart, wantEnd, snappedAt: snap.snapped };
+}
+
+function commitSfxDragPatch(
+  sfxPress: { marker: SfxMarker; moved: boolean },
+  drag: { key: string; word: number } | null,
+  edits: ReturnType<typeof useEdits>,
+): void {
+  if (!sfxPress.moved || !drag || drag.key !== sfxPress.marker.key) return;
+  const m = sfxPress.marker;
+  if (drag.word === m.word) return;
+  if (m.kind === "added") edits.patchSfxAdded(m.key, { word: drag.word });
+  else if (m.planned) edits.patchSfx(m.key, { word: drag.word }, m.planned);
+}
+
+function commitBlurDragPatch(
+  blurPress: { id: string; moved: boolean },
+  drag: { id: string; outStart: number; outEnd: number } | null,
+  redactions: readonly Redaction[],
+  pinSourceSec: ((t: number) => number) | null | undefined,
+  edits: ReturnType<typeof useEdits>,
+): void {
+  if (!blurPress.moved || !drag || drag.id !== blurPress.id) return;
+  const base = redactions.find((r) => r.id === drag.id);
+  if (!base) return;
+  const toSrc = (t: number): number =>
+    Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+  const srcStart = Math.max(0, toSrc(drag.outStart));
+  const rawEnd = toSrc(drag.outEnd);
+  const minEnd = Math.round((srcStart + Math.max(0.1, drag.outEnd - drag.outStart)) * 1000) / 1000;
+  const srcEnd = rawEnd > srcStart + 0.05 ? rawEnd : minEnd;
+  edits.patchRedaction(drag.id, { srcStart, srcEnd }, base);
+}
+
+function isEdgeDragMoved(
+  preview: { sceneId: string; startSec: number; endSec: number } | null,
+  drag: { sceneId: string; origStart: number; origEnd: number },
+): boolean {
+  if (!preview || preview.sceneId !== drag.sceneId) return false;
+  return preview.startSec !== drag.origStart || preview.endSec !== drag.origEnd;
+}
+
 function setupTimelineDragListeners(ctx: {
   cues: TimelineProps["cues"];
   durationSec: number;
@@ -671,276 +823,142 @@ function setupTimelineDragListeners(ctx: {
       lastPageRef.current = now;
     }
   };
-  const onMove = (e: MouseEvent) => {
-    const gestureLive =
-      scrubbingRef.current ||
-      blockPressRef.current?.moved === true ||
-      sfxPressRef.current?.moved === true ||
-      dragRef.current !== null;
-    if (gestureLive) pageAtEdge(e.clientX);
-    // The SFX marker drag, BEFORE the scrub/block branches: a press that
-    // started on a diamond owns the gesture (its own mousedown already
-    // stopped propagation), and the lane sits outside the track, so nothing
-    // below could claim it anyway.
+  const isGestureLive = (): boolean =>
+    scrubbingRef.current ||
+    blockPressRef.current?.moved === true ||
+    sfxPressRef.current?.moved === true ||
+    dragRef.current !== null;
+
+  const moveSfx = (e: MouseEvent): boolean => {
     const sfxPress = sfxPressRef.current;
-    if (sfxPress) {
-      if (!sfxPress.moved && Math.abs(e.clientX - sfxPress.startX) < MOVE_THRESHOLD_PX) return;
-      sfxPress.moved = true;
-      const track = trackRef.current;
-      const r = track?.getBoundingClientRect();
-      if (!r || durationSec <= 0) return;
-      // SNAP TO A WORD, always — there is no free-time position for a sound
-      // effect to hold: the doc stores a word INDEX (recut-immune by
-      // construction, `OverrideDocSchema.sfx`), and the output second is
-      // re-derived through the new TimeMap on every run. A pointer over a
-      // stretch with no words left (all cut) simply keeps the last landing.
-      const word = nearestSfxWord(sfxWords, timeAtX(e.clientX, r.left, r.width, durationSec));
-      if (word === null) return;
-      const atSec = sfxWords.find((w) => w.word === word)?.atSec;
-      if (atSec === undefined) return;
-      setSfxDrag({ key: sfxPress.marker.key, word, atSec });
-      return;
-    }
+    if (!sfxPress) return false;
+    if (!sfxPress.moved && Math.abs(e.clientX - sfxPress.startX) < MOVE_THRESHOLD_PX) return true;
+    sfxPress.moved = true;
+    const hit = resolveSfxDropWord(trackRef.current, e.clientX, durationSec, sfxWords);
+    if (hit) setSfxDrag({ key: sfxPress.marker.key, word: hit.word, atSec: hit.atSec });
+    return true;
+  };
+
+  const moveBlur = (e: MouseEvent): boolean => {
     const blurPress = blurPressRef.current;
-    if (blurPress && durationSec > 0) {
-      if (!blurPress.moved && Math.abs(e.clientX - blurPress.startX) < MOVE_THRESHOLD_PX) return;
-      blurPress.moved = true;
-      const r = trackRef.current?.getBoundingClientRect();
-      if (!r || r.width <= 0) return;
-      const deltaSec = ((e.clientX - blurPress.startX) / r.width) * durationSec;
-      const minDur = Math.min(0.1, durationSec);
-      let nextStart = blurPress.origStart;
-      let nextEnd = blurPress.origEnd;
-      if (blurPress.mode === "move") {
-        const span = blurPress.origEnd - blurPress.origStart;
-        nextStart = Math.max(0, Math.min(durationSec - span, blurPress.origStart + deltaSec));
-        nextEnd = nextStart + span;
-      } else if (blurPress.mode === "start") {
-        nextStart = Math.max(0, Math.min(blurPress.origEnd - minDur, blurPress.origStart + deltaSec));
-      } else {
-        nextEnd = Math.min(durationSec, Math.max(blurPress.origStart + minDur, blurPress.origEnd + deltaSec));
-      }
-      setBlurDrag({
-        id: blurPress.id,
-        idx: blurPress.idx,
-        outStart: nextStart,
-        outEnd: nextEnd,
-      });
-      return;
+    if (!blurPress || durationSec <= 0) return false;
+    if (!blurPress.moved && Math.abs(e.clientX - blurPress.startX) < MOVE_THRESHOLD_PX) return true;
+    blurPress.moved = true;
+    const r = trackRef.current?.getBoundingClientRect();
+    if (!r || r.width <= 0) return true;
+    const deltaSec = ((e.clientX - blurPress.startX) / r.width) * durationSec;
+    const next = computeBlurDragWindow(blurPress, deltaSec, durationSec);
+    setBlurDrag({ id: blurPress.id, idx: blurPress.idx, ...next });
+    return true;
+  };
+
+  const moveBlock = (e: MouseEvent): boolean => {
+    const press = blockPressRef.current;
+    if (!press || durationSec <= 0) return false;
+    if (!press.moved && Math.abs(e.clientX - press.startX) < MOVE_THRESHOLD_PX) return true;
+    press.moved = true;
+    if (press.scrub) {
+      seekTrack(e.clientX);
+      return true;
     }
-    // A track scrub follows the pointer continuously (Task 3) — like any
-    // video player's seek bar, not click-only.
+    const r = trackRef.current?.getBoundingClientRect();
+    const deltaSec = r ? ((e.clientX - r.left - press.startContentX) / r.width) * durationSec : 0;
+    const { correctedDelta, snappedAt } = snapMovedBlockDelta({
+      cues,
+      sceneId: press.sceneId,
+      deltaSec,
+      rect: r,
+      altKey: e.altKey,
+      playheadSec: frameRef.current / fps,
+      durationSec,
+    });
+    const shifted = moveTiming(cues, press.sceneId, correctedDelta, durationSec);
+    if (shifted) {
+      setDragPreview({
+        sceneId: press.sceneId,
+        ...shifted,
+        snapped: achievedSnapTarget(snappedAt, shifted.startSec, shifted.endSec),
+      });
+    }
+    return true;
+  };
+
+  const moveEdge = (e: MouseEvent): void => {
+    const drag = dragRef.current;
+    const r = trackRef.current?.getBoundingClientRect();
+    if (!drag || durationSec <= 0 || !r) return;
+    const deltaSec = ((e.clientX - r.left - drag.startContentX) / r.width) * durationSec;
+    const { wantStart, wantEnd, snappedAt } = snapEdgeDragWindow({
+      cues,
+      drag,
+      deltaSec,
+      rectWidth: r.width,
+      altKey: e.altKey,
+      playheadSec: frameRef.current / fps,
+      durationSec,
+    });
+    const clamped = clampTiming(cues, drag.sceneId, wantStart, wantEnd, durationSec);
+    setDragPreview({
+      sceneId: drag.sceneId,
+      ...clamped,
+      snapped: achievedSnapTarget(snappedAt, clamped.startSec, clamped.endSec),
+    });
+  };
+
+  const onMove = (e: MouseEvent) => {
+    if (isGestureLive()) pageAtEdge(e.clientX);
+    if (moveSfx(e) || moveBlur(e)) return;
     if (scrubbingRef.current) {
       seekTrack(e.clientX);
       return;
     }
-    const press = blockPressRef.current;
-    if (press && durationSec > 0) {
-      if (!press.moved && Math.abs(e.clientX - press.startX) < MOVE_THRESHOLD_PX) return;
-      press.moved = true;
-      if (press.scrub) {
-        // A plain take's press past the threshold is a scrub, not a block
-        // move — follow the pointer like the ruler does (field report
-        // 2026-08-07: the seek now waits for real travel, so a click
-        // selects without touching the playhead).
-        seekTrack(e.clientX);
-        return;
-      }
-      const track = trackRef.current;
-      const r = track?.getBoundingClientRect();
-      // CONTENT-space delta (see DragState.startContentX): after a page,
-      // the same pointer position is over later content and the block
-      // follows it there.
-      const deltaSec = r
-        ? ((e.clientX - r.left - press.startContentX) / r.width) * durationSec
-        : 0;
-      // Snap (precision-editing design, "Timeline snapping"): propose both
-      // edges shifted by the raw delta, snap each independently, and take
-      // whichever correction is smaller — the nearer edge wins and the
-      // WHOLE block still moves by one corrected delta, so duration stays
-      // exact through `moveTiming` below. Alt/Option is the escape hatch,
-      // read here at the call site — the pure core never sees it.
-      let correctedDelta = deltaSec;
-      let snappedAt: number | null = null;
-      const cue = r && r.width > 0 && !e.altKey ? cues.find((c) => c.id === press.sceneId) : undefined;
-      if (cue && r) {
-        const thresholdSec = SNAP_PX / (r.width / durationSec);
-        const targets = snapTargets(cues, press.sceneId, frameRef.current / fps, durationSec);
-        const wantStart = cue.startSec + deltaSec;
-        const wantEnd = cue.endSec + deltaSec;
-        const snapStart = applySnap(wantStart, targets, thresholdSec);
-        const snapEnd = applySnap(wantEnd, targets, thresholdSec);
-        const distStart = snapStart.snapped === null ? Infinity : Math.abs(snapStart.sec - wantStart);
-        const distEnd = snapEnd.snapped === null ? Infinity : Math.abs(snapEnd.sec - wantEnd);
-        // On an exact tie, the START edge wins — arbitrary but fixed, same
-        // "earlier wins" spirit as applySnap's own tie-break in timing.ts,
-        // so the outcome never depends on which edge a scan visits first.
-        if (distStart <= distEnd && snapStart.snapped !== null) {
-          correctedDelta = deltaSec + (snapStart.sec - wantStart);
-          snappedAt = snapStart.snapped;
-        } else if (snapEnd.snapped !== null) {
-          correctedDelta = deltaSec + (snapEnd.sec - wantEnd);
-          snappedAt = snapEnd.snapped;
-        }
-      }
-      const shifted = moveTiming(cues, press.sceneId, correctedDelta, durationSec);
-      if (shifted) {
-        // moveTiming is the authority on where the block actually lands —
-        // a neighbour or the clip bounds can override the snapped delta
-        // entirely. A tick drawn at a target the block does not sit on is
-        // a lie, so it only survives if an ACHIEVED edge still matches the
-        // target within float noise.
-        const achievedSnap =
-          snappedAt !== null &&
-          (Math.abs(shifted.startSec - snappedAt) < 1e-6 ||
-            Math.abs(shifted.endSec - snappedAt) < 1e-6)
-            ? snappedAt
-            : null;
-        setDragPreview({ sceneId: press.sceneId, ...shifted, snapped: achievedSnap });
-      }
-      return;
-    }
-    const drag = dragRef.current;
-    if (!drag || durationSec <= 0) return;
-    const track = trackRef.current;
-    if (!track) return;
-    const r = track.getBoundingClientRect();
-    const deltaSec = ((e.clientX - r.left - drag.startContentX) / r.width) * durationSec;
-    let wantStart = drag.edge === "start" ? drag.origStart + deltaSec : drag.origStart;
-    let wantEnd = drag.edge === "end" ? drag.origEnd + deltaSec : drag.origEnd;
-    // Edge drag: snap the dragged edge only, then the existing clamp — snap
-    // is a pre-pass, the clamp remains the single authority on legality.
-    let snappedAt: number | null = null;
-    if (!e.altKey && r.width > 0) {
-      const thresholdSec = SNAP_PX / (r.width / durationSec);
-      const targets = snapTargets(cues, drag.sceneId, frameRef.current / fps, durationSec);
-      if (drag.edge === "start") {
-        const snap = applySnap(wantStart, targets, thresholdSec);
-        wantStart = snap.sec;
-        snappedAt = snap.snapped;
-      } else {
-        const snap = applySnap(wantEnd, targets, thresholdSec);
-        wantEnd = snap.sec;
-        snappedAt = snap.snapped;
-      }
-    }
-    const clamped = clampTiming(cues, drag.sceneId, wantStart, wantEnd, durationSec);
-    // Same rule as the body-drag path above: clampTiming is the authority
-    // (e.g. a start snapped to `prev.endSec` gets pushed to
-    // `prev.endSec + GAP` by the clamp) — null the tick unless an achieved
-    // edge still matches the target within float noise, so it never lights
-    // up somewhere the block does not actually sit.
-    const achievedSnap =
-      snappedAt !== null &&
-      (Math.abs(clamped.startSec - snappedAt) < 1e-6 ||
-        Math.abs(clamped.endSec - snappedAt) < 1e-6)
-        ? snappedAt
-        : null;
-    setDragPreview({ sceneId: drag.sceneId, ...clamped, snapped: achievedSnap });
+    if (moveBlock(e)) return;
+    moveEdge(e);
   };
-  const onUp = (e: MouseEvent) => {
-    scrubbingRef.current = false;
+
+  const finishSfxUp = (): boolean => {
     const sfxPress = sfxPressRef.current;
-    if (sfxPress) {
-      sfxPressRef.current = null;
-      const drag = sfxDragRef.current;
-      setSfxDrag(null);
-      // A press that never travelled stays a select (the mousedown already
-      // did that), and a drag that landed back on the marker's own word
-      // writes nothing — the reducer's no-op guard would refuse it anyway,
-      // but not dispatching keeps the undo stack honest at the call site too.
-      if (sfxPress.moved && drag && drag.key === sfxPress.marker.key) {
-        const m = sfxPress.marker;
-        if (drag.word !== m.word) {
-          // The two namespaces write through different doors: a PLANNED
-          // placement patches its `sfx.edits` entry against the plan (so a
-          // drag back onto the planned word clears the override), an ADDED
-          // one just moves its own record.
-          //
-          // Dragging a SCENE-ANCHORED marker (`m.sceneId`) writes a `word`
-          // through this same door, which BREAKS the link
-          // (`applySfxOverrides` clears `sceneId` on any edit carrying a
-          // word) — the marker then stays where it was dropped instead of
-          // following the graphic. That is the intent: the user has just
-          // said where this fires, and an explicit position outranks the
-          // model's sync. The one way back is dragging it onto the PLANNED
-          // word, which clears the override entirely and so restores the
-          // plan whole — scene link included, so the marker returns to the
-          // graphic rather than to that word.
-          if (m.kind === "added") edits.patchSfxAdded(m.key, { word: drag.word });
-          else if (m.planned) edits.patchSfx(m.key, { word: drag.word }, m.planned);
-        }
-      }
-      return;
-    }
+    if (!sfxPress) return false;
+    sfxPressRef.current = null;
+    const drag = sfxDragRef.current;
+    setSfxDrag(null);
+    commitSfxDragPatch(sfxPress, drag, edits);
+    return true;
+  };
+
+  const finishBlurUp = (): boolean => {
     const blurPress = blurPressRef.current;
-    if (blurPress) {
-      blurPressRef.current = null;
-      const drag = blurDragRef.current;
-      setBlurDrag(null);
-      if (blurPress.moved && drag && drag.id === blurPress.id) {
-        const base = redactions.find((r) => r.id === drag.id);
-        if (base) {
-          const toSrc = (t: number): number =>
-            Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
-          const srcStart = Math.max(0, toSrc(drag.outStart));
-          const rawEnd = toSrc(drag.outEnd);
-          const srcEnd =
-            rawEnd > srcStart + 0.05
-              ? rawEnd
-              : Math.round((srcStart + Math.max(0.1, drag.outEnd - drag.outStart)) * 1000) / 1000;
-          edits.patchRedaction(drag.id, { srcStart, srcEnd }, base);
-        }
-      }
-      return;
-    }
+    if (!blurPress) return false;
+    blurPressRef.current = null;
+    const drag = blurDragRef.current;
+    setBlurDrag(null);
+    commitBlurDragPatch(blurPress, drag, redactions, pinSourceSec, edits);
+    return true;
+  };
+
+  const finishBlockUp = (): boolean => {
     const press = blockPressRef.current;
-    if (press) {
-      blockPressRef.current = null;
-      if (press.moved && !press.scrub) {
-        // The drag became a move (Task 6): commit it. Like an edge drag,
-        // this writes `timing` and pins the scene — the badge appears via
-        // the same patch path. (A scrub press never has a preview to
-        // commit — the guard just makes that explicit.)
-        setDragPreview((preview) => {
-          if (preview && preview.sceneId === press.sceneId) {
-            // `pinTiming`, not the raw preview numbers: the preview speaks
-            // the clock this timeline draws, which under a live veto is
-            // NOT the clock `timing` used to be stored in (the field bug —
-            // a dragged block landed seconds away and snapped back).
-            edits.patchTiming(
-              press.sceneId,
-              pinTiming(preview.startSec, preview.endSec, pinSourceSec),
-            );
-          }
-          return null;
-        });
-      }
-      // It stayed a click: the mousedown already selected the block, and
-      // that is ALL a click on a block does. It used to also seek to the
-      // clicked time (Task 4), but selecting a scene to edit it kept
-      // yanking the playhead away from wherever the user had parked it
-      // (field report 2026-08-07). Seeking lives on the intentional
-      // surfaces only: the ruler and the bare track background.
-      return;
+    if (!press) return false;
+    blockPressRef.current = null;
+    if (press.moved && !press.scrub) {
+      setDragPreview((preview) => {
+        if (preview && preview.sceneId === press.sceneId) {
+          edits.patchTiming(press.sceneId, pinTiming(preview.startSec, preview.endSec, pinSourceSec));
+        }
+        return null;
+      });
     }
+    return true;
+  };
+
+  const onUp = () => {
+    scrubbingRef.current = false;
+    if (finishSfxUp() || finishBlurUp() || finishBlockUp()) return;
     const drag = dragRef.current;
     if (!drag) return;
     setDragPreview((preview) => {
-      // A mouseup with no intervening mousemove (a click on a handle that
-      // never actually moved) leaves `preview` equal to the original
-      // timing — skip the dispatch so a stray click can't silently pin an
-      // otherwise-tracking scene.
-      const moved =
-        preview &&
-        preview.sceneId === drag.sceneId &&
-        (preview.startSec !== drag.origStart || preview.endSec !== drag.origEnd);
-      if (moved) {
-        // Source-anchored like the body-drag commit above, same reasoning.
-        edits.patchTiming(
-          drag.sceneId,
-          pinTiming(preview.startSec, preview.endSec, pinSourceSec),
-        );
+      if (isEdgeDragMoved(preview, drag)) {
+        edits.patchTiming(drag.sceneId, pinTiming(preview!.startSec, preview!.endSec, pinSourceSec));
       }
       return null;
     });
@@ -1025,6 +1043,69 @@ const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
   );
 };
 
+function clampPct(value: number, durationSec: number): number {
+  if (durationSec <= 0) return 0;
+  return Math.min(100, Math.max(0, (value / durationSec) * 100));
+}
+
+function removalSeamTitle(seam: RemovalSeam): string {
+  if (seam.vetoed) return `${seam.label}: kept, playing in the preview (click to re-remove)`;
+  if (seam.vetoable) return `${seam.label}: click to keep this (preview updates immediately)`;
+  return seam.label;
+}
+
+function removalSeamStyle(seam: RemovalSeam, leftPct: number): React.CSSProperties {
+  const visual = seam.vetoed
+    ? { background: "transparent", border: `1px dashed ${seam.color}`, color: seam.color, opacity: 0.7 }
+    : { background: `${seam.color}30`, border: `1px solid ${seam.color}`, color: "#EDEDF2" };
+  return {
+    ...markerChip,
+    ...(seam.vetoable ? { cursor: "pointer" } : {}),
+    left: `${leftPct}%`,
+    ...(leftPct > 90 ? { transform: "translateX(-100%)" } : {}),
+    marginLeft: seam.stackIndex * 10,
+    zIndex: 2 + seam.stackIndex,
+    ...visual,
+  };
+}
+
+const RemovalSeamChip: React.FC<{
+  seam: RemovalSeam;
+  durationSec: number;
+  edits: ReturnType<typeof useEdits>;
+  onRevived: TimelineProps["onRevived"];
+  setChipMenu: TimelineState["setChipMenu"];
+}> = ({ seam, durationSec, edits, onRevived, setChipMenu }) => {
+  const leftPct = clampPct(seam.outSec, durationSec);
+  const handlers = seam.vetoable
+    ? {
+        onMouseDown: (e: React.MouseEvent) => {
+          if (e.button === 2) return;
+          e.stopPropagation();
+          e.preventDefault();
+          edits.toggleKept(seam.srcIn, seam.srcOut);
+          if (!seam.vetoed) onRevived?.(seam.srcIn, seam.srcOut);
+        },
+        onContextMenu: (e: React.MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setChipMenu({ x: e.clientX, y: e.clientY, seam });
+        },
+      }
+    : {};
+  return (
+    <div
+      data-testid={`timeline-removal-${seam.srcIn}-${seam.srcOut}`}
+      {...(seam.vetoed ? { "data-vetoed": "true" } : {})}
+      title={removalSeamTitle(seam)}
+      {...handlers}
+      style={removalSeamStyle(seam, leftPct)}
+    >
+      {seam.vetoed ? `kept · ${seam.label}` : seam.label}
+    </div>
+  );
+};
+
 const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
   const { cleanup = null, spans, edits, durationSec, onRevived } = props;
   const resolvedSpans = spans ?? EMPTY_SPANS;
@@ -1048,75 +1129,16 @@ const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> 
     if (seams.length === 0) return null;
     return (
       <div data-testid="marker-lane" style={markerLane}>
-        {seams.map((seam) => {
-          const leftPct =
-            durationSec > 0
-              ? Math.min(100, Math.max(0, (seam.outSec / durationSec) * 100))
-              : 0;
-          const title = seam.vetoed
-            ? `${seam.label}: kept, playing in the preview (click to re-remove)`
-            : seam.vetoable
-              ? `${seam.label}: click to keep this (preview updates immediately)`
-              : seam.label;
-          return (
-            <div
-              key={`removal-${seam.srcIn}-${seam.srcOut}`}
-              data-testid={`timeline-removal-${seam.srcIn}-${seam.srcOut}`}
-              {...(seam.vetoed ? { "data-vetoed": "true" } : {})}
-              title={title}
-              {...(seam.vetoable
-                ? {
-                    onMouseDown: (e: React.MouseEvent) => {
-                      // The restore seam's idiom: act on mousedown,
-                      // stopPropagation so the track underneath
-                      // doesn't also seek-and-scrub. Right-button
-                      // presses fall through to onContextMenu below.
-                      if (e.button === 2) return;
-                      e.stopPropagation();
-                      e.preventDefault();
-                      edits.toggleKept(seam.srcIn, seam.srcOut);
-                      // AFTER the dispatch, and only on the keep
-                      // direction — `onRevived`'s docstring.
-                      if (!seam.vetoed) onRevived?.(seam.srcIn, seam.srcOut);
-                    },
-                    onContextMenu: (e: React.MouseEvent) => {
-                      // Right-click opens the marker menu (keep /
-                      // "not a <reason>") instead of the browser's.
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setChipMenu({ x: e.clientX, y: e.clientY, seam });
-                    },
-                  }
-                : {})}
-              style={{
-                ...markerChip,
-                ...(seam.vetoable ? { cursor: "pointer" } : {}),
-                left: `${leftPct}%`,
-                // A chip at the timeline's tail anchors by its RIGHT
-                // edge — left-anchored at 100% it would hang past the
-                // lane entirely (the drag readout's late-block flip).
-                ...(leftPct > 90 ? { transform: "translateX(-100%)" } : {}),
-                // Coincident removals fan out so each stays hoverable.
-                marginLeft: seam.stackIndex * 10,
-                zIndex: 2 + seam.stackIndex,
-                ...(seam.vetoed
-                  ? {
-                      background: "transparent",
-                      border: `1px dashed ${seam.color}`,
-                      color: seam.color,
-                      opacity: 0.7,
-                    }
-                  : {
-                      background: `${seam.color}30`,
-                      border: `1px solid ${seam.color}`,
-                      color: "#EDEDF2",
-                    }),
-              }}
-            >
-              {seam.vetoed ? `kept · ${seam.label}` : seam.label}
-            </div>
-          );
-        })}
+        {seams.map((seam) => (
+          <RemovalSeamChip
+            key={`removal-${seam.srcIn}-${seam.srcOut}`}
+            seam={seam}
+            durationSec={durationSec}
+            edits={edits}
+            onRevived={onRevived}
+            setChipMenu={setChipMenu}
+          />
+        ))}
         {seams
           .filter((s) => s.vetoed && durationSec > 0)
           .map((seam) => {
@@ -1148,6 +1170,56 @@ const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> 
   );
 };
 
+function sfxMarkerTitle(m: SfxMarker, word: number): string {
+  const mutedPart = m.muted ? " · muted (restore it in the panel)" : "";
+  const addedPart = m.kind === "added" ? " · added by you" : "";
+  return `${m.soundId} · word ${word} · gain ${m.gain}${mutedPart}${addedPart}: drag to another word`;
+}
+
+function sfxDiamondStyle(m: SfxMarker, selected: boolean): React.CSSProperties {
+  return {
+    ...sfxDiamond,
+    border: `1px solid ${selected ? "#5b8cff" : SFX_COLOR}`,
+    background: m.muted ? "transparent" : SFX_COLOR,
+    opacity: m.muted ? 0.45 : 1,
+    ...(m.kind === "added" ? { borderStyle: "dashed" } : {}),
+  };
+}
+
+const SfxMarkerChip: React.FC<{
+  m: SfxMarker;
+  sfxDrag: TimelineState["sfxDrag"];
+  sfxSelected: TimelineProps["sfxSelected"];
+  durationSec: number;
+  onSelectSfx: TimelineProps["onSelectSfx"];
+  sfxPressRef: TimelineState["sfxPressRef"];
+}> = ({ m, sfxDrag, sfxSelected, durationSec, onSelectSfx, sfxPressRef }) => {
+  const dragging = sfxDrag?.key === m.key;
+  const atSec = dragging ? sfxDrag.atSec : m.atSec;
+  const word = dragging ? sfxDrag.word : m.word;
+  const leftPct = clampPct(atSec, durationSec);
+  const selected = sfxSelected === m.key;
+  return (
+    <div
+      role="presentation"
+      data-testid={`sfx-marker-${m.key}`}
+      {...(m.muted ? { "data-muted": "true" } : {})}
+      {...(selected ? { "data-selected": "true" } : {})}
+      title={sfxMarkerTitle(m, word)}
+      onMouseDown={(e) => {
+        if (e.button === 2) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onSelectSfx?.(m.key);
+        sfxPressRef.current = { marker: m, startX: e.clientX, moved: false };
+      }}
+      style={{ ...sfxMarkerHit, left: `${leftPct}%`, zIndex: selected || dragging ? 3 : 2 }}
+    >
+      <div style={sfxDiamondStyle(m, selected)} />
+    </div>
+  );
+};
+
 const TimelineSfxLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
   const { sfxMarkers = null, sfxSelected = null, onSelectSfx, durationSec } = props;
   const { sfxDrag, sfxPressRef } = s;
@@ -1163,67 +1235,89 @@ const TimelineSfxLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
     // argument): a muted placement has no cue and must still show as
     // a restorable ghost.
     <div data-testid="sfx-lane" style={sfxLane}>
-      {sfxMarkers.map((m) => {
-        const dragging = sfxDrag?.key === m.key;
-        const atSec = dragging ? sfxDrag.atSec : m.atSec;
-        const word = dragging ? sfxDrag.word : m.word;
-        const leftPct =
-          durationSec > 0 ? Math.min(100, Math.max(0, (atSec / durationSec) * 100)) : 0;
-        const selected = sfxSelected === m.key;
-        return (
-          <div
-            key={m.key}
-            role="presentation"
-            data-testid={`sfx-marker-${m.key}`}
-            {...(m.muted ? { "data-muted": "true" } : {})}
-            {...(selected ? { "data-selected": "true" } : {})}
-            title={
-              `${m.soundId} · word ${word} · gain ${m.gain}` +
-              (m.muted ? " · muted (restore it in the panel)" : "") +
-              (m.kind === "added" ? " · added by you" : "") +
-              ": drag to another word"
-            }
-            onMouseDown={(e) => {
-              // The strip's own idiom: act on mousedown, stop the
-              // press reaching the surfaces underneath (the lane sits
-              // over nothing clickable today, but the removal chips
-              // learned this the hard way). Blur discipline comes free
-              // from the strip's capture-phase `blurTypingElement`.
-              if (e.button === 2) return;
-              e.stopPropagation();
-              e.preventDefault();
-              onSelectSfx?.(m.key);
-              sfxPressRef.current = { marker: m, startX: e.clientX, moved: false };
-            }}
-            style={{
-              ...sfxMarkerHit,
-              left: `${leftPct}%`,
-              // A diamond at the very end anchors by its own centre
-              // like every other, but its hit box would hang past the
-              // lane — the removal chip's tail rule, halved because
-              // this mark is already centred on its instant.
-              zIndex: selected || dragging ? 3 : 2,
-            }}
-          >
-            <div
-              style={{
-                ...sfxDiamond,
-                // Selection wins the border, as it does on a block;
-                // a MUTED marker is hollow and dimmed — the vetoed
-                // chip's "still here, not happening" vocabulary,
-                // which is exactly what a mute is.
-                border: `1px solid ${selected ? "#5b8cff" : SFX_COLOR}`,
-                background: m.muted ? "transparent" : SFX_COLOR,
-                opacity: m.muted ? 0.45 : 1,
-                ...(m.kind === "added" ? { borderStyle: "dashed" } : {}),
-              }}
-            />
-          </div>
-        );
-      })}
+      {sfxMarkers.map((m) => (
+        <SfxMarkerChip
+          key={m.key}
+          m={m}
+          sfxDrag={sfxDrag}
+          sfxSelected={sfxSelected}
+          durationSec={durationSec}
+          onSelectSfx={onSelectSfx}
+          sfxPressRef={sfxPressRef}
+        />
+      ))}
     </div>
   )}
     </>
+  );
+};
+
+function resolveBlurBlockGeom(
+  r: ResolvedRedaction,
+  idx: number,
+  blurDrag: TimelineState["blurDrag"],
+  durationSec: number,
+): { dragging: boolean; leftPct: number; widthPct: number } {
+  const dragging = blurDrag?.id === r.id && blurDrag.idx === idx;
+  const outStart = dragging ? blurDrag.outStart : r.outStart;
+  const outEnd = dragging ? blurDrag.outEnd : r.outEnd;
+  const leftPct = clampPct(outStart, durationSec);
+  const widthPct =
+    durationSec > 0 ? Math.min(100 - leftPct, Math.max(0, ((outEnd - outStart) / durationSec) * 100)) : 0;
+  return { dragging, leftPct, widthPct };
+}
+
+function blurBlockStyle(
+  leftPct: number,
+  widthPct: number,
+  selected: boolean,
+  dragging: boolean,
+): React.CSSProperties {
+  return {
+    ...blurBlock,
+    left: `${leftPct}%`,
+    width: `${widthPct}%`,
+    borderColor: selected ? "#5b8cff" : BLUR_COLOR,
+    background: selected ? "rgba(91, 140, 255, 0.28)" : "rgba(167, 139, 250, 0.22)",
+    zIndex: selected || dragging ? 3 : 1,
+  };
+}
+
+const BlurBlockItem: React.FC<{
+  r: ResolvedRedaction;
+  idx: number;
+  blurDrag: TimelineState["blurDrag"];
+  redactionSelected: TimelineProps["redactionSelected"];
+  redactions: readonly Redaction[];
+  durationSec: number;
+  onSelectRedaction: TimelineProps["onSelectRedaction"];
+  blurPressRef: TimelineState["blurPressRef"];
+}> = ({ r, idx, blurDrag, redactionSelected, redactions, durationSec, onSelectRedaction, blurPressRef }) => {
+  const { dragging, leftPct, widthPct } = resolveBlurBlockGeom(r, idx, blurDrag, durationSec);
+  const selected = redactionSelected === r.id;
+  const labelText = redactions.find((m) => m.id === r.id)?.label || r.id;
+  const startDrag = (mode: "move" | "start" | "end") => (e: React.MouseEvent) => {
+    if (e.button === 2) return;
+    e.stopPropagation();
+    e.preventDefault();
+    onSelectRedaction?.(r.id);
+    blurPressRef.current = { id: r.id, idx, mode, startX: e.clientX, origStart: r.outStart, origEnd: r.outEnd, moved: false };
+  };
+  return (
+    <div
+      role="presentation"
+      data-testid={`blur-block-${r.id}`}
+      {...(selected ? { "data-selected": "true" } : {})}
+      title={`${labelText} (${r.style}) · drag to move or trim edges`}
+      onMouseDown={startDrag("move")}
+      style={blurBlockStyle(leftPct, widthPct, selected, dragging)}
+    >
+      <span style={blurBlockLabel}>
+        {labelText} · {r.style}
+      </span>
+      <div role="presentation" data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }} />
+      <div role="presentation" data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }} />
+    </div>
   );
 };
 
@@ -1240,72 +1334,103 @@ const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState }> = (
     <>
   {resolvedRedactions.length === 0 ? null : (
     <div data-testid="blur-lane" style={blurLane}>
-      {resolvedRedactions.map((r, idx) => {
-        const dragging = blurDrag?.id === r.id && blurDrag.idx === idx;
-        const outStart = dragging ? blurDrag.outStart : r.outStart;
-        const outEnd = dragging ? blurDrag.outEnd : r.outEnd;
-        const leftPct =
-          durationSec > 0 ? Math.min(100, Math.max(0, (outStart / durationSec) * 100)) : 0;
-        const widthPct =
-          durationSec > 0
-            ? Math.min(100 - leftPct, Math.max(0, ((outEnd - outStart) / durationSec) * 100))
-            : 0;
-        const selected = redactionSelected === r.id;
-        const meta = redactions.find((m) => m.id === r.id);
-        const labelText = meta?.label || r.id;
-        const startDrag =
-          (mode: "move" | "start" | "end") => (e: React.MouseEvent) => {
-            if (e.button === 2) return;
-            e.stopPropagation();
-            e.preventDefault();
-            onSelectRedaction?.(r.id);
-            blurPressRef.current = {
-              id: r.id,
-              idx,
-              mode,
-              startX: e.clientX,
-              origStart: r.outStart,
-              origEnd: r.outEnd,
-              moved: false,
-            };
-          };
-        return (
-          <div
-            key={`${r.id}:${r.outStart}:${r.outEnd}`}
-            role="presentation"
-            data-testid={`blur-block-${r.id}`}
-            {...(selected ? { "data-selected": "true" } : {})}
-            title={`${labelText} (${r.style}) · drag to move or trim edges`}
-            onMouseDown={startDrag("move")}
-            style={{
-              ...blurBlock,
-              left: `${leftPct}%`,
-              width: `${widthPct}%`,
-              borderColor: selected ? "#5b8cff" : BLUR_COLOR,
-              background: selected ? "rgba(91, 140, 255, 0.28)" : "rgba(167, 139, 250, 0.22)",
-              zIndex: selected || dragging ? 3 : 1,
-            }}
-          >
-            <span style={blurBlockLabel}>
-              {labelText} · {r.style}
-            </span>
-            <div
-              role="presentation"
-              data-testid={`blur-edge-start-${r.id}`}
-              onMouseDown={startDrag("start")}
-              style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }}
-            />
-            <div
-              role="presentation"
-              data-testid={`blur-edge-end-${r.id}`}
-              onMouseDown={startDrag("end")}
-              style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }}
-            />
-          </div>
-        );
-      })}
+      {resolvedRedactions.map((r, idx) => (
+        <BlurBlockItem
+          key={`${r.id}:${r.outStart}:${r.outEnd}`}
+          r={r}
+          idx={idx}
+          blurDrag={blurDrag}
+          redactionSelected={redactionSelected}
+          redactions={redactions}
+          durationSec={durationSec}
+          onSelectRedaction={onSelectRedaction}
+          blurPressRef={blurPressRef}
+        />
+      ))}
     </div>
   )}
+    </>
+  );
+};
+
+interface RulerTick {
+  key: string;
+  left: string;
+  isMajor: boolean;
+  label: string | null;
+  atZero: boolean;
+}
+
+function buildRulerTicks(durationSec: number, viewportW: number, zoom: number): RulerTick[] {
+  const pxPerSec = (viewportW * zoom) / durationSec;
+  const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
+  let major = steps.find((s) => s * pxPerSec >= 70) ?? 600;
+  while (durationSec / (major / 5) > 600) major *= 2;
+  const minor = major / 5;
+  const out: RulerTick[] = [];
+  for (let t = 0; t <= durationSec + 1e-6; t += minor) {
+    const isMajor = Math.round(t / minor) % 5 === 0;
+    out.push({
+      key: t.toFixed(3),
+      left: `${(t / durationSec) * 100}%`,
+      isMajor,
+      label: isMajor && t + minor <= durationSec ? tickFmt(t) : null,
+      atZero: t === 0,
+    });
+  }
+  return out;
+}
+
+const TimelineRulerTicks: React.FC<{
+  durationSec: number;
+  viewportW: number;
+  zoom: number;
+  fps: number;
+}> = ({ durationSec, viewportW, zoom, fps }) => {
+  if (durationSec <= 0) return <span style={rulerLabel}>0:00</span>;
+  const ticks = buildRulerTicks(durationSec, viewportW, zoom);
+  return (
+    <>
+      {ticks.map((tick) => (
+        <React.Fragment key={tick.key}>
+          <div
+            style={{
+              position: "absolute",
+              left: tick.left,
+              bottom: 0,
+              width: 1,
+              height: tick.isMajor ? 8 : 4,
+              background: tick.isMajor ? "#3A3A44" : "#26262e",
+              pointerEvents: "none",
+            }}
+          />
+          {tick.label !== null ? (
+            <span
+              style={{
+                ...rulerLabel,
+                position: "absolute",
+                left: tick.left,
+                top: 0,
+                transform: tick.atZero ? undefined : "translateX(-50%)",
+                pointerEvents: "none",
+              }}
+            >
+              {tick.label}
+            </span>
+          ) : null}
+        </React.Fragment>
+      ))}
+      <span
+        style={{
+          ...rulerLabel,
+          position: "absolute",
+          right: 2,
+          top: 0,
+          pointerEvents: "none",
+        }}
+      >
+        {formatTimecode(durationSec, fps)}
+      </span>
     </>
   );
 };
@@ -1328,71 +1453,12 @@ const TimelineRuler: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ p
       scrubbingRef.current = true;
     }}
   >
-    {(() => {
-      // Graduated ticks (R20 §97): interval picked so labels keep
-      // ~70px of air at the current zoom, minors at a fifth of it.
-      // Everything inside is pointer-inert — the ruler div itself
-      // owns the seek gesture above.
-      if (durationSec <= 0) return <span style={rulerLabel}>0:00</span>;
-      const viewportW = scrollerRef.current?.clientWidth ?? 1200;
-      const pxPerSec = (viewportW * zoom) / durationSec;
-      const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
-      let major = steps.find((s) => s * pxPerSec >= 70) ?? 600;
-      while (durationSec / (major / 5) > 600) major *= 2; // DOM cap
-      const minor = major / 5;
-      const ticks: React.ReactNode[] = [];
-      for (let t = 0; t <= durationSec + 1e-6; t += minor) {
-        const isMajor = Math.round(t / minor) % 5 === 0;
-        const left = `${(t / durationSec) * 100}%`;
-        ticks.push(
-          <div
-            key={t.toFixed(3)}
-            style={{
-              position: "absolute",
-              left,
-              bottom: 0,
-              width: 1,
-              height: isMajor ? 8 : 4,
-              background: isMajor ? "#3A3A44" : "#26262e",
-              pointerEvents: "none",
-            }}
-          />,
-        );
-        if (isMajor && t + minor <= durationSec) {
-          ticks.push(
-            <span
-              key={`l${t.toFixed(3)}`}
-              style={{
-                ...rulerLabel,
-                position: "absolute",
-                left,
-                top: 0,
-                transform: t === 0 ? undefined : "translateX(-50%)",
-                pointerEvents: "none",
-              }}
-            >
-              {tickFmt(t)}
-            </span>,
-          );
-        }
-      }
-      return (
-        <>
-          {ticks}
-          <span
-            style={{
-              ...rulerLabel,
-              position: "absolute",
-              right: 2,
-              top: 0,
-              pointerEvents: "none",
-            }}
-          >
-            {formatTimecode(durationSec, fps)}
-          </span>
-        </>
-      );
-    })()}
+    <TimelineRulerTicks
+      durationSec={durationSec}
+      viewportW={scrollerRef.current?.clientWidth ?? 1200}
+      zoom={zoom}
+      fps={fps}
+    />
   </div>
   );
 };

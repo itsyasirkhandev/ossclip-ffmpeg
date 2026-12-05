@@ -1,4 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
+import {
+  subtitle,
+  imageBox,
+  imageStyle,
+  previewBadge,
+  placeholder,
+  labelStyle,
+  textInput,
+  rowStyle,
+  ghostBtn,
+  selectedBtn,
+  errorText,
+  footNote,
+  confirmBtn,
+} from "./coverPanelStyles";
 import { COVER_MAX_WORDS, type Segment } from "@ossclip/core/browser";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse, formatErrorMessage } from "./editorApi";
@@ -567,180 +582,3 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
   );
 };
 
-// Modal chrome matches ThumbnailPanel's — the editor's one dialog vocabulary.
-const backdrop: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 40,
-  background: "rgba(5,5,8,0.75)",
-  backdropFilter: "blur(4px)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-};
-
-const panel: React.CSSProperties = {
-  width: 560,
-  maxWidth: "92vw",
-  maxHeight: "90vh",
-  overflowY: "auto",
-  background: "#12121A",
-  border: "1px solid #3A3A48",
-  borderRadius: 10,
-  padding: "24px 28px",
-  boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
-  fontFamily:
-    "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-};
-
-const header: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-};
-
-const title: React.CSSProperties = {
-  fontSize: 18,
-  fontWeight: 700,
-  color: "#EDEDF2",
-  letterSpacing: "-0.01em",
-};
-
-const closeBtn: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#8B8B9E",
-  fontSize: 16,
-  cursor: "pointer",
-  padding: "4px 8px",
-  borderRadius: 4,
-};
-
-const subtitle: React.CSSProperties = {
-  fontSize: 13,
-  color: "#8B8B9E",
-  marginTop: 6,
-  lineHeight: 1.4,
-};
-
-const imageBox: React.CSSProperties = {
-  marginTop: 16,
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  background: "#09090D",
-  // Tall, because a cover is the 9:16 output frame — but capped in height so
-  // a portrait cover cannot push the controls off the dialog.
-  maxHeight: 320,
-  minHeight: 180,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  overflow: "hidden",
-};
-
-const imageStyle: React.CSSProperties = {
-  maxWidth: "100%",
-  maxHeight: 320,
-  objectFit: "contain",
-};
-
-// Loud on purpose — amber, not the footnote grey: mistaking a preview for
-// the saved cover is the exact confusion the badge exists to prevent.
-const previewBadge: React.CSSProperties = {
-  marginTop: 8,
-  padding: "6px 10px",
-  borderRadius: 6,
-  border: "1px solid #8a6d1a",
-  background: "rgba(255,196,0,0.08)",
-  color: "#FFC400",
-  fontSize: 12,
-  fontWeight: 600,
-  lineHeight: 1.4,
-};
-
-const placeholder: React.CSSProperties = {
-  color: "#8B8B9E",
-  fontSize: 13,
-  padding: 16,
-  textAlign: "center",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  fontWeight: 600,
-  color: "#C9C9D4",
-  marginBottom: 8,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-};
-
-const textInput: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: "#09090D",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  padding: "10px 14px",
-  color: "#EDEDF2",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-};
-
-const rowStyle: React.CSSProperties = {
-  display: "flex",
-  alignItems: "center",
-  gap: 8,
-};
-
-const ghostBtn: React.CSSProperties = {
-  background: "transparent",
-  border: "1px solid #3A3A48",
-  borderRadius: 6,
-  color: "#C9C9D4",
-  padding: "9px 12px",
-  fontSize: 12,
-  fontWeight: 600,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const selectedBtn: React.CSSProperties = {
-  borderColor: "#5b8cff",
-  color: "#EDEDF2",
-};
-
-const errorText: React.CSSProperties = {
-  marginTop: 12,
-  color: "#FF5C5C",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-  whiteSpace: "pre-wrap",
-};
-
-const footerRow: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: 12,
-  marginTop: 20,
-};
-
-const footNote: React.CSSProperties = {
-  fontSize: 12,
-  color: "#8B8B9E",
-  lineHeight: 1.4,
-  wordBreak: "break-all",
-};
-
-const confirmBtn: React.CSSProperties = {
-  background: "var(--accent-success)",
-  border: "none",
-  borderRadius: 6,
-  color: "var(--bg-app)",
-  padding: "9px 20px",
-  fontSize: 13,
-  fontWeight: 700,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};

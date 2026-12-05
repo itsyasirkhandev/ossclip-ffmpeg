@@ -689,6 +689,15 @@ function useTranscriptClickAway(args: {
   // click with nothing open sets no state (no re-render). `mousedown`, not
   // click, so the close beats whatever the press goes on to do.
   useEffect(() => {
+    const clearTiming = (): void => {
+      if (timing === null) return;
+      setTiming(null);
+      setTimingDrag(null);
+      if (!timingPlaying) return;
+      timingAudioRef.current?.pause();
+      setTimingPlaying(false);
+      setTimingPlayhead(null);
+    };
     const onDown = (e: MouseEvent): void => {
       const root = rootRef.current;
       if (!root || root.contains(e.target as Node)) return;
@@ -699,19 +708,8 @@ function useTranscriptClickAway(args: {
       }
       if (rangeEditingRaw !== null) setRangeEditing(null);
       if (editing !== null) setEditing(null);
-      if (timing !== null) {
-        setTiming(null);
-        setTimingDrag(null);
-        if (timingPlaying) {
-          timingAudioRef.current?.pause();
-          setTimingPlaying(false);
-          setTimingPlayhead(null);
-        }
-      }
-      const native = window.getSelection();
-      if (native && native.anchorNode && root.contains(native.anchorNode)) {
-        native.removeAllRanges();
-      }
+      clearTiming();
+      clearNativeSelectionInRoot(root);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
@@ -2814,6 +2812,59 @@ const TranscriptTimingSection: React.FC<{
   );
 };
 
+function clearNativeSelectionInRoot(root: HTMLElement): void {
+  const native = window.getSelection();
+  if (native?.anchorNode && root.contains(native.anchorNode)) {
+    native.removeAllRanges();
+  }
+}
+
+function handleTranscriptSelectionKey(
+  e: React.KeyboardEvent,
+  args: {
+    allSelectedHidden: boolean;
+    clearSelection: () => void;
+    restoreSelection: () => void;
+    requestDelete: () => void;
+  },
+): void {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    args.clearSelection();
+    return;
+  }
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (args.allSelectedHidden) args.restoreSelection();
+  else args.requestDelete();
+}
+
+function handleTranscriptBodyKeyDown(
+  e: React.KeyboardEvent,
+  args: {
+    editing: unknown;
+    rangeEditing: unknown;
+    timing: unknown;
+    sel: unknown;
+    allSelectedHidden: boolean;
+    closeTiming: () => void;
+    clearSelection: () => void;
+    restoreSelection: () => void;
+    requestDelete: () => void;
+  },
+): void {
+  if (args.editing !== null || args.rangeEditing !== null) return;
+  if (args.timing !== null) {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      args.closeTiming();
+    }
+    return;
+  }
+  if (args.sel !== null) handleTranscriptSelectionKey(e, args);
+}
+
 export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   const { width } = props;
   const core = useTranscriptCore(props);
@@ -2864,46 +2915,22 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
         // Overlay's deselect. `tabIndex` makes the pane focusable so
         // clicking into it scopes the keys here.
         tabIndex={0}
-        onKeyDown={(e) => {
-          // An open retype box or range editor owns the keyboard — and the
-          // popover renders INSIDE this div now (so it scrolls with its
-          // anchor), so its keys BUBBLE here: without this guard a
-          // Backspace typed into the textarea would fire the word-delete
-          // gesture on the live selection underneath it.
-          if (editing !== null || rangeEditing !== null) return;
-          // The timing popover owns Escape as CANCEL — the selection stays,
-          // and the bar returns at the same anchor (a second Escape then
-          // clears the selection via the branch below). No other key is
-          // claimed: the popover holds no text input to protect.
-          if (timing !== null) {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              closeTiming();
-            }
-            return;
-          }
-          if (e.key === "Escape") {
-            if (sel === null) return;
-            e.stopPropagation();
-            setSel(null);
-            // The popover is ANCHORED to the selection now: clearing `sel`
-            // alone would leave an invisible open editor that pops back up,
-            // stale draft and all, at the NEXT selection's anchor.
-            setRangeEditing(null);
-            return;
-          }
-          if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) {
-            e.preventDefault();
-            e.stopPropagation();
-            // Mirror the toolbar's Delete↔Restore swap: on an all-hidden
-            // selection the modal's only remaining target would be the
-            // DESTRUCTIVE video cut, preselected and Enter-armed — and the
-            // Delete→Enter reflex must never escalate a recoverable hide
-            // into a video cut.
-            if (allSelectedHidden) restoreSelection();
-            else requestDelete();
-          }
-        }}
+        onKeyDown={(e) =>
+          handleTranscriptBodyKeyDown(e, {
+            editing,
+            rangeEditing,
+            timing,
+            sel,
+            allSelectedHidden,
+            closeTiming,
+            clearSelection: () => {
+              setSel(null);
+              setRangeEditing(null);
+            },
+            restoreSelection,
+            requestDelete,
+          })
+        }
       >
         {words.length === 0 ? (
           // R-27: a blank body read as a broken panel. Name the gap and the

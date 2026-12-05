@@ -363,217 +363,204 @@ interface MouseDownCtx {
   onSelectRedaction: OverlayProps["onSelectRedaction"];
 }
 
-function setupOverlayMouseDown(ctx: MouseDownCtx): () => void {
-  const { activeRedactions, boxRef, canvasBox, cues, dragRef, edits, elResizeRef, onSelectRedaction, pipDragRef, rectDragRef, rectMoveAltKeyRef, redactionBoxRef, redactionDragRef, redactionSelectionRef, select, selectionRef, setDragOffset, setElResizeFactor, setRectDragging, settings, stageRef, videoDragRef } = ctx;
-  const onWindowMouseDown = (e: MouseEvent) => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    // Ignore clicks outside the stage entirely (topbar, sidebar, etc.) —
-    // this listener is global precisely so pass-through works, but it must
-    // not react to unrelated clicks.
-    if (!stage.contains(e.target as Node)) return;
-    // A mousedown that lands INSIDE the currently-focused field is the
-    // field being USED — placing the cursor, drag-selecting text in the
-    // caption editor — not a click away from it. The caption editor
-    // commits-and-closes on blur, so blurring here killed the edit box the
-    // double-click had just opened (field report 2026-08-07). Return
-    // outright rather than merely skipping the blur: the hit-test below
-    // would otherwise re-resolve whatever sits UNDER the editor and change
-    // the selection mid-edit. (`contains` includes the node itself.)
-    const active = document.activeElement;
-    if (
-      (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
-      active.contains(e.target as Node)
-    ) {
-      return;
-    }
-    // Player-area mousedown (bug 6, PLAN 2026-08-04 Task 2): a click on the
-    // stage — selecting a scene, dragging an element — should never leave
-    // a stale Inspector field eating the keystrokes that follow. See
-    // `blurTypingElement`'s own comment for why this only drops focus,
-    // never a value.
-    blurTypingElement();
-    // View gestures (§55b): Alt-drag and middle-drag pan the magnified
-    // preview — App owns them. They must not select, deselect, or arm any
-    // edit drag here.
-    if (e.altKey || e.button !== 0) return;
-    // A mousedown that landed on the selection box itself continues
-    // manipulating the CURRENT selection — but only when that selection is
-    // an actual ELEMENT. An element's box exactly overlays that one
-    // element, so any click inside it really is "drag this again". A
-    // SCENE-level selection's box (`elementId: null`) instead covers the
-    // entire slot — every element inside the scene visually sits under it
-    // — so treating any click there as "continue the scene drag" would
-    // silently swallow clicks meant for elements inside the scene (the
-    // scene selection isn't draggable at all: `mouseup` bails out on
-    // `!sel?.elementId`). Falling through to the `elementBelow` hit-test
-    // below re-resolves what's actually under the cursor instead —
-    // `elementBelow` already walks through arbitrary pointer-events:auto
-    // layers (including this very box) to find the real tagged leaf.
-    // A press on an ELEMENT corner handle (R12 §47) resizes rather than
-    // moves — checked before the box-body branch below, which would read
-    // any press inside the box as the start of a move drag.
-    const elHandle =
-      e.target instanceof Element ? e.target.closest<HTMLElement>("[data-el-handle]") : null;
-    const elSel = selectionRef.current;
-    if (elHandle && elSel?.elementId) {
-      const r = rectOf(stage, elSel.sceneId, elSel.elementId);
-      if (r) {
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const startDist = Math.hypot(e.clientX - cx, e.clientY - cy);
-        if (startDist > 2) {
-          const prior = edits.doc.scenes[elSel.sceneId]?.elements[elSel.elementId]?.scale ?? 1;
-          elResizeRef.current = {
-            sceneId: elSel.sceneId,
-            elementId: elSel.elementId,
-            cx,
-            cy,
-            startDist,
-            prior,
-            factor: 1,
-          };
-          setElResizeFactor(1);
-        }
-      }
-      return;
-    }
-    if (selectionRef.current?.elementId && boxRef.current?.contains(e.target as Node)) {
-      dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-      setDragOffset({ dx: 0, dy: 0 });
-      return;
-    }
-    // A press on a BOX HANDLE (R11 Task 2) transforms the graphic slot.
-    // Checked on the raw topmost target, before the hit walk — the walk
-    // would disable the handle and drill straight past it. The handles
-    // only render for a scene-level selection of a graphic cue, so the
-    // guard here is just "is one under the pointer".
-    const handleEl =
-      e.target instanceof Element ? e.target.closest<HTMLElement>("[data-box-handle]") : null;
-    const handleSel = selectionRef.current;
-    if (handleEl && handleSel && !handleSel.elementId) {
-      const node = stage.querySelector<HTMLElement>(
-        `[data-edit-scene="${handleSel.sceneId}"]`,
-      );
-      const canvas = canvasBox();
-      if (node && canvas) {
-        const r = node.getBoundingClientRect();
-        rectMoveAltKeyRef.current = null;
-        rectDragRef.current = {
-          sceneId: handleSel.sceneId,
-          handle: handleEl.dataset.boxHandle as BoxHandle,
-          x: e.clientX,
-          y: e.clientY,
-          dx: 0,
-          dy: 0,
-          start: {
-            x: (r.left - canvas.left) / canvas.w,
-            y: (r.top - canvas.top) / canvas.h,
-            w: r.width / canvas.w,
-            h: r.height / canvas.h,
-          },
-        };
-        setRectDragging(true);
-      }
-      return;
-    }
-    const redactionFrameDims = (id: string): { w: number; h: number } | null => {
-      const node = stage.querySelector<HTMLElement>(`[data-redaction-id="${id}"]`);
-      const pr = node?.parentElement?.getBoundingClientRect();
-      if (pr && pr.width > 0 && pr.height > 0) return { w: pr.width, h: pr.height };
-      const canvas = canvasBox();
-      return canvas ? { w: canvas.w, h: canvas.h } : null;
-    };
-    const startRedactionDrag = (id: string, handle: BoxHandle): boolean => {
-      const base = activeRedactions.find((r) => r.id === id);
-      const dims = redactionFrameDims(id);
-      if (!base || !dims) return false;
-      redactionDragRef.current = {
-        id,
-        base,
-        handle,
-        startX: e.clientX,
-        startY: e.clientY,
-        dx: 0,
-        dy: 0,
-        startRect: base.rect,
-        frameW: dims.w,
-        frameH: dims.h,
-      };
-      return true;
-    };
-    const redHandleEl =
-      e.target instanceof Element
-        ? e.target.closest<HTMLElement>("[data-redaction-handle]")
-        : null;
-    const curRedId = redactionSelectionRef.current;
-    if (redHandleEl && curRedId) {
-      if (startRedactionDrag(curRedId, redHandleEl.dataset.redactionHandle as BoxHandle)) return;
-    }
-    if (curRedId && redactionBoxRef.current?.contains(e.target as Node)) {
-      if (startRedactionDrag(curRedId, "move")) return;
-    }
-    const el = elementBelow(e.clientX, e.clientY);
-    const hit = findEditableFrom(el);
-    if (!hit) {
-      const hitRedactionId = findRedactionAt(stage, e.clientX, e.clientY);
-      if (hitRedactionId && onSelectRedaction) {
-        onSelectRedaction(hitRedactionId);
-        startRedactionDrag(hitRedactionId, "move");
-        return;
-      }
-      // Missed every tagged leaf — still select the scene itself if the
-      // click landed inside one, so the Inspector can offer scene-level
-      // controls instead of going straight back to the theme panel.
-      const scene = el?.closest<HTMLElement>("[data-edit-scene]");
-      if (scene) {
-        select({ sceneId: scene.dataset.editScene!, elementId: null });
-        return;
-      }
-      // No element, no scene box — the picture itself. Grab it (PLAN Task
-      // B): select the active cue and arm a drag-to-pan of its framing.
-      // The bottom strip stays the Player's (its transport lives there).
-      const videoSceneId = findVideoFrom(el);
-      const stageBottom = stage.getBoundingClientRect().bottom;
-      if (videoSceneId && e.clientY < stageBottom - PLAYER_CONTROLS_STRIP_PX) {
-        select({ sceneId: videoSceneId, elementId: null });
-        // The pip bubble (R21 §107): in this layout the picture IS the
-        // bubble, and dragging the thing under the cursor should move IT.
-        // Plain drag repositions the bubble; ⌥-drag keeps the framing pan
-        // (⌥ already means "pan" on this stage — the view hint says so).
-        const pipCue = cues.find((c) => c.id === videoSceneId);
-        if (pipCue?.layout === "pip-bubble" && !e.altKey) {
-          const slot = layoutSlots("pip-bubble", undefined, [], settings).video.rect;
-          pipDragRef.current = {
-            sceneId: videoSceneId,
-            x: e.clientX,
-            y: e.clientY,
-            base: { x: pipCue.pip?.x ?? slot.x, y: pipCue.pip?.y ?? slot.y },
-            slot: { w: slot.w, h: slot.h },
-          };
-          return;
-        }
-        const prior = edits.doc.scenes[videoSceneId]?.video;
-        videoDragRef.current = {
-          sceneId: videoSceneId,
-          x: e.clientX,
-          y: e.clientY,
-          dx: 0,
-          dy: 0,
-          baseDx: prior?.dx ?? 0,
-          baseDy: prior?.dy ?? 0,
-        };
-        return;
-      }
-      // Blank stage area or a Player control: clear the selection, same as
-      // before this listener moved to `window`.
-      select(null);
-      return;
-    }
-    select({ sceneId: hit.sceneId, elementId: hit.elementId });
-    dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-    setDragOffset({ dx: 0, dy: 0 });
+function isActiveTypingTarget(target: EventTarget | null): boolean {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement)) return false;
+  return active.contains(target as Node);
+}
+
+function redactionFrameDims(
+  stage: HTMLElement,
+  canvasBox: CanvasBoxFn,
+  id: string,
+): { w: number; h: number } | null {
+  const node = stage.querySelector<HTMLElement>(`[data-redaction-id="${id}"]`);
+  const pr = node?.parentElement?.getBoundingClientRect();
+  if (pr && pr.width > 0 && pr.height > 0) return { w: pr.width, h: pr.height };
+  const canvas = canvasBox();
+  return canvas ? { w: canvas.w, h: canvas.h } : null;
+}
+
+function beginRedactionDrag(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  e: MouseEvent,
+  id: string,
+  handle: BoxHandle,
+): boolean {
+  const base = ctx.activeRedactions.find((r) => r.id === id);
+  const dims = redactionFrameDims(stage, ctx.canvasBox, id);
+  if (!base || !dims) return false;
+  ctx.redactionDragRef.current = {
+    id,
+    base,
+    handle,
+    startX: e.clientX,
+    startY: e.clientY,
+    dx: 0,
+    dy: 0,
+    startRect: base.rect,
+    frameW: dims.w,
+    frameH: dims.h,
   };
+  return true;
+}
+
+function initElementResizeState(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  elSel: { sceneId: string; elementId: string },
+  e: MouseEvent,
+): void {
+  const r = rectOf(stage, elSel.sceneId, elSel.elementId);
+  if (!r) return;
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const startDist = Math.hypot(e.clientX - cx, e.clientY - cy);
+  if (startDist <= 2) return;
+  const prior = ctx.edits.doc.scenes[elSel.sceneId]?.elements[elSel.elementId]?.scale ?? 1;
+  ctx.elResizeRef.current = { sceneId: elSel.sceneId, elementId: elSel.elementId, cx, cy, startDist, prior, factor: 1 };
+  ctx.setElResizeFactor(1);
+}
+
+function tryStartElementHandleResize(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+  const elHandle = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-el-handle]") : null;
+  const elSel = ctx.selectionRef.current;
+  if (!elHandle || !elSel?.elementId) return false;
+  initElementResizeState(ctx, stage, { sceneId: elSel.sceneId, elementId: elSel.elementId }, e);
+  return true;
+}
+
+function tryStartSceneBoxDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+  const handleEl =
+    e.target instanceof Element ? e.target.closest<HTMLElement>("[data-box-handle]") : null;
+  const handleSel = ctx.selectionRef.current;
+  if (!handleEl || !handleSel || handleSel.elementId) return false;
+  const node = stage.querySelector<HTMLElement>(`[data-edit-scene="${handleSel.sceneId}"]`);
+  const canvas = ctx.canvasBox();
+  if (node && canvas) {
+    const r = node.getBoundingClientRect();
+    ctx.rectMoveAltKeyRef.current = null;
+    ctx.rectDragRef.current = {
+      sceneId: handleSel.sceneId,
+      handle: handleEl.dataset.boxHandle as BoxHandle,
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+      dy: 0,
+      start: { x: (r.left - canvas.left) / canvas.w, y: (r.top - canvas.top) / canvas.h, w: r.width / canvas.w, h: r.height / canvas.h },
+    };
+    ctx.setRectDragging(true);
+  }
+  return true;
+}
+
+function tryStartSelectedRedactionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+  const curRedId = ctx.redactionSelectionRef.current;
+  if (!curRedId) return false;
+  const redHandleEl =
+    e.target instanceof Element ? e.target.closest<HTMLElement>("[data-redaction-handle]") : null;
+  if (redHandleEl && beginRedactionDrag(ctx, stage, e, curRedId, redHandleEl.dataset.redactionHandle as BoxHandle)) {
+    return true;
+  }
+  if (ctx.redactionBoxRef.current?.contains(e.target as Node)) {
+    return beginRedactionDrag(ctx, stage, e, curRedId, "move");
+  }
+  return false;
+}
+
+function startPipBubbleDrag(
+  ctx: MouseDownCtx,
+  videoSceneId: string,
+  pip: SceneCue["pip"],
+  e: MouseEvent,
+): void {
+  const slot = layoutSlots("pip-bubble", undefined, [], ctx.settings).video.rect;
+  ctx.pipDragRef.current = {
+    sceneId: videoSceneId,
+    x: e.clientX,
+    y: e.clientY,
+    base: { x: pip?.x ?? slot.x, y: pip?.y ?? slot.y },
+    slot: { w: slot.w, h: slot.h },
+  };
+}
+
+function startVideoPanDrag(ctx: MouseDownCtx, videoSceneId: string, e: MouseEvent): void {
+  const prior = ctx.edits.doc.scenes[videoSceneId]?.video;
+  ctx.videoDragRef.current = {
+    sceneId: videoSceneId,
+    x: e.clientX,
+    y: e.clientY,
+    dx: 0,
+    dy: 0,
+    baseDx: prior?.dx ?? 0,
+    baseDy: prior?.dy ?? 0,
+  };
+}
+
+function startVideoOrPipDrag(ctx: MouseDownCtx, videoSceneId: string, e: MouseEvent): void {
+  ctx.select({ sceneId: videoSceneId, elementId: null });
+  const pipCue = ctx.cues.find((c) => c.id === videoSceneId);
+  if (pipCue?.layout === "pip-bubble" && !e.altKey) {
+    startPipBubbleDrag(ctx, videoSceneId, pipCue.pip, e);
+    return;
+  }
+  startVideoPanDrag(ctx, videoSceneId, e);
+}
+
+function handleNonEditableStageClick(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  el: Element | null,
+  e: MouseEvent,
+): void {
+  const hitRedactionId = findRedactionAt(stage, e.clientX, e.clientY);
+  if (hitRedactionId && ctx.onSelectRedaction) {
+    ctx.onSelectRedaction(hitRedactionId);
+    beginRedactionDrag(ctx, stage, e, hitRedactionId, "move");
+    return;
+  }
+  const scene = el?.closest<HTMLElement>("[data-edit-scene]");
+  if (scene) {
+    ctx.select({ sceneId: scene.dataset.editScene!, elementId: null });
+    return;
+  }
+  const videoSceneId = findVideoFrom(el);
+  if (videoSceneId && e.clientY < stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX) {
+    startVideoOrPipDrag(ctx, videoSceneId, e);
+    return;
+  }
+  ctx.select(null);
+}
+
+function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+  if (tryStartElementHandleResize(ctx, stage, e)) return true;
+  if (ctx.selectionRef.current?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
+    ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+    ctx.setDragOffset({ dx: 0, dy: 0 });
+    return true;
+  }
+  return tryStartSceneBoxDrag(ctx, stage, e) || tryStartSelectedRedactionDrag(ctx, stage, e);
+}
+
+function handleOverlayMouseDown(ctx: MouseDownCtx, e: MouseEvent): void {
+  const stage = ctx.stageRef.current;
+  if (!stage || !stage.contains(e.target as Node) || isActiveTypingTarget(e.target)) return;
+  blurTypingElement();
+  if (e.altKey || e.button !== 0 || tryStartExistingSelectionDrag(ctx, stage, e)) return;
+  const el = elementBelow(e.clientX, e.clientY);
+  const hit = findEditableFrom(el);
+  if (!hit) {
+    handleNonEditableStageClick(ctx, stage, el, e);
+    return;
+  }
+  ctx.select({ sceneId: hit.sceneId, elementId: hit.elementId });
+  ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+  ctx.setDragOffset({ dx: 0, dy: 0 });
+}
+
+function setupOverlayMouseDown(ctx: MouseDownCtx): () => void {
+  const onWindowMouseDown = (e: MouseEvent) => handleOverlayMouseDown(ctx, e);
   window.addEventListener("mousedown", onWindowMouseDown);
   return () => window.removeEventListener("mousedown", onWindowMouseDown);
 }
@@ -606,308 +593,244 @@ interface DragListenersCtx {
   cues: OverlayProps["cues"];
 }
 
+function cancelRafSlot(ref: React.MutableRefObject<number>): void {
+  if (!ref.current) return;
+  cancelAnimationFrame(ref.current);
+  ref.current = 0;
+}
+
+function isPointerOverStageVideo(stage: HTMLElement, t: Element | null, clientY: number): boolean {
+  if (!t || !stage.contains(t)) return false;
+  if (t.closest("button, input, select, textarea, [data-edit-id], [data-edit-scene], [data-caption-word]")) {
+    return false;
+  }
+  return clientY < stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX;
+}
+
+function resolveIdleVideoCursor(ctx: DragListenersCtx, stage: HTMLElement, e: MouseEvent): string {
+  const t = e.target instanceof Element ? e.target : null;
+  if (!isPointerOverStageVideo(stage, t, e.clientY)) return "";
+  const id = findVideoFrom(t);
+  const overPip = id !== null && ctx.cues.find((c) => c.id === id)?.layout === "pip-bubble";
+  return overPip ? "move" : "grab";
+}
+
+function updateOverlayStageCursor(ctx: DragListenersCtx, e: MouseEvent): void {
+  const stage = ctx.stageRef.current;
+  if (!stage) return;
+  if (ctx.rectDragRef.current || ctx.elResizeRef.current || ctx.redactionDragRef.current) return;
+  if (ctx.pipDragRef.current) stage.style.cursor = "move";
+  else if (ctx.videoDragRef.current) stage.style.cursor = "grabbing";
+  else stage.style.cursor = resolveIdleVideoCursor(ctx, stage, e);
+}
+
+function moveRedactionDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
+  const redDrag = ctx.redactionDragRef.current;
+  if (!redDrag) return false;
+  redDrag.dx = e.clientX - redDrag.startX;
+  redDrag.dy = e.clientY - redDrag.startY;
+  if (!ctx.redactionRafRef.current) {
+    ctx.redactionRafRef.current = requestAnimationFrame(() => {
+      ctx.redactionRafRef.current = 0;
+      const drag = ctx.redactionDragRef.current;
+      if (!drag || !ctx.onRedactionPreview) return;
+      const next = clampRedactionBoxHandle(drag.startRect, drag.handle, drag.dx / drag.frameW, drag.dy / drag.frameH);
+      ctx.onRedactionPreview({ id: drag.id, rect: next });
+    });
+  }
+  return true;
+}
+
+function moveElementResize(ctx: DragListenersCtx, e: MouseEvent): boolean {
+  const elResize = ctx.elResizeRef.current;
+  if (!elResize) return false;
+  const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
+  elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, d / elResize.startDist));
+  ctx.setElResizeFactor(elResize.factor);
+  return true;
+}
+
+function moveRectDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
+  const rectDrag = ctx.rectDragRef.current;
+  if (!rectDrag) return false;
+  rectDrag.dx = e.clientX - rectDrag.x;
+  rectDrag.dy = e.clientY - rectDrag.y;
+  ctx.rectMoveAltKeyRef.current = e.altKey;
+  if (!ctx.rectRafRef.current) {
+    ctx.rectRafRef.current = requestAnimationFrame(() => {
+      ctx.rectRafRef.current = 0;
+      const drag = ctx.rectDragRef.current;
+      const canvas = ctx.canvasBox();
+      if (!drag || !canvas) return;
+      const next = clampGraphicRect(applyBoxHandle(drag.start, drag.handle, drag.dx / canvas.w, drag.dy / canvas.h), ctx.settings);
+      if (e.altKey) {
+        ctx.setGuides([]);
+        ctx.onGraphicPreview({ sceneId: drag.sceneId, rect: next });
+      } else {
+        const snapped = guideSnap(next, drag.handle, safeAreaFor(ctx.settings), THRESHOLD_FRAC);
+        ctx.setGuides(snapped.guides);
+        ctx.onGraphicPreview({ sceneId: drag.sceneId, rect: snapped.rect });
+      }
+    });
+  }
+  return true;
+}
+
+function movePipDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
+  if (!ctx.pipDragRef.current) return false;
+  if (!ctx.pipRafRef.current) {
+    ctx.pipRafRef.current = requestAnimationFrame(() => {
+      ctx.pipRafRef.current = 0;
+      const drag = ctx.pipDragRef.current;
+      const canvas = ctx.canvasBox();
+      if (!drag || !canvas) return;
+      const fx = (e.clientX - drag.x) / canvas.w;
+      const fy = (e.clientY - drag.y) / canvas.h;
+      ctx.edits.patchPip(
+        drag.sceneId,
+        {
+          x: round4(Math.min(Math.max(drag.base.x + fx, 0), 1 - drag.slot.w)),
+          y: round4(Math.min(Math.max(drag.base.y + fy, 0), 1 - drag.slot.h)),
+        },
+        `pip:${drag.sceneId}:drag`,
+      );
+    });
+  }
+  return true;
+}
+
+function moveVideoDrag(ctx: DragListenersCtx, pageToComposition: () => number, e: MouseEvent): boolean {
+  const videoDrag = ctx.videoDragRef.current;
+  if (!videoDrag) return false;
+  videoDrag.dx = e.clientX - videoDrag.x;
+  videoDrag.dy = e.clientY - videoDrag.y;
+  if (!ctx.videoRafRef.current) {
+    ctx.videoRafRef.current = requestAnimationFrame(() => {
+      ctx.videoRafRef.current = 0;
+      const drag = ctx.videoDragRef.current;
+      if (!drag) return;
+      const scale = pageToComposition();
+      ctx.onVideoPreview({
+        sceneId: drag.sceneId,
+        patch: { dx: drag.baseDx + drag.dx * scale, dy: drag.baseDy + drag.dy * scale },
+      });
+    });
+  }
+  return true;
+}
+
+function finishRedactionDragUp(ctx: DragListenersCtx): boolean {
+  const redDrag = ctx.redactionDragRef.current;
+  if (!redDrag) return false;
+  ctx.redactionDragRef.current = null;
+  cancelRafSlot(ctx.redactionRafRef);
+  if (redDrag.dx !== 0 || redDrag.dy !== 0) {
+    const next = clampRedactionBoxHandle(redDrag.startRect, redDrag.handle, redDrag.dx / redDrag.frameW, redDrag.dy / redDrag.frameH);
+    ctx.edits.patchRedaction(redDrag.id, { rect: next }, redDrag.base);
+  }
+  ctx.onRedactionPreview?.(null);
+  return true;
+}
+
+function finishElementResizeUp(ctx: DragListenersCtx): boolean {
+  const elResize = ctx.elResizeRef.current;
+  if (!elResize) return false;
+  ctx.elResizeRef.current = null;
+  ctx.setElResizeFactor(null);
+  if (Math.abs(elResize.factor - 1) > 1e-3) {
+    ctx.edits.patchElement(elResize.sceneId, elResize.elementId, {
+      scale: Math.round(elResize.prior * elResize.factor * 1000) / 1000,
+    });
+  }
+  return true;
+}
+
+function finishRectDragUp(ctx: DragListenersCtx, e: MouseEvent): boolean {
+  const rectDrag = ctx.rectDragRef.current;
+  if (!rectDrag) return false;
+  ctx.rectDragRef.current = null;
+  ctx.setRectDragging(false);
+  ctx.setGuides([]);
+  cancelRafSlot(ctx.rectRafRef);
+  const canvas = rectDrag.dx !== 0 || rectDrag.dy !== 0 ? ctx.canvasBox() : null;
+  if (canvas) {
+    let final = clampGraphicRect(applyBoxHandle(rectDrag.start, rectDrag.handle, rectDrag.dx / canvas.w, rectDrag.dy / canvas.h), ctx.settings);
+    if (!(ctx.rectMoveAltKeyRef.current ?? e.altKey)) {
+      final = guideSnap(final, rectDrag.handle, safeAreaFor(ctx.settings), THRESHOLD_FRAC).rect;
+    }
+    ctx.edits.patchGraphicRect(rectDrag.sceneId, { x: round4(final.x), y: round4(final.y), w: round4(final.w), h: round4(final.h) });
+  }
+  ctx.rectMoveAltKeyRef.current = null;
+  ctx.onGraphicPreview(null);
+  return true;
+}
+
+function finishPipOrVideoUp(ctx: DragListenersCtx, pageToComposition: () => number): boolean {
+  if (ctx.pipDragRef.current) {
+    ctx.pipDragRef.current = null;
+    cancelRafSlot(ctx.pipRafRef);
+    return true;
+  }
+  const videoDrag = ctx.videoDragRef.current;
+  if (!videoDrag) return false;
+  ctx.videoDragRef.current = null;
+  cancelRafSlot(ctx.videoRafRef);
+  if (videoDrag.dx !== 0 || videoDrag.dy !== 0) {
+    const scale = pageToComposition();
+    ctx.edits.patchVideo(videoDrag.sceneId, {
+      dx: round1(videoDrag.baseDx + videoDrag.dx * scale),
+      dy: round1(videoDrag.baseDy + videoDrag.dy * scale),
+    });
+  }
+  ctx.onVideoPreview(null);
+  return true;
+}
+
+function commitElementDragPatch(
+  ctx: DragListenersCtx,
+  sel: { sceneId: string; elementId: string },
+  drag: { dx: number; dy: number },
+  scale: number,
+): void {
+  const prior = ctx.edits.doc.scenes[sel.sceneId]?.elements[sel.elementId];
+  ctx.edits.patchElement(sel.sceneId, sel.elementId, {
+    dx: round1((prior?.dx ?? 0) + drag.dx * scale),
+    dy: round1((prior?.dy ?? 0) + drag.dy * scale),
+  });
+}
+
+function finishElementDragUp(ctx: DragListenersCtx, pageToComposition: () => number): void {
+  const drag = ctx.dragRef.current;
+  const sel = ctx.selectionRef.current;
+  ctx.dragRef.current = null;
+  if (!drag || !sel?.elementId) return;
+  if (drag.dx !== 0 || drag.dy !== 0) {
+    commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId: sel.elementId }, drag, pageToComposition());
+  }
+  ctx.setDragOffset({ dx: 0, dy: 0 });
+}
+
 function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
-  const { canvasBox, cues, dragRef, edits, elResizeRef, onGraphicPreview, onRedactionPreview, onVideoPreview, pipDragRef, pipRafRef, playerRef, rectDragRef, rectMoveAltKeyRef, rectRafRef, redactionDragRef, redactionRafRef, selectionRef, setDragOffset, setElResizeFactor, setGuides, setRectDragging, settings, stageRef, videoDragRef, videoRafRef } = ctx;
-  // Page px → composition px. The factor comes from the Player's own
-  // `getScale()` — the stage div's rect is subtly wrong: the Player
-  // letterboxes its canvas inside the box the layout hands it, so a
-  // height-capped viewport leaves the stage wider than the canvas and
-  // every drag lands short by that ratio. One factor for both axes —
-  // the Player scales uniformly.
   const pageToComposition = (): number => {
-    const playerScale = playerRef.current?.getScale();
-    const stageRect = stageRef.current?.getBoundingClientRect();
-    return playerScale && playerScale > 0
-      ? 1 / playerScale
-      : stageRect && stageRect.width > 0
-        ? settings.width / stageRect.width
-        : 1;
+    const playerScale = ctx.playerRef.current?.getScale();
+    if (playerScale && playerScale > 0) return 1 / playerScale;
+    const stageRect = ctx.stageRef.current?.getBoundingClientRect();
+    return stageRect && stageRect.width > 0 ? ctx.settings.width / stageRect.width : 1;
   };
   const onMove = (e: MouseEvent) => {
-    // Cursor affordance (PLAN Task B2.5): grab over the bare picture,
-    // grabbing mid-pan. Cheap — the topmost target plus a closest() —
-    // never the style-juggling hit walk, which is for presses only.
-    const stage = stageRef.current;
-    if (stage) {
-      if (rectDragRef.current || elResizeRef.current || redactionDragRef.current) {
-        // A handle drag: the handle's own cursor is right; leave it be.
-      } else if (pipDragRef.current) {
-        stage.style.cursor = "move";
-      } else if (videoDragRef.current) {
-        stage.style.cursor = "grabbing";
-      } else {
-        const t = e.target instanceof Element ? e.target : null;
-        const overVideo =
-          t !== null &&
-          stage.contains(t) &&
-          !t.closest(
-            "button, input, select, textarea, [data-edit-id], [data-edit-scene], [data-caption-word]",
-          ) &&
-          e.clientY < stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX;
-        // Over a pip bubble the affordance is MOVE (a plain drag will
-        // reposition it — R21 §107); elsewhere the picture pans, so grab.
-        const overPip =
-          overVideo &&
-          (() => {
-            const id = findVideoFrom(t);
-            return id !== null && cues.find((c) => c.id === id)?.layout === "pip-bubble";
-          })();
-        stage.style.cursor = overVideo ? (overPip ? "move" : "grab") : "";
-      }
-    }
-    const redDrag = redactionDragRef.current;
-    if (redDrag) {
-      redDrag.dx = e.clientX - redDrag.startX;
-      redDrag.dy = e.clientY - redDrag.startY;
-      if (!redactionRafRef.current) {
-        redactionRafRef.current = requestAnimationFrame(() => {
-          redactionRafRef.current = 0;
-          const drag = redactionDragRef.current;
-          if (!drag || !onRedactionPreview) return;
-          const next = clampRedactionBoxHandle(
-            drag.startRect,
-            drag.handle,
-            drag.dx / drag.frameW,
-            drag.dy / drag.frameH,
-          );
-          onRedactionPreview({ id: drag.id, rect: next });
-        });
-      }
-      return;
-    }
-    const elResize = elResizeRef.current;
-    if (elResize) {
-      // Radial: the factor is the ratio of the pointer's distance from the
-      // element's centre — dragging a corner outward grows it, inward
-      // shrinks. Clamped so the committed scale stays inside the schema.
-      const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
-      const raw = d / elResize.startDist;
-      elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, raw));
-      setElResizeFactor(elResize.factor);
-      return;
-    }
-    const rectDrag = rectDragRef.current;
-    if (rectDrag) {
-      rectDrag.dx = e.clientX - rectDrag.x;
-      rectDrag.dy = e.clientY - rectDrag.y;
-      rectMoveAltKeyRef.current = e.altKey;
-      if (!rectRafRef.current) {
-        rectRafRef.current = requestAnimationFrame(() => {
-          rectRafRef.current = 0;
-          const drag = rectDragRef.current;
-          const canvas = canvasBox();
-          if (!drag || !canvas) return;
-          // Page px → frame FRACTIONS (the rect's own unit). Like the
-          // video pan there is NO compensateEdits division — the slot
-          // lives outside the fit-scaled wrapper.
-          const next = clampGraphicRect(
-            applyBoxHandle(drag.start, drag.handle, drag.dx / canvas.w, drag.dy / canvas.h),
-            settings,
-          );
-          // Overlay guides (spec): snap onto centre lines / safe-area
-          // edges, AFTER applyBoxHandle + the clamp, before the preview
-          // renders. Alt is the escape hatch (same convention as the
-          // timeline's snapping) — checked here, at the call site, off the
-          // captured mousemove event, so `guideSnap` itself never reads
-          // modifier state and a held Alt reproduces the pre-guide drag
-          // byte-for-byte.
-          if (e.altKey) {
-            setGuides([]);
-            onGraphicPreview({ sceneId: drag.sceneId, rect: next });
-          } else {
-            const snapped = guideSnap(next, drag.handle, safeAreaFor(settings), THRESHOLD_FRAC);
-            setGuides(snapped.guides);
-            onGraphicPreview({ sceneId: drag.sceneId, rect: snapped.rect });
-          }
-        });
-      }
-      return;
-    }
-    const pipDrag = pipDragRef.current;
-    if (pipDrag) {
-      // Live commits under ONE coalesce key (the pip sliders' contract):
-      // one drag, one undo step. rAF-throttled like every stage drag.
-      if (!pipRafRef.current) {
-        pipRafRef.current = requestAnimationFrame(() => {
-          pipRafRef.current = 0;
-          const drag = pipDragRef.current;
-          const canvas = canvasBox();
-          if (!drag || !canvas) return;
-          const fx = (e.clientX - drag.x) / canvas.w;
-          const fy = (e.clientY - drag.y) / canvas.h;
-          edits.patchPip(
-            drag.sceneId,
-            {
-              x: round4(Math.min(Math.max(drag.base.x + fx, 0), 1 - drag.slot.w)),
-              y: round4(Math.min(Math.max(drag.base.y + fy, 0), 1 - drag.slot.h)),
-            },
-            `pip:${drag.sceneId}:drag`,
-          );
-        });
-      }
-      return;
-    }
-    const videoDrag = videoDragRef.current;
-    if (videoDrag) {
-      videoDrag.dx = e.clientX - videoDrag.x;
-      videoDrag.dy = e.clientY - videoDrag.y;
-      // rAF-throttled: the preview re-renders the whole Player frame, and
-      // mousemove outruns paint.
-      if (!videoRafRef.current) {
-        videoRafRef.current = requestAnimationFrame(() => {
-          videoRafRef.current = 0;
-          const drag = videoDragRef.current;
-          if (!drag) return;
-          const scale = pageToComposition();
-          // NO compensateEdits division, deliberately — the asymmetry with
-          // element drags is real: a graphic's stored nudges render inside
-          // a wrapper that `fitScale` scales, so they're counter-divided;
-          // the video slot has no scaled wrapper (`cue.video.dx/dy` apply
-          // via a plain translate), so dividing here would land every pan
-          // short by the fit factor. Do not "fix" this into that bug.
-          onVideoPreview({
-            sceneId: drag.sceneId,
-            patch: {
-              dx: drag.baseDx + drag.dx * scale,
-              dy: drag.baseDy + drag.dy * scale,
-            },
-          });
-        });
-      }
-      return;
-    }
-    const drag = dragRef.current;
+    updateOverlayStageCursor(ctx, e);
+    if (moveRedactionDrag(ctx, e) || moveElementResize(ctx, e) || moveRectDrag(ctx, e)) return;
+    if (movePipDrag(ctx, e) || moveVideoDrag(ctx, pageToComposition, e)) return;
+    const drag = ctx.dragRef.current;
     if (!drag) return;
     drag.dx = e.clientX - drag.x;
     drag.dy = e.clientY - drag.y;
-    setDragOffset({ dx: drag.dx, dy: drag.dy });
+    ctx.setDragOffset({ dx: drag.dx, dy: drag.dy });
   };
   const onUp = (e: MouseEvent) => {
-    const redDrag = redactionDragRef.current;
-    if (redDrag) {
-      redactionDragRef.current = null;
-      if (redactionRafRef.current) {
-        cancelAnimationFrame(redactionRafRef.current);
-        redactionRafRef.current = 0;
-      }
-      if (redDrag.dx !== 0 || redDrag.dy !== 0) {
-        const next = clampRedactionBoxHandle(
-          redDrag.startRect,
-          redDrag.handle,
-          redDrag.dx / redDrag.frameW,
-          redDrag.dy / redDrag.frameH,
-        );
-        edits.patchRedaction(redDrag.id, { rect: next }, redDrag.base);
-      }
-      onRedactionPreview?.(null);
-      return;
-    }
-    const elResize = elResizeRef.current;
-    if (elResize) {
-      elResizeRef.current = null;
-      setElResizeFactor(null);
-      if (Math.abs(elResize.factor - 1) > 1e-3) {
-        // ONE patch per gesture — one undo step, rounded per §48.
-        edits.patchElement(elResize.sceneId, elResize.elementId, {
-          scale: Math.round(elResize.prior * elResize.factor * 1000) / 1000,
-        });
-      }
-      return;
-    }
-    const rectDrag = rectDragRef.current;
-    if (rectDrag) {
-      rectDragRef.current = null;
-      setRectDragging(false);
-      setGuides([]);
-      if (rectRafRef.current) {
-        cancelAnimationFrame(rectRafRef.current);
-        rectRafRef.current = 0;
-      }
-      if (rectDrag.dx !== 0 || rectDrag.dy !== 0) {
-        const canvas = canvasBox();
-        if (canvas) {
-          // ONE patch per gesture — one undo step, like every other drag.
-          let final = clampGraphicRect(
-            applyBoxHandle(
-              rectDrag.start,
-              rectDrag.handle,
-              rectDrag.dx / canvas.w,
-              rectDrag.dy / canvas.h,
-            ),
-            settings,
-          );
-          // Same guide snap as the live preview, same Alt escape hatch —
-          // the committed rect must match whatever the last preview frame
-          // showed, or the box would visibly jump on release. Read from
-          // the LAST MOUSEMOVE's Alt state, not this mouseup's own: they
-          // are independent events, and a press/release of Alt with no
-          // move in between would otherwise commit under a different Alt
-          // state than what the preview last drew.
-          if (!(rectMoveAltKeyRef.current ?? e.altKey)) {
-            final = guideSnap(final, rectDrag.handle, safeAreaFor(settings), THRESHOLD_FRAC).rect;
-          }
-          edits.patchGraphicRect(rectDrag.sceneId, {
-            x: round4(final.x),
-            y: round4(final.y),
-            w: round4(final.w),
-            h: round4(final.h),
-          });
-        }
-      }
-      rectMoveAltKeyRef.current = null;
-      onGraphicPreview(null);
-      return;
-    }
-    const pipDrag = pipDragRef.current;
-    if (pipDrag) {
-      // The moves already landed, coalesced under one key — nothing to
-      // commit here beyond letting go.
-      pipDragRef.current = null;
-      if (pipRafRef.current) {
-        cancelAnimationFrame(pipRafRef.current);
-        pipRafRef.current = 0;
-      }
-      return;
-    }
-    const videoDrag = videoDragRef.current;
-    if (videoDrag) {
-      videoDragRef.current = null;
-      if (videoRafRef.current) {
-        cancelAnimationFrame(videoRafRef.current);
-        videoRafRef.current = 0;
-      }
-      if (videoDrag.dx !== 0 || videoDrag.dy !== 0) {
-        const scale = pageToComposition();
-        // ONE patch per gesture — one undo step (PLAN Task B2.4).
-        edits.patchVideo(videoDrag.sceneId, {
-          dx: round1(videoDrag.baseDx + videoDrag.dx * scale),
-          dy: round1(videoDrag.baseDy + videoDrag.dy * scale),
-        });
-      }
-      onVideoPreview(null);
-      return;
-    }
-    const drag = dragRef.current;
-    const sel = selectionRef.current;
-    if (!drag || !sel?.elementId) {
-      dragRef.current = null;
-      return;
-    }
-    if (drag.dx !== 0 || drag.dy !== 0) {
-      // Same page-px → composition-px rescale as the video pan above; the
-      // difference is `compensateEdits` DOWNSTREAM (SceneLayer divides the
-      // stored value by the fit scale, because element nudges render
-      // inside the scaled wrapper).
-      const scale = pageToComposition();
-      const scene = edits.doc.scenes[sel.sceneId];
-      const prior = scene?.elements[sel.elementId];
-      edits.patchElement(sel.sceneId, sel.elementId, {
-        dx: round1((prior?.dx ?? 0) + drag.dx * scale),
-        dy: round1((prior?.dy ?? 0) + drag.dy * scale),
-      });
-    }
-    dragRef.current = null;
-    setDragOffset({ dx: 0, dy: 0 });
+    if (finishRedactionDragUp(ctx) || finishElementResizeUp(ctx)) return;
+    if (finishRectDragUp(ctx, e) || finishPipOrVideoUp(ctx, pageToComposition)) return;
+    finishElementDragUp(ctx, pageToComposition);
   };
   return attachWindowDragListeners(onMove, onUp);
 }
@@ -935,219 +858,198 @@ interface KeyDownCtx {
   redactionSelectionRef: React.MutableRefObject<string | null>;
 }
 
+function isTypingContext(): boolean {
+  const active = document.activeElement;
+  return (
+    active instanceof HTMLInputElement ||
+    active instanceof HTMLTextAreaElement ||
+    active instanceof HTMLSelectElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  );
+}
+
+function isTextEntry(): boolean {
+  const active = document.activeElement;
+  if (active instanceof HTMLTextAreaElement) return true;
+  if (active instanceof HTMLElement && active.isContentEditable) return true;
+  return (
+    active instanceof HTMLInputElement &&
+    !["range", "checkbox", "radio", "button"].includes(active.type)
+  );
+}
+
+function yieldFocus(): void {
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && !isTextEntry()) active.blur();
+}
+
+function isProseFocused(): boolean {
+  const active = document.activeElement;
+  return active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
+}
+
+function commitSplitAt(ctx: KeyDownCtx, t: number): void {
+  const target = ctx.cues.find((c) => t >= c.startSec + SPLIT_MIN_PIECE_SEC && t <= c.endSec - SPLIT_MIN_PIECE_SEC);
+  if (!target) return;
+  const src = ctx.toSourceSec === null ? undefined : Math.round(ctx.toSourceSec(t) * 1000) / 1000;
+  const at = ctx.hasOldClockPreimage(t) ? Math.round(ctx.fromLive(t) * 1000) / 1000 : undefined;
+  if (at === undefined && src === undefined) {
+    ctx.onClockRefused("Can't split here: this moment isn't anchorable yet. Render once and try again.");
+    return;
+  }
+  ctx.edits.addSplit({ at, src });
+}
+
+function handleSplitKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isProseFocused()) return;
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  e.preventDefault();
+  const player = ctx.playerRef.current;
+  if (!player) return;
+  commitSplitAt(ctx, player.getCurrentFrame() / ctx.settings.fps);
+}
+
+function handleModArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isTextEntry()) return;
+  e.preventDefault();
+  const player = ctx.playerRef.current;
+  if (!player) return;
+  const t = player.getCurrentFrame() / ctx.settings.fps;
+  const idx = ctx.cues.findIndex((c) => t >= c.startSec && t < c.endSec);
+  const target = ctx.cues[(idx === -1 ? 0 : idx) + (e.key === "ArrowRight" ? 1 : -1)];
+  if (!target) return;
+  player.seekTo(Math.round(target.startSec * ctx.settings.fps));
+  ctx.select({ sceneId: target.id, elementId: null });
+}
+
+function handleModifierShortcut(ctx: KeyDownCtx, e: KeyboardEvent): boolean {
+  const lower = e.key.toLowerCase();
+  if (lower === "z") {
+    e.preventDefault();
+    if (e.shiftKey) ctx.edits.redo();
+    else ctx.edits.undo();
+    return true;
+  }
+  if (lower === "y") {
+    e.preventDefault();
+    ctx.edits.redo();
+    return true;
+  }
+  if (lower === "s") {
+    e.preventDefault();
+    ctx.onSave();
+    return true;
+  }
+  if (lower === "b") {
+    handleSplitKey(ctx, e);
+    return true;
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    handleModArrowKey(ctx, e);
+    return true;
+  }
+  return false;
+}
+
+function handleSpaceKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isTextEntry()) return;
+  const active = document.activeElement;
+  if (active instanceof HTMLElement && active.tagName === "BUTTON" && ctx.stageRef.current?.contains(active)) {
+    return;
+  }
+  yieldFocus();
+  e.preventDefault();
+  ctx.playerRef.current?.toggle();
+}
+
+function handleAltArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isTextEntry()) return;
+  const sel = ctx.selectionRef.current;
+  const step = e.key === "ArrowRight" ? 1 : -1;
+  const idx = sel ? ctx.cues.findIndex((c) => c.id === sel.sceneId) : -1;
+  const next = sel
+    ? (idx === -1 ? undefined : ctx.cues[idx + step])
+    : ctx.cues[e.key === "ArrowRight" ? 0 : ctx.cues.length - 1];
+  if (!next) return;
+  e.preventDefault();
+  ctx.select({ sceneId: next.id, elementId: null });
+}
+
+function tryDeleteSelectedRedaction(ctx: KeyDownCtx, e: KeyboardEvent): boolean {
+  const activeRedId = ctx.redactionSelectionRef.current;
+  if (!activeRedId || !ctx.onSelectRedaction) return false;
+  e.preventDefault();
+  ctx.edits.removeRedaction(activeRedId, ctx.autoRedactionIds?.has(activeRedId));
+  ctx.onSelectRedaction(null);
+  return true;
+}
+
+function handleDeleteKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isTypingContext() || tryDeleteSelectedRedaction(ctx, e)) return;
+  const sel = ctx.selectionRef.current;
+  if (!sel || sel.elementId !== null || ctx.cue?.id !== sel.sceneId) return;
+  const plan = deletePlanFor(ctx.cue, ctx.edits.doc);
+  if (!plan) return;
+  e.preventDefault();
+  ctx.onRequestDelete(plan);
+}
+
+function handlePlainArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (e.altKey) {
+    handleAltArrowKey(ctx, e);
+    return;
+  }
+  if (isTypingContext()) return;
+  e.preventDefault();
+  const player = ctx.playerRef.current;
+  if (player) player.seekTo(Math.max(0, player.getCurrentFrame() + (e.key === "ArrowRight" ? 1 : -1)));
+}
+
+function handleTransportKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (isTextEntry()) return;
+  yieldFocus();
+  e.preventDefault();
+  ctx.onTransport(e.key.toUpperCase() as "J" | "K" | "L");
+}
+
+function handleUtilityKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (!e.altKey && e.key === "?" && !isTypingContext()) {
+    e.preventDefault();
+    ctx.onToggleHelp();
+    return;
+  }
+  if (e.key === "Delete" || e.key === "Backspace") handleDeleteKey(ctx, e);
+}
+
+function handlePlainKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
+  if (e.key === " ") {
+    handleSpaceKey(ctx, e);
+    return;
+  }
+  if (["j", "k", "l"].includes(e.key.toLowerCase())) {
+    handleTransportKey(ctx, e);
+    return;
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    handlePlainArrowKey(ctx, e);
+    return;
+  }
+  handleUtilityKey(ctx, e);
+}
+
 function setupOverlayKeyDown(ctx: KeyDownCtx): () => void {
-  const { autoRedactionIds, captionEdit, cue, cues, edits, fromLive, hasOldClockPreimage, onClockRefused, onRequestDelete, onSave, onSelectRedaction, onToggleHelp, onTransport, playerRef, redactionSelectionRef, select, selectionRef, settings, stageRef, toSourceSec } = ctx;
-  /** A keystroke belongs to a field, not the transport. */
-  const isTypingContext = (): boolean => {
-    const active = document.activeElement;
-    return (
-      active instanceof HTMLInputElement ||
-      active instanceof HTMLTextAreaElement ||
-      active instanceof HTMLSelectElement ||
-      (active instanceof HTMLElement && active.isContentEditable)
-    );
-  };
-  /**
-   * Only TEXT ENTRY holds onto playback keys (R16 §70). A slider you just
-   * scrubbed, a select, a checkbox — none of them "wants" a space, but
-   * they kept focus and swallowed it, so play/pause went dead until you
-   * clicked away. Those controls now YIELD: the key blurs them and drives
-   * the transport. A text field keeps every key — a space there is a
-   * space. (Plain arrows still respect ALL inputs: arrows on a focused
-   * slider adjust the slider, which is what sliders are for.)
-   */
-  const isTextEntry = (): boolean => {
-    const active = document.activeElement;
-    if (active instanceof HTMLTextAreaElement) return true;
-    if (active instanceof HTMLElement && active.isContentEditable) return true;
-    return (
-      active instanceof HTMLInputElement &&
-      !["range", "checkbox", "radio", "button"].includes(active.type)
-    );
-  };
-  const yieldFocus = (): void => {
-    const active = document.activeElement;
-    if (active instanceof HTMLElement && !isTextEntry()) active.blur();
-  };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (captionEdit !== null) return;
-    const mod = e.metaKey || e.ctrlKey;
+    if (ctx.captionEdit !== null) return;
     if (e.key === "Escape") {
-      // A focused field first (R21 §102): Escape LEAVES the field, keeping
-      // the selection — without this, focus stayed trapped in the input and
-      // every shortcut below read as "broken" until a click elsewhere.
-      if (isTypingContext()) {
-        (document.activeElement as HTMLElement | null)?.blur();
-        return;
-      }
-      select(null);
-    } else if (mod && e.key.toLowerCase() === "z") {
-      e.preventDefault();
-      // ⌘⇧Z redoes (R17 §80) — the convention everywhere; ⌘Y below is the
-      // Windows-habit alias.
-      if (e.shiftKey) edits.redo();
-      else edits.undo();
-    } else if (mod && e.key.toLowerCase() === "y") {
-      e.preventDefault();
-      edits.redo();
-    } else if (mod && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      // Route through the same handler the Save button uses, so a failed
-      // keyboard save surfaces in the error banner instead of vanishing
-      // into an unhandled promise rejection.
-      onSave();
-    } else if (e.key === " " && !mod) {
-      // SPACE toggles playback globally (PLAN Task 5) — with two guards.
-      // TEXT ENTRY wins: a space in an inline edit (the early return
-      // above) or an inspector text field must insert a space. Everything
-      // else — a slider, a select — yields (§70): blur, then toggle.
-      if (isTextEntry()) return;
-      // And the Player's own space handling wins: with focus on a button
-      // inside the stage (its play button — the Player focuses it for
-      // exactly this), the native button activation already toggles, and
-      // firing here too would toggle twice for a net no-op.
-      const active = document.activeElement;
-      if (
-        active instanceof HTMLElement &&
-        active.tagName === "BUTTON" &&
-        stageRef.current?.contains(active)
-      ) {
-        return;
-      }
-      yieldFocus();
-      e.preventDefault();
-      playerRef.current?.toggle();
-    } else if (!mod && ["j", "k", "l"].includes(e.key.toLowerCase())) {
-      // J/K/L transport (PLAN Task 2), same yield rule as SPACE (§70). The
-      // ladder itself lives in transport.ts; App owns the side effects.
-      if (isTextEntry()) return;
-      yieldFocus();
-      e.preventDefault();
-      onTransport(e.key.toUpperCase() as "J" | "K" | "L");
-    } else if (!mod && !e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      // Plain arrows step ONE FRAME (R16 §71), selection or no selection —
-      // ⌥+arrows select scenes and ⌘+arrows jump scene starts; the bare
-      // key is the fine-grained playhead nudge every editor has. Sliders
-      // keep their arrows: adjusting a focused range input is what arrows
-      // are FOR there, so the full typing guard applies here.
-      if (isTypingContext()) return;
-      e.preventDefault();
-      const player = playerRef.current;
-      if (!player) return;
-      player.seekTo(Math.max(0, player.getCurrentFrame() + (e.key === "ArrowRight" ? 1 : -1)));
-    } else if (mod && e.key.toLowerCase() === "b") {
-      // Split the scene under the playhead (R16 §61) — the editor's ⌘B.
-      // Stored as an absolute output time in the override doc, applied
-      // after the plain fill, so scenes and takes split alike and undo
-      // takes it back like any other edit.
-      //
-      // NOT the isTextEntry guard (field report 2026-08-26): focus parked
-      // in an Inspector number field made ⌘B die silently, forever, until
-      // a click elsewhere — and ⌘B never means anything to a single-line
-      // field. It YIELDS instead, the §70 SPACE-on-a-slider rule applied
-      // to a chorded key. Prose surfaces (textarea/contentEditable) keep
-      // it inert: ⌘B is "bold" muscle memory there, and a split would be
-      // an ambush.
-      {
-        const active = document.activeElement;
-        if (
-          active instanceof HTMLTextAreaElement ||
-          (active instanceof HTMLElement && active.isContentEditable)
-        ) {
-          return;
-        }
-        if (active instanceof HTMLElement) active.blur();
-      }
-      e.preventDefault();
-      const player = playerRef.current;
-      if (!player) return;
-      const t = player.getCurrentFrame() / settings.fps;
-      const target = cues.find(
-        (c) => t >= c.startSec + SPLIT_MIN_PIECE_SEC && t <= c.endSec - SPLIT_MIN_PIECE_SEC,
-      );
-      // Too close to an edge (or on no cue at all): refuse rather than
-      // mint an unusably thin half.
-      if (!target) return;
-      // Dual-write (cut-review rework, 2026-08-26): `src` — the SOURCE
-      // second, the anchor a re-cut cannot move (SplitSchema) — plus the
-      // old-clock `at` when the moment exists on that clock. A playhead
-      // inside REVIVED material has no old-clock image (the refusal this
-      // used to be): it now writes a src-only split, applied by
-      // `resolveSplitPoints` on whatever clock renders next. `toSourceSec`
-      // null (no spans, no live map) falls back to at-only — never a
-      // guessed source second. Rounds belong to the values being stored,
-      // not to the clock the playhead happened to be on.
-      const src = toSourceSec === null ? undefined : Math.round(toSourceSec(t) * 1000) / 1000;
-      const at = hasOldClockPreimage(t) ? Math.round(fromLive(t) * 1000) / 1000 : undefined;
-      if (at === undefined && src === undefined) {
-        onClockRefused(
-          "Can't split here: this moment isn't anchorable yet. Render once and try again.",
-        );
-        return;
-      }
-      edits.addSplit({ at, src });
-    } else if (!mod && e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      // ⌥+arrows move the SELECTION to the neighbouring scene (R16 §62) —
-      // the playhead stays put; this is "select", not "navigate". With
-      // NOTHING selected it starts the walk (R21 §102): → selects the
-      // first scene, ← the last, instead of doing nothing.
-      if (isTextEntry()) return;
-      const sel = selectionRef.current;
-      const next = sel
-        ? (() => {
-            const idx = cues.findIndex((c) => c.id === sel.sceneId);
-            return idx === -1 ? undefined : cues[idx + (e.key === "ArrowRight" ? 1 : -1)];
-          })()
-        : cues[e.key === "ArrowRight" ? 0 : cues.length - 1];
-      if (!next) return;
-      e.preventDefault();
-      select({ sceneId: next.id, elementId: null });
-    } else if (mod && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-      // ⌘+arrows move the PLAYHEAD to the neighbouring scene's start (R16
-      // §62) — as asked: the beginning of the previous / next scene — AND
-      // select it (§72): the cursor is there, the scene is selected, and
-      // play starts from exactly that point. preventDefault also keeps
-      // the browser's ⌘← history-back away.
-      if (isTextEntry()) return;
-      e.preventDefault();
-      const player = playerRef.current;
-      if (!player) return;
-      const t = player.getCurrentFrame() / settings.fps;
-      const idx = cues.findIndex((c) => t >= c.startSec && t < c.endSec);
-      const target = cues[(idx === -1 ? 0 : idx) + (e.key === "ArrowRight" ? 1 : -1)];
-      if (!target) return;
-      player.seekTo(Math.round(target.startSec * settings.fps));
-      select({ sceneId: target.id, elementId: null });
-    } else if (!mod && !e.altKey && e.key === "?") {
-      // The keybinds reference (R16 §63).
-      if (isTypingContext()) return;
-      e.preventDefault();
-      onToggleHelp();
-    } else if (!mod && (e.key === "Delete" || e.key === "Backspace")) {
-      // ASK, don't delete (§139). This used to soft-delete the graphic
-      // outright (PLAN Task C6) and refuse on a plain take — so one key
-      // did one of two things depending on state the user could not see,
-      // and never offered the cut at all. `deletePlanFor` decides what is
-      // on the table; App owns the modal. Scene-level selection only: with
-      // an element selected, Backspace is far more likely aimed at text
-      // than at the whole scene. Selection is kept across the whole
-      // gesture so the Inspector's Restore is one click away afterwards.
-      if (isTypingContext()) return;
-      const activeRedId = redactionSelectionRef.current;
-      if (activeRedId && onSelectRedaction) {
-        e.preventDefault();
-        edits.removeRedaction(activeRedId, autoRedactionIds?.has(activeRedId));
-        onSelectRedaction(null);
-        return;
-      }
-      const sel = selectionRef.current;
-      if (!sel || sel.elementId !== null) return;
-      if (!cue || cue.id !== sel.sceneId) return;
-      const plan = deletePlanFor(cue, edits.doc);
-      if (!plan) return;
-      e.preventDefault();
-      onRequestDelete(plan);
+      if (isTypingContext()) (document.activeElement as HTMLElement | null)?.blur();
+      else ctx.select(null);
+      return;
     }
+    if (e.metaKey || e.ctrlKey) {
+      handleModifierShortcut(ctx, e);
+      return;
+    }
+    handlePlainKey(ctx, e);
   };
   window.addEventListener("keydown", onKeyDown);
   return () => window.removeEventListener("keydown", onKeyDown);

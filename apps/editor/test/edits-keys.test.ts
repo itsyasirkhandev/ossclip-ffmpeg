@@ -519,7 +519,14 @@ describe("captionSrcFromAttribute", () => {
  * A stand-in for a real test of that branch, not a substitute for one.
  */
 describe("App.tsx §137 loss wiring (source-text guard)", () => {
-  const src = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  const src = [
+    "../src/App.tsx",
+    "../src/useAppProductionLoader.ts",
+    "../src/useAppLiveMemos.ts",
+    "../src/AppBanners.tsx",
+  ]
+    .map((p) => readFileSync(new URL(p, import.meta.url), "utf8"))
+    .join("\n");
 
   it("DIFFS the reloaded doc against the one the render started with", () => {
     // Bound to the pre-reload snapshot on one side and the migrated doc on the

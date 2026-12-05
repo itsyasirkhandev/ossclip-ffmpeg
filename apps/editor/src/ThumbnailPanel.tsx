@@ -310,10 +310,12 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
     setInfo((prev) => (prev ? { ...prev, portrait } : prev));
   };
 
-  const onSwapFile = async (file: File): Promise<void> => {
+  const runPortraitUpdate = async (
+    action: () => Promise<{ portrait: PortraitInfo | null; error: string | null }>,
+  ): Promise<void> => {
     setPortraitError(null);
     try {
-      const result = await uploadThumbnailPortrait(file);
+      const result = await action();
       if (result.error) setPortraitError(result.error);
       else applyPortrait(result.portrait);
     } catch (err) {
@@ -321,16 +323,11 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
     }
   };
 
-  const onUseDefault = async (): Promise<void> => {
-    setPortraitError(null);
-    try {
-      const result = await resetThumbnailPortrait();
-      if (result.error) setPortraitError(result.error);
-      else applyPortrait(result.portrait);
-    } catch (err) {
-      setPortraitError(err instanceof Error ? err.message : String(err));
-    }
-  };
+  const onSwapFile = (file: File): Promise<void> =>
+    runPortraitUpdate(() => uploadThumbnailPortrait(file));
+
+  const onUseDefault = (): Promise<void> =>
+    runPortraitUpdate(resetThumbnailPortrait);
 
   const unavailable = info?.status === "unavailable";
 

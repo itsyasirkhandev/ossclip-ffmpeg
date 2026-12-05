@@ -406,6 +406,47 @@ const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState>
   );
 };
 
+const YoutubePanelFooter: React.FC<{ busy: boolean; onSave: () => Promise<void> }> = ({
+  busy,
+  onSave,
+}) => (
+  <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+    <div style={footNote}>
+      Saves for future renders and rewrites the .youtube.md file now. Delete
+      youtube-pack-approved.json in the workdir to let the AI regenerate.
+    </div>
+    <button
+      data-testid="youtube-save-btn"
+      style={{ ...confirmBtn, ...(busy ? { opacity: 0.6, cursor: "default" } : {}) }}
+      onClick={() => void onSave()}
+      disabled={busy}
+    >
+      {busy ? "Saving…" : "Save"}
+    </button>
+  </div>
+);
+
+const YoutubePanelBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState> }> = ({
+  state,
+}) => {
+  if (state.loadError) {
+    return (
+      <div data-testid="youtube-load-error" style={errorText}>
+        Couldn&apos;t load the YouTube pack: {state.loadError}
+      </div>
+    );
+  }
+  if (state.info === null) return <div style={subtitle}>Loading…</div>;
+  if (!state.info.available) {
+    return (
+      <div data-testid="youtube-unavailable" style={{ ...subtitle, marginTop: 12 }}>
+        {NO_PACK_MESSAGE}
+      </div>
+    );
+  }
+  return <YoutubeFormBody state={state} />;
+};
+
 export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
   const state = useYoutubePanelState();
   const canEdit = state.info !== null && state.info.available && !state.loadError;
@@ -416,38 +457,9 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
       title="YouTube SEO metadata"
       testId="youtube-modal"
       width={620}
-      footer={
-        canEdit ? (
-          <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
-            <div style={footNote}>
-              Saves for future renders and rewrites the .youtube.md file now. Delete
-              youtube-pack-approved.json in the workdir to let the AI regenerate.
-            </div>
-            <button
-              data-testid="youtube-save-btn"
-              style={{ ...confirmBtn, ...(state.busy ? { opacity: 0.6, cursor: "default" } : {}) }}
-              onClick={() => void state.onSave()}
-              disabled={state.busy}
-            >
-              {state.busy ? "Saving…" : "Save"}
-            </button>
-          </div>
-        ) : null
-      }
+      footer={canEdit ? <YoutubePanelFooter busy={state.busy} onSave={state.onSave} /> : null}
     >
-      {state.loadError ? (
-        <div data-testid="youtube-load-error" style={errorText}>
-          Couldn't load the YouTube pack: {state.loadError}
-        </div>
-      ) : state.info === null ? (
-        <div style={subtitle}>Loading…</div>
-      ) : !state.info.available ? (
-        <div data-testid="youtube-unavailable" style={{ ...subtitle, marginTop: 12 }}>
-          {NO_PACK_MESSAGE}
-        </div>
-      ) : (
-        <YoutubeFormBody state={state} />
-      )}
+      <YoutubePanelBody state={state} />
     </ModalShell>
   );
 };

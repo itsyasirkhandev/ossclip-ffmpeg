@@ -265,6 +265,24 @@ const LineView: React.FC<{
  * are provided, each line is anchored per the active layout's caption slot
  * and hidden entirely while a graphic owns the frame (PHASE1 §1).
  */
+function resolveCaptionLineAnchor(
+  line: CaptionLine,
+  active: ReturnType<typeof activeCueAt>,
+  cuesLength: number,
+  sourceTextRegions: NonNullable<CaptionTrackProps["sourceTextRegions"]>,
+  frame: { width: number; height: number },
+  verticalAnchor: number,
+): number {
+  if (active?.captionY !== undefined) return active.captionY;
+  if (cuesLength === 0 && sourceTextRegions.length === 0) return verticalAnchor;
+  return captionAnchorAvoiding(
+    active?.layout ?? "full-bleed",
+    regionsDuring(sourceTextRegions, line.start, line.end),
+    active?.graphicRect,
+    frame,
+  );
+}
+
 export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   lines,
   cues = [],
@@ -298,30 +316,7 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
       {captionsNeedNastaliq(lines) ? <NastaliqFontLoader /> : null}
       {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(({ key: lineKey, item: line, index: i }) => {
         const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
-        // ONE rect-aware path for every line (R11 Task 2b). The old split —
-        // `captionAnchorAvoiding` only when the source had burned-in text,
-        // the pure layout anchor otherwise — meant a hand-moved graphic box
-        // silently sat on top of the captions on a clean source, the common
-        // case. With no regions and no moved rect this resolves to exactly
-        // the layout anchor the old branch returned.
-        // A hand-set per-scene anchor (R15 §56) wins over the automatic
-        // chain outright — like every other hand edit, the user's placement
-        // is a decision, not an input to the avoidance search.
-        const anchor =
-          active?.captionY !== undefined
-            ? active.captionY
-            : cues.length > 0 || sourceTextRegions.length > 0
-              ? captionAnchorAvoiding(
-                  active?.layout ?? "full-bleed",
-                  regionsDuring(sourceTextRegions, line.start, line.end),
-                  active?.graphicRect,
-                  frame,
-                )
-              : verticalAnchor;
-        // End frame from the end TIME, never from a rounded duration — see
-        // frameWindow. Two lines either side of a cue boundary resolve to
-        // different anchors, so a one-frame overlap there renders as two
-        // captions stacked at two heights (§115).
+        const anchor = resolveCaptionLineAnchor(line, active, cues.length, sourceTextRegions, frame, verticalAnchor);
         const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
         return (
           <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
@@ -329,8 +324,6 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
               line={line}
               wordOffset={offsets[i]!}
               verticalAnchor={anchor}
-              // Per-scene size multiplier (R16 §64) — resolved per line like
-              // the anchor, from the cue the line starts under.
               fontSizePx={resolvedFont * (active?.captionScale ?? 1)}
               activeColor={activeColor}
               fontFamily={fontFamily}

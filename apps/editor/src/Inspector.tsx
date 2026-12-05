@@ -962,58 +962,20 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                     <span style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)", letterSpacing: "0.06em", textTransform: "uppercase" }}>
                       Colors
                     </span>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <div
-                        style={{
-                          position: "relative",
-                          width: 28,
-                          height: 28,
-                          borderRadius: 6,
-                          background: swatch(bg.start),
-                          border: "1px solid var(--border-default)",
-                          cursor: "pointer",
-                          overflow: "hidden",
-                          flexShrink: 0,
-                          boxShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
-                        }}
-                      >
-                        <input
-                          type="color"
-                          aria-label="Gradient start color"
-                          data-testid="frame-grad-start"
-                          value={swatch(bg.start)}
-                          onChange={(e) => write({ background: { ...bg, start: e.target.value } }, "frame:grad-start")}
-                          style={{ position: "absolute", inset: -8, width: "200%", height: "200%", opacity: 0, cursor: "pointer" }}
-                        />
-                      </div>
-                      <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>Start</span>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                      <div
-                        style={{
-                          position: "relative",
-                          width: 28,
-                          height: 28,
-                          borderRadius: 6,
-                          background: swatch(bg.end),
-                          border: "1px solid var(--border-default)",
-                          cursor: "pointer",
-                          overflow: "hidden",
-                          flexShrink: 0,
-                          boxShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
-                        }}
-                      >
-                        <input
-                          type="color"
-                          aria-label="Gradient end color"
-                          data-testid="frame-grad-end"
-                          value={swatch(bg.end)}
-                          onChange={(e) => write({ background: { ...bg, end: e.target.value } }, "frame:grad-end")}
-                          style={{ position: "absolute", inset: -8, width: "200%", height: "200%", opacity: 0, cursor: "pointer" }}
-                        />
-                      </div>
-                      <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>End</span>
-                    </div>
+                    <GradientStopSwatch
+                      labelText="Start"
+                      ariaLabel="Gradient start color"
+                      testId="frame-grad-start"
+                      value={swatch(bg.start)}
+                      onChange={(v) => write({ background: { ...bg, start: v } }, "frame:grad-start")}
+                    />
+                    <GradientStopSwatch
+                      labelText="End"
+                      ariaLabel="Gradient end color"
+                      testId="frame-grad-end"
+                      value={swatch(bg.end)}
+                      onChange={(v) => write({ background: { ...bg, end: v } }, "frame:grad-end")}
+                    />
                   </div>
 
                   {/* Right: DIRECTION */}
@@ -1452,6 +1414,46 @@ const FrameStyleCards: React.FC<{
   </>
 );
 
+function backgroundTabFor(type: Background["type"]): BackgroundKind {
+  if (type === "image" || type === "color" || type === "gradient") return type;
+  return "wallpaper";
+}
+
+const GradientStopSwatch: React.FC<{
+  labelText: string;
+  ariaLabel: string;
+  testId: string;
+  value: string;
+  onChange: (value: string) => void;
+}> = ({ labelText, ariaLabel, testId, value, onChange }) => (
+  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+    <div
+      style={{
+        position: "relative",
+        width: 28,
+        height: 28,
+        borderRadius: 6,
+        background: value,
+        border: "1px solid var(--border-default)",
+        cursor: "pointer",
+        overflow: "hidden",
+        flexShrink: 0,
+        boxShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
+      }}
+    >
+      <input
+        type="color"
+        aria-label={ariaLabel}
+        data-testid={testId}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        style={{ position: "absolute", inset: -8, width: "200%", height: "200%", opacity: 0, cursor: "pointer" }}
+      />
+    </div>
+    <span style={{ fontSize: 12, fontWeight: 500, color: "var(--text-primary)" }}>{labelText}</span>
+  </div>
+);
+
 const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({ edits }) => {
   const [open, setOpen] = React.useState({
     background: true,
@@ -1471,15 +1473,7 @@ const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> =
   const [selectedTab, setSelectedTab] = React.useState<BackgroundKind | null>(null);
   const [dragging, setDragging] = React.useState(false);
 
-  const currentTab: BackgroundKind =
-    selectedTab ??
-    (bg.type === "image"
-      ? "image"
-      : bg.type === "color"
-        ? "color"
-        : bg.type === "gradient"
-          ? "gradient"
-          : "wallpaper");
+  const currentTab: BackgroundKind = selectedTab ?? backgroundTabFor(bg.type);
 
   // `<input type="color">` only speaks #rrggbb, but borderColor and
   // shadowColor are stored as `rgba(...)` — fall back to white rather
@@ -1906,19 +1900,31 @@ function roundRedactionRect(rect: { x: number; y: number; w: number; h: number }
   };
 }
 
+function isPlayheadOutside(
+  ph: number | undefined,
+  outStart: number | null,
+  outEnd: number | null,
+): boolean {
+  if (ph === undefined || outStart === null || outEnd === null) return false;
+  return ph < outStart || ph > outEnd;
+}
+
 function resolveRedactionWindow(
   r: NonNullable<InspectorProps["selectedRedaction"]>,
   resolvedRedactions: NonNullable<InspectorProps["resolvedRedactions"]>,
   playheadSec: InspectorProps["playheadSec"],
 ) {
   const spans = resolvedRedactions.filter((x) => x.id === r.id);
-  const outStart = spans[0]?.outStart ?? null;
-  const outEnd = spans[spans.length - 1]?.outEnd ?? null;
-  const ph = playheadSec?.();
-  const outOfWindow =
-    ph !== undefined && outStart !== null && outEnd !== null && (ph < outStart || ph > outEnd);
+  const first = spans[0];
+  const last = spans[spans.length - 1];
+  const outStart = first ? first.outStart : null;
+  const outEnd = last ? last.outEnd : null;
+  const ph = playheadSec ? playheadSec() : undefined;
   return {
-    outStart, outEnd, ph, outOfWindow,
+    outStart,
+    outEnd,
+    ph,
+    outOfWindow: isPlayheadOutside(ph, outStart, outEnd),
     displayStart: outStart ?? r.srcStart,
     displayEnd: outEnd ?? r.srcEnd,
   };
@@ -2226,18 +2232,24 @@ const SfxInspectorView: React.FC<{
     );
 };
 
+function strikethroughLineValue(line: { struck?: boolean; mark?: string }): string {
+  if (line.struck) return "struck";
+  if (line.mark && line.mark !== "none") return line.mark;
+  return "plain";
+}
+
 function resolveStrikethroughLine(
   cue: NonNullable<InspectorProps["cue"]>,
   elementId: string,
 ): { lines: unknown[]; idx: number; value: string } | null {
+  if (cue.component !== "StrikethroughReveal") return null;
   const m = /^line-(\d+)$/.exec(elementId);
   const lines = cue.props?.lines;
-  if (cue.component !== "StrikethroughReveal" || !m || !Array.isArray(lines)) return null;
+  if (!m || !Array.isArray(lines)) return null;
   const idx = Number(m[1]);
   const line = lines[idx] as { text: string; struck?: boolean; mark?: string } | undefined;
   if (!line) return null;
-  const value = line.struck ? "struck" : line.mark && line.mark !== "none" ? line.mark : "plain";
-  return { lines, idx, value };
+  return { lines, idx, value: strikethroughLineValue(line) };
 }
 
 const StrikethroughLineStyleSection: React.FC<{
@@ -2337,6 +2349,59 @@ const ElementTextSection: React.FC<{
           </div>
 );
 
+const ElementTransformSection: React.FC<{
+  sceneId: string;
+  elementId: string;
+  transform: { dx?: number; dy?: number; scale?: number };
+  edits: InspectorProps["edits"];
+}> = ({ sceneId, elementId, transform, edits }) => {
+  const scale = transform.scale ?? 1;
+  return (
+    <div style={section}>
+      <div style={row}>
+        <span style={label}>
+          scale{"  "}
+          <span style={{ color: "#EDEDF2" }}>{scale.toFixed(2)}×</span>
+        </span>
+        <input
+          type="range"
+          aria-label="Element scale"
+          data-testid="el-scale-slider"
+          min={0.1}
+          max={3}
+          step={0.01}
+          value={scale}
+          onChange={(e) =>
+            edits.patchElement(sceneId, elementId, { scale: Number(e.target.value) }, `element:${sceneId}:${elementId}:scale`)
+          }
+        />
+      </div>
+      <div style={pairGrid}>
+        <NumberField
+          id="x"
+          value={transform.dx ?? 0}
+          dragStep={1}
+          onCommit={(v) => edits.patchElement(sceneId, elementId, { dx: v }, `element:${sceneId}:${elementId}:dx`)}
+        />
+        <NumberField
+          id="y"
+          value={transform.dy ?? 0}
+          dragStep={1}
+          onCommit={(v) => edits.patchElement(sceneId, elementId, { dy: v }, `element:${sceneId}:${elementId}:dy`)}
+        />
+      </div>
+      <NumberField
+        id="scale"
+        value={scale}
+        min={0.05}
+        max={4}
+        dragStep={0.01}
+        onCommit={(v) => edits.patchElement(sceneId, elementId, { scale: v }, `element:${sceneId}:${elementId}:scale`)}
+      />
+    </div>
+  );
+};
+
 const ElementInspectorView: React.FC<{
   selection: { sceneId: string; elementId: string };
   cue: NonNullable<InspectorProps["cue"]>;
@@ -2374,65 +2439,7 @@ const ElementInspectorView: React.FC<{
             multiline={multiline}
           />
         ) : null}
-        <div style={section}>
-          {/* Every scale is a slider at minimum (R12 §47) — the number
-              fields stay as the precision fallback. Commits per tick with a
-              coalesce key, so one scrub is one undo step and the element
-              follows live (its render is driven straight from the doc). */}
-          <div style={row}>
-            <span style={label}>
-              scale{"  "}
-              <span style={{ color: "#EDEDF2" }}>{(transform.scale ?? 1).toFixed(2)}×</span>
-            </span>
-            <input
-              type="range"
-              aria-label="Element scale"
-              data-testid="el-scale-slider"
-              min={0.1}
-              max={3}
-              step={0.01}
-              value={transform.scale ?? 1}
-              onChange={(e) =>
-                edits.patchElement(
-                  selection.sceneId,
-                  elementId,
-                  { scale: Number(e.target.value) },
-                  `element:${selection.sceneId}:${elementId}:scale`,
-                )
-              }
-            />
-          </div>
-          {/* Typing "120" is one gesture, not three edits — the coalesce key
-              collapses the keystroke burst into a single undo step (B5). */}
-          <div style={pairGrid}>
-            <NumberField
-              id="x"
-              value={transform.dx ?? 0}
-              dragStep={1}
-              onCommit={(v) =>
-                edits.patchElement(selection.sceneId, elementId, { dx: v }, `element:${selection.sceneId}:${elementId}:dx`)
-              }
-            />
-            <NumberField
-              id="y"
-              value={transform.dy ?? 0}
-              dragStep={1}
-              onCommit={(v) =>
-                edits.patchElement(selection.sceneId, elementId, { dy: v }, `element:${selection.sceneId}:${elementId}:dy`)
-              }
-            />
-          </div>
-          <NumberField
-            id="scale"
-            value={transform.scale ?? 1}
-            min={0.05}
-            max={4}
-            dragStep={0.01}
-            onCommit={(v) =>
-              edits.patchElement(selection.sceneId, elementId, { scale: v }, `element:${selection.sceneId}:${elementId}:scale`)
-            }
-          />
-        </div>
+<ElementTransformSection sceneId={selection.sceneId} elementId={elementId} transform={transform} edits={edits} />
         <div style={section}>
           <button
             style={button}
@@ -2654,13 +2661,22 @@ const SceneZoomSliderRow: React.FC<{
   </div>
 );
 
+function readVideoFramingValues(video: SceneCue["video"]) {
+  return {
+    scale: video?.scale ?? 1,
+    dx: video?.dx ?? 0,
+    dy: video?.dy ?? 0,
+    autoZoom: video?.autoZoom !== false,
+  };
+}
+
 const SceneVideoFramingSection: React.FC<{
   sceneId: string;
   video: NonNullable<InspectorProps["cue"]>["video"];
   edits: InspectorProps["edits"];
   onVideoPreview: InspectorProps["onVideoPreview"];
 }> = ({ sceneId, video, edits, onVideoPreview }) => {
-  const scale = video?.scale ?? 1;
+  const { scale, dx, dy, autoZoom } = readVideoFramingValues(video);
   const commitScale = (el: HTMLInputElement) => {
     edits.patchVideo(sceneId, { scale: Number(el.value) }, `video:${sceneId}:scale`);
     onVideoPreview(null);
@@ -2675,7 +2691,7 @@ const SceneVideoFramingSection: React.FC<{
         <input
           type="checkbox"
           data-testid="auto-zoom"
-          checked={video?.autoZoom !== false}
+          checked={autoZoom}
           onChange={(e) => edits.patchVideo(sceneId, { autoZoom: e.target.checked })}
         />
         auto zoom (the slow push composes on top of your zoom)
@@ -2692,13 +2708,13 @@ const SceneVideoFramingSection: React.FC<{
       <div style={pairGrid}>
         <NumberField
           id="dx"
-          value={video?.dx ?? 0}
+          value={dx}
           dragStep={1}
           onCommit={(v) => edits.patchVideo(sceneId, { dx: v }, `video:${sceneId}:dx`)}
         />
         <NumberField
           id="dy"
-          value={video?.dy ?? 0}
+          value={dy}
           dragStep={1}
           onCommit={(v) => edits.patchVideo(sceneId, { dy: v }, `video:${sceneId}:dy`)}
         />
@@ -3041,15 +3057,137 @@ function findRestorableScenes(
   });
 }
 
+function collectHiddenElements(
+  elements: SceneCue["elements"],
+  sceneId: string,
+  scenes: InspectorProps["edits"]["doc"]["scenes"],
+): Array<{ id: string; owningSceneId: string }> {
+  return Object.entries(elements ?? {})
+    .filter(([, e]) => e.hidden === true)
+    .map(([id]) => {
+      const ownHidden = scenes[sceneId]?.elements[id]?.hidden === true;
+      return { id, owningSceneId: ownHidden ? sceneId : splitRootId(sceneId) };
+    });
+}
+
+const SceneHeaderSection: React.FC<{
+  sceneId: string;
+  isPlain: boolean;
+  cue: NonNullable<InspectorProps["cue"]>;
+  playheadSec: InspectorProps["playheadSec"];
+}> = ({ sceneId, isPlain, cue, playheadSec }) => {
+  const ph = playheadSec?.();
+  const outside = ph !== undefined && (ph < cue.startSec || ph >= cue.endSec);
+  return (
+    <div style={section}>
+      <span style={label}>{isPlain ? "Take" : "Scene"}</span>
+      <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
+        {sceneId}
+      </div>
+      {outside ? (
+        <div data-testid="playhead-outside-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
+          The playhead is outside this block. Edits here preview once
+          playback enters its window.
+        </div>
+      ) : null}
+      {isPlain ? (
+        <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+          A continuous stretch of the talking head with no graphic. Frame it
+          below; its window follows the cut.
+        </div>
+      ) : null}
+    </div>
+  );
+};
+
+const SceneRestorableList: React.FC<{
+  restorableScenes: NonNullable<InspectorProps["deletedScenes"]>;
+  edits: InspectorProps["edits"];
+}> = ({ restorableScenes, edits }) => {
+  if (restorableScenes.length === 0) return null;
+  return (
+    <div style={section}>
+      <span style={label}>Deleted here</span>
+      {restorableScenes.map((g) => (
+        <React.Fragment key={g.id}>
+          <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+            <span style={{ fontFamily: "ui-monospace, monospace" }}>{g.id}</span>
+            {". Its graphic is off, so the window plays as this take."}
+          </div>
+          <button
+            data-testid={`restore-scene-${g.id}`}
+            style={{ ...button, color: "#5FBF77", border: "1px solid #24402c" }}
+            onClick={() => {
+              blurActive();
+              edits.restoreScene(g.id);
+            }}
+          >
+            Restore {g.id}
+          </button>
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
+
+const SceneScalarPropControlRow: React.FC<{
+  sceneId: string;
+  control: ReturnType<typeof scalarPropControls>[number];
+  rawValue: unknown;
+  edits: InspectorProps["edits"];
+}> = ({ sceneId, control, rawValue, edits }) => {
+  if (control.kind === "boolean") {
+    const checked = typeof rawValue === "boolean" ? rawValue : control.fallback === true;
+    return (
+      <div style={row}>
+        <span style={label}>{control.key}</span>
+        <input
+          type="checkbox"
+          aria-label={control.key}
+          data-testid={`prop-${control.key}`}
+          checked={checked}
+          onChange={(e) => edits.patchProps(sceneId, { [control.key]: e.target.checked })}
+        />
+      </div>
+    );
+  }
+  const options = control.options ?? [];
+  const value = String(rawValue ?? options[0] ?? "");
+  return (
+    <div style={row}>
+      <span style={label}>{control.key}</span>
+      <select
+        aria-label={control.key}
+        style={numberInput}
+        data-testid={`prop-${control.key}`}
+        value={value}
+        onChange={(e) => edits.patchProps(sceneId, { [control.key]: e.target.value })}
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+};
+
+function resolveClockCallbacks(props: InspectorProps) {
+  return {
+    fromLive: props.fromLive ?? IDENTITY_FROM_LIVE,
+    hasOldClockPreimage: props.hasOldClockPreimage ?? ALWAYS_PREIMAGE,
+    onClockRefused: props.onClockRefused ?? NOOP_REFUSED,
+  };
+}
+
 const SceneInspectorView: React.FC<{
   selection: NonNullable<InspectorProps["selection"]>;
   cue: NonNullable<InspectorProps["cue"]>;
   props: InspectorProps;
 }> = ({ selection, cue, props }) => {
   const { edits, onSelect, deletedScenes = [], playheadSec, toSourceSec = null } = props;
-  const fromLive = props.fromLive ?? IDENTITY_FROM_LIVE;
-  const hasOldClockPreimage = props.hasOldClockPreimage ?? ALWAYS_PREIMAGE;
-  const onClockRefused = props.onClockRefused ?? NOOP_REFUSED;
+  const { fromLive, hasOldClockPreimage, onClockRefused } = resolveClockCallbacks(props);
     const isPlain = cue.kind === "plain";
     // Deleted scenes whose window this cue covers (field report 2026-08-31,
     // second round): a hidden scene is not selectable anywhere any more —
@@ -3113,72 +3251,16 @@ const SceneInspectorView: React.FC<{
     // short of hand-editing overrides.json. Computed here, past both early
     // returns above — dead weight in either of those views, which never
     // render it (review fix wave, PLAN Task 2).
-    const hiddenElements = Object.entries(cue.elements ?? {})
-      .filter(([, e]) => e.hidden === true)
-      .map(([id]) => {
-        // WHERE this id's `hidden` actually lives (review fix wave, PLAN
-        // Task 2): `cue.elements` is already merged across a split half and
-        // its root (`effectiveOverride`, packages/core/src/overrides.ts —
-        // `elements` merges per id, and is NOT in that function's
-        // inheritance-exclusion list the way `timing`/`hidden` are), so a
-        // half's panel can list an id whose `hidden` flag actually sits on
-        // the ROOT's own doc entry. Dispatching Restore against
-        // `selection.sceneId` unconditionally would target the half's own
-        // (nonexistent) entry, no-op silently, and leave the row promising
-        // a way back that does nothing. Check the SELECTED scene's own raw
-        // entry first; fall back to the split root — `splitRootId` is a
-        // no-op on an unsplit id, so this collapses to the pre-fix
-        // behavior there.
-        const ownHidden = edits.doc.scenes[selection.sceneId]?.elements[id]?.hidden === true;
-        const owningSceneId = ownHidden ? selection.sceneId : splitRootId(selection.sceneId);
-        return { id, owningSceneId };
-      });
+    const hiddenElements = collectHiddenElements(cue.elements, selection.sceneId, edits.doc.scenes);
     return (
       <div>
-        <div style={section}>
-          <span style={label}>{isPlain ? "Take" : "Scene"}</span>
-          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
-            {selection.sceneId}
-          </div>
-          {(() => {
-            const ph = playheadSec?.();
-            return ph !== undefined && (ph < cue.startSec || ph >= cue.endSec) ? (
-              <div data-testid="playhead-outside-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
-                The playhead is outside this block. Edits here preview once
-                playback enters its window.
-              </div>
-            ) : null;
-          })()}
-          {isPlain ? (
-            <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-              A continuous stretch of the talking head with no graphic. Frame it
-              below; its window follows the cut.
-            </div>
-          ) : null}
-        </div>
-        {restorableScenes.length > 0 ? (
-          <div style={section}>
-            <span style={label}>Deleted here</span>
-            {restorableScenes.map((g) => (
-              <React.Fragment key={g.id}>
-                <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-                  <span style={{ fontFamily: "ui-monospace, monospace" }}>{g.id}</span>
-                  {". Its graphic is off, so the window plays as this take."}
-                </div>
-                <button
-                  data-testid={`restore-scene-${g.id}`}
-                  style={{ ...button, color: "#5FBF77", border: "1px solid #24402c" }}
-                  onClick={() => {
-                    blurActive();
-                    edits.restoreScene(g.id);
-                  }}
-                >
-                  Restore {g.id}
-                </button>
-              </React.Fragment>
-            ))}
-          </div>
-        ) : null}
+        <SceneHeaderSection
+          sceneId={selection.sceneId}
+          isPlain={isPlain}
+          cue={cue}
+          playheadSec={playheadSec}
+        />
+        <SceneRestorableList restorableScenes={restorableScenes} edits={edits} />
         <div style={section}>
           {!isPlain && cue.component ? (
             <div style={row}>
@@ -3215,48 +3297,15 @@ const SceneInspectorView: React.FC<{
               hand-wiring is what let ScreenshotFrame ship an edit id naming no
               prop at all. */}
           {!isPlain && cue.component
-            ? scalarPropControls(cue.component).map((control) =>
-                control.kind === "boolean" ? (
-                  <div style={row} key={control.key}>
-                    <span style={label}>{control.key}</span>
-                    <input
-                      type="checkbox"
-                      aria-label={control.key}
-                      data-testid={`prop-${control.key}`}
-                      // The schema's default, not `false`: kenBurns is on when
-                      // unset, and a box that started unchecked would describe
-                      // the scene wrongly before you touched anything.
-                      checked={
-                        typeof cue.props?.[control.key] === "boolean"
-                          ? (cue.props[control.key] as boolean)
-                          : control.fallback === true
-                      }
-                      onChange={(e) =>
-                        edits.patchProps(selection.sceneId, { [control.key]: e.target.checked })
-                      }
-                    />
-                  </div>
-                ) : (
-                  <div style={row} key={control.key}>
-                    <span style={label}>{control.key}</span>
-                    <select
-                      aria-label={control.key}
-                      style={numberInput}
-                      data-testid={`prop-${control.key}`}
-                      value={String(cue.props?.[control.key] ?? control.options?.[0] ?? "")}
-                      onChange={(e) =>
-                        edits.patchProps(selection.sceneId, { [control.key]: e.target.value })
-                      }
-                    >
-                      {(control.options ?? []).map((o) => (
-                        <option key={o} value={o}>
-                          {o}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ),
-              )
+            ? scalarPropControls(cue.component).map((control) => (
+                <SceneScalarPropControlRow
+                  key={control.key}
+                  sceneId={selection.sceneId}
+                  control={control}
+                  rawValue={cue.props?.[control.key]}
+                  edits={edits}
+                />
+              ))
             : null}
           <div style={row}>
             <span style={label}>Layout</span>
