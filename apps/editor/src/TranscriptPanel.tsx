@@ -7,7 +7,7 @@ import { body, panel } from "./transcriptPanelStyles";
 import { useTranscriptTiming } from "./transcriptPanelTiming";
 import { TranscriptHeader, TranscriptWordItem } from "./TranscriptPanelHeader";
 import { TranscriptRangePopover, TranscriptSelectionMenu } from "./TranscriptPanelMenus";
-import { TranscriptTimingSection } from "./TranscriptPanelTiming";
+import { TranscriptTimingSection } from "./TranscriptPanelTimingSection";
 
 export type { TranscriptPanelProps };
 
