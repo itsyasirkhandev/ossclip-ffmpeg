@@ -30,3 +30,19 @@ export const overlayTabBtnActiveStyle: React.CSSProperties = {
   border: "1px solid #3A3A48",
   color: "#EDEDF2",
 };
+
+export const SVG_TINT_SWATCHES = [
+  { hex: "#FFFFFF", label: "White" },
+  { hex: "#00E5A3", label: "Mint" },
+  { hex: "#5B8CFF", label: "Blue" },
+  { hex: "#F0B429", label: "Gold" },
+  { hex: "#FF6B6B", label: "Coral" },
+  { hex: "#111118", label: "Black" },
+] as const;
+
+export const SVG_BG_SWATCHES = [
+  { hex: "#FFFFFF", label: "White" },
+  { hex: "#F3F4F6", label: "Light" },
+  { hex: "#111116", label: "Dark" },
+  { hex: "#000000", label: "Black" },
+] as const;

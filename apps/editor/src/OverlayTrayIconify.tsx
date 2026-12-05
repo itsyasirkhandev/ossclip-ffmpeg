@@ -6,21 +6,7 @@ import {
   type IconifyScope,
 } from "./overlayTrayApi";
 
-const MONO_SWATCHES = [
-  { hex: "#FFFFFF", label: "White" },
-  { hex: "#00E5A3", label: "Mint" },
-  { hex: "#5B8CFF", label: "Blue" },
-  { hex: "#F0B429", label: "Gold" },
-  { hex: "#FF6B6B", label: "Coral" },
-  { hex: "#111118", label: "Black" },
-] as const;
-
-const BG_SWATCHES = [
-  { hex: "#FFFFFF", label: "White" },
-  { hex: "#F3F4F6", label: "Light" },
-  { hex: "#111116", label: "Dark" },
-  { hex: "#000000", label: "Black" },
-] as const;
+import { SVG_BG_SWATCHES as BG_SWATCHES, SVG_TINT_SWATCHES as MONO_SWATCHES } from "./overlayTrayStyles";
 
 interface SearchState {
   status: "idle" | "loading" | "ok" | "error";

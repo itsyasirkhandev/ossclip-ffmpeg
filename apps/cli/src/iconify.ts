@@ -2,6 +2,7 @@ import { z } from "zod/v4";
 import { LibraryAddError, sniffImageFormat } from "@ossclip/core";
 import { createGuardedFetch } from "./guarded-fetch";
 import { fetchLibraryBytes } from "./library-fetch";
+import { updateSvgBackground } from "./svg-style";
 
 const ICONIFY_API_BASE = "https://api.iconify.design";
 
@@ -60,13 +61,6 @@ export function parseIconifyId(raw: string): { prefix: string; name: string } | 
 
 export function isValidHexColor(color: string): boolean {
   return HEX_COLOR_RE.test(color.trim());
-}
-
-function normalizeHexColor(color: string): string | null {
-  if (!isValidHexColor(color)) return null;
-  const raw = color.trim().replace(/^#/, "").toLowerCase();
-  const expanded = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
-  return `#${expanded}`;
 }
 
 const NOISE_SUFFIXES = new Set(["icon", "logo", "dark", "light", "plain", "original", "wordmark", "color", "solid"]);
@@ -173,43 +167,8 @@ export async function searchIconify(
   return { icons, total: parsed.data.total };
 }
 
-function parseSvgViewBox(openTag: string): [number, number, number, number] {
-  const vb = /viewBox=["']\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(openTag);
-  if (vb) {
-    const nums = vb.slice(1, 5).map(Number);
-    if (nums.every((n) => Number.isFinite(n)) && nums[2]! > 0 && nums[3]! > 0) {
-      return [nums[0]!, nums[1]!, nums[2]!, nums[3]!];
-    }
-  }
-  const wMatch = /\bwidth=["']([\d.]+)/i.exec(openTag);
-  const hMatch = /\bheight=["']([\d.]+)/i.exec(openTag);
-  const w = wMatch ? Number(wMatch[1]) : 24;
-  const h = hMatch ? Number(hMatch[1]) : 24;
-  return [0, 0, Number.isFinite(w) && w > 0 ? w : 24, Number.isFinite(h) && h > 0 ? h : 24];
-}
-
 export function applySvgBackground(bytes: Uint8Array, bg: string): Uint8Array {
-  const hex = normalizeHexColor(bg);
-  if (!hex) throw new LibraryAddError("invalid background hex color", { kind: "invalid" });
-  const svg = Buffer.from(bytes).toString("utf8");
-  const tagMatch = /<svg\b[^>]*>/i.exec(svg);
-  if (!tagMatch) return bytes;
-  const openTag = tagMatch[0];
-  const [minX, minY, w, h] = parseSvgViewBox(openTag);
-  const pad = Math.max(w, h) * 0.16;
-  const vx = Number((minX - pad).toFixed(2));
-  const vy = Number((minY - pad).toFixed(2));
-  const vw = Number((w + pad * 2).toFixed(2));
-  const vh = Number((h + pad * 2).toFixed(2));
-  const rx = Number((Math.min(vw, vh) * 0.16).toFixed(2));
-  const nextViewBox = `viewBox="${vx} ${vy} ${vw} ${vh}"`;
-  const updatedOpenTag = /viewBox=["'][^"']*["']/i.test(openTag)
-    ? openTag.replace(/viewBox=["'][^"']*["']/i, nextViewBox)
-    : openTag.replace(/>$/, ` ${nextViewBox}>`);
-  const rect = `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="${rx}" fill="${hex}"/>`;
-  const idx = tagMatch.index;
-  const out = `${svg.slice(0, idx)}${updatedOpenTag}${rect}${svg.slice(idx + openTag.length)}`;
-  return new Uint8Array(Buffer.from(out, "utf8"));
+  return updateSvgBackground(bytes, bg);
 }
 
 export async function fetchIconifySvg(

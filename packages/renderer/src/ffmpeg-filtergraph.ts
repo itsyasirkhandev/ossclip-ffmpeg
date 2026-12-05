@@ -8,10 +8,17 @@ export interface FfmpegOverlaySpec {
   atSec: number;
   endSec: number;
   look: "overlay" | "card";
+  align?: "bottom" | "center";
   x: number;
   y: number;
   w: number;
   h: number;
+}
+
+export interface FfmpegSfxSpec {
+  filePath: string;
+  atSec: number;
+  gain: number;
 }
 
 export interface FfmpegOverlayInput {
@@ -63,6 +70,68 @@ function isValidFfmpegOverlay(o: FfmpegOverlaySpec): boolean {
   );
 }
 
+function isValidFfmpegSfx(s: FfmpegSfxSpec): boolean {
+  return s.filePath.length > 0 && Number.isFinite(s.atSec) && s.atSec >= 0 && Number.isFinite(s.gain) && s.gain > 0;
+}
+
+function appendSfxFilters(
+  filterParts: string[],
+  baseAudioLabel: string,
+  firstInputIndex: number,
+  sfx?: readonly FfmpegSfxSpec[],
+): { audioOutLabel: string; sfxInputs: string[] } {
+  const valid = (sfx ?? []).filter(isValidFfmpegSfx);
+  if (valid.length === 0) return { audioOutLabel: baseAudioLabel, sfxInputs: [] };
+  const sfxInputs: string[] = [];
+  const labels: string[] = [];
+  filterParts.push(`${baseAudioLabel}aformat=sample_fmts=fltp:channel_layouts=stereo[abase]`);
+  for (let i = 0; i < valid.length; i++) {
+    const s = valid[i]!;
+    const idx = firstInputIndex + i;
+    const delayMs = Math.max(0, Math.round(s.atSec * 1000));
+    const gain = Math.min(2, Math.max(0, s.gain));
+    const label = `[sfx${i}]`;
+    sfxInputs.push(s.filePath);
+    labels.push(label);
+    filterParts.push(
+      `[${idx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${gain.toFixed(3)},adelay=${delayMs}:all=1${label}`,
+    );
+  }
+  filterParts.push(
+    `[abase]${labels.join("")}amix=inputs=${1 + valid.length}:duration=first:dropout_transition=0:normalize=0[amixed]`,
+  );
+  return { audioOutLabel: "[amixed]", sfxInputs };
+}
+
+function overlayFilterChain(ov: FfmpegOverlaySpec, idx: number, i: number): {
+  scaledLabel: string;
+  scaleFilter: string;
+  ox: string;
+  oy: string;
+  enable: string;
+} {
+  const enable = `between(t,${ov.atSec.toFixed(3)},${ov.endSec.toFixed(3)})`;
+  const boxW = Math.max(2, Math.round(ov.w));
+  const boxH = Math.max(2, Math.round(ov.h));
+  const boxX = Math.round(ov.x);
+  const boxY = Math.round(ov.y);
+  const dur = Math.max(0.05, ov.endSec - ov.atSec);
+  const enterDur = Math.min(0.25, dur * 0.4);
+  const exitDur = Math.min(0.25, dur * 0.4);
+  const fadeOutStart = Math.max(0, dur - exitDur);
+  const scaledLabel = `[ovimg${i}]`;
+  const scaleFilter =
+    `[${idx}:v]scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
+    `format=rgba,trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS,` +
+    `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
+    `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
+    `setpts=PTS+${ov.atSec.toFixed(3)}/TB${scaledLabel}`;
+  const ox = `${boxX}+(${boxW}-w)/2`;
+  const baseOy = ov.align === "bottom" ? `${boxY}+${boxH}-h` : `${boxY}+(${boxH}-h)/2`;
+  const oy = `${baseOy}+round(18*pow(max(0,1-(t-${ov.atSec.toFixed(3)})/${enterDur.toFixed(3)}),2))`;
+  return { scaledLabel, scaleFilter, ox, oy, enable };
+}
+
 function appendOverlayFilters(
   filterParts: string[],
   inputLabel: string,
@@ -79,27 +148,18 @@ function appendOverlayFilters(
     const ov = valid[i]!;
     const idx = firstInputIndex + i;
     overlayInputs.push({ filePath: ov.filePath, isGif: ov.filePath.toLowerCase().endsWith(".gif") });
-    const enable = `between(t,${ov.atSec.toFixed(3)},${ov.endSec.toFixed(3)})`;
-    const boxW = Math.max(2, Math.round(ov.w));
-    const boxH = Math.max(2, Math.round(ov.h));
-    const boxX = Math.round(ov.x);
-    const boxY = Math.round(ov.y);
+    const step = overlayFilterChain(ov, idx, i);
     if (ov.look === "card") {
       const cardLabel = `[ovcard${i}]`;
       filterParts.push(
-        `${curLabel}drawbox=x=0:y=0:w=iw:h=ih:color=black@0.92:t=fill:enable='${enable}'${cardLabel}`,
+        `${curLabel}drawbox=x=0:y=0:w=iw:h=ih:color=black@0.92:t=fill:enable='${step.enable}'${cardLabel}`,
       );
       curLabel = cardLabel;
     }
-    const scaledLabel = `[ovimg${i}]`;
-    filterParts.push(
-      `[${idx}:v]scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba${scaledLabel}`,
-    );
+    filterParts.push(step.scaleFilter);
     const nextLabel = i === valid.length - 1 ? "[vovdone]" : `[vov${i}]`;
-    const ox = `${boxX}+(${boxW}-w)/2`;
-    const oy = `${boxY}+(${boxH}-h)/2`;
     filterParts.push(
-      `${curLabel}${scaledLabel}overlay=x='${ox}':y='${oy}':enable='${enable}':eof_action=pass${nextLabel}`,
+      `${curLabel}${step.scaledLabel}overlay=x='${step.ox}':y='${step.oy}':enable='${step.enable}':eof_action=pass${nextLabel}`,
     );
     curLabel = nextLabel;
   }
@@ -282,21 +342,34 @@ export function buildFfmpegFilterGraph(params: {
   frame?: FrameGraphSpec;
   redactions?: readonly ResolvedRedaction[];
   overlays?: readonly FfmpegOverlaySpec[];
+  sfx?: readonly FfmpegSfxSpec[];
 }) {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
   const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
   const videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions);
 
-  if (params.frame) {
-    return finalizeFramedFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, {
-      frame: params.frame,
-      cropVf: params.cropVf,
-      assPath: params.assPath,
-      overlays: params.overlays,
-    });
+  const videoGraph = params.frame
+    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, {
+        frame: params.frame,
+        cropVf: params.cropVf,
+        assPath: params.assPath,
+        overlays: params.overlays,
+      })
+    : finalizePlainFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, params);
+
+  const sfxFirstIdx = 1 + videoGraph.frameInputs.length + videoGraph.overlayInputs.length;
+  const sfxParts: string[] = [];
+  const sfxRes = appendSfxFilters(sfxParts, videoGraph.audioOutLabel, sfxFirstIdx, params.sfx);
+  if (sfxParts.length === 0) {
+    return { ...videoGraph, sfxInputs: [] as string[] };
   }
-  return finalizePlainFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, params);
+  return {
+    ...videoGraph,
+    filterComplex: `${videoGraph.filterComplex};${sfxParts.join(";")}`,
+    audioOutLabel: sfxRes.audioOutLabel,
+    sfxInputs: sfxRes.sfxInputs,
+  };
 }
 
 /**
@@ -312,6 +385,7 @@ export function buildFfmpegRenderArgs(params: {
   crf?: number | string;
   frameInputs?: string[];
   overlayInputs?: readonly FfmpegOverlayInput[];
+  sfxInputs?: readonly string[];
   fps?: number;
 }) {
   const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
@@ -325,8 +399,9 @@ export function buildFfmpegRenderArgs(params: {
   const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
     item.isGif
       ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : ["-framerate", String(params.fps ?? 30), "-i", resolve(item.filePath)],
+      : ["-loop", "1", "-framerate", String(params.fps ?? 30), "-i", resolve(item.filePath)],
   );
+  const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
 
   return [
     "-v", "error",
@@ -334,6 +409,7 @@ export function buildFfmpegRenderArgs(params: {
     ...inputArgs,
     ...frameArgs,
     ...overlayArgs,
+    ...sfxArgs,
     "-filter_complex_script", resolve(params.filterScriptPath),
     "-map", "[vout]",
     "-map", params.audioOutLabel,

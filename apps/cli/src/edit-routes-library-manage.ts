@@ -1,3 +1,4 @@
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod/v4";
 import {
@@ -6,6 +7,7 @@ import {
   updateLibraryEntry,
 } from "@ossclip/core";
 import { fetchIconifySvg, isValidHexColor, parseIconifyId, searchIconify } from "./iconify";
+import { restyleSvgBytes } from "./svg-style";
 import { IMAGE_SANDBOX_HEADERS, type SendFn } from "./edit-http";
 import { type EditContext } from "./edit-context";
 
@@ -16,6 +18,8 @@ const LibraryUpdateBodySchema = z.object({
   kind: z.enum(["logo", "image", "gif"]),
   look: z.enum(["overlay", "card"]).nullable().optional(),
   sound: z.string().trim().min(1).nullable().optional(),
+  bg: z.string().trim().min(1).nullable().optional(),
+  color: z.string().trim().min(1).optional(),
 });
 
 export type ReadValidatedJsonFn = <T>(
@@ -86,6 +90,19 @@ export async function handleIconifySvg(
   }
 }
 
+async function applySvgFileRestyle(
+  absPath: string,
+  bg: string | null | undefined,
+  color: string | undefined,
+): Promise<void> {
+  if (bg === undefined && color === undefined) return;
+  const raw = await readFile(absPath);
+  const styled = restyleSvgBytes(raw, { ...(bg !== undefined ? { bg } : {}), ...(color !== undefined ? { color } : {}) });
+  const tmp = `${absPath}.${process.pid}.${Date.now()}.tmp`;
+  await writeFile(tmp, styled);
+  await rename(tmp, absPath);
+}
+
 export async function handleLibraryUpdate(
   ctx: EditContext,
   req: IncomingMessage,
@@ -96,6 +113,9 @@ export async function handleLibraryUpdate(
   if (data === null) return;
   try {
     const updated = await updateLibraryEntry(data.id, data, ctx.libraryDir());
+    if (updated.format === "svg") {
+      await applySvgFileRestyle(updated.absPath, data.bg, data.color);
+    }
     send(200, { entry: ctx.libraryEntryMeta(updated) });
   } catch (err) {
     sendLibraryItemError(ctx, send, err);

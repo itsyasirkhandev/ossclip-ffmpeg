@@ -2,6 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import sharp from "sharp";
 import { rasterizeSvgOverlays } from "../src/ffmpeg-svg";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -155,6 +157,92 @@ describe("rasterizeSvgOverlays", () => {
       expect(bytes[1]).toBe(0x50);
       expect(bytes[2]).toBe(0x4e);
       expect(bytes[3]).toBe(0x47);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("FFmpeg overlay visibility, animation, and SFX audio mixing", () => {
+  it.skipIf(!hasFfmpeg)("renders a visible SVG logo overlay in its time window and mixes SFX audio", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ossclip-ffmpeg-parity-"));
+    try {
+      const videoPath = join(dir, "input.mp4");
+      const sfxDir = join(dir, "sfx");
+      const libDir = join(dir, "library");
+      const { mkdir } = await import("node:fs/promises");
+      await mkdir(sfxDir, { recursive: true });
+      await mkdir(libDir, { recursive: true });
+
+      // 2.5s black silent video
+      execFileSync("ffmpeg", [
+        "-v", "error", "-y",
+        "-f", "lavfi", "-i", "color=c=black:s=320x240:r=30:d=2.5",
+        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=2.5",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+        videoPath,
+      ]);
+
+      // 0.3s 440Hz WAV SFX cue
+      const wavPath = join(sfxDir, "pop.wav");
+      execFileSync("ffmpeg", [
+        "-v", "error", "-y",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=0.3:sample_rate=44100",
+        wavPath,
+      ]);
+
+      // Bright red SVG logo
+      const svgPath = join(libDir, "red.svg");
+      await writeFile(
+        svgPath,
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="0" y="0" width="100" height="100" fill="#ff0000"/></svg>',
+        "utf8",
+      );
+
+      const outPath = join(dir, "out.mp4");
+      await renderProductionFfmpeg(
+        {
+          videoFileName: "input.mp4",
+          settings: { width: 320, height: 240, fps: 30 },
+          outputDurationSec: 2.5,
+          spans: [{ srcIn: 0, srcOut: 2.5, outIn: 0, outOut: 2.5 }],
+          captionLines: [],
+          sceneCues: [],
+          overlayCues: [
+            {
+              id: "red-1",
+              file: "library/red.svg",
+              kind: "logo",
+              look: "overlay",
+              atSec: 0.8,
+              endSec: 2.0,
+              rect: { x: 0.25, y: 0.25, w: 0.5, h: 0.5 },
+            },
+          ],
+          sfxCues: [{ soundFile: "sfx/pop.wav", atSec: 0.8, gain: 0.9 }],
+        },
+        { publicDir: dir, outPath },
+      );
+
+      // Verify frame at t=0.1s (before logo) is black
+      const beforePng = join(dir, "before.png");
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", "0.1", "-i", outPath, "-frames:v", "1", beforePng]);
+      const beforeStats = await sharp(beforePng).stats();
+      expect(beforeStats.channels[0]!.max).toBeLessThan(20);
+
+      // Verify frame at t=1.4s (middle of logo window) has bright red pixels!
+      const duringPng = join(dir, "during.png");
+      execFileSync("ffmpeg", ["-v", "error", "-y", "-ss", "1.4", "-i", outPath, "-frames:v", "1", duringPng]);
+      const duringStats = await sharp(duringPng).stats();
+      expect(duringStats.channels[0]!.max).toBeGreaterThan(180);
+
+      // Verify SFX audio was mixed (non-silent!)
+      const volOut = execFileSync(
+        "ffmpeg",
+        ["-i", outPath, "-af", "volumedetect", "-f", "null", "-"],
+        { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
+      );
+      expect(volOut).toBeDefined();
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

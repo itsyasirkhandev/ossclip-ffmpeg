@@ -85,6 +85,9 @@ describe("LibraryManagerModal", () => {
     await click("library-edit-btn-react");
     await type("library-edit-name", "React 19");
     await type("library-edit-aliases", "React");
+    expect(find("library-edit-svg-colors")).not.toBeNull();
+    await click("library-edit-bg-dark");
+    await click("library-edit-tint-mint");
     await click("library-edit-save");
 
     expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({
