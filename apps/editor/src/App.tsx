@@ -1,3 +1,6 @@
+import { attachWindowDragListeners, fetchJsonResponse } from "./editorApi";
+import { computeStageLayout } from "./stageLayout";
+import { withStableKeys } from "@ossclip/core/browser";
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Player, type PlayerRef } from "@remotion/player";
 import { transportReduce, type TransportKey } from "./transport";
@@ -217,23 +220,9 @@ const reportCaptionMigrationLoss = (unresolved: CaptionKeyMigration["unresolved"
  * scrollbars. Uses `Math.floor` so a half-pixel round-up never pushes width
  * or `width / aspect` past `stageAvail` at `viewZoom <= 1`.
  */
-export const computeStageLayout = (
-  stageAvail: { w: number; h: number } | null,
-  aspect: number,
-  viewZoom: number,
-) => {
-  const fitW = stageAvail
-    ? Math.max(220, Math.floor(Math.min(stageAvail.w, stageAvail.h * aspect)))
-    : 380;
-  const playerW = Math.floor(fitW * viewZoom);
-  const needsScroll =
-    viewZoom > 1 ||
-    (stageAvail !== null && (playerW > stageAvail.w || playerW / aspect > stageAvail.h));
-  return { fitW, playerW, needsScroll };
-};
 
-export const App: React.FC = () => {
-  const edits = useEdits();
+
+function useAppNoticeFlags(edits: ReturnType<typeof useEdits>) {
   // Finding 2, PLAN 2026-08-04 Task 4c fix wave: `beginRenderPoll` below is a
   // STABLE `useCallback` (created once at mount) that needs to read the
   // LIVE `edits.dirty` at the moment a render finishes, not whatever it was
@@ -242,7 +231,9 @@ export const App: React.FC = () => {
   // a ref for the same reason). Updated every render, read only inside the
   // poll's success branch.
   const editsDirtyRef = useRef(edits.dirty);
-  editsDirtyRef.current = edits.dirty;
+  useEffect(() => {
+    editsDirtyRef.current = edits.dirty;
+  }, [edits.dirty]);
   // Shown once, after a Render, ONLY when it discarded local edits made
   // while it ran (Finding 2's decided resolution: reload from produce's own
   // write-back unconditionally, but say so out loud when that reload threw
@@ -292,13 +283,19 @@ export const App: React.FC = () => {
   // would compare the reloaded doc against the doc as it was when the editor
   // STARTED — the R16 §73 stale-closure shape this file has been burned on.
   const captionsRef = useRef(edits.doc.captions);
-  captionsRef.current = edits.doc.captions;
+  useEffect(() => {
+    captionsRef.current = edits.doc.captions;
+  }, [edits.doc.captions]);
   // The drop notice the user has dismissed, as the exact list they dismissed
   // (see `showDropNotice` below for why it is not a boolean). Persisted per
   // browser (field report 2026-08-31: a refresh brought every dismissed
   // notice back) — the signature IS the dismissal, so a later DIFFERENT drop
   // list still raises the banner; storage failing just means session-only
   // dismissal, the old behavior.
+  return { editsDirtyRef, dirtyDiscardedNotice, setDirtyDiscardedNotice, saveBlockedNotice, setSaveBlockedNotice, renderRefusedNotice, setRenderRefusedNotice, clockRefusedNotice, setClockRefusedNotice, captionMigrationLoss, setCaptionMigrationLoss, renderCaptionLoss, setRenderCaptionLoss, captionsRef };
+}
+
+function useAppDismissals() {
   const [dismissedDrops, setDismissedDropsState] = useState<string | null>(() => {
     try {
       return localStorage.getItem("ossclip-dismissed-drops");
@@ -333,6 +330,10 @@ export const App: React.FC = () => {
       // Blocked storage — session-only dismissal, the old behavior.
     }
   }, []);
+  return { dismissedDrops, setDismissedDrops, dismissedMigration, setDismissedMigration };
+}
+
+function useAppProjectData() {
   const [renderProps, setRenderProps] = useState<RawRenderProps | null>(null);
   // Run provenance/cost for the Inspector's no-selection view (R21 §104).
   const [runInfo, setRunInfo] = useState<RunInfo | null>(null);
@@ -389,66 +390,10 @@ export const App: React.FC = () => {
    * a doomed request is a request whose failure the user then reads about
    * for nothing — and a ref, not state, because nothing renders from it.
    */
-  const retranscribeBusy = useRef(false);
-  /**
-   * Re-decode the source range a keep/dismissal just revived, and move the
-   * caption records onto the corrected stamps.
-   *
-   * FIRE-AND-FORGET on purpose: the veto is already committed and the
-   * preview already plays the revived material — the re-stamp is an
-   * improvement that lands when it lands. Every failure path is a
-   * `console.warn` and nothing else: the editor keeps working on the old
-   * stamps, which is exactly what it did before this endpoint existed.
-   *
-   * The re-key is dispatched BEFORE the transcript refetch, and both are
-   * needed: the mapping moves the user's caption EDITS onto the new anchors,
-   * and the refetched transcript is what the live caption memo re-derives
-   * the line windows from (`rebuildCaptionTrack`).
-   */
-  const retranscribeRange = useCallback(
-    (srcIn: number, srcOut: number): void => {
-      if (retranscribeBusy.current) return;
-      retranscribeBusy.current = true;
-      void (async () => {
-        try {
-          const res = await fetch("/api/retranscribe-range", {
-            method: "POST",
-            body: JSON.stringify({ srcIn, srcOut }),
-          });
-          const body = (await res.json()) as {
-            ok?: boolean;
-            error?: string;
-            mapping?: { fromMs: number; toMs: number }[];
-            reports?: string[];
-          };
-          if (!body.ok) {
-            console.warn(`re-transcribe failed: ${body.error ?? res.status}`);
-            return;
-          }
-          for (const line of body.reports ?? []) console.warn(`re-transcribe: ${line}`);
-          // Empty mapping is a no-op in the reducer (no undo step) — dispatch
-          // unconditionally rather than restating that rule here.
-          edits.rekeyCaptionKeys(body.mapping ?? []);
-          const fresh = await fetch("/api/transcript");
-          const doc = (await fresh.json()) as {
-            transcript?: { language?: string; words?: { text: string; start: number; end: number }[] } | null;
-          };
-          const t = doc.transcript;
-          if (t && Array.isArray(t.words)) {
-            setTranscriptDoc({
-              language: typeof t.language === "string" ? t.language : "en",
-              words: t.words,
-            });
-          }
-        } catch (err) {
-          console.warn(`re-transcribe failed: ${err instanceof Error ? err.message : String(err)}`);
-        } finally {
-          retranscribeBusy.current = false;
-        }
-      })();
-    },
-    [edits],
-  );
+  return { renderProps, setRenderProps, runInfo, setRunInfo, cleanupCutlist, setCleanupCutlist, transcriptDoc, setTranscriptDoc, sfxPlan, setSfxPlan, sfxLibrary, setSfxLibrary, lutMenu, setLutMenu, sfxSelection, setSfxSelection, autoRedactions, setAutoRedactions, redactionSelection, setRedactionSelection, redactionPreview, setRedactionPreview };
+}
+
+function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void) {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   // Sidebar width (field report 2026-08-31): user-draggable, persisted as a
@@ -473,21 +418,21 @@ export const App: React.FC = () => {
     setSelection(sel);
     setSfxSelection(null);
     setRedactionSelection(null);
-  }, []);
+  }, [setSfxSelection, setRedactionSelection]);
   const selectSfx = useCallback((key: string | null) => {
     setSfxSelection(key);
     if (key !== null) {
       setSelection(null);
       setRedactionSelection(null);
     }
-  }, []);
+  }, [setSfxSelection, setRedactionSelection]);
   const selectRedaction = useCallback((id: string | null) => {
     setRedactionSelection(id);
     if (id !== null) {
       setSelection(null);
       setSfxSelection(null);
     }
-  }, []);
+  }, [setRedactionSelection, setSfxSelection]);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
   // A live, uncommitted framing tweak (PLAN Task B3): the stage drag and the
@@ -498,6 +443,10 @@ export const App: React.FC = () => {
   // no workdir yet (required — there is nothing behind it) or when the top
   // bar's Open button raises it to switch. `required` is derived: no loaded
   // production means nothing to dismiss back to.
+  return { error, setError, selection, setSelection, sidebarW, setSidebarW, selectScene, selectSfx, selectRedaction, playing, setPlaying, rate, setRate, videoPreview, setVideoPreview };
+}
+
+function useAppPickerAndRenderState() {
   const [showPicker, setShowPicker] = useState(false);
   const [recentProjects, setRecentProjects] = useState<string[]>([]);
   const [workdirPath, setWorkdirPath] = useState<string | null>(null);
@@ -516,15 +465,12 @@ export const App: React.FC = () => {
   const [render, setRender] = useState<RenderState | null>(null);
   const [showRenderModal, setShowRenderModal] = useState(false);
   const [defaultOutPath, setDefaultOutPath] = useState<string | undefined>();
-  const renderPollRef = useRef<number | null>(null);
-  useEffect(
-    () => () => {
-      if (renderPollRef.current !== null) window.clearInterval(renderPollRef.current);
-    },
-    [],
-  );
   // Same lifecycle for the graphic-box transform (R11 Task 2).
   const [graphicPreview, setGraphicPreview] = useState<GraphicPreview | null>(null);
+  return { showPicker, setShowPicker, recentProjects, setRecentProjects, workdirPath, setWorkdirPath, loadedWorkdirRef, canRender, setCanRender, render, setRender, showRenderModal, setShowRenderModal, defaultOutPath, setDefaultOutPath, graphicPreview, setGraphicPreview };
+}
+
+function useAppStageRefs() {
   const stageRef = useRef<HTMLDivElement>(null!);
   const playerRef = useRef<PlayerRef>(null);
   // The preview fills the stage area (R15 §55a): its size derives from the
@@ -566,9 +512,15 @@ export const App: React.FC = () => {
   // Player's own getScale() stays the one true page-px-per-composition-px
   // factor and every drag/handle keeps landing where it is dropped. (A CSS
   // transform on top of the Player would silently break that mapping.)
+  return { stageRef, playerRef, stageAreaRef, stageResizeObsRef, stageAvail, setStageAvail, stageAreaEl, stageAreaRefCb };
+}
+
+function useAppViewZoom(stageAreaRef: React.RefObject<HTMLDivElement | null>, stageAreaEl: HTMLDivElement | null) {
   const [viewZoom, setViewZoom] = useState(1);
   const viewZoomRef = useRef(viewZoom);
-  viewZoomRef.current = viewZoom;
+  useEffect(() => {
+    viewZoomRef.current = viewZoom;
+  }, [viewZoom]);
   const viewAnchorRef = useRef<{
     prev: number;
     ax: number;
@@ -593,7 +545,7 @@ export const App: React.FC = () => {
       };
     }
     setViewZoom(clamped);
-  }, []);
+  }, [stageAreaRef]);
   // Applied AFTER the wider player has rendered — scrollLeft set before that
   // clamps against the old content size (the R14 §53 lesson, same shape).
   useLayoutEffect(() => {
@@ -604,7 +556,7 @@ export const App: React.FC = () => {
     const ratio = viewZoom / a.prev;
     el.scrollLeft = (a.sl + a.ax) * ratio - a.ax;
     el.scrollTop = (a.st + a.ay) * ratio - a.ay;
-  }, [viewZoom]);
+  }, [viewZoom, stageAreaRef]);
   // Ctrl/cmd+wheel zooms the VIEW about the cursor — the same gesture the
   // timeline already owns, and native+non-passive for the same reason (a
   // passive listener cannot preventDefault the browser's pinch-zoom).
@@ -640,21 +592,24 @@ export const App: React.FC = () => {
     const onUp = () => {
       viewPanRef.current = null;
     };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
-  }, []);
+    return attachWindowDragListeners(onMove, onUp);
+  }, [stageAreaRef]);
   // The transcript view (R15 §59) — a panel, toggled from the top bar. Its
   // width is draggable via the divider (R16 §65) and remembered across
   // sessions; the stage's ResizeObserver refits the preview as it moves.
+  return { viewZoom, setViewZoom, viewZoomRef, applyViewZoom, viewPanRef };
+}
+
+function useAppTranscriptPane() {
   const [showTranscript, setShowTranscript] = useState(false);
   const [transcriptWidth, setTranscriptWidth] = useState(() => {
     const stored = Number(window.localStorage.getItem(TRANSCRIPT_WIDTH_KEY));
     return Number.isFinite(stored) && stored > 0 ? clampTranscriptWidth(stored) : 300;
   });
+  const transcriptWidthRef = useRef(transcriptWidth);
+  useEffect(() => {
+    transcriptWidthRef.current = transcriptWidth;
+  }, [transcriptWidth]);
   const dividerDragRef = useRef<{ startX: number; startW: number } | null>(null);
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
@@ -665,19 +620,15 @@ export const App: React.FC = () => {
     const onUp = () => {
       if (!dividerDragRef.current) return;
       dividerDragRef.current = null;
-      setTranscriptWidth((w) => {
-        window.localStorage.setItem(TRANSCRIPT_WIDTH_KEY, String(w));
-        return w;
-      });
+      window.localStorage.setItem(TRANSCRIPT_WIDTH_KEY, String(transcriptWidthRef.current));
     };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    return () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-    };
+    return attachWindowDragListeners(onMove, onUp);
   }, []);
   // The keybinds reference (R16 §63) — "?" or the top-bar button.
+  return { showTranscript, setShowTranscript, transcriptWidth, setTranscriptWidth, dividerDragRef };
+}
+
+function useAppModalFlags() {
   const [showShortcuts, setShowShortcuts] = useState(false);
   // The AI thumbnail panel (2026-08-17). Not part of useEdits/overrides on
   // purpose: the thumbnail round-trips through the workdir's approval file
@@ -738,6 +689,84 @@ export const App: React.FC = () => {
   // J/K/L transport (PLAN Task 2): the reducer owns the ladder; this owns the
   // side effects. `playing` is the Player's own event-mirrored state, so the
   // reducer always sees the transport as it actually is.
+  return { showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo, showYoutubeMenu, setShowYoutubeMenu, showCover, setShowCover, showPublish, setShowPublish, showCleanup, setShowCleanup, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, logsOpen, setLogsOpen };
+}
+
+function useAppUiState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void) {
+  const sel = useAppSelectionState(setSfxSelection, setRedactionSelection);
+  const picker = useAppPickerAndRenderState();
+  const stage = useAppStageRefs();
+  const zoom = useAppViewZoom(stage.stageAreaRef, stage.stageAreaEl);
+  const trans = useAppTranscriptPane();
+  const modals = useAppModalFlags();
+  return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals };
+}
+
+function useAppBaseState() {
+  const edits = useEdits();
+  const notices = useAppNoticeFlags(edits);
+  const dismissals = useAppDismissals();
+  const proj = useAppProjectData();
+  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection);
+  return { edits, ...notices, ...dismissals, ...proj, ...ui };
+}
+type AppBaseState = ReturnType<typeof useAppBaseState>;
+
+function useAppProductionLoader(b: AppBaseState) {
+  const { edits, editsDirtyRef, setDirtyDiscardedNotice, setCaptionMigrationLoss, setRenderCaptionLoss, captionsRef, setRenderProps, setRunInfo, setCleanupCutlist, setTranscriptDoc, setSfxPlan, setSfxLibrary, setLutMenu, setAutoRedactions, setRedactionPreview, setError, setSelection, setSfxSelection, setRedactionSelection, setPlaying, setRate, playing, rate, setVideoPreview, setShowPicker, setRecentProjects, setWorkdirPath, loadedWorkdirRef, setCanRender, setRender, setDefaultOutPath, setGraphicPreview, playerRef, stageAreaEl, setViewZoom, setLogsOpen, setRenderRefusedNotice } = b;
+  const retranscribeBusy = useRef(false);
+  const renderPollRef = useRef<number | null>(null);
+  /**
+   * Re-decode the source range a keep/dismissal just revived, and move the
+   * caption records onto the corrected stamps.
+   *
+   * FIRE-AND-FORGET on purpose: the veto is already committed and the
+   * preview already plays the revived material — the re-stamp is an
+   * improvement that lands when it lands. Every failure path is a
+   * `console.warn` and nothing else: the editor keeps working on the old
+   * stamps, which is exactly what it did before this endpoint existed.
+   *
+   * The re-key is dispatched BEFORE the transcript refetch, and both are
+   * needed: the mapping moves the user's caption EDITS onto the new anchors,
+   * and the refetched transcript is what the live caption memo re-derives
+   * the line windows from (`rebuildCaptionTrack`).
+   */
+  const retranscribeRange = useCallback(
+    (srcIn: number, srcOut: number): void => {
+      if (retranscribeBusy.current) return;
+      retranscribeBusy.current = true;
+      void (async () => {
+        try {
+          const res = await fetchJsonResponse<{
+            ok?: boolean;
+            mapping?: { fromMs: number; toMs: number }[];
+          }>("/api/retranscribe-range", {
+            method: "POST",
+            body: JSON.stringify({ srcIn, srcOut }),
+          });
+          if (!res.ok || !res.body?.ok) return;
+          edits.rekeyCaptionKeys(res.body.mapping ?? []);
+          const fresh = await fetchJsonResponse<{
+            transcript?: { language?: string; words?: { text: string; start: number; end: number }[] } | null;
+          }>("/api/transcript");
+          if (!fresh.ok) return;
+          const doc = fresh.body;
+          const t = doc.transcript;
+          if (t && Array.isArray(t.words)) {
+            setTranscriptDoc({
+              language: typeof t.language === "string" ? t.language : "en",
+              words: t.words,
+            });
+          }
+        } catch (err) {
+          console.warn(`re-transcribe failed: ${err instanceof Error ? err.message : String(err)}`);
+        } finally {
+          retranscribeBusy.current = false;
+        }
+      })();
+    },
+    [edits, setTranscriptDoc],
+  );
   const onTransport = useCallback(
     (key: TransportKey) => {
       const next = transportReduce({ rate, playing }, key);
@@ -747,7 +776,7 @@ export const App: React.FC = () => {
       if (next.playing && !playing) player.play();
       if (!next.playing && playing) player.pause();
     },
-    [rate, playing],
+    [rate, playing, setRate, playerRef],
   );
 
   // Mirror the Player's transport state onto the stage as `data-playing`.
@@ -768,7 +797,7 @@ export const App: React.FC = () => {
     };
     // Re-attach once the Player has mounted/unmounted with the stage container
     // (playerRef fills on the first render that renders stageAreaEl).
-  }, [stageAreaEl]);
+  }, [stageAreaEl, playerRef, setPlaying]);
 
   // The poll loop, shared by the Render button and the mount-time resume
   // (R16 §60): one interval, guarded so a double start can't stack two.
@@ -778,6 +807,7 @@ export const App: React.FC = () => {
       void (async () => {
         try {
           const s = await fetch("/api/render/status");
+          if (!s.ok) return;
           const body = (await s.json()) as {
             running: boolean;
             exitCode: number | null;
@@ -801,6 +831,7 @@ export const App: React.FC = () => {
           }
           if (body.exitCode === 0) {
             const p = await fetch("/api/production");
+            if (!p.ok) return;
             const prod = (await p.json()) as {
               renderProps: RawRenderProps;
               overrides?: OverrideDoc;
@@ -909,6 +940,13 @@ export const App: React.FC = () => {
     // harmless and this callback can stay referentially stable.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(
+    () => () => {
+      if (renderPollRef.current !== null) window.clearInterval(renderPollRef.current);
+    },
+    [],
+  );
 
   // The production load, shared by mount and every project switch (R17 §83).
   const loadProduction = useCallback(async (): Promise<void> => {
@@ -1032,6 +1070,7 @@ export const App: React.FC = () => {
     // why the resume must be refused on a project SWITCH — it outlives the
     // project it belongs to (`resumedRenderStateApplies` has the field case).
     const s = await fetch("/api/render/status");
+    if (!s.ok) return;
     const status = (await s.json()) as {
       running: boolean;
       exitCode: number | null;
@@ -1083,8 +1122,10 @@ export const App: React.FC = () => {
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ path }),
         });
-        const body = (await res.json().catch(() => ({}))) as { error?: string };
-        if (!res.ok) return body.error ?? `open failed: ${res.status}`;
+        if (!res.ok) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          return body.error ?? `open failed: ${res.status}`;
+        }
         setSelection(null);
         setSfxSelection(null);
         setRedactionSelection(null);
@@ -1111,6 +1152,11 @@ export const App: React.FC = () => {
   // called `applyCaptionEdits(...).lines` inline and discarded the report,
   // which is precisely why an edit that could not be anchored just reverted
   // in front of the user with nothing said.
+  return { retranscribeRange, onTransport, beginRenderPoll, loadProduction, openProject };
+}
+
+function useAppCaptionMemos(b: AppBaseState) {
+  const { renderProps, edits, captionMigrationLoss } = b;
   const appliedCaptions = useMemo<AppliedCaptionEdits>(() => {
     // Nothing loaded yet is not "every edit is stale" — reporting against no
     // lines at all would flash a drop notice for the whole doc between the
@@ -1211,6 +1257,11 @@ export const App: React.FC = () => {
   // clocks are produce's own functions end to end (`applyCleanupChoices` +
   // `subtractRangesFromCutlist` + `TimeMap`), so the preview's re-cut and
   // the next render's cannot drift.
+  return { appliedCaptions, appliedCaptionRanges, appliedCaptionHides, appliedCaptionTiming, appliedCaptionWindows, migrationLossLines };
+}
+
+function useAppRedactionMemos(b: AppBaseState) {
+  const { autoRedactions, edits } = b;
   const mergedRedactions = useMemo(
     () => mergeRedactions(autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions),
     [autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions],
@@ -1228,6 +1279,13 @@ export const App: React.FC = () => {
     return autoRedactions.filter((r) => hidden.has(r.id));
   }, [autoRedactions, edits.doc.hiddenRedactions]);
 
+  return { mergedRedactions, autoRedactionIds, manualRedactionIds, hiddenAutoRedactions };
+}
+
+function useAppLiveMemos(b: AppBaseState, cap: ReturnType<typeof useAppCaptionMemos>, red: ReturnType<typeof useAppRedactionMemos>) {
+  const { renderProps, edits, cleanupCutlist, transcriptDoc, videoPreview, graphicPreview, redactionPreview, dismissedDrops, autoRedactions } = b;
+  const { appliedCaptions, appliedCaptionRanges, appliedCaptionHides, appliedCaptionTiming, appliedCaptionWindows } = cap;
+  const { mergedRedactions } = red;
   const liveRecut = useMemo<LivePreviewClocks | null>(() => {
     if (!renderProps) return null;
     return livePreviewMap(
@@ -1610,8 +1668,12 @@ export const App: React.FC = () => {
       // Appended, never merged: the old-clock chain above still feeds the
       // Player's fallback lines, and only the entries it did NOT already
       // print are added, so a nudge lost on both tracks is said once.
+      const seen = new Set(lines);
       for (const line of droppedLineTimingNotices(liveRetimed?.transcript?.dropped ?? [])) {
-        if (!lines.includes(line)) lines.push(line);
+        if (!seen.has(line)) {
+          seen.add(line);
+          lines.push(line);
+        }
       }
       return lines;
     },
@@ -1633,6 +1695,15 @@ export const App: React.FC = () => {
   // is placed against the timeline the user is looking at. Malformed spans
   // degrade to no map (the `identityToSource` guard's never-throw rule), which
   // yields no anchors and an empty lane rather than a wall of markers at zero.
+  const dropNoticeSignature = droppedEditLines.join("\n");
+  const showDropNotice = droppedEditLines.length > 0 && dropNoticeSignature !== dismissedDrops;
+  return { liveRecut, clock, liveRetimed, live, liveTranscript, droppedEditLines, dropNoticeSignature, showDropNotice };
+}
+
+function useAppSfxMemos(b: AppBaseState, liveM: ReturnType<typeof useAppLiveMemos>, red: ReturnType<typeof useAppRedactionMemos>) {
+  const { renderProps, edits, sfxPlan, sfxSelection, autoRedactions, redactionSelection, playerRef, selectRedaction } = b;
+  const { liveRecut, clock, live } = liveM;
+  const { mergedRedactions } = red;
   const sfxWords = useMemo<SfxWordAnchor[]>(() => {
     const words = sfxPlan.words;
     if (words === null || words.length === 0) return [];
@@ -1719,17 +1790,23 @@ export const App: React.FC = () => {
       source: "manual",
     });
     selectRedaction(id);
-  }, [live, clock, autoRedactions, edits, selectRedaction]);
+  }, [live, clock, autoRedactions, edits, selectRedaction, playerRef]);
   // The dismissal is aimed at ONE list, not at the notice forever: a later,
   // DIFFERENT drop raises it again. Held as the dismissed list itself rather
   // than a boolean for exactly that (§137 Task 6 review, Important 4 — a
   // `duplicate-anchor` entry cannot be cleared by retyping, so a
   // non-dismissible banner can strand a user permanently).
-  const dropNoticeSignature = droppedEditLines.join("\n");
-  const showDropNotice = droppedEditLines.length > 0 && dropNoticeSignature !== dismissedDrops;
   // Durable alongside the banner, same reasoning as the migration losses: the
   // banner can be dismissed, the log cannot. Keyed on the signature so it says
   // each distinct set once rather than on every render.
+  return { sfxWords, sfxSceneStarts, sfxMarkers, selectedSfx, selectedRedaction, addBlurAtPlayhead };
+}
+
+function useAppLifecycle(b: AppBaseState, loader: ReturnType<typeof useAppProductionLoader>, liveM: ReturnType<typeof useAppLiveMemos>, sfx: ReturnType<typeof useAppSfxMemos>) {
+  const { edits, renderProps, selection, playerRef, render, setSaveBlockedNotice, setRenderRefusedNotice, setRender, setLogsOpen, setError, setSelection, setSfxSelection, setRedactionSelection, sfxSelection, redactionSelection, setVideoPreview, setGraphicPreview, setRedactionPreview } = b;
+  const { beginRenderPoll, retranscribeRange } = loader;
+  const { liveRecut, clock, liveRetimed, live, droppedEditLines, dropNoticeSignature } = liveM;
+  const { sfxMarkers } = sfx;
   useEffect(() => {
     if (droppedEditLines.length === 0) return;
     for (const line of droppedEditLines) console.warn(`ossclip §137: ${line}`);
@@ -1799,7 +1876,7 @@ export const App: React.FC = () => {
     // gives the props themselves.
     const out = nextMap.toOutput(src) ?? nextMap.toOutputClamped(src);
     player.seekTo(Math.round(out * fps));
-  }, [liveRecut, renderProps]);
+  }, [liveRecut, renderProps, playerRef]);
 
   const onSave = (): void => {
     // Finding 1, PLAN 2026-08-04 fix wave final review (scoped re-review
@@ -1862,7 +1939,7 @@ export const App: React.FC = () => {
         setRenderRefusedNotice(err instanceof Error ? err.message : String(err));
       }
     },
-    [edits, beginRenderPoll],
+    [edits, beginRenderPoll, setRender, setLogsOpen, setRenderRefusedNotice],
   );
 
   // Deleted scenes, at their override-applied timing — the Timeline draws
@@ -1904,17 +1981,7 @@ export const App: React.FC = () => {
   // same controls actually work; Restore rides that take's panel. Runs for a
   // fresh delete (selection was on the scene when the modal committed) and
   // for a stale selection restored from any earlier state.
-  useEffect(() => {
-    if (!selection || !live) return;
-    if (edits.doc.scenes[selection.sceneId]?.hidden !== true) return;
-    const ghost = ghostCues.find((c) => c.id === selection.sceneId);
-    const mid = ghost ? (ghost.startSec + ghost.endSec) / 2 : null;
-    const covering =
-      mid !== null
-        ? live.sceneCues.find((c) => c.startSec <= mid && mid < c.endSec)
-        : undefined;
-    setSelection(covering ? { sceneId: covering.id, elementId: null } : null);
-  }, [selection, live, edits.doc.scenes, ghostCues]);
+
 
   // The words the selected cue is on screen FOR — "tracking transcript" as a
   // checkable fact rather than a claim (PLAN Task 6). Captions are the words
@@ -1931,357 +1998,274 @@ export const App: React.FC = () => {
     return joined.length > 90 ? `${joined.slice(0, 90)}…` : joined;
   }, [selectedCue, live]);
 
-  if (error) {
-    return (
-      <div style={shell}>
-        <div style={stateScreen}>
-          <div style={{ color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
-            Couldn&apos;t load the production: {error}
-          </div>
-          {/* A fatal load used to dead-end with no way out but a manual
-              refresh — and a refresh that hits the same fetch just lands
-              here again with no affordance. Retry re-runs the same load
-              path the mount uses. */}
-          <button
-            type="button"
-            className="ossclip-btn"
-            style={{ marginTop: 16, alignSelf: "flex-start" }}
-            onClick={() => {
-              setError(null);
-              void loadProduction().catch((err) =>
-                setError(err instanceof Error ? err.message : String(err)),
-              );
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      </div>
-    );
-  }
+  return { onSave, onRender, ghostCues, selectedCue, anchorText };
+}
 
-  if (!live) {
-    // No production yet. Either a bare `ossclip edit` waiting on a project
-    // choice (the picker is the page — nothing behind it to dismiss to), or
-    // the ordinary load in flight.
-    return (
-      <div style={shell}>
-        {showPicker ? (
-          <ProjectPicker
-            recent={recentProjects}
-            required
-            onOpen={openProject}
-            onClose={() => {}}
-          />
-        ) : (
-          <div style={stateScreen} role="status" aria-live="polite">
-            <span className="ossclip-spin" aria-hidden />
-            <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
-          </div>
-        )}
-      </div>
-    );
-  }
+function useAppController() {
+  const b = useAppBaseState();
+  const loader = useAppProductionLoader(b);
+  const cap = useAppCaptionMemos(b);
+  const red = useAppRedactionMemos(b);
+  const liveM = useAppLiveMemos(b, cap, red);
+  const sfx = useAppSfxMemos(b, liveM, red);
+  const life = useAppLifecycle(b, loader, liveM, sfx);
+  useEffect(() => {
+    if (!b.selection || !liveM.live) return;
+    if (b.edits.doc.scenes[b.selection.sceneId]?.hidden !== true) return;
+    const ghost = life.ghostCues.find((c) => c.id === b.selection!.sceneId);
+    const mid = ghost ? (ghost.startSec + ghost.endSec) / 2 : null;
+    const covering =
+      mid !== null
+        ? liveM.live.sceneCues.find((c) => c.startSec <= mid && mid < c.endSec)
+        : undefined;
+    b.setSelection(covering ? { sceneId: covering.id, elementId: null } : null);
+  }, [b.selection, liveM.live, b.edits.doc.scenes, life.ghostCues, b.setSelection]);
+  return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...life };
+}
 
-  const aspect = live.settings.width / live.settings.height;
-  // Fit to the available box, aspect-preserving, then magnified by the view
-  // zoom. Floor rather than round so a half-pixel round-up never makes width
-  // or `width / aspect` exceed `stageAvail` and trigger phantom scrollbars.
-  const { playerW, needsScroll: stageNeedsScroll } = computeStageLayout(
-    stageAvail,
-    aspect,
-    viewZoom,
-  );
+type AppState = ReturnType<typeof useAppController>;
+type LiveProduction = NonNullable<AppState["live"]>;
 
-  // ONE toggle, rendered inside whichever status row is up (2026-08-18): it
-  // used to live inside the `render.running` row only, so a finished run's
-  // log — the state that most needs re-reading — had no way open. The three
-  // rows are mutually exclusive, so the testid stays unique for the e2e.
-  const renderLogsToggle = (
-    <button
-      data-testid="render-logs-toggle"
-      className="ossclip-btn"
-      style={{ ...ghostButton, padding: "2px 8px" }}
-      onClick={() => setLogsOpen((v) => !v)}
-      title={logsOpen ? "Collapse the log" : "Expand the log"}
-    >
-      {logsOpen ? "▾ logs" : "▸ logs"}
-    </button>
-  );
-
+const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
+  const { showYoutubeMenu, setShowYoutubeMenu, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo } = s;
+  const active = showYoutubeMenu || showThumbnail || showYoutubeSeo;
   return (
-    <div style={shell}>
-      <div style={topBar}>
-        <span style={wordmark}>ossclip</span>
-        {workdirPath ? (
-          // Which project is open — the answer to "wait, which video is
-          // this?" once switching exists. Last two segments, because the
-          // default workdir is always literally named `.ossclip`.
-          <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
-            {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
-          </span>
-        ) : null}
-        <div style={{ display: "flex", gap: 8 }}>
-          {/* The file menu, sized to what it holds (R17 §83): one action.
-              Opens/switches the project without restarting the server. */}
-          <button
-            className="ossclip-btn"
-            data-testid="open-button"
-            style={ghostButton}
-            onClick={() => setShowPicker(true)}
-            title={
-              workdirPath
-                ? `Open another project — currently ${workdirPath}`
-                : "Open another project"
-            }
-          >
-            Open
-          </button>
-          {/* Undo/redo as icons (R17 §80) — the pair every editor's toolbar
-              has, ⌘Z / ⌘⇧Z on the keyboard. */}
-          <button
-            className="ossclip-btn"
-            data-testid="undo-button"
-            style={ghostButton}
-            onClick={() => edits.undo()}
-            disabled={!edits.canUndo}
-            title="Undo (⌘Z)"
-            aria-label="Undo"
-          >
-            <UndoIcon />
-          </button>
-          <button
-            className="ossclip-btn"
-            data-testid="redo-button"
-            style={ghostButton}
-            onClick={() => edits.redo()}
-            disabled={!edits.canRedo}
-            title="Redo (⌘⇧Z)"
-            aria-label="Redo"
-          >
-            <RedoIcon />
-          </button>
-          <button
-            className="ossclip-btn"
-            data-testid="transcript-toggle"
-            style={{ ...ghostButton, ...(showTranscript ? { borderColor: "#5b8cff" } : {}) }}
-            onClick={() => setShowTranscript((v) => !v)}
-            title="Find and retype caption words across the whole transcript"
-          >
-            Transcript
-          </button>
-          <button
-            className="ossclip-btn"
-            data-testid="cover-button"
-            style={{ ...ghostButton, ...(showCover ? { borderColor: "#5b8cff" } : {}) }}
-            onClick={() => setShowCover(true)}
-            title="Retype the cover headline or re-cut its frame — seconds, no re-render"
-          >
-            Cover
-          </button>
-          {/* Cut review step 3 — the Cover button precedent: its own top-bar
-              button, not a menu item, because reviewing the cut is a
-              first-class pass over every produce run. */}
-          <button
-            className="ossclip-btn"
-            data-testid="cleanup-button"
-            style={{ ...ghostButton, ...(showCleanup ? { borderColor: "#5b8cff" } : {}) }}
-            onClick={() => setShowCleanup(true)}
-            title="Review what produce removed — keep whole categories; the preview plays your choices immediately"
-          >
-            Cleanup
-          </button>
-          <button
-            className="ossclip-btn"
-            data-testid="add-blur-top-button"
-            style={ghostButton}
-            onClick={addBlurAtPlayhead}
-            disabled={!live}
-            title="Add a manual blur / redaction box at the playhead"
-          >
-            + Blur
-          </button>
-          {/* One menu for the --youtube extras (2026-08-17): the thumbnail
-              and the SEO pack are two panels over one feature, and two
-              top-bar buttons were the bar's first scaling failure. */}
-          <div style={{ position: "relative" }}>
+    <div style={{ position: "relative" }}>
+      <button
+        className="ossclip-btn"
+        data-testid="youtube-menu"
+        style={{ ...ghostButton, ...(active ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowYoutubeMenu((v) => !v)}
+        title="AI thumbnail and SEO metadata for the YouTube upload"
+        aria-haspopup="menu"
+        aria-expanded={showYoutubeMenu}
+      >
+        YouTube ▾
+      </button>
+      {showYoutubeMenu ? (
+        <>
+          <div role="presentation" style={menuBackdrop} onMouseDown={() => setShowYoutubeMenu(false)} />
+          <div style={menuPopover} role="menu">
             <button
-              className="ossclip-btn"
-              data-testid="youtube-menu"
-              style={{
-                ...ghostButton,
-                ...(showYoutubeMenu || showThumbnail || showYoutubeSeo
-                  ? { borderColor: "#5b8cff" }
-                  : {}),
+              data-testid="youtube-menu-thumbnail"
+              className="ossclip-menu-item" style={menuItem}
+              role="menuitem"
+              onClick={() => {
+                setShowYoutubeMenu(false);
+                setShowThumbnail(true);
               }}
-              onClick={() => setShowYoutubeMenu((v) => !v)}
-              title="AI thumbnail and SEO metadata for the YouTube upload"
-              aria-haspopup="menu"
-              aria-expanded={showYoutubeMenu}
             >
-              YouTube ▾
-            </button>
-            {showYoutubeMenu ? (
-              <>
-                {/* Click-away closer UNDER the menu — the RenderModal
-                    backdrop idea without the dimming, since this is a menu,
-                    not a dialog. */}
-                <div style={menuBackdrop} onMouseDown={() => setShowYoutubeMenu(false)} />
-                <div style={menuPopover} role="menu">
-                  <button
-                    data-testid="youtube-menu-thumbnail"
-                    className="ossclip-menu-item" style={menuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setShowYoutubeMenu(false);
-                      setShowThumbnail(true);
-                    }}
-                  >
-                    Thumbnail
-                  </button>
-                  <button
-                    data-testid="youtube-menu-seo"
-                    className="ossclip-menu-item" style={menuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setShowYoutubeMenu(false);
-                      setShowYoutubeSeo(true);
-                    }}
-                  >
-                    SEO metadata
-                  </button>
-                </div>
-              </>
-            ) : null}
-          </div>
-          <button
-            className="ossclip-btn"
-            data-testid="publish-button"
-            style={{ ...ghostButton, ...(showPublish ? { borderColor: "#5b8cff" } : {}) }}
-            onClick={() => setShowPublish(true)}
-            title="Push the finished render to your social accounts via your Postiz instance"
-          >
-            Publish
-          </button>
-          <button
-            className={edits.dirty ? "ossclip-btn ossclip-btn-primary" : "ossclip-btn"}
-            style={{ ...ghostButton, ...(edits.dirty ? primaryButton : {}) }}
-            onClick={onSave}
-            // Finding 1, PLAN 2026-08-04 fix wave final review: belt-and-
-            // braces alongside `onSave`'s own guard (save.ts) — a render in
-            // flight means produce already wrote its src-resolved
-            // overrides.json for THIS render, and a Save now would PUT the
-            // stale pre-render doc back over it.
-            disabled={!edits.dirty || render?.running === true}
-            title={
-              render?.running === true
-                ? "Can't save while a render is running"
-                : undefined
-            }
-          >
-            Save
-          </button>
-          <div style={{ display: "inline-flex", alignItems: "center" }}>
-            <button
-              className="ossclip-btn"
-              data-testid="render-button"
-              style={{
-                ...ghostButton,
-                borderTopRightRadius: 0,
-                borderBottomRightRadius: 0,
-                borderRight: "none",
-              }}
-              onClick={() => void onRender(defaultOutPath)}
-              disabled={!canRender || render?.running === true}
-              title={
-                canRender
-                  ? // R12: say what this actually does — it REPLAYS the last
-                    // completed produce (command.json), so pipeline-level flags
-                    // (source fit, cleanup, provider) come from that run; your
-                    // saved edits are re-applied on top.
-                    "Saves if needed, then replays the last completed produce command — " +
-                    "pipeline flags come from that run; your saved edits apply on top"
-                  : "No command.json in this workdir — run `ossclip produce` once in a " +
-                    "terminal; it records the invocation and Render replays it"
-              }
-            >
-              {render?.running ? "Rendering…" : "Render Now"}
+              Thumbnail
             </button>
             <button
-              className="ossclip-btn"
-              data-testid="render-destination-button"
-              style={{
-                ...ghostButton,
-                borderTopLeftRadius: 0,
-                borderBottomLeftRadius: 0,
-                padding: "7px 8px",
+              data-testid="youtube-menu-seo"
+              className="ossclip-menu-item" style={menuItem}
+              role="menuitem"
+              onClick={() => {
+                setShowYoutubeMenu(false);
+                setShowYoutubeSeo(true);
               }}
-              onClick={() => setShowRenderModal(true)}
-              disabled={!canRender || render?.running === true}
-              title="Choose export file destination (Browse…)"
             >
-              ▾
+              SEO metadata
             </button>
           </div>
-        </div>
-        <span
-          style={{
-            ...statusText,
-            color: edits.dirty ? "var(--accent-brand)" : "var(--accent-success)",
-          }}
-          {...(edits.dirty ? { "data-testid": "dirty" } : {})}
-        >
-          {edits.dirty ? "● Unsaved changes" : "✓ Saved"}
+        </>
+      ) : null}
+    </div>
+  );
+};
+
+const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
+  const { canRender, render, onRender, defaultOutPath, setShowRenderModal } = s;
+  const running = render?.running === true;
+  const disabled = !canRender || running;
+  const renderTitle = canRender
+    ? "Saves if needed, then replays the last completed produce command — pipeline flags come from that run; your saved edits apply on top"
+    : "No command.json in this workdir — run `ossclip produce` once in a terminal; it records the invocation and Render replays it";
+  return (
+    <div style={{ display: "inline-flex", alignItems: "center" }}>
+      <button
+        className="ossclip-btn"
+        data-testid="render-button"
+        style={{ ...ghostButton, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: "none" }}
+        onClick={() => void onRender(defaultOutPath)}
+        disabled={disabled}
+        title={renderTitle}
+      >
+        {running ? "Rendering…" : "Render Now"}
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="render-destination-button"
+        style={{ ...ghostButton, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, padding: "7px 8px" }}
+        onClick={() => setShowRenderModal(true)}
+        disabled={disabled}
+        title="Choose export file destination (Browse…)"
+      >
+        ▾
+      </button>
+    </div>
+  );
+};
+
+const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
+  const { showPublish, setShowPublish, edits, onSave, render } = s;
+  const running = render?.running === true;
+  return (
+    <>
+      <AppYoutubeDropdown s={s} />
+      <button
+        className="ossclip-btn"
+        data-testid="publish-button"
+        style={{ ...ghostButton, ...(showPublish ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowPublish(true)}
+        title="Push the finished render to your social accounts via your Postiz instance"
+      >
+        Publish
+      </button>
+      <button
+        className={edits.dirty ? "ossclip-btn ossclip-btn-primary" : "ossclip-btn"}
+        style={{ ...ghostButton, ...(edits.dirty ? primaryButton : {}) }}
+        onClick={onSave}
+        disabled={!edits.dirty || running}
+        title={running ? "Can't save while a render is running" : undefined}
+      >
+        Save
+      </button>
+      <AppRenderSplitButton s={s} />
+    </>
+  );
+};
+
+const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, addBlurAtPlayhead } = s;
+  return (
+    <div style={{ display: "flex", gap: 8 }}>
+      <button
+        className="ossclip-btn"
+        data-testid="open-button"
+        style={ghostButton}
+        onClick={() => setShowPicker(true)}
+        title={workdirPath ? `Open another project — currently ${workdirPath}` : "Open another project"}
+      >
+        Open
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="undo-button"
+        style={ghostButton}
+        onClick={() => edits.undo()}
+        disabled={!edits.canUndo}
+        title="Undo (⌘Z)"
+        aria-label="Undo"
+      >
+        <UndoIcon />
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="redo-button"
+        style={ghostButton}
+        onClick={() => edits.redo()}
+        disabled={!edits.canRedo}
+        title="Redo (⌘⇧Z)"
+        aria-label="Redo"
+      >
+        <RedoIcon />
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="transcript-toggle"
+        style={{ ...ghostButton, ...(showTranscript ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowTranscript((v) => !v)}
+        title="Find and retype caption words across the whole transcript"
+      >
+        Transcript
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="cover-button"
+        style={{ ...ghostButton, ...(showCover ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowCover(true)}
+        title="Retype the cover headline or re-cut its frame — seconds, no re-render"
+      >
+        Cover
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="cleanup-button"
+        style={{ ...ghostButton, ...(showCleanup ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowCleanup(true)}
+        title="Review what produce removed — keep whole categories; the preview plays your choices immediately"
+      >
+        Cleanup
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="add-blur-top-button"
+        style={ghostButton}
+        onClick={addBlurAtPlayhead}
+        disabled={!live}
+        title="Add a manual blur / redaction box at the playhead"
+      >
+        + Blur
+      </button>
+      <AppYoutubeMenu s={s} />
+    </div>
+  );
+};
+
+const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const { edits, workdirPath, setShowShortcuts } = s;
+  return (
+    <div style={topBar}>
+      <span style={wordmark}>ossclip</span>
+      {workdirPath ? (
+        <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
+          {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
         </span>
-        <button
-          className="ossclip-btn"
-          data-testid="shortcuts-button"
-          style={{ ...ghostButton, padding: "7px 10px" }}
-          onClick={() => setShowShortcuts((v) => !v)}
-          title="Keyboard shortcuts (?)"
-        >
-          ?
-        </button>
-      </div>
+      ) : null}
+      <AppTopBarActions s={s} live={live} />
+      <span
+        style={{
+          ...statusText,
+          color: edits.dirty ? "var(--accent-brand)" : "var(--accent-success)",
+        }}
+        {...(edits.dirty ? { "data-testid": "dirty" } : {})}
+      >
+        {edits.dirty ? "● Unsaved changes" : "✓ Saved"}
+      </span>
+      <button
+        className="ossclip-btn"
+        data-testid="shortcuts-button"
+        style={{ ...ghostButton, padding: "7px 10px" }}
+        onClick={() => setShowShortcuts((v) => !v)}
+        title="Keyboard shortcuts (?)"
+      >
+        ?
+      </button>
+    </div>
+  );
+};
+
+const AppPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const {
+    edits, cleanupCutlist, showRenderModal, setShowRenderModal, defaultOutPath, setDefaultOutPath,
+    playerRef, showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo,
+    setShowYoutubeSeo, showCover, setShowCover, showPublish, setShowPublish, showCleanup,
+    setShowCleanup, clock, onRender,
+  } = s;
+  return (
+    <>
       {showShortcuts ? <ShortcutsModal onClose={() => setShowShortcuts(false)} /> : null}
       {showThumbnail ? <ThumbnailPanel onClose={() => setShowThumbnail(false)} /> : null}
       {showCleanup ? (
-        <CleanupPanel
-          cutlist={cleanupCutlist}
-          edits={edits}
-          onClose={() => setShowCleanup(false)}
-        />
+        <CleanupPanel cutlist={cleanupCutlist} edits={edits} onClose={() => setShowCleanup(false)} />
       ) : null}
       {showYoutubeSeo ? <YoutubePanel onClose={() => setShowYoutubeSeo(false)} /> : null}
       {showPublish ? <PublishPanel onClose={() => setShowPublish(false)} /> : null}
       {showCover ? (
         <CoverPanel
           onClose={() => setShowCover(false)}
-          // A GETTER, read on click: App does not re-render per frame, so a
-          // number prop would freeze at whatever the playhead was when the
-          // panel opened. Mapped through `clock.fromLive` — the REVERSE
-          // direction of every other surface's mapping, deliberately: the
-          // server extracts the `--from final` frame from the FINISHED
-          // RENDERED mp4 (cover.ts seeks `timeSec` into it), and that file's
-          // timeline is the OLD clock — the last render's own output time —
-          // while a live veto puts the player on the new one. Unmapped, the
-          // grabbed frame sat exactly the revived seconds early; a playhead
-          // INSIDE revived material has no frame in that mp4 at all and
-          // clamps to the nearest kept edge (`fromLive`'s doc). `--from
-          // source` instead seeks the ORIGINAL take in SOURCE seconds; the
-          // panel has always sent last-render output seconds for that case
-          // too (its prop doc), and `fromLive` preserves exactly that value —
-          // the pre-existing source-case semantics are unchanged. Identity
-          // when no veto is live, so the seconds go through untouched — see
-          // CoverPanel's prop doc.
-          //
-          // The clamp rides back as `snapped` rather than staying private to
-          // this call: inside revived material `fromLive` returns the seam,
-          // and a cover silently cut from the seam frame is §156's "same wrong
-          // frame every time" one clock further in. `hasOldClockPreimage` is
-          // `fromLive`'s own guard, asked on the SAME live instant `t` — hence
-          // computing `t` once — so the verdict describes the very number
-          // being handed over. The panel says it; nothing refuses.
           playheadSec={() => {
             const t = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
             return { sec: clock.fromLive(t), snapped: !clock.hasOldClockPreimage(t) };
@@ -2302,6 +2286,14 @@ export const App: React.FC = () => {
           }}
         />
       ) : null}
+    </>
+  );
+};
+
+const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => {
+  const { edits, setClockRefusedNotice, showPicker, setShowPicker, recentProjects, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, openProject, clock, liveTranscript } = s;
+  return (
+    <>
       {deletePlan ? (
         <DeleteSceneModal
           plan={deletePlan}
@@ -2424,65 +2416,15 @@ export const App: React.FC = () => {
           onClose={() => setShowPicker(false)}
         />
       ) : null}
-      {render ? (
-        <div
-          data-testid="render-log"
-          style={{
-            ...renderLog,
-            borderColor: render.failed !== undefined ? "#FF5C5C" : "#2A2A33",
-          }}
-        >
-          {render.failed !== undefined ? (
-            <div
-              style={{
-                color: render.cancelled ? "#9A9AA3" : "#FF5C5C",
-                marginBottom: 4,
-              }}
-              data-testid={render.cancelled ? "render-cancelled" : "render-failed"}
-            >
-              {render.cancelled ? "render cancelled" : `render failed (exit ${render.failed})`}
-              <button
-            className="ossclip-btn"
-                style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-                onClick={() => setRender(null)}
-              >
-                Dismiss
-              </button>
-              <span style={{ marginLeft: 6 }}>{renderLogsToggle}</span>
-            </div>
-          ) : null}
-          {render.succeeded ? (
-            // The success row (2026-08-18): the run's log — provider, cost,
-            // anything §137 dropped — stays readable until dismissed instead
-            // of vanishing the instant the render lands. Elapsed only when
-            // this page WATCHED the run end (`finishedAt`); a reload-resumed
-            // success has no honest end stamp and shows none.
-            <div data-testid="render-succeeded" style={renderStatusRow}>
-              <span style={{ color: "var(--accent-success)" }}>
-                ✓ done
-                {render.startedAt != null && render.finishedAt !== undefined
-                  ? ` · ${formatElapsed(render.startedAt, render.finishedAt)}`
-                  : ""}
-              </span>
-              <button
-                className="ossclip-btn"
-                data-testid="render-open-folder"
-                style={{ ...ghostButton, padding: "2px 8px" }}
-                onClick={() => void fetch("/api/reveal-output", { method: "POST" }).catch(() => {})}
-                title="Reveal the rendered file in your file manager"
-              >
-                Open folder
-              </button>
-              <button
-            className="ossclip-btn"
-                style={{ ...ghostButton, padding: "2px 8px" }}
-                onClick={() => setRender(null)}
-              >
-                Dismiss
-              </button>
-              {renderLogsToggle}
-            </div>
-          ) : null}
+    </>
+  );
+};
+
+const AppRenderRunningRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, renderLogsToggle }) => (
+  <>
           {render.running ? (
             // Liveness that doesn't depend on new log lines arriving (R13):
             // the render's 10% steps can be minutes apart, and a panel that
@@ -2522,6 +2464,112 @@ export const App: React.FC = () => {
               {renderLogsToggle}
             </div>
           ) : null}
+  </>
+);
+
+const AppRenderSucceededRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  setRender: AppState["setRender"];
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, setRender, renderLogsToggle }) => (
+  <>
+          {render.succeeded ? (
+            // The success row (2026-08-18): the run's log — provider, cost,
+            // anything §137 dropped — stays readable until dismissed instead
+            // of vanishing the instant the render lands. Elapsed only when
+            // this page WATCHED the run end (`finishedAt`); a reload-resumed
+            // success has no honest end stamp and shows none.
+            <div data-testid="render-succeeded" style={renderStatusRow}>
+              <span style={{ color: "var(--accent-success)" }}>
+                ✓ done
+                {render.startedAt != null && render.finishedAt !== undefined
+                  ? ` · ${formatElapsed(render.startedAt, render.finishedAt)}`
+                  : ""}
+              </span>
+              <button
+                className="ossclip-btn"
+                data-testid="render-open-folder"
+                style={{ ...ghostButton, padding: "2px 8px" }}
+                onClick={() => void fetch("/api/reveal-output", { method: "POST" }).catch(() => {})}
+                title="Reveal the rendered file in your file manager"
+              >
+                Open folder
+              </button>
+              <button
+            className="ossclip-btn"
+                style={{ ...ghostButton, padding: "2px 8px" }}
+                onClick={() => setRender(null)}
+              >
+                Dismiss
+              </button>
+              {renderLogsToggle}
+            </div>
+          ) : null}
+  </>
+);
+
+const AppRenderFailedRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  setRender: AppState["setRender"];
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, setRender, renderLogsToggle }) => (
+  <>
+          {render.failed !== undefined ? (
+            <div
+              style={{
+                color: render.cancelled ? "#9A9AA3" : "#FF5C5C",
+                marginBottom: 4,
+              }}
+              data-testid={render.cancelled ? "render-cancelled" : "render-failed"}
+            >
+              {render.cancelled ? "render cancelled" : `render failed (exit ${render.failed})`}
+              <button
+            className="ossclip-btn"
+                style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
+                onClick={() => setRender(null)}
+              >
+                Dismiss
+              </button>
+              <span style={{ marginLeft: 6 }}>{renderLogsToggle}</span>
+            </div>
+          ) : null}
+  </>
+);
+
+
+const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => (
+  <>
+    <AppPanelModals s={s} live={live} />
+    <AppConfirmModals s={s} />
+  </>
+);
+
+const AppRenderStatusBanner: React.FC<{ s: AppState }> = ({ s }) => {
+  const { render, setRender, logsOpen, setLogsOpen } = s;
+  const renderLogsToggle = (
+    <button
+      data-testid="render-logs-toggle"
+      className="ossclip-btn"
+      style={{ ...ghostButton, padding: "2px 8px" }}
+      onClick={() => setLogsOpen((v) => !v)}
+      title={logsOpen ? "Collapse the log" : "Expand the log"}
+    >
+      {logsOpen ? "▾ logs" : "▸ logs"}
+    </button>
+  );
+  return (
+    <>
+      {render ? (
+        <div
+          data-testid="render-log"
+          style={{
+            ...renderLog,
+            borderColor: render.failed !== undefined ? "#FF5C5C" : "#2A2A33",
+          }}
+        >
+          <AppRenderFailedRow render={render} setRender={setRender} renderLogsToggle={renderLogsToggle} />
+          <AppRenderSucceededRow render={render} setRender={setRender} renderLogsToggle={renderLogsToggle} />
+          <AppRenderRunningRow render={render} renderLogsToggle={renderLogsToggle} />
           {logsOpen ? (
             <>
               {/* Provider + token/cost lines pinned above the tail (R13):
@@ -2538,194 +2586,128 @@ export const App: React.FC = () => {
           ) : null}
         </div>
       ) : null}
-      {dirtyDiscardedNotice ? (
-        // Finding 2's honest-copy requirement (PLAN 2026-08-04 Task 4c fix
-        // wave): this only ever shows when the reload above actually threw
-        // something away, so it says exactly that rather than being a
-        // routine "we refreshed" banner nobody needs to read.
-        <div data-testid="reanchor-notice" style={reanchorNotice}>
-          Render re-anchored your saved cuts and splits — edits made while it
-          ran were dropped, not merged, to avoid overwriting that anchor.
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => setDirtyDiscardedNotice(false)}
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-      {(migrationLossLines.length > 0 || renderCaptionLoss.length > 0) &&
-      [...migrationLossLines, ...renderCaptionLoss].join("\n") !== dismissedMigration ? (
-        // §137: caption edits this project's older, position-keyed
-        // overrides.json could not be matched to a word in the current cut,
-        // and (final review, Important 4) any retype that did not come back
-        // from a completed render. DISMISSIBLE, like the two notices around
-        // it, because both report one-time events — nothing the user does
-        // here re-runs the load migration or the render.
-        <div data-testid="caption-migration-notice" style={reanchorNotice}>
-          {/* Index keys: two edits can produce the SAME sentence (the same
-              word retyped at two moments), and a duplicated React key would
-              drop one of the lines the user is being told about. */}
-          {[...migrationLossLines, ...renderCaptionLoss].map((l, i) => (
-            <div key={i}>{l}</div>
-          ))}
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => {
-              // Signature-persisted like the drop notice below (field report
-              // 2026-08-31): the load migration re-runs on every refresh, so
-              // clearing the arrays alone brought the banner straight back.
-              setDismissedMigration([...migrationLossLines, ...renderCaptionLoss].join("\n"));
-              setCaptionMigrationLoss([]);
-              setRenderCaptionLoss([]);
-            }}
-          >
-            Dismiss
-          </button>
-        </div>
+    </>
+  );
+};
+
+const DismissibleNotice: React.FC<{
+  testId: string;
+  onDismiss: () => void;
+  children: React.ReactNode;
+}> = ({ testId, onDismiss, children }) => (
+  <div data-testid={testId} style={reanchorNotice}>
+    {children}
+    <button
+      className="ossclip-btn"
+      style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
+      onClick={onDismiss}
+    >
+      Dismiss
+    </button>
+  </div>
+);
+
+const NoticeLines: React.FC<{ lines: string[] }> = ({ lines }) => (
+  <>
+    {withStableKeys(lines, (l) => l).map(({ key, item }) => (
+      <div key={key}>{item}</div>
+    ))}
+  </>
+);
+
+const AppCaptionNotices: React.FC<{ s: AppState }> = ({ s }) => {
+  const {
+    migrationLossLines, renderCaptionLoss, dismissedMigration, setDismissedMigration,
+    setCaptionMigrationLoss, setRenderCaptionLoss, showDropNotice, droppedEditLines,
+    setDismissedDrops, dropNoticeSignature,
+  } = s;
+  const combinedMigration = [...migrationLossLines, ...renderCaptionLoss];
+  const showMigration =
+    (migrationLossLines.length > 0 || renderCaptionLoss.length > 0) &&
+    combinedMigration.join("\n") !== dismissedMigration;
+  return (
+    <>
+      {showMigration ? (
+        <DismissibleNotice
+          testId="caption-migration-notice"
+          onDismiss={() => {
+            setDismissedMigration(combinedMigration.join("\n"));
+            setCaptionMigrationLoss([]);
+            setRenderCaptionLoss([]);
+          }}
+        >
+          <NoticeLines lines={combinedMigration} />
+        </DismissibleNotice>
       ) : null}
       {showDropNotice ? (
-        // §137, the field case: `applyCaptionEdits`' drop report used to be
-        // discarded here, so a retype that could not land just reverted with
-        // nothing said. Dismissible — an earlier cut of this was not, on the
-        // theory that the list clears itself once the doc stops holding an
-        // unplaceable edit, which is false for `duplicate-anchor`: retyping
-        // mints the same key and the second word still carries it, so the
-        // entry comes back forever and only deleting the edit ends it (§137
-        // Task 6 review, Important 4). The dismissal covers THIS list only —
-        // a different drop raises the notice again — and `console.warn` keeps
-        // a record either way.
-        <div data-testid="caption-dropped-notice" style={reanchorNotice}>
-          {/* Index keys — see the note in the notice above. */}
-          {droppedEditLines.map((l, i) => (
-            <div key={i}>{l}</div>
-          ))}
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => setDismissedDrops(dropNoticeSignature)}
-          >
-            Dismiss
-          </button>
-        </div>
+        <DismissibleNotice
+          testId="caption-dropped-notice"
+          onDismiss={() => setDismissedDrops(dropNoticeSignature)}
+        >
+          <NoticeLines lines={droppedEditLines} />
+        </DismissibleNotice>
       ) : null}
+    </>
+  );
+};
+
+const AppBanners: React.FC<{ s: AppState }> = ({ s }) => {
+  const {
+    dirtyDiscardedNotice, setDirtyDiscardedNotice, saveBlockedNotice, setSaveBlockedNotice,
+    renderRefusedNotice, setRenderRefusedNotice, clockRefusedNotice, setClockRefusedNotice,
+  } = s;
+  return (
+    <>
+      <AppRenderStatusBanner s={s} />
+      {dirtyDiscardedNotice ? (
+        <DismissibleNotice testId="reanchor-notice" onDismiss={() => setDirtyDiscardedNotice(false)}>
+          Render re-anchored your saved cuts and splits — edits made while it ran were dropped, not
+          merged, to avoid overwriting that anchor.
+        </DismissibleNotice>
+      ) : null}
+      <AppCaptionNotices s={s} />
       {saveBlockedNotice ? (
-        // Finding 1's scoped re-review fix (PLAN 2026-08-04 fix wave):
-        // dismissible and non-fatal, same chrome as `dirtyDiscardedNotice`
-        // above — a render in flight is routine, not an app-breaking error,
-        // and `onSaveEffect`'s doc comment (save.ts) explains why this must
-        // never route through `setError` instead.
-        <div data-testid="save-blocked-notice" style={reanchorNotice}>
-          Can't save while a render is running — it's writing its own
-          overrides.json right now. Wait for it to finish (or cancel it)
-          before saving.
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => setSaveBlockedNotice(false)}
-          >
-            Dismiss
-          </button>
-        </div>
+        <DismissibleNotice
+          testId="save-blocked-notice"
+          onDismiss={() => setSaveBlockedNotice(false)}
+        >
+          Can't save while a render is running — it's writing its own overrides.json right now. Wait
+          for it to finish (or cancel it) before saving.
+        </DismissibleNotice>
       ) : null}
       {renderRefusedNotice !== null ? (
-        // A render that refused to start (2026-08-18) — same chrome and same
-        // non-fatal posture as the save-blocked notice above; the useState's
-        // doc comment has the reasoning.
-        <div data-testid="render-refused-notice" style={reanchorNotice}>
+        <DismissibleNotice
+          testId="render-refused-notice"
+          onDismiss={() => setRenderRefusedNotice(null)}
+        >
           Render didn't start: {renderRefusedNotice}
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => setRenderRefusedNotice(null)}
-          >
-            Dismiss
-          </button>
-        </div>
+        </DismissibleNotice>
       ) : null}
       {clockRefusedNotice !== null ? (
-        // A split/cut aimed at revived material (step 4 follow-up) — same
-        // chrome and same non-fatal posture as the render refusal above; the
-        // useState's doc comment has the reasoning.
-        <div data-testid="clock-refused-notice" style={reanchorNotice}>
+        <DismissibleNotice
+          testId="clock-refused-notice"
+          onDismiss={() => setClockRefusedNotice(null)}
+        >
           {clockRefusedNotice}
-          <button
-            className="ossclip-btn"
-            style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-            onClick={() => setClockRefusedNotice(null)}
-          >
-            Dismiss
-          </button>
-        </div>
+        </DismissibleNotice>
       ) : null}
-      <div style={mainRow}>
-        {showTranscript ? (
-          <>
-            <TranscriptPanel
-              // THREE streams, one chain, two possible sources for it
-              // (cut-review rework phase 2, the field bug: a word inside
-              // material the last render cut away existed in NO stream here,
-              // so it could not be retyped, hidden or deleted). When the live
-              // memo rebuilt the track on the player's clock, its stops are
-              // the panel's — same layers, same order, same source-anchored
-              // keys, just packed over material render-props never had.
-              // Otherwise the old-clock chain below, bit-identical to before.
-              baseLines={
-                liveTranscript
-                  ? liveTranscript.baseLines
-                  : (renderProps?.baseCaptionLines ?? renderProps?.captionLines ?? [])
-              }
-              // POST-range, PRE-hide lines, deliberately not
-              // `live.captionLines` (post-hide) and no longer the edits-only
-              // set: range edits change word COUNT, so the panel must see
-              // them or its flat indices and text diverge from what the user
-              // just typed. A hidden word still renders — struck-through,
-              // ready to select and Restore — and the panel derives which
-              // words are hidden from `edits.doc.captionWordsHidden` itself.
-              liveLines={liveTranscript ? liveTranscript.liveLines : appliedCaptionRanges.lines}
-              // The POST-hide lines the TIMING layer runs on, alongside the
-              // pre-hide ones the panel renders: `applyCaptionLineTiming`
-              // keys every entry by the SURVIVING line's first word, so a
-              // nudge captured against the pre-hide stream could be keyed to
-              // a hidden word core never sees (`postHideLineIndices`).
-              timingLines={liveTranscript ? liveTranscript.timingLines : appliedCaptionHides.lines}
-              fps={live.settings.fps}
-              playerRef={playerRef}
-              edits={edits}
-              onDeleteWords={setDeleteWordsPlan}
-              width={transcriptWidth}
-              // `/media/*` resolves against the CURRENT workdir, so the
-              // waveform cache is keyed by it (`loadSourceAudio`).
-              workdir={workdirPath}
-              // Step 4 follow-up: the panel's lines are pre-retime (old
-              // clock) BY DESIGN — see the liveLines comment above — so its
-              // seeks and playhead reads convert at the boundary instead.
-              // Identity when no veto is live (the panel's own prop doc).
-              // Phase 2: REBUILT lines are already on the player's clock, so
-              // converting them would move every word by the revived seconds
-              // a second time — the identity is the whole point of feeding
-              // the live streams, and it must be routed on the SAME boolean
-              // the streams are (`liveTranscript`), never re-derived.
-              toPlayerSec={liveTranscript ? identitySec : clock.toLive}
-              fromPlayerSec={liveTranscript ? identitySec : clock.fromLive}
-            />
-            {/* The pane ↔ stage divider (R16 §65). preventDefault keeps the
-                press from starting a text selection across the transcript. */}
-            <div
-              data-testid="transcript-divider"
-              style={divider}
-              title="Drag to resize the transcript pane"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                dividerDragRef.current = { startX: e.clientX, startW: transcriptWidth };
-              }}
-            />
-          </>
-        ) : null}
+    </>
+  );
+};
+
+interface AppStageProps {
+  s: AppState;
+  live: LiveProduction;
+  playerW: number;
+  stageNeedsScroll: boolean;
+}
+
+const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsScroll }) => {
+  const { stageAreaRefCb, stageAreaRef, viewPanRef, stageRef, playing, rate, playerRef, selection, selectScene, edits, onSave, selectedCue, onTransport, setVideoPreview, setGraphicPreview, setShowShortcuts, setDeletePlan, clock, setClockRefusedNotice, redactionSelection, selectRedaction, mergedRedactions, autoRedactionIds, setRedactionPreview, applyViewZoom, viewZoom } = s;
+  return (
         <div style={stageWrap}>
           <div
+            role="presentation"
             ref={stageAreaRefCb}
             style={{ ...stageArea, overflow: stageNeedsScroll ? "auto" : "hidden" }}
             onMouseDown={(e) => {
@@ -2863,7 +2845,94 @@ export const App: React.FC = () => {
             <span style={viewZoomHint}>⌥-drag pans</span>
           </div>
         </div>
+  );
+};
+
+function startSidebarResize(
+  e: React.PointerEvent<HTMLDivElement>,
+  setSidebarW: (w: number) => void,
+): void {
+  e.preventDefault();
+  (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  const onMove = (ev: PointerEvent): void => {
+    setSidebarW(Math.min(560, Math.max(220, window.innerWidth - ev.clientX)));
+  };
+  const onUp = (ev: PointerEvent): void => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    try {
+      const w = Math.min(560, Math.max(220, window.innerWidth - ev.clientX));
+      localStorage.setItem("ossclip-sidebar-w", String(w));
+    } catch {
+      // Storage unavailable (private window, blocked) — width just resets next session.
+    }
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+function resolveTranscriptPanelStreams(s: AppState) {
+  if (s.liveTranscript) {
+    return {
+      baseLines: s.liveTranscript.baseLines,
+      liveLines: s.liveTranscript.liveLines,
+      timingLines: s.liveTranscript.timingLines,
+      toPlayerSec: identitySec,
+      fromPlayerSec: identitySec,
+    };
+  }
+  return {
+    baseLines: s.renderProps?.baseCaptionLines ?? s.renderProps?.captionLines ?? [],
+    liveLines: s.appliedCaptionRanges.lines,
+    timingLines: s.appliedCaptionHides.lines,
+    toPlayerSec: s.clock.toLive,
+    fromPlayerSec: s.clock.fromLive,
+  };
+}
+
+const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const { playerRef, edits, setDeleteWordsPlan, transcriptWidth, workdirPath, dividerDragRef } = s;
+  const streams = resolveTranscriptPanelStreams(s);
+  return (
+    <>
+      <TranscriptPanel
+        baseLines={streams.baseLines}
+        liveLines={streams.liveLines}
+        timingLines={streams.timingLines}
+        fps={live.settings.fps}
+        playerRef={playerRef}
+        edits={edits}
+        onDeleteWords={setDeleteWordsPlan}
+        width={transcriptWidth}
+        workdir={workdirPath}
+        toPlayerSec={streams.toPlayerSec}
+        fromPlayerSec={streams.fromPlayerSec}
+      />
+      <div
+        role="presentation"
+        data-testid="transcript-divider"
+        style={divider}
+        title="Drag to resize the transcript pane"
+        onMouseDown={(e) => {
+          e.preventDefault();
+          dividerDragRef.current = { startX: e.clientX, startW: transcriptWidth };
+        }}
+      />
+    </>
+  );
+};
+
+const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const {
+    edits, setClockRefusedNotice, renderProps, runInfo, sfxPlan, sfxLibrary, lutMenu,
+    redactionSelection, setRedactionPreview, selection, sidebarW, setSidebarW, selectScene,
+    selectRedaction, setVideoPreview, render, playerRef, clock, sfxWords, selectedSfx, selectedRedaction,
+    addBlurAtPlayhead, ghostCues, selectedCue, anchorText, mergedRedactions, autoRedactionIds, manualRedactionIds,
+    hiddenAutoRedactions,
+  } = s;
+  return (
         <div
+          role="presentation"
           data-testid="sidebar"
           style={{ ...sidebar, width: sidebarW, position: "relative" }}
           onMouseDown={(e) => {
@@ -2879,27 +2948,7 @@ export const App: React.FC = () => {
               read/write storage silently keeps the default. */}
           <div
             data-testid="sidebar-resize"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-              const onMove = (ev: PointerEvent): void => {
-                const w = Math.min(560, Math.max(220, window.innerWidth - ev.clientX));
-                setSidebarW(w);
-              };
-              const onUp = (ev: PointerEvent): void => {
-                window.removeEventListener("pointermove", onMove);
-                window.removeEventListener("pointerup", onUp);
-                try {
-                  const w = Math.min(560, Math.max(220, window.innerWidth - ev.clientX));
-                  localStorage.setItem("ossclip-sidebar-w", String(w));
-                } catch {
-                  // Storage unavailable (private window, blocked) — width
-                  // just resets next session.
-                }
-              };
-              window.addEventListener("pointermove", onMove);
-              window.addEventListener("pointerup", onUp);
-            }}
+            onPointerDown={(e) => startSidebarResize(e, setSidebarW)}
             style={{
               position: "absolute",
               left: 0,
@@ -2963,7 +3012,80 @@ export const App: React.FC = () => {
             onSeekSec={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
           />
         </div>
+  );
+};
+
+const AppMainRow: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsScroll }) => (
+  <div style={mainRow}>
+    {s.showTranscript ? <AppTranscriptColumn s={s} live={live} /> : null}
+    <AppStageColumn s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />
+    <AppSidebarColumn s={s} live={live} />
+  </div>
+);
+
+export const App: React.FC = () => {
+  const s = useAppController();
+  const { error, setError, loadProduction, live, showPicker, recentProjects, openProject, stageAvail, viewZoom } = s;
+
+  if (error) {
+    return (
+      <div style={shell}>
+        <div style={stateScreen}>
+          <div style={{ color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
+            Couldn&apos;t load the production: {error}
+          </div>
+          <button
+            type="button"
+            className="ossclip-btn"
+            style={{ marginTop: 16, alignSelf: "flex-start" }}
+            onClick={() => {
+              setError(null);
+              void loadProduction().catch((err) =>
+                setError(err instanceof Error ? err.message : String(err)),
+              );
+            }}
+          >
+            Try again
+          </button>
+        </div>
       </div>
+    );
+  }
+
+  if (!live) {
+    return (
+      <div style={shell}>
+        {showPicker ? (
+          <ProjectPicker
+            recent={recentProjects}
+            required
+            onOpen={openProject}
+            onClose={() => {}}
+          />
+        ) : (
+          <div style={stateScreen} role="status" aria-live="polite">
+            <span className="ossclip-spin" aria-hidden />
+            <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const aspect = live.settings.width / live.settings.height;
+  const { playerW, needsScroll: stageNeedsScroll } = computeStageLayout(
+    stageAvail,
+    aspect,
+    viewZoom,
+  );
+  const { edits, cleanupCutlist, sfxPlan, sfxSelection, redactionSelection, retranscribeRange, selection, selectScene, selectSfx, selectRedaction, playing, render, playerRef, mergedRedactions, clock, sfxWords, sfxMarkers } = s;
+
+  return (
+    <div style={shell}>
+      <AppTopBar s={s} live={live} />
+      <AppModals s={s} live={live} />
+      <AppBanners s={s} />
+      <AppMainRow s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />
       <Timeline
         cues={live.sceneCues}
         cuts={edits.doc.cuts}
@@ -3021,6 +3143,7 @@ export const App: React.FC = () => {
   );
 };
 
+
 /**
  * The render log tail (R17 §84): the FULL captured stream in its own scroll
  * box, stuck to the bottom while new lines arrive — until the user scrolls
@@ -3043,8 +3166,8 @@ const LogTail: React.FC<{ lines: string[] }> = ({ lines }) => {
       }}
       style={{ maxHeight: 220, overflowY: "auto" }}
     >
-      {lines.map((l, i) => (
-        <div key={i}>{l}</div>
+      {withStableKeys(lines, (l) => l).map(({ key, item }) => (
+        <div key={key}>{item}</div>
       ))}
     </div>
   );

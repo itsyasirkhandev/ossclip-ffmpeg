@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
+import { CoverPanel } from "../src/CoverPanel";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -10,7 +11,6 @@ import {
 } from "@ossclip/core/browser";
 import {
   atFieldOnFromToggle,
-  CoverPanel,
   coverRegenerateBody,
   coverUnavailableMessage,
   frameSourceNote,
@@ -22,7 +22,7 @@ import {
   type CoverInfo,
   type CoverProvenanceView,
   type PlayheadReading,
-} from "../src/CoverPanel";
+} from "../src/coverPanelUtils";
 
 // Same mount conventions as thumbnail-panel.test.ts: real createRoot, mocked
 // fetch, no module mocking.

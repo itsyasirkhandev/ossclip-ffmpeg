@@ -33,7 +33,7 @@ export interface FaceBox {
 
 // ---- pico runtime (ported from picojs, MIT) --------------------------------
 
-type ClassifyFn = (r: number, c: number, s: number, pixels: Uint8Array, ldim: number) => number;
+export type ClassifyFn = (r: number, c: number, s: number, pixels: Uint8Array, ldim: number) => number;
 
 function unpackCascade(bytes: Uint8Array): ClassifyFn {
   const dview = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
@@ -86,7 +86,7 @@ function unpackCascade(bytes: Uint8Array): ClassifyFn {
 }
 
 /** [row, col, scale, score] */
-type Detection = [number, number, number, number];
+export type Detection = [number, number, number, number];
 
 function runCascade(
   pixels: Uint8Array,
@@ -207,7 +207,7 @@ export function rotatePointBack(
   return { c: cx + cos * dx + sin * dy, r: cy - sin * dx + cos * dy };
 }
 
-interface CascadeParams {
+export interface CascadeParams {
   shiftfactor: number;
   minsize: number;
   maxsize: number;

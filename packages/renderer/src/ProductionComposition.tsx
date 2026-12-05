@@ -2,7 +2,6 @@ import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
 import { CaptionTrack, CoverInVideo, EdlVideo, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
 import {
-  defaultTheme,
   type CaptionLine,
   type ContentRectSegment,
   type FaceCrop,
@@ -178,17 +177,6 @@ export interface ProductionCompProps {
   redactions?: ResolvedRedaction[];
 }
 
-export const defaultProductionProps: ProductionCompProps = {
-  videoFileName: "",
-  spans: [],
-  captionLines: [],
-  sceneCues: [],
-  theme: defaultTheme,
-  settings: { width: 1080, height: 1920, fps: 30 },
-  outputDurationSec: 1,
-  face: null,
-  zoomPlan: [],
-};
 
 export const ProductionComposition: React.FC<ProductionCompProps> = ({
   videoFileName,

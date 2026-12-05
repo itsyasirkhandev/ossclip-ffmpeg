@@ -74,7 +74,6 @@ export const DeleteSceneModal: React.FC<{
           </button>
           <button
             ref={confirmRef}
-            autoFocus
             type="submit"
             data-testid="delete-confirm"
             className="ossclip-btn ossclip-btn-danger"

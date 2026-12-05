@@ -14,7 +14,7 @@ import {
   SceneComponentIdSchema,
   SfxLevelSchema,
 } from "@ossclip/core";
-import { STUDIO_ENTRY } from "@ossclip/renderer";
+import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@ossclip/renderer";
 import { loadEnvFiles } from "./env";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
 import { expandHome } from "./paths";
@@ -1254,8 +1254,7 @@ export function buildProgram(): Command {
       try {
         const require = createRequire(import.meta.url);
         const rendererDir = dirname(require.resolve("@ossclip/renderer/package.json"));
-        const fromRenderer = createRequire(join(rendererDir, "package.json"));
-        const cliPkgPath = fromRenderer.resolve("@remotion/cli/package.json");
+        const cliPkgPath = resolveRemotionCliPackage();
         const cliPkg = JSON.parse(readFileSync(cliPkgPath, "utf8")) as {
           bin: string | Record<string, string>;
         };

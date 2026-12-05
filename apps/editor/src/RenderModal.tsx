@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
+import { fetchJsonResponse } from "./editorApi";
 
 export interface RenderModalProps {
   defaultOutPath?: string;
@@ -20,6 +21,12 @@ export const RenderModal: React.FC<RenderModalProps> = ({
   // can orphan edits anchored to the old numbering (renderReplayArgs).
   const [replan, setReplan] = React.useState(false);
   const [isPicking, setIsPicking] = useState(false);
+  const pickingRef = useRef(false);
+  const outpathRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    outpathRef.current?.focus();
+  }, []);
 
   const handlePathChange = (val: string) => {
     setOutPath(val);
@@ -45,22 +52,22 @@ export const RenderModal: React.FC<RenderModalProps> = ({
   }, [onConfirm, outPath, isPicking, replan]);
 
   const handleBrowse = async () => {
+    if (pickingRef.current || isPicking) return;
+    pickingRef.current = true;
     setIsPicking(true);
     try {
-      const res = await fetch("/api/pick-save-path", {
+      const res = await fetchJsonResponse<{ path: string | null }>("/api/pick-save-path", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ defaultPath: outPath || defaultOutPath }),
       });
-      if (res.ok) {
-        const data = (await res.json()) as { path: string | null };
-        if (data.path) {
-          handlePathChange(data.path);
-        }
+      if (res.ok && res.body?.path) {
+        handlePathChange(res.body.path);
       }
     } catch {
       // ignore
     } finally {
+      pickingRef.current = false;
       setIsPicking(false);
     }
   };
@@ -111,6 +118,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
         </label>
         <div style={{ display: "flex", gap: 8 }}>
           <input
+            ref={outpathRef}
             id="render-outpath"
             data-testid="render-outpath-input"
             type="text"
@@ -124,7 +132,6 @@ export const RenderModal: React.FC<RenderModalProps> = ({
               fontSize: 13,
               fontFamily: "var(--font-mono)",
             }}
-            autoFocus
           />
           <button
             type="button"

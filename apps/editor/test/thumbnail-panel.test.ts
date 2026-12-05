@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
+import { ThumbnailPanel } from "../src/ThumbnailPanel";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OVERLAY_CHAR_CAP,
-  ThumbnailPanel,
   parsePortraitDataUrl,
   portraitSourceLabel,
   unavailableMessage,
   type ThumbnailInfo,
-} from "../src/ThumbnailPanel";
+} from "../src/thumbnailPanelUtils";
 
 // Same mount conventions as project-picker.test.ts: real createRoot, mocked
 // fetch, no module mocking.

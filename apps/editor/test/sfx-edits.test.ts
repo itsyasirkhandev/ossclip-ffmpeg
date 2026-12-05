@@ -260,7 +260,7 @@ describe("the sfx slot itself", () => {
       editReducer(state(), { type: "addSfx", soundId: "pop", word: 4 }),
       { type: "muteSfx", key: KEY },
     );
-    expect(OverrideDocSchema.parse(JSON.parse(JSON.stringify(next.doc))).sfx).toEqual(next.doc.sfx);
+    expect(OverrideDocSchema.parse(structuredClone(next.doc)).sfx).toEqual(next.doc.sfx);
   });
 
   it("undoes back to a doc with no sfx key at all", () => {

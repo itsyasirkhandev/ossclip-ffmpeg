@@ -1,222 +1,414 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
-
-/**
- * The YouTube SEO panel (2026-08-17): view and edit the pack a `--youtube`
- * produce generated — titles, description, hashtags, tags, chapters. Like
- * the thumbnail panel, deliberately NOT wired through useEdits or
- * overrides.json: the edit round-trips through the workdir's approval file
- * (youtube-pack-approved.json), which produce's Y2 block honors VERBATIM on
- * every replay, so a save here persists into future renders with no
- * overrides plumbing. Plain fetch on open and after save; the server owns
- * all the state.
- *
- * Edit-only by design (v1): there is no "regenerate with the AI" button —
- * the escape hatch is deleting the approval file in the workdir, and the
- * panel copy says so.
- */
-
-export interface YoutubeChapterInfo {
-  atSec: number;
-  title: string;
-}
-
-/** Core's TitleAngleSchema values, spelled locally (the schema-bounds
- * posture below: importing core would drag node built-ins into the bundle). */
-export type TitleAngle = "browse" | "search" | "benefit" | "alt";
-
-export interface YoutubePackInfo {
-  titles: string[];
-  /** Parallel to titles (prompt v2). Absent on packs approved before it. */
-  titleAngles?: TitleAngle[];
-  description: string;
-  hashtags: string[];
-  tags: string[];
-  chapters?: YoutubeChapterInfo[];
-  /** Prompt-v2 optional extras — absent means the model never emitted them
-   * (pre-v2 pack), and the panel hides what does not exist. */
-  hook60?: string;
-  linkedinPost?: string;
-  communityPost?: string;
-}
-
-export interface YoutubeInfo {
-  available: boolean;
-  reason?: "no-pack";
-  pack: YoutubePackInfo | null;
-  mdPath: string | null;
-}
-
-/**
- * Schema bounds, hardcoded to match YoutubePackSchema — the ThumbnailPanel's
- * OVERLAY_CHAR_CAP posture: core's producer surface pulls node built-ins, so
- * importing the schema here would drag them into the Vite bundle. The server
- * re-validates (and re-trims) regardless, so drift costs a stale hint, never
- * a bad pack.
- */
-export const TITLES_MIN = 3;
-export const TITLES_MAX = 5;
-/** YouTube's hard cap on the tags field, counted over the comma-joined text
- * (YOUTUBE_TAGS_LIMIT / trimTagsToLimit in core). */
-export const TAGS_CHAR_LIMIT = 500;
-
-/**
- * One space-separated line → the hashtags array the server stores. Pure so
- * the normalization matrix is testable without a mount: empty entries drop,
- * a missing leading `#` is prepended (formatYoutubeMarkdown's ensure-# rule,
- * applied at input time so the stored pack already carries it), and a bare
- * `#` with no word is noise, not a hashtag.
- */
-export function hashtagsFromLine(line: string): string[] {
-  return line
-    .split(/\s+/)
-    .filter((t) => t.replace(/^#+/, "").length > 0)
-    .map((t) => (t.startsWith("#") ? t : `#${t}`));
-}
-
-/** The array back as the editable line — `#` ensured, one space between. */
-export function hashtagsToLine(hashtags: string[]): string {
-  return hashtags.map((h) => (h.startsWith("#") ? h : `#${h}`)).join(" ");
-}
-
-/** One comma-separated line → the tags array: trimmed, empties dropped. */
-export function tagsFromLine(line: string): string[] {
-  return line
-    .split(",")
-    .map((t) => t.trim())
-    .filter((t) => t.length > 0);
-}
-
-/** The array back as the editable line — YouTube's own comma spelling. */
-export function tagsToLine(tags: string[]): string {
-  return tags.join(", ");
-}
-
-/**
- * The live budget the counter shows: the NORMALIZED comma-joined length,
- * exactly what trimTagsToLimit measures server-side — counting the raw line
- * would let stray whitespace inflate the number past what actually counts.
- */
-export function tagsBudgetUsed(line: string): number {
-  return tagsToLine(tagsFromLine(line)).length;
-}
-
-/** 125 → "2:05" — YouTube's chapter-list spelling (core's chapterStamp). */
-export function chapterStampLabel(sec: number): string {
-  const whole = Math.max(0, Math.floor(sec));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
-
-/** How a title's angle spells next to its input — core's ANGLE_LABELS
- * bracket form, so panel and markdown agree on the vocabulary. */
-export function angleLabel(angle: TitleAngle): string {
-  const names: Record<TitleAngle, string> = {
-    browse: "Browse",
-    search: "Search",
-    benefit: "Benefit",
-    alt: "Alt",
-  };
-  return `[${names[angle]}]`;
-}
-
-/** The plain sentence an unavailable panel shows instead of controls — the
- * thumbnail panel's unavailableMessage posture, with one reason to name. */
-export const NO_PACK_MESSAGE =
-  "This run never generated YouTube metadata. Run produce with --youtube (and an " +
-  "LLM provider) once — the pack lands here afterwards.";
+import { fetchJsonResponse, runAbortableEffect } from "./editorApi";
+import { withStableKeys } from "@ossclip/core/browser";
+import {
+  angleLabel,
+  chapterStampLabel,
+  hashtagsFromLine,
+  hashtagsToLine,
+  NO_PACK_MESSAGE,
+  TAGS_CHAR_LIMIT,
+  tagsBudgetUsed,
+  tagsFromLine,
+  tagsToLine,
+  TITLES_MAX,
+  TITLES_MIN,
+  type TitleAngle,
+  type YoutubeChapterInfo,
+  type YoutubeInfo,
+} from "./youtubePanelUtils";
 
 export interface YoutubePanelProps {
   onClose: () => void;
 }
 
-export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
-  const [info, setInfo] = useState<YoutubeInfo | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [titles, setTitles] = useState<string[]>([]);
-  // null = the pack never carried angles (pre-v2) — no labels, none sent
-  // back. Kept parallel to titles by the add/remove handlers below.
+interface TitleEntry {
+  id: number;
+  text: string;
+}
+
+const YoutubeTitlesField: React.FC<{
+  titles: TitleEntry[];
+  titleAngles: TitleAngle[] | null;
+  onChangeTitle: (id: number, value: string) => void;
+  onRemoveTitle: (index: number) => void;
+  onAddTitle: () => void;
+}> = ({ titles, titleAngles, onChangeTitle, onRemoveTitle, onAddTitle }) => (
+  <div style={{ marginTop: 16 }}>
+    <div style={labelStyle}>
+      Title options ({TITLES_MIN}–{TITLES_MAX}, up to 100 chars each)
+    </div>
+    {titles.map((entry, i) => (
+      <div key={entry.id} style={titleRow}>
+        {titleAngles?.[i] !== undefined ? (
+          <span data-testid={`youtube-title-angle-${i}`} style={angleTag}>
+            {angleLabel(titleAngles[i]!)}
+          </span>
+        ) : null}
+        <input
+          data-testid={`youtube-title-input-${i}`}
+          aria-label={`Title option ${i + 1}`}
+          type="text"
+          maxLength={100}
+          value={entry.text}
+          onChange={(e) => onChangeTitle(entry.id, e.target.value)}
+          style={textInput}
+        />
+        <button
+          data-testid={`youtube-title-remove-${i}`}
+          style={smallBtn}
+          disabled={titles.length <= TITLES_MIN}
+          onClick={() => onRemoveTitle(i)}
+          aria-label={`Remove title ${i + 1}`}
+        >
+          ✕
+        </button>
+      </div>
+    ))}
+    <button
+      data-testid="youtube-title-add"
+      style={smallBtn}
+      disabled={titles.length >= TITLES_MAX}
+      onClick={onAddTitle}
+    >
+      + Add title
+    </button>
+  </div>
+);
+
+const YoutubeChaptersSection: React.FC<{ chapters: YoutubeChapterInfo[] }> = ({ chapters }) => (
+  <div style={{ marginTop: 12 }}>
+    <div style={labelStyle}>
+      Chapters (read-only — embedded in the description on save/render)
+    </div>
+    <div data-testid="youtube-chapters" style={chaptersBox}>
+      {withStableKeys(chapters, (c) => `${c.atSec}-${c.title}`).map(({ key, item: c }) => (
+        <div key={key}>
+          {chapterStampLabel(c.atSec)} {c.title}
+        </div>
+      ))}
+    </div>
+    <div style={footNote}>
+      Timestamps are measured from the actual edit, so they are not hand-editable here; the
+      .youtube.md splices them into the description's Timestamps block for you.
+    </div>
+  </div>
+);
+
+const YoutubeExtrasSection: React.FC<{
+  hook60: string | null;
+  linkedinPost: string | null;
+  communityPost: string | null;
+  onHook60: (v: string) => void;
+  onLinkedinPost: (v: string) => void;
+  onCommunityPost: (v: string) => void;
+}> = ({ hook60, linkedinPost, communityPost, onHook60, onLinkedinPost, onCommunityPost }) => (
+  <>
+    {hook60 !== null ? (
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-hook60-input" style={labelStyle}>
+          First-60s hook strategy (for you — never uploaded)
+        </label>
+        <textarea
+          id="youtube-hook60-input"
+          data-testid="youtube-hook60-input"
+          value={hook60}
+          onChange={(e) => onHook60(e.target.value)}
+          rows={3}
+          style={{ ...textInput, resize: "vertical" }}
+        />
+      </div>
+    ) : null}
+    {linkedinPost !== null ? (
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-linkedin-input" style={labelStyle}>
+          LinkedIn post
+        </label>
+        <textarea
+          id="youtube-linkedin-input"
+          data-testid="youtube-linkedin-input"
+          value={linkedinPost}
+          onChange={(e) => onLinkedinPost(e.target.value)}
+          rows={6}
+          style={{ ...textInput, resize: "vertical" }}
+        />
+      </div>
+    ) : null}
+    {communityPost !== null ? (
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-community-input" style={labelStyle}>
+          Community post
+        </label>
+        <textarea
+          id="youtube-community-input"
+          data-testid="youtube-community-input"
+          value={communityPost}
+          onChange={(e) => onCommunityPost(e.target.value)}
+          rows={3}
+          style={{ ...textInput, resize: "vertical" }}
+        />
+      </div>
+    ) : null}
+  </>
+);
+
+async function fetchYoutubeInfo(signal?: AbortSignal): Promise<YoutubeInfo> {
+  const res = await fetchJsonResponse<YoutubeInfo & { error?: string }>("/api/youtube", { signal });
+  if (!res.ok) throw new Error(res.body?.error ?? `GET /api/youtube failed: ${res.status}`);
+  return res.body;
+}
+
+function buildYoutubePackPayload(args: {
+  titles: TitleEntry[];
+  titleAngles: TitleAngle[] | null;
+  description: string;
+  hashtagsLine: string;
+  tagsLine: string;
+  chapters?: YoutubeChapterInfo[];
+  hook60: string | null;
+  linkedinPost: string | null;
+  communityPost: string | null;
+}) {
+  const pack: Record<string, unknown> = {
+    titles: args.titles.map((t) => t.text),
+    description: args.description,
+    hashtags: hashtagsFromLine(args.hashtagsLine),
+    tags: tagsFromLine(args.tagsLine),
+  };
+  if (args.titleAngles !== null) pack.titleAngles = args.titleAngles;
+  if (args.chapters) pack.chapters = args.chapters;
+  if (args.hook60 !== null) pack.hook60 = args.hook60;
+  if (args.linkedinPost !== null) pack.linkedinPost = args.linkedinPost;
+  if (args.communityPost !== null) pack.communityPost = args.communityPost;
+  return { pack };
+}
+
+async function saveYoutubePack(payload: { pack: Record<string, unknown> }): Promise<string | null> {
+  const res = await fetchJsonResponse<{ ok?: boolean; error?: string }>("/api/youtube", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  return res.ok && res.body?.ok === true ? null : (res.body?.error ?? `save failed: ${res.status}`);
+}
+
+async function runYoutubeLoad(
+  signal: AbortSignal | undefined,
+  setInfo: (info: YoutubeInfo) => void,
+  applyPack: (pack: NonNullable<YoutubeInfo["pack"]>) => void,
+  setLoadError: (err: string) => void,
+): Promise<void> {
+  try {
+    const body = await fetchYoutubeInfo(signal);
+    setInfo(body);
+    if (body.pack) applyPack(body.pack);
+  } catch (err) {
+    if (!signal?.aborted) setLoadError(err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function runYoutubeSave(
+  payload: { pack: Record<string, unknown> },
+  setBusy: (b: boolean) => void,
+  setSaveError: (err: string | null) => void,
+  reload: () => Promise<void>,
+): Promise<void> {
+  setBusy(true);
+  setSaveError(null);
+  try {
+    const err = await saveYoutubePack(payload);
+    if (err) setSaveError(err);
+    else await reload();
+  } catch (err) {
+    setSaveError(err instanceof Error ? err.message : String(err));
+  } finally {
+    setBusy(false);
+  }
+}
+
+function useYoutubeDraftFields() {
+  const [titles, setTitles] = useState<TitleEntry[]>([]);
+  const nextTitleIdRef = useRef(1);
   const [titleAngles, setTitleAngles] = useState<TitleAngle[] | null>(null);
   const [description, setDescription] = useState("");
   const [hashtagsLine, setHashtagsLine] = useState("");
   const [tagsLine, setTagsLine] = useState("");
-  // null = absent from the pack (the model never emitted it) — the section
-  // is hidden, not shown empty: an empty textarea would invite writing text
-  // into a field the save path would then have to invent.
   const [hook60, setHook60] = useState<string | null>(null);
   const [linkedinPost, setLinkedinPost] = useState<string | null>(null);
   const [communityPost, setCommunityPost] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const load = useCallback(async (): Promise<void> => {
-    try {
-      const res = await fetch("/api/youtube");
-      const body = (await res.json()) as YoutubeInfo & { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `GET /api/youtube failed: ${res.status}`);
-      setInfo(body);
-      if (body.pack) {
-        setTitles(body.pack.titles);
-        setTitleAngles(body.pack.titleAngles ?? null);
-        setDescription(body.pack.description);
-        setHashtagsLine(hashtagsToLine(body.pack.hashtags));
-        setTagsLine(tagsToLine(body.pack.tags));
-        setHook60(body.pack.hook60 ?? null);
-        setLinkedinPost(body.pack.linkedinPost ?? null);
-        setCommunityPost(body.pack.communityPost ?? null);
-      }
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : String(err));
-    }
+  const applyPack = useCallback((pack: NonNullable<YoutubeInfo["pack"]>) => {
+    setTitles(pack.titles.map((text) => ({ id: nextTitleIdRef.current++, text })));
+    setTitleAngles(pack.titleAngles ?? null);
+    setDescription(pack.description);
+    setHashtagsLine(hashtagsToLine(pack.hashtags));
+    setTagsLine(tagsToLine(pack.tags));
+    setHook60(pack.hook60 ?? null);
+    setLinkedinPost(pack.linkedinPost ?? null);
+    setCommunityPost(pack.communityPost ?? null);
   }, []);
 
-  useEffect(() => {
-    void load();
-  }, [load]);
+  return {
+    titles, setTitles, nextTitleIdRef, titleAngles, setTitleAngles,
+    description, setDescription, hashtagsLine, setHashtagsLine, tagsLine, setTagsLine,
+    hook60, setHook60, linkedinPost, setLinkedinPost, communityPost, setCommunityPost,
+    applyPack,
+  };
+}
 
-  const onSave = async (): Promise<void> => {
-    setBusy(true);
-    setSaveError(null);
-    try {
-      const res = await fetch("/api/youtube", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          pack: {
-            titles,
-            // Optional fields ride only when the pack carried them — a
-            // pre-v2 pack must round-trip byte-for-byte in shape, or the
-            // save would silently upgrade a file the schema keeps optional
-            // exactly so it does not have to.
-            ...(titleAngles !== null ? { titleAngles } : {}),
-            description,
-            hashtags: hashtagsFromLine(hashtagsLine),
-            tags: tagsFromLine(tagsLine),
-            // Chapters ride through untouched — read-only in this panel.
-            ...(info?.pack?.chapters ? { chapters: info.pack.chapters } : {}),
-            ...(hook60 !== null ? { hook60 } : {}),
-            ...(linkedinPost !== null ? { linkedinPost } : {}),
-            ...(communityPost !== null ? { communityPost } : {}),
-          },
-        }),
-      });
-      const body = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || body.ok !== true) {
-        // The server's message rides VERBATIM (thumbnail panel posture) — a
-        // zod refusal names the exact field, and paraphrasing would hide it.
-        setSaveError(body.error ?? `save failed: ${res.status}`);
-        return;
-      }
-      // Refetch rather than trusting local state: the server trimmed the
-      // tags to budget, and the fields must show what was actually stored.
-      await load();
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+function useYoutubePanelState() {
+  const [info, setInfo] = useState<YoutubeInfo | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const {
+    titles, setTitles, nextTitleIdRef, titleAngles, setTitleAngles,
+    description, setDescription, hashtagsLine, setHashtagsLine, tagsLine, setTagsLine,
+    hook60, setHook60, linkedinPost, setLinkedinPost, communityPost, setCommunityPost,
+    applyPack,
+  } = useYoutubeDraftFields();
+
+  const load = useCallback(
+    (signal?: AbortSignal) => runYoutubeLoad(signal, setInfo, applyPack, setLoadError),
+    [applyPack],
+  );
+
+  useEffect(() => runAbortableEffect(load), [load]);
+
+  const onSave = (): Promise<void> =>
+    runYoutubeSave(
+      buildYoutubePackPayload({
+        titles, titleAngles, description, hashtagsLine, tagsLine,
+        chapters: info?.pack?.chapters, hook60, linkedinPost, communityPost,
+      }),
+      setBusy,
+      setSaveError,
+      load,
+    );
+
+  const addTitle = (): void => {
+    const nextId = nextTitleIdRef.current++;
+    setTitles((prev) => [...prev, { id: nextId, text: "" }]);
+    setTitleAngles((prev) => (prev ? [...prev, "alt"] : prev));
+  };
+  const removeTitle = (index: number): void => {
+    setTitles((prev) => prev.filter((_, j) => j !== index));
+    setTitleAngles((prev) => (prev ? prev.filter((_, j) => j !== index) : prev));
+  };
+  const changeTitle = (id: number, value: string): void => {
+    setTitles((prev) => prev.map((p) => (p.id === id ? { ...p, text: value } : p)));
   };
 
-  const tagsUsed = tagsBudgetUsed(tagsLine);
+  return {
+    info,
+    loadError,
+    titles,
+    titleAngles,
+    description,
+    setDescription,
+    hashtagsLine,
+    setHashtagsLine,
+    tagsLine,
+    setTagsLine,
+    hook60,
+    setHook60,
+    linkedinPost,
+    setLinkedinPost,
+    communityPost,
+    setCommunityPost,
+    busy,
+    saveError,
+    onSave,
+    addTitle,
+    removeTitle,
+    changeTitle,
+  };
+}
+
+const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState> }> = ({ state }) => {
+  const tagsUsed = tagsBudgetUsed(state.tagsLine);
+  return (
+    <>
+      <YoutubeTitlesField
+        titles={state.titles}
+        titleAngles={state.titleAngles}
+        onChangeTitle={state.changeTitle}
+        onRemoveTitle={state.removeTitle}
+        onAddTitle={state.addTitle}
+      />
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-description-input" style={labelStyle}>
+          Description
+        </label>
+        <textarea
+          id="youtube-description-input"
+          data-testid="youtube-description-input"
+          value={state.description}
+          onChange={(e) => state.setDescription(e.target.value)}
+          rows={6}
+          style={{ ...textInput, resize: "vertical" }}
+        />
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-hashtags-input" style={labelStyle}>
+          Hashtags — space-separated, # added if missing
+        </label>
+        <input
+          id="youtube-hashtags-input"
+          data-testid="youtube-hashtags-input"
+          type="text"
+          value={state.hashtagsLine}
+          onChange={(e) => state.setHashtagsLine(e.target.value)}
+          style={textInput}
+        />
+      </div>
+      <div style={{ marginTop: 12 }}>
+        <label htmlFor="youtube-tags-input" style={labelStyle}>
+          Tags — comma-separated
+        </label>
+        <input
+          id="youtube-tags-input"
+          data-testid="youtube-tags-input"
+          type="text"
+          value={state.tagsLine}
+          onChange={(e) => state.setTagsLine(e.target.value)}
+          style={textInput}
+        />
+        <div
+          data-testid="youtube-tags-counter"
+          style={{
+            ...counterText,
+            ...(tagsUsed > TAGS_CHAR_LIMIT ? { color: "#FFB84D" } : {}),
+          }}
+        >
+          {tagsUsed} / {TAGS_CHAR_LIMIT}
+          {tagsUsed > TAGS_CHAR_LIMIT ? " — tags past the budget are dropped on save" : ""}
+        </div>
+      </div>
+      {state.info?.pack?.chapters && state.info.pack.chapters.length > 0 ? (
+        <YoutubeChaptersSection chapters={state.info.pack.chapters} />
+      ) : null}
+      <YoutubeExtrasSection
+        hook60={state.hook60}
+        linkedinPost={state.linkedinPost}
+        communityPost={state.communityPost}
+        onHook60={state.setHook60}
+        onLinkedinPost={state.setLinkedinPost}
+        onCommunityPost={state.setCommunityPost}
+      />
+      {state.saveError ? (
+        <div data-testid="youtube-error" style={errorText}>
+          {state.saveError}
+        </div>
+      ) : null}
+    </>
+  );
+};
+
+export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
+  const state = useYoutubePanelState();
+  const canEdit = state.info !== null && state.info.available && !state.loadError;
 
   return (
     <ModalShell
@@ -225,7 +417,7 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
       testId="youtube-modal"
       width={620}
       footer={
-        info !== null && info.available && !loadError ? (
+        canEdit ? (
           <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
               Saves for future renders and rewrites the .youtube.md file now. Delete
@@ -233,240 +425,39 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
             </div>
             <button
               data-testid="youtube-save-btn"
-              style={{ ...confirmBtn, ...(busy ? { opacity: 0.6, cursor: "default" } : {}) }}
-              onClick={() => void onSave()}
-              disabled={busy}
+              style={{ ...confirmBtn, ...(state.busy ? { opacity: 0.6, cursor: "default" } : {}) }}
+              onClick={() => void state.onSave()}
+              disabled={state.busy}
             >
-              {busy ? "Saving…" : "Save"}
+              {state.busy ? "Saving…" : "Save"}
             </button>
           </div>
         ) : null
       }
     >
-      {loadError ? (
+      {state.loadError ? (
         <div data-testid="youtube-load-error" style={errorText}>
-          Couldn't load the YouTube pack: {loadError}
+          Couldn't load the YouTube pack: {state.loadError}
         </div>
-      ) : info === null ? (
+      ) : state.info === null ? (
         <div style={subtitle}>Loading…</div>
-      ) : !info.available ? (
+      ) : !state.info.available ? (
         <div data-testid="youtube-unavailable" style={{ ...subtitle, marginTop: 12 }}>
           {NO_PACK_MESSAGE}
         </div>
       ) : (
-        <>
-          <div style={{ marginTop: 16 }}>
-            <label style={labelStyle}>
-              Title options ({TITLES_MIN}–{TITLES_MAX}, up to 100 chars each)
-            </label>
-              {titles.map((t, i) => (
-                <div key={i} style={titleRow}>
-                  {titleAngles?.[i] !== undefined ? (
-                    <span data-testid={`youtube-title-angle-${i}`} style={angleTag}>
-                      {angleLabel(titleAngles[i]!)}
-                    </span>
-                  ) : null}
-                  <input
-                    data-testid={`youtube-title-input-${i}`}
-                    type="text"
-                    maxLength={100}
-                    value={t}
-                    onChange={(e) =>
-                      setTitles((prev) => prev.map((p, j) => (j === i ? e.target.value : p)))
-                    }
-                    style={textInput}
-                  />
-                  <button
-                    data-testid={`youtube-title-remove-${i}`}
-                    style={smallBtn}
-                    // The schema's lower bound, enforced here so the save
-                    // can't fail over a bound the UI could have kept.
-                    disabled={titles.length <= TITLES_MIN}
-                    onClick={() => {
-                      setTitles((prev) => prev.filter((_, j) => j !== i));
-                      // Angles are parallel to titles — dropping a title
-                      // must drop ITS label, not shift a neighbour's onto it.
-                      setTitleAngles((prev) => prev && prev.filter((_, j) => j !== i));
-                    }}
-                    aria-label={`Remove title ${i + 1}`}
-                  >
-                    ✕
-                  </button>
-                </div>
-              ))}
-              <button
-                data-testid="youtube-title-add"
-                style={smallBtn}
-                disabled={titles.length >= TITLES_MAX}
-                onClick={() => {
-                  setTitles((prev) => [...prev, ""]);
-                  // A user-written title is neither of the model's three
-                  // angles — "alt" is the honest label, and keeping the
-                  // arrays parallel is what the label rendering relies on.
-                  setTitleAngles((prev) => prev && [...prev, "alt"]);
-                }}
-              >
-                + Add title
-              </button>
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Description</label>
-              <textarea
-                data-testid="youtube-description-input"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                rows={6}
-                style={{ ...textInput, resize: "vertical" }}
-              />
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Hashtags — space-separated, # added if missing</label>
-              <input
-                data-testid="youtube-hashtags-input"
-                type="text"
-                value={hashtagsLine}
-                onChange={(e) => setHashtagsLine(e.target.value)}
-                style={textInput}
-              />
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Tags — comma-separated</label>
-              <input
-                data-testid="youtube-tags-input"
-                type="text"
-                value={tagsLine}
-                onChange={(e) => setTagsLine(e.target.value)}
-                style={textInput}
-              />
-              <div
-                data-testid="youtube-tags-counter"
-                style={{
-                  ...counterText,
-                  // Over-budget is a warning, not a blocker: the server trims
-                  // from the end on save (trimTagsToLimit), and the refetch
-                  // shows what survived.
-                  ...(tagsUsed > TAGS_CHAR_LIMIT ? { color: "#FFB84D" } : {}),
-                }}
-              >
-                {tagsUsed} / {TAGS_CHAR_LIMIT}
-                {tagsUsed > TAGS_CHAR_LIMIT ? " — tags past the budget are dropped on save" : ""}
-              </div>
-            </div>
-            {info.pack?.chapters && info.pack.chapters.length > 0 ? (
-              <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>
-                  Chapters (read-only — embedded in the description on save/render)
-                </label>
-                <div data-testid="youtube-chapters" style={chaptersBox}>
-                  {info.pack.chapters.map((c, i) => (
-                    <div key={i}>
-                      {chapterStampLabel(c.atSec)} {c.title}
-                    </div>
-                  ))}
-                </div>
-                <div style={footNote}>
-                  Timestamps are measured from the actual edit, so they are not
-                  hand-editable here; the .youtube.md splices them into the
-                  description's Timestamps block for you.
-                </div>
-              </div>
-            ) : null}
-            {hook60 !== null ? (
-              <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>First-60s hook strategy (for you — never uploaded)</label>
-                <textarea
-                  data-testid="youtube-hook60-input"
-                  value={hook60}
-                  onChange={(e) => setHook60(e.target.value)}
-                  rows={3}
-                  style={{ ...textInput, resize: "vertical" }}
-                />
-              </div>
-            ) : null}
-            {linkedinPost !== null ? (
-              <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>LinkedIn post</label>
-                <textarea
-                  data-testid="youtube-linkedin-input"
-                  value={linkedinPost}
-                  onChange={(e) => setLinkedinPost(e.target.value)}
-                  rows={6}
-                  style={{ ...textInput, resize: "vertical" }}
-                />
-              </div>
-            ) : null}
-            {communityPost !== null ? (
-              <div style={{ marginTop: 12 }}>
-                <label style={labelStyle}>Community post</label>
-                <textarea
-                  data-testid="youtube-community-input"
-                  value={communityPost}
-                  onChange={(e) => setCommunityPost(e.target.value)}
-                  rows={3}
-                  style={{ ...textInput, resize: "vertical" }}
-                />
-              </div>
-            ) : null}
-            {saveError ? (
-              <div data-testid="youtube-error" style={errorText}>
-                {saveError}
-              </div>
-            ) : null}
-          </>
-        )}
+        <YoutubeFormBody state={state} />
+      )}
     </ModalShell>
   );
 };
 
 // Modal chrome matches ThumbnailPanel's (itself RenderModal's) — the
 // editor's one dialog vocabulary.
-const backdrop: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 40,
-  background: "rgba(5,5,8,0.75)",
-  backdropFilter: "blur(4px)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-};
 
-const panel: React.CSSProperties = {
-  width: 620,
-  maxWidth: "92vw",
-  maxHeight: "90vh",
-  overflowY: "auto",
-  background: "#12121A",
-  border: "1px solid #3A3A48",
-  borderRadius: 10,
-  padding: "24px 28px",
-  boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
-  fontFamily:
-    "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-};
 
-const header: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-};
 
-const title: React.CSSProperties = {
-  fontSize: 18,
-  fontWeight: 700,
-  color: "#EDEDF2",
-  letterSpacing: "-0.01em",
-};
 
-const closeBtn: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#8B8B9E",
-  fontSize: 16,
-  cursor: "pointer",
-  padding: "4px 8px",
-  borderRadius: 4,
-};
 
 const subtitle: React.CSSProperties = {
   fontSize: 13,
@@ -552,13 +543,6 @@ const errorText: React.CSSProperties = {
   whiteSpace: "pre-wrap",
 };
 
-const footerRow: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: 12,
-  marginTop: 20,
-};
 
 const footNote: React.CSSProperties = {
   fontSize: 12,

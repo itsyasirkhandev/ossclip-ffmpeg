@@ -4,6 +4,7 @@ import { StrikethroughRevealProps, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
 import { revealMetrics, revealRows } from "../fit";
 import { editStyle, type ElementEdits } from "../editable";
+import { withStableKeys } from "@ossclip/core/browser";
 
 /**
  * One RENDERED row, with its own strike rule.
@@ -112,9 +113,9 @@ export const StrikethroughReveal: React.FC<{
         fontFamily: theme.fontDisplay,
       }}
     >
-      {rows.map((row, i) => (
+      {withStableKeys(rows, (row) => `${row.lineIndex}-${row.text}`).map(({ key: rowKey, item: row, index: i }) => (
         <Row
-          key={i}
+          key={rowKey}
           text={row.text}
           struck={row.struck}
           mark={row.mark}

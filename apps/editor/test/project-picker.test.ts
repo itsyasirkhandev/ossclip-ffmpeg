@@ -2,12 +2,12 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ProjectPicker } from "../src/ProjectPicker";
 import {
-  ProjectPicker,
   isScrollContinuable,
   nextRowIndex,
   splitRecentPath,
-} from "../src/ProjectPicker";
+} from "../src/projectPickerUtils";
 
 // Tells React this environment expects act()-wrapped updates (no test-utils
 // polyfill layer to infer it from, since this is the first test in the repo

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { delimiter, extname, isAbsolute, join } from "node:path";
 
-type Run = typeof import("../src/exec").run;
+export type Run = typeof import("../src/exec").run;
 
 /**
  * Why this file exists (probed on Node v24.18.0, win32, 2026-09-27):

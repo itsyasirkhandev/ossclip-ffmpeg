@@ -258,7 +258,7 @@ function retranscribeBias(cfg: RetranscribeConfig): { language?: string; prompt?
  * vocabulary the user never reviewed, so the whole key is dropped instead.
  * Same for `language`: typeof+trim, never truthiness, never coerced.
  */
-export function retranscribeSettings(
+function retranscribeSettings(
   cfg: RetranscribeConfig,
 ):
   | {
@@ -293,7 +293,7 @@ export function retranscribeSettings(
  * Pure, like its local twin: the whole "remote configured but ffmpeg isn't"
  * corner is testable without a network.
  */
-export function retranscribeRemoteSettings(
+function retranscribeRemoteSettings(
   cfg: RetranscribeConfig,
 ):
   | { tools: { ffmpegPath: string; ffprobePath: string }; language?: string; prompt?: string }
@@ -344,7 +344,7 @@ const recentsPath = (dir?: string): string =>
 
 /** Recent workdirs, newest first, invalid entries filtered at READ time —
  * a deleted workdir silently drops off the list instead of 404ing a click. */
-export async function readRecentProjects(recentDir?: string): Promise<string[]> {
+async function readRecentProjects(recentDir?: string): Promise<string[]> {
   try {
     const parsed: unknown = JSON.parse(await readFile(recentsPath(recentDir), "utf8"));
     if (!Array.isArray(parsed)) return [];

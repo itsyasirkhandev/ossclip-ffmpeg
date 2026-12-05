@@ -114,7 +114,7 @@ export interface AskInputDeps {
   assertInteractive: () => void;
 }
 
-export const liveAskInputDeps = (): AskInputDeps => ({
+const liveAskInputDeps = (): AskInputDeps => ({
   canBrowse: pickerAvailable(livePickerDeps()),
   suggest: async () => rankSuggestions(await scanLikelyDirs(), Date.now(), homedir()),
   pick: (mode) => pickPath(mode),

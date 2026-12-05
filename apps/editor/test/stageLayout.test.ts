@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { computeStageLayout } from "../src/App";
+import { computeStageLayout } from "../src/stageLayout";
 
 describe("computeStageLayout", () => {
   it("floors fitted width so width and height never exceed stageAvail at 100% zoom", () => {

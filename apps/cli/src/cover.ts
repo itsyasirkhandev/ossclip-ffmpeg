@@ -166,7 +166,7 @@ export function provenanceVideoPath(work: string, videoPath: string): string {
 }
 
 /** The inverse: a provenance `sourceVideo` back to an absolute path. */
-export function resolveProvenanceVideo(work: string, sourceVideo: string): string {
+function resolveProvenanceVideo(work: string, sourceVideo: string): string {
   return isAbsolute(sourceVideo) ? sourceVideo : join(work, sourceVideo);
 }
 

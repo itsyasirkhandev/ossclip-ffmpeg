@@ -2,7 +2,8 @@ import React from "react";
 import { z } from "zod/v4";
 import { FlowDiagramProps, type Theme } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
-import { flowMetrics } from "../fit";
+import { flowLayout } from "./flow-layout";
+import { withStableKeys } from "@ossclip/core/browser";
 import { editStyle, type ElementEdits } from "../editable";
 
 const Chip: React.FC<{
@@ -74,16 +75,7 @@ const Arrow: React.FC<{ delay: number; fontSize: number; theme: Theme; down?: bo
  * corresponds to any slot. The old row/stack font caps are gone with it —
  * capping the type here is exactly what left the diagram an 8%-tall strip.
  */
-export function flowLayout(
-  nodes: readonly string[],
-  widthPx = DEFAULT_FLOW_WIDTH_PX,
-  heightPx?: number,
-): { mode: "row" | "stack"; fontSize: number } {
-  return flowMetrics(nodes, widthPx, heightPx);
-}
 
-/** Fallback when the stage isn't supplying a budget (tests, direct use). */
-const DEFAULT_FLOW_WIDTH_PX = 864;
 
 export const FlowDiagram: React.FC<{
   props: z.infer<typeof FlowDiagramProps>;
@@ -109,11 +101,11 @@ export const FlowDiagram: React.FC<{
         padding: "0 10px",
       }}
     >
-      {props.nodes.map((node, i) => (
+      {withStableKeys(props.nodes, (node) => node).map(({ key: nodeKey, item: node, index: i }) => (
         // Arrow and its target chip are ONE flex item, and the arrow enters
         // AFTER its chip — an arrow into nothing is impossible in either shape.
         <div
-          key={i}
+          key={nodeKey}
           style={{
             display: "flex",
             flexDirection: row ? "row" : "column",

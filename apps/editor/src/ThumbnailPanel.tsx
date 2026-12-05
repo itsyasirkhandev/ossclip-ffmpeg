@@ -1,110 +1,259 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
-
-/**
- * The AI thumbnail panel (2026-08-17): view the current `<out>.thumbnail.png`,
- * edit the concept, regenerate. Deliberately NOT wired through useEdits or
- * overrides.json — the thumbnail is not an overrides concern: the concept
- * round-trips through the workdir's approval file
- * (thumbnail-concept-approved.json), which is the contract the CLI's
- * thumbnailStep already honors on every replay, so an edit saved by the
- * regenerate endpoint persists into future renders with no overrides plumbing.
- * Plain fetch on open and after regenerate; the server owns all the state.
- */
-
-export type ThumbnailReason =
-  | "no-youtube"
-  | "no-portrait"
-  | "no-key"
-  | "portrait-missing"
-  | "skip-file"
-  | "never-generated";
-
-/** The server's portrait-precedence vocabulary (portrait-override.ts),
- * restated — the editor ships as a built page and cannot import CLI source. */
-export type PortraitSource = "override" | "flag" | "config";
-
-export interface PortraitInfo {
-  url: string;
-  source: PortraitSource;
-}
-
-export interface ThumbnailInfo {
-  status: "ready" | "skipped" | "unavailable";
-  reason?: ThumbnailReason;
-  concept: { scene: string; overlayText: string; styleNotes: string } | null;
-  imageUrl: string | null;
-  model: string;
-  /** The face a render would use — null when none resolved (or on a pre-swap
-   * server, whose response simply lacks the key). */
-  portrait?: PortraitInfo | null;
-}
-
-/** The swap strip's source label, pure so the three-row table needs no
- * mount. "flag"/"config" both read as the default headshot to the user —
- * the distinction that matters in the UI is override vs not. */
-export function portraitSourceLabel(source: PortraitSource): string {
-  switch (source) {
-    case "override":
-      return "Project override";
-    case "flag":
-    case "config":
-      return "Your default portrait";
-  }
-}
-
-/**
- * `data:image/png;base64,AAAA…` → the POST body shape — pure so the
- * FileReader plumbing is testable without a File. Null for anything that is
- * not a base64 data URL (FileReader.readAsDataURL only ever produces one,
- * so null here means a reader bug, not a user error).
- */
-export function parsePortraitDataUrl(
-  dataUrl: string,
-): { data: string; mimeType: string } | null {
-  const match = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl);
-  return match ? { mimeType: match[1]!, data: match[2]! } : null;
-}
-
-/**
- * The plain sentence an unavailable panel shows instead of controls. Pure so
- * the reason table is testable without a mount, matching the server's reason
- * vocabulary (thumbnail-panel.ts) one for one.
- */
-export function unavailableMessage(reason: ThumbnailReason | undefined): string {
-  switch (reason) {
-    case "no-youtube":
-      return (
-        "This project was produced without the YouTube pack. The AI thumbnail needs " +
-        "--youtube — run produce with it (or set \"youtube\": true in " +
-        "~/.ossclip/config.json) and render once."
-      );
-    case "no-portrait":
-      return (
-        "No portrait photo is configured — the thumbnail uses it as the likeness " +
-        "reference. Set \"portrait\" in ~/.ossclip/config.json or run produce with " +
-        "--portrait <path>."
-      );
-    case "no-key":
-      return "GEMINI_API_KEY is not set in the environment the edit server runs in.";
-    case "portrait-missing":
-      return "The configured portrait photo no longer exists on disk.";
-    default:
-      return "The AI thumbnail is unavailable for this project.";
-  }
-}
-
-/**
- * The character budget hint for the overlay field. Hardcoded to match
- * ThumbnailConceptSchema's cappedText(60) — the schema lives outside core's
- * browser-safe surface (thumbnail.ts pulls node:crypto), so importing it
- * here would drag node built-ins into the Vite bundle. The server re-caps
- * regardless, so drift costs a stale hint, never a bad thumbnail.
- */
-export const OVERLAY_CHAR_CAP = 60;
+import { fetchJsonResponse } from "./editorApi";
+import {
+  OVERLAY_CHAR_CAP,
+  parsePortraitDataUrl,
+  portraitSourceLabel,
+  unavailableMessage,
+  type PortraitInfo,
+  type ThumbnailInfo,
+} from "./thumbnailPanelUtils";
 
 export interface ThumbnailPanelProps {
   onClose: () => void;
+}
+
+const PortraitStrip: React.FC<{
+  portrait: PortraitInfo;
+  busy: boolean;
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  onSwapFile: (file: File) => void;
+  onUseDefault: () => void;
+}> = ({ portrait, busy, fileInputRef, onSwapFile, onUseDefault }) => (
+  <div data-testid="portrait-strip" style={portraitRow}>
+    <img
+      data-testid="portrait-preview"
+      src={portrait.url}
+      alt="Portrait reference"
+      style={portraitImg}
+    />
+    <div style={{ flex: 1, minWidth: 0 }}>
+      <div data-testid="portrait-source" style={portraitSourceStyle}>
+        {portraitSourceLabel(portrait.source)}
+      </div>
+      <div style={footNote}>
+        The swap applies to this project only and is used by future renders too.
+      </div>
+    </div>
+    <button
+      data-testid="portrait-swap-btn"
+      style={swapBtn}
+      onClick={() => fileInputRef.current?.click()}
+      disabled={busy}
+    >
+      Swap face…
+    </button>
+    {portrait.source === "override" ? (
+      <button
+        data-testid="portrait-reset-btn"
+        style={swapBtn}
+        onClick={onUseDefault}
+        disabled={busy}
+      >
+        Use default
+      </button>
+    ) : null}
+    <input
+      ref={fileInputRef}
+      data-testid="portrait-file-input"
+      aria-label="Choose portrait image"
+      type="file"
+      accept="image/png,image/jpeg,image/webp"
+      style={{ display: "none" }}
+      onChange={(e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (file) onSwapFile(file);
+      }}
+    />
+  </div>
+);
+
+const ThumbnailMediaPreview: React.FC<{
+  imageUrl: string | null;
+  portrait: PortraitInfo | null;
+  busy: boolean;
+  portraitError: string | null;
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  onSwapFile: (file: File) => void;
+  onUseDefault: () => void;
+}> = ({ imageUrl, portrait, busy, portraitError, fileInputRef, onSwapFile, onUseDefault }) => (
+  <>
+    <div style={imageBox}>
+      {imageUrl ? (
+        <img
+          data-testid="thumbnail-image"
+          src={imageUrl}
+          alt="Current AI thumbnail"
+          style={imageStyle}
+        />
+      ) : (
+        <div data-testid="thumbnail-placeholder" style={placeholder}>
+          No thumbnail generated yet — edit the concept and hit Regenerate.
+        </div>
+      )}
+    </div>
+    {portrait ? (
+      <PortraitStrip
+        portrait={portrait}
+        busy={busy}
+        fileInputRef={fileInputRef}
+        onSwapFile={onSwapFile}
+        onUseDefault={onUseDefault}
+      />
+    ) : null}
+    {portraitError ? (
+      <div data-testid="portrait-error" style={errorText}>
+        {portraitError}
+      </div>
+    ) : null}
+  </>
+);
+
+const ThumbnailConceptForm: React.FC<{
+  info: ThumbnailInfo;
+  imageUrl: string | null;
+  overlayText: string;
+  scene: string;
+  styleNotes: string;
+  busy: boolean;
+  portraitError: string | null;
+  regenError: string | null;
+  fileInputRef: React.RefObject<HTMLInputElement>;
+  onOverlayText: (v: string) => void;
+  onScene: (v: string) => void;
+  onStyleNotes: (v: string) => void;
+  onSwapFile: (file: File) => void;
+  onUseDefault: () => void;
+}> = (p) => (
+  <>
+    {p.info.status === "skipped" ? (
+      <div data-testid="thumbnail-skipped-note" style={{ ...subtitle, marginTop: 8 }}>
+        Thumbnail was skipped at the concept approval prompt — regenerating replaces that decision.
+      </div>
+    ) : null}
+    <ThumbnailMediaPreview
+      imageUrl={p.imageUrl}
+      portrait={p.info.portrait ?? null}
+      busy={p.busy}
+      portraitError={p.portraitError}
+      fileInputRef={p.fileInputRef}
+      onSwapFile={p.onSwapFile}
+      onUseDefault={p.onUseDefault}
+    />
+    <div style={{ marginTop: 16 }}>
+      <label htmlFor="thumbnail-overlay-input" style={labelStyle}>
+        Overlay text — the words ON the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
+      </label>
+      <input
+        id="thumbnail-overlay-input"
+        data-testid="thumbnail-overlay-input"
+        type="text"
+        maxLength={OVERLAY_CHAR_CAP}
+        value={p.overlayText}
+        onChange={(e) => p.onOverlayText(e.target.value)}
+        style={textInput}
+      />
+    </div>
+    <div style={{ marginTop: 12 }}>
+      <label htmlFor="thumbnail-scene-input" style={labelStyle}>
+        Scene — what the image shows
+      </label>
+      <textarea
+        id="thumbnail-scene-input"
+        data-testid="thumbnail-scene-input"
+        value={p.scene}
+        onChange={(e) => p.onScene(e.target.value)}
+        rows={3}
+        style={{ ...textInput, resize: "vertical" }}
+      />
+    </div>
+    <div style={{ marginTop: 12 }}>
+      <label htmlFor="thumbnail-style-input" style={labelStyle}>
+        Style notes — palette, lighting, mood
+      </label>
+      <textarea
+        id="thumbnail-style-input"
+        data-testid="thumbnail-style-input"
+        value={p.styleNotes}
+        onChange={(e) => p.onStyleNotes(e.target.value)}
+        rows={3}
+        style={{ ...textInput, resize: "vertical" }}
+      />
+    </div>
+    {p.regenError ? (
+      <div data-testid="thumbnail-error" style={errorText}>
+        {p.regenError}
+      </div>
+    ) : null}
+  </>
+);
+
+async function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise<string>((resolvePromise, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolvePromise(String(reader.result));
+    reader.onerror = () => reject(new Error("could not read the image file"));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function postThumbnailRegenerate(concept: {
+  scene: string;
+  overlayText: string;
+  styleNotes: string;
+}): Promise<{ imageUrl: string | null; error: string | null }> {
+  const res = await fetchJsonResponse<{ ok?: boolean; imageUrl?: string; error?: string }>(
+    "/api/thumbnail/regenerate",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ concept }),
+    },
+  );
+  if (!res.ok || res.body?.ok !== true) {
+    return { imageUrl: null, error: res.body?.error ?? `regenerate failed: ${res.status}` };
+  }
+  return { imageUrl: res.body.imageUrl ?? null, error: null };
+}
+
+async function requestPortraitMutation(
+  init: RequestInit,
+  fallbackAction: string,
+): Promise<{ portrait: PortraitInfo | null; error: string | null }> {
+  const res = await fetchJsonResponse<{
+    ok?: boolean;
+    portrait?: PortraitInfo | null;
+    error?: string;
+  }>("/api/thumbnail/portrait", init);
+  if (!res.ok || res.body?.ok !== true) {
+    return { portrait: null, error: res.body?.error ?? `${fallbackAction} failed: ${res.status}` };
+  }
+  return { portrait: res.body.portrait ?? null, error: null };
+}
+
+async function uploadThumbnailPortrait(
+  file: File,
+): Promise<{ portrait: PortraitInfo | null; error: string | null }> {
+  const dataUrl = await readFileAsDataUrl(file);
+  const parsed = parsePortraitDataUrl(dataUrl);
+  if (parsed === null) return { portrait: null, error: "could not read the image file" };
+  return requestPortraitMutation(
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(parsed),
+    },
+    "swap",
+  );
+}
+
+async function resetThumbnailPortrait(): Promise<{
+  portrait: PortraitInfo | null;
+  error: string | null;
+}> {
+  return requestPortraitMutation({ method: "DELETE" }, "reset");
 }
 
 export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
@@ -120,11 +269,14 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    const controller = new AbortController();
     void (async () => {
       try {
-        const res = await fetch("/api/thumbnail");
-        const body = (await res.json()) as ThumbnailInfo & { error?: string };
-        if (!res.ok) throw new Error(body.error ?? `GET /api/thumbnail failed: ${res.status}`);
+        const res = await fetchJsonResponse<ThumbnailInfo & { error?: string }>("/api/thumbnail", {
+          signal: controller.signal,
+        });
+        if (!res.ok) throw new Error(res.body?.error ?? `GET /api/thumbnail failed: ${res.status}`);
+        const body = res.body;
         setInfo(body);
         setImageUrl(body.imageUrl);
         if (body.concept) {
@@ -133,29 +285,20 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
           setStyleNotes(body.concept.styleNotes);
         }
       } catch (err) {
+        if (controller.signal.aborted) return;
         setLoadError(err instanceof Error ? err.message : String(err));
       }
     })();
+    return () => controller.abort();
   }, []);
 
   const onRegenerate = async (): Promise<void> => {
     setBusy(true);
     setRegenError(null);
     try {
-      const res = await fetch("/api/thumbnail/regenerate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ concept: { scene, overlayText, styleNotes } }),
-      });
-      const body = (await res.json()) as { ok?: boolean; imageUrl?: string; error?: string };
-      if (!res.ok || body.ok !== true) {
-        // The server's message rides VERBATIM — a generation failure carries
-        // the API's own words, and paraphrasing them here would hide the one
-        // clue (a rejected model slug, a quota line) the user can act on.
-        setRegenError(body.error ?? `regenerate failed: ${res.status}`);
-        return;
-      }
-      setImageUrl(body.imageUrl ?? null);
+      const result = await postThumbnailRegenerate({ scene, overlayText, styleNotes });
+      if (result.error) setRegenError(result.error);
+      else setImageUrl(result.imageUrl);
     } catch (err) {
       setRegenError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -163,12 +306,6 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
     }
   };
 
-  /** Both portrait calls land here: update ONLY the portrait slice from the
-   * response instead of refetching /api/thumbnail whole — a full refetch
-   * would clobber concept text the user has typed but not regenerated yet
-   * (swap → edit text → one Regenerate is the intended loop; regenerating
-   * automatically on swap would spend an image call the user didn't ask
-   * for). */
   const applyPortrait = (portrait: PortraitInfo | null): void => {
     setInfo((prev) => (prev ? { ...prev, portrait } : prev));
   };
@@ -176,34 +313,9 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
   const onSwapFile = async (file: File): Promise<void> => {
     setPortraitError(null);
     try {
-      const dataUrl = await new Promise<string>((resolvePromise, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolvePromise(String(reader.result));
-        reader.onerror = () => reject(new Error("could not read the image file"));
-        reader.readAsDataURL(file);
-      });
-      const parsed = parsePortraitDataUrl(dataUrl);
-      if (parsed === null) {
-        setPortraitError("could not read the image file");
-        return;
-      }
-      const res = await fetch("/api/thumbnail/portrait", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(parsed),
-      });
-      const body = (await res.json()) as {
-        ok?: boolean;
-        portrait?: PortraitInfo | null;
-        error?: string;
-      };
-      if (!res.ok || body.ok !== true) {
-        // Server message VERBATIM, the regenerate handler's posture — a mime
-        // or size rejection names the accepted set / the cap.
-        setPortraitError(body.error ?? `swap failed: ${res.status}`);
-        return;
-      }
-      applyPortrait(body.portrait ?? null);
+      const result = await uploadThumbnailPortrait(file);
+      if (result.error) setPortraitError(result.error);
+      else applyPortrait(result.portrait);
     } catch (err) {
       setPortraitError(err instanceof Error ? err.message : String(err));
     }
@@ -212,17 +324,9 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
   const onUseDefault = async (): Promise<void> => {
     setPortraitError(null);
     try {
-      const res = await fetch("/api/thumbnail/portrait", { method: "DELETE" });
-      const body = (await res.json()) as {
-        ok?: boolean;
-        portrait?: PortraitInfo | null;
-        error?: string;
-      };
-      if (!res.ok || body.ok !== true) {
-        setPortraitError(body.error ?? `reset failed: ${res.status}`);
-        return;
-      }
-      applyPortrait(body.portrait ?? null);
+      const result = await resetThumbnailPortrait();
+      if (result.error) setPortraitError(result.error);
+      else applyPortrait(result.portrait);
     } catch (err) {
       setPortraitError(err instanceof Error ? err.message : String(err));
     }
@@ -240,8 +344,8 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
         info !== null && !unavailable && !loadError ? (
           <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
-              Regenerating replaces the video's .thumbnail.png and saves this concept for
-              future renders.
+              Regenerating replaces the video's .thumbnail.png and saves this concept for future
+              renders.
             </div>
             <button
               data-testid="thumbnail-regenerate-btn"
@@ -266,122 +370,23 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
           {unavailableMessage(info.reason)}
         </div>
       ) : (
-        <>
-          {info.status === "skipped" ? (
-            <div data-testid="thumbnail-skipped-note" style={{ ...subtitle, marginTop: 8 }}>
-              Thumbnail was skipped at the concept approval prompt — regenerating
-              replaces that decision.
-            </div>
-          ) : null}
-          <div style={imageBox}>
-              {imageUrl ? (
-                <img
-                  data-testid="thumbnail-image"
-                  src={imageUrl}
-                  alt="Current AI thumbnail"
-                  style={imageStyle}
-                />
-              ) : (
-                <div data-testid="thumbnail-placeholder" style={placeholder}>
-                  No thumbnail generated yet — edit the concept and hit Regenerate.
-                </div>
-              )}
-            </div>
-            {info.portrait ? (
-              <div data-testid="portrait-strip" style={portraitRow}>
-                <img
-                  data-testid="portrait-preview"
-                  src={info.portrait.url}
-                  alt="Portrait reference"
-                  style={portraitImg}
-                />
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div data-testid="portrait-source" style={portraitSourceStyle}>
-                    {portraitSourceLabel(info.portrait.source)}
-                  </div>
-                  <div style={footNote}>
-                    The swap applies to this project only and is used by future renders too.
-                  </div>
-                </div>
-                <button
-                  data-testid="portrait-swap-btn"
-                  style={swapBtn}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={busy}
-                >
-                  Swap face…
-                </button>
-                {info.portrait.source === "override" ? (
-                  <button
-                    data-testid="portrait-reset-btn"
-                    style={swapBtn}
-                    onClick={() => void onUseDefault()}
-                    disabled={busy}
-                  >
-                    Use default
-                  </button>
-                ) : null}
-                <input
-                  ref={fileInputRef}
-                  data-testid="portrait-file-input"
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  style={{ display: "none" }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    // Reset so picking the SAME file again still fires change
-                    // — re-swapping back to a face is a real flow.
-                    e.target.value = "";
-                    if (file) void onSwapFile(file);
-                  }}
-                />
-              </div>
-            ) : null}
-            {portraitError ? (
-              <div data-testid="portrait-error" style={errorText}>
-                {portraitError}
-              </div>
-            ) : null}
-            <div style={{ marginTop: 16 }}>
-              <label style={labelStyle}>
-                Overlay text — the words ON the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
-              </label>
-              <input
-                data-testid="thumbnail-overlay-input"
-                type="text"
-                maxLength={OVERLAY_CHAR_CAP}
-                value={overlayText}
-                onChange={(e) => setOverlayText(e.target.value)}
-                style={textInput}
-              />
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Scene — what the image shows</label>
-              <textarea
-                data-testid="thumbnail-scene-input"
-                value={scene}
-                onChange={(e) => setScene(e.target.value)}
-                rows={3}
-                style={{ ...textInput, resize: "vertical" }}
-              />
-            </div>
-            <div style={{ marginTop: 12 }}>
-              <label style={labelStyle}>Style notes — palette, lighting, mood</label>
-              <textarea
-                data-testid="thumbnail-style-input"
-                value={styleNotes}
-                onChange={(e) => setStyleNotes(e.target.value)}
-                rows={3}
-                style={{ ...textInput, resize: "vertical" }}
-              />
-            </div>
-            {regenError ? (
-              <div data-testid="thumbnail-error" style={errorText}>
-                {regenError}
-              </div>
-            ) : null}
-          </>
-        )}
+        <ThumbnailConceptForm
+          info={info}
+          imageUrl={imageUrl}
+          overlayText={overlayText}
+          scene={scene}
+          styleNotes={styleNotes}
+          busy={busy}
+          portraitError={portraitError}
+          regenError={regenError}
+          fileInputRef={fileInputRef}
+          onOverlayText={setOverlayText}
+          onScene={setScene}
+          onStyleNotes={setStyleNotes}
+          onSwapFile={(f) => void onSwapFile(f)}
+          onUseDefault={() => void onUseDefault()}
+        />
+      )}
     </ModalShell>
   );
 };

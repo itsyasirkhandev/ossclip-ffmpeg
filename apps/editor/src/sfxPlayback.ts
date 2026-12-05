@@ -93,10 +93,12 @@ export function previewVolume(gain: number): number {
  * lane, which re-runs the preload with the sound now in the list.
  */
 export function sfxPreloadIds(markers: readonly SfxPlaybackMarker[]): string[] {
+  const seen = new Set<string>();
   const ids: string[] = [];
   for (const m of markers) {
-    if (m.muted) continue;
-    if (!ids.includes(m.soundId)) ids.push(m.soundId);
+    if (m.muted || seen.has(m.soundId)) continue;
+    seen.add(m.soundId);
+    ids.push(m.soundId);
   }
   return ids;
 }

@@ -11,7 +11,8 @@ import {
   type SceneCue,
   type Segment,
 } from "@ossclip/core/browser";
-import { Overlay, blurTypingElement, buildArrayPatch, elementTextOf } from "../src/Overlay";
+import { Overlay } from "../src/Overlay";
+import { blurTypingElement, buildArrayPatch, elementTextOf } from "../src/overlayUtils";
 import { useEdits } from "../src/useEdits";
 import { onSaveEffect } from "../src/save";
 

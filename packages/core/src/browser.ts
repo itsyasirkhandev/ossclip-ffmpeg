@@ -194,3 +194,4 @@ export type {
   Transcript,
   Word,
 } from "./schema";
+export { withStableKeys } from "./stable-keys";

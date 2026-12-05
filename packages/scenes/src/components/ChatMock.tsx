@@ -4,6 +4,7 @@ import { ChatMockProps, type Theme } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
 import { chatBubbles, chatMetrics } from "../fit";
 import { editStyle, type ElementEdits } from "../editable";
+import { withStableKeys } from "@ossclip/core/browser";
 
 const Bubble: React.FC<{
   from: "user" | "agent";
@@ -44,19 +45,8 @@ const Bubble: React.FC<{
   );
 };
 
-/**
- * The comment-CTA keyword gets the reference's quote-and-caps treatment —
- * `"AGENTS"` — wherever it appears in a message. The producer only marks the
- * word (props.keyword); formatting lives here, never in LLM output
- * (FINDINGS §16). Quotes the LLM already added are absorbed, not doubled.
- */
-export function applyCtaKeyword(text: string, keyword: string | undefined): string {
-  if (!keyword) return text;
-  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.replace(new RegExp(`"?\\b${escaped}\\b"?`, "gi"), `"${keyword.toUpperCase()}"`);
-}
 
-export { chatBubbles } from "../fit";
+
 
 export const ChatMock: React.FC<{
   props: z.infer<typeof ChatMockProps>;
@@ -79,9 +69,9 @@ export const ChatMock: React.FC<{
         padding: "0 40px",
       }}
     >
-      {bubbles.map((b, i) => (
+      {withStableKeys(bubbles, (b) => `${b.from}-${b.text}`).map(({ key: bubbleKey, item: b, index: i }) => (
         <Bubble
-          key={i}
+          key={bubbleKey}
           from={b.from}
           text={b.text}
           delay={i * 8}

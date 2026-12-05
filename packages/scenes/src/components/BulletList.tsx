@@ -4,6 +4,7 @@ import { BulletListProps, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
 import { bulletMetrics } from "../fit";
 import { editStyle, type ElementEdits } from "../editable";
+import { withStableKeys } from "@ossclip/core/browser";
 
 /**
  * An enumeration (R16 §67): one bullet row per listed item, optional kicker
@@ -83,8 +84,8 @@ export const BulletList: React.FC<{
           {props.title}
         </div>
       ) : null}
-      {props.items.map((text, i) => (
-        <Item key={i} text={text} index={i} fontSize={fontSize} theme={theme} edits={edits} />
+      {withStableKeys(props.items, (text) => text).map(({ key: itemKey, item: text, index: i }) => (
+        <Item key={itemKey} text={text} index={i} fontSize={fontSize} theme={theme} edits={edits} />
       ))}
     </div>
   );

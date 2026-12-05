@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { flowLayout } from "../src/components/FlowDiagram";
-import { applyCtaKeyword } from "../src/components/ChatMock";
+import { flowLayout } from "../src/components/flow-layout";
+import { applyCtaKeyword } from "../src/components/chat-mock-utils";
 
 /**
  * The real `graphic-only` slot the diagram is laid out in. The old tests

@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { AbsoluteFill, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
 import type { KeptSpan, ResolvedRedaction } from "@ossclip/core/browser";
 import { frameWindow, playableSpans } from "./frames";
+import { gainAtSec, type GainSegment } from "./edl-audio";
+import { withStableKeys } from "@ossclip/core/browser";
 import { punchScalesFor, type PunchPlan } from "./punch-plan";
 import { activeRedactionsAt, redactionOverlayStyle } from "./redactions";
 
@@ -54,23 +56,7 @@ export interface EdlVideoProps {
  * removed gap is long enough to produce a visible jump.
  */
 /** One window of user audio gain on the OUTPUT clock (cue windows). */
-export interface GainSegment {
-  startSec: number;
-  endSec: number;
-  gain: number;
-}
 
-/**
- * The user gain at one output second — 1 outside every segment. Last match
- * wins, mirroring how later cues paint over earlier ones; windows come from
- * cues, which tile rather than overlap, so the rule is a tiebreak, not a
- * feature.
- */
-export function gainAtSec(segments: readonly GainSegment[], sec: number): number {
-  let g = 1;
-  for (const s of segments) if (sec >= s.startSec && sec < s.endSec) g = s.gain;
-  return g;
-}
 
 export const EdlVideo: React.FC<EdlVideoProps> = ({
   src,
@@ -104,7 +90,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: background }}>
-      {spans.map((sp, i) => {
+      {withStableKeys(spans, (sp) => `${sp.srcIn}-${sp.srcOut}-${sp.outIn}`).map(({ key: spanKey, item: sp, index: i }) => {
         // §115: from the end TIME. Beyond stacking two spans for a frame, a
         // duration that is one frame long also skews the fade ramp below,
         // which measures against `durationInFrames`.
@@ -115,7 +101,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
         // black/silent until a scrub-back forced a reload. Three seconds
         // costs at most one extra warm element and covers a cold seek.
         return (
-          <Sequence key={i} from={from} durationInFrames={durationInFrames} premountFor={fps * 3}>
+          <Sequence key={spanKey} from={from} durationInFrames={durationInFrames} premountFor={fps * 3}>
             <AbsoluteFill style={{ transform: `scale(${scales[i]})` }}>
               <OffthreadVideo
                 src={src}

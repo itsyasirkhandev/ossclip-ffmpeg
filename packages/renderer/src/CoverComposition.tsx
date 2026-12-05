@@ -40,14 +40,6 @@ export interface CoverCompProps {
   frame?: { width: number; height: number };
 }
 
-export const defaultCoverProps: CoverCompProps = {
-  frameFileName: "",
-  text: "COVER",
-  theme: defaultTheme,
-  frame: { width: 1080, height: 1920 },
-};
-
-export const COVER_ID = "cover";
 
 export const CoverComposition: React.FC<CoverCompProps> = ({
   frameFileName,

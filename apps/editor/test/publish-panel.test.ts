@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
+import { PublishPanel } from "../src/PublishPanel";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   NOT_CONFIGURED_MESSAGE,
   PANEL_YOUTUBE_PRIVACIES,
-  PublishPanel,
   SCHEDULE_PRESETS,
   formatMinSec,
   overCapNote,
@@ -16,7 +16,7 @@ import {
   toLocalInputValue,
   youtubePrivacyNote,
   type PublishInfo,
-} from "../src/PublishPanel";
+} from "../src/publishPanelUtils";
 
 // Same mount conventions as youtube-panel.test.ts: real createRoot, mocked
 // fetch, no module mocking.

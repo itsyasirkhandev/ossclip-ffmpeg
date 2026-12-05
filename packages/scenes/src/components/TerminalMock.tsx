@@ -3,6 +3,7 @@ import { z } from "zod/v4";
 import { TerminalMockProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
 import { editStyle, type ElementEdits } from "../editable";
+import { withStableKeys } from "@ossclip/core/browser";
 
 const Window: React.FC<{
   title: string;
@@ -42,8 +43,8 @@ const Window: React.FC<{
         <div style={{ marginLeft: 10, fontSize: 24, color: theme.muted }}>{title}</div>
       </div>
       <div style={{ padding: "18px 22px", display: "flex", flexDirection: "column", gap: 8 }}>
-        {lines.map((line, i) => (
-          <div key={i} style={{ fontSize: 27, color: theme.fg, whiteSpace: "pre" }}>
+        {withStableKeys(lines, (line) => line).map(({ key: lineKey, item: line }) => (
+          <div key={lineKey} style={{ fontSize: 27, color: theme.fg, whiteSpace: "pre" }}>
             {line}
           </div>
         ))}
@@ -69,9 +70,9 @@ export const TerminalMock: React.FC<{
         padding: "0 30px",
       }}
     >
-      {props.windows.map((w, i) => (
+      {withStableKeys(props.windows, (w) => `${w.title}-${w.lines.join("|")}`).map(({ key: winKey, item: w, index: i }) => (
         <Window
-          key={i}
+          key={winKey}
           title={w.title}
           lines={w.lines}
           delay={i * 6}

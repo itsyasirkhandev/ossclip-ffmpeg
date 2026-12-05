@@ -33,7 +33,7 @@ import { CONFIG_DIR } from "@ossclip/core";
  * so the `=== POSTHOG_PLACEHOLDER` checks stay ordinary comparisons.
  */
 export const POSTHOG_PLACEHOLDER = "phc_REPLACE_ME";
-export const POSTHOG_KEY: string =
+const POSTHOG_KEY: string =
   process.env.POSTHOG_API_KEY ?? "phc_B8y7hMMmHYVEmkUfiLfuBcWoWM5GjbnaT9oBZLZnyPB3";
 export const POSTHOG_HOST: string = process.env.POSTHOG_HOST ?? "https://eu.i.posthog.com";
 
@@ -234,13 +234,13 @@ export const NOTICE = [
   '  Details and the full event list: README, "Telemetry".',
 ].join("\n");
 
-export const RATING_PROMPT = "Rate ossclip so far? 1-5, Enter to skip: ";
+const RATING_PROMPT = "Rate ossclip so far? 1-5, Enter to skip: ";
 
 // ---------------------------------------------------------------------------
 // I/O
 // ---------------------------------------------------------------------------
 
-export function telemetryStatePath(configDir: string = CONFIG_DIR): string {
+function telemetryStatePath(configDir: string = CONFIG_DIR): string {
   return join(configDir, "telemetry.json");
 }
 

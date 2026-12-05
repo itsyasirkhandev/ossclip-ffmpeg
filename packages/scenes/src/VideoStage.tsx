@@ -125,146 +125,30 @@ export const VideoStage: React.FC<{
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
-  // The composition already knows its own frame — hand it to the geometry so
-  // a landscape export crops against 16:9 instead of the portrait assumption
-  // baked in when 9:16 was the only output (R15).
-  const outFrame = { width, height };
-  // With frame styling on, the stage lives INSIDE the padded box, so every
-  // slot number is measured against that box — the slot's percentages resolve
-  // against the same div that provides these dimensions, and a slot spanning
-  // the stage must not be sized by the full output. Off, this is `outFrame`
-  // verbatim, which is why the absent path renders exactly as it always did.
-  // …and the box is the PICTURE's, not the padded stage's: under `contain`
-  // the picture is only fitted into that stage and never reaches its edges,
-  // so the chrome has to shrink to it or the radius/border/shadow are drawn
-  // out in the background, away from the video. The two surfaces agree
-  // because both call the same `frameGeometry` with the same source.
-  const chrome = frameStyle ? frameGeometry(frameStyle, outFrame, sourceSize) : undefined;
-  const stageBox = chrome
-    ? { width: chrome.content.width, height: chrome.content.height }
-    : outFrame;
-  const slot = videoSlotAt(cues, t, face ?? undefined, sourceTextRegions ?? [], stageBox);
-  const backdrop = backdropOpacityAt(cues, t);
+  const computed = computeVideoStageState({
+    cues,
+    t,
+    outFrame: { width, height },
+    face,
+    zoomPlan,
+    sourceTextRegions,
+    sourceSize,
+    sourceFit,
+    colorGrade,
+    frameStyle,
+    themeBg: theme.bg,
+  });
 
-  const wPx = slot.rect.w * stageBox.width;
-  const hPx = slot.rect.h * stageBox.height;
-  const radiusPx = (slot.cornerRadius * Math.min(wPx, hPx)) / 2;
-
-  // The user's per-scene crop correction (`overrides.json` -> cue.video).
-  // Composed with the idle zoom rather than replacing it, so a scene that was
-  // nudged still breathes; NOT lerped across the layout transition, because a
-  // correction belongs to one scene and interpolating it into its neighbour
-  // would drag the neighbour's crop with it.
-  const activeCue = activeCueAt(cues, t);
-  const userVideo = activeCue?.video;
-
-  // §15: the idle zoom fades with the slot (graphic-only suppresses it) and
-  // is damped on the bubble — a zooming bubble reads as a wobble. Both fall
-  // out of the already-lerped slot state, so the damping stays continuous
-  // through layout transitions. It composes with EdlVideo's cut-driven
-  // punch-in multiplicatively (nested transforms). Per scene the AUTOMATIC
-  // layer is switchable (`autoZoom: false` — PLAN 2026-07-30 Task A3):
-  // "adjust the zoomed part" = switch it off and dial your own scale, or
-  // leave it on and correct multiplicatively on top.
-  const zoomRaw = zoomPlan && zoomPlan.length > 0 ? zoomScaleAt(zoomPlan, t) : 1;
-  const zoomDamp = Math.max(0, slot.opacity * (1 - 0.6 * slot.cornerRadius));
-  const autoZoom = userVideo?.autoZoom !== false;
-  // `contain` promises the WHOLE frame; the idle push would immediately crop
-  // it back — a 1.08 scale on an exactly-fitted picture trims 8% off every
-  // edge. So the automatic layer is off in that mode by construction, not by
-  // asking the user to remember to switch it off per scene. An explicit
-  // `cue.video.scale` still applies: that one is a decision, not a default.
-  const fitContain = sourceFit === "contain" && sourceSize !== undefined;
-  const zoom = autoZoom && !fitContain ? 1 + (zoomRaw - 1) * zoomDamp : 1;
-  const userScale = userVideo?.scale ?? 1;
-  const userDx = userVideo?.dx ?? 0;
-  const userDy = userVideo?.dy ?? 0;
-  // Built OUTSIDE the crop on purpose: the transform wraps ContentCrop below,
-  // so a user correction composes ON TOP of the framing plan instead of being
-  // consumed by it (see contentTransformFor's contract).
-  const contentTransform = contentTransformFor(zoom, userScale, userDx, userDy);
-
-  // Value-derived id (see colorGradeFilterId): two stages in one document can
-  // only collide when their grades are identical, which makes the collision
-  // a no-op instead of one stage silently wearing the other's grade.
-  const gradeId = colorGrade ? colorGradeFilterId(colorGrade) : null;
-
-  // The stage, built once and rendered identically in both branches — the
-  // absent path must produce the tree this always produced, and the frame path
-  // must produce THAT tree plus chrome, not a re-ordering of it.
   const stage = (
     <>
-      {colorGrade ? (
-        // Zero-sized and absolute: the element exists only to define the
-        // filter the slot's `filter: url(#…)` references; it must never take
-        // layout space in the stage.
-        <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden>
-          {/* colorInterpolationFilters="sRGB" is LOAD-BEARING: the SVG spec
-              defaults filter math to linearRGB, but core sampled the transfer
-              tables and built the matrix in sRGB (gamma) space — without the
-              override the browser un-gammas the pixels first and the whole
-              grade shifts brighter/washed. */}
-          <filter id={gradeId!} colorInterpolationFilters="sRGB">
-            <feComponentTransfer>
-              <feFuncR type="table" tableValues={colorGrade.tableR.join(" ")} />
-              <feFuncG type="table" tableValues={colorGrade.tableG.join(" ")} />
-              <feFuncB type="table" tableValues={colorGrade.tableB.join(" ")} />
-            </feComponentTransfer>
-            <feColorMatrix type="matrix" values={colorGrade.colorMatrix.join(" ")} />
-          </filter>
-        </svg>
+      {colorGrade && computed.gradeId ? (
+        <ColorGradeFilterDefs gradeId={computed.gradeId} colorGrade={colorGrade} />
       ) : null}
-      <AbsoluteFill style={{ background: theme.bg, opacity: backdrop }} />
-      <div
-        // Which scene's framing a grab on the picture edits (PLAN 2026-07-30
-        // Task B). ATTRIBUTE ONLY — no cursor, no pointerEvents here: editor
-        // affordances stay in the editor; the renderer just states whose
-        // video this is right now.
-        data-edit-video={activeCue?.id}
-        style={{
-          position: "absolute",
-          left: `${slot.rect.x * 100}%`,
-          top: `${slot.rect.y * 100}%`,
-          width: wPx,
-          height: hPx,
-          borderRadius: radiusPx,
-          overflow: "hidden",
-          opacity: slot.opacity,
-          // Under `contain` the picture no longer reaches the slot's edges. The
-          // gap shows whatever is BEHIND the slot: the frame's own background
-          // when one is configured (chrome), else the theme's colour — never
-          // black, so a letterbox never reads as an unintentional bar.
-          backgroundColor: fitContain && !chrome ? theme.bg : undefined,
-          // Slightly lift the bubble off the backdrop like the reference.
-          boxShadow: slot.cornerRadius > 0.5 ? "0 18px 60px rgba(0,0,0,0.55)" : undefined,
-        }}
-      >
-        <div
-          style={{
-            position: "absolute",
-            inset: 0,
-            // Grade before blur (stageFilterFor has the ordering argument);
-            // without a grade this is the exact blur string it always was.
-            filter: stageFilterFor(gradeId, slot.blurPx),
-            transform: contentTransform,
-            // Zoom toward the face, which the crop bias keeps in the upper part.
-            transformOrigin: "50% 40%",
-            // Crop bias consumed by EdlVideo's object-position (FINDINGS §11/§13):
-            // derived from the measured face so the head lands in the band.
-            ["--ossclip-obj-y" as string]: `${slot.objectPosY * 100}%`,
-            // …and the horizontal one, which only leaves centre for a source
-            // wider than the slot (a landscape take in a vertical frame).
-            ["--ossclip-obj-x" as string]: `${slot.objectPosX * 100}%`,
-          }}
-        >
-          {fitContain ? (
-            // The whole frame, inset and centred. The box carries the SOURCE's
-            // aspect, so EdlVideo's `object-fit: cover` has no overflow left to
-            // crop and its object-position bias becomes a no-op — the same
-            // property the mixed-framing fit path relies on. Takes precedence
-            // over the content-rect path below: `contain` means "exactly as
-            // recorded", bars in the source included.
-            <FitBox source={sourceSize!} slot={{ width: wPx, height: hPx }}>
+      <AbsoluteFill style={{ background: theme.bg, opacity: computed.backdrop }} />
+      <div data-edit-video={computed.activeCueId} style={computed.slotStyle}>
+        <div style={computed.mediaStyle}>
+          {computed.fitContain ? (
+            <FitBox source={sourceSize!} slot={computed.slotSize}>
               {children}
             </FitBox>
           ) : (
@@ -275,29 +159,164 @@ export const VideoStage: React.FC<{
               sourceSize={sourceSize}
               mode={contentCropMode}
               tSec={t}
-              slot={{ width: wPx, height: hPx }}
-              posX={slot.objectPosX}
-              posY={slot.objectPosY}
+              slot={computed.slotSize}
+              posX={computed.slot.objectPosX}
+              posY={computed.slot.objectPosY}
             >
               {children}
             </ContentCrop>
           )}
         </div>
-        <div style={{ position: "absolute", inset: 0, background: "black", opacity: slot.dim }} />
+        <div style={{ position: "absolute", inset: 0, background: "black", opacity: computed.slot.dim }} />
       </div>
     </>
   );
 
-  if (!frameStyle || !chrome) return <AbsoluteFill>{stage}</AbsoluteFill>;
+  if (!frameStyle || !computed.chrome) return <AbsoluteFill>{stage}</AbsoluteFill>;
+  return (
+    <FramedStageChrome frameStyle={frameStyle} chrome={computed.chrome} themeBg={theme.bg}>
+      {stage}
+    </FramedStageChrome>
+  );
+};
 
+function resolveAutoZoom(
+  zoomPlan: ZoomSegment[] | undefined,
+  slot: ReturnType<typeof videoSlotAt>,
+  autoZoom: boolean,
+  fitContain: boolean,
+  t: number,
+): number {
+  if (!autoZoom || fitContain || !zoomPlan || zoomPlan.length === 0) return 1;
+  const zoomDamp = Math.max(0, slot.opacity * (1 - 0.6 * slot.cornerRadius));
+  return 1 + (zoomScaleAt(zoomPlan, t) - 1) * zoomDamp;
+}
+
+function resolveStageContentTransform(
+  zoomPlan: ZoomSegment[] | undefined,
+  slot: ReturnType<typeof videoSlotAt>,
+  userVideo: SceneCue["video"],
+  fitContain: boolean,
+  t: number,
+): string | undefined {
+  const uv = userVideo ?? {};
+  const zoom = resolveAutoZoom(zoomPlan, slot, uv.autoZoom !== false, fitContain, t);
+  return contentTransformFor(zoom, uv.scale ?? 1, uv.dx ?? 0, uv.dy ?? 0);
+}
+
+function buildStageSlotStyle(
+  slot: ReturnType<typeof videoSlotAt>,
+  wPx: number,
+  hPx: number,
+  bgColor: string | undefined,
+): React.CSSProperties {
+  const radiusPx = (slot.cornerRadius * Math.min(wPx, hPx)) / 2;
+  return {
+    position: "absolute",
+    left: `${slot.rect.x * 100}%`,
+    top: `${slot.rect.y * 100}%`,
+    width: wPx,
+    height: hPx,
+    borderRadius: radiusPx,
+    overflow: "hidden",
+    opacity: slot.opacity,
+    backgroundColor: bgColor,
+    boxShadow: slot.cornerRadius > 0.5 ? "0 18px 60px rgba(0,0,0,0.55)" : undefined,
+  };
+}
+
+function resolveStageGeometry(
+  cues: SceneCue[],
+  t: number,
+  outFrame: { width: number; height: number },
+  face: FaceCrop | null | undefined,
+  sourceTextRegions: Array<{ y: number; h: number; startSec: number; endSec: number }> | undefined,
+  sourceSize: { width: number; height: number } | undefined,
+  frameStyle: FrameStyle | undefined,
+) {
+  const chrome = frameStyle ? frameGeometry(frameStyle, outFrame, sourceSize) : undefined;
+  const stageBox = chrome ? { width: chrome.content.width, height: chrome.content.height } : outFrame;
+  const slot = videoSlotAt(cues, t, face ?? undefined, sourceTextRegions ?? [], stageBox);
+  return { chrome, stageBox, slot, wPx: slot.rect.w * stageBox.width, hPx: slot.rect.h * stageBox.height };
+}
+
+function buildStageMediaStyle(
+  slot: ReturnType<typeof videoSlotAt>,
+  gradeId: string | null,
+  contentTransform: string | undefined,
+): React.CSSProperties {
+  return {
+    position: "absolute",
+    inset: 0,
+    filter: stageFilterFor(gradeId, slot.blurPx),
+    transform: contentTransform,
+    transformOrigin: "50% 40%",
+    ["--ossclip-obj-y" as string]: `${slot.objectPosY * 100}%`,
+    ["--ossclip-obj-x" as string]: `${slot.objectPosX * 100}%`,
+  };
+}
+
+function computeVideoStageState(args: {
+  cues: SceneCue[];
+  t: number;
+  outFrame: { width: number; height: number };
+  face?: FaceCrop | null;
+  zoomPlan?: ZoomSegment[];
+  sourceTextRegions?: Array<{ y: number; h: number; startSec: number; endSec: number }>;
+  sourceSize?: { width: number; height: number };
+  sourceFit: SourceFit;
+  colorGrade?: ColorGradeProps | null;
+  frameStyle?: FrameStyle;
+  themeBg: string;
+}) {
+  const { cues, t, outFrame, face, zoomPlan, sourceTextRegions, sourceSize, sourceFit, colorGrade, frameStyle, themeBg } = args;
+  const { chrome, stageBox, slot, wPx, hPx } = resolveStageGeometry(
+    cues, t, outFrame, face, sourceTextRegions, sourceSize, frameStyle,
+  );
+  const activeCue = activeCueAt(cues, t);
+  const fitContain = sourceFit === "contain" && sourceSize !== undefined;
+  const contentTransform = resolveStageContentTransform(zoomPlan, slot, activeCue?.video, fitContain, t);
+  const gradeId = colorGrade ? colorGradeFilterId(colorGrade) : null;
+  return {
+    chrome,
+    slot,
+    backdrop: backdropOpacityAt(cues, t),
+    slotSize: { width: wPx, height: hPx },
+    activeCueId: activeCue?.id,
+    fitContain,
+    gradeId,
+    slotStyle: buildStageSlotStyle(slot, wPx, hPx, fitContain && !chrome ? themeBg : undefined),
+    mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform),
+  };
+}
+
+const ColorGradeFilterDefs: React.FC<{
+  gradeId: string;
+  colorGrade: ColorGradeProps;
+}> = ({ gradeId, colorGrade }) => (
+  <svg width={0} height={0} style={{ position: "absolute" }} aria-hidden>
+    <filter id={gradeId} colorInterpolationFilters="sRGB">
+      <feComponentTransfer>
+        <feFuncR type="table" tableValues={colorGrade.tableR.join(" ")} />
+        <feFuncG type="table" tableValues={colorGrade.tableG.join(" ")} />
+        <feFuncB type="table" tableValues={colorGrade.tableB.join(" ")} />
+      </feComponentTransfer>
+      <feColorMatrix type="matrix" values={colorGrade.colorMatrix.join(" ")} />
+    </filter>
+  </svg>
+);
+
+const FramedStageChrome: React.FC<{
+  frameStyle: FrameStyle;
+  chrome: ReturnType<typeof frameGeometry>;
+  themeBg: string;
+  children: React.ReactNode;
+}> = ({ frameStyle, chrome, themeBg, children }) => {
   const bw = frameStyle.borderWidth;
   return (
     <AbsoluteFill
       style={{
-        background: frameBackgroundCss(frameStyle.background, frameImage) ?? theme.bg,
-        // The rasterizer clips at the frame edge, so the preview must too —
-        // at padding 0 the stroke's inset goes negative and would otherwise
-        // paint outside the composition.
+        background: frameBackgroundCss(frameStyle.background, frameImage) ?? themeBg,
         overflow: "hidden",
       }}
     >
@@ -307,19 +326,12 @@ export const VideoStage: React.FC<{
           inset: `${chrome.content.y}px ${chrome.content.x}px`,
           borderRadius: chrome.radius,
           overflow: "hidden",
-          // Transparent, so the letterbox gaps the fitted picture leaves fall
-          // through to the frame background painted on the outer AbsoluteFill —
-          // one unbroken surface behind the picture rather than a black pad.
           boxShadow: frameShadowCss(frameStyle),
         }}
       >
-        <AbsoluteFill>{stage}</AbsoluteFill>
+        <AbsoluteFill>{children}</AbsoluteFill>
       </div>
       {bw > 0 ? (
-        // A sibling rather than a border on the box above: `overflow: hidden`
-        // there would clip the outer half of the stroke, which the rasterizer
-        // draws in full, and no CSS border can straddle a content edge — it
-        // always sits wholly inside or wholly outside it.
         <div
           aria-hidden
           style={{
@@ -328,8 +340,6 @@ export const VideoStage: React.FC<{
             boxSizing: "border-box",
             border: frameBorderCss(frameStyle),
             borderRadius: chrome.radius + bw / 2,
-            // Outlined over the slot; without this the editor's
-            // click-to-edit-video would stop reaching the picture.
             pointerEvents: "none",
           }}
         />

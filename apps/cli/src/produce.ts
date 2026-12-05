@@ -313,7 +313,7 @@ export interface ProduceResult {
  * zod like the transcript itself: a hand-edited or truncated key must error,
  * not silently decide whether a cache is reused.
  */
-export const TranscriptKeySchema = z.object({
+const TranscriptKeySchema = z.object({
   model: z.string(),
   language: z.string().optional(),
   /**
@@ -1474,7 +1474,7 @@ export function renderSignalAction(
 // the reverse edge would be a cycle, and this module's import graph drags the
 // whole renderer into a server that is deliberately dependency-free.
 // Re-exported so existing importers (tests) keep their path.
-export { artifactPath, SIDE_IMAGE_SUBDIR } from "./paths";
+export { artifactPath } from "./paths";
 
 /**
  * `--dictionary "JSON, ossclip"` → `["JSON", "ossclip"]`. Comma-separated in
@@ -1577,7 +1577,7 @@ export function configuredBaseTheme(cfgTheme: unknown): { theme: Theme; warning?
  * drift from the file the step would write. Pure so the key's inputs are
  * pinned by a test.
  */
-export function thumbnailConceptCacheName(parts: {
+function thumbnailConceptCacheName(parts: {
   providerName: string;
   llmModel?: string;
   intent?: string;

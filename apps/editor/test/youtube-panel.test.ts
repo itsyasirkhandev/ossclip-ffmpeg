@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
+import { YoutubePanel } from "../src/YoutubePanel";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -7,7 +8,6 @@ import {
   TAGS_CHAR_LIMIT,
   TITLES_MAX,
   TITLES_MIN,
-  YoutubePanel,
   angleLabel,
   chapterStampLabel,
   hashtagsFromLine,
@@ -17,7 +17,7 @@ import {
   tagsToLine,
   type YoutubeInfo,
   type YoutubePackInfo,
-} from "../src/YoutubePanel";
+} from "../src/youtubePanelUtils";
 
 // Same mount conventions as thumbnail-panel.test.ts: real createRoot, mocked
 // fetch, no module mocking.

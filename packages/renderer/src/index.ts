@@ -1,9 +1,10 @@
+import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { bundle } from "@remotion/bundler";
 import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
 import { COMPOSITION_ID } from "./Root";
-import { COVER_ID } from "./CoverComposition";
+import { COVER_ID } from "./defaults";
 import { renderMediaOptions } from "./render-options";
 import type { RenderJobOptions } from "./render-options";
 import type { ProductionCompProps } from "./ProductionComposition";
@@ -23,6 +24,11 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 
 /** Entry point path — also used by `ossclip studio` to launch studio. */
 export const STUDIO_ENTRY = join(HERE, "entry.tsx");
+
+/** Resolve `@remotion/cli/package.json` through `@ossclip/renderer` so `ossclip studio` never depends on Remotion directly. */
+export function resolveRemotionCliPackage(): string {
+  return createRequire(import.meta.url).resolve("@remotion/cli/package.json");
+}
 
 import {
   renderProductionFfmpeg,
