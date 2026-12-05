@@ -164,7 +164,7 @@ describe("rasterizeSvgOverlays", () => {
 });
 
 describe("FFmpeg overlay visibility, animation, and SFX audio mixing", () => {
-  it("renders a visible SVG logo overlay in its time window and mixes SFX audio", async () => {
+  it.skipIf(!hasFfmpeg)("renders a visible SVG logo overlay in its time window and mixes SFX audio", async () => {
     const dir = await mkdtemp(join(tmpdir(), "ossclip-ffmpeg-parity-"));
     try {
       const videoPath = join(dir, "input.mp4");
