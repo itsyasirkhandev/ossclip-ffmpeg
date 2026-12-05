@@ -15,6 +15,7 @@ import { findOccurrences } from "./transcriptSelection";
 import { downloadTextFile, transcriptText } from "./transcriptExport";
 import { handleInlineEditKeyDown } from "./editorApi";
 import { peaksForWindow } from "./waveform";
+import { ContextMenu } from "./ContextMenu";
 
 import {
   TIMING_CANVAS_W,
@@ -209,6 +210,7 @@ export interface TranscriptPanelProps {
    * edge (`previewClockMappers.fromLive`), which the hit test below treats
    * like any other between-words instant: the highlight simply holds. */
   fromPlayerSec?: (sec: number) => number;
+  onAddOverlayAt?: (playerSec: number) => void;
 }
 
 function useTranscriptDraftState() {
@@ -2023,7 +2025,8 @@ const TranscriptWordItem: React.FC<{
   props: TranscriptPanelProps;
   core: TranscriptCore;
   timingState: TranscriptTiming;
-}> = ({ w, i, props, core, timingState }) => {
+  onWordContextMenu?: (e: React.MouseEvent, sec: number) => void;
+}> = ({ w, i, props, core, timingState, onWordContextMenu }) => {
   const { editing, setEditing, selLo, selHi, currentIndex, matches, matchList, matchCursor, commit, openRetype } = core;
   const lineKey = timingState.lineKeyOf(w.lineIndex);
   const isSelected = selLo !== null && selHi !== null && w.index >= selLo && w.index <= selHi;
@@ -2066,6 +2069,16 @@ const TranscriptWordItem: React.FC<{
           }}
           onClick={(e) => handleTranscriptWordClick(e, w, props, core)}
           onDoubleClick={() => openRetype(w)}
+          {...(onWordContextMenu
+            ? {
+                onContextMenu: (e: React.MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const toPlayerSec = props.toPlayerSec ?? IDENTITY_SEC;
+                  onWordContextMenu(e, toPlayerSec(w.start));
+                },
+              }
+            : {})}
           title={wordTitle}
           style={computedWordStyle}
         >
@@ -2889,8 +2902,17 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   } = core;
   const { requestDelete, restoreSelection } = editActions;
 
+  const [wordMenu, setWordMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
   return (
     <div data-testid="transcript-panel" ref={rootRef} style={{ ...panel, width }}>
+      {wordMenu !== null && props.onAddOverlayAt ? (
+        <ContextMenu
+          x={wordMenu.x}
+          y={wordMenu.y}
+          onClose={() => setWordMenu(null)}
+          items={[{ label: "Add logo/image here…", onPick: () => props.onAddOverlayAt?.(wordMenu.sec) }]}
+        />
+      ) : null}
       <TranscriptHeader props={props} core={core} />
       <div
         style={body}
@@ -2956,6 +2978,11 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
             props={props}
             core={core}
             timingState={timingState}
+            onWordContextMenu={
+              props.onAddOverlayAt
+                ? (e, sec) => setWordMenu({ x: e.clientX, y: e.clientY, sec })
+                : undefined
+            }
           />
         ))}
         <TranscriptSelectionMenu

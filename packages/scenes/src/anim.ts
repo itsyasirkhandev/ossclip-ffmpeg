@@ -9,11 +9,19 @@ import type { CSSProperties } from "react";
 export function useEnter(delayFrames = 0): number {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  return enterProgress(frame, fps, delayFrames);
+}
+
+function enterFrames(fps: number): number {
+  return Math.round(fps * 0.5);
+}
+
+export function enterProgress(frame: number, fps: number, delayFrames = 0): number {
   return spring({
     frame: frame - delayFrames,
     fps,
     config: { damping: 200, stiffness: 130 },
-    durationInFrames: Math.round(fps * 0.5),
+    durationInFrames: enterFrames(fps),
   });
 }
 

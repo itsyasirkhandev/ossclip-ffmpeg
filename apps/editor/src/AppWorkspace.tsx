@@ -1,9 +1,10 @@
 import React from "react";
 import { Player } from "@remotion/player";
 import type { AnyZodObject } from "remotion";
-import { ProductionComposition } from "@ossclip/renderer/composition";
+import { ProductionComposition, safeAreaFor } from "@ossclip/renderer/composition";
 import { nearestSfxWord } from "./sfxLane";
 import { Overlay } from "./Overlay";
+import { OverlayImageBox } from "./OverlayImageBox";
 import { Inspector } from "./Inspector";
 import { TranscriptPanel } from "./TranscriptPanel";
 import {
@@ -35,7 +36,7 @@ interface AppStageProps {
 }
 
 const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsScroll }) => {
-  const { stageAreaRefCb, stageAreaRef, viewPanRef, stageRef, playing, rate, playerRef, selection, selectScene, edits, onSave, selectedCue, onTransport, setVideoPreview, setGraphicPreview, setShowShortcuts, setDeletePlan, clock, setClockRefusedNotice, redactionSelection, selectRedaction, mergedRedactions, autoRedactionIds, setRedactionPreview, applyViewZoom, viewZoom } = s;
+  const { stageAreaRefCb, stageAreaRef, viewPanRef, stageRef, playing, rate, playerRef, selection, selectScene, edits, onSave, selectedCue, onTransport, setVideoPreview, setGraphicPreview, setShowShortcuts, setDeletePlan, clock, setClockRefusedNotice, redactionSelection, selectRedaction, mergedRedactions, autoRedactionIds, setRedactionPreview, applyViewZoom, viewZoom, playerProps, onOverlayPress, overlayImageBoxRef, overlaySelection, setOverlayRectPreview, commitOverlayRect } = s;
   return (
         <main id="editor-main" tabIndex={-1} style={stageWrap}>
           <div
@@ -83,7 +84,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
             <Player<AnyZodObject, PlayerProductionProps>
               ref={playerRef}
               component={ProductionComposition}
-              inputProps={live}
+              inputProps={playerProps ?? live}
               durationInFrames={Math.max(1, Math.round(live.outputDurationSec * live.settings.fps))}
               fps={live.settings.fps}
               compositionWidth={live.settings.width}
@@ -126,6 +127,17 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
               activeRedactions={mergedRedactions}
               autoRedactionIds={autoRedactionIds}
               onRedactionPreview={setRedactionPreview}
+              onOverlayPress={onOverlayPress}
+            />
+            <OverlayImageBox
+              ref={overlayImageBoxRef}
+              stageRef={stageRef}
+              playerRef={playerRef}
+              settings={live.settings}
+              safeArea={safeAreaFor(live.settings)}
+              selectedId={overlaySelection}
+              onPreview={setOverlayRectPreview}
+              onCommit={commitOverlayRect}
             />
             {/* The rate, visible and mouse-reachable (PLAN Task 2.4): a rate
                 only reachable by keyboard is a rate users lose track of.
@@ -229,7 +241,7 @@ function resolveTranscriptPanelStreams(s: AppState) {
 }
 
 const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const { playerRef, edits, setDeleteWordsPlan, transcriptWidth, setTranscriptWidth, workdirPath, dividerDragRef } = s;
+  const { playerRef, edits, setDeleteWordsPlan, transcriptWidth, setTranscriptWidth, workdirPath, dividerDragRef, overlayPlan, addOverlayAt } = s;
   const streams = resolveTranscriptPanelStreams(s);
   return (
     <>
@@ -245,6 +257,7 @@ const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ 
         workdir={workdirPath}
         toPlayerSec={streams.toPlayerSec}
         fromPlayerSec={streams.fromPlayerSec}
+        onAddOverlayAt={overlayPlan.words === null ? undefined : addOverlayAt}
       />
       <div
         data-testid="transcript-divider"
@@ -285,6 +298,11 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     selectRedaction, setVideoPreview, render, playerRef, clock, sfxWords, selectedSfx, selectedRedaction,
     addBlurAtPlayhead, ghostCues, selectedCue, anchorText, mergedRedactions, autoRedactionIds, manualRedactionIds,
     hiddenAutoRedactions,
+    overlayPlan,
+    overlayWords,
+    selectedOverlay,
+    overlayNoRoom,
+    openOverlayTray,
   } = s;
   return (
         <aside
@@ -355,6 +373,20 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
             // visibility signal — a production with no plan gets no palette,
             // because produce would drop what it added (the prop's doc).
             sfxMarker={selectedSfx}
+            overlayMarker={selectedOverlay}
+            overlayNoRoom={selectedOverlay !== null && overlayNoRoom.has(selectedOverlay.id)}
+            onOpenOverlayTray={openOverlayTray}
+            onAddOverlayAtPlayhead={
+              overlayPlan.words === null
+                ? undefined
+                : () => {
+                    const t = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
+                    const word = nearestSfxWord(overlayWords, t);
+                    if (word === null) return false;
+                    openOverlayTray({ mode: "add", word });
+                    return true;
+                  }
+            }
             sfxLibrary={sfxLibrary}
             sfxEnabled={sfxPlan.sfx !== null}
             lutMenu={lutMenu}

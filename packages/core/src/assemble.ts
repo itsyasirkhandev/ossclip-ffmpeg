@@ -136,6 +136,14 @@ export interface SfxCue {
   atSec: number;
   /** The sound's own gain times the placement's, resolved once here. */
   gain: number;
+  /** Optional sound duration in seconds for bounded preview playback. */
+  durationSec?: number;
+  /**
+   * The overlay this sound is the pop of (`resolveOverlayCues`); absent on a
+   * planned effect. The link lets an overlay with no room to show be dropped
+   * together with its pop instead of leaving a pop over nothing.
+   */
+  overlayId?: string;
 }
 
 /** Where staged sounds live inside the render's public dir. */
@@ -228,11 +236,11 @@ export function resolveSfxCues(
     exists?: (absPath: string) => boolean;
     sceneStarts?: ReadonlyMap<string, number>;
   } = {},
-): { cues: SfxCue[]; dropped: SfxValidationIssue[] } {
+): { cues: SfxCue[]; cuePlacements: number[]; dropped: SfxValidationIssue[] } {
   const exists = opts.exists ?? (() => true);
   const sceneStarts = opts.sceneStarts ?? new Map<string, number>();
   const byId = new Map(sounds.map((s) => [s.id, s]));
-  const cues: SfxCue[] = [];
+  const cues: { cue: SfxCue; placement: number }[] = [];
   const dropped: SfxValidationIssue[] = [];
 
   for (let i = 0; i < placements.length; i++) {
@@ -304,18 +312,21 @@ export function resolveSfxCues(
       atSec = mapped.start;
     }
     cues.push({
-      soundFile: sfxStagedFile(sound),
-      atSec,
-      // ONE multiplication, here — the renderer receives a number and does no
-      // mixing arithmetic of its own, so what the editor shows as a gain and
-      // what the render plays can never disagree.
-      gain: sound.gain * (p.gain ?? 1),
+      placement: i,
+      cue: {
+        soundFile: sfxStagedFile(sound),
+        atSec,
+        // ONE multiplication, here — the renderer receives a number and does no
+        // mixing arithmetic of its own, so what the editor shows as a gain and
+        // what the render plays can never disagree.
+        gain: sound.gain * (p.gain ?? 1),
+      },
     });
   }
 
   // Sorted by time: the plan is already word-sorted, but a cut can only ever
   // preserve order, and a track the renderer walks in time order is one a
   // human reading render-props.json can check against the video.
-  cues.sort((a, b) => a.atSec - b.atSec);
-  return { cues, dropped };
+  cues.sort((a, b) => a.cue.atSec - b.cue.atSec);
+  return { cues: cues.map((c) => c.cue), cuePlacements: cues.map((c) => c.placement), dropped };
 }

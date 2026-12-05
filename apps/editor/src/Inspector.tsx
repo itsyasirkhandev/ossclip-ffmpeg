@@ -36,6 +36,13 @@ import {
   type LutMenu,
 } from "./colorPanel";
 import { sfxAudioUrl, type SfxLibrarySound, type SfxMarker } from "./sfxLane";
+import {
+  overlayDefaultDurationSec,
+  overlayMediaUrl,
+  type OverlayMarker,
+  type OverlayTrayRequest,
+} from "./overlayLane";
+import { handPlacedStartRect } from "./overlayBox";
 import { FontCombobox } from "./FontCombobox";
 import { type Selection, type VideoPreview } from "./Overlay";
 import { buildArrayPatch, elementTextOf } from "./overlayUtils";
@@ -148,6 +155,27 @@ export interface InspectorProps {
    * is selected.
    */
   sfxMarker?: SfxMarker | null;
+  /**
+   * The overlay chip the lane has selected (`overlayLaneMarkers`). Same
+   * whole-panel, mutually-exclusive contract as `sfxMarker` — App keeps the
+   * three selection namespaces exclusive.
+   */
+  overlayMarker?: OverlayMarker | null;
+  /**
+   * The selected overlay has no room beside the captions, so the render drops
+   * it and its pop (final review I3). The panel says so and offers to place it
+   * by hand, since a hand-placed box dodges nothing.
+   */
+  overlayNoRoom?: boolean;
+  /** Opens the tray (Task 8) — here, in swap mode for the selected chip. */
+  onOpenOverlayTray?: (req: OverlayTrayRequest) => void;
+  /**
+   * "Add an image" → "Add at playhead": App snaps the playhead to a kept
+   * word (the overlay lane's anchors) and opens the tray in add mode —
+   * the library grid Swap uses. Returns false when no word is there.
+   * Absent (no transcript) hides the section.
+   */
+  onAddOverlayAtPlayhead?: () => boolean;
   /**
    * `/api/sfx/library` — every sound INSTALLED, level-agnostic on purpose:
    * the model's `--sfx-level` gate prices the model's own plan, and an
@@ -432,6 +460,40 @@ const SfxAddSection: React.FC<{
           ) : null}
         </>
       )}
+    </div>
+  );
+};
+
+/**
+ * "Add an image" (overlay-transform): the sound palette's twin, minus the
+ * dropdown — the pick happens in the tray's library grid (the one Swap
+ * opens), where you can SEE the pictures, add a new one by URL or file,
+ * and place it in one go. Not gated on an sfx plan: an overlay needs only
+ * a transcript word to anchor to.
+ */
+const OverlayAddSection: React.FC<{ onAddAtPlayhead: () => boolean }> = ({ onAddAtPlayhead }) => {
+  const [refused, setRefused] = React.useState(false);
+  return (
+    <div style={section} data-testid="overlay-add-section">
+      <span style={label}>Add an image</span>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button
+          data-testid="overlay-add"
+          style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
+          onClick={() => {
+            blurActive();
+            setRefused(!onAddAtPlayhead());
+          }}
+        >
+          Add at playhead
+        </button>
+      </div>
+      {refused ? (
+        <div data-testid="overlay-add-refused" style={{ fontSize: 12, color: "#FFE14D" }}>
+          No transcript word under the playhead — an image is anchored to a word, so park the
+          playhead over speech and try again.
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -3795,6 +3857,7 @@ const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ props }) =>
         // actually having a plan (the prop's own doc).
         <SfxAddSection edits={edits} library={sfxLibrary} wordAtPlayhead={sfxWordAtPlayhead} />
       ) : null}
+      {props.onAddOverlayAtPlayhead ? <OverlayAddSection onAddAtPlayhead={props.onAddOverlayAtPlayhead} /> : null}
       <ProjectRunInfoSection runInfo={runInfo} producer={producer} totals={totals} clip={clip} mmss={mmss} />
       <div style={section}>
         {/* R21 §105 — the standard honesty line. It stays even on a no-LLM
@@ -3808,13 +3871,174 @@ const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ props }) =>
   );
 };
 
+const OverlayTimingSection: React.FC<{
+  m: NonNullable<InspectorProps["overlayMarker"]>;
+  edits: InspectorProps["edits"];
+}> = ({ m, edits }) => {
+  const fallback = overlayDefaultDurationSec(m.look);
+  return (
+    <>
+      <div style={row}>
+        <span style={label}>Look</span>
+        <div style={{ display: "flex", gap: 12, fontSize: 13 }}>
+          {(["overlay", "card"] as const).map((look) => (
+            <label key={look} style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
+              <input
+                type="radio"
+                name={`overlay-look-${m.id}`}
+                data-testid={`overlay-look-${look}`}
+                checked={m.look === look}
+                onChange={() => edits.patchOverlay(m.id, { look })}
+              />
+              {look}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div style={row}>
+        <label style={label} htmlFor={`overlay-duration-${m.id}`}>
+          duration{"  "}
+          <span style={{ color: "#EDEDF2" }}>
+            {m.durationSec !== undefined ? `${m.durationSec.toFixed(1)}s` : `default (${fallback.toFixed(1)}s)`}
+          </span>
+        </label>
+        <input
+          id={`overlay-duration-${m.id}`}
+          type="range"
+          data-testid="overlay-duration"
+          min={0.5}
+          max={6}
+          step={0.1}
+          value={m.durationSec ?? fallback}
+          onChange={(e) => edits.patchOverlay(m.id, { durationSec: Number(e.target.value) }, true)}
+        />
+        <button
+          type="button"
+          data-testid="overlay-duration-default"
+          style={button}
+          disabled={m.durationSec === undefined}
+          onClick={() => {
+            blurActive();
+            edits.resetOverlayDuration(m.id);
+          }}
+        >
+          default
+        </button>
+      </div>
+    </>
+  );
+};
+
+const OverlayInspectorView: React.FC<{
+  overlayMarker: NonNullable<InspectorProps["overlayMarker"]>;
+  props: InspectorProps;
+}> = ({ overlayMarker: m, props }) => {
+  const { edits, frame, overlayNoRoom = false, onOpenOverlayTray } = props;
+  const statusTag = m.removed ? " (removed)" : m.added ? " (added)" : "";
+  return (
+    <div>
+      <header style={section}>
+        <span style={label}>Overlay</span>
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+          {m.name}
+          {statusTag ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}>{statusTag}</span> : null}
+        </h3>
+        <p style={{ margin: 0, fontSize: 12, color: "#9A9AA3" }}>
+          anchored to word {m.word} · drag the chip to retime
+        </p>
+      </header>
+      <div style={section}>
+        <div style={row}>
+          <span style={label}>Image</span>
+          <button
+            type="button"
+            data-testid="overlay-image"
+            style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33", display: "flex", gap: 8, alignItems: "center" }}
+            disabled={!onOpenOverlayTray}
+            onClick={() => {
+              blurActive();
+              onOpenOverlayTray?.({ mode: "swap", id: m.id });
+            }}
+          >
+            <img src={overlayMediaUrl(m.file)} alt="" width={56} height={28} style={{ height: 28, maxWidth: 56, width: "auto", objectFit: "contain" }} />
+            Swap image...
+          </button>
+        </div>
+        <OverlayTimingSection m={m} edits={edits} />
+        <div style={{ ...row, flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <button
+            type="button"
+            data-testid="overlay-reset-position"
+            style={button}
+            disabled={!m.placedByHand}
+            onClick={() => {
+              blurActive();
+              edits.resetOverlayRect(m.id);
+            }}
+            title="Return this image to automatic placement above the captions"
+          >
+            Reset position
+          </button>
+          <span style={{ fontSize: 11, color: "#9A9AA3" }}>
+            {m.placedByHand ? "drag or resize on the video" : "auto-placed · drag on the video to move"}
+          </span>
+        </div>
+        {overlayNoRoom ? (
+          <div data-testid="overlay-no-room" style={{ fontSize: 11, color: "#F0B429", lineHeight: 1.4 }}>
+            Not shown: no room beside the captions ({frame.width}×{frame.height}). Switch to Card or drag on the video to show it.
+          </div>
+        ) : null}
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            data-testid="overlay-sound"
+            checked={m.sound !== null}
+            onChange={(e) => edits.patchOverlay(m.id, { sound: e.target.checked ? m.defaultSound : null })}
+          />
+          Pop sound
+        </label>
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          {m.removed ? (
+            <button
+              type="button"
+              data-testid="overlay-restore"
+              style={button}
+              onClick={() => {
+                blurActive();
+                edits.restoreOverlay(m.id);
+              }}
+            >
+              Restore overlay
+            </button>
+          ) : (
+            <button
+              type="button"
+              data-testid="overlay-delete"
+              style={button}
+              onClick={() => {
+                blurActive();
+                edits.removeOverlay(m.id);
+              }}
+            >
+              Remove overlay
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const Inspector: React.FC<InspectorProps> = (props) => {
-  const { selectedRedaction = null, sfxMarker = null, selection, cue } = props;
+  const { selectedRedaction = null, sfxMarker = null, overlayMarker = null, selection, cue } = props;
   if (selectedRedaction) {
     return <RedactionInspectorView selectedRedaction={selectedRedaction} props={props} />;
   }
   if (sfxMarker) {
     return <SfxInspectorView sfxMarker={sfxMarker} props={props} />;
+  }
+  if (overlayMarker) {
+    return <OverlayInspectorView overlayMarker={overlayMarker} props={props} />;
   }
   if (selection?.elementId && cue) {
     return <ElementInspectorView selection={{ sceneId: selection.sceneId, elementId: selection.elementId }} cue={cue} props={props} />;
