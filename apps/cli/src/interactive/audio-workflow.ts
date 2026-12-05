@@ -10,7 +10,7 @@ import {
   separateArgs,
 } from "../media";
 import { livePickerDeps, pickPath, pickerAvailable, type PickerDeps } from "./picker";
-import { log, select, text, unwrap } from "./prompts";
+import { log, promptExistingFilePath, select, text, unwrap } from "./prompts";
 import { isInteractive } from "./tty";
 import { StageAnimator } from "../ui/animation";
 
@@ -83,6 +83,89 @@ export function audioWorkflowPaths(videoPath: string): {
  * goes straight to picking the enhanced track (combine falls back to the
  * original video when no `_silent` exists, muxing the new audio over it).
  */
+async function extractSilentAndAudio(
+  videoPath: string,
+  silent: string,
+  extractedAudio: string,
+  ffmpeg: string,
+): Promise<void> {
+  log.info("Extracting silent video and audio with FFmpeg…");
+  try {
+    const { videoArgs, audioArgs } = separateArgs(videoPath, silent, extractedAudio);
+    await run(ffmpeg, videoArgs);
+    await run(ffmpeg, audioArgs);
+    log.success(`Audio extracted: ${extractedAudio}`);
+    log.step("Opening file location so you can drag the audio into your enhancer…");
+    revealInFileManager(extractedAudio);
+  } catch (err: unknown) {
+    log.error(`FFmpeg extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw err;
+  }
+}
+
+async function resolveAudioChoice(
+  chosenAudio: string,
+  baseName: string,
+  deps: AudioWorkflowDeps,
+): Promise<string | undefined> {
+  if (chosenAudio === REFRESH_AUDIO) return undefined;
+  if (chosenAudio === BROWSE_FILE) {
+    const picked = await pickPath("file", deps.pickerDeps);
+    return picked && existsSync(picked) ? resolve(picked) : undefined;
+  }
+  if (chosenAudio === TYPE_PATH) return promptExistingFilePath("Path to enhanced audio file", `${baseName}_enhanced.wav`);
+  return resolve(chosenAudio);
+}
+
+async function selectEnhancedAudioPath(
+  videoPath: string,
+  baseName: string,
+  deps: AudioWorkflowDeps,
+  initialAudio?: string,
+): Promise<string> {
+  let audioPath = initialAudio ? resolve(initialAudio) : undefined;
+  while (!audioPath || !existsSync(audioPath)) {
+    const scanned = scanAudios(dirname(videoPath), baseName).map((a) => ({
+      value: a.path,
+      label: a.label,
+      hint: a.hint,
+    }));
+    const actions: Array<{ value: string; label: string; hint?: string }> = [
+      ...(deps.canBrowse ? [{ value: BROWSE_FILE, label: "Browse for audio file…" }] : []),
+      { value: REFRESH_AUDIO, label: "Refresh audio list (waiting for export/save…)" },
+      { value: TYPE_PATH, label: "Type audio path…" },
+    ];
+    const audioChoices = [...scanned, ...actions];
+
+    const chosenAudio = unwrap(
+      await select({ message: "Select enhanced audio file", options: audioChoices }),
+    ) as string;
+    audioPath = await resolveAudioChoice(chosenAudio, baseName, deps);
+  }
+  return audioPath;
+}
+
+async function muxVideoWithAudio(
+  sourceVideo: string,
+  audioPath: string,
+  combined: string,
+  ffmpeg: string,
+): Promise<void> {
+  log.info(`Combining video and audio…\n  Video: ${sourceVideo}\n  Audio: ${audioPath}`);
+  const combining = isInteractive()
+    ? new StageAnimator("COMBINE", `Muxing ${basename(sourceVideo)} + ${basename(audioPath)}`).start()
+    : null;
+  try {
+    await run(ffmpeg, combineArgs(sourceVideo, audioPath, combined));
+    combining?.stop();
+    log.success(`Combined video created: ${combined}`);
+  } catch (err: unknown) {
+    combining?.stop();
+    log.error(`FFmpeg combine failed: ${err instanceof Error ? err.message : String(err)}`);
+    throw err;
+  }
+}
+
 export async function runAudioWorkflow(opts: {
   videoPath: string;
   mode: AudioWorkflowChoice;
@@ -91,91 +174,15 @@ export async function runAudioWorkflow(opts: {
   audio?: string;
 }): Promise<string> {
   const { videoPath, mode, deps } = opts;
-  const { silent, audio: extractedAudio, combined } = audioWorkflowPaths(videoPath);
-  const baseName = audioWorkflowPaths(videoPath).baseName;
+  const { silent, audio: extractedAudio, combined, baseName } = audioWorkflowPaths(videoPath);
 
   if (mode === "extract") {
-    log.info("Extracting silent video and audio with FFmpeg…");
-    try {
-      const { videoArgs, audioArgs } = separateArgs(videoPath, silent, extractedAudio);
-      await run(deps.ffmpeg, videoArgs);
-      await run(deps.ffmpeg, audioArgs);
-      log.success(`Audio extracted: ${extractedAudio}`);
-      log.step("Opening file location so you can drag the audio into your enhancer…");
-      revealInFileManager(extractedAudio);
-    } catch (err: unknown) {
-      log.error(`FFmpeg extraction failed: ${err instanceof Error ? err.message : String(err)}`);
-      throw err;
-    }
+    await extractSilentAndAudio(videoPath, silent, extractedAudio, deps.ffmpeg);
   }
 
-  // Select enhanced audio (refresh / browse / type until a real file is picked).
-  let audioPath = opts.audio ? resolve(opts.audio) : undefined;
-  while (!audioPath || !existsSync(audioPath)) {
-    const foundAudios = scanAudios(dirname(videoPath), baseName);
-    const audioChoices: Array<{ value: string; label: string; hint?: string }> = foundAudios.map(
-      (a) => ({ value: a.path, label: a.label, hint: a.hint }),
-    );
-
-    if (deps.canBrowse) {
-      audioChoices.push({ value: BROWSE_FILE, label: "Browse for audio file…" });
-    }
-    audioChoices.push({ value: REFRESH_AUDIO, label: "Refresh audio list (waiting for export/save…)" });
-    audioChoices.push({ value: TYPE_PATH, label: "Type audio path…" });
-
-    const chosenAudio = unwrap(
-      await select({
-        message: "Select enhanced audio file",
-        options: audioChoices,
-      }),
-    ) as string;
-
-    if (chosenAudio === REFRESH_AUDIO) {
-      continue;
-    } else if (chosenAudio === BROWSE_FILE) {
-      const picked = await pickPath("file", deps.pickerDeps);
-      if (picked && existsSync(picked)) {
-        audioPath = resolve(picked);
-      }
-    } else if (chosenAudio === TYPE_PATH) {
-      const typed = unwrap(
-        await text({
-          message: "Path to enhanced audio file",
-          placeholder: `${baseName}_enhanced.wav`,
-          validate: (v) => (!v || !existsSync(v) ? "File does not exist" : undefined),
-        }),
-      ) as string;
-      if (typed) audioPath = resolve(typed);
-    } else {
-      audioPath = resolve(chosenAudio);
-    }
-  }
-
-  // Combine silent video (or original) with the enhanced audio.
+  const audioPath = await selectEnhancedAudioPath(videoPath, baseName, deps, opts.audio);
   const sourceVideoToCombine = existsSync(silent) ? silent : videoPath;
-  log.info(
-    `Combining video and audio…\n  Video: ${sourceVideoToCombine}\n  Audio: ${audioPath}`,
-  );
-  // The mux of a long source (+faststart rewrites the whole file) leaves
-  // seconds of dead air that reads as a hung CLI (2026-09-28 report), so an
-  // elapsed-time spinner runs for the duration. StageAnimator no-ops on
-  // non-TTY; the log.info above is the feedback there.
-  const combining = isInteractive()
-    ? new StageAnimator(
-        "COMBINE",
-        `Muxing ${basename(sourceVideoToCombine)} + ${basename(audioPath)}`,
-      ).start()
-    : null;
-  try {
-    await run(deps.ffmpeg, combineArgs(sourceVideoToCombine, audioPath, combined));
-    combining?.stop();
-    log.success(`Combined video created: ${combined}`);
-  } catch (err: unknown) {
-    combining?.stop();
-    log.error(`FFmpeg combine failed: ${err instanceof Error ? err.message : String(err)}`);
-    throw err;
-  }
-
+  await muxVideoWithAudio(sourceVideoToCombine, audioPath, combined, deps.ffmpeg);
   return combined;
 }
 

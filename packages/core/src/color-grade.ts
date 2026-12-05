@@ -337,63 +337,68 @@ export interface CubeLut {
  * parse time. `Number`, never `parseFloat` with a locale — a comma decimal
  * must fail loudly, not truncate silently.
  */
+function parseCubeTriple(fields: string[], line: string): [number, number, number] {
+  if (fields.length !== 3) throw new Error(`.cube: expected 3 values per line, got "${line}"`);
+  const nums = fields.map(Number) as [number, number, number];
+  if (nums.some((n) => !Number.isFinite(n))) {
+    throw new Error(`.cube: non-numeric value in line "${line}"`);
+  }
+  return nums;
+}
+
+interface CubeParseState {
+  size?: number;
+  title?: string;
+  domainMin: [number, number, number];
+  domainMax: [number, number, number];
+  values: number[];
+}
+
+function parseCubeSize(raw: string | undefined): number {
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n < 2 || n > 256) {
+    throw new Error(`.cube: LUT_3D_SIZE must be an integer in 2..256, got "${raw}"`);
+  }
+  return n;
+}
+
+const CUBE_KEYWORDS: Record<string, (fields: string[], line: string, state: CubeParseState) => void> = {
+  TITLE: (fields, line, state) => {
+    state.title = line.slice(fields[0]!.length).trim().replace(/^"(.*)"$/, "$1");
+  },
+  LUT_1D_SIZE: () => { throw new Error(".cube: 1D LUTs not supported"); },
+  LUT_3D_SIZE: (fields, _line, state) => { state.size = parseCubeSize(fields[1]); },
+  DOMAIN_MIN: (fields, line, state) => {
+    const n = parseCubeTriple(fields.slice(1), line);
+    state.domainMin = [n[0], n[1], n[2]];
+  },
+  DOMAIN_MAX: (fields, line, state) => {
+    const n = parseCubeTriple(fields.slice(1), line);
+    state.domainMax = [n[0], n[1], n[2]];
+  },
+};
+
+function parseCubeLine(line: string, state: CubeParseState): void {
+  const fields = line.split(/\s+/);
+  const first = fields[0]!;
+  const handler = CUBE_KEYWORDS[first.toUpperCase()];
+  if (handler) { handler(fields, line, state); return; }
+  if (/^[A-Za-z_]/.test(first)) throw new Error(`.cube: unrecognized keyword "${first}"`);
+  state.values.push(...parseCubeTriple(fields, line));
+}
+
 export function parseCubeLut(text: string): CubeLut {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  let size: number | undefined;
-  let title: string | undefined;
-  const domainMin: [number, number, number] = [0, 0, 0];
-  const domainMax: [number, number, number] = [1, 1, 1];
-  const values: number[] = [];
-
-  const parseTriple = (fields: string[], line: string): [number, number, number] => {
-    if (fields.length !== 3) throw new Error(`.cube: expected 3 values per line, got "${line}"`);
-    const nums = fields.map(Number) as [number, number, number];
-    if (nums.some((n) => !Number.isFinite(n))) {
-      throw new Error(`.cube: non-numeric value in line "${line}"`);
-    }
-    return nums;
-  };
-
-  for (const raw of lines) {
+  const state: CubeParseState = { domainMin: [0, 0, 0], domainMax: [1, 1, 1], values: [] };
+  for (const raw of text.replace(/^\uFEFF/, "").split(/\r?\n/)) {
     const line = raw.trim();
-    if (line === "" || line.startsWith("#")) continue;
-    const fields = line.split(/\s+/);
-    const first = fields[0]!; // a trimmed non-empty line always has a first field
-    const keyword = first.toUpperCase();
-    if (keyword === "TITLE") {
-      // Everything after the keyword, quotes stripped — titles contain spaces.
-      title = line.slice(first.length).trim().replace(/^"(.*)"$/, "$1");
-      continue;
-    }
-    if (keyword === "LUT_1D_SIZE") throw new Error(".cube: 1D LUTs not supported");
-    if (keyword === "LUT_3D_SIZE") {
-      const n = Number(fields[1]);
-      if (!Number.isInteger(n) || n < 2 || n > 256) {
-        throw new Error(`.cube: LUT_3D_SIZE must be an integer in 2..256, got "${fields[1]}"`);
-      }
-      size = n;
-      continue;
-    }
-    if (keyword === "DOMAIN_MIN" || keyword === "DOMAIN_MAX") {
-      const nums = parseTriple(fields.slice(1), line);
-      const target = keyword === "DOMAIN_MIN" ? domainMin : domainMax;
-      for (let i = 0; i < 3; i++) target[i] = nums[i]!;
-      continue;
-    }
-    if (/^[A-Za-z_]/.test(first)) {
-      throw new Error(`.cube: unrecognized keyword "${first}"`);
-    }
-    values.push(...parseTriple(fields, line));
+    if (line !== "" && !line.startsWith("#")) parseCubeLine(line, state);
   }
-
-  if (size === undefined) throw new Error(".cube: missing LUT_3D_SIZE");
-  const expected = 3 * size ** 3;
-  if (values.length !== expected) {
-    throw new Error(
-      `.cube: expected ${size}³ = ${expected / 3} data lines, got ${values.length / 3}`,
-    );
+  if (state.size === undefined) throw new Error(".cube: missing LUT_3D_SIZE");
+  const expected = 3 * state.size ** 3;
+  if (state.values.length !== expected) {
+    throw new Error(`.cube: expected ${state.size}³ = ${expected / 3} data lines, got ${state.values.length / 3}`);
   }
-  return { size, domainMin, domainMax, data: Float32Array.from(values), title };
+  return { size: state.size, domainMin: state.domainMin, domainMax: state.domainMax, data: Float32Array.from(state.values), title: state.title };
 }
 
 /** Trilinear sample. Input mapped through the LUT's domain; output clamped 0..1. */

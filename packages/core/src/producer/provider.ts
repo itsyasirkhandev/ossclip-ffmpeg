@@ -19,6 +19,16 @@ import type { LlmUsage } from "./usage";
  */
 export type CallTier = "editorial" | "mechanical";
 
+export interface LlmCompleteRequest<T> {
+  system: string;
+  user: string;
+  schema: z.ZodType<T>;
+  schemaName: string;
+  maxTokens?: number;
+  /** Defaults to `editorial` — a caller that says nothing gets the good model. */
+  tier?: CallTier;
+}
+
 export interface LlmProvider {
   readonly name: string;
   /**
@@ -28,15 +38,24 @@ export interface LlmProvider {
    * that cost". Providers append; nobody else writes to it.
    */
   readonly usage: readonly LlmUsage[];
-  complete<T>(req: {
-    system: string;
-    user: string;
-    schema: z.ZodType<T>;
-    schemaName: string;
-    maxTokens?: number;
-    /** Defaults to `editorial` — a caller that says nothing gets the good model. */
-    tier?: CallTier;
-  }): Promise<T>;
+  complete<T>(req: LlmCompleteRequest<T>): Promise<T>;
+}
+
+/** Shared base for composite providers that merge sub-provider usage records. */
+export abstract class DelegatingLlmProvider implements LlmProvider {
+  abstract readonly name: string;
+  protected readonly records: LlmUsage[] = [];
+
+  /** Merged in call order — the sub-providers each keep their own log. */
+  get usage(): readonly LlmUsage[] {
+    return this.records;
+  }
+
+  protected drainUsageFrom(provider: LlmProvider, fromIndex: number): void {
+    this.records.push(...provider.usage.slice(fromIndex));
+  }
+
+  abstract complete<T>(req: LlmCompleteRequest<T>): Promise<T>;
 }
 
 export type ProviderName = "claude" | "claude-cli" | "gemini" | "antigravity" | "mock";

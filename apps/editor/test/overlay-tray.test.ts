@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubServer } from "./stubServer";
 import { LIBRARY_MAX_BYTES } from "@ossclip/core";
 import type { OverlayEntrySnapshot, SceneCue } from "@ossclip/core/browser";
 import { OverlayTray } from "../src/OverlayTray";
@@ -24,22 +25,6 @@ const LIB: LibraryEntryMeta[] = [
 ];
 const snap = (id: string): OverlayEntrySnapshot => ({ id, name: id, names: [id], kind: "logo", ext: "png" });
 
-type Call = { url: string; method: string; contentType: string | null; body: unknown };
-
-/** A fetch stub that records calls and answers by route. */
-function stubServer(routes: Record<string, (body: unknown) => { status: number; json: unknown }>): Call[] {
-  const calls: Call[] = [];
-  global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? "GET";
-    const headers = (init?.headers ?? {}) as Record<string, string>;
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push({ url, method, contentType: headers["content-type"] ?? null, body });
-    const route = routes[`${method} ${url}`];
-    const res = route ? route(body) : { status: 404, json: { error: "no route" } };
-    return { ok: res.status < 400, status: res.status, json: async () => res.json } as Response;
-  }) as unknown as typeof fetch;
-  return calls;
-}
 
 describe("OverlayTray", () => {
   let container: HTMLDivElement;

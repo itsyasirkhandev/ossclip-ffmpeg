@@ -135,20 +135,27 @@ function validSize(width: number, height: number): { width: number; height: numb
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+type WebpParser = (
+  bytes: Uint8Array,
+  le16: (at: number) => number,
+  le24: (at: number) => number,
+) => { width: number; height: number } | null;
+
+const WEBP_CHUNK_PARSERS: Record<string, WebpParser> = {
+  "VP8 ": (b, le16) =>
+    b.length >= 30 && startsWith(b, [0x9d, 0x01, 0x2a], 23) ? validSize(le16(26) & 0x3fff, le16(28) & 0x3fff) : null,
+  VP8L: (b) => {
+    if (b.length < 25 || b[20] !== 0x2f) return null;
+    const bits = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
+    return validSize((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+  },
+  VP8X: (b, _le16, le24) => (b.length >= 30 ? validSize(le24(24) + 1, le24(27) + 1) : null),
+};
+
 function webpSize(bytes: Uint8Array, le16: (at: number) => number, le24: (at: number) => number): { width: number; height: number } | null {
   if (bytes.length < 16) return null;
   const chunk = String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!);
-  if (chunk === "VP8 ") {
-    if (bytes.length < 30 || !startsWith(bytes, [0x9d, 0x01, 0x2a], 23)) return null;
-    return validSize(le16(26) & 0x3fff, le16(28) & 0x3fff);
-  }
-  if (chunk === "VP8L") {
-    if (bytes.length < 25 || bytes[20] !== 0x2f) return null;
-    const bits = (bytes[21]! | (bytes[22]! << 8) | (bytes[23]! << 16) | (bytes[24]! << 24)) >>> 0;
-    return validSize((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
-  }
-  if (chunk === "VP8X") return bytes.length >= 30 ? validSize(le24(24) + 1, le24(27) + 1) : null;
-  return null;
+  return WEBP_CHUNK_PARSERS[chunk]?.(bytes, le16, le24) ?? null;
 }
 
 function pngSize(bytes: Uint8Array): { width: number; height: number } | null {
@@ -309,6 +316,29 @@ function isImageFormat(v: string): v is ImageFormat {
   return IMAGE_FORMAT_SET.has(v);
 }
 
+function stringField(raw: unknown, key: "file" | "id"): string | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const val = (raw as Record<string, unknown>)[key];
+  return typeof val === "string" ? val : undefined;
+}
+
+function parseIndexedEntry(
+  raw: unknown,
+  dir: string,
+  claimed: Set<string>,
+  issues: OverlayLibraryIssue[],
+): LibraryEntry | null {
+  const file = stringField(raw, "file");
+  if (file !== undefined) claimed.add(resolve(dir, file));
+  const named = stringField(raw, "id") ?? "<unnamed>";
+  const parsed = LibraryEntrySchema.safeParse(raw);
+  if (!parsed.success) {
+    issues.push({ file: file ?? named, message: `skipped "${named}": ${parsed.error.message}` });
+    return null;
+  }
+  return parsed.data;
+}
+
 function loadIndexedEntry(
   raw: unknown,
   dir: string,
@@ -317,17 +347,8 @@ function loadIndexedEntry(
   entries: LoadedLibraryEntry[],
   issues: OverlayLibraryIssue[],
 ): void {
-  const rawFile = (raw as { file?: unknown } | null)?.file;
-  if (typeof rawFile === "string") claimed.add(resolve(dir, rawFile));
-  const rawId = (raw as { id?: unknown } | null)?.id;
-  const named = typeof rawId === "string" ? rawId : "<unnamed>";
-  const label = typeof rawFile === "string" ? rawFile : named;
-  const parsed = LibraryEntrySchema.safeParse(raw);
-  if (!parsed.success) {
-    issues.push({ file: label, message: `skipped "${named}": ${parsed.error.message}` });
-    return;
-  }
-  const entry = parsed.data;
+  const entry = parseIndexedEntry(raw, dir, claimed, issues);
+  if (!entry) return;
   if (!insideDir(dir, entry.file)) {
     issues.push({ file: entry.file, message: `skipped "${entry.id}": file must be inside the library folder` });
     return;

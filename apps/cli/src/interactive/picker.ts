@@ -75,105 +75,100 @@ export function pickerAvailable(d: PickerDeps): boolean {
   return d.hasBin("zenity") || d.hasBin("kdialog");
 }
 
+function darwinSaveClause(startDir?: string): string {
+  const hasFile = Boolean(startDir && !startDir.endsWith("/"));
+  const defaultName = hasFile ? startDir!.split("/").pop()! : "video.ossclip.mp4";
+  const dir = hasFile ? startDir!.slice(0, startDir!.lastIndexOf("/")) : (startDir ?? "");
+  const dirClause = dir ? ` default location POSIX file ${JSON.stringify(dir)}` : "";
+  return `choose file name with prompt "Save rendered video as" default name ${JSON.stringify(defaultName)}${dirClause}`;
+}
+
+function darwinPickerCommand(mode: PickMode, startDir?: string): { bin: string; args: string[] } {
+  if (mode === "save") {
+    return { bin: "osascript", args: ["-e", `POSIX path of (${darwinSaveClause(startDir)})`] };
+  }
+  const types = VIDEO_EXTENSIONS.map((e) => `"${e}"`).join(",");
+  const clause =
+    mode === "folder"
+      ? 'choose folder with prompt "Pick a folder of clips"'
+      : `choose file with prompt "Pick your video" of type {${types}}`;
+  const loc = startDir === undefined ? "" : ` default location POSIX file ${JSON.stringify(startDir)}`;
+  return { bin: "osascript", args: ["-e", `POSIX path of (${clause}${loc})`] };
+}
+
+function win32SaveScript(prefix: string, filter: string, startDir?: string): string {
+  const defaultName = startDir ? startDir.split(/[\\/]/).pop()! : "video.ossclip.mp4";
+  const lastSep = startDir ? Math.max(startDir.lastIndexOf("\\"), startDir.lastIndexOf("/")) : -1;
+  const dir = startDir && lastSep >= 0 ? startDir.slice(0, lastSep) : "";
+  const start = startDir === undefined ? "" : `$d.InitialDirectory = '${psQuote(dir || startDir)}'; `;
+  return (
+    prefix +
+    "$d = New-Object System.Windows.Forms.SaveFileDialog; " +
+    `$d.FileName = '${psQuote(defaultName)}'; ` +
+    `$d.Filter = '${filter}'; ` +
+    start +
+    "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }"
+  );
+}
+
+function win32PickerCommand(mode: PickMode, startDir?: string): { bin: string; args: string[] } {
+  const filter = `Video|${VIDEO_EXTENSIONS.map((e) => `*.${e}`).join(";")}|All files|*.*`;
+  const prefix = "Add-Type -AssemblyName System.Windows.Forms; ";
+  if (mode === "save") {
+    return { bin: "powershell", args: ["-NoProfile", "-STA", "-Command", win32SaveScript(prefix, filter, startDir)] };
+  }
+  const isFolder = mode === "folder";
+  const dialog = isFolder ? "FolderBrowserDialog" : "OpenFileDialog";
+  const startProp = isFolder ? "SelectedPath" : "InitialDirectory";
+  const start = startDir === undefined ? "" : `$d.${startProp} = '${psQuote(startDir)}'; `;
+  const filterLine = isFolder ? "" : `$d.Filter = '${filter}'; `;
+  const outProp = isFolder ? "SelectedPath" : "FileName";
+  const script =
+    prefix +
+    `$d = New-Object System.Windows.Forms.${dialog}; ` +
+    filterLine +
+    start +
+    `if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.${outProp} }`;
+  return { bin: "powershell", args: ["-NoProfile", "-STA", "-Command", script] };
+}
+
+const ZENITY_TITLES: Record<PickMode, string> = {
+  folder: "--title=Pick a folder of clips",
+  save: "--title=Save rendered video as",
+  file: "--title=Pick your video",
+};
+
+function zenityPickerCommand(mode: PickMode, startDir?: string): { bin: string; args: string[] } {
+  const args = ["--file-selection", ZENITY_TITLES[mode]];
+  if (mode === "folder") {
+    args.push("--directory");
+  } else {
+    if (mode === "save") args.push("--save", "--confirm-overwrite");
+    args.push(`--file-filter=Video | ${globs()}`, "--file-filter=All files | *");
+  }
+  if (startDir !== undefined) {
+    args.push(mode === "save" ? `--filename=${startDir}` : `--filename=${startDir}/`);
+  }
+  return { bin: "zenity", args };
+}
+
+function kdialogPickerCommand(mode: PickMode, startDir?: string): { bin: string; args: string[] } {
+  if (mode === "folder") {
+    return { bin: "kdialog", args: ["--getexistingdirectory", startDir ?? "."] };
+  }
+  const flag = mode === "save" ? "--getsavefilename" : "--getopenfilename";
+  return { bin: "kdialog", args: [flag, startDir ?? ".", `Video files(${globs()})`] };
+}
+
 export function pickerCommand(
   d: PickerDeps,
   mode: PickMode,
   startDir?: string,
 ): { bin: string; args: string[] } {
-  if (d.platform === "darwin") {
-    // Bare extensions, verified on macOS 26.3 — matching files stay
-    // selectable and the rest are dimmed. The UTI form {"public.movie"} was
-    // the alternative and is NOT used: its mkv coverage is unconfirmed, and
-    // mkv is in VIDEO_EXTENSIONS.
-    const types = VIDEO_EXTENSIONS.map((e) => `"${e}"`).join(",");
-    let clause = `choose file with prompt "Pick your video" of type {${types}}`;
-    let loc = "";
-    if (mode === "folder") {
-      clause = 'choose folder with prompt "Pick a folder of clips"';
-      loc = startDir === undefined ? "" : ` default location POSIX file ${JSON.stringify(startDir)}`;
-    } else if (mode === "save") {
-      const defaultName = startDir && !startDir.endsWith("/") ? startDir.split("/").pop()! : "video.ossclip.mp4";
-      const dir = startDir && !startDir.endsWith("/") ? startDir.slice(0, startDir.lastIndexOf("/")) : (startDir ?? "");
-      const dirClause = dir ? ` default location POSIX file ${JSON.stringify(dir)}` : "";
-      clause = `choose file name with prompt "Save rendered video as" default name ${JSON.stringify(defaultName)}${dirClause}`;
-    } else {
-      loc = startDir === undefined ? "" : ` default location POSIX file ${JSON.stringify(startDir)}`;
-    }
-    return { bin: "osascript", args: ["-e", `POSIX path of (${clause}${loc})`] };
-  }
-
-  if (d.platform === "win32") {
-    // -STA is load-bearing: WinForms dialogs deadlock on the MTA thread that
-    // `powershell -Command` uses by default, and a deadlock here looks
-    // exactly like a hung CLI. `powershell` (5.1, in-box) rather than
-    // `pwsh`, which is not installed by default.
-    const defaultName = startDir ? startDir.split(/[\\/]/).pop()! : "video.ossclip.mp4";
-    const dir = startDir ? startDir.slice(0, Math.max(startDir.lastIndexOf("\\"), startDir.lastIndexOf("/"))) : "";
-    const start =
-      startDir === undefined
-        ? ""
-        : mode === "folder"
-          ? `$d.SelectedPath = '${psQuote(startDir)}'; `
-          : mode === "save"
-            ? `$d.InitialDirectory = '${psQuote(dir || startDir)}'; `
-            : `$d.InitialDirectory = '${psQuote(startDir)}'; `;
-    const script =
-      mode === "folder"
-        ? "Add-Type -AssemblyName System.Windows.Forms; " +
-          "$d = New-Object System.Windows.Forms.FolderBrowserDialog; " +
-          start +
-          "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.SelectedPath }"
-        : mode === "save"
-          ? "Add-Type -AssemblyName System.Windows.Forms; " +
-            "$d = New-Object System.Windows.Forms.SaveFileDialog; " +
-            `$d.FileName = '${psQuote(defaultName)}'; ` +
-            `$d.Filter = 'Video|${VIDEO_EXTENSIONS.map((e) => `*.${e}`).join(";")}|All files|*.*'; ` +
-            start +
-            "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }"
-          : "Add-Type -AssemblyName System.Windows.Forms; " +
-            "$d = New-Object System.Windows.Forms.OpenFileDialog; " +
-            `$d.Filter = 'Video|${VIDEO_EXTENSIONS.map((e) => `*.${e}`).join(";")}|All files|*.*'; ` +
-            start +
-            "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $d.FileName }";
-    return { bin: "powershell", args: ["-NoProfile", "-STA", "-Command", script] };
-  }
-
-  // Linux. zenity first because it is the GTK/GNOME default and far more
-  // widely installed; kdialog is the KDE equivalent and its filter syntax is
-  // a DIFFERENT shape — `Name(*.ext)` parentheses, not zenity's pipe.
-  if (d.hasBin("zenity")) {
-    const args = [
-      "--file-selection",
-      mode === "folder"
-        ? "--title=Pick a folder of clips"
-        : mode === "save"
-          ? "--title=Save rendered video as"
-          : "--title=Pick your video",
-    ];
-    if (mode === "folder") args.push("--directory");
-    else if (mode === "save") args.push("--save", "--confirm-overwrite", `--file-filter=Video | ${globs()}`, "--file-filter=All files | *");
-    else args.push(`--file-filter=Video | ${globs()}`, "--file-filter=All files | *");
-    if (startDir !== undefined) {
-      args.push(mode === "save" ? `--filename=${startDir}` : `--filename=${startDir}/`);
-    }
-    return { bin: "zenity", args };
-  }
-
-  if (mode === "folder") {
-    // --getexistingdirectory accepts a start dir and nothing else; passing a
-    // filter here is an error, not an ignored argument.
-    return { bin: "kdialog", args: ["--getexistingdirectory", startDir ?? "."] };
-  }
-  if (mode === "save") {
-    return {
-      bin: "kdialog",
-      args: ["--getsavefilename", startDir ?? ".", `Video files(${globs()})`],
-    };
-  }
-  return {
-    bin: "kdialog",
-    args: ["--getopenfilename", startDir ?? ".", `Video files(${globs()})`],
-  };
+  if (d.platform === "darwin") return darwinPickerCommand(mode, startDir);
+  if (d.platform === "win32") return win32PickerCommand(mode, startDir);
+  if (d.hasBin("zenity")) return zenityPickerCommand(mode, startDir);
+  return kdialogPickerCommand(mode, startDir);
 }
 
 /**

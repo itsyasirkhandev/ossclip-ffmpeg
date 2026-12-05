@@ -1,7 +1,7 @@
-import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import type { OssclipConfig } from "@ossclip/core";
 import { modelUrl, validModelSources, whisperModelPath } from "./setup/manifest";
+import { detectLlmProvider, probeBin } from "./setup/probes";
 import { WHISPER_API_KEY_ENV, resolveWhisperBackend } from "./whisper-backend";
 
 /**
@@ -55,171 +55,135 @@ const installHint = (
 /** Every installable prerequisite leads with the one-command ramp. */
 const viaSetup = (manual: string): string => "run `ossclip setup` — or manually: " + manual;
 
-export async function runDoctor(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck[]> {
-  const checks: DoctorCheck[] = [];
+const notNeeded = (found: string): string =>
+  `${found} not found — not needed: remote transcription configured`;
 
-  checks.push({
+function checkNode(p: DoctorProbes): DoctorCheck {
+  const ok = p.nodeMajor >= 22;
+  return {
     name: "node",
-    ok: p.nodeMajor >= 22,
+    ok,
     detail: `v${p.nodeMajor}`,
-    ...(p.nodeMajor >= 22
-      ? {}
-      : { fix: "ossclip needs Node ≥ 22 — install from https://nodejs.org or via your version manager" }),
-  });
+    ...(ok ? {} : { fix: "ossclip needs Node ≥ 22 — install from https://nodejs.org or via your version manager" }),
+  };
+}
 
-  const ffmpegOk = await p.binRuns(cfg.ffmpegPath, "-version");
-  checks.push({
-    name: "ffmpeg",
-    ok: ffmpegOk,
-    detail: cfg.ffmpegPath,
-    ...(ffmpegOk
-      ? {}
-      : {
-          fix: viaSetup(
-            installHint(
-              p.platform,
-              "brew install ffmpeg",
-              "sudo apt install ffmpeg",
-              "winget install ffmpeg",
-              "install ffmpeg from https://ffmpeg.org",
-            ) + " — or point OSSCLIP_FFMPEG (or config.json ffmpegPath) at the binary",
-          ),
-        }),
-  });
+async function checkFfmpeg(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck> {
+  const ok = await p.binRuns(cfg.ffmpegPath, "-version");
+  const fix = viaSetup(
+    installHint(
+      p.platform,
+      "brew install ffmpeg",
+      "sudo apt install ffmpeg",
+      "winget install ffmpeg",
+      "install ffmpeg from https://ffmpeg.org",
+    ) + " — or point OSSCLIP_FFMPEG (or config.json ffmpegPath) at the binary",
+  );
+  return { name: "ffmpeg", ok, detail: cfg.ffmpegPath, ...(ok ? {} : { fix }) };
+}
 
-  const ffprobeOk = await p.binRuns(cfg.ffprobePath, "-version");
-  checks.push({
-    name: "ffprobe",
-    ok: ffprobeOk,
-    detail: cfg.ffprobePath,
-    ...(ffprobeOk
-      ? {}
-      : {
-          fix: viaSetup(
-            installHint(
-              p.platform,
-              "brew install ffmpeg (provides ffprobe)",
-              "sudo apt install ffmpeg (provides ffprobe)",
-              "winget install ffmpeg (provides ffprobe)",
-              "ffprobe ships with ffmpeg — https://ffmpeg.org",
-            ) + " — or set OSSCLIP_FFPROBE",
-          ),
-        }),
-  });
+async function checkFfprobe(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck> {
+  const ok = await p.binRuns(cfg.ffprobePath, "-version");
+  const fix = viaSetup(
+    installHint(
+      p.platform,
+      "brew install ffmpeg (provides ffprobe)",
+      "sudo apt install ffmpeg (provides ffprobe)",
+      "winget install ffmpeg (provides ffprobe)",
+      "ffprobe ships with ffmpeg — https://ffmpeg.org",
+    ) + " — or set OSSCLIP_FFPROBE",
+  );
+  return { name: "ffprobe", ok, detail: cfg.ffprobePath, ...(ok ? {} : { fix }) };
+}
 
-  // Remote transcription (2026-09-01 weak-CPU field report) makes the next
-  // two checks OPTIONAL rather than blocking: a machine that transcribes on
-  // Groq has no reason to own whisper.cpp or a 1.5 GB model, and doctor
-  // reporting two red lines on a working install is how a user concludes the
-  // tool is broken. The LLM-provider posture, one level up: pass with a
-  // detail that says why nothing is needed.
-  const remote = resolveWhisperBackend(undefined, cfg, p.env);
-  const remoteBackend = remote.ok && remote.backend.kind === "remote" ? remote.backend : null;
-  const notNeeded = (found: string): string =>
-    `${found} not found — not needed: remote transcription configured`;
-
+async function checkWhisperCli(
+  cfg: OssclipConfig,
+  p: DoctorProbes,
+  hasRemote: boolean,
+): Promise<DoctorCheck> {
   const whisperOk = await p.binRuns(cfg.whisperPath, "--help");
-  checks.push({
-    name: "whisper-cli",
-    ok: whisperOk || remoteBackend !== null,
-    detail: whisperOk ? cfg.whisperPath : remoteBackend !== null ? notNeeded(cfg.whisperPath) : cfg.whisperPath,
-    ...(whisperOk || remoteBackend !== null
-      ? {}
-      : {
-          fix: viaSetup(
-            installHint(
-              p.platform,
-              "brew install whisper-cpp",
-              "download a prebuilt from https://github.com/ggml-org/whisper.cpp/releases",
-              "download whisper-blas-bin-x64.zip from https://github.com/ggml-org/whisper.cpp/releases",
-              "build whisper.cpp from source: https://github.com/ggml-org/whisper.cpp",
-            ) + " — or point OSSCLIP_WHISPER at your whisper-cli",
-          ),
-        }),
-  });
+  const ok = whisperOk || hasRemote;
+  const detail = whisperOk ? cfg.whisperPath : hasRemote ? notNeeded(cfg.whisperPath) : cfg.whisperPath;
+  const fix = viaSetup(
+    installHint(
+      p.platform,
+      "brew install whisper-cpp",
+      "download a prebuilt from https://github.com/ggml-org/whisper.cpp/releases",
+      "download whisper-blas-bin-x64.zip from https://github.com/ggml-org/whisper.cpp/releases",
+      "build whisper.cpp from source: https://github.com/ggml-org/whisper.cpp",
+    ) + " — or point OSSCLIP_WHISPER at your whisper-cli",
+  );
+  return { name: "whisper-cli", ok, detail, ...(ok ? {} : { fix }) };
+}
 
-  // Same resolution `produce` uses (whisperModelPath — one rule, three
-  // sites), and the same URL source: the fix line used to hold its own copy
-  // of the ggerganov URL, which 404'd for curated/custom names and the
-  // `curl -L` then saved the 404 HTML as a fake model.
+function checkWhisperModel(cfg: OssclipConfig, p: DoctorProbes, hasRemote: boolean): DoctorCheck {
+  // Same resolution `produce` uses (whisperModelPath — one rule, three sites).
   const modelPath = whisperModelPath(cfg.model, cfg.modelDir);
   const modelOk = p.exists(modelPath);
-  checks.push({
-    name: `whisper model (${cfg.model})`,
-    ok: modelOk || remoteBackend !== null,
-    detail: modelOk ? modelPath : remoteBackend !== null ? notNeeded(modelPath) : modelPath,
-    ...(modelOk || remoteBackend !== null
-      ? {}
-      : {
-          fix: viaSetup(
-            `mkdir -p ${cfg.modelDir} && curl -L -o ${modelPath} ` +
-              modelUrl(cfg.model, validModelSources(cfg.modelSources)),
-          ),
-        }),
-  });
+  const ok = modelOk || hasRemote;
+  const detail = modelOk ? modelPath : hasRemote ? notNeeded(modelPath) : modelPath;
+  const fix = viaSetup(
+    `mkdir -p ${cfg.modelDir} && curl -L -o ${modelPath} ` +
+      modelUrl(cfg.model, validModelSources(cfg.modelSources)),
+  );
+  return { name: `whisper model (${cfg.model})`, ok, detail, ...(ok ? {} : { fix }) };
+}
 
-  // NO network call, unlike every other backend doctor could probe: a
-  // transcription request costs the user's metered free tier, and `doctor` is
-  // run repeatedly while fixing something else. This line reports the
-  // CONFIGURATION — the three things a 401 or a 404 would be about — and the
-  // provider's own status hints name the rest when a real run happens.
-  // Omitted entirely when remote is not configured: the local install is the
-  // default, and an extra "not configured" line for an opt-in feature is
-  // noise on every other machine.
-  if (remoteBackend !== null) {
-    checks.push({
-      name: "remote transcription",
-      ok: true,
-      detail:
-        `${remoteBackend.baseUrl} · model ${remoteBackend.model} · ` +
-        (remoteBackend.apiKey !== undefined
-          ? `${WHISPER_API_KEY_ENV} set`
-          : `no API key (fine for self-hosted; Groq needs ${WHISPER_API_KEY_ENV})`),
-    });
+function checkRemoteBackend(remoteBackend: { baseUrl: string; model: string; apiKey?: string }): DoctorCheck {
+  const keyStatus =
+    remoteBackend.apiKey !== undefined
+      ? `${WHISPER_API_KEY_ENV} set`
+      : `no API key (fine for self-hosted; Groq needs ${WHISPER_API_KEY_ENV})`;
+  return {
+    name: "remote transcription",
+    ok: true,
+    detail: `${remoteBackend.baseUrl} · model ${remoteBackend.model} · ${keyStatus}`,
+  };
+}
+
+async function checkLlmProvider(p: DoctorProbes): Promise<DoctorCheck> {
+  const provider = await detectLlmProvider(p.binRuns, p.env);
+  if (provider !== null) {
+    return { name: "LLM provider", ok: true, detail: provider };
   }
-
-  // Provider, in the same order auto-detection uses (agy → claude CLI →
-  // gemini key → anthropic key): subscription CLIs beat ambient env keys
-  // since 2026-08 — a logged-in CLI is an explicit, already-paid choice
-  // (FINDINGS §132, antigravity provider). Bin overrides are honored so
-  // doctor probes the same binary produce would spawn. Needed for --produce
-  // only — the cut+captions path never touches an LLM — but doctor's
-  // contract is "ready for the whole thing".
-  const provider = (await p.binRuns(p.env.OSSCLIP_AGY_BIN ?? "agy", "--version"))
-    ? "antigravity (agy CLI on PATH)"
-    : (await p.binRuns(p.env.OSSCLIP_CLAUDE_BIN ?? "claude", "--version"))
-      ? "claude-cli (logged-in Claude Code)"
-      : p.env.GEMINI_API_KEY
-        ? "gemini (GEMINI_API_KEY is set)"
-        : p.env.ANTHROPIC_API_KEY
-          ? "claude (ANTHROPIC_API_KEY is set)"
-          : null;
-  checks.push({
+  return {
     name: "LLM provider",
-    ok: provider !== null,
-    detail:
-      provider ??
-      "no agy or claude CLI on PATH and no key set — needed for --produce; cut+captions works without",
-    ...(provider !== null
-      ? {}
-      : {
-          fix:
-            "run `ossclip setup` (it can save a key for you), or " +
-            "export ANTHROPIC_API_KEY or GEMINI_API_KEY (a .env file works — see README), " +
-            "or install Claude Code (https://claude.com/claude-code) and log in, " +
-            "or install Google Antigravity (https://antigravity.google) and log in",
-        }),
-  });
+    ok: false,
+    detail: "no agy or claude CLI on PATH and no key set — needed for --produce; cut+captions works without",
+    fix:
+      "run `ossclip setup` (it can save a key for you), or " +
+      "export ANTHROPIC_API_KEY or GEMINI_API_KEY (a .env file works — see README), " +
+      "or install Claude Code (https://claude.com/claude-code) and log in, " +
+      "or install Google Antigravity (https://antigravity.google) and log in",
+  };
+}
 
-  checks.push({
+function checkEditorPage(p: DoctorProbes): DoctorCheck {
+  if (p.editorPageDir !== null) {
+    return { name: "editor page", ok: true, detail: p.editorPageDir };
+  }
+  return {
     name: "editor page",
-    ok: p.editorPageDir !== null,
-    detail: p.editorPageDir ?? "not built — needed for `ossclip edit` only",
-    ...(p.editorPageDir !== null
-      ? {}
-      : { fix: "run `pnpm build` once in the ossclip checkout (npm installs ship it prebuilt)" }),
-  });
+    ok: false,
+    detail: "not built — needed for `ossclip edit` only",
+    fix: "run `pnpm build` once in the ossclip checkout (npm installs ship it prebuilt)",
+  };
+}
 
+export async function runDoctor(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck[]> {
+  const remote = resolveWhisperBackend(undefined, cfg, p.env);
+  const remoteBackend = remote.ok && remote.backend.kind === "remote" ? remote.backend : null;
+  const hasRemote = remoteBackend !== null;
+
+  const checks: DoctorCheck[] = [
+    checkNode(p),
+    await checkFfmpeg(cfg, p),
+    await checkFfprobe(cfg, p),
+    await checkWhisperCli(cfg, p, hasRemote),
+    checkWhisperModel(cfg, p, hasRemote),
+  ];
+  if (remoteBackend !== null) checks.push(checkRemoteBackend(remoteBackend));
+  checks.push(await checkLlmProvider(p), checkEditorPage(p));
   return checks;
 }
 
@@ -239,14 +203,7 @@ export function formatDoctor(checks: DoctorCheck[]): string {
 
 /** The real probes the CLI wires in. */
 export const realProbes = (editorPageDir: string | null): DoctorProbes => ({
-  binRuns: (bin, arg) =>
-    new Promise((resolve) => {
-      // Existence is the question, not exit code — whisper-cli --help exits
-      // nonzero and is still installed. Only a spawn error (ENOENT) fails.
-      const child = spawn(bin, [arg], { stdio: "ignore" });
-      child.on("error", () => resolve(false));
-      child.on("exit", () => resolve(true));
-    }),
+  binRuns: probeBin,
   exists: existsSync,
   env: process.env,
   platform: process.platform,

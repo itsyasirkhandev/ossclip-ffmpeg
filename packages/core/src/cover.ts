@@ -3,6 +3,7 @@ import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import { run } from "./exec";
+import { extractGrayFrame } from "./gray-frame";
 
 /**
  * Cover image selection (FINDINGS §31).
@@ -183,18 +184,13 @@ export async function measureCoverFrame(
   } = {},
 ): Promise<{ timeSec: number; sharpness: number; hasFace: boolean; face?: CoverFace } | null> {
   const framePath = join(opts.cacheDir ?? ".", opts.frameName ?? "cover-frame.gray");
-  await run(tools.ffmpegPath, [
-    "-v", "error",
-    "-ss", timeSec.toFixed(3),
-    "-i", videoPath,
-    "-frames:v", "1",
-    "-vf", `${opts.cropVf ? `${opts.cropVf},` : ""}${COVER_CROP_VF}`,
-    "-pix_fmt", "gray",
-    "-f", "rawvideo",
-    "-y", framePath,
-  ]);
-  const pixels = new Uint8Array(await readFile(framePath));
-  await unlink(framePath).catch(() => {});
+  const pixels = await extractGrayFrame({
+    ffmpegPath: tools.ffmpegPath,
+    videoPath,
+    timeSec,
+    vf: `${opts.cropVf ? `${opts.cropVf},` : ""}${COVER_CROP_VF}`,
+    framePath,
+  });
   if (pixels.length < DET_W * DET_H) return null;
   const face = opts.detectFace?.(pixels, DET_W, DET_H) ?? undefined;
   return {

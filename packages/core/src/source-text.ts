@@ -1,7 +1,7 @@
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "./exec";
+import { buildScaledGrayVf, extractGrayFrame } from "./gray-frame";
 
 /**
  * Burned-in text detection (FINDINGS §26, rebuilt for §32).
@@ -113,44 +113,54 @@ const MAX_STROKE_FRACTION = 1 / 12;
  * every bit as bimodal as white-on-black type but is a handful of enormous
  * runs rather than dozens of narrow ones.
  */
+function scanRow(pixels: Uint8Array, w: number, y: number, maxRun: number) {
+  let edges = 0;
+  let extreme = 0;
+  let transitions = 0;
+  let lastTransition = 0;
+  let shortRuns = 0;
+  for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x;
+    const v = pixels[i]!;
+    if (v <= 48 || v >= 207) extreme++;
+    if (Math.abs(pixels[i + 1]! - pixels[i - 1]!) < EDGE_THRESHOLD) continue;
+    edges++;
+    if (x - lastTransition <= 1) continue;
+    transitions++;
+    if (x - lastTransition <= maxRun) shortRuns++;
+    lastTransition = x;
+  }
+  const isStrokeRow = transitions >= MIN_ROW_TRANSITIONS && shortRuns >= transitions * 0.6;
+  return { edges, extreme, count: Math.max(0, w - 2), isStrokeRow };
+}
+
+function scoreSingleBand(pixels: Uint8Array, w: number, y0: number, y1: number, maxRun: number): BandScore {
+  let edges = 0;
+  let extreme = 0;
+  let count = 0;
+  let strokeRows = 0;
+  const rows = Math.max(0, y1 - y0);
+  for (let y = y0; y < y1; y++) {
+    const r = scanRow(pixels, w, y, maxRun);
+    edges += r.edges;
+    extreme += r.extreme;
+    count += r.count;
+    if (r.isStrokeRow) strokeRows++;
+  }
+  return {
+    edge: count > 0 ? edges / count : 0,
+    bimodal: count > 0 ? extreme / count : 0,
+    stroke: rows > 0 ? strokeRows / rows : 0,
+  };
+}
+
 export function bandScores(pixels: Uint8Array, w: number, h: number): BandScore[] {
   const bandHeight = Math.max(1, Math.floor(h / BANDS));
   const maxRun = w * MAX_STROKE_FRACTION;
   const out: BandScore[] = [];
   for (let b = 0; b < BANDS; b++) {
     const y0 = b * bandHeight;
-    const y1 = Math.min(h, y0 + bandHeight);
-    let edges = 0;
-    let extreme = 0;
-    let count = 0;
-    let strokeRows = 0;
-    let rows = 0;
-    for (let y = y0; y < y1; y++) {
-      let transitions = 0;
-      let lastTransition = 0;
-      let shortRuns = 0;
-      for (let x = 1; x < w - 1; x++) {
-        const i = y * w + x;
-        const v = pixels[i]!;
-        if (v <= 48 || v >= 207) extreme++;
-        count++;
-        if (Math.abs(pixels[i + 1]! - pixels[i - 1]!) >= EDGE_THRESHOLD) {
-          edges++;
-          if (x - lastTransition > 1) {
-            transitions++;
-            if (x - lastTransition <= maxRun) shortRuns++;
-            lastTransition = x;
-          }
-        }
-      }
-      rows++;
-      if (transitions >= MIN_ROW_TRANSITIONS && shortRuns >= transitions * 0.6) strokeRows++;
-    }
-    out.push({
-      edge: count > 0 ? edges / count : 0,
-      bimodal: count > 0 ? extreme / count : 0,
-      stroke: rows > 0 ? strokeRows / rows : 0,
-    });
+    out.push(scoreSingleBand(pixels, w, y0, Math.min(h, y0 + bandHeight), maxRun));
   }
   return out;
 }
@@ -168,47 +178,59 @@ export function bandIsText(s: BandScore): boolean {
  * persistence vote — a title that runs a third of the clip is still a title,
  * it just conflicts with a third of the scenes.
  */
+function collectBandRuns(
+  samples: Array<{ timeSec: number; busy: boolean[] }>,
+  band: number,
+  halfStepSec: number,
+): TextRegion[] {
+  const runs: TextRegion[] = [];
+  let runStart: number | null = null;
+  let seen = 0;
+  const flush = (endIdx: number) => {
+    if (runStart === null) return;
+    runs.push({
+      x: 0,
+      y: band / BANDS,
+      w: 1,
+      h: 1 / BANDS,
+      startSec: Math.max(0, samples[runStart]!.timeSec - halfStepSec),
+      endSec: samples[endIdx]!.timeSec + halfStepSec,
+      confidence: seen / (endIdx - runStart + 1),
+    });
+    runStart = null;
+    seen = 0;
+  };
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i]!.busy[band]) {
+      if (runStart === null) runStart = i;
+      seen++;
+    } else {
+      flush(i - 1);
+    }
+  }
+  flush(samples.length - 1);
+  return runs;
+}
+
+function canMergeRegions(prev: TextRegion | undefined, next: TextRegion): prev is TextRegion {
+  if (!prev) return false;
+  const adjacent = Math.abs(prev.y + prev.h - next.y) < 1e-9;
+  const overlaps = next.startSec < prev.endSec && prev.startSec < next.endSec;
+  return adjacent && overlaps;
+}
+
 export function regionsFromSamples(
   samples: Array<{ timeSec: number; busy: boolean[] }>,
   halfStepSec: number,
 ): TextRegion[] {
   const perBand: TextRegion[] = [];
-  for (let b = 0; b < BANDS; b++) {
-    let runStart: number | null = null;
-    let seen = 0;
-    const flush = (endIdx: number) => {
-      if (runStart === null) return;
-      perBand.push({
-        x: 0,
-        y: b / BANDS,
-        w: 1,
-        h: 1 / BANDS,
-        startSec: Math.max(0, samples[runStart]!.timeSec - halfStepSec),
-        endSec: samples[endIdx]!.timeSec + halfStepSec,
-        confidence: seen / (endIdx - runStart + 1),
-      });
-      runStart = null;
-      seen = 0;
-    };
-    for (let i = 0; i < samples.length; i++) {
-      if (samples[i]!.busy[b]) {
-        if (runStart === null) runStart = i;
-        seen++;
-      } else if (runStart !== null) {
-        flush(i - 1);
-      }
-    }
-    if (runStart !== null) flush(samples.length - 1);
-  }
+  for (let b = 0; b < BANDS; b++) perBand.push(...collectBandRuns(samples, b, halfStepSec));
 
-  // Merge vertically adjacent bands whose windows overlap.
   perBand.sort((a, b) => a.y - b.y || a.startSec - b.startSec);
   const merged: TextRegion[] = [];
   for (const r of perBand) {
     const prev = merged[merged.length - 1];
-    const adjacent = prev && Math.abs(prev.y + prev.h - r.y) < 1e-9;
-    const overlaps = prev && r.startSec < prev.endSec && prev.startSec < r.endSec;
-    if (prev && adjacent && overlaps) {
+    if (canMergeRegions(prev, r)) {
       prev.h += r.h;
       prev.startSec = Math.min(prev.startSec, r.startSec);
       prev.endSec = Math.max(prev.endSec, r.endSec);
@@ -218,14 +240,6 @@ export function regionsFromSamples(
     }
   }
 
-  // Pad each merged region by one band. Detection localizes GLYPHS, but the
-  // graphic behind them — the rounded plate a title sits on — reaches past the
-  // last row of type, and it is the PLATE a crop visibly slices. Measured on
-  // the real reel: glyphs at 17-25% of the source, the black box from ~12.5%,
-  // and the rendered crop cut the box while clearing the text. One band is the
-  // detector's own resolution, so this claims no more precision than the
-  // measurement has. Padding happens after merging so it cannot fuse regions
-  // that the evidence kept apart.
   const pad = 1 / BANDS;
   for (const r of merged) {
     const top = Math.max(0, r.y - pad);
@@ -271,6 +285,24 @@ const SCAN_VERSION = 3;
  * Cached in the workdir beside `face.json`: like the face box, this is a
  * property of the source, not of a render.
  */
+function sourceTextCacheKey(cropVf?: string, cacheTag?: string): string {
+  return `${cropVf ?? ""}\0${cacheTag ?? ""}`;
+}
+
+async function readCachedSourceText(
+  cachePath: string | null,
+  opts: ScanSourceTextOptions,
+): Promise<SourceTextScan | null> {
+  if (!cachePath || !existsSync(cachePath)) return null;
+  const cached = JSON.parse(await readFile(cachePath, "utf8")) as SourceTextScan & {
+    version?: number;
+    cropVf?: string;
+    cacheTag?: string;
+  };
+  const sameKey = sourceTextCacheKey(cached.cropVf, cached.cacheTag) === sourceTextCacheKey(opts.cropVf, opts.cacheTag);
+  return cached.version === SCAN_VERSION && sameKey ? cached : null;
+}
+
 export async function scanSourceText(
   tools: { ffmpegPath: string },
   videoPath: string,
@@ -281,46 +313,19 @@ export async function scanSourceText(
     return { regions: ASSUMED_EDITED_REGIONS, framesSampled: 0, assumed: true };
   }
   const cachePath = opts.cacheDir ? join(opts.cacheDir, "source-text.json") : null;
-  if (cachePath && existsSync(cachePath)) {
-    const cached = JSON.parse(await readFile(cachePath, "utf8")) as SourceTextScan & {
-      version?: number;
-      cropVf?: string;
-      cacheTag?: string;
-    };
-    // Regions are fractions of the analyzed frame, so a scan made against a
-    // different crop (or a different baked file) describes geometry that no
-    // longer renders.
-    if (
-      cached.version === SCAN_VERSION &&
-      (cached.cropVf ?? "") === (opts.cropVf ?? "") &&
-      (cached.cacheTag ?? "") === (opts.cacheTag ?? "")
-    ) {
-      return cached;
-    }
-  }
+  const cached = await readCachedSourceText(cachePath, opts);
+  if (cached) return cached;
 
-  // A title can be short; sample densely enough to catch a ~2s one.
   const samples = opts.samples ?? Math.min(40, Math.max(12, Math.round(durationSec / 1.5)));
   const step = durationSec / samples;
+  const vf = buildScaledGrayVf(DET_W, opts.cropVf);
   const collected: Array<{ timeSec: number; busy: boolean[] }> = [];
-  const debug: SourceTextScan["debug"] = [];
+  const debug: NonNullable<SourceTextScan["debug"]> = [];
 
   for (let i = 0; i < samples; i++) {
     const t = step * (i + 0.5);
     const framePath = join(opts.cacheDir ?? ".", `text-frame-${i}.gray`);
-    await run(tools.ffmpegPath, [
-      "-v", "error",
-      "-ss", t.toFixed(3),
-      "-i", videoPath,
-      "-frames:v", "1",
-      // -2: height follows the source aspect, rounded to an even number.
-      "-vf", `${opts.cropVf ? `${opts.cropVf},` : ""}scale=${DET_W}:-2`,
-      "-pix_fmt", "gray",
-      "-f", "rawvideo",
-      "-y", framePath,
-    ]);
-    const pixels = new Uint8Array(await readFile(framePath));
-    await unlink(framePath).catch(() => {});
+    const pixels = await extractGrayFrame({ ffmpegPath: tools.ffmpegPath, videoPath, timeSec: t, vf, framePath });
     const detH = Math.floor(pixels.length / DET_W);
     if (detH < BANDS) continue;
     const scores = bandScores(pixels, DET_W, detH);

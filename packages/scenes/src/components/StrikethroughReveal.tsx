@@ -1,10 +1,40 @@
 import React from "react";
 import { z } from "zod/v4";
-import { StrikethroughRevealProps, type Theme } from "@ossclip/core/browser";
+import { StrikethroughRevealProps, withStableKeys, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
 import { revealMetrics, revealRows } from "../fit";
-import { editStyle, type ElementEdits } from "../editable";
-import { withStableKeys } from "@ossclip/core/browser";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
+
+type RowMark = "none" | "cross" | "check";
+
+const MarkGlyph: React.FC<{ mark: RowMark; theme: Theme }> = ({ mark, theme }) => {
+  if (mark === "none") return null;
+  const isCross = mark === "cross";
+  return (
+    <span style={{ color: isCross ? theme.danger : theme.success, marginRight: "0.3em" }}>
+      {isCross ? "✗" : "✓"}
+    </span>
+  );
+};
+
+const StrikeBar: React.FC<{ strike: number; fontSize: number; danger: string }> = ({
+  strike,
+  fontSize,
+  danger,
+}) => (
+  <div
+    style={{
+      position: "absolute",
+      left: "-2%",
+      top: "50%",
+      height: fontSize * 0.11,
+      width: `${strike * 104}%`,
+      background: danger,
+      borderRadius: fontSize * 0.055,
+      transform: "translateY(-50%) rotate(-2deg)",
+    }}
+  />
+);
 
 /**
  * One RENDERED row, with its own strike rule.
@@ -22,7 +52,7 @@ const Row: React.FC<{
   text: string;
   struck: boolean;
   /** Verdict glyph (R16 §66) — ✗/✓ leading the row, none for plain lines. */
-  mark: "none" | "cross" | "check";
+  mark: RowMark;
   delay: number;
   fontSize: number;
   theme: Theme;
@@ -46,43 +76,17 @@ const Row: React.FC<{
           color: struck ? theme.muted : theme.fg,
         }}
       >
-        {mark !== "none" ? (
-          <span
-            style={{
-              color: mark === "cross" ? theme.danger : theme.success,
-              marginRight: "0.3em",
-            }}
-          >
-            {mark === "cross" ? "✗" : "✓"}
-          </span>
-        ) : null}
+        <MarkGlyph mark={mark} theme={theme} />
         {text}
       </span>
-      {struck ? (
-        <div
-          style={{
-            position: "absolute",
-            left: "-2%",
-            top: "50%",
-            height: fontSize * 0.11,
-            width: `${strike * 104}%`,
-            background: theme.danger,
-            borderRadius: fontSize * 0.055,
-            transform: "translateY(-50%) rotate(-2deg)",
-          }}
-        />
-      ) : null}
+      {struck ? <StrikeBar strike={strike} fontSize={fontSize} danger={theme.danger} /> : null}
     </div>
   );
 };
 
-export const StrikethroughReveal: React.FC<{
-  props: z.infer<typeof StrikethroughRevealProps>;
-  theme: Theme;
-  widthPx?: number;
-  heightPx?: number;
-  edits?: ElementEdits;
-}> = ({ props, theme, widthPx, heightPx, edits }) => {
+export const StrikethroughReveal: React.FC<
+  FittedSceneProps<z.infer<typeof StrikethroughRevealProps>>
+> = ({ props, theme, widthPx, heightPx, edits }) => {
   // The verdict glyph rides in the width estimate ("✗ " ≈ its real footprint)
   // so a marked line shrinks with its glyph instead of overflowing. `mark` is
   // read defensively: baked render-props from before §66 carry no key.

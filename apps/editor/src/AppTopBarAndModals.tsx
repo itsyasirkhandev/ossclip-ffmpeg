@@ -13,7 +13,6 @@ import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
 import { OverlayTray } from "./OverlayTray";
 import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
-import { formatElapsed, renderProgress } from "./renderStatus";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
   ghostButton,
@@ -21,25 +20,72 @@ import {
   menuItem,
   menuPopover,
   primaryButton,
-  progressInner,
-  progressOuter,
-  renderStatusRow,
-  spinner,
   statusText,
   topBar,
   wordmark,
   workdirLabel,
 } from "./appStyles";
+export {
+  AppRenderFailedRow,
+  AppRenderRunningRow,
+  AppRenderSucceededRow,
+} from "./AppRenderStatusRows";
+
+function activeBorderStyle(active: boolean): React.CSSProperties {
+  return active ? { ...ghostButton, borderColor: "#5b8cff" } : ghostButton;
+}
+
+const YoutubeMenuPopover: React.FC<{
+  onClose: () => void;
+  onThumbnail: () => void;
+  onSeo: () => void;
+}> = ({ onClose, onThumbnail, onSeo }) => (
+  <>
+    <div role="presentation" style={menuBackdrop} onMouseDown={onClose} />
+    <div
+      style={menuPopover}
+      role="menu"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onClose();
+        }
+      }}
+    >
+      <button
+        data-testid="youtube-menu-thumbnail"
+        className="ossclip-menu-item"
+        style={menuItem}
+        role="menuitem"
+        onClick={onThumbnail}
+      >
+        Thumbnail
+      </button>
+      <button
+        data-testid="youtube-menu-seo"
+        className="ossclip-menu-item"
+        style={menuItem}
+        role="menuitem"
+        onClick={onSeo}
+      >
+        SEO metadata
+      </button>
+    </div>
+  </>
+);
+
+function isYoutubeMenuHighlighted(s: AppState): boolean {
+  return s.showYoutubeMenu || s.showThumbnail || s.showYoutubeSeo;
+}
 
 const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
-  const { showYoutubeMenu, setShowYoutubeMenu, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo } = s;
-  const active = showYoutubeMenu || showThumbnail || showYoutubeSeo;
+  const { showYoutubeMenu, setShowYoutubeMenu, setShowThumbnail, setShowYoutubeSeo } = s;
   return (
     <div style={{ position: "relative" }}>
       <button
         className="ossclip-btn"
         data-testid="youtube-menu"
-        style={{ ...ghostButton, ...(active ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(isYoutubeMenuHighlighted(s))}
         onClick={() => setShowYoutubeMenu((v) => !v)}
         title="AI thumbnail and SEO metadata for the YouTube upload"
         aria-haspopup="menu"
@@ -48,54 +94,32 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
         YouTube ▾
       </button>
       {showYoutubeMenu ? (
-        <>
-          <div role="presentation" style={menuBackdrop} onMouseDown={() => setShowYoutubeMenu(false)} />
-          <div
-            style={menuPopover}
-            role="menu"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.stopPropagation();
-                setShowYoutubeMenu(false);
-              }
-            }}
-          >
-            <button
-              data-testid="youtube-menu-thumbnail"
-              className="ossclip-menu-item" style={menuItem}
-              role="menuitem"
-              onClick={() => {
-                setShowYoutubeMenu(false);
-                setShowThumbnail(true);
-              }}
-            >
-              Thumbnail
-            </button>
-            <button
-              data-testid="youtube-menu-seo"
-              className="ossclip-menu-item" style={menuItem}
-              role="menuitem"
-              onClick={() => {
-                setShowYoutubeMenu(false);
-                setShowYoutubeSeo(true);
-              }}
-            >
-              SEO metadata
-            </button>
-          </div>
-        </>
+        <YoutubeMenuPopover
+          onClose={() => setShowYoutubeMenu(false)}
+          onThumbnail={() => {
+            setShowYoutubeMenu(false);
+            setShowThumbnail(true);
+          }}
+          onSeo={() => {
+            setShowYoutubeMenu(false);
+            setShowYoutubeSeo(true);
+          }}
+        />
       ) : null}
     </div>
   );
 };
 
-const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
-  const { canRender, render, onRender, defaultOutPath, setShowRenderModal } = s;
-  const running = render?.running === true;
-  const disabled = !canRender || running;
-  const renderTitle = canRender
+function renderButtonTitle(canRender: boolean): string {
+  return canRender
     ? "Saves if needed, then replays the last completed produce command. Pipeline flags come from that run, with your saved edits applied on top."
     : "No command.json found in this folder. Run `ossclip produce` once in a terminal so Render can replay it.";
+}
+
+const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
+  const { canRender, render, onRender, defaultOutPath, setShowRenderModal } = s;
+  const running = Boolean(render && render.running);
+  const disabled = !canRender || running;
   return (
     <div style={{ display: "inline-flex", alignItems: "center" }}>
       <button
@@ -104,7 +128,7 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
         style={{ ...ghostButton, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: "none" }}
         onClick={() => void onRender(defaultOutPath)}
         disabled={disabled}
-        title={renderTitle}
+        title={renderButtonTitle(canRender)}
       >
         {running ? "Rendering…" : "Render Now"}
       </button>
@@ -124,30 +148,52 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
   );
 };
 
+function saveButtonTitle(running: boolean): string | undefined {
+  return running ? "Can't save while a render is running" : undefined;
+}
+
+function saveButtonAppearance(dirty: boolean): { className: string; style: React.CSSProperties } {
+  if (dirty) {
+    return { className: "ossclip-btn ossclip-btn-primary", style: { ...ghostButton, ...primaryButton } };
+  }
+  return { className: "ossclip-btn", style: ghostButton };
+}
+
+const SaveToolbarButton: React.FC<{
+  dirty: boolean;
+  running: boolean;
+  onSave: () => void;
+}> = ({ dirty, running, onSave }) => {
+  const { className, style } = saveButtonAppearance(dirty);
+  return (
+    <button
+      className={className}
+      style={style}
+      onClick={onSave}
+      disabled={!dirty || running}
+      title={saveButtonTitle(running)}
+    >
+      Save
+    </button>
+  );
+};
+
 const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
   const { showPublish, setShowPublish, edits, onSave, render } = s;
-  const running = render?.running === true;
+  const running = Boolean(render && render.running);
   return (
     <>
       <AppYoutubeDropdown s={s} />
       <button
         className="ossclip-btn"
         data-testid="publish-button"
-        style={{ ...ghostButton, ...(showPublish ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(showPublish)}
         onClick={() => setShowPublish(true)}
         title="Push the finished render to your social accounts via your Postiz instance"
       >
         Publish
       </button>
-      <button
-        className={edits.dirty ? "ossclip-btn ossclip-btn-primary" : "ossclip-btn"}
-        style={{ ...ghostButton, ...(edits.dirty ? primaryButton : {}) }}
-        onClick={onSave}
-        disabled={!edits.dirty || running}
-        title={running ? "Can't save while a render is running" : undefined}
-      >
-        Save
-      </button>
+      <SaveToolbarButton dirty={edits.dirty} running={running} onSave={onSave} />
       <AppRenderSplitButton s={s} />
     </>
   );
@@ -155,6 +201,9 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
 
 const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, showLibrary, setShowLibrary, addBlurAtPlayhead } = s;
+  const openTitle = workdirPath
+    ? `Open another project (currently ${workdirPath})`
+    : "Open another project";
   return (
     <div className="ossclip-topbar-actions">
       <button
@@ -162,7 +211,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         data-testid="open-button"
         style={ghostButton}
         onClick={() => setShowPicker(true)}
-        title={workdirPath ? `Open another project (currently ${workdirPath})` : "Open another project"}
+        title={openTitle}
       >
         Open
       </button>
@@ -193,7 +242,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         type="button"
         data-testid="transcript-toggle"
         aria-pressed={showTranscript}
-        style={{ ...ghostButton, ...(showTranscript ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(showTranscript)}
         onClick={() => setShowTranscript((v) => !v)}
         title="Find and retype caption words across the whole transcript"
       >
@@ -202,7 +251,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       <button
         className="ossclip-btn"
         data-testid="cover-button"
-        style={{ ...ghostButton, ...(showCover ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(showCover)}
         onClick={() => setShowCover(true)}
         title="Retype the cover headline or re-cut its frame in seconds without a full re-render"
       >
@@ -211,7 +260,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       <button
         className="ossclip-btn"
         data-testid="cleanup-button"
-        style={{ ...ghostButton, ...(showCleanup ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(showCleanup)}
         onClick={() => setShowCleanup(true)}
         title="Review what produce removed and keep whole categories; the preview plays your choices immediately"
       >
@@ -242,6 +291,20 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   );
 };
 
+const DirtyStatusLabel: React.FC<{ dirty: boolean }> = ({ dirty }) => (
+  <span
+    role="status"
+    aria-live="polite"
+    style={{
+      ...statusText,
+      color: dirty ? "var(--accent-brand)" : "var(--accent-success)",
+    }}
+    {...(dirty ? { "data-testid": "dirty" } : {})}
+  >
+    {dirty ? "● Unsaved changes" : "✓ Saved"}
+  </span>
+);
+
 export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
   return (
@@ -253,17 +316,7 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         </span>
       ) : null}
       <AppTopBarActions s={s} live={live} />
-      <span
-        role="status"
-        aria-live="polite"
-        style={{
-          ...statusText,
-          color: edits.dirty ? "var(--accent-brand)" : "var(--accent-success)",
-        }}
-        {...(edits.dirty ? { "data-testid": "dirty" } : {})}
-      >
-        {edits.dirty ? "● Unsaved changes" : "✓ Saved"}
-      </span>
+      <DirtyStatusLabel dirty={edits.dirty} />
       <button
         type="button"
         className="ossclip-btn"
@@ -280,308 +333,201 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   );
 };
 
-const AppPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const {
-    edits, cleanupCutlist, showRenderModal, setShowRenderModal, defaultOutPath, setDefaultOutPath,
-    playerRef, showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo,
-    setShowYoutubeSeo, showCover, setShowCover, showPublish, setShowPublish, showCleanup,
-    setShowCleanup, showLibrary, setShowLibrary, clock, onRender,
-  } = s;
+const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
+  <>
+    {s.showShortcuts ? <ShortcutsModal onClose={() => s.setShowShortcuts(false)} /> : null}
+    {s.showThumbnail ? <ThumbnailPanel onClose={() => s.setShowThumbnail(false)} /> : null}
+    {s.showCleanup ? (
+      <CleanupPanel cutlist={s.cleanupCutlist} edits={s.edits} onClose={() => s.setShowCleanup(false)} />
+    ) : null}
+    {s.showLibrary ? <LibraryManagerModal onClose={() => s.setShowLibrary(false)} /> : null}
+  </>
+);
+
+const AppPublishPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => (
+  <>
+    {s.showYoutubeSeo ? <YoutubePanel onClose={() => s.setShowYoutubeSeo(false)} /> : null}
+    {s.showPublish ? <PublishPanel onClose={() => s.setShowPublish(false)} /> : null}
+    {s.showCover ? (
+      <CoverPanel
+        onClose={() => s.setShowCover(false)}
+        playheadSec={() => {
+          const t = (s.playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
+          return { sec: s.clock.fromLive(t), snapped: !s.clock.hasOldClockPreimage(t) };
+        }}
+      />
+    ) : null}
+  </>
+);
+
+const AppRenderModalHost: React.FC<{ s: AppState }> = ({ s }) => {
+  if (!s.showRenderModal) return null;
   return (
-    <>
-      {showShortcuts ? <ShortcutsModal onClose={() => setShowShortcuts(false)} /> : null}
-      {showThumbnail ? <ThumbnailPanel onClose={() => setShowThumbnail(false)} /> : null}
-      {showCleanup ? (
-        <CleanupPanel cutlist={cleanupCutlist} edits={edits} onClose={() => setShowCleanup(false)} />
-      ) : null}
-      {showLibrary ? <LibraryManagerModal onClose={() => setShowLibrary(false)} /> : null}
-      {showYoutubeSeo ? <YoutubePanel onClose={() => setShowYoutubeSeo(false)} /> : null}
-      {showPublish ? <PublishPanel onClose={() => setShowPublish(false)} /> : null}
-      {showCover ? (
-        <CoverPanel
-          onClose={() => setShowCover(false)}
-          playheadSec={() => {
-            const t = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
-            return { sec: clock.fromLive(t), snapped: !clock.hasOldClockPreimage(t) };
-          }}
-        />
-      ) : null}
-      {showRenderModal ? (
-        <RenderModal
-          defaultOutPath={defaultOutPath}
-          onCancel={() => setShowRenderModal(false)}
-          onOutPathChange={(p) => {
-            if (p.trim()) setDefaultOutPath(p.trim());
-          }}
-          onConfirm={(customOut, replan) => {
-            if (customOut) setDefaultOutPath(customOut);
-            setShowRenderModal(false);
-            void onRender(customOut, replan);
-          }}
-        />
-      ) : null}
-    </>
+    <RenderModal
+      defaultOutPath={s.defaultOutPath}
+      onCancel={() => s.setShowRenderModal(false)}
+      onOutPathChange={(p) => {
+        if (p.trim()) s.setDefaultOutPath(p.trim());
+      }}
+      onConfirm={(customOut, replan) => {
+        if (customOut) s.setDefaultOutPath(customOut);
+        s.setShowRenderModal(false);
+        void s.onRender(customOut, replan);
+      }}
+    />
   );
 };
 
-const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => {
-  const { edits, setClockRefusedNotice, showPicker, setShowPicker, recentProjects, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, openProject, clock, liveTranscript, overlayTray, onOverlayStaged, closeOverlayTray, logoPopover, openLogoChip, setLogoPopover, openOverlayTray, closeLogoPopover } = s;
-  return (
-    <>
-      {overlayTray !== null ? (
-        <OverlayTray request={overlayTray} onStaged={onOverlayStaged} onClose={closeOverlayTray} />
-      ) : null}
-      {logoPopover !== null && openLogoChip !== null ? (
-        <LogoSuggestionPopover
-          key={openLogoChip.id}
-          chip={openLogoChip}
-          anchor={logoPopover}
-          onPicked={(entry) => {
-            edits.addOverlay(entry, openLogoChip.word, "user", openLogoChip.id);
-            setLogoPopover(null);
-          }}
-          onSkip={() => {
-            edits.skipSuggestion(openLogoChip.id);
-            setLogoPopover(null);
-          }}
-          onPasteOwn={(name) => {
-            setLogoPopover(null);
-            openOverlayTray({ mode: "add", word: openLogoChip.word, name, fromSuggestion: openLogoChip.id });
-          }}
-          onClose={closeLogoPopover}
-        />
-      ) : null}
-      {deletePlan ? (
-        <DeleteSceneModal
-          plan={deletePlan}
-          onCancel={() => setDeletePlan(null)}
-          onConfirm={(target) => {
-            // Both arms are ordinary reducer commits, so ⌘Z takes either
-            // back — the modal adds friction, not a second edit mechanism.
-            if (target === "graphic") {
-              edits.hideScene(deletePlan.sceneId);
-            } else {
-              // The plan's window came off a retimed cue — the LIVE clock —
-              // but a `cuts[]` entry's `startSec`/`endSec` speak the LAST
-              // RENDER's output seconds (the `OverrideDocSchema.cuts`
-              // contract), so it converts here, at the write boundary,
-              // exactly as the Inspector's own "Delete this chunk" does
-              // (same helpers in the same order, so neither the verdict nor
-              // the src anchor can drift between the two).
-              // Identity when no veto is live — the values pass untouched.
-              const range = cutRangeToOldClock(clock, deletePlan.startSec, deletePlan.endSec);
-              if (clock.toSourceSec !== null) {
-                // Dual-write (cut-review rework) — Inspector's button owns
-                // the full argument: `src` is authoritative and live-applied,
-                // the old-clock pair is the historical record (clamped when
-                // the window has no old-clock extent, which is exactly the
-                // delete-inside-revived-material case this unblocks).
-                const toSource = clock.toSourceSec;
-                const src = {
-                  startSec: Math.round(toSource(deletePlan.startSec) * 1000) / 1000,
-                  endSec: Math.round(toSource(deletePlan.endSec) * 1000) / 1000,
-                };
-                const record =
-                  range.kind === "degenerate"
-                    ? {
-                        startSec: clock.fromLive(deletePlan.startSec),
-                        endSec: clock.fromLive(deletePlan.endSec),
-                      }
-                    : { startSec: range.startSec, endSec: range.endSec };
-                edits.cutChunk(record.startSec, record.endSec, src);
-              } else if (range.kind === "degenerate") {
-                setClockRefusedNotice(
-                  "Can't cut this window: it isn't in the last render yet. Render once (or re-remove the pause) to cut it.",
-                );
-              } else {
-                // The no-mapper fallback, pre-rework verbatim: a window that
-                // merely shrinks at a revived edge proceeds and says so — the
-                // console, the retime reports' own channel (this gesture has
-                // no quieter one today).
-                if (range.kind === "shrunk") console.warn(`ossclip cut preview: ${range.report}`);
-                edits.cutChunk(range.startSec, range.endSec);
-              }
-            }
-            setDeletePlan(null);
-          }}
-        />
-      ) : null}
-      {deleteWordsPlan ? (
-        <DeleteWordsModal
-          plan={deleteWordsPlan}
-          onCancel={() => setDeleteWordsPlan(null)}
-          onConfirm={(target) => {
-            // Ordinary reducer commits both ways, so ⌘Z takes either back —
-            // the DeleteSceneModal rule: friction, not a second edit
-            // mechanism. `cutWords` is ONE commit for hide + cuts, so the
-            // whole gesture — every Delete-all occurrence included — is one
-            // undo step.
-            if (target === "caption") edits.hideCaptionWords(deleteWordsPlan.words);
-            else {
-              // Map windows through live or old clock based on `liveTranscript`.
-              const toSource = liveTranscript ? clock.toSourceSec : clock.oldToSourceSec;
-              const round = (sec: number): number => Math.round(sec * 1000) / 1000;
-              const windows = deleteWordsPlan.windows.map((w) => {
-                const src =
-                  toSource === null
-                    ? undefined
-                    : {
-                        startSec: round(toSource(w.startSec)),
-                        endSec: round(toSource(w.endSec)),
-                      };
-                const record = liveTranscript
-                  ? {
-                      startSec: round(clock.fromLive(w.startSec)),
-                      endSec: round(clock.fromLive(w.endSec)),
-                    }
-                  : { startSec: w.startSec, endSec: w.endSec };
-                return { startSec: record.startSec, endSec: record.endSec, ...(src ? { src } : {}) };
-              });
-              edits.cutWords(deleteWordsPlan.words, windows);
-            }
-            setDeleteWordsPlan(null);
-          }}
-        />
-      ) : null}
-      {showPicker ? (
-        <ProjectPicker
-          recent={recentProjects}
-          required={false}
-          onOpen={openProject}
-          onClose={() => setShowPicker(false)}
-        />
-      ) : null}
-    </>
-  );
-};
+const roundMs = (sec: number): number => Math.round(sec * 1000) / 1000;
 
-export const AppRenderRunningRow: React.FC<{
-  render: NonNullable<AppState["render"]>;
-  renderLogsToggle: React.ReactNode;
-}> = ({ render, renderLogsToggle }) => (
+function cutSceneWithSourceAnchor(
+  s: AppState,
+  plan: NonNullable<AppState["deletePlan"]>,
+  range: ReturnType<typeof cutRangeToOldClock>,
+  toSource: (sec: number) => number,
+): void {
+  const src = { startSec: roundMs(toSource(plan.startSec)), endSec: roundMs(toSource(plan.endSec)) };
+  const record =
+    range.kind === "degenerate"
+      ? { startSec: s.clock.fromLive(plan.startSec), endSec: s.clock.fromLive(plan.endSec) }
+      : { startSec: range.startSec, endSec: range.endSec };
+  s.edits.cutChunk(record.startSec, record.endSec, src);
+}
+
+function cutSceneWithoutSourceAnchor(
+  s: AppState,
+  range: ReturnType<typeof cutRangeToOldClock>,
+): void {
+  if (range.kind === "degenerate") {
+    s.setClockRefusedNotice(
+      "Can't cut this window: it isn't in the last render yet. Render once (or re-remove the pause) to cut it.",
+    );
+    return;
+  }
+  if (range.kind === "shrunk") console.warn(`ossclip cut preview: ${range.report}`);
+  s.edits.cutChunk(range.startSec, range.endSec);
+}
+
+function confirmDeleteScene(
+  s: AppState,
+  plan: NonNullable<AppState["deletePlan"]>,
+  target: "graphic" | "take",
+): void {
+  if (target === "graphic") {
+    s.edits.hideScene(plan.sceneId);
+  } else {
+    const range = cutRangeToOldClock(s.clock, plan.startSec, plan.endSec);
+    if (s.clock.toSourceSec !== null) {
+      cutSceneWithSourceAnchor(s, plan, range, s.clock.toSourceSec);
+    } else {
+      cutSceneWithoutSourceAnchor(s, range);
+    }
+  }
+  s.setDeletePlan(null);
+}
+
+function buildCutWordWindow(
+  w: { startSec: number; endSec: number },
+  liveTranscript: boolean,
+  clock: AppState["clock"],
+  toSource: ((sec: number) => number) | null,
+) {
+  const record = liveTranscript
+    ? { startSec: roundMs(clock.fromLive(w.startSec)), endSec: roundMs(clock.fromLive(w.endSec)) }
+    : { startSec: w.startSec, endSec: w.endSec };
+  if (toSource === null) return record;
+  return {
+    ...record,
+    src: { startSec: roundMs(toSource(w.startSec)), endSec: roundMs(toSource(w.endSec)) },
+  };
+}
+
+function confirmDeleteWords(
+  s: AppState,
+  plan: NonNullable<AppState["deleteWordsPlan"]>,
+  target: "caption" | "caption-video",
+): void {
+  if (target === "caption") {
+    s.edits.hideCaptionWords(plan.words);
+  } else {
+    const isLive = Boolean(s.liveTranscript);
+    const toSource = isLive ? s.clock.toSourceSec : s.clock.oldToSourceSec;
+    const windows = plan.windows.map((w) => buildCutWordWindow(w, isLive, s.clock, toSource));
+    s.edits.cutWords(plan.words, windows);
+  }
+  s.setDeleteWordsPlan(null);
+}
+
+const AppOverlayModals: React.FC<{ s: AppState }> = ({ s }) => (
   <>
-          {render.running ? (
-            // Liveness that doesn't depend on new log lines arriving (R13):
-            // the render's 10% steps can be minutes apart, and a panel that
-            // only moves when they land reads as stuck. The spinner animates
-            // regardless; elapsed ticks with the 1s poll; the bar appears
-            // once the render phase starts printing percentages.
-            <div data-testid="render-status" style={renderStatusRow}>
-              <span style={spinner} aria-hidden />
-              <span style={{ color: "var(--text-primary)" }}>
-                rendering
-                {render.startedAt != null
-                  ? ` · ${formatElapsed(render.startedAt, Date.now())}`
-                  : ""}
-                {renderProgress(render.lines) !== null
-                  ? ` · ${renderProgress(render.lines)}%`
-                  : ""}
-              </span>
-              {renderProgress(render.lines) !== null ? (
-                <div style={progressOuter}>
-                  <div
-                    data-testid="render-progress-bar"
-                    style={{ ...progressInner, width: `${renderProgress(render.lines)}%` }}
-                  />
-                </div>
-              ) : null}
-              {/* The way out (R16 §60): kill the replayed child. The poll
-                  sees the exit and the panel reports "cancelled", not a
-                  dressed-up failure. */}
-              <button
-                className="ossclip-btn"
-                data-testid="render-cancel"
-                style={{ ...ghostButton, padding: "2px 8px" }}
-                onClick={() => void fetch("/api/render/cancel", { method: "POST" })}
-              >
-                Cancel
-              </button>
-              {renderLogsToggle}
-            </div>
-          ) : null}
+    {s.overlayTray !== null ? (
+      <OverlayTray request={s.overlayTray} onStaged={s.onOverlayStaged} onClose={s.closeOverlayTray} />
+    ) : null}
+    {s.logoPopover !== null && s.openLogoChip !== null ? (
+      <LogoSuggestionPopover
+        key={s.openLogoChip.id}
+        chip={s.openLogoChip}
+        anchor={s.logoPopover}
+        onPicked={(entry) => {
+          s.edits.addOverlay(entry, s.openLogoChip!.word, "user", s.openLogoChip!.id);
+          s.setLogoPopover(null);
+        }}
+        onSkip={() => {
+          s.edits.skipSuggestion(s.openLogoChip!.id);
+          s.setLogoPopover(null);
+        }}
+        onPasteOwn={(name) => {
+          s.setLogoPopover(null);
+          s.openOverlayTray({
+            mode: "add",
+            word: s.openLogoChip!.word,
+            name,
+            fromSuggestion: s.openLogoChip!.id,
+          });
+        }}
+        onClose={s.closeLogoPopover}
+      />
+    ) : null}
   </>
 );
 
-export const AppRenderSucceededRow: React.FC<{
-  render: NonNullable<AppState["render"]>;
-  setRender: AppState["setRender"];
-  renderLogsToggle: React.ReactNode;
-}> = ({ render, setRender, renderLogsToggle }) => (
+const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => (
   <>
-          {render.succeeded ? (
-            // The success row (2026-08-18): the run's log — provider, cost,
-            // anything §137 dropped — stays readable until dismissed instead
-            // of vanishing the instant the render lands. Elapsed only when
-            // this page WATCHED the run end (`finishedAt`); a reload-resumed
-            // success has no honest end stamp and shows none.
-            <div data-testid="render-succeeded" style={renderStatusRow}>
-              <span style={{ color: "var(--accent-success)" }}>
-                ✓ done
-                {render.startedAt != null && render.finishedAt !== undefined
-                  ? ` · ${formatElapsed(render.startedAt, render.finishedAt)}`
-                  : ""}
-              </span>
-              <button
-                className="ossclip-btn"
-                data-testid="render-open-folder"
-                style={{ ...ghostButton, padding: "2px 8px" }}
-                onClick={() => void fetch("/api/reveal-output", { method: "POST" }).catch(() => {})}
-                title="Reveal the rendered file in your file manager"
-              >
-                Open folder
-              </button>
-              <button
-            className="ossclip-btn"
-                style={{ ...ghostButton, padding: "2px 8px" }}
-                onClick={() => setRender(null)}
-              >
-                Dismiss
-              </button>
-              {renderLogsToggle}
-            </div>
-          ) : null}
+    {s.deletePlan ? (
+      <DeleteSceneModal
+        plan={s.deletePlan}
+        onCancel={() => s.setDeletePlan(null)}
+        onConfirm={(target) => confirmDeleteScene(s, s.deletePlan!, target)}
+      />
+    ) : null}
+    {s.deleteWordsPlan ? (
+      <DeleteWordsModal
+        plan={s.deleteWordsPlan}
+        onCancel={() => s.setDeleteWordsPlan(null)}
+        onConfirm={(target) => confirmDeleteWords(s, s.deleteWordsPlan!, target)}
+      />
+    ) : null}
+    {s.showPicker ? (
+      <ProjectPicker
+        recent={s.recentProjects}
+        required={false}
+        onOpen={s.openProject}
+        onClose={() => s.setShowPicker(false)}
+      />
+    ) : null}
   </>
 );
-
-export const AppRenderFailedRow: React.FC<{
-  render: NonNullable<AppState["render"]>;
-  setRender: AppState["setRender"];
-  renderLogsToggle: React.ReactNode;
-}> = ({ render, setRender, renderLogsToggle }) => (
-  <>
-          {render.failed !== undefined ? (
-            <div
-              style={{
-                color: render.cancelled ? "#9A9AA3" : "#FF5C5C",
-                marginBottom: 4,
-              }}
-              data-testid={render.cancelled ? "render-cancelled" : "render-failed"}
-            >
-              {render.cancelled ? "render cancelled" : `render failed (exit ${render.failed})`}
-              <button
-            className="ossclip-btn"
-                style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
-                onClick={() => setRender(null)}
-              >
-                Dismiss
-              </button>
-              <span style={{ marginLeft: 6 }}>{renderLogsToggle}</span>
-            </div>
-          ) : null}
-  </>
-);
-
 
 export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => (
   <>
-    <AppPanelModals s={s} live={live} />
+    <AppInfoPanelModals s={s} />
+    <AppPublishPanelModals s={s} live={live} />
+    <AppRenderModalHost s={s} />
+    <AppOverlayModals s={s} />
     <AppConfirmModals s={s} />
   </>
 );
 
-
-/** Curved-arrow undo/redo glyphs — inline SVG so they inherit the button's
- * disabled color like text would. */
 const UndoIcon: React.FC = () => (
   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
     <path d="M9 14 4 9l5-5" />
@@ -595,4 +541,3 @@ const RedoIcon: React.FC = () => (
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </svg>
 );
-

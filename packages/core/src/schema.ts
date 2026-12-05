@@ -275,6 +275,16 @@ export const ProductionOverlaysSchema = z.object({
 export type ProductionOverlays = z.infer<typeof ProductionOverlaysSchema>;
 
 /** The single source of truth for a production. Every pipeline stage is a pure function over this. */
+export const ClipWindowSchema = z.object({
+  startWord: z.number().int().nonnegative(),
+  endWord: z.number().int().nonnegative(),
+  startSec: z.number().nonnegative(),
+  endSec: z.number().nonnegative(),
+  /** The producer's one-line account of why THIS window (§93h). */
+  reason: z.string(),
+});
+export type ClipWindow = z.infer<typeof ClipWindowSchema>;
+
 export const ProductionSchema = z.object({
   version: z.literal(1),
   /**
@@ -356,16 +366,7 @@ export const ProductionSchema = z.object({
    * (the space selection ran in); the seconds are source time and stay
    * meaningful against the sliced `transcript` stored above.
    */
-  clip: z
-    .object({
-      targetSec: z.number().positive(),
-      startWord: z.number().int().nonnegative(),
-      endWord: z.number().int().nonnegative(),
-      startSec: z.number().nonnegative(),
-      endSec: z.number().nonnegative(),
-      reason: z.string(),
-    })
-    .optional(),
+  clip: ClipWindowSchema.extend({ targetSec: z.number().positive() }).optional(),
   scenes: z.array(SceneSchema).optional(),
   /**
    * The `--sfx` placement plan (level + word-anchored placements), post

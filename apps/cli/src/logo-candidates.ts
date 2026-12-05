@@ -34,36 +34,43 @@ const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
 const isAttrSpace = (c: string | undefined): boolean =>
   c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
 
-function readAttrValue(html: string, from: number): { value: string; next: number } {
-  const n = html.length;
-  let i = from;
-  while (i < n && isAttrSpace(html[i])) i++;
-  const q = html[i];
-  if (q === '"' || q === "'") {
-    const endQ = html.indexOf(q, i + 1);
-    return { value: html.slice(i + 1, endQ === -1 ? n : endQ), next: endQ === -1 ? n : endQ + 1 };
-  }
-  const valueStart = i;
-  while (i < n && !isAttrSpace(html[i]) && html[i] !== ">") i++;
-  return { value: html.slice(valueStart, i), next: i };
-}
-
-function readOneAttribute(html: string, from: number): { attr: string; value: string; next: number } {
-  const n = html.length;
-  let i = from;
-  const nameStart = i;
-  while (i < n && !isAttrSpace(html[i]) && html[i] !== "=" && html[i] !== ">" && html[i] !== "/") i++;
-  const attr = html.slice(nameStart, i).toLowerCase();
-  while (i < n && isAttrSpace(html[i])) i++;
-  if (html[i] !== "=") return { attr, value: "", next: i };
-  const val = readAttrValue(html, i + 1);
-  return { attr, value: val.value, next: val.next };
-}
-
 function skipAttrSpaces(html: string, from: number): number {
   let i = from;
   while (i < html.length && isAttrSpace(html[i])) i++;
   return i;
+}
+
+function isAttrNameStop(c: string | undefined): boolean {
+  return c === undefined || isAttrSpace(c) || c === "=" || c === ">" || c === "/";
+}
+
+function readQuotedAttrValue(html: string, from: number, quote: string): { value: string; next: number } {
+  const endQ = html.indexOf(quote, from + 1);
+  if (endQ === -1) return { value: html.slice(from + 1), next: html.length };
+  return { value: html.slice(from + 1, endQ), next: endQ + 1 };
+}
+
+function readUnquotedAttrValue(html: string, from: number): { value: string; next: number } {
+  let i = from;
+  while (i < html.length && !isAttrSpace(html[i]) && html[i] !== ">") i++;
+  return { value: html.slice(from, i), next: i };
+}
+
+function readAttrValue(html: string, from: number): { value: string; next: number } {
+  const i = skipAttrSpaces(html, from);
+  const q = html[i];
+  if (q === '"' || q === "'") return readQuotedAttrValue(html, i, q);
+  return readUnquotedAttrValue(html, i);
+}
+
+function readOneAttribute(html: string, from: number): { attr: string; value: string; next: number } {
+  let i = from;
+  while (!isAttrNameStop(html[i])) i++;
+  const attr = html.slice(from, i).toLowerCase();
+  i = skipAttrSpaces(html, i);
+  if (html[i] !== "=") return { attr, value: "", next: i };
+  const val = readAttrValue(html, i + 1);
+  return { attr, value: val.value, next: val.next };
 }
 
 function readAttributes(html: string, from: number): { attrs: Map<string, string>; end: number; selfClosing: boolean } {

@@ -133,6 +133,58 @@ function lcsPairs(a: readonly string[], b: readonly string[]): Array<[number, nu
  * is exactly where a stretched-to-fit interpolation would move every caption
  * onto the wrong word.
  */
+function gapBounds(
+  plan: readonly Alignment[],
+  i: number,
+  j: number,
+  newWords: readonly Word[],
+  spanStart: number,
+): { left: number; right: number } {
+  const newStart = (idx: number): number => Math.max(0, newWords[idx]!.start + spanStart);
+  const newEnd = (idx: number): number => Math.max(0, newWords[idx]!.end + spanStart);
+  const before = i > 0 ? plan[i - 1] : undefined;
+  const after = j < plan.length ? plan[j] : undefined;
+  const left = before?.kind === "matched" ? newEnd(before.newIndex) : Math.max(0, spanStart);
+  const trailing = newWords.length > 0 ? newEnd(newWords.length - 1) : left;
+  const right = after?.kind === "matched" ? newStart(after.newIndex) : trailing;
+  return { left, right };
+}
+
+function applyAlignmentPlan(
+  oldWords: readonly Word[],
+  newWords: readonly Word[],
+  plan: readonly Alignment[],
+  spanStart: number,
+): { words: Word[]; squeezed: number } {
+  const words: Word[] = oldWords.map((w) => ({ ...w }));
+  let squeezed = 0;
+  let i = 0;
+  while (i < words.length) {
+    const step = plan[i]!;
+    if (step.kind === "matched") {
+      words[i] = {
+        ...words[i]!,
+        start: Math.max(0, newWords[step.newIndex]!.start + spanStart),
+        end: Math.max(0, newWords[step.newIndex]!.end + spanStart),
+      };
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < words.length && plan[j]!.kind === "gap") j++;
+    const { left, right } = gapBounds(plan, i, j, newWords, spanStart);
+    const span = right - left;
+    if (span <= 0) squeezed += j - i;
+    const slice = span > 0 ? span / (j - i) : 0;
+    for (let k = i; k < j; k++) {
+      const st = left + slice * (k - i);
+      words[k] = { ...words[k]!, start: st, end: st + slice };
+    }
+    i = j;
+  }
+  return { words, squeezed };
+}
+
 export function alignRestamp(
   oldWords: readonly Word[],
   newWords: readonly Word[],
@@ -158,53 +210,7 @@ export function alignRestamp(
     const newIndex = at.get(i);
     return newIndex === undefined ? { kind: "gap" as const } : { kind: "matched" as const, newIndex };
   });
-  // Clip-relative → source seconds, once, here. Clamped at 0 because a slice
-  // that starts at 0 plus whisper's occasional tiny negative is still a
-  // `WordSchema.start` that must parse (`nonnegative`).
-  const newStart = (i: number): number => Math.max(0, newWords[i]!.start + spanStart);
-  const newEnd = (i: number): number => Math.max(0, newWords[i]!.end + spanStart);
-
-  const words: Word[] = oldWords.map((w) => ({ ...w }));
-  let squeezed = 0;
-  let i = 0;
-  while (i < words.length) {
-    const step = plan[i]!;
-    if (step.kind === "matched") {
-      words[i] = { ...words[i]!, start: newStart(step.newIndex), end: newEnd(step.newIndex) };
-      i++;
-      continue;
-    }
-    // The whole run of consecutive gap words shares one interval, so find its
-    // end before spending any of it.
-    let j = i;
-    while (j < words.length && plan[j]!.kind === "gap") j++;
-    const before = i > 0 ? plan[i - 1] : undefined;
-    const after = j < words.length ? plan[j] : undefined;
-    // Outside the matched region the interval is bounded by the SPAN, not by a
-    // neighbour: a leading gap can start no earlier than the slice does, and a
-    // trailing one can end no later than the decode heard anything.
-    const left = before?.kind === "matched" ? newEnd(before.newIndex) : Math.max(0, spanStart);
-    const right = after?.kind === "matched"
-      ? newStart(after.newIndex)
-      : newWords.length > 0
-        ? newEnd(newWords.length - 1)
-        : left;
-    const span = right - left;
-    if (span <= 0) squeezed += j - i;
-    // Equal slices, not old-duration-proportional: the old durations are the
-    // very thing this run has no evidence for (the decode disagreed about the
-    // words), so weighting by them dresses up a guess as a measurement. When
-    // the interval is empty — the decode dropped words the old transcript has
-    // — every word in the run collapses to a zero-length stamp at `left`,
-    // which keeps the list monotone and is REPORTED below rather than papered
-    // over by pushing past the next matched anchor.
-    const slice = span > 0 ? span / (j - i) : 0;
-    for (let k = i; k < j; k++) {
-      const s = left + slice * (k - i);
-      words[k] = { ...words[k]!, start: s, end: s + slice };
-    }
-    i = j;
-  }
+  const { words, squeezed } = applyAlignmentPlan(oldWords, newWords, plan, spanStart);
   if (squeezed > 0) {
     reports.push(
       `${squeezed} word(s) the re-transcription did not hear got zero-length stamps — ` +

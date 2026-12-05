@@ -15,13 +15,14 @@ const H = 200;
 function frameWithMarker(cy: number, cx: number, size = 100): Uint8Array {
   const px = new Uint8Array(W * H).fill(128);
   const half = size / 2;
-  for (let y = Math.round(cy - half); y < cy + half; y++) {
-    for (let x = Math.round(cx - half); x < cx + half; x++) {
-      if (y < 0 || y >= H || x < 0 || x >= W) continue;
-      const dy = y - cy;
-      // Dark bar across the top edge of an otherwise bright square.
-      px[y * W + x] = dy < -0.25 * size && dy > -0.35 * size ? 20 : 230;
-    }
+  const y0 = Math.max(0, Math.round(cy - half));
+  const y1 = Math.min(H, Math.ceil(cy + half));
+  const x0 = Math.max(0, Math.round(cx - half));
+  const x1 = Math.min(W, Math.ceil(cx + half));
+  for (let y = y0; y < y1; y++) {
+    const dy = y - cy;
+    const val = dy < -0.25 * size && dy > -0.35 * size ? 20 : 230;
+    for (let x = x0; x < x1; x++) px[y * W + x] = val;
   }
   return px;
 }

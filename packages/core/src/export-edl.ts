@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { keptPauseLabel, keptPauses } from "./export-markers";
+import { collectTimelineMarkers } from "./export-xmeml-util";
 import type { Production, RemovalReason, Segment } from "./schema";
 
 /**
@@ -61,22 +61,21 @@ export function buildResolveMarkerEdl(production: Production): string {
   // the field editor needs where content RESUMES as much as where the cut
   // starts. Kept pauses (export-markers.ts) join the list in Lavender, a
   // colour no cut reason uses, so suggestion and information stay distinct.
-  const items = [
-    ...(production.cutlist ?? [])
-      .filter((s) => s.kind === "remove")
-      .map((s) => ({
-        start: s.srcIn,
-        end: s.srcOut,
-        colour: REASON_COLOURS[s.reason ?? "user"] ?? "Green",
-        label: label(s),
-      })),
-    ...keptPauses(production).map((p) => ({
+  const items = collectTimelineMarkers(
+    production,
+    (s) => ({
+      start: s.srcIn,
+      end: s.srcOut,
+      colour: REASON_COLOURS[s.reason ?? "user"] ?? "Green",
+      label: label(s),
+    }),
+    (p, pauseLabel) => ({
       start: p.start,
       end: p.end,
       colour: "Lavender",
-      label: keptPauseLabel(p).replaceAll("|", "/"),
-    })),
-  ].sort((a, b) => a.start - b.start);
+      label: pauseLabel.replaceAll("|", "/"),
+    }),
+  );
   const lines: string[] = [
     `TITLE: ${basename(path)} — ossclip markers`,
     "FCM: NON-DROP FRAME",

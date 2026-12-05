@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse, runAbortableEffect } from "./editorApi";
+import {
+  mediaPanelConfirmBtn as confirmBtn,
+  mediaPanelErrorText as errorText,
+  mediaPanelFootNote,
+  mediaPanelLabel as labelStyle,
+  mediaPanelSubtitle as subtitle,
+  mediaPanelTextInput as textInput,
+} from "./mediaPanelStyles";
 import { withStableKeys } from "@ossclip/core/browser";
 import {
   angleLabel,
@@ -91,7 +99,7 @@ const YoutubeChaptersSection: React.FC<{ chapters: YoutubeChapterInfo[] }> = ({ 
     </div>
     <div style={footNote}>
       Timestamps are measured from the actual edit, so they are not hand-editable here; the
-      .youtube.md splices them into the description's Timestamps block for you.
+      .youtube.md splices them into the description&apos;s Timestamps block for you.
     </div>
   </div>
 );
@@ -464,42 +472,6 @@ export const YoutubePanel: React.FC<YoutubePanelProps> = ({ onClose }) => {
   );
 };
 
-// Modal chrome matches ThumbnailPanel's (itself RenderModal's) — the
-// editor's one dialog vocabulary.
-
-
-
-
-
-const subtitle: React.CSSProperties = {
-  fontSize: 13,
-  color: "#8B8B9E",
-  marginTop: 6,
-  lineHeight: 1.4,
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  fontWeight: 600,
-  color: "#C9C9D4",
-  marginBottom: 8,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-};
-
-const textInput: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: "#09090D",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  padding: "10px 14px",
-  color: "#EDEDF2",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-};
-
 const titleRow: React.CSSProperties = {
   display: "flex",
   gap: 8,
@@ -513,7 +485,6 @@ const angleTag: React.CSSProperties = {
   color: "#8B8B9E",
   fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
   whiteSpace: "nowrap",
-  // The widest label ([Benefit]) sets the column so the inputs line up.
   minWidth: 62,
 };
 
@@ -547,30 +518,7 @@ const chaptersBox: React.CSSProperties = {
   lineHeight: 1.6,
 };
 
-const errorText: React.CSSProperties = {
-  marginTop: 12,
-  color: "#FF5C5C",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-  whiteSpace: "pre-wrap",
-};
-
-
 const footNote: React.CSSProperties = {
-  fontSize: 12,
-  color: "#8B8B9E",
-  lineHeight: 1.4,
+  ...mediaPanelFootNote,
   marginTop: 6,
-};
-
-const confirmBtn: React.CSSProperties = {
-  background: "var(--accent-success)",
-  border: "none",
-  borderRadius: 6,
-  color: "var(--bg-app)",
-  padding: "9px 20px",
-  fontSize: 13,
-  fontWeight: 700,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
 };

@@ -97,48 +97,36 @@ export function wallpaperIndex(file: string): number {
  * a hand-edited overrides.json that says `background: "bluish"` must not
  * silently become black (the parse-never-coerce rule).
  */
+function parseHexColor(d: string): { r: number; g: number; b: number; a: number } | undefined {
+  if (d.length === 3 || d.length === 4) {
+    const chan = (ch: string) => parseInt(ch + ch, 16);
+    return { r: chan(d[0]!), g: chan(d[1]!), b: chan(d[2]!), a: chan(d[3] ?? "f") / 255 };
+  }
+  if (d.length === 6 || d.length === 8) {
+    const num = (from: number, to: number) => parseInt(d.slice(from, to), 16);
+    return { r: num(0, 2), g: num(2, 4), b: num(4, 6), a: d.length === 8 ? num(6, 8) / 255 : 1 };
+  }
+  return undefined;
+}
+
+function parseRgbColor(fn: RegExpExecArray): { r: number; g: number; b: number; a: number } {
+  const chan = (x: string) => Math.max(0, Math.min(255, Math.round(Number(x))));
+  let a = 1;
+  if (fn[5] !== undefined) {
+    const raw = fn[5].endsWith("%") ? Number(fn[5].slice(0, -1)) / 100 : Number(fn[5]);
+    a = Math.max(0, Math.min(1, raw));
+  }
+  return { r: chan(fn[2]!), g: chan(fn[3]!), b: chan(fn[4]!), a };
+}
+
 export function parseCssColor(
   input: string,
 ): { r: number; g: number; b: number; a: number } | undefined {
   const s = input.trim().toLowerCase();
   const hex = /^#([0-9a-f]{3,8})$/.exec(s);
-  if (hex) {
-    const d = hex[1]!;
-    const expand = (x: string) => (x.length === 1 ? x + x : x);
-    if (d.length === 3 || d.length === 4) {
-      const r = expand(d[0]!);
-      const g = expand(d[1]!);
-      const b = expand(d[2]!);
-      const a = expand(d[3] ?? "f");
-      return {
-        r: parseInt(r, 16),
-        g: parseInt(g, 16),
-        b: parseInt(b, 16),
-        a: parseInt(a, 16) / 255,
-      };
-    }
-    if (d.length === 6 || d.length === 8) {
-      const num = (from: number, to: number) => parseInt(d.slice(from, to), 16);
-      return {
-        r: num(0, 2),
-        g: num(2, 4),
-        b: num(4, 6),
-        a: d.length === 8 ? num(6, 8) / 255 : 1,
-      };
-    }
-    return undefined;
-  }
+  if (hex) return parseHexColor(hex[1]!);
   const fn = /^(rgba?)\(\s*([0-9.]+)[\s,]+([0-9.]+)[\s,]+([0-9.]+)\s*(?:[,/]\s*([0-9.]+)%?)?\s*\)$/.exec(s);
-  if (fn) {
-    const chan = (x: string) => Math.max(0, Math.min(255, Math.round(Number(x))));
-    let a = 1;
-    if (fn[5] !== undefined) {
-      a = fn[5].endsWith("%") ? Number(fn[5].slice(0, -1)) / 100 : Number(fn[5]);
-      a = Math.max(0, Math.min(1, a));
-    }
-    return { r: chan(fn[2]!), g: chan(fn[3]!), b: chan(fn[4]!), a };
-  }
-  return undefined;
+  return fn ? parseRgbColor(fn) : undefined;
 }
 
 /** Per-control defaults, ScreenArc's `DEFAULTS.FRAME` (`constants.ts:62-79`). */
@@ -311,27 +299,21 @@ export function gradientGeometry(direction: GradientDirection, w: number, h: num
  * here would have made the rasteriser and the preview disagree on every
  * non-square output, which is most of them.
  */
+const DIRECTION_VECTORS: Partial<
+  Record<GradientDirection, (box: { width: number; height: number }) => [number, number]>
+> = {
+  "to right": () => [1, 0],
+  "to left": () => [-1, 0],
+  "to bottom": () => [0, 1],
+  "to top": () => [0, -1],
+  "to bottom right": (b) => norm(b.height, b.width),
+  "to top left": (b) => norm(-b.height, -b.width),
+  "to bottom left": (b) => norm(-b.height, b.width),
+  "to top right": (b) => norm(b.height, -b.width),
+};
+
 function unitVector(direction: GradientDirection, box: { width: number; height: number }): [number, number] {
-  switch (direction) {
-    case "to right":
-      return [1, 0];
-    case "to left":
-      return [-1, 0];
-    case "to bottom":
-      return [0, 1];
-    case "to top":
-      return [0, -1];
-    case "to bottom right":
-      return norm(box.height, box.width);
-    case "to top left":
-      return norm(-box.height, -box.width);
-    case "to bottom left":
-      return norm(-box.height, box.width);
-    case "to top right":
-      return norm(box.height, -box.width);
-    default:
-      return [0, 1];
-  }
+  return DIRECTION_VECTORS[direction]?.(box) ?? [0, 1];
 }
 
 function norm(x: number, y: number): [number, number] {

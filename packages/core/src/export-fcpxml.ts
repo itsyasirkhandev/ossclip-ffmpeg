@@ -1,6 +1,7 @@
 import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { keptPauseLabel, keptPauses } from "./export-markers";
+import { esc } from "./export-xmeml-util";
 import type { Production, Segment } from "./schema";
 
 /**
@@ -52,15 +53,6 @@ export function fpsToFrameDuration(fps: number): FrameDuration {
 export function quantizeToFrame(seconds: number, fd: FrameDuration): string {
   const frames = Math.round((seconds * fd.den) / fd.num);
   return `${frames * fd.num}/${fd.den}s`;
-}
-
-function esc(s: string): string {
-  return s
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&apos;");
 }
 
 /** The report.txt line, minus the timestamps the marker position already is. */

@@ -74,50 +74,39 @@ export interface LivePreviewClocks {
  * preview degrades to step 3's honest marks-rather-than-applies, never a
  * crash, the same lenient posture as GET /api/cleanup itself.
  */
+function hasCleanupVeto(choices: CleanupChoices | undefined): boolean {
+  if (!choices) return false;
+  const reasonsOff = choices.reasons ? Object.values(choices.reasons).includes(false) : false;
+  const hasKept = Boolean(choices.kept && choices.kept.length > 0);
+  const hasDismissed = Boolean(choices.dismissed && choices.dismissed.length > 0);
+  return reasonsOff || hasKept || hasDismissed;
+}
+
+function validUserCutRanges(cuts: readonly UserCut[]): Array<{ start: number; end: number }> {
+  return cuts.flatMap((c) =>
+    c.src !== undefined && c.src.endSec > c.src.startSec
+      ? [{ start: c.src.startSec, end: c.src.endSec }]
+      : [],
+  );
+}
+
 export function livePreviewMap(
   proposal: readonly Segment[],
   choices: CleanupChoices | undefined,
   cuts: readonly UserCut[],
   oldSpans: readonly KeptSpan[],
 ): LivePreviewClocks | null {
-  // "Non-empty" means a veto actually present — a `reasons` map of tolerated
-  // `true` entries restates the default (the schema comment) and must take
-  // the cheap exact exit, not a float comparison of two equal maps.
-  const hasVeto =
-    Object.values(choices?.reasons ?? {}).some((v) => v === false) ||
-    (choices?.kept?.length ?? 0) > 0 ||
-    // A dismissal re-keeps content exactly like a veto does — the live
-    // preview must play it (dismissedRemovals' doc: same render outcome,
-    // different display state).
-    (choices?.dismissed?.length ?? 0) > 0;
-  const ranges = cuts.flatMap((c) =>
-    c.src !== undefined && c.src.endSec > c.src.startSec
-      ? [{ start: c.src.startSec, end: c.src.endSec }]
-      : [],
-  );
-  // A src cut is a live edit in its own right now (the doc above) — the gate
-  // is no longer "is a veto live" but "is ANY of this applied live".
-  const hasLiveEdit = hasVeto || ranges.length > 0;
-  if (!hasLiveEdit) return null;
-  if (oldSpans.length === 0) return null;
-  // A veto with no proposal to apply it to is still nothing to show — the
-  // pre-rework early exit, kept explicit so that path stays byte-identical
-  // rather than relying on the `mapsClose` exit below to reach the same null.
+  const ranges = validUserCutRanges(cuts);
+  if ((!hasCleanupVeto(choices) && ranges.length === 0) || oldSpans.length === 0) return null;
   if (proposal.length === 0 && ranges.length === 0) return null;
   try {
-    // No proposal on disk → the last render's spans ARE the base partition
-    // (keep-only): the cuts have to subtract from something, and this is the
-    // one honest description of what is currently kept.
     const rekept =
       proposal.length > 0
         ? applyCleanupChoices(proposal, choices)
         : oldSpans.map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut, kind: "keep" as const }));
     const newMap = new TimeMap(subtractRangesFromCutlist(rekept, ranges));
     const oldMap = mapFromKeptSpans(oldSpans);
-    // Choices that change nothing (a veto already baked into the last
-    // produce's spans, a kept range overlapping no removal) are identity.
-    if (mapsClose(oldMap, newMap, EPS)) return null;
-    return { oldMap, newMap };
+    return mapsClose(oldMap, newMap, EPS) ? null : { oldMap, newMap };
   } catch {
     return null;
   }
@@ -322,20 +311,16 @@ export interface RetimeablePreviewProps {
   sourceTextRegions?: readonly { y: number; h: number; startSec: number; endSec: number }[];
 }
 
-/** Exactly the fields `retimeForPreview` re-timed — the caller spreads them
- * over the full props (`{ ...props, ...fields }`), so fields this function
- * never touches (theme, face, framingTimeline — all source-timed or
- * timeless) cannot be accidentally rewritten here. */
-export interface RetimedPreviewFields {
+export type RetimedPreviewFields = {
+  [K in keyof RetimeablePreviewProps]: RetimeablePreviewProps[K] extends readonly (infer U)[]
+    ? U[]
+    : RetimeablePreviewProps[K] extends readonly (infer U)[] | undefined
+      ? U[] | undefined
+      : RetimeablePreviewProps[K];
+} & {
   spans: KeptSpan[];
-  outputDurationSec: number;
-  captionLines: CaptionLine[];
-  sceneCues: SceneCue[];
-  zoomPlan?: ZoomSegment[];
-  ctaWindow?: { startSec: number; endSec: number };
-  sourceTextRegions?: { y: number; h: number; startSec: number; endSec: number }[];
   punch: { scale: number; allowed: boolean[] };
-}
+};
 
 export interface RetimedPreview {
   fields: RetimedPreviewFields;

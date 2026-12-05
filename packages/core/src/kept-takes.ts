@@ -70,6 +70,99 @@ export interface CarveResult {
  *  - a range not fully inside one plain cue carves the part that is, with a
  *    report — never two cues sharing one id.
  */
+function mintKeptCueInHole(
+  out: SceneCue[],
+  id: string,
+  range: KeptRange,
+  outIn: number,
+  outOut: number,
+  label: string,
+  reports: string[],
+): void {
+  const overlapping = out.some((c) => c.startSec < outOut - 1e-6 && c.endSec > outIn + 1e-6);
+  if (overlapping) {
+    reports.push(`${label} straddles existing cues — no block carved`);
+    return;
+  }
+  const neighbour = [...out]
+    .filter((c) => c.kind === "plain")
+    .sort((a, b) => Math.abs(a.startSec - outIn) - Math.abs(b.startSec - outIn))[0];
+  const minted: SceneCue = {
+    id,
+    kind: "plain",
+    layout: neighbour?.layout ?? "video-top",
+    ...(neighbour?.video !== undefined ? { video: neighbour.video } : {}),
+    startSec: outIn,
+    endSec: outOut,
+    ...(range.dismissed === true ? {} : { kept: { srcIn: range.srcIn, srcOut: range.srcOut } }),
+  };
+  const insertAt = out.findIndex((c) => c.startSec >= outOut - 1e-6);
+  out.splice(insertAt === -1 ? out.length : insertAt, 0, minted);
+}
+
+function spliceCarvedIntoHost(
+  out: SceneCue[],
+  hostIndex: number,
+  id: string,
+  range: KeptRange,
+  outIn: number,
+  outOut: number,
+  label: string,
+  reports: string[],
+): void {
+  const host = out[hostIndex]!;
+  if (host.kind !== "plain") {
+    reports.push(`${label} sits under graphic "${host.id}" — the graphic keeps the window`);
+    return;
+  }
+  const end = Math.min(outOut, host.endSec);
+  if (end < outOut - 1e-6) {
+    reports.push(`${label} crosses out of take "${host.id}" — carved up to its edge (${end.toFixed(3)}s)`);
+  }
+  const carved: SceneCue = {
+    ...host,
+    id,
+    startSec: Math.max(host.startSec, outIn),
+    endSec: end,
+    ...(range.dismissed === true ? {} : { kept: { srcIn: range.srcIn, srcOut: range.srcOut } }),
+  };
+  const lead = outIn - host.startSec;
+  const tail = host.endSec - end;
+  const pieces: SceneCue[] = [
+    ...(lead >= REMAINDER_EPS ? [{ ...host, endSec: outIn }] : []),
+    lead >= REMAINDER_EPS ? carved : { ...carved, startSec: host.startSec },
+    ...(tail >= REMAINDER_EPS ? [{ ...host, startSec: end }] : []),
+  ];
+  if (tail < REMAINDER_EPS) {
+    pieces[pieces.length - 1] = { ...pieces[pieces.length - 1]!, endSec: host.endSec };
+  }
+  out.splice(hostIndex, 1, ...pieces);
+}
+
+function carveSingleKeptRange(
+  out: SceneCue[],
+  range: KeptRange,
+  map: TimeMap,
+  reports: string[],
+): void {
+  const id = keptTakeId(range.srcIn);
+  const label = `kept range ${range.srcIn.toFixed(3)}–${range.srcOut.toFixed(3)}s`;
+  if (out.some((c) => c.id === id || c.id.startsWith(`${id}@`))) return;
+  if (range.srcOut - range.srcIn < SPLIT_MIN_PIECE_SEC) {
+    reports.push(`${label} is shorter than ${SPLIT_MIN_PIECE_SEC}s — shown in the lane only`);
+    return;
+  }
+  const outIn = map.toOutput(range.srcIn);
+  const outOut = map.toOutput(range.srcOut);
+  if (outIn === null || outOut === null || outOut <= outIn) {
+    reports.push(`${label} is not in this cut — no block carved`);
+    return;
+  }
+  const hostIndex = out.findIndex((c) => c.startSec <= outIn + 1e-6 && c.endSec > outIn + 1e-6);
+  if (hostIndex === -1) mintKeptCueInHole(out, id, range, outIn, outOut, label, reports);
+  else spliceCarvedIntoHost(out, hostIndex, id, range, outIn, outOut, label, reports);
+}
+
 export function carveKeptTakes(
   cues: readonly SceneCue[],
   ranges: readonly KeptRange[],
@@ -77,94 +170,6 @@ export function carveKeptTakes(
 ): CarveResult {
   const out = [...cues];
   const reports: string[] = [];
-  for (const range of ranges) {
-    const id = keptTakeId(range.srcIn);
-    const label = `kept range ${range.srcIn.toFixed(3)}–${range.srcOut.toFixed(3)}s`;
-    if (out.some((c) => c.id === id || c.id.startsWith(`${id}@`))) continue; // already carved
-    if (range.srcOut - range.srcIn < SPLIT_MIN_PIECE_SEC) {
-      reports.push(`${label} is shorter than ${SPLIT_MIN_PIECE_SEC}s — shown in the lane only`);
-      continue;
-    }
-    const outIn = map.toOutput(range.srcIn);
-    const outOut = map.toOutput(range.srcOut);
-    if (outIn === null || outOut === null || outOut <= outIn) {
-      // Not on this clock at all — the range's material is (still) removed
-      // here; nothing to carve, and clamping would mint a lie of a block.
-      reports.push(`${label} is not in this cut — no block carved`);
-      continue;
-    }
-    const i = out.findIndex((c) => c.startSec <= outIn + 1e-6 && c.endSec > outIn + 1e-6);
-    const host = i === -1 ? undefined : out[i];
-    if (host === undefined) {
-      // A HOLE, not an annexation: a removal at the head (or against a
-      // graphic's edge) retimes the neighbouring take AWAY from the revived
-      // stretch instead of over it (`TimeMap.toSource`'s earlier-preimage
-      // rule points the old 0 at the neighbour's own source start). Nothing
-      // owns the window, so the block is minted from scratch — layout
-      // borrowed from the nearest plain cue so the revived footage frames
-      // like its neighbours, never like a graphic.
-      const overlapping = out.some((c) => c.startSec < outOut - 1e-6 && c.endSec > outIn + 1e-6);
-      if (overlapping) {
-        reports.push(`${label} straddles existing cues — no block carved`);
-        continue;
-      }
-      const neighbour = [...out]
-        .filter((c) => c.kind === "plain")
-        .sort(
-          (a, b) => Math.abs(a.startSec - outIn) - Math.abs(b.startSec - outIn),
-        )[0];
-      const minted: SceneCue = {
-        id,
-        kind: "plain",
-        layout: neighbour?.layout ?? "video-top",
-        ...(neighbour?.video !== undefined ? { video: neighbour.video } : {}),
-        startSec: outIn,
-        endSec: outOut,
-        ...(range.dismissed === true
-          ? {}
-          : { kept: { srcIn: range.srcIn, srcOut: range.srcOut } }),
-      };
-      const insertAt = out.findIndex((c) => c.startSec >= outOut - 1e-6);
-      out.splice(insertAt === -1 ? out.length : insertAt, 0, minted);
-      continue;
-    }
-    if (host.kind !== "plain") {
-      // Absence means "graphic" (SceneCueSchema's kind doc) — either way,
-      // not ours to carve.
-      reports.push(`${label} sits under graphic "${host.id}" — the graphic keeps the window`);
-      continue;
-    }
-    const end = Math.min(outOut, host.endSec);
-    if (end < outOut - 1e-6) {
-      reports.push(
-        `${label} crosses out of take "${host.id}" — carved up to its edge (${end.toFixed(3)}s)`,
-      );
-    }
-    // Pieces: [host.start, outIn] (host keeps its id), the carved block,
-    // [end, host.end] (host's id too — `splitCues`' both-halves-keep rule
-    // does not apply: these are the SAME take around a foreign block, and
-    // minting `@` names here would collide with the split-id namespace).
-    const carved: SceneCue = {
-      ...host,
-      id,
-      startSec: Math.max(host.startSec, outIn),
-      endSec: end,
-      ...(range.dismissed === true ? {} : { kept: { srcIn: range.srcIn, srcOut: range.srcOut } }),
-    };
-    // Sub-eps remainders fold into the carved block — a 20ms sliver take is
-    // seam float dust, not content (REMAINDER_EPS).
-    const lead = outIn - host.startSec;
-    const tail = host.endSec - end;
-    const pieces: SceneCue[] = [
-      ...(lead >= REMAINDER_EPS ? [{ ...host, endSec: outIn }] : []),
-      lead >= REMAINDER_EPS ? carved : { ...carved, startSec: host.startSec },
-      ...(tail >= REMAINDER_EPS ? [{ ...host, startSec: end }] : []),
-    ];
-    if (tail < REMAINDER_EPS) {
-      const last = pieces[pieces.length - 1]!;
-      pieces[pieces.length - 1] = { ...last, endSec: host.endSec };
-    }
-    out.splice(i, 1, ...pieces);
-  }
+  for (const range of ranges) carveSingleKeptRange(out, range, map, reports);
   return { cues: out, reports };
 }

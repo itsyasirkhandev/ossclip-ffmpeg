@@ -136,14 +136,34 @@ export async function fetchLibraryBytes(
   }
 }
 
-async function readCapped(res: Response, maxBytes: number, overflow: "error" | "truncate"): Promise<Uint8Array> {
+function concatChunks(chunks: Uint8Array[], total: number): Uint8Array {
+  const out = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    out.set(c, at);
+    at += c.byteLength;
+  }
+  return out;
+}
+
+async function checkDeclaredLength(
+  res: Response,
+  maxBytes: number,
+  overflow: "error" | "truncate",
+): Promise<void> {
+  if (overflow !== "error") return;
   const declared = Number(res.headers.get("content-length"));
-  if (overflow === "error" && Number.isFinite(declared) && declared > maxBytes) {
+  if (Number.isFinite(declared) && declared > maxBytes) {
     await res.body?.cancel();
     throw overCap(maxBytes);
   }
-  if (res.body === null) return new Uint8Array(0);
-  const reader = res.body.getReader();
+}
+
+async function readStreamCapped(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  maxBytes: number,
+  overflow: "error" | "truncate",
+): Promise<{ chunks: Uint8Array[]; total: number }> {
   const chunks: Uint8Array[] = [];
   let total = 0;
   for (;;) {
@@ -153,17 +173,17 @@ async function readCapped(res: Response, maxBytes: number, overflow: "error" | "
       await reader.cancel();
       if (overflow === "error") throw overCap(maxBytes);
       chunks.push(value.subarray(0, maxBytes - total));
-      total = maxBytes;
-      break;
+      return { chunks, total: maxBytes };
     }
     total += value.byteLength;
     chunks.push(value);
   }
-  const out = new Uint8Array(total);
-  let at = 0;
-  for (const c of chunks) {
-    out.set(c, at);
-    at += c.byteLength;
-  }
-  return out;
+  return { chunks, total };
+}
+
+async function readCapped(res: Response, maxBytes: number, overflow: "error" | "truncate"): Promise<Uint8Array> {
+  await checkDeclaredLength(res, maxBytes, overflow);
+  if (res.body === null) return new Uint8Array(0);
+  const { chunks, total } = await readStreamCapped(res.body.getReader(), maxBytes, overflow);
+  return concatChunks(chunks, total);
 }

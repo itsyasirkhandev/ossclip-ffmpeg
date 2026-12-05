@@ -1,0 +1,101 @@
+import React from "react";
+import { formatElapsed, renderProgress } from "./renderStatus";
+import type { AppState } from "./useAppController";
+import { ghostButton, progressInner, progressOuter, renderStatusRow, spinner } from "./appStyles";
+
+function formatRunningLabel(render: NonNullable<AppState["render"]>, pct: number | null): string {
+  const elapsed = render.startedAt != null ? ` · ${formatElapsed(render.startedAt, Date.now())}` : "";
+  const progress = pct !== null ? ` · ${pct}%` : "";
+  return `rendering${elapsed}${progress}`;
+}
+
+export const AppRenderRunningRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, renderLogsToggle }) => {
+  if (!render.running) return null;
+  const pct = renderProgress(render.lines);
+  return (
+    <div data-testid="render-status" style={renderStatusRow}>
+      <span style={spinner} aria-hidden />
+      <span style={{ color: "var(--text-primary)" }}>{formatRunningLabel(render, pct)}</span>
+      {pct !== null ? (
+        <div style={progressOuter}>
+          <div data-testid="render-progress-bar" style={{ ...progressInner, width: `${pct}%` }} />
+        </div>
+      ) : null}
+      <button
+        className="ossclip-btn"
+        data-testid="render-cancel"
+        style={{ ...ghostButton, padding: "2px 8px" }}
+        onClick={() => void fetch("/api/render/cancel", { method: "POST" })}
+      >
+        Cancel
+      </button>
+      {renderLogsToggle}
+    </div>
+  );
+};
+
+export const AppRenderSucceededRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  setRender: AppState["setRender"];
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, setRender, renderLogsToggle }) => {
+  if (!render.succeeded) return null;
+  const elapsed =
+    render.startedAt != null && render.finishedAt !== undefined
+      ? ` · ${formatElapsed(render.startedAt, render.finishedAt)}`
+      : "";
+  return (
+    <div data-testid="render-succeeded" style={renderStatusRow}>
+      <span style={{ color: "var(--accent-success)" }}>✓ done{elapsed}</span>
+      <button
+        className="ossclip-btn"
+        data-testid="render-open-folder"
+        style={{ ...ghostButton, padding: "2px 8px" }}
+        onClick={() => void fetch("/api/reveal-output", { method: "POST" }).catch(() => {})}
+        title="Reveal the rendered file in your file manager"
+      >
+        Open folder
+      </button>
+      <button
+        className="ossclip-btn"
+        style={{ ...ghostButton, padding: "2px 8px" }}
+        onClick={() => setRender(null)}
+      >
+        Dismiss
+      </button>
+      {renderLogsToggle}
+    </div>
+  );
+};
+
+function renderFailurePresentation(render: NonNullable<AppState["render"]>) {
+  if (render.cancelled) {
+    return { color: "#9A9AA3", testId: "render-cancelled", label: "render cancelled" };
+  }
+  return { color: "#FF5C5C", testId: "render-failed", label: `render failed (exit ${render.failed})` };
+}
+
+export const AppRenderFailedRow: React.FC<{
+  render: NonNullable<AppState["render"]>;
+  setRender: AppState["setRender"];
+  renderLogsToggle: React.ReactNode;
+}> = ({ render, setRender, renderLogsToggle }) => {
+  if (render.failed === undefined) return null;
+  const ui = renderFailurePresentation(render);
+  return (
+    <div style={{ color: ui.color, marginBottom: 4 }} data-testid={ui.testId}>
+      {ui.label}
+      <button
+        className="ossclip-btn"
+        style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
+        onClick={() => setRender(null)}
+      >
+        Dismiss
+      </button>
+      <span style={{ marginLeft: 6 }}>{renderLogsToggle}</span>
+    </div>
+  );
+};

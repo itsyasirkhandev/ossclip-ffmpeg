@@ -299,6 +299,31 @@ function isCi(env: NodeJS.ProcessEnv): boolean {
  * FLUSH_TIMEOUT_MS) or noisy-up a run, so errors are swallowed HERE rather
  * than try/caught at every call site.
  */
+function definedContextOverrides(ctx?: Partial<EventContext>): Partial<EventContext> {
+  if (!ctx) return {};
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(ctx)) {
+    if (v !== undefined) out[k] = v;
+  }
+  return out as Partial<EventContext>;
+}
+
+function buildEventContext(
+  env: NodeJS.ProcessEnv,
+  state: TelemetryState,
+  ctx?: Partial<EventContext>,
+): EventContext {
+  return {
+    anonymousId: state.anonymousId,
+    version: ctx?.version ?? cliVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    nodeMajor: Number.parseInt(process.versions.node, 10),
+    ci: isCi(env),
+    ...definedContextOverrides(ctx),
+  };
+}
+
 export class Telemetry {
   private readonly events: CaptureEvent[] = [];
   private readonly ctx: EventContext;
@@ -309,15 +334,7 @@ export class Telemetry {
     private readonly fetchImpl: typeof fetch = fetch,
     ctx?: Partial<EventContext>,
   ) {
-    this.ctx = {
-      anonymousId: ctx?.anonymousId ?? state.anonymousId,
-      version: ctx?.version ?? cliVersion(),
-      platform: ctx?.platform ?? process.platform,
-      arch: ctx?.arch ?? process.arch,
-      nodeMajor: ctx?.nodeMajor ?? Number.parseInt(process.versions.node, 10),
-      ci: ctx?.ci ?? isCi(env),
-      apiKey: ctx?.apiKey,
-    };
+    this.ctx = buildEventContext(env, state, ctx);
   }
 
   get disabled(): boolean {
