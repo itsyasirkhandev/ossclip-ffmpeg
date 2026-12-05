@@ -147,6 +147,67 @@ export interface AnalyzeResult {
  * run just wrote it — the file is user-visible and hand-editable, and a
  * truncated or tweaked one must error here, not export garbage markers.
  */
+const MARKER_FORMAT_CONFIG: Record<
+  Exclude<ExportFormat, "premiere-project">,
+  { build: (production: ReturnType<typeof ProductionSchema.parse>) => string; detail: string }
+> = {
+  "resolve-edl": {
+    build: buildResolveMarkerEdl,
+    detail:
+      "in Resolve: Media Pool → right-click your timeline → Timelines → Import → Timeline Markers from EDL",
+  },
+  "premiere-xml": {
+    build: buildPremiereXmlMarkers,
+    detail: "in Premiere: File → Import, pick the .xml, relink media if offline",
+  },
+  fcpxml: {
+    build: buildFcpxmlMarkers,
+    detail: "for Final Cut Pro; Premiere needs --format premiere-xml, Resolve --format resolve-edl",
+  },
+};
+
+function pluralSuffix(n: number): string {
+  return n === 1 ? "" : "s";
+}
+
+async function writePremiereProjectExport(
+  result: Awaited<ReturnType<typeof produce>>,
+  production: ReturnType<typeof ProductionSchema.parse>,
+  outPath: string,
+  markerCount: number,
+  pauseCount: number,
+): Promise<AnalyzeResult> {
+  const props = RenderPropsExportSchema.parse(
+    JSON.parse(await readFile(join(result.workdir, "render-props.json"), "utf8")),
+  );
+  const { xml, srt } = buildPremiereProject({
+    production,
+    spans: props.spans,
+    captionLines: props.captionLines,
+    zoomPlan: props.zoomPlan,
+    staticCamera: props.staticCamera,
+    punch: props.punch,
+    frame: { width: production.render.width, height: production.render.height },
+  });
+  const srtPath = outPath.replace(/(\.[^.]+)?$/, ".srt");
+  await writeFile(outPath, xml);
+  await writeFile(srtPath, srt);
+  console.log(
+    `✓ premiere-project → ${outPath} + ${srtPath} ` +
+      `(cuts applied, camera motion as Basic Motion keyframes — in Premiere: ` +
+      `File → Import the .xml; then import the .srt onto the timeline for captions)`,
+  );
+  return {
+    workdir: result.workdir,
+    outPath,
+    srtPath,
+    markerCount,
+    pauseCount,
+    sourceDurationSec: result.sourceDurationSec,
+    phaseTimings: result.phaseTimings,
+  };
+}
+
 export async function runAnalyze(
   inputArg: string,
   opts: AnalyzeOptions,
@@ -172,9 +233,6 @@ export async function runAnalyze(
   );
   const markerCount = (production.cutlist ?? []).filter((s) => s.kind === "remove").length;
   const pauseCount = keptPauses(production).length;
-  // expandHome on both user-typed halves (2026-08-16 rule, paths.ts): a
-  // `~/` --out or input must not resolve against cwd. produce() expands the
-  // input it received on its own; this line's derivations are separate reads.
   const outPath = resolve(
     opts.out !== undefined
       ? expandHome(opts.out)
@@ -182,62 +240,15 @@ export async function runAnalyze(
   );
 
   if (opts.format === "premiere-project") {
-    // The project export reads render-props.json, not just production.json:
-    // spans/captions/zoom are the RENDER's own inputs, so the exported
-    // project is the render, not a re-derivation of it. Same parse rule as
-    // the production read-back above — the file is hand-editable.
-    const props = RenderPropsExportSchema.parse(
-      JSON.parse(await readFile(join(result.workdir, "render-props.json"), "utf8")),
-    );
-    const { xml, srt } = buildPremiereProject({
-      production,
-      spans: props.spans,
-      captionLines: props.captionLines,
-      zoomPlan: props.zoomPlan,
-      staticCamera: props.staticCamera,
-      punch: props.punch,
-      // The OUTPUT frame — production.render already carries --aspect.
-      frame: { width: production.render.width, height: production.render.height },
-    });
-    // Same basename, .srt — beside the xml so the pair travels together.
-    const srtPath = outPath.replace(/(\.[^.]+)?$/, ".srt");
-    await writeFile(outPath, xml);
-    await writeFile(srtPath, srt);
-    console.log(
-      `✓ premiere-project → ${outPath} + ${srtPath} ` +
-        `(cuts applied, camera motion as Basic Motion keyframes — in Premiere: ` +
-        `File → Import the .xml; then import the .srt onto the timeline for captions)`,
-    );
-    return {
-      workdir: result.workdir,
-      outPath,
-      srtPath,
-      markerCount,
-      pauseCount,
-      sourceDurationSec: result.sourceDurationSec,
-      phaseTimings: result.phaseTimings,
-    };
+    return writePremiereProjectExport(result, production, outPath, markerCount, pauseCount);
   }
 
-  // §142, learned the hard way in one field-test hour: each NLE gets its OWN
-  // dialect. Premiere rejects modern fcpxml outright, Resolve's fcpxml import
-  // silently drops markers — so fcpxml is for actual Final Cut Pro.
-  const content =
-    opts.format === "resolve-edl"
-      ? buildResolveMarkerEdl(production)
-      : opts.format === "premiere-xml"
-        ? buildPremiereXmlMarkers(production)
-        : buildFcpxmlMarkers(production);
-  await writeFile(outPath, content);
-  const detail =
-    opts.format === "resolve-edl"
-      ? "in Resolve: Media Pool → right-click your timeline → Timelines → Import → Timeline Markers from EDL"
-      : opts.format === "premiere-xml"
-        ? "in Premiere: File → Import, pick the .xml, relink media if offline"
-        : "for Final Cut Pro; Premiere needs --format premiere-xml, Resolve --format resolve-edl";
+  const { build, detail } = MARKER_FORMAT_CONFIG[opts.format];
+  await writeFile(outPath, build(production));
+  const pauseText =
+    pauseCount > 0 ? ` + ${pauseCount} kept-pause marker${pluralSuffix(pauseCount)}` : "";
   console.log(
-    `✓ ${opts.format} → ${outPath} (${markerCount} cut marker${markerCount === 1 ? "" : "s"}` +
-      `${pauseCount > 0 ? ` + ${pauseCount} kept-pause marker${pauseCount === 1 ? "" : "s"}` : ""} — ${detail})`,
+    `✓ ${opts.format} → ${outPath} (${markerCount} cut marker${pluralSuffix(markerCount)}${pauseText} — ${detail})`,
   );
   return {
     workdir: result.workdir,

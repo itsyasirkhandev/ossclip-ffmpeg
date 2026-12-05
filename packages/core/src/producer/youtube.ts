@@ -166,35 +166,39 @@ const TRUNCATION_NOTE = "[transcript truncated — the video continues]";
  * exceeds `maxChars` — truncated or not — and whole sentences are dropped
  * rather than sliced mid-line, which would leave a dangling stamp.
  */
+function firstSurvivingStart(sentence: readonly Word[], map: TimeMap): number | null {
+  for (const w of sentence) {
+    const mapped = map.mapWord(w);
+    if (mapped) return mapped.start;
+  }
+  return null;
+}
+
+function splitSentences(words: readonly Word[]): Word[][] {
+  const t = { language: "en", words: [...words] };
+  const sentences: Word[][] = [];
+  let start = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (i < words.length - 1 && !isSentenceEnd(t, i)) continue;
+    sentences.push(words.slice(start, i + 1));
+    start = i + 1;
+  }
+  return sentences;
+}
+
 export function stampedTranscript(
   words: readonly Word[],
   map: TimeMap,
   opts: { maxChars?: number } = {},
 ): string {
   const maxChars = opts.maxChars ?? YOUTUBE_TRANSCRIPT_CHAR_CAP;
-  // isSentenceEnd reads punctuation off Transcript-shaped input.
-  const t = { language: "en", words: [...words] };
   const budget = maxChars - TRUNCATION_NOTE.length - 1;
   const lines: string[] = [];
   let used = 0;
   let truncated = false;
-  let start = 0;
-  for (let i = 0; i < words.length; i++) {
-    if (i < words.length - 1 && !isSentenceEnd(t, i)) continue;
-    const sentence = words.slice(start, i + 1);
-    start = i + 1;
-    // The stamp is the first SURVIVING word's output time, not the first
-    // word's: a sentence whose opening filler was cut starts, on the
-    // viewer's clock, at the first word they hear.
-    let stampSec: number | null = null;
-    for (const w of sentence) {
-      const mapped = map.mapWord(w);
-      if (mapped) {
-        stampSec = mapped.start;
-        break;
-      }
-    }
-    if (stampSec === null) continue; // the whole sentence was cut
+  for (const sentence of splitSentences(words)) {
+    const stampSec = firstSurvivingStart(sentence, map);
+    if (stampSec === null) continue;
     const line = `[${chapterStamp(stampSec)}] ${sentence.map((w) => w.text).join(" ")}`;
     const cost = lines.length === 0 ? line.length : line.length + 1;
     if (used + cost > budget) {

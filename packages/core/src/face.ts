@@ -1,7 +1,7 @@
-import { readFile, unlink, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { run } from "./exec";
+import { buildScaledGrayVf, extractGrayFrame } from "./gray-frame";
 
 /**
  * Static face measurement (FINDINGS §13) — the v0 shortcut of BRAINSTORM
@@ -165,16 +165,16 @@ export const ROTATION_SWEEP_DEG = [-20, 20, -40, 40];
  * Nearest-neighbour is plenty — the cascade reads coarse luminance relations,
  * not edges — and keeps this allocation-cheap at detection size.
  */
-export function rotateGray(pixels: Uint8Array, w: number, h: number, deg: number): Uint8Array {
+function rotationParams(w: number, h: number, deg: number) {
   const rad = (deg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const cx = (w - 1) / 2;
-  const cy = (h - 1) / 2;
+  return { cos: Math.cos(rad), sin: Math.sin(rad), cx: (w - 1) / 2, cy: (h - 1) / 2 };
+}
+
+export function rotateGray(pixels: Uint8Array, w: number, h: number, deg: number): Uint8Array {
+  const { cos, sin, cx, cy } = rotationParams(w, h, deg);
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      // Sample the source at the inverse rotation of this output position.
       const dx = x - cx;
       const dy = y - cy;
       const sx = Math.round(cx + cos * dx + sin * dy);
@@ -197,11 +197,7 @@ export function rotatePointBack(
   h: number,
   deg: number,
 ): { r: number; c: number } {
-  const rad = (deg * Math.PI) / 180;
-  const cos = Math.cos(rad);
-  const sin = Math.sin(rad);
-  const cx = (w - 1) / 2;
-  const cy = (h - 1) / 2;
+  const { cos, sin, cx, cy } = rotationParams(w, h, deg);
   const dx = c - cx;
   const dy = r - cy;
   return { c: cx + cos * dx + sin * dy, r: cy - sin * dx + cos * dy };
@@ -322,73 +318,92 @@ export interface WindowFace {
  * No cache: a handful of frames per window, and the caller's bake output is
  * itself cached by a hash of the plan this feeds.
  */
+interface FaceSampleHit {
+  centerXFrac: number;
+  centerYFrac: number;
+  sizeFrac: number;
+  rotated: boolean;
+}
+
+async function loadFaceClassifier(): Promise<ClassifyFn> {
+  const cascadeBytes = new Uint8Array(
+    await readFile(new URL("../assets/facefinder", import.meta.url)),
+  );
+  return unpackCascade(cascadeBytes);
+}
+
+async function detectFaceAtTime(
+  ffmpegPath: string,
+  videoPath: string,
+  timeSec: number,
+  framePath: string,
+  cropVf: string | undefined,
+  classify: ClassifyFn,
+): Promise<FaceSampleHit | null> {
+  const pixels = await extractGrayFrame({
+    ffmpegPath,
+    videoPath,
+    timeSec,
+    vf: buildScaledGrayVf(DET_W, cropVf),
+    framePath,
+  });
+  const detH = Math.floor(pixels.length / DET_W);
+  if (detH < 32) return null;
+  const hit = bestDetectionWithSweep(pixels, detH, DET_W, classify, {
+    shiftfactor: 0.1,
+    minsize: Math.max(24, Math.round(detH * 0.094)),
+    maxsize: detH,
+    scalefactor: 1.1,
+  });
+  if (!hit) return null;
+  return {
+    centerYFrac: hit.det[0] / detH,
+    centerXFrac: hit.det[1] / DET_W,
+    sizeFrac: hit.det[2] / detH,
+    rotated: hit.angleDeg !== 0,
+  };
+}
+
+async function measureWindowFace(
+  ffmpegPath: string,
+  videoPath: string,
+  w: { startSec: number; endSec: number; cropVf: string },
+  wi: number,
+  classify: ClassifyFn,
+  opts: { samplesPerWindow?: number; workDir?: string },
+): Promise<WindowFace | null> {
+  const dur = Math.max(0, w.endSec - w.startSec);
+  const samples = Math.min(opts.samplesPerWindow ?? 12, Math.max(3, Math.round(dur / 1.5)));
+  const hits: FaceSampleHit[] = [];
+  for (let i = 0; i < samples; i++) {
+    const t = w.startSec + (dur * (i + 1)) / (samples + 1);
+    const framePath = join(opts.workDir ?? ".", `segface-${wi}-${i}.gray`);
+    const hit = await detectFaceAtTime(ffmpegPath, videoPath, t, framePath, w.cropVf, classify);
+    if (hit) hits.push(hit);
+  }
+  if (hits.length < 2) return null;
+  const sizes = hits.map((h) => h.sizeFrac);
+  const sorted = [...sizes].sort((a, b) => a - b);
+  return {
+    centerXFrac: median(hits.map((h) => h.centerXFrac)),
+    centerYFrac: median(hits.map((h) => h.centerYFrac)),
+    sizeFrac: median(sizes),
+    sizeFracMax: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]!,
+    framesDetected: hits.length,
+    framesSampled: samples,
+  };
+}
+
 export async function measureFaceInWindows(
   tools: { ffmpegPath: string },
   videoPath: string,
   windows: ReadonlyArray<{ startSec: number; endSec: number; cropVf: string }>,
   opts: { samplesPerWindow?: number; workDir?: string } = {},
 ): Promise<Array<WindowFace | null>> {
-  const cascadeBytes = new Uint8Array(
-    await readFile(new URL("../assets/facefinder", import.meta.url)),
-  );
-  const classify = unpackCascade(cascadeBytes);
+  const classify = await loadFaceClassifier();
   const out: Array<WindowFace | null> = [];
-
   for (const [wi, w] of windows.entries()) {
-    const dur = Math.max(0, w.endSec - w.startSec);
-    // Roughly one look per 1.5s: the window is sized against the biggest face
-    // in the stretch, so under-sampling a long one hides exactly the moment
-    // that matters. Bounded so a 60s segment stays cheap.
-    const samples = Math.min(
-      opts.samplesPerWindow ?? 12,
-      Math.max(3, Math.round(dur / 1.5)),
-    );
-    const centersX: number[] = [];
-    const centersY: number[] = [];
-    const sizes: number[] = [];
-    for (let i = 0; i < samples; i++) {
-      // Interior points only — a frame ON the boundary may already be the
-      // other framing, which is the confusion this function exists to avoid.
-      const t = w.startSec + (dur * (i + 1)) / (samples + 1);
-      const framePath = join(opts.workDir ?? ".", `segface-${wi}-${i}.gray`);
-      await run(tools.ffmpegPath, [
-        "-v", "error",
-        "-ss", t.toFixed(3),
-        "-i", videoPath,
-        "-frames:v", "1",
-        "-vf", `${w.cropVf ? `${w.cropVf},` : ""}scale=${DET_W}:-2`,
-        "-pix_fmt", "gray",
-        "-f", "rawvideo",
-        "-y", framePath,
-      ]);
-      const pixels = new Uint8Array(await readFile(framePath));
-      await unlink(framePath).catch(() => {});
-      const detH = Math.floor(pixels.length / DET_W);
-      if (detH < 32) continue;
-      const hit = bestDetectionWithSweep(pixels, detH, DET_W, classify, {
-        shiftfactor: 0.1,
-        minsize: Math.max(24, Math.round(detH * 0.094)),
-        maxsize: detH,
-        scalefactor: 1.1,
-      });
-      if (!hit) continue;
-      centersY.push(hit.det[0] / detH);
-      centersX.push(hit.det[1] / DET_W);
-      sizes.push(hit.det[2] / detH);
-    }
-    const sorted = [...sizes].sort((a, b) => a - b);
-    out.push(
-      centersY.length >= 2
-        ? {
-            centerXFrac: median(centersX),
-            centerYFrac: median(centersY),
-            sizeFrac: median(sizes),
-            sizeFracMax: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))]!,
-            framesDetected: centersY.length,
-            framesSampled: samples,
-          }
-        : null,
-    );
+    out.push(await measureWindowFace(tools.ffmpegPath, videoPath, w, wi, classify, opts));
   }
   return out;
 }
@@ -425,6 +440,38 @@ function median(xs: number[]): number {
  * box — or null when the take genuinely has no findable face (screen
  * recording, slides), in which case callers fall back to the default bias.
  */
+function faceCacheKey(cropVf?: string, cacheTag?: string): string {
+  return `${cropVf ?? ""}\0${cacheTag ?? ""}`;
+}
+
+async function readCachedFace(
+  cachePath: string | null,
+  opts: MeasureFaceOptions,
+): Promise<{ hit: true; face: FaceBox | null } | { hit: false }> {
+  if (!cachePath || !existsSync(cachePath)) return { hit: false };
+  const cached = JSON.parse(await readFile(cachePath, "utf8")) as {
+    face: FaceBox | null;
+    cropVf?: string;
+    cacheTag?: string;
+  };
+  return faceCacheKey(cached.cropVf, cached.cacheTag) === faceCacheKey(opts.cropVf, opts.cacheTag)
+    ? { hit: true, face: cached.face }
+    : { hit: false };
+}
+
+function summarizeFaceHits(hits: FaceSampleHit[], samples: number): FaceBox | null {
+  if (hits.length < Math.min(3, samples)) return null;
+  const rotated = hits.filter((h) => h.rotated).length;
+  return {
+    centerXFrac: median(hits.map((h) => h.centerXFrac)),
+    centerYFrac: median(hits.map((h) => h.centerYFrac)),
+    sizeFrac: median(hits.map((h) => h.sizeFrac)),
+    framesSampled: samples,
+    framesDetected: hits.length,
+    framesRotated: rotated > 0 ? rotated : undefined,
+  };
+}
+
 export async function measureFace(
   tools: { ffmpegPath: string },
   videoPath: string,
@@ -433,82 +480,19 @@ export async function measureFace(
 ): Promise<FaceBox | null> {
   const samples = opts.samples ?? 9;
   const cachePath = opts.cacheDir ? join(opts.cacheDir, "face.json") : null;
-  if (cachePath && existsSync(cachePath)) {
-    const cached = JSON.parse(await readFile(cachePath, "utf8")) as {
-      face: FaceBox | null;
-      cropVf?: string;
-      cacheTag?: string;
-    };
-    // A measurement made against a different geometry (pre-Task-7 cache, a
-    // changed content rect, or a different baked file) describes a frame that
-    // no longer renders.
-    if (
-      (cached.cropVf ?? "") === (opts.cropVf ?? "") &&
-      (cached.cacheTag ?? "") === (opts.cacheTag ?? "")
-    ) {
-      return cached.face;
-    }
-  }
+  const cached = await readCachedFace(cachePath, opts);
+  if (cached.hit) return cached.face;
 
-  const cascadeBytes = new Uint8Array(
-    await readFile(new URL("../assets/facefinder", import.meta.url)),
-  );
-  const classify = unpackCascade(cascadeBytes);
-
-  const centersX: number[] = [];
-  const centersY: number[] = [];
-  const sizes: number[] = [];
-  let rotated = 0;
+  const classify = await loadFaceClassifier();
+  const hits: FaceSampleHit[] = [];
   for (let i = 0; i < samples; i++) {
-    // Middle 80% — intros/outros are where people lean off-frame.
     const t = durationSec * (0.1 + (0.8 * i) / Math.max(1, samples - 1));
     const framePath = join(opts.cacheDir ?? ".", `face-frame-${i}.gray`);
-    await run(tools.ffmpegPath, [
-      "-v", "error",
-      "-ss", t.toFixed(3),
-      "-i", videoPath,
-      "-frames:v", "1",
-      // Aspect follows the (cropped) source rather than a fixed 9:16 box: the
-      // cascade is trained on undistorted faces, and squeezing a landscape
-      // content rect into a portrait frame stretches every face past what it
-      // can match. -2 keeps the height even.
-      "-vf", `${opts.cropVf ? `${opts.cropVf},` : ""}scale=${DET_W}:-2`,
-      "-pix_fmt", "gray",
-      "-f", "rawvideo",
-      "-y", framePath,
-    ]);
-    const pixels = new Uint8Array(await readFile(framePath));
-    await unlink(framePath).catch(() => {});
-    const detH = Math.floor(pixels.length / DET_W);
-    if (detH < 32) continue;
-    const hit = bestDetectionWithSweep(pixels, detH, DET_W, classify, {
-      shiftfactor: 0.1,
-      // The old fixed floor (60px of a 640-tall frame, ~9%) expressed as a
-      // ratio, so a shorter landscape frame still sweeps small enough.
-      minsize: Math.max(24, Math.round(detH * 0.094)),
-      maxsize: detH,
-      scalefactor: 1.1,
-    });
-    if (!hit) continue;
-    if (hit.angleDeg !== 0) rotated++;
-    centersY.push(hit.det[0] / detH);
-    centersX.push(hit.det[1] / DET_W);
-    sizes.push(hit.det[2] / detH);
+    const hit = await detectFaceAtTime(tools.ffmpegPath, videoPath, t, framePath, opts.cropVf, classify);
+    if (hit) hits.push(hit);
   }
 
-  // One lucky hit could be a poster in the background; demand a majority-ish.
-  const face: FaceBox | null =
-    centersY.length >= Math.min(3, samples)
-      ? {
-          centerXFrac: median(centersX),
-          centerYFrac: median(centersY),
-          sizeFrac: median(sizes),
-          framesSampled: samples,
-          framesDetected: centersY.length,
-          framesRotated: rotated > 0 ? rotated : undefined,
-        }
-      : null;
-
+  const face = summarizeFaceHits(hits, samples);
   if (cachePath) {
     await writeFile(
       cachePath,

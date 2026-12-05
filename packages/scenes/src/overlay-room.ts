@@ -1,6 +1,6 @@
 import type { CaptionLine, SceneCue } from "@ossclip/core/browser";
 import { showCaptions } from "./caption-visibility";
-import { captionBottomAtFor, captionTopAtFor } from "./CaptionTrack";
+import { captionBottomAtFor, captionTopAtFor } from "./caption-track-utils";
 import { graphicRectAtFor, overlayBoxForCue, overlayFits } from "./overlay-rect";
 import type { OccupiedRegion } from "./source-fit";
 import type { FrameSize, Rect } from "./stage";

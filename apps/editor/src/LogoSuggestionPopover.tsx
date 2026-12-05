@@ -17,6 +17,25 @@ export interface LogoSuggestionPopoverProps {
 
 const WIDTH = 300;
 
+function formatSuggestionError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+async function submitSuggestionCandidate(args: {
+  chipId: string;
+  selected: number;
+  name: string;
+  aliases: string;
+}): Promise<OverlayEntrySnapshot> {
+  const aliasList = parseAliases(args.aliases, args.name);
+  const entry = await addLibraryOverlay({
+    name: args.name,
+    ...(aliasList.length > 0 ? { aliases: aliasList } : {}),
+    source: { candidate: { suggestion: args.chipId, n: args.selected } },
+  });
+  return stageOverlayEntry(entry.id);
+}
+
 const CandidateGrid: React.FC<{
   chip: SuggestionChip;
   selected: number;
@@ -91,6 +110,24 @@ function useSuggestionSubmit(args: {
   const [error, setError] = useState<string | null>(null);
   const mounted = useMountedRef();
 
+  const runSubmit = async (trimmed: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const staged = await submitSuggestionCandidate({
+        chipId: chip.id,
+        selected,
+        name: trimmed,
+        aliases,
+      });
+      if (mounted.current) onPicked(staged);
+    } catch (e) {
+      if (mounted.current) setError(formatSuggestionError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleUse = async () => {
     if (busy || chip.candidateCount === 0) return;
     const trimmed = name.trim();
@@ -98,22 +135,7 @@ function useSuggestionSubmit(args: {
       setError("Give it a name (it is what the transcript is matched against)");
       return;
     }
-    setBusy(true);
-    setError(null);
-    try {
-      const aliasList = parseAliases(aliases, trimmed);
-      const entry = await addLibraryOverlay({
-        name: trimmed,
-        ...(aliasList.length > 0 ? { aliases: aliasList } : {}),
-        source: { candidate: { suggestion: chip.id, n: selected } },
-      });
-      const staged = await stageOverlayEntry(entry.id);
-      if (mounted.current) onPicked(staged);
-    } catch (e) {
-      if (mounted.current) setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      if (mounted.current) setBusy(false);
-    }
+    await runSubmit(trimmed);
   };
   return { busy, error, handleUse };
 }

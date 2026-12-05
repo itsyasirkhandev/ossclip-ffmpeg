@@ -99,8 +99,14 @@ export interface ThumbnailPanelInputs {
   overridePortraitPath?: string;
 }
 
-export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPanelState {
-  const args = inputs.commandArgs ?? [];
+const UNAVAILABLE_REASON: Record<string, ThumbnailPanelReason> = {
+  "skip-no-youtube": "no-youtube",
+  "skip-no-portrait": "no-portrait",
+  "skip-no-key": "no-key",
+  "skip-portrait-missing": "portrait-missing",
+};
+
+function resolveYoutubeEnabled(args: readonly string[], inputs: ThumbnailPanelInputs): boolean {
   // resolveYoutube's exact rule (produce.ts), restated rather than imported —
   // edit.ts must not pull produce.ts's import graph (see paths.ts's
   // artifactPath note): pin beats config, and the config side is `=== true`,
@@ -112,9 +118,14 @@ export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPane
   // first wizard run did exactly that (tilde-path rename crash), and the
   // panel answered "no-youtube" about a thumbnail sitting right there. A
   // concept or image on disk is direct evidence the pack was on.
-  const youtube =
-    lastBoolFlag(args, "--youtube", "--no-youtube") ??
-    (inputs.cfg.youtube === true || inputs.hasConcept || inputs.hasImage);
+  const pinned = lastBoolFlag(args, "--youtube", "--no-youtube");
+  if (pinned !== undefined) return pinned;
+  return inputs.cfg.youtube === true || inputs.hasConcept || inputs.hasImage;
+}
+
+export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPanelState {
+  const args = inputs.commandArgs ?? [];
+  const youtube = resolveYoutubeEnabled(args, inputs);
   // resolvePortrait is the ONE precedence rule (override > flag > config —
   // portrait-override.ts has the why), shared with produce.ts so the panel
   // can never disagree with what a replay would actually prompt with. It
@@ -136,32 +147,18 @@ export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPane
     inputs.hasKey,
     portraitPath !== undefined && inputs.portraitExists(portraitPath),
   );
-  const base = {
-    model,
-    ...(resolvedPortrait !== undefined
-      ? { portraitPath: resolvedPortrait.path, portraitSource: resolvedPortrait.source }
-      : {}),
-  };
+  const base = resolvedPortrait
+    ? { model, portraitPath: resolvedPortrait.path, portraitSource: resolvedPortrait.source }
+    : { model };
   if (decision !== "generate") {
-    const reason: ThumbnailPanelReason =
-      decision === "skip-no-youtube"
-        ? "no-youtube"
-        : decision === "skip-no-portrait"
-          ? "no-portrait"
-          : decision === "skip-no-key"
-            ? "no-key"
-            : "portrait-missing";
-    return { status: "unavailable", reason, ...base };
+    return { status: "unavailable", reason: UNAVAILABLE_REASON[decision] ?? "portrait-missing", ...base };
   }
   // The skip file ranks BELOW unavailability: a decision about a thumbnail
   // that cannot generate anyway would show controls that cannot work.
   if (inputs.approvedSkip) return { status: "skipped", reason: "skip-file", ...base };
-  return {
-    status: "ready",
-    // Ready with nothing on disk: the produce run never reached (or never
-    // finished) the thumbnail step. The panel shows empty fields and a
-    // placeholder instead of pretending an image exists.
-    ...(inputs.hasConcept || inputs.hasImage ? {} : { reason: "never-generated" as const }),
-    ...base,
-  };
+  // Ready with nothing on disk: the produce run never reached (or never
+  // finished) the thumbnail step. The panel shows empty fields and a
+  // placeholder instead of pretending an image exists.
+  const hasAny = inputs.hasConcept || inputs.hasImage;
+  return hasAny ? { status: "ready", ...base } : { status: "ready", reason: "never-generated", ...base };
 }

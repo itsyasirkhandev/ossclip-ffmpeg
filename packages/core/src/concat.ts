@@ -410,36 +410,27 @@ export interface FolderListing {
  * entirely and never counted — they are not a folder content decision the
  * user made, so reporting them as "non-video files ignored" would be noise.
  */
+async function isRegularOrLinkedFile(folder: string, d: { name: string; isFile(): boolean; isSymbolicLink(): boolean }): Promise<boolean> {
+  if (d.isFile()) return true;
+  if (!d.isSymbolicLink()) return false;
+  try {
+    return (await stat(join(folder, d.name))).isFile();
+  } catch {
+    return false;
+  }
+}
+
 export async function listFolderVideos(folder: string): Promise<FolderListing> {
   const dirents = await readdir(folder, { withFileTypes: true });
   let nonVideoCount = 0;
   let ossclipOutputCount = 0;
   const entries: ConcatEntry[] = [];
   for (const d of dirents) {
-    if (d.name.startsWith(".")) continue;
-    let isFile = d.isFile();
-    if (!isFile && d.isSymbolicLink()) {
-      try {
-        isFile = (await stat(join(folder, d.name))).isFile();
-      } catch {
-        isFile = false; // broken symlink — treated like a subfolder: skipped, not counted
-      }
-    }
-    if (!isFile) continue; // a real subfolder, or a symlink to one
+    if (d.name.startsWith(".") || !(await isRegularOrLinkedFile(folder, d))) continue;
     const dot = d.name.lastIndexOf(".");
     const ext = dot >= 0 ? d.name.slice(dot + 1).toLowerCase() : "";
-    if (!VIDEO_EXTENSION_SET.has(ext)) {
-      nonVideoCount++;
-      continue;
-    }
-    // Skipped HERE, before the entries ever exist — never in concatFolder —
-    // so an ossclip output left in the folder can neither become a source
-    // clip nor perturb the workdir hash `folderManifestKey` derives from
-    // this listing (2026-08-18 field cascade, see isOssclipOutputName).
-    if (isOssclipOutputName(d.name)) {
-      ossclipOutputCount++;
-      continue;
-    }
+    if (!VIDEO_EXTENSION_SET.has(ext)) { nonVideoCount++; continue; }
+    if (isOssclipOutputName(d.name)) { ossclipOutputCount++; continue; }
     const st = await stat(join(folder, d.name));
     entries.push({ name: d.name, mtimeMs: st.mtimeMs, size: st.size });
   }

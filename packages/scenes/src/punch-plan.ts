@@ -61,15 +61,14 @@ export function punchScalesFor(
   punchInScale: number,
   punchThresholdSec: number,
 ): number[] {
-  const scale = plan ? plan.scale : punchInScale;
-  const out: number[] = [];
+  const activeScale = plan?.scale ?? punchInScale;
+  const mask = plan?.allowed;
   let punched = false;
-  for (let i = 0; i < spans.length; i++) {
-    const prev = spans[i - 1];
-    const gap = prev ? spans[i]!.srcIn - prev.srcOut : 0;
-    if (i > 0 && gap >= punchThresholdSec) punched = !punched;
-    const allowed = plan ? plan.allowed[i] !== false : true;
-    out.push(punched && allowed ? scale : 1);
-  }
-  return out;
+  return spans.map((span, index) => {
+    if (index > 0 && span.srcIn - spans[index - 1]!.srcOut >= punchThresholdSec) {
+      punched = !punched;
+    }
+    const canPunch = mask === undefined || mask[index] !== false;
+    return punched && canPunch ? activeScale : 1;
+  });
 }

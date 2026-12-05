@@ -1,10 +1,9 @@
 import React from "react";
 import { z } from "zod/v4";
-import { BulletListProps, type Theme } from "@ossclip/core/browser";
+import { BulletListProps, withStableKeys, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
 import { bulletMetrics } from "../fit";
-import { editStyle, type ElementEdits } from "../editable";
-import { withStableKeys } from "@ossclip/core/browser";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
 /**
  * An enumeration (R16 §67): one bullet row per listed item, optional kicker
@@ -49,13 +48,13 @@ const Item: React.FC<{
   );
 };
 
-export const BulletList: React.FC<{
-  props: z.infer<typeof BulletListProps>;
-  theme: Theme;
-  widthPx?: number;
-  heightPx?: number;
-  edits?: ElementEdits;
-}> = ({ props, theme, widthPx, heightPx, edits }) => {
+export const BulletList: React.FC<FittedSceneProps<z.infer<typeof BulletListProps>>> = ({
+  props,
+  theme,
+  widthPx,
+  heightPx,
+  edits,
+}) => {
   const fontSize = bulletMetrics(props.items, widthPx, heightPx, Boolean(props.title), props.title);
   const titleEnter = useEnter(0);
   return (

@@ -21,22 +21,31 @@ import { bindableBlock, isFetchHostilePort } from "./port-safety";
 // neighbours sit in a Windows excluded range (the bump rethrows EACCES by
 // design — see port-safety.ts). Explicit ports pass through: the EADDRINUSE
 // rebind test depends on getting exactly that error.
+async function tryStartSafeEphemeral(
+  args: Parameters<typeof startEditServerActual>,
+): Promise<{ server?: EditServer; err?: unknown }> {
+  try {
+    const server = await startEditServerActual(...args);
+    const port = Number(new URL(server.url).port);
+    if (!isFetchHostilePort(port) && (await bindableBlock(port + 1, PORT_BUMP_ATTEMPTS))) {
+      return { server };
+    }
+    server.close();
+    return {};
+  } catch (e) {
+    if ((e as { code?: string }).code !== "EACCES") throw e;
+    return { err: e };
+  }
+}
+
 const startEditServer = (async (...args: Parameters<typeof startEditServerActual>) => {
   const opts = args[1] as { port?: number } | undefined;
   if (opts?.port !== 0) return startEditServerActual(...args);
   let lastErr: unknown;
   for (let attempt = 0; attempt < 8; attempt++) {
-    try {
-      const server = await startEditServerActual(...args);
-      const port = Number(new URL(server.url).port);
-      if (!isFetchHostilePort(port) && (await bindableBlock(port + 1, PORT_BUMP_ATTEMPTS))) {
-        return server;
-      }
-      server.close();
-    } catch (e) {
-      if ((e as { code?: string }).code !== "EACCES") throw e;
-      lastErr = e;
-    }
+    const res = await tryStartSafeEphemeral(args);
+    if (res.server) return res.server;
+    if (res.err) lastErr = res.err;
   }
   throw lastErr ?? new Error("edit-port test: no usable ephemeral port after 8 attempts");
 }) as typeof startEditServerActual;

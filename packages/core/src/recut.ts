@@ -179,19 +179,27 @@ export type UserCut = OverrideDoc["cuts"][number];
  * rewrites `overrides.json` — a user-owned file whose timestamp and diffs
  * matter — on every produce run for nothing.
  */
+function objectsCloseEnough(
+  a: Record<string, unknown>,
+  b: Record<string, unknown>,
+  eps: number,
+): boolean {
+  const ak = Object.keys(a).sort();
+  const bk = Object.keys(b).sort();
+  if (ak.length !== bk.length || ak.some((k, i) => k !== bk[i])) return false;
+  return ak.every((k) => closeEnough(a[k], b[k], eps));
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
 function closeEnough(a: unknown, b: unknown, eps: number): boolean {
   if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) <= eps;
   if (Array.isArray(a) && Array.isArray(b)) {
     return a.length === b.length && a.every((v, i) => closeEnough(v, b[i], eps));
   }
-  if (a && b && typeof a === "object" && typeof b === "object") {
-    const ak = Object.keys(a).sort();
-    const bk = Object.keys(b).sort();
-    if (ak.length !== bk.length || ak.some((k, i) => k !== bk[i])) return false;
-    return ak.every((k) =>
-      closeEnough((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k], eps),
-    );
-  }
+  if (isPlainObject(a) && isPlainObject(b)) return objectsCloseEnough(a, b, eps);
   return a === b;
 }
 
@@ -274,6 +282,38 @@ export function resolveCutSourceRanges(
  * floats, and it crashes the Remotion player if it survives. */
 const SLIVER_EPS = 0.002;
 
+function appendTailSegment(out: Segment[], cursor: number, srcOut: number): void {
+  if (srcOut - cursor >= SLIVER_EPS) {
+    out.push({ srcIn: cursor, srcOut, kind: "keep" });
+    return;
+  }
+  if (cursor >= srcOut) return;
+  const last = out[out.length - 1];
+  if (last && last.kind === "remove" && last.srcOut === cursor) {
+    out[out.length - 1] = { ...last, srcOut };
+  } else {
+    out.push({ srcIn: cursor, srcOut, kind: "remove", reason: "user", confidence: 1 });
+  }
+}
+
+function carveRangesFromKeepSegment(
+  seg: Segment,
+  sorted: ReadonlyArray<{ start: number; end: number }>,
+  out: Segment[],
+): void {
+  let cursor = seg.srcIn;
+  for (const r of sorted) {
+    const overlapStart = Math.max(cursor, r.start);
+    const overlapEnd = Math.min(seg.srcOut, r.end);
+    if (overlapStart >= overlapEnd) continue;
+    const removeStart = overlapStart - cursor >= SLIVER_EPS ? overlapStart : cursor;
+    if (removeStart > cursor) out.push({ srcIn: cursor, srcOut: removeStart, kind: "keep" });
+    out.push({ srcIn: removeStart, srcOut: overlapEnd, kind: "remove", reason: "user", confidence: 1 });
+    cursor = overlapEnd;
+  }
+  appendTailSegment(out, cursor, seg.srcOut);
+}
+
 export function subtractRangesFromCutlist(
   cutlist: readonly Segment[],
   ranges: readonly { start: number; end: number }[],
@@ -283,49 +323,8 @@ export function subtractRangesFromCutlist(
 
   const out: Segment[] = [];
   for (const seg of cutlist) {
-    if (seg.kind !== "keep") {
-      out.push(seg);
-      continue;
-    }
-    // Carve every overlapping range out of this ONE keep segment, left to
-    // right, so the result stays sorted and non-overlapping the way
-    // `TimeMap`'s constructor requires — a range that also touches a
-    // NEIGHBOURING keep segment (separated by an existing automatic cut) is
-    // simply considered again there, on its own bounds.
-    let cursor = seg.srcIn;
-    for (const r of sorted) {
-      const overlapStart = Math.max(cursor, r.start);
-      const overlapEnd = Math.min(seg.srcOut, r.end);
-      if (overlapStart >= overlapEnd) continue;
-      // A keep sliver shorter than SLIVER_EPS joins the removal instead of
-      // surviving as its own segment (2026-08-31, the ADK crash): the cut
-      // writers round `src` to 3 decimals while the cutlist keeps full float
-      // precision, so the honest set difference can leave a keep of ~100µs.
-      // EdlVideo rounds both ends of such a span to the SAME frame and
-      // Remotion throws ("trimAfter must be greater than trimBefore"),
-      // blanking the whole player — in the preview AND the next render.
-      // 2ms covers the worst rounding drift (0.5ms per edge) and is far
-      // under one frame at any real fps, so nothing watchable is lost.
-      if (overlapStart - cursor >= SLIVER_EPS) {
-        out.push({ srcIn: cursor, srcOut: overlapStart, kind: "keep" });
-        out.push({ srcIn: overlapStart, srcOut: overlapEnd, kind: "remove", reason: "user", confidence: 1 });
-      } else {
-        out.push({ srcIn: cursor, srcOut: overlapEnd, kind: "remove", reason: "user", confidence: 1 });
-      }
-      cursor = overlapEnd;
-    }
-    if (seg.srcOut - cursor >= SLIVER_EPS) {
-      out.push({ srcIn: cursor, srcOut: seg.srcOut, kind: "keep" });
-    } else if (cursor < seg.srcOut) {
-      // Tail sliver: extend the removal that ends at `cursor` (there always
-      // is one — cursor only advances past a pushed removal).
-      const last = out[out.length - 1];
-      if (last && last.kind === "remove" && last.srcOut === cursor) {
-        out[out.length - 1] = { ...last, srcOut: seg.srcOut };
-      } else {
-        out.push({ srcIn: cursor, srcOut: seg.srcOut, kind: "remove", reason: "user", confidence: 1 });
-      }
-    }
+    if (seg.kind !== "keep") out.push(seg);
+    else carveRangesFromKeepSegment(seg, sorted, out);
   }
   return out;
 }

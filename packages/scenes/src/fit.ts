@@ -86,170 +86,166 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  * width it will lay out in. Mirrors each component's own box model — see the
  * pixel values in `components/*.tsx`.
  */
+type HeightEstimator = (props: Record<string, unknown>, widthPx: number, heightPx: number) => number;
+
+function estimateTitleCardHeight(props: Record<string, unknown>, widthPx: number): number {
+  const inner = widthPx - 80;
+  const emphasis = str(props.emphasis);
+  const gap = 28;
+  let h = 0;
+  let blocks = 0;
+  if (str(props.eyebrow)) {
+    h += 34 * 1.2;
+    blocks++;
+  }
+  if (emphasis) {
+    h += 210 * 0.95;
+    blocks++;
+  }
+  const titleFont = emphasis ? 64 : 96;
+  h += textHeight(str(props.title).length, titleFont, inner, 1.05, CHAR_W_UPPER);
+  blocks++;
+  if (str(props.sub)) {
+    h += textHeight(str(props.sub).length, 40, inner, 1.2, CHAR_W_BOLD);
+    blocks++;
+  }
+  return h + gap * Math.max(0, blocks - 1);
+}
+
+function estimateStatCardHeight(props: Record<string, unknown>, widthPx: number): number {
+  const label = textHeight(str(props.label).length, 42, widthPx * 0.55, 1.15, CHAR_W_UPPER);
+  let h = 88 + Math.max(label, 110 * 1.15) + 4;
+  if (str(props.caption)) h += 30 + (38 * 1.2 + 32 + 4);
+  return h;
+}
+
+function estimateRuleCardHeight(props: Record<string, unknown>, widthPx: number): number {
+  const inner = widthPx - 60 - 96;
+  let h = 80 + 30 * 1.2 + 14;
+  h += textHeight(str(props.text).length, 72, inner, 1.02, CHAR_W_UPPER);
+  if (str(props.struck)) h += 26 + textHeight(str(props.struck).length, 44, inner, 1.2, CHAR_W_UPPER);
+  return h;
+}
+
+function estimateRevealHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+  const lines = arr(props.lines).map((l) => str((l as Record<string, unknown>)?.text));
+  const font = revealMetrics(lines, widthPx, heightPx);
+  const rows = lines.reduce((n, l) => n + revealRows(l, font, widthPx).length, 0);
+  return rows * font * 1.08 + font * 0.2 * Math.max(0, rows - 1);
+}
+
+function estimateFlowHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+  const nodes = arr(props.nodes).map((n) => str(n));
+  const n = Math.max(1, nodes.length);
+  const { mode, fontSize } = flowMetrics(nodes, widthPx, heightPx);
+  return mode === "row" ? fontSize * CHIP_H + 4 : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1));
+}
+
+function estimateTerminalHeight(props: Record<string, unknown>): number {
+  const windows = arr(props.windows);
+  let h = 0;
+  for (const w of windows) {
+    const lines = arr((w as Record<string, unknown>)?.lines);
+    h += 56.8 + 2;
+    h += Math.max(1, lines.length) * 27 * 1.2 + 8 * Math.max(0, lines.length - 1) + 36 + 4;
+  }
+  h += 22 * Math.max(0, windows.length - 1);
+  if (str(props.fanOut)) h += 22 + 40 * 1.2;
+  return h;
+}
+
+function estimateChatHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+  const texts = chatBubbles(props).map((b) => b.text);
+  const font = chatMetrics(texts, { widthPx, heightPx });
+  return chatStackHeightPx(texts, font, widthPx);
+}
+
+function estimateScreenshotHeight(props: Record<string, unknown>, widthPx: number): number {
+  const frame = widthPx * 0.94;
+  const body = str(props.src) ? (frame * 9) / 16 : 420 + 60;
+  return body + 4;
+}
+
+function estimateBulletHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+  const items = arr(props.items).map((i) => str(i));
+  const font = bulletMetrics(items, widthPx, heightPx, Boolean(str(props.title)), str(props.title));
+  return bulletStackHeightPx(items.length, font, Boolean(str(props.title)));
+}
+
+const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
+  TitleCard: estimateTitleCardHeight,
+  StatCard: estimateStatCardHeight,
+  RuleCard: estimateRuleCardHeight,
+  StrikethroughReveal: estimateRevealHeight,
+  FlowDiagram: estimateFlowHeight,
+  TerminalMock: estimateTerminalHeight,
+  ChatMock: estimateChatHeight,
+  ScreenshotFrame: estimateScreenshotHeight,
+  BulletList: estimateBulletHeight,
+};
+
 export function estimateHeightPx(
   component: SceneComponentId,
   props: Record<string, unknown>,
   widthPx: number,
   heightPx = Infinity,
 ): number {
-  switch (component) {
-    case "TitleCard": {
-      const inner = widthPx - 80; // padding "0 40px"
-      const emphasis = str(props.emphasis);
-      const gap = 28;
-      let h = 0;
-      let blocks = 0;
-      if (str(props.eyebrow)) {
-        h += 34 * 1.2;
-        blocks++;
-      }
-      if (emphasis) {
-        h += 210 * 0.95;
-        blocks++;
-      }
-      const titleFont = emphasis ? 64 : 96;
-      h += textHeight(str(props.title).length, titleFont, inner, 1.05, CHAR_W_UPPER);
-      blocks++;
-      if (str(props.sub)) {
-        h += textHeight(str(props.sub).length, 40, inner, 1.2, CHAR_W_BOLD);
-        blocks++;
-      }
-      return h + gap * Math.max(0, blocks - 1);
-    }
-    case "StatCard": {
-      // Card: padding 44 top/bottom + the taller of label / 110px value.
-      const label = textHeight(str(props.label).length, 42, widthPx * 0.55, 1.15, CHAR_W_UPPER);
-      let h = 88 + Math.max(label, 110 * 1.15) + 4;
-      if (str(props.caption)) h += 30 + (38 * 1.2 + 32 + 4);
-      return h;
-    }
-    case "RuleCard": {
-      const inner = widthPx - 60 - 96; // root padding + card padding
-      let h = 80; // card padding 40 top/bottom
-      h += 30 * 1.2 + 14; // kicker + marginBottom
-      h += textHeight(str(props.text).length, 72, inner, 1.02, CHAR_W_UPPER);
-      if (str(props.struck)) h += 26 + textHeight(str(props.struck).length, 44, inner, 1.2, CHAR_W_UPPER);
-      return h;
-    }
-    case "StrikethroughReveal": {
-      const lines = arr(props.lines).map((l) => str((l as Record<string, unknown>)?.text));
-      const font = revealMetrics(lines, widthPx, heightPx);
-      const rows = lines.reduce((n, l) => n + revealRows(l, font, widthPx).length, 0);
-      return rows * font * 1.08 + font * 0.2 * Math.max(0, rows - 1);
-    }
-    case "FlowDiagram": {
-      // Self-fitting: flowMetrics already solves against both budgets.
-      const nodes = arr(props.nodes).map((n) => str(n));
-      const n = Math.max(1, nodes.length);
-      const { mode, fontSize } = flowMetrics(nodes, widthPx, heightPx);
-      return mode === "row" ? fontSize * CHIP_H + 4 : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1));
-    }
-    case "TerminalMock": {
-      const windows = arr(props.windows);
-      let h = 0;
-      for (const w of windows) {
-        const lines = arr((w as Record<string, unknown>)?.lines);
-        h += 56.8 + 2; // titlebar + its border
-        h += Math.max(1, lines.length) * 27 * 1.2 + 8 * Math.max(0, lines.length - 1) + 36;
-        h += 4; // window border
-      }
-      h += 22 * Math.max(0, windows.length - 1);
-      if (str(props.fanOut)) h += 22 + 40 * 1.2;
-      return h;
-    }
-    case "ChatMock": {
-      // One model, two callers (R11 Task 3.3): the metric solved the font
-      // against this same stack-height function, so the two cannot disagree.
-      const texts = chatBubbles(props).map((b) => b.text);
-      const font = chatMetrics(texts, { widthPx, heightPx });
-      return chatStackHeightPx(texts, font, widthPx);
-    }
-    case "ScreenshotFrame": {
-      // The placeholder is a fixed 420px block; a real image is unbounded and
-      // assumed 16:9 (the fit only has to be close — it is clamped either way).
-      const frame = widthPx * 0.94;
-      const body = str(props.src) ? (frame * 9) / 16 : 420 + 60;
-      return body + 4;
-    }
-    case "BulletList": {
-      // Self-fitting like the reveal: rows of nowrap uppercase text. Same
-      // model bulletMetrics solves against — the two cannot disagree.
-      const items = arr(props.items).map((i) => str(i));
-      const font = bulletMetrics(items, widthPx, heightPx, Boolean(str(props.title)), str(props.title));
-      return bulletStackHeightPx(items.length, font, Boolean(str(props.title)));
-    }
-  }
+  return HEIGHT_ESTIMATORS[component](props, widthPx, heightPx);
 }
 
-/**
- * Width the component cannot shrink below at its authored type scale, or 0
- * when everything in it wraps.
- *
- * Scaling up narrows the layout box by the same factor it magnifies, which is
- * harmless for text that reflows — but `white-space: pre` and `nowrap` content
- * keeps its width and simply runs off the edge. That is exactly what clipped
- * "$ ossclip produce raw.mp4" in the terminal once graphics started filling
- * their slot, so the fill scale is bounded by this too.
- */
 /** Longest unbreakable word in a string, in characters. */
 const longestWord = (v: unknown): number =>
   str(v)
     .split(/\s+/)
     .reduce((max, w) => Math.max(max, w.length), 0);
 
+function estimateRuleCardMinWidth(props: Record<string, unknown>): number {
+  const kicker = longestWord(props.kicker) * 30 * (CHAR_W_UPPER + 0.28);
+  const text = longestWord(props.text) * 72 * CHAR_W_UPPER;
+  const struck = longestWord(props.struck) * 44 * (CHAR_W_UPPER + 0.04);
+  const widest = Math.max(kicker, text, struck);
+  return widest > 0 ? 60 + 96 + widest : 0;
+}
+
+function estimateTitleCardMinWidth(props: Record<string, unknown>): number {
+  const titleFont = str(props.emphasis) ? 64 : 96;
+  const eyebrow = longestWord(props.eyebrow) * 34 * (CHAR_W_UPPER + 0.35);
+  const emphasis = longestWord(props.emphasis) * 210 * CHAR_W_UPPER;
+  const title = longestWord(props.title) * titleFont * (CHAR_W_UPPER + 0.02);
+  const sub = longestWord(props.sub) * 40 * CHAR_W_BOLD;
+  const widest = Math.max(eyebrow, emphasis, title, sub);
+  return widest > 0 ? 80 + widest : 0;
+}
+
+function estimateTerminalMinWidth(props: Record<string, unknown>): number {
+  let longest = 0;
+  for (const w of arr(props.windows)) {
+    for (const l of arr((w as Record<string, unknown>)?.lines)) {
+      longest = Math.max(longest, str(l).length);
+    }
+  }
+  return longest > 0 ? 108 + longest * 27 * CHAR_W_MONO : 0;
+}
+
+function estimateStatCardMinWidth(props: Record<string, unknown>): number {
+  const value = str(props.value).length * 110 * CHAR_W_UPPER;
+  if (value === 0) return 0;
+  const label = longestWord(props.label) * 42 * CHAR_W_UPPER;
+  return 60 + 104 + label + 40 + value;
+}
+
+const MIN_WIDTH_ESTIMATORS: Partial<Record<SceneComponentId, (props: Record<string, unknown>) => number>> = {
+  RuleCard: estimateRuleCardMinWidth,
+  TitleCard: estimateTitleCardMinWidth,
+  TerminalMock: estimateTerminalMinWidth,
+  StatCard: estimateStatCardMinWidth,
+};
+
 export function estimateMinWidthPx(
   component: SceneComponentId,
   props: Record<string, unknown>,
 ): number {
-  switch (component) {
-    case "RuleCard": {
-      // §46: `AI HARNESS` wrapped to two lines and HARNESS — one unbreakable
-      // word — was wider than the card, spilling past the rounded rect until
-      // the slot's overflow:hidden severed it. The height model knows how
-      // text WRAPS but a word cannot, so the longest word is a hard floor on
-      // width, exactly like ChatMock's §28a rule. Fonts, paddings and
-      // letter-spacings mirror RuleCard.tsx.
-      const kicker = longestWord(props.kicker) * 30 * (CHAR_W_UPPER + 0.28);
-      const text = longestWord(props.text) * 72 * CHAR_W_UPPER;
-      const struck = longestWord(props.struck) * 44 * (CHAR_W_UPPER + 0.04);
-      const widest = Math.max(kicker, text, struck);
-      return widest > 0 ? 60 + 96 + widest : 0; // root "0 30px" + card "40px 48px"
-    }
-    case "TitleCard": {
-      // Same rule; fonts and spacings mirror TitleCard.tsx. The emphasis
-      // block is one huge token (a "861%"-style stat) and renders at 210px.
-      const titleFont = str(props.emphasis) ? 64 : 96;
-      const eyebrow = longestWord(props.eyebrow) * 34 * (CHAR_W_UPPER + 0.35);
-      const emphasis = longestWord(props.emphasis) * 210 * CHAR_W_UPPER;
-      const title = longestWord(props.title) * titleFont * (CHAR_W_UPPER + 0.02);
-      const sub = longestWord(props.sub) * 40 * CHAR_W_BOLD;
-      const widest = Math.max(eyebrow, emphasis, title, sub);
-      return widest > 0 ? 80 + widest : 0; // root padding "0 40px"
-    }
-    case "TerminalMock": {
-      let longest = 0;
-      for (const w of arr(props.windows)) {
-        for (const l of arr((w as Record<string, unknown>)?.lines)) {
-          longest = Math.max(longest, str(l).length);
-        }
-      }
-      // root padding 60 + window border 4 + body padding 44
-      return longest > 0 ? 108 + longest * 27 * CHAR_W_MONO : 0;
-    }
-    case "StatCard": {
-      // The card is a row: label | gap | value. The value is `nowrap`, and the
-      // label can only shrink to its longest word — so the row has a hard
-      // floor, and scaling past it pushes the value out through the card's
-      // right edge (which is exactly what it did once graphics started
-      // filling their slot).
-      const value = str(props.value).length * 110 * CHAR_W_UPPER;
-      if (value === 0) return 0;
-      const label = longestWord(props.label) * 42 * CHAR_W_UPPER;
-      return 60 + 104 + label + 40 + value; // root pad + card pad + row
-    }
-    default:
-      return 0;
-  }
+  return MIN_WIDTH_ESTIMATORS[component]?.(props) ?? 0;
 }
 
 /** Bullet list typography (R16 §67), reveal-style bounds. */

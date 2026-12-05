@@ -89,46 +89,53 @@ export function userSfxDir(): string {
  * this version does not render. Never throws: unreadable JSON is one issue
  * for the whole pack.
  */
+function entryStr(entry: unknown, key: "kind" | "id"): string | undefined {
+  if (!entry || typeof entry !== "object") return undefined;
+  const v = (entry as Record<string, unknown>)[key];
+  return typeof v === "string" ? v : undefined;
+}
+
+function parsePackSoundEntry(
+  entry: unknown,
+  dir: string,
+  packName: string,
+  issues: SfxPackIssue[],
+): LoadedSfxSound | null {
+  const named = entryStr(entry, "id") ?? "<unnamed>";
+  const kind = entryStr(entry, "kind");
+  if (kind !== undefined && kind !== "sound") {
+    issues.push({ pack: packName, issue: `skipped "${named}": kind "${kind}" is not supported yet` });
+    return null;
+  }
+  const parsed = SfxSoundSchema.safeParse(entry);
+  if (!parsed.success) {
+    issues.push({ pack: packName, issue: `skipped "${named}": ${parsed.error.message}` });
+    return null;
+  }
+  const absPath = join(dir, parsed.data.file);
+  if (!existsSync(absPath)) {
+    issues.push({ pack: packName, issue: `skipped "${parsed.data.id}": missing file ${parsed.data.file}` });
+    return null;
+  }
+  return { ...parsed.data, absPath, packName };
+}
+
 function readPack(dir: string, label: string): SfxLibrary {
   const issues: SfxPackIssue[] = [];
-  const manifest = join(dir, "pack.json");
   let raw: unknown;
   try {
-    raw = JSON.parse(readFileSync(manifest, "utf8"));
+    raw = JSON.parse(readFileSync(join(dir, "pack.json"), "utf8"));
   } catch (e) {
     return { sounds: [], issues: [{ pack: label, issue: `unreadable pack.json: ${String(e)}` }] };
   }
-  // Parsed shallowly first so ONE bad entry doesn't take the pack down with
-  // it (the scene-props batch fail-soft posture): the pack's own fields are
-  // validated here, each sound separately below.
   const shell = z.object({ name: z.string().min(1), sounds: z.array(z.unknown()) }).safeParse(raw);
   if (!shell.success) {
     return { sounds: [], issues: [{ pack: label, issue: `invalid pack.json: ${shell.error.message}` }] };
   }
-  const packName = shell.data.name;
   const sounds: LoadedSfxSound[] = [];
   for (const entry of shell.data.sounds) {
-    // Read `kind` BEFORE the schema so a future video-meme pack gets the
-    // reason it was skipped instead of a literal-mismatch error nobody can
-    // act on. v1 renders sounds only.
-    const kind = (entry as { kind?: unknown } | null)?.kind;
-    const id = (entry as { id?: unknown } | null)?.id;
-    const named = typeof id === "string" ? id : "<unnamed>";
-    if (typeof kind === "string" && kind !== "sound") {
-      issues.push({ pack: packName, issue: `skipped "${named}": kind "${kind}" is not supported yet` });
-      continue;
-    }
-    const parsed = SfxSoundSchema.safeParse(entry);
-    if (!parsed.success) {
-      issues.push({ pack: packName, issue: `skipped "${named}": ${parsed.error.message}` });
-      continue;
-    }
-    const absPath = join(dir, parsed.data.file);
-    if (!existsSync(absPath)) {
-      issues.push({ pack: packName, issue: `skipped "${parsed.data.id}": missing file ${parsed.data.file}` });
-      continue;
-    }
-    sounds.push({ ...parsed.data, absPath, packName });
+    const loaded = parsePackSoundEntry(entry, dir, shell.data.name, issues);
+    if (loaded) sounds.push(loaded);
   }
   return { sounds, issues };
 }
@@ -191,6 +198,38 @@ export function resolveSfxBundledPack(configValue: unknown): {
  * `userDir` is a parameter with a default rather than a read of `homedir()`
  * inside, so tests point it at a tmp dir and never touch a real home.
  */
+function listUserPackDirs(userDir: string): string[] {
+  try {
+    return readdirSync(userDir, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => e.name)
+      .sort();
+  } catch {
+    return [];
+  }
+}
+
+function mergeUserPackSounds(
+  pack: SfxLibrary,
+  byId: Map<string, LoadedSfxSound>,
+  owner: Map<string, { pack: string; user: boolean }>,
+  issues: SfxPackIssue[],
+): void {
+  issues.push(...pack.issues);
+  for (const s of pack.sounds) {
+    const held = owner.get(s.id);
+    if (held?.user) {
+      issues.push({
+        pack: s.packName,
+        issue: `duplicate id "${s.id}" — keeping the one from "${held.pack}" (first pack alphabetically)`,
+      });
+      continue;
+    }
+    byId.set(s.id, s);
+    owner.set(s.id, { pack: s.packName, user: true });
+  }
+}
+
 export function loadSfxLibrary(
   opts: { userDir?: string; includeBundled?: boolean } = {},
 ): SfxLibrary {
@@ -198,7 +237,6 @@ export function loadSfxLibrary(
   const includeBundled = opts.includeBundled ?? true;
   const issues: SfxPackIssue[] = [];
   const byId = new Map<string, LoadedSfxSound>();
-  /** Which pack currently owns each id, and whether it was a user pack. */
   const owner = new Map<string, { pack: string; user: boolean }>();
 
   if (includeBundled) {
@@ -210,43 +248,14 @@ export function loadSfxLibrary(
     }
   }
 
-  let dirs: string[] = [];
-  try {
-    dirs = readdirSync(userDir, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => e.name)
-      .sort();
-  } catch {
-    // No user pack directory at all is the normal case, not an issue.
-    dirs = [];
-  }
-  for (const name of dirs) {
+  for (const name of listUserPackDirs(userDir)) {
     const dir = join(userDir, name);
-    if (!existsSync(join(dir, "pack.json"))) continue; // not a pack, not an error
-    const pack = readPack(dir, name);
-    issues.push(...pack.issues);
-    for (const s of pack.sounds) {
-      const held = owner.get(s.id);
-      if (held?.user) {
-        issues.push({
-          pack: s.packName,
-          issue: `duplicate id "${s.id}" — keeping the one from "${held.pack}" (first pack alphabetically)`,
-        });
-        continue;
-      }
-      byId.set(s.id, s);
-      owner.set(s.id, { pack: s.packName, user: true });
+    if (existsSync(join(dir, "pack.json"))) {
+      mergeUserPackSounds(readPack(dir, name), byId, owner, issues);
     }
   }
 
-  // Sorted by id so the menu, the hash and every report read the same on
-  // every machine — merge order must not leak into the prompt.
   const sounds = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
-  // Excluded the only pack there was. Every caller already warns-and-skips on
-  // an empty library, but "no usable sounds" alone reads as a packaging bug in
-  // ossclip; the user turned this off in config and has nothing else on disk,
-  // and only the loader knows that. So it is named here, as an issue like any
-  // other, and the existing zero-sounds path prints it verbatim.
   if (!includeBundled && sounds.length === 0) {
     issues.push({
       pack: BUNDLED_PACK_LABEL,

@@ -27,6 +27,31 @@ export function rotationSwapsAxes(rotation: number): boolean {
   return rotation === 90 || rotation === 270;
 }
 
+interface FfprobeStream {
+  codec_type?: string;
+  width?: number;
+  height?: number;
+  avg_frame_rate?: string;
+  r_frame_rate?: string;
+  side_data_list?: Array<{ rotation?: number }>;
+  tags?: { rotate?: string };
+}
+
+function parseStreamFps(video: FfprobeStream): number {
+  const rate = video.avg_frame_rate && video.avg_frame_rate !== "0/0" ? video.avg_frame_rate : video.r_frame_rate;
+  const [num, den] = (rate ?? "30/1").split("/").map(Number);
+  return den ? (num ?? 30) / den : 30;
+}
+
+function displayDimensions(video: FfprobeStream): { width: number; height: number; rotation: number } {
+  const matrix = video.side_data_list?.find((s) => typeof s.rotation === "number");
+  const rotation = normalizeRotation(matrix?.rotation ?? video.tags?.rotate);
+  const rawW = video.width ?? 0;
+  const rawH = video.height ?? 0;
+  const swap = rotationSwapsAxes(rotation);
+  return { width: swap ? rawH : rawW, height: swap ? rawW : rawH, rotation };
+}
+
 export async function probe(tools: IngestTools, path: string): Promise<Probe> {
   const { stdout } = await run(tools.ffprobePath, [
     "-v", "error",
@@ -35,43 +60,18 @@ export async function probe(tools: IngestTools, path: string): Promise<Probe> {
     "-show_format",
     path,
   ]);
-  const info = JSON.parse(stdout) as {
-    streams?: Array<{
-      codec_type?: string;
-      width?: number;
-      height?: number;
-      avg_frame_rate?: string;
-      r_frame_rate?: string;
-      side_data_list?: Array<{ rotation?: number }>;
-      tags?: { rotate?: string };
-    }>;
-    format?: { duration?: string };
-  };
+  const info = JSON.parse(stdout) as { streams?: FfprobeStream[]; format?: { duration?: string } };
   const video = info.streams?.find((s) => s.codec_type === "video");
-  const audio = info.streams?.find((s) => s.codec_type === "audio");
   if (!video) throw new Error(`no video stream in ${path}`);
-  const rate = video.avg_frame_rate && video.avg_frame_rate !== "0/0" ? video.avg_frame_rate : video.r_frame_rate;
-  const [num, den] = (rate ?? "30/1").split("/").map(Number);
   const duration = Number(info.format?.duration);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error(`could not determine duration of ${path}`);
-  // `side_data_list` carries several kinds of datum (ambient viewing
-  // environment, content light level); only one of them has a rotation.
-  const matrix = video.side_data_list?.find((s) => typeof s.rotation === "number");
-  const rotation = normalizeRotation(matrix?.rotation ?? video.tags?.rotate);
-  const rawW = video.width ?? 0;
-  const rawH = video.height ?? 0;
-  // Report what is DISPLAYED. ffmpeg auto-rotates in the filter chain, so every
-  // measurement taken through it (cropdetect, face, the mezzanine) is already
-  // in this space; returning the raw stream size made the pipeline reconcile
-  // two orientations into a bogus square and "detect" a letterbox on a
-  // full-frame portrait take (R27 §119).
-  const swap = rotationSwapsAxes(rotation);
+  const { width, height, rotation } = displayDimensions(video);
   return {
     duration,
-    width: swap ? rawH : rawW,
-    height: swap ? rawW : rawH,
-    fps: den ? (num ?? 30) / den : 30,
-    hasAudio: Boolean(audio),
+    width,
+    height,
+    fps: parseStreamFps(video),
+    hasAudio: Boolean(info.streams?.some((s) => s.codec_type === "audio")),
     ...(rotation !== 0 ? { rotation } : {}),
   };
 }

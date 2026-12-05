@@ -1,280 +1,18 @@
-import { ZOOM_MAX_SCALE, type FaceCrop, type Layout, type SceneCue } from "@ossclip/core/browser";
+import type { FaceCrop, Layout, SceneCue } from "@ossclip/core/browser";
+import {
+  avoidSlicingText,
+  clampGraphicRect,
+  DEFAULT_FACE,
+  objectPosXFor,
+  objectPosYFor,
+  PORTRAIT_FRAME,
+  type FrameSize,
+  type Rect,
+  type SourceBand,
+  type VideoSlotState,
+} from "./stage-crop";
 
-/** Fractions of the 1080×1920 frame. */
-export interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface VideoSlotState {
-  rect: Rect;
-  /** 0..1 — fraction of the slot's shorter edge (1 = circle on a square slot). */
-  cornerRadius: number;
-  blurPx: number;
-  /** 0..1 black overlay on top of the video. */
-  dim: number;
-  opacity: number;
-  /**
-   * Vertical crop bias for object-position (0 = show the top of the source,
-   * 0.5 = center). Slots shorter than the portrait source slice through it
-   * and can decapitate the speaker — derived from the measured face so the
-   * whole head, chin included, lands in the band (FINDINGS §11/§13).
-   */
-  objectPosY: number;
-  /**
-   * Horizontal crop bias, same convention. Only moves off 0.5 when the source
-   * is wider than the slot — a landscape take in a vertical slot loses most of
-   * its width, and centring it can crop the speaker out (0.5 = center).
-   */
-  objectPosX: number;
-}
-
-/** Output frame pixels. Every rect on the stage is a FRACTION of this, so the
- * only thing the frame changes is pixel-ratio math: how much of the source a
- * slot displays, and therefore where the crop has to sit. */
-export interface FrameSize {
-  width: number;
-  height: number;
-}
-
-/** The vertical frame ossclip was built for, and its landscape sibling (R15). */
-export const PORTRAIT_FRAME: FrameSize = { width: 1080, height: 1920 };
-export const LANDSCAPE_FRAME: FrameSize = { width: 1920, height: 1080 };
-
-/** Default frame — portrait, so every existing caller keeps its behaviour. */
-const FRAME_W = PORTRAIT_FRAME.width;
-const FRAME_H = PORTRAIT_FRAME.height;
-
-/**
- * Assumed face when none was measured (screen recording, detector miss):
- * an arm's-length selfie puts the face center ~38% down the frame, with the
- * detector's box about a fifth of the frame height. A guess either way lands
- * closer than the old per-layout constants — 0.12 traded the cut forehead for
- * a cut mouth (FINDINGS §13).
- */
-export const DEFAULT_FACE: FaceCrop & { sizeFrac: number } = {
-  centerYFrac: 0.38,
-  sizeFrac: 0.22,
-  // No centerXFrac and no sourceAspect on purpose: an unmeasured face has no
-  // horizontal position worth asserting, and a source that never said what
-  // shape it is gets assumed to be the frame's own 9:16.
-};
-
-/**
- * How far a head extends ABOVE the detector's box, as a multiple of that
- * box's height. pico bounds the face — eyes, nose, mouth — and excludes hair
- * and skull, so centring the box seats the head too low and the crown is cut
- * mid-forehead (FINDINGS §19).
- */
-export const HEAD_ABOVE_FACE = 0.35;
-
-/** Preferred position of the head's centre within the slot. */
-const HEAD_ANCHOR_IN_SLOT = 0.45;
-
-/**
- * Clearance kept above the crown and below the chin, as fractions of slot
- * height. Floored by what the §15 zoom eats: it scales slot content by up to
- * ZOOM_MAX_SCALE about `50% 40%`, so at peak zoom the band loses
- * `0.4·(1−1/s)` off the top and `0.6·(1−1/s)` off the bottom. Hard-coding
- * smaller margins would let the zoom undo this fix at its peaks while the
- * geometry tests still passed.
- */
-const ZOOM_BITE = 1 - 1 / ZOOM_MAX_SCALE;
-export const HEAD_TOP_MARGIN = 0.4 * ZOOM_BITE;
-export const CHIN_BOTTOM_MARGIN = 0.6 * ZOOM_BITE;
-
-/**
- * Whether a slot can hold this whole head — box, margins and all — and
- * whether the crown was in the source to begin with. When this is false the
- * crop is a choice about which end to lose, not a solvable placement.
- */
-export function headFitsSlot(
-  rect: Rect,
-  face: FaceCrop,
-  frame: FrameSize = PORTRAIT_FRAME,
-): boolean {
-  const slotH = rect.h * frame.height;
-  const displayedH = displayedHeight(rect, face, frame);
-  const size = face.sizeFrac ?? DEFAULT_FACE.sizeFrac;
-  const crownFrac = face.centerYFrac - size / 2 - HEAD_ABOVE_FACE * size;
-  const needed =
-    (1 + HEAD_ABOVE_FACE) * size * displayedH + (HEAD_TOP_MARGIN + CHIN_BOTTOM_MARGIN) * slotH;
-  return crownFrac >= 0 && needed <= slotH;
-}
-
-/** The frame's own aspect — the assumption when a source doesn't state one. */
-const FRAME_ASPECT = FRAME_W / FRAME_H;
-
-/**
- * Displayed height of the source inside a slot under `object-fit: cover`.
- *
- * `cover` scales by whichever axis needs the larger factor. A 9:16 source in
- * any of our slots is width-constrained and spills vertically — which is the
- * only case the crop math used to handle. A landscape source is
- * HEIGHT-constrained: it fills the slot's height exactly and spills sideways,
- * so there is no vertical bias to apply and `objectPosXFor` takes over.
- */
-function displayedHeight(
-  rect: Rect,
-  face: FaceCrop,
-  frame: FrameSize = PORTRAIT_FRAME,
-): number {
-  const slotW = rect.w * frame.width;
-  const slotH = rect.h * frame.height;
-  return Math.max(slotH, slotW / (face.sourceAspect ?? frame.width / frame.height));
-}
-
-/**
- * Vertical object-position for a slot: where to window the source so the
- * speaker's whole head lands in the band.
- *
- * Expressed as a feasible interval rather than one tuned constant — the crown
- * gives an upper bound on the offset, the chin a lower one. Inside the
- * interval we take the preferred anchor; when the band is too short to hold a
- * whole head the interval is empty and we keep the CHIN, because a talking
- * head without a mouth stops reading as speech (FINDINGS §13).
- */
-export function objectPosYFor(
-  rect: Rect,
-  face: FaceCrop,
-  frame: FrameSize = PORTRAIT_FRAME,
-): number {
-  // A face that is not the frame's SUBJECT must not steer the crop
-  // (2026-08-16 incident: the global face median landed on a screen
-  // recording's camera PiP — 12% of frame height, bottom-right — and pinned
-  // objectPosY to 1.0, cutting off the top 28% of every full-frame stretch).
-  // "screen" means the measured face is incidental: centre the cover instead.
-  // Strict equality — absent means "face", so every pre-existing
-  // render-props keeps its old behaviour byte-for-byte.
-  if (face.subject === "screen") return 0.5;
-  const slotH = rect.h * frame.height;
-  const displayedH = displayedHeight(rect, face, frame);
-  const overflow = displayedH - slotH;
-  if (overflow <= 1) return 0.5; // slot shows the full source height — no bias to apply
-
-  // sizeFrac is optional on the schema; without it there is no head to model,
-  // so fall back to the assumed framing rather than propagating NaN into CSS.
-  const size = face.sizeFrac ?? DEFAULT_FACE.sizeFrac;
-  const crown = (face.centerYFrac - size / 2 - HEAD_ABOVE_FACE * size) * displayedH;
-  const chin = (face.centerYFrac + size / 2) * displayedH;
-
-  const preferred = (crown + chin) / 2 - HEAD_ANCHOR_IN_SLOT * slotH;
-  const crownVisible = crown - HEAD_TOP_MARGIN * slotH;
-  const chinVisible = chin + CHIN_BOTTOM_MARGIN * slotH - slotH;
-  const offset =
-    chinVisible <= crownVisible
-      ? Math.min(Math.max(preferred, chinVisible), crownVisible)
-      : chinVisible;
-
-  return Math.min(1, Math.max(0, offset / overflow));
-}
-
-/** A band of the SOURCE frame, as fractions of source height. */
-export interface SourceBand {
-  y: number;
-  h: number;
-}
-
-/**
- * Nudge a crop so its window never cuts through burned-in text.
- *
- * A slot shorter than the source shows a window of it, and nothing stopped
- * that window's edge landing halfway through the source's own title — which
- * is exactly what happened on a real reel: the title's box was sliced along
- * its top edge while ossclip printed a competing title underneath
- * (FINDINGS §36).
- *
- * Either answer is defensible, so we take whichever moves the framing least:
- * EXCLUDE the band (start the window below it, ossclip owns the messaging) or
- * INCLUDE it whole (the source's title reads as intended). When neither fits —
- * the band is taller than the window, or the shift would run off the source —
- * the original position stands: a decapitated speaker is worse than a clipped
- * title, and §13 already decided that trade.
- */
-export function avoidSlicingText(
-  posY: number,
-  rect: Rect,
-  face: FaceCrop,
-  bands: readonly SourceBand[],
-  frame: FrameSize = PORTRAIT_FRAME,
-): number {
-  if (bands.length === 0) return posY;
-  const slotH = rect.h * frame.height;
-  const displayedH = displayedHeight(rect, face, frame);
-  const overflow = displayedH - slotH;
-  if (overflow <= 1) return posY; // whole source visible — nothing to slice
-
-  const winH = slotH / displayedH; // window height, as a fraction of the source
-  const travel = 1 - winH; // how far the window's top may move
-  if (travel <= 0) return posY;
-
-  let top = posY * travel;
-  // Resolve the worst offender first, then re-check: moving the window can
-  // slide a different band across an edge.
-  for (let pass = 0; pass < bands.length + 1; pass++) {
-    const sliced = bands.find((b) => {
-      const bTop = b.y;
-      const bBot = b.y + b.h;
-      const bottom = top + winH;
-      const cutsTop = bTop < top && top < bBot;
-      const cutsBottom = bTop < bottom && bottom < bBot;
-      return cutsTop || cutsBottom;
-    });
-    if (!sliced) break;
-
-    const candidates: number[] = [];
-    const exclude = sliced.y + sliced.h; // window starts below the band
-    if (exclude <= travel) candidates.push(exclude);
-    const excludeAbove = sliced.y - winH; // window ends above the band
-    if (excludeAbove >= 0) candidates.push(excludeAbove);
-    if (sliced.h <= winH) {
-      // Include it whole: the window's top must sit in this interval.
-      const lo = Math.max(0, sliced.y + sliced.h - winH);
-      const hi = Math.min(travel, sliced.y);
-      if (lo <= hi) candidates.push(Math.min(Math.max(top, lo), hi));
-    }
-    // A title is never worth a mouth. §13 settled that trade; this must not
-    // quietly re-open it, so any shift that pushes the chin out of the window
-    // is discarded even though it would resolve the slice.
-    const size = face.sizeFrac ?? DEFAULT_FACE.sizeFrac;
-    const chin = face.centerYFrac + size / 2;
-    const viable = candidates.filter((c) => c + winH >= chin);
-    if (viable.length === 0) return posY;
-    top = viable.reduce((best, c) => (Math.abs(c - top) < Math.abs(best - top) ? c : best));
-  }
-  return Math.min(1, Math.max(0, top / travel));
-}
-
-/**
- * Horizontal object-position: keep the speaker in frame when the source is
- * wider than the slot.
- *
- * A 9:16 take never triggers this — its width matches the slot's and the
- * overflow is vertical. A 16:9 webcam or screen recording in a vertical slot
- * loses about 70% of its width, and centring that blindly crops out a speaker
- * who was sitting to one side. Unmeasured X falls back to centre, which is
- * exactly the old behaviour.
- */
-export function objectPosXFor(
-  rect: Rect,
-  face: FaceCrop,
-  frame: FrameSize = PORTRAIT_FRAME,
-): number {
-  // Same subject guard as `objectPosYFor` (2026-08-16 incident): a "screen"
-  // frame's incidental face — a camera PiP in a corner — must not drag the
-  // horizontal window to that corner. Strict equality; absent means "face".
-  if (face.subject === "screen") return 0.5;
-  const slotW = rect.w * frame.width;
-  const slotH = rect.h * frame.height;
-  const displayedW = Math.max(slotW, slotH * (face.sourceAspect ?? frame.width / frame.height));
-  const overflow = displayedW - slotW;
-  if (overflow <= 1 || face.centerXFrac === undefined) return 0.5;
-  // Centre the face in the slot, then clamp to what the source actually has.
-  const offset = face.centerXFrac * displayedW - slotW / 2;
-  return Math.min(1, Math.max(0, offset / overflow));
-}
+export * from "./stage-crop";
 
 export interface StageSlots {
   video: VideoSlotState;
@@ -288,205 +26,6 @@ export interface StageSlots {
   captionAnchor: number;
 }
 
-/**
- * Platform chrome insets — the union of Reels/TikTok/Shorts UI overlays
- * (top: status bar + tabs, bottom: username/caption/ticker, right: action
- * rail). All TEXT and GRAPHICS must stay inside; the video slot may bleed
- * full-frame — a face under the chrome is fine, text under it is not.
- * (FINDINGS §6a.)
- */
-export const SAFE_AREA = { top: 0.12, bottom: 0.22, right: 0.16, left: 0.04 };
-
-/**
- * Landscape has no platform chrome to dodge (R15). A 16:9 export plays on
- * YouTube/desktop/embeds: no action rail eating the right 16%, no username
- * ticker eating the bottom 22%. Those insets exist to survive Reels/TikTok
- * overlays, and carrying them into landscape would squeeze every graphic into
- * the middle of a frame that has no such constraint. What remains is ordinary
- * broadcast title-safe margin, plus a little extra at the bottom for the
- * player's own scrub bar.
- */
-export const LANDSCAPE_SAFE_AREA = { top: 0.06, bottom: 0.12, right: 0.05, left: 0.05 };
-
-/** Which chrome insets apply to a frame — decided by its shape, not a flag,
- * so the renderer and the editor can never disagree about it. */
-export function safeAreaFor(frame: FrameSize = PORTRAIT_FRAME): typeof SAFE_AREA {
-  return frame.width > frame.height ? LANDSCAPE_SAFE_AREA : SAFE_AREA;
-}
-
-/** The textual-safe rect for a given frame. */
-export function safeRectFor(frame: FrameSize = PORTRAIT_FRAME): Rect {
-  const a = safeAreaFor(frame);
-  return { x: a.left, y: a.top, w: 1 - a.left - a.right, h: 1 - a.top - a.bottom };
-}
-
-/**
- * Cover-image safe area (FINDINGS §31) — a DIFFERENT constraint from
- * `SAFE_AREA`, and both apply to cover text.
- *
- * `SAFE_AREA` keeps text clear of the player's chrome. This keeps it inside
- * what the Instagram profile GRID will still show: the grid crops a cover to
- * a centre square, so a 1080×1920 cover keeps only y ∈ [420, 1500] — the
- * middle 56% of its height. Text outside that is simply gone from the grid,
- * which is the one place a cover is meant to work.
- */
-
-export const COVER_GRID_SAFE = { top: 0.24, bottom: 0.24, left: 0.06, right: 0.06 };
-
-/** The rect the grid crop leaves visible. */
-export const COVER_GRID_RECT: Rect = {
-  x: COVER_GRID_SAFE.left,
-  y: COVER_GRID_SAFE.top,
-  w: 1 - COVER_GRID_SAFE.left - COVER_GRID_SAFE.right,
-  h: 1 - COVER_GRID_SAFE.top - COVER_GRID_SAFE.bottom,
-};
-
-/** The rect everything textual must live in. */
-export const SAFE_RECT: Rect = {
-  x: SAFE_AREA.left,
-  y: SAFE_AREA.top,
-  w: 1 - SAFE_AREA.left - SAFE_AREA.right,
-  h: 1 - SAFE_AREA.top - SAFE_AREA.bottom,
-};
-
-/** Floors for a hand-set graphic box — match `SceneOverrideSchema.graphicRect`. */
-const GRAPHIC_RECT_MIN_W = 0.08;
-const GRAPHIC_RECT_MIN_H = 0.05;
-
-/**
- * Clamp a hand-set graphic rect into `SAFE_RECT` with the minimum size
- * enforced (PLAN 2026-07-31 Task 2). Used in BOTH places: the editor while a
- * handle drag previews, and `SceneLayer` defensively at draw time — so a
- * hand-edited `overrides.json` can't push a graphic under the platform
- * chrome. Same invariant `stage.test.ts` pins for every layout's own slot.
- */
-export function clampGraphicRect(rect: Rect, frame: FrameSize = PORTRAIT_FRAME): Rect {
-  const SAFE = safeRectFor(frame);
-  // Epsilon-tolerant: SAFE_RECT's bounds are float sums (1 - 0.04 - 0.16 =
-  // 0.79999…), and a layout slot that is EXACTLY 0.8 wide must clamp to
-  // itself, not to the representation noise.
-  const EPS = 1e-9;
-  const clamp = (v: number, lo: number, hi: number): number =>
-    v < lo - EPS ? lo : v > hi + EPS ? hi : v;
-  const w = clamp(rect.w, GRAPHIC_RECT_MIN_W, SAFE.w);
-  const h = clamp(rect.h, GRAPHIC_RECT_MIN_H, SAFE.h);
-  const x = clamp(rect.x, SAFE.x, SAFE.x + SAFE.w - w);
-  const y = clamp(rect.y, SAFE.y, SAFE.y + SAFE.h - h);
-  return { x, y, w, h };
-}
-
-/**
- * Where cover TEXT may actually go: the intersection of the two constraints.
- *
- * Neither rect contains the other — the grid crop is tighter top and bottom,
- * while the player's action rail eats the right side that a grid tile does
- * not have. A cover is seen in both places, so text has to satisfy both.
- */
-export const COVER_TEXT_RECT: Rect = (() => {
-  const x = Math.max(COVER_GRID_RECT.x, SAFE_RECT.x);
-  const y = Math.max(COVER_GRID_RECT.y, SAFE_RECT.y);
-  const right = Math.min(COVER_GRID_RECT.x + COVER_GRID_RECT.w, SAFE_RECT.x + SAFE_RECT.w);
-  const bottom = Math.min(COVER_GRID_RECT.y + COVER_GRID_RECT.h, SAFE_RECT.y + SAFE_RECT.h);
-  return { x, y, w: right - x, h: bottom - y };
-})();
-
-/** Approximate half-height of a caption line block, for free-band math/tests. */
-export const CAPTION_HALF_BAND = 0.045;
-
-/**
- * Default caption font size for a frame. Portrait keeps the historical 64px
- * (≈3.3% of a 1080x1920 frame's height); the same 64 in 1920x1080 is 5.9% of
- * frame height and reads as a billboard (user complaint 2026-08-16), so
- * landscape drops to 44 (≈4% of 1080). An explicit `fontSizePx` prop on
- * CaptionTrack still wins over this default.
- */
-export function captionFontSizeFor(frame: FrameSize): number {
-  return frame.width > frame.height ? 44 : 64;
-}
-
-/** A vertical interval in frame fractions. */
-export interface Band {
-  start: number;
-  end: number;
-}
-
-/**
- * The vertical gaps `blocked` leaves inside `[start, end]`, tallest first.
- *
- * One implementation for every "put this somewhere nothing else is" problem
- * on the stage — routing a graphic around the source's burned-in text (§26),
- * and placing the cover banner clear of the face (§33). They are the same
- * question about different occupants, and were worth solving once.
- */
-export function freeBands(
-  range: Band,
-  blocked: ReadonlyArray<{ y: number; h: number }>,
-): Band[] {
-  const clipped = blocked
-    .map((r) => ({ start: Math.max(range.start, r.y), end: Math.min(range.end, r.y + r.h) }))
-    .filter((r) => r.end > r.start)
-    .sort((a, b) => a.start - b.start);
-
-  const free: Band[] = [];
-  let cursor = range.start;
-  for (const b of clipped) {
-    if (b.start > cursor) free.push({ start: cursor, end: b.start });
-    cursor = Math.max(cursor, b.end);
-  }
-  if (cursor < range.end) free.push({ start: cursor, end: range.end });
-  return free.sort((a, b) => b.end - b.start - (a.end - a.start));
-}
-
-/**
- * How far a head extends BELOW the detector's box. Smaller than
- * `HEAD_ABOVE_FACE` because pico's box already includes the mouth — what sits
- * under it is a chin and some neck, not a whole skull.
- */
-const HEAD_BELOW_FACE = 0.2;
-
-/**
- * The head's extent from a face box, in frame fractions — the §19 expansion,
- * reused. pico bounds the FACE, so anything routing around a head has to grow
- * the box or it lands on hair.
- */
-export function headBand(face: { centerYFrac: number; sizeFrac: number }): Band {
-  return {
-    start: face.centerYFrac - face.sizeFrac * (0.5 + HEAD_ABOVE_FACE),
-    end: face.centerYFrac + face.sizeFrac * (0.5 + HEAD_BELOW_FACE),
-  };
-}
-
-/** Below this a banner band is too short to hold a headline at cover sizes. */
-const MIN_COVER_BAND_H = 0.13;
-
-/**
- * Where the cover banner goes: inside `COVER_TEXT_RECT`, clear of the face
- * (FINDINGS §33).
- *
- * The reference covers all put the banner in the frame's dead space, never
- * across the speaker — a face with a box over its mouth reads as a mistake.
- * When the face leaves no band tall enough (a tight close-up fills the whole
- * grid-safe strip), the full rect comes back: a banner over the face still
- * beats a cover with no headline, and the caller logs that it happened.
- */
-export function coverTextRect(
-  face?: { centerYFrac: number; sizeFrac: number } | null,
-  frame: FrameSize = PORTRAIT_FRAME,
-): Rect {
-  // The GRID crop is a portrait-cover constraint (R16 §76): it models
-  // Instagram cropping a 9:16 cover to a centre square. A 16:9 cover is a
-  // YouTube thumbnail, shown whole — applying the square crop there would
-  // squeeze the banner into the middle 56% of an already short frame for no
-  // reason. Landscape keeps only the player's own safe area.
-  const base = frame.width >= frame.height ? safeRectFor(frame) : COVER_TEXT_RECT;
-  if (!face) return base;
-  const range = { start: base.y, end: base.y + base.h };
-  const head = headBand(face);
-  const [tallest] = freeBands(range, [{ y: head.start, h: head.end - head.start }]);
-  if (!tallest || tallest.end - tallest.start < MIN_COVER_BAND_H) return base;
-  return { ...base, y: tallest.start, h: tallest.end - tallest.start };
-}
-
 const FULL: Rect = { x: 0, y: 0, w: 1, h: 1 };
 
 /** PIP circle: Ø 0.30 of frame width, sitting in the lower third. */
@@ -498,23 +37,112 @@ const PIP_RECT: Rect = {
   h: (PIP_DIAMETER_W * 1080) / 1920,
 };
 
+interface LayoutSlotSpec {
+  rect: Rect;
+  cornerRadius: number;
+  blurPx: number;
+  dim: number;
+  opacity: number;
+  graphic: Rect | null;
+  captionAnchor: number;
+}
+
+const PORTRAIT_SPLIT_SPEC: LayoutSlotSpec = {
+  rect: { x: 0, y: 0, w: 1, h: 0.5 },
+  cornerRadius: 0,
+  blurPx: 0,
+  dim: 0,
+  opacity: 1,
+  graphic: { x: 0.04, y: 0.58, w: 0.8, h: 0.2 },
+  captionAnchor: 0.53,
+};
+
+const LAYOUT_SPECS: Record<Layout, (landscape: boolean) => LayoutSlotSpec> = {
+  "full-bleed": (landscape) => ({
+    rect: FULL,
+    cornerRadius: 0,
+    blurPx: 0,
+    dim: 0,
+    opacity: 1,
+    graphic: null,
+    captionAnchor: landscape ? 0.8 : 0.7,
+  }),
+  "lower-third": (landscape) => ({
+    rect: FULL,
+    cornerRadius: 0,
+    blurPx: 0,
+    dim: 0,
+    opacity: 1,
+    graphic: landscape
+      ? { x: 0.05, y: 0.7, w: 0.62, h: 0.18 }
+      : { x: 0.04, y: 0.56, w: 0.8, h: 0.22 },
+    captionAnchor: landscape ? 0.62 : 0.49,
+  }),
+  "split-left": (landscape) =>
+    landscape
+      ? {
+          rect: { x: 0, y: 0, w: 0.5, h: 1 },
+          cornerRadius: 0,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.55, y: 0.2, w: 0.4, h: 0.56 },
+          captionAnchor: 0.82,
+        }
+      : PORTRAIT_SPLIT_SPEC,
+  "split-right": (landscape) =>
+    landscape
+      ? {
+          rect: { x: 0.5, y: 0, w: 0.5, h: 1 },
+          cornerRadius: 0,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.05, y: 0.2, w: 0.4, h: 0.56 },
+          captionAnchor: 0.82,
+        }
+      : PORTRAIT_SPLIT_SPEC,
+  "video-top": () => ({
+    rect: { x: 0, y: 0, w: 1, h: 0.42 },
+    cornerRadius: 0,
+    blurPx: 0,
+    dim: 0,
+    opacity: 1,
+    graphic: { x: 0.04, y: 0.54, w: 0.8, h: 0.24 },
+    captionAnchor: 0.48,
+  }),
+  "pip-bubble": (landscape) => ({
+    rect: PIP_RECT,
+    cornerRadius: 1,
+    blurPx: 0,
+    dim: 0,
+    opacity: 1,
+    graphic: { x: 0.06, y: 0.14, w: 0.78, h: 0.42 },
+    captionAnchor: landscape ? 0.78 : 0.61,
+  }),
+  "graphic-only": (landscape) => ({
+    rect: PIP_RECT,
+    cornerRadius: 1,
+    blurPx: 0,
+    dim: 0,
+    opacity: 0,
+    graphic: { x: 0.04, y: 0.14, w: 0.8, h: 0.54 },
+    captionAnchor: landscape ? 0.8 : 0.73,
+  }),
+  "blurred-behind": (landscape) => ({
+    rect: FULL,
+    cornerRadius: 0,
+    blurPx: 22,
+    dim: 0.55,
+    opacity: 1,
+    graphic: { x: 0.07, y: 0.24, w: 0.77, h: 0.36 },
+    captionAnchor: landscape ? 0.8 : 0.69,
+  }),
+};
+
 /**
  * The stage's slot arrangement per layout (PHASE1 §1 table, safe-area'd per
- * FINDINGS §6). Caption anchors sit in the free band each layout reserves:
- *   full-bleed     → lower third, below the face, above the bottom inset
- *   video-top      → the gap between the video block and the graphic
- *   pip-bubble     → between the graphic and the bubble
- *   graphic-only   → below the graphic (the layout reserves the band)
- *   blurred-behind → below the centred graphic (face is blurred — no clash)
- *   lower-third    → above the band (landscape) / between face and band (portrait)
- *   split-left/right → the frame's remaining lower margin, below the graphic
- *
- * The three R15 §54 layouts are landscape-native but defined for BOTH frames
- * (R13's rule: a layout the editor can select must always render): the split
- * axis follows the frame's long edge — video and graphic sit side-by-side in
- * 16:9 and stack in 9:16, where a literal half-width slot would be a sliver.
- * The two portrait splits therefore share one stacked geometry; the side
- * only exists when there are sides.
+ * FINDINGS §6).
  */
 export function layoutSlots(
   layout: Layout,
@@ -523,125 +151,34 @@ export function layoutSlots(
   textBands: readonly SourceBand[] = [],
   frame: FrameSize = PORTRAIT_FRAME,
 ): StageSlots {
-  const posY = (rect: Rect) =>
-    avoidSlicingText(objectPosYFor(rect, face, frame), rect, face, textBands, frame);
-  const posX = (rect: Rect) => objectPosXFor(rect, face, frame);
-  const landscape = frame.width > frame.height;
-  // Landscape anchors sit LOWER than portrait's (user screenshot 2026-08-16:
-  // the frame-agnostic anchors below put landscape captions mid-frame — 0.7
-  // of a 16:9 frame is chest height, not a lower third). The legal ceiling is
-  // 0.835 = 1 − LANDSCAPE_SAFE_AREA.bottom (0.12) − CAPTION_HALF_BAND
-  // (0.045); each landscape anchor stays under it. Portrait literals are
-  // unchanged.
-  switch (layout) {
-    case "full-bleed":
-      return {
-        video: { rect: FULL, cornerRadius: 0, blurPx: 0, dim: 0, opacity: 1, objectPosY: posY(FULL), objectPosX: posX(FULL) },
-        graphic: null,
-        captionAnchor: landscape ? 0.80 : 0.7,
-      };
-    case "lower-third": {
-      // Broadcast lower third: the picture stays whole; the card sits in the
-      // least valuable band. Landscape keeps it off-centre (left-aligned,
-      // clear of the speaker's usual desk-right) with captions above the
-      // band; portrait pushes the band to the safe-area floor with captions
-      // in the gap under the face.
-      const graphic = landscape
-        ? { x: 0.05, y: 0.7, w: 0.62, h: 0.18 }
-        : { x: 0.04, y: 0.56, w: 0.8, h: 0.22 };
-      return {
-        video: { rect: FULL, cornerRadius: 0, blurPx: 0, dim: 0, opacity: 1, objectPosY: posY(FULL), objectPosX: posX(FULL) },
-        graphic,
-        captionAnchor: landscape ? 0.62 : 0.49,
-      };
-    }
-    case "split-left":
-    case "split-right": {
-      if (landscape) {
-        const left = layout === "split-left";
-        const rect: Rect = { x: left ? 0 : 0.5, y: 0, w: 0.5, h: 1 };
-        return {
-          video: { rect, cornerRadius: 0, blurPx: 0, dim: 0, opacity: 1, objectPosY: posY(rect), objectPosX: posX(rect) },
-          graphic: left
-            ? { x: 0.55, y: 0.2, w: 0.4, h: 0.56 }
-            : { x: 0.05, y: 0.2, w: 0.4, h: 0.56 },
-          captionAnchor: 0.82,
-        };
-      }
-      const rect: Rect = { x: 0, y: 0, w: 1, h: 0.5 };
-      return {
-        video: { rect, cornerRadius: 0, blurPx: 0, dim: 0, opacity: 1, objectPosY: posY(rect), objectPosX: posX(rect) },
-        graphic: { x: 0.04, y: 0.58, w: 0.8, h: 0.2 },
-        captionAnchor: 0.53,
-      };
-    }
-    case "video-top": {
-      const rect: Rect = { x: 0, y: 0, w: 1, h: 0.42 };
-      return {
-        video: { rect, cornerRadius: 0, blurPx: 0, dim: 0, opacity: 1, objectPosY: posY(rect), objectPosX: posX(rect) },
-        graphic: { x: 0.04, y: 0.54, w: 0.8, h: 0.24 },
-        captionAnchor: 0.48,
-      };
-    }
-    case "pip-bubble":
-      return {
-        video: {
-          rect: PIP_RECT,
-          cornerRadius: 1,
-          blurPx: 0,
-          dim: 0,
-          opacity: 1,
-          objectPosY: posY(PIP_RECT), objectPosX: posX(PIP_RECT),
-        },
-        graphic: { x: 0.06, y: 0.14, w: 0.78, h: 0.42 },
-        captionAnchor: landscape ? 0.78 : 0.61,
-      };
-    case "graphic-only":
-      return {
-        video: {
-          rect: PIP_RECT,
-          cornerRadius: 1,
-          blurPx: 0,
-          dim: 0,
-          opacity: 0,
-          objectPosY: posY(PIP_RECT), objectPosX: posX(PIP_RECT),
-        },
-        graphic: { x: 0.04, y: 0.14, w: 0.8, h: 0.54 },
-        captionAnchor: landscape ? 0.80 : 0.73,
-      };
-    case "blurred-behind":
-      return {
-        video: { rect: FULL, cornerRadius: 0, blurPx: 22, dim: 0.55, opacity: 1, objectPosY: posY(FULL), objectPosX: posX(FULL) },
-        graphic: { x: 0.07, y: 0.24, w: 0.77, h: 0.36 },
-        captionAnchor: landscape ? 0.80 : 0.69,
-      };
-  }
+  const spec = LAYOUT_SPECS[layout](frame.width > frame.height);
+  const objectPosY = avoidSlicingText(
+    objectPosYFor(spec.rect, face, frame),
+    spec.rect,
+    face,
+    textBands,
+    frame,
+  );
+  const objectPosX = objectPosXFor(spec.rect, face, frame);
+  return {
+    video: {
+      rect: spec.rect,
+      cornerRadius: spec.cornerRadius,
+      blurPx: spec.blurPx,
+      dim: spec.dim,
+      opacity: spec.opacity,
+      objectPosY,
+      objectPosX,
+    },
+    graphic: spec.graphic,
+    captionAnchor: spec.captionAnchor,
+  };
 }
 
-/**
- * Where a graphic floats when its cue's layout defines no slot (R13).
- *
- * `full-bleed` was designed as "talking head only" and returns `graphic:
- * null` — which made it the one layout that silently DELETED the graphic
- * when the user switched to it, selection box and all. Layout and component
- * are independent axes: layout decides where the VIDEO sits, and a cue that
- * has a graphic always renders it. The band is blurred-behind's geometry —
- * the placement most graphics already ship on — over the full-frame video,
- * minus the blur. Deliberately NOT added to `layoutSlots` itself: the slot
- * table is shared stage geometry (caption avoidance, routing candidates),
- * and a phantom full-bleed slot there would make captions steer around a
- * band that is empty on every plain cue.
- */
+/** Where a graphic floats when its cue's layout defines no slot (R13). */
 export const FULL_BLEED_GRAPHIC_SLOT: Rect = { x: 0.07, y: 0.24, w: 0.77, h: 0.36 };
 
-/**
- * The slot a cue's graphic actually renders in — never null. Precedence: the
- * cue's own rect (routed by source-text avoidance or hand-set in the editor,
- * clamped so a hand-edited overrides.json can't push a graphic under the
- * platform chrome), then the layout's slot, then the full-bleed fallback.
- * One resolver for the renderer and the Inspector, so the box the panel
- * edits is byte-for-byte the box the stage draws.
- */
+/** The slot a cue's graphic actually renders in — never null. */
 export function graphicSlotFor(
   cue: { layout: Layout; graphicRect?: Rect | null },
   frame: FrameSize = PORTRAIT_FRAME,
@@ -684,31 +221,10 @@ function easeInOut(p: number): number {
   return p * p * (3 - 2 * p);
 }
 
-/**
- * A full-bleed plain cue IS the base stage state — it exists so the timeline
- * shows a block and framing overrides have an id to land on, not to change
- * what renders. It must therefore be INVISIBLE to the morph machinery: a
- * plain cue butts flush against its graphic neighbour (no assembler gap), so
- * the ±1e-3 neighbour probes would see it where today they see a gap, and the
- * slot would complete its end-of-scene morph to base and then snap back to
- * the graphic layout to morph a second time. Filtering keeps graphic↔plain
- * transitions byte-identical to today's cue↔gap. A plain cue whose LAYOUT the
- * user overrode away from full-bleed stays morphable — that's a real staging
- * decision, not filler.
- */
 function morphCues(cues: readonly SceneCue[]): readonly SceneCue[] {
   return cues.filter((c) => !(c.kind === "plain" && c.layout === "full-bleed"));
 }
 
-/**
- * The video slot a CUE resolves to: its layout's slot, adjusted by the user's
- * pip override (R14 §52) when — and only when — the resolved layout is
- * `pip-bubble`. Roundness and placement are properties of the BUBBLE;
- * consulting them under other layouts would let a stale override bend a
- * full-frame layout, the same trap §50 closed for the graphic rect.
- * Placement is clamped to keep the bubble on-frame (video may bleed under the
- * platform chrome — that rule is about text, not faces — but not off it).
- */
 function cueVideoSlot(
   cue: SceneCue,
   face: FaceCrop,
@@ -728,14 +244,12 @@ function cueVideoSlot(
 
 /**
  * The video slot's state at output time t, easing between layouts around cue
- * boundaries. The morph runs INSIDE the cue's own window (start → start+T,
- * end-T → end) so neighbouring cues never fight over the slot.
+ * boundaries.
  */
 export function videoSlotAt(
   allCues: readonly SceneCue[],
   tSec: number,
   face: FaceCrop = DEFAULT_FACE,
-  /** Text regions in OUTPUT time; only those on screen now constrain the crop. */
   textRegions: readonly (SourceBand & { startSec: number; endSec: number })[] = [],
   frame: FrameSize = PORTRAIT_FRAME,
 ): VideoSlotState {
@@ -749,8 +263,6 @@ export function videoSlotAt(
   const sinceStart = tSec - cue.startSec;
   const untilEnd = cue.endSec - tSec;
 
-  // Each neighbour resolves through its OWN pip override, so a morph into a
-  // repositioned bubble eases toward where that bubble actually is.
   const prev = activeCueAt(cues, cue.startSec - 1e-3);
   const next = activeCueAt(cues, cue.endSec + 1e-3);
   const from = prev ? cueVideoSlot(prev, face, bands, frame) : base;
@@ -763,15 +275,7 @@ export function videoSlotAt(
 
 /**
  * The CSS transform for the user's per-scene crop correction, composed with
- * the idle zoom (multiplicative — VideoStage's §15 comment owns the why).
- *
- * Extracted pure to pin the compose-on-top contract of the render-time
- * framing plan (2026-08-16): VideoStage applies this transform on the wrapper
- * AROUND the framing crop box (`activeCropBox`), and the two are sealed off
- * from each other by construction — this function's inputs are ONLY the zoom
- * and the user's scale/dx/dy, and `activeCropBox` never sees an override. That
- * separation is what makes the editor's "Reset framing" mean "return exactly
- * to auto framing" instead of "return to auto framing as bent by the crop".
+ * the idle zoom.
  */
 export function contentTransformFor(
   zoom: number,
@@ -789,13 +293,7 @@ export function contentTransformFor(
   );
 }
 
-/**
- * Caption anchor at time t. Resolved from the settled layout at the line's
- * start (never animated — a caption sliding mid-word reads as a bug).
- *
- * Frame-aware since 2026-08-16: anchors differ per frame shape, so a 16:9
- * caller must pass its frame rather than inherit the portrait default.
- */
+/** Caption anchor at time t. */
 export function captionAnchorAt(
   cues: readonly SceneCue[],
   tSec: number,

@@ -241,60 +241,37 @@ export function captionPackingFor(landscape: boolean): {
     : { maxWordsPerLine: 3, maxLineDuration: 1.2 };
 }
 
-export function buildCaptionLines(
-  transcript: Transcript,
-  map: TimeMap,
-  opts: CaptionOptions = {},
-): CaptionLine[] {
-  const maxWords = opts.maxWordsPerLine ?? 3;
-  const maxDur = opts.maxLineDuration ?? 1.2;
-  const maxGap = opts.maxGap ?? 0.6;
-  const hold = opts.hold ?? 0.35;
-  const breakpoints = [...(opts.breakpoints ?? [])].sort((a, b) => a - b);
-
+function mapCaptionWords(transcript: Transcript, map: TimeMap): CaptionWord[] {
   const mapped: CaptionWord[] = [];
   for (const w of transcript.words) {
     const m = map.mapWord(w as Word);
-    // `w.start` is source time, `m.start` output — both are needed, and only
-    // the source one is stable across a re-cut (§137). The display start is
-    // clamped toward the end stamp (MAX_CAPTION_WORD_LEAD_SEC above); the
-    // clamped gap to the previous word then exceeds `maxGap`, so the packer
-    // naturally breaks the line and nothing renders during the dead span.
-    if (m) {
-      const start = Math.max(m.start, m.end - MAX_CAPTION_WORD_LEAD_SEC);
-      mapped.push({ text: w.text, start, end: m.end, srcStart: w.start });
-    }
+    if (!m) continue;
+    const start = Math.max(m.start, m.end - MAX_CAPTION_WORD_LEAD_SEC);
+    mapped.push({ text: w.text, start, end: m.end, srcStart: w.start });
   }
+  return mapped;
+}
 
-  const lines: CaptionLine[] = [];
-  let current: CaptionWord[] = [];
-  const flush = () => {
-    if (current.length === 0) return;
-    lines.push({
-      words: current,
-      start: current[0]!.start,
-      end: current[current.length - 1]!.end,
-    });
-    current = [];
-  };
+function shouldBreakLine(
+  current: readonly CaptionWord[],
+  w: CaptionWord,
+  breakpoints: readonly number[],
+  limits: { maxWords: number; maxDur: number; maxGap: number },
+): boolean {
+  if (current.length === 0) return false;
+  const lineStart = current[0]!.start;
+  const prevEnd = current[current.length - 1]!.end;
+  if (current.length >= limits.maxWords || w.end - lineStart > limits.maxDur) return true;
+  if (w.start - prevEnd > limits.maxGap) return true;
+  return breakpoints.some((b) => b > lineStart + 1e-6 && b <= w.start + 1e-6);
+}
 
-  for (const w of mapped) {
-    const lineStart = current[0]?.start ?? w.start;
-    const prevEnd = current[current.length - 1]?.end;
-    const crossesBoundary =
-      current.length > 0 && breakpoints.some((b) => b > lineStart + 1e-6 && b <= w.start + 1e-6);
-    if (
-      current.length >= maxWords ||
-      w.end - lineStart > maxDur ||
-      (prevEnd !== undefined && w.start - prevEnd > maxGap) ||
-      crossesBoundary
-    ) {
-      flush();
-    }
-    current.push(w);
-  }
-  flush();
-
+function extendLineHolds(
+  lines: CaptionLine[],
+  breakpoints: readonly number[],
+  hold: number,
+  outputDuration: number,
+): void {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     const next = lines[i + 1];
@@ -303,12 +280,37 @@ export function buildCaptionLines(
     let end = line.end + hold;
     if (next) end = Math.min(end, next.start);
     if (boundary !== undefined) end = Math.min(end, boundary);
-    // A single word physically spanning a boundary stays readable to its end.
-    line.end = Math.min(Math.max(end, lastWordEnd), map.outputDuration);
+    line.end = Math.min(Math.max(end, lastWordEnd), outputDuration);
   }
-  // LAST, on the finished windows: `hold` has already had its say, so the
-  // dwell floor caps at an absolute `start + MIN_CAPTION_LINE_DWELL_SEC`
-  // rather than adding to what the hold produced — a line already long
-  // enough is returned untouched instead of held twice.
+}
+
+export function buildCaptionLines(
+  transcript: Transcript,
+  map: TimeMap,
+  opts: CaptionOptions = {},
+): CaptionLine[] {
+  const limits = {
+    maxWords: opts.maxWordsPerLine ?? 3,
+    maxDur: opts.maxLineDuration ?? 1.2,
+    maxGap: opts.maxGap ?? 0.6,
+  };
+  const hold = opts.hold ?? 0.35;
+  const breakpoints = [...(opts.breakpoints ?? [])].sort((a, b) => a - b);
+
+  const lines: CaptionLine[] = [];
+  let current: CaptionWord[] = [];
+  const flush = () => {
+    if (current.length === 0) return;
+    lines.push({ words: current, start: current[0]!.start, end: current[current.length - 1]!.end });
+    current = [];
+  };
+
+  for (const w of mapCaptionWords(transcript, map)) {
+    if (shouldBreakLine(current, w, breakpoints, limits)) flush();
+    current.push(w);
+  }
+  flush();
+
+  extendLineHolds(lines, breakpoints, hold, map.outputDuration);
   return enforceLineDwell(lines, { breakpoints, maxEnd: map.outputDuration });
 }

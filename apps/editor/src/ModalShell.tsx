@@ -4,65 +4,108 @@ import { useNativeDialog } from "./useNativeDialog";
 export interface ModalShellProps {
   onClose: () => void;
   title: React.ReactNode;
-  /** Screen-reader name when `title` is not a plain string. */
   ariaLabel?: string;
   subtitle?: React.ReactNode;
-  /** Stable for e2e (`data-testid` on the dialog). */
   testId?: string;
-  /** Buttons / controls pinned under the body. */
   footer?: React.ReactNode;
   children: React.ReactNode;
-  /** Width override; 560 is the shell default. */
   width?: number;
-  /** Panel is a `<form>` — Enter submits (delete dialogs' contract). */
   asForm?: boolean;
   onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
-  /** Header affordance: ✕ icon (default), esc chip, or none (required picker). */
   close?: "icon" | "chip" | "none";
   closeLabel?: string;
   closeTestId?: string;
-  /** Escape + backdrop dismiss. `false` = required picker (nothing to go back to). */
   dismissable?: boolean;
-  /** Mono type for keybinds / delete / picker panels. */
   mono?: boolean;
-  /** Flex column layout scoped to `dialog[open]` (never set `display` unconditionally on `<dialog>`). */
   layout?: "default" | "flex";
   panelStyle?: React.CSSProperties;
 }
 
-/**
- * One modal chrome for the editor, backed by native `<dialog>` + `showModal()`.
- * The browser provides the top layer, inert background, focus containment,
- * `::backdrop`, `Esc` dismissal, and focus return to the invoker.
- *
- * Light dismiss uses declarative `closedby="any"` with a pointerdown/pointerup
- * coordinate fallback when `closedBy` is not yet supported (e.g. Safari).
- */
-export const ModalShell: React.FC<ModalShellProps> = ({
-  onClose,
-  title,
-  ariaLabel,
-  subtitle,
-  testId,
-  footer,
-  children,
-  width,
-  asForm = false,
-  onSubmit,
-  close = "icon",
-  closeLabel = "esc close",
-  closeTestId,
-  dismissable = true,
-  mono = false,
-  layout = "default",
-  panelStyle,
-}) => {
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const titleId = useId();
-  useNativeDialog(dialogRef, onClose, dismissable);
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-  const headerClose =
-    close === "none" ? null : close === "chip" ? (
+function getFocusableElements(dialog: HTMLDialogElement): HTMLElement[] {
+  return Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.tabIndex >= 0,
+  );
+}
+
+function resolveTabWrapTarget(
+  shiftKey: boolean,
+  active: Element | null,
+  first: HTMLElement,
+  last: HTMLElement,
+): HTMLElement | null {
+  if (shiftKey && active === first) return last;
+  if (!shiftKey && active === last) return first;
+  return null;
+}
+
+function handleDialogTab(e: React.KeyboardEvent, dialog: HTMLDialogElement | null): void {
+  if (!dialog) return;
+  const focusable = getFocusableElements(dialog);
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (!first || !last) return;
+  const next = resolveTabWrapTarget(e.shiftKey, document.activeElement, first, last);
+  if (next) {
+    e.preventDefault();
+    next.focus();
+  }
+}
+
+function handleDialogEscape(
+  e: React.KeyboardEvent,
+  dialog: HTMLDialogElement | null,
+  dismissable: boolean,
+  onClose: () => void,
+): void {
+  e.stopPropagation();
+  if (typeof dialog?.showModal !== "function" && dismissable) {
+    onClose();
+  }
+}
+
+function handleDialogKeyDown(
+  e: React.KeyboardEvent,
+  dialog: HTMLDialogElement | null,
+  dismissable: boolean,
+  onClose: () => void,
+): void {
+  if (e.key === "Escape") {
+    handleDialogEscape(e, dialog, dismissable, onClose);
+  } else if (e.key === "Tab") {
+    handleDialogTab(e, dialog);
+  }
+}
+
+function buildDialogStyle(
+  width: number | undefined,
+  mono: boolean,
+  panelStyle: React.CSSProperties | undefined,
+): React.CSSProperties {
+  return {
+    ...(width !== undefined ? { width } : undefined),
+    ...(mono ? { fontFamily: "var(--font-mono)" } : undefined),
+    ...panelStyle,
+  };
+}
+
+function dialogPanelClass(layout: "default" | "flex" | undefined): string {
+  return layout === "flex"
+    ? "ossclip-modal-panel ossclip-modal-panel-flex"
+    : "ossclip-modal-panel";
+}
+
+const ModalHeaderClose: React.FC<{
+  close: "icon" | "chip" | "none";
+  closeLabel: string;
+  closeTestId?: string;
+  onClose: () => void;
+}> = ({ close, closeLabel, closeTestId, onClose }) => {
+  if (close === "none") return null;
+  if (close === "chip") {
+    return (
       <button
         type="button"
         tabIndex={-1}
@@ -72,77 +115,104 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       >
         {closeLabel}
       </button>
-    ) : (
-      <button type="button" className="ossclip-modal-close" data-testid={closeTestId} onClick={onClose} aria-label="Close">
-        ✕
-      </button>
     );
+  }
+  return (
+    <button
+      type="button"
+      className="ossclip-modal-close"
+      data-testid={closeTestId}
+      onClick={onClose}
+      aria-label="Close"
+    >
+      ✕
+    </button>
+  );
+};
 
-  const inner = (
-    <>
-      <div className="ossclip-modal-header">
-        <h1 id={titleId} className="ossclip-modal-title">
-          {title}
-        </h1>
-        {headerClose}
-      </div>
-      {subtitle != null ? <div className="ossclip-modal-subtitle">{subtitle}</div> : null}
+const ModalInnerContent: React.FC<{
+  titleId: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  footer?: React.ReactNode;
+  close: "icon" | "chip" | "none";
+  closeLabel: string;
+  closeTestId?: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}> = ({ titleId, title, subtitle, footer, close, closeLabel, closeTestId, onClose, children }) => (
+  <>
+    <div className="ossclip-modal-header">
+      <h1 id={titleId} className="ossclip-modal-title">
+        {title}
+      </h1>
+      <ModalHeaderClose
+        close={close}
+        closeLabel={closeLabel}
+        closeTestId={closeTestId}
+        onClose={onClose}
+      />
+    </div>
+    {subtitle != null ? <div className="ossclip-modal-subtitle">{subtitle}</div> : null}
+    {children}
+    {footer ? <div className="ossclip-modal-footer">{footer}</div> : null}
+  </>
+);
+
+const ModalBodyWrap: React.FC<{
+  asForm: boolean;
+  onSubmit?: (e: React.FormEvent<HTMLFormElement>) => void;
+  children: React.ReactNode;
+}> = ({ asForm, onSubmit, children }) =>
+  asForm ? (
+    <form onSubmit={onSubmit} className="ossclip-modal-form">
       {children}
-      {footer ? <div className="ossclip-modal-footer">{footer}</div> : null}
-    </>
+    </form>
+  ) : (
+    <>{children}</>
   );
 
-  const dialogClassName =
-    layout === "flex" ? "ossclip-modal-panel ossclip-modal-panel-flex" : "ossclip-modal-panel";
+function resolveDialogAria(
+  ariaLabel: string | undefined,
+  titleId: string,
+  dismissable: boolean,
+): Record<string, string | undefined> {
+  return {
+    "aria-label": ariaLabel,
+    "aria-labelledby": ariaLabel ? undefined : titleId,
+    closedby: dismissable ? "any" : "none",
+  };
+}
+
+export const ModalShell: React.FC<ModalShellProps> = (props) => {
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  const titleId = useId();
+  const dismissable = props.dismissable !== false;
+  useNativeDialog(dialogRef, props.onClose, dismissable);
 
   return (
     <dialog
       ref={dialogRef}
-      className={dialogClassName}
-      data-testid={testId}
-      aria-label={ariaLabel}
-      aria-labelledby={ariaLabel ? undefined : titleId}
-      {...({ closedby: dismissable ? "any" : "none" } as Record<string, string>)}
-      style={{
-        ...(width !== undefined ? { width } : undefined),
-        ...(mono ? { fontFamily: "var(--font-mono)" } : undefined),
-        ...panelStyle,
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          // Stop Escape from bubbling to window-level editor shortcuts (e.g.
-          // Overlay clearing selection) while keeping native <dialog> cancel.
-          e.stopPropagation();
-          if (typeof dialogRef.current?.showModal !== "function" && dismissable) {
-            onClose();
-          }
-        } else if (e.key === "Tab" && dialogRef.current) {
-          const focusable = Array.from(
-            dialogRef.current.querySelectorAll<HTMLElement>(
-              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-            ),
-          ).filter((el) => el.tabIndex >= 0);
-          const first = focusable[0];
-          const last = focusable[focusable.length - 1];
-          if (first && last) {
-            if (e.shiftKey && document.activeElement === first) {
-              e.preventDefault();
-              last.focus();
-            } else if (!e.shiftKey && document.activeElement === last) {
-              e.preventDefault();
-              first.focus();
-            }
-          }
-        }
-      }}
+      className={dialogPanelClass(props.layout)}
+      data-testid={props.testId}
+      {...resolveDialogAria(props.ariaLabel, titleId, dismissable)}
+      style={buildDialogStyle(props.width, props.mono === true, props.panelStyle)}
+      onKeyDown={(e) => handleDialogKeyDown(e, dialogRef.current, dismissable, props.onClose)}
     >
-      {asForm ? (
-        <form onSubmit={onSubmit} className="ossclip-modal-form">
-          {inner}
-        </form>
-      ) : (
-        inner
-      )}
+      <ModalBodyWrap asForm={props.asForm === true} onSubmit={props.onSubmit}>
+        <ModalInnerContent
+          titleId={titleId}
+          title={props.title}
+          subtitle={props.subtitle}
+          footer={props.footer}
+          close={props.close ?? "icon"}
+          closeLabel={props.closeLabel ?? "esc close"}
+          closeTestId={props.closeTestId}
+          onClose={props.onClose}
+        >
+          {props.children}
+        </ModalInnerContent>
+      </ModalBodyWrap>
     </dialog>
   );
 };

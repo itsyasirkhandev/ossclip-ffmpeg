@@ -8,14 +8,89 @@ import {
   cleanupReasonSummaries,
 } from "./cleanup";
 
-/** Cleanup review panel: toggles proposed removal categories through useEdits. */
-
 export interface CleanupPanelProps {
-  /** Proposed cutlist from GET /api/cleanup so declined categories remain visible. */
   cutlist: readonly Segment[];
   edits: ReturnType<typeof useEdits>;
   onClose: () => void;
 }
+
+const CleanupReasonsSection: React.FC<{
+  summaries: ReturnType<typeof cleanupReasonSummaries>;
+  edits: ReturnType<typeof useEdits>;
+}> = ({ summaries, edits }) => {
+  if (summaries.length === 0) {
+    return (
+      <div data-testid="cleanup-empty" style={{ ...subtitleRest, marginTop: 16 }}>
+        This run proposed no removals to review.
+      </div>
+    );
+  }
+  return (
+    <div style={{ marginTop: 16 }}>
+      {summaries.map((s) => {
+        const enabled = edits.doc.cleanup.reasons[s.reason] !== false;
+        return (
+          <label key={s.reason} data-testid={`cleanup-reason-${s.reason}`} style={row}>
+            <input
+              type="checkbox"
+              data-testid={`cleanup-checkbox-${s.reason}`}
+              checked={enabled}
+              onChange={(e) => edits.setReasonEnabled(s.reason, e.target.checked)}
+            />
+            <span
+              aria-hidden="true"
+              style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }}
+            />
+            <span style={{ ...rowLabel, ...(enabled ? {} : { color: "#8B8B9E" }) }}>
+              {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"}{" "}
+              · {s.seconds.toFixed(1)}s
+            </span>
+            {enabled ? null : (
+              <span data-testid={`cleanup-declined-${s.reason}`} style={declinedNote}>
+                kept (live in preview)
+              </span>
+            )}
+          </label>
+        );
+      })}
+    </div>
+  );
+};
+
+const CleanupDismissedSection: React.FC<{
+  dismissed: ReturnType<typeof useEdits>["doc"]["cleanup"]["dismissed"];
+  onRestore: (srcIn: number, srcOut: number) => void;
+}> = ({ dismissed, onRestore }) => {
+  if (dismissed.length === 0) return null;
+  return (
+    <div style={{ marginTop: 16 }}>
+      <div style={{ ...subtitleRest, marginBottom: 6 }}>
+        Dismissed markers treat the material as ordinary footage. Restore one to bring
+        the proposal and its marker back.
+      </div>
+      {dismissed.map((d) => (
+        <div
+          key={`${d.srcIn}-${d.srcOut}`}
+          data-testid={`cleanup-dismissed-${d.srcIn}-${d.srcOut}`}
+          style={dismissedRow}
+        >
+          <span style={rowLabel}>
+            {d.srcIn.toFixed(1)}s – {d.srcOut.toFixed(1)}s ({(d.srcOut - d.srcIn).toFixed(1)}s)
+          </span>
+          <button
+            type="button"
+            className="ossclip-btn"
+            data-testid={`cleanup-restore-dismissed-${d.srcIn}-${d.srcOut}`}
+            style={restoreBtn}
+            onClick={() => onRestore(d.srcIn, d.srcOut)}
+          >
+            Restore proposal
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onClose }) => {
   const summaries = cleanupReasonSummaries(cutlist);
@@ -30,79 +105,22 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
           What produce removed, by reason. Untick a category to keep it. The preview plays
           your choice immediately and the next render applies it. Click a marker above the
           timeline to keep an individual removal, or right-click it to mark the
-          classification wrong ("not a retake").
+          classification wrong (&quot;not a retake&quot;).
         </>
       }
       testId="cleanup-modal"
       width={460}
     >
-      {summaries.length === 0 ? (
-        <div data-testid="cleanup-empty" style={{ ...subtitleRest, marginTop: 16 }}>
-          This run proposed no removals to review.
-        </div>
-      ) : (
-        <div style={{ marginTop: 16 }}>
-          {summaries.map((s) => {
-            const enabled = edits.doc.cleanup.reasons[s.reason] !== false;
-            return (
-              <label key={s.reason} data-testid={`cleanup-reason-${s.reason}`} style={row}>
-                <input
-                  type="checkbox"
-                  data-testid={`cleanup-checkbox-${s.reason}`}
-                  checked={enabled}
-                  onChange={(e) => edits.setReasonEnabled(s.reason, e.target.checked)}
-                />
-                <span
-                  aria-hidden="true"
-                  style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }}
-                />
-                <span style={{ ...rowLabel, ...(enabled ? {} : { color: "#8B8B9E" }) }}>
-                  {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"}{" "}
-                  · {s.seconds.toFixed(1)}s
-                </span>
-                {enabled ? null : (
-                  <span data-testid={`cleanup-declined-${s.reason}`} style={declinedNote}>
-                    kept (live in preview)
-                  </span>
-                )}
-              </label>
-            );
-          })}
-        </div>
-      )}
+      <CleanupReasonsSection summaries={summaries} edits={edits} />
       {keptCount > 0 ? (
         <div data-testid="cleanup-kept-note" style={{ ...footNote, marginTop: 12 }}>
           {keptCount} individual removal{keptCount === 1 ? "" : "s"} kept via timeline markers.
         </div>
       ) : null}
-      {edits.doc.cleanup.dismissed.length > 0 ? (
-        <div style={{ marginTop: 16 }}>
-          <div style={{ ...subtitleRest, marginBottom: 6 }}>
-            Dismissed markers treat the material as ordinary footage. Restore one to bring
-            the proposal and its marker back.
-          </div>
-          {edits.doc.cleanup.dismissed.map((d) => (
-            <div
-              key={`${d.srcIn}-${d.srcOut}`}
-              data-testid={`cleanup-dismissed-${d.srcIn}-${d.srcOut}`}
-              style={dismissedRow}
-            >
-              <span style={rowLabel}>
-                {d.srcIn.toFixed(1)}s – {d.srcOut.toFixed(1)}s ({(d.srcOut - d.srcIn).toFixed(1)}s)
-              </span>
-              <button
-                type="button"
-                className="ossclip-btn"
-                data-testid={`cleanup-restore-dismissed-${d.srcIn}-${d.srcOut}`}
-                style={restoreBtn}
-                onClick={() => edits.restoreDismissed(d.srcIn, d.srcOut)}
-              >
-                Restore proposal
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <CleanupDismissedSection
+        dismissed={edits.doc.cleanup.dismissed}
+        onRestore={edits.restoreDismissed}
+      />
     </ModalShell>
   );
 };

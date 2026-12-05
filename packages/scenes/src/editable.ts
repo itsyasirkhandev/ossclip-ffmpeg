@@ -1,4 +1,5 @@
 import type React from "react";
+import type { Theme } from "@ossclip/core/browser";
 
 /** Per-element nudges from the user's edit layer, keyed by `data-edit-id`.
  * `hidden` (PLAN Task 2) is a soft-delete flag, not a nudge — see `editStyle`
@@ -6,6 +7,15 @@ import type React from "react";
 export type ElementEdits =
   | Record<string, { dx?: number; dy?: number; scale?: number; hidden?: boolean }>
   | undefined;
+
+/** Common props shared by self-fitting scene components. */
+export interface FittedSceneProps<P> {
+  props: P;
+  theme: Theme;
+  widthPx?: number;
+  heightPx?: number;
+  edits?: ElementEdits;
+}
 
 /**
  * The style half of an editable leaf; the other half is the `data-edit-id`

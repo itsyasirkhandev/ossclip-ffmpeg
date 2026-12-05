@@ -2,6 +2,14 @@ import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse } from "./editorApi";
 import {
+  mediaPanelConfirmBtn as confirmBtn,
+  mediaPanelErrorText as errorText,
+  mediaPanelFootNote as footNote,
+  mediaPanelLabel as labelStyle,
+  mediaPanelSubtitle as subtitle,
+  mediaPanelTextInput as textInput,
+} from "./mediaPanelStyles";
+import {
   OVERLAY_CHAR_CAP,
   parsePortraitDataUrl,
   portraitSourceLabel,
@@ -199,6 +207,14 @@ async function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+async function fetchThumbnailInfo(signal: AbortSignal): Promise<ThumbnailInfo> {
+  const res = await fetchJsonResponse<ThumbnailInfo & { error?: string }>("/api/thumbnail", {
+    signal,
+  });
+  if (!res.ok) throw new Error(res.body?.error ?? `GET /api/thumbnail failed: ${res.status}`);
+  return res.body;
+}
+
 async function postThumbnailRegenerate(concept: {
   scene: string;
   overlayText: string;
@@ -256,7 +272,11 @@ async function resetThumbnailPortrait(): Promise<{
   return requestPortraitMutation({ method: "DELETE" }, "reset");
 }
 
-export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
+function toErrMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function useThumbnailPanelState() {
   const [info, setInfo] = useState<ThumbnailInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [overlayText, setOverlayText] = useState("");
@@ -272,11 +292,7 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
     const controller = new AbortController();
     void (async () => {
       try {
-        const res = await fetchJsonResponse<ThumbnailInfo & { error?: string }>("/api/thumbnail", {
-          signal: controller.signal,
-        });
-        if (!res.ok) throw new Error(res.body?.error ?? `GET /api/thumbnail failed: ${res.status}`);
-        const body = res.body;
+        const body = await fetchThumbnailInfo(controller.signal);
         setInfo(body);
         setImageUrl(body.imageUrl);
         if (body.concept) {
@@ -285,8 +301,7 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
           setStyleNotes(body.concept.styleNotes);
         }
       } catch (err) {
-        if (controller.signal.aborted) return;
-        setLoadError(err instanceof Error ? err.message : String(err));
+        if (!controller.signal.aborted) setLoadError(toErrMessage(err));
       }
     })();
     return () => controller.abort();
@@ -300,14 +315,10 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
       if (result.error) setRegenError(result.error);
       else setImageUrl(result.imageUrl);
     } catch (err) {
-      setRegenError(err instanceof Error ? err.message : String(err));
+      setRegenError(toErrMessage(err));
     } finally {
       setBusy(false);
     }
-  };
-
-  const applyPortrait = (portrait: PortraitInfo | null): void => {
-    setInfo((prev) => (prev ? { ...prev, portrait } : prev));
   };
 
   const runPortraitUpdate = async (
@@ -317,19 +328,94 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
     try {
       const result = await action();
       if (result.error) setPortraitError(result.error);
-      else applyPortrait(result.portrait);
+      else setInfo((prev) => (prev ? { ...prev, portrait: result.portrait } : prev));
     } catch (err) {
-      setPortraitError(err instanceof Error ? err.message : String(err));
+      setPortraitError(toErrMessage(err));
     }
   };
 
-  const onSwapFile = (file: File): Promise<void> =>
-    runPortraitUpdate(() => uploadThumbnailPortrait(file));
+  return {
+    info,
+    loadError,
+    overlayText,
+    setOverlayText,
+    scene,
+    setScene,
+    styleNotes,
+    setStyleNotes,
+    imageUrl,
+    busy,
+    regenError,
+    portraitError,
+    fileInputRef,
+    onRegenerate,
+    onSwapFile: (file: File) => runPortraitUpdate(() => uploadThumbnailPortrait(file)),
+    onUseDefault: () => runPortraitUpdate(resetThumbnailPortrait),
+  };
+}
 
-  const onUseDefault = (): Promise<void> =>
-    runPortraitUpdate(resetThumbnailPortrait);
+const ThumbnailPanelFooter: React.FC<{ busy: boolean; onRegenerate: () => Promise<void> }> = ({
+  busy,
+  onRegenerate,
+}) => (
+  <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+    <div style={footNote}>
+      Regenerating replaces the video&apos;s .thumbnail.png and saves this concept for future
+      renders.
+    </div>
+    <button
+      data-testid="thumbnail-regenerate-btn"
+      style={{ ...confirmBtn, ...(busy ? { opacity: 0.6, cursor: "default" } : {}) }}
+      onClick={() => void onRegenerate()}
+      disabled={busy}
+    >
+      {busy ? "Generating…" : "Regenerate"}
+    </button>
+  </div>
+);
 
-  const unavailable = info?.status === "unavailable";
+const ThumbnailPanelBody: React.FC<{ state: ReturnType<typeof useThumbnailPanelState> }> = ({
+  state,
+}) => {
+  if (state.loadError) {
+    return (
+      <div data-testid="thumbnail-load-error" style={errorText}>
+        Couldn&apos;t load the thumbnail state: {state.loadError}
+      </div>
+    );
+  }
+  if (state.info === null) return <div style={subtitle}>Loading…</div>;
+  if (state.info.status === "unavailable") {
+    return (
+      <div data-testid="thumbnail-unavailable" style={{ ...subtitle, marginTop: 12 }}>
+        {unavailableMessage(state.info.reason)}
+      </div>
+    );
+  }
+  return (
+    <ThumbnailConceptForm
+      info={state.info}
+      imageUrl={state.imageUrl}
+      overlayText={state.overlayText}
+      scene={state.scene}
+      styleNotes={state.styleNotes}
+      busy={state.busy}
+      portraitError={state.portraitError}
+      regenError={state.regenError}
+      fileInputRef={state.fileInputRef}
+      onOverlayText={state.setOverlayText}
+      onScene={state.setScene}
+      onStyleNotes={state.setStyleNotes}
+      onSwapFile={(f) => void state.onSwapFile(f)}
+      onUseDefault={() => void state.onUseDefault()}
+    />
+  );
+};
+
+export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
+  const state = useThumbnailPanelState();
+  const canEdit =
+    state.info !== null && state.info.status !== "unavailable" && !state.loadError;
 
   return (
     <ModalShell
@@ -338,110 +424,14 @@ export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
       testId="thumbnail-modal"
       width={560}
       footer={
-        info !== null && !unavailable && !loadError ? (
-          <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
-            <div style={footNote}>
-              Regenerating replaces the video's .thumbnail.png and saves this concept for future
-              renders.
-            </div>
-            <button
-              data-testid="thumbnail-regenerate-btn"
-              style={{ ...confirmBtn, ...(busy ? { opacity: 0.6, cursor: "default" } : {}) }}
-              onClick={() => void onRegenerate()}
-              disabled={busy}
-            >
-              {busy ? "Generating…" : "Regenerate"}
-            </button>
-          </div>
+        canEdit ? (
+          <ThumbnailPanelFooter busy={state.busy} onRegenerate={state.onRegenerate} />
         ) : null
       }
     >
-      {loadError ? (
-        <div data-testid="thumbnail-load-error" style={errorText}>
-          Couldn't load the thumbnail state: {loadError}
-        </div>
-      ) : info === null ? (
-        <div style={subtitle}>Loading…</div>
-      ) : unavailable ? (
-        <div data-testid="thumbnail-unavailable" style={{ ...subtitle, marginTop: 12 }}>
-          {unavailableMessage(info.reason)}
-        </div>
-      ) : (
-        <ThumbnailConceptForm
-          info={info}
-          imageUrl={imageUrl}
-          overlayText={overlayText}
-          scene={scene}
-          styleNotes={styleNotes}
-          busy={busy}
-          portraitError={portraitError}
-          regenError={regenError}
-          fileInputRef={fileInputRef}
-          onOverlayText={setOverlayText}
-          onScene={setScene}
-          onStyleNotes={setStyleNotes}
-          onSwapFile={(f) => void onSwapFile(f)}
-          onUseDefault={() => void onUseDefault()}
-        />
-      )}
+      <ThumbnailPanelBody state={state} />
     </ModalShell>
   );
-};
-
-// Modal chrome matches RenderModal's — the editor's one dialog vocabulary.
-const backdrop: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 40,
-  background: "rgba(5,5,8,0.75)",
-  backdropFilter: "blur(4px)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-};
-
-const panel: React.CSSProperties = {
-  width: 560,
-  maxWidth: "92vw",
-  maxHeight: "90vh",
-  overflowY: "auto",
-  background: "#12121A",
-  border: "1px solid #3A3A48",
-  borderRadius: 10,
-  padding: "24px 28px",
-  boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
-  fontFamily:
-    "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-};
-
-const header: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-};
-
-const title: React.CSSProperties = {
-  fontSize: 18,
-  fontWeight: 700,
-  color: "#EDEDF2",
-  letterSpacing: "-0.01em",
-};
-
-const closeBtn: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#8B8B9E",
-  fontSize: 16,
-  cursor: "pointer",
-  padding: "4px 8px",
-  borderRadius: 4,
-};
-
-const subtitle: React.CSSProperties = {
-  fontSize: 13,
-  color: "#8B8B9E",
-  marginTop: 6,
-  lineHeight: 1.4,
 };
 
 const imageBox: React.CSSProperties = {
@@ -449,8 +439,6 @@ const imageBox: React.CSSProperties = {
   border: "1px solid #2C2C38",
   borderRadius: 6,
   background: "#09090D",
-  // The 16:9 the image is generated at, held even for the placeholder so
-  // the panel doesn't jump when the first image lands.
   aspectRatio: "16 / 9",
   display: "flex",
   alignItems: "center",
@@ -506,62 +494,6 @@ const swapBtn: React.CSSProperties = {
   padding: "7px 12px",
   fontSize: 12,
   fontWeight: 600,
-  cursor: "pointer",
-  whiteSpace: "nowrap",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  fontWeight: 600,
-  color: "#C9C9D4",
-  marginBottom: 8,
-  textTransform: "uppercase",
-  letterSpacing: "0.04em",
-};
-
-const textInput: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: "#09090D",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  padding: "10px 14px",
-  color: "#EDEDF2",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-};
-
-const errorText: React.CSSProperties = {
-  marginTop: 12,
-  color: "#FF5C5C",
-  fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-  whiteSpace: "pre-wrap",
-};
-
-const footerRow: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: 12,
-  marginTop: 20,
-};
-
-const footNote: React.CSSProperties = {
-  fontSize: 12,
-  color: "#8B8B9E",
-  lineHeight: 1.4,
-};
-
-const confirmBtn: React.CSSProperties = {
-  background: "var(--accent-success)",
-  border: "none",
-  borderRadius: 6,
-  color: "var(--bg-app)",
-  padding: "9px 20px",
-  fontSize: 13,
-  fontWeight: 700,
   cursor: "pointer",
   whiteSpace: "nowrap",
 };

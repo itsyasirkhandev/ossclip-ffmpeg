@@ -1,5 +1,5 @@
-import { z } from "zod/v4";
-import type { Segment, Transcript } from "./schema";
+import { ClipWindowSchema, type ClipWindow, type Segment, type Transcript } from "./schema";
+export { ClipWindowSchema, type ClipWindow };
 import { LEAD_KEEP, TAIL_KEEP } from "./cutlist";
 import type { ClipHighlight, Moment } from "./producer/beats";
 
@@ -15,15 +15,7 @@ import type { ClipHighlight, Moment } from "./producer/beats";
 /** The resolved clip window. Word indices are in the index space of the
  * transcript selection ran against (the repaired, PRE-slice transcript);
  * seconds are source time and remain meaningful after slicing. */
-export const ClipWindowSchema = z.object({
-  startWord: z.number().int().nonnegative(),
-  endWord: z.number().int().nonnegative(),
-  startSec: z.number().nonnegative(),
-  endSec: z.number().nonnegative(),
-  /** The producer's one-line account of why THIS window (§93h). */
-  reason: z.string(),
-});
-export type ClipWindow = z.infer<typeof ClipWindowSchema>;
+
 
 /** §93e: a window shorter than half the ask is a selection failure, not a clip. */
 export const CLIP_MIN_FRACTION = 0.5;
@@ -56,11 +48,11 @@ export interface ResolvedClip {
  * target — never a silent fallback to the full take, which would quietly
  * "clip" a 20-minute video to 20 minutes.
  */
-export function resolveClipWindow(
+function validateRawHighlight(
   transcript: Transcript,
   highlight: ClipHighlight | undefined,
-  targetSec: number,
-): ResolvedClip {
+  notes: string[],
+): { start: number; end: number; reason: string } {
   const words = transcript.words;
   if (words.length === 0) throw new Error("--clip: transcript has no words to select from");
   if (!highlight) {
@@ -69,90 +61,138 @@ export function resolveClipWindow(
         "Re-run, or try a different --llm/--llm-model.",
     );
   }
-  const notes: string[] = [];
   const maxIndex = words.length - 1;
   if (highlight.startWord > maxIndex) {
     throw new Error(
       `--clip: highlight starts at word ${highlight.startWord}, beyond the transcript (${maxIndex})`,
     );
   }
-  let start = highlight.startWord;
-  let end = Math.min(highlight.endWord, maxIndex);
+  const start = highlight.startWord;
+  const end = Math.min(highlight.endWord, maxIndex);
   if (end !== highlight.endWord) notes.push(`endWord clamped ${highlight.endWord} → ${end}`);
   if (end <= start) {
     throw new Error(`--clip: highlight window is empty or inverted (words ${start}–${end})`);
   }
+  return { start, end, reason: highlight.reason };
+}
 
+function snapStartToSentence(
+  transcript: Transcript,
+  start: number,
+  tol: number,
+  notes: string[],
+): number {
+  const words = transcript.words;
+  let best = -1;
+  let bestDist = Infinity;
+  for (let i = 0; i < words.length; i++) {
+    if (!isSentenceStart(transcript, i)) continue;
+    const dist = Math.abs(words[i]!.start - words[start]!.start);
+    if (dist <= tol && dist < bestDist) {
+      best = i;
+      bestDist = dist;
+    }
+  }
+  if (best !== -1 && best !== start) {
+    notes.push(`start snapped to sentence boundary: word ${start} → ${best}`);
+    return best;
+  }
+  return start;
+}
+
+function bestSentenceEndUnderCap(
+  transcript: Transcript,
+  start: number,
+  end: number,
+  sentenceEnds: number[],
+  targetSec: number,
+  cap: number,
+): number {
+  let best = -1;
+  let bestDist = Infinity;
+  for (const e of sentenceEnds) {
+    if (e <= start || e > end) continue;
+    const d = durSec(transcript, start, e);
+    if (d <= cap && Math.abs(d - targetSec) < bestDist) {
+      best = e;
+      bestDist = Math.abs(d - targetSec);
+    }
+  }
+  return best;
+}
+
+function trimEndToCap(
+  transcript: Transcript,
+  start: number,
+  end: number,
+  sentenceEnds: number[],
+  targetSec: number,
+  cap: number,
+  notes: string[],
+): number {
+  let best = bestSentenceEndUnderCap(transcript, start, end, sentenceEnds, targetSec, cap);
+  if (best === -1) {
+    let e = end;
+    while (e > start && durSec(transcript, start, e) > cap) e--;
+    best = Math.max(e, start + 1);
+  }
+  notes.push(
+    `window trimmed ${durSec(transcript, start, end).toFixed(1)}s → ` +
+      `${durSec(transcript, start, best).toFixed(1)}s (target ${targetSec}s +${(
+        CLIP_SNAP_TOLERANCE * 100
+      ).toFixed(0)}%)`,
+  );
+  return best;
+}
+
+function snapEndToSentence(
+  transcript: Transcript,
+  start: number,
+  end: number,
+  sentenceEnds: number[],
+  tol: number,
+  notes: string[],
+): number {
+  if (isSentenceEnd(transcript, end)) return end;
+  const words = transcript.words;
+  let best = -1;
+  let bestDist = Infinity;
+  for (const e of sentenceEnds) {
+    if (e <= start) continue;
+    const dist = Math.abs(words[e]!.end - words[end]!.end);
+    if (dist <= tol && dist < bestDist) {
+      best = e;
+      bestDist = dist;
+    }
+  }
+  if (best !== -1 && best !== end) {
+    notes.push(`end snapped to sentence boundary: word ${end} → ${best}`);
+    return best;
+  }
+  return end;
+}
+
+export function resolveClipWindow(
+  transcript: Transcript,
+  highlight: ClipHighlight | undefined,
+  targetSec: number,
+): ResolvedClip {
+  const notes: string[] = [];
+  const raw = validateRawHighlight(transcript, highlight, notes);
+  const words = transcript.words;
+  const maxIndex = words.length - 1;
   const tol = CLIP_SNAP_TOLERANCE * targetSec;
   const cap = targetSec * (1 + CLIP_SNAP_TOLERANCE);
 
-  // Snap the START to the nearest sentence start within tolerance — a clip
-  // that opens mid-sentence reads as broken regardless of the pick's quality.
-  {
-    let best = -1;
-    let bestDist = Infinity;
-    for (let i = 0; i <= maxIndex; i++) {
-      if (!isSentenceStart(transcript, i)) continue;
-      const dist = Math.abs(words[i]!.start - words[start]!.start);
-      if (dist <= tol && dist < bestDist) {
-        best = i;
-        bestDist = dist;
-      }
-    }
-    if (best !== -1 && best !== start) {
-      notes.push(`start snapped to sentence boundary: word ${start} → ${best}`);
-      start = best;
-    }
-  }
-  if (end <= start) end = Math.min(start + 1, maxIndex);
-
-  // The END: snap to a sentence end. An over-long window is trimmed to the
-  // sentence end nearest the target (the hook lives at the start — always
-  // trim the tail); an in-tolerance one snaps to the nearest boundary.
+  const start = snapStartToSentence(transcript, raw.start, tol, notes);
+  let end = raw.end <= start ? Math.min(start + 1, maxIndex) : raw.end;
   const sentenceEnds: number[] = [];
   for (let i = start; i <= maxIndex; i++) if (isSentenceEnd(transcript, i)) sentenceEnds.push(i);
-  if (durSec(transcript, start, end) > cap) {
-    let best = -1;
-    let bestDist = Infinity;
-    for (const e of sentenceEnds) {
-      if (e <= start || e > end) continue;
-      const d = durSec(transcript, start, e);
-      if (d > cap) continue;
-      const dist = Math.abs(d - targetSec);
-      if (dist < bestDist) {
-        best = e;
-        bestDist = dist;
-      }
-    }
-    if (best === -1) {
-      // No sentence boundary under the cap — trim at a word boundary instead.
-      let e = end;
-      while (e > start && durSec(transcript, start, e) > cap) e--;
-      best = Math.max(e, start + 1);
-    }
-    notes.push(
-      `window trimmed ${durSec(transcript, start, end).toFixed(1)}s → ` +
-        `${durSec(transcript, start, best).toFixed(1)}s (target ${targetSec}s +${(
-          CLIP_SNAP_TOLERANCE * 100
-        ).toFixed(0)}%)`,
-    );
-    end = best;
-  } else if (!isSentenceEnd(transcript, end)) {
-    let best = -1;
-    let bestDist = Infinity;
-    for (const e of sentenceEnds) {
-      if (e <= start) continue;
-      const dist = Math.abs(words[e]!.end - words[end]!.end);
-      if (dist <= tol && dist < bestDist) {
-        best = e;
-        bestDist = dist;
-      }
-    }
-    if (best !== -1 && best !== end) {
-      notes.push(`end snapped to sentence boundary: word ${end} → ${best}`);
-      end = best;
-    }
-  }
+
+  end =
+    durSec(transcript, start, end) > cap
+      ? trimEndToCap(transcript, start, end, sentenceEnds, targetSec, cap, notes)
+      : snapEndToSentence(transcript, start, end, sentenceEnds, tol, notes);
 
   const dur = durSec(transcript, start, end);
   if (dur < CLIP_MIN_FRACTION * targetSec) {
@@ -169,7 +209,7 @@ export function resolveClipWindow(
       endWord: end,
       startSec: words[start]!.start,
       endSec: words[end]!.end,
-      reason: highlight.reason,
+      reason: raw.reason,
     },
     notes,
   };
@@ -266,6 +306,15 @@ export function sliceRepairs<T extends { startWord: number; endWord: number }>(
  * by the cutlist's own lead/tail keeps so a clip boundary breathes exactly
  * like a take boundary.
  */
+function pushMergedSegment(out: Segment[], seg: Segment): void {
+  const prev = out[out.length - 1];
+  if (prev && prev.kind === seg.kind && prev.reason === seg.reason) {
+    prev.srcOut = seg.srcOut;
+  } else {
+    out.push(seg);
+  }
+}
+
 export function boundCutlistToWindow(
   segments: readonly Segment[],
   window: ClipWindow,
@@ -281,20 +330,10 @@ export function boundCutlistToWindow(
     const srcIn = Math.max(s.srcIn, winIn);
     const srcOut = Math.min(s.srcOut, winOut);
     if (srcOut - srcIn <= 1e-9) continue;
-    const prev = out[out.length - 1];
-    if (prev && prev.kind === s.kind && prev.reason === s.reason) {
-      prev.srcOut = srcOut;
-    } else {
-      out.push({ ...s, srcIn, srcOut });
-    }
+    pushMergedSegment(out, { ...s, srcIn, srcOut });
   }
   if (winOut < duration) {
-    const prev = out[out.length - 1];
-    if (prev && prev.kind === "remove" && prev.reason === "clip") {
-      prev.srcOut = duration;
-    } else {
-      out.push({ srcIn: winOut, srcOut: duration, kind: "remove", reason: "clip", confidence: 1 });
-    }
+    pushMergedSegment(out, { srcIn: winOut, srcOut: duration, kind: "remove", reason: "clip", confidence: 1 });
   }
   return out;
 }

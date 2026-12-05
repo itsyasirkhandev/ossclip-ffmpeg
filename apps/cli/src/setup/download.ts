@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, statSync } from "node:fs";
+import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { dirname } from "node:path";
 
 /**
@@ -12,18 +12,6 @@ import { dirname } from "node:path";
  * before renaming into place — a `.part` never becomes a `dest` unverified.
  */
 
-/**
- * A pinned asset is gone from the host — distinguished from every other HTTP
- * failure because it is OURS, not the user's: the manifest names an exact
- * upstream release, and hosts rotate releases out from under a pin (BtbN
- * prunes daily autobuilds after ~2 weeks — #6, §145). A stale pin reported as
- * a bare "download failed: HTTP 404" reads as a broken network and leaves the
- * user nowhere; the caller catches this type and adds the manual install for
- * their platform, which turns a dead end into a two-minute detour.
- *
- * Deliberately generic: this module downloads models and whisper builds too,
- * so it names the problem and lets the caller name the remedy.
- */
 export class PinnedAssetGoneError extends Error {
   constructor(readonly url: string) {
     super(
@@ -43,22 +31,22 @@ export interface DownloadOptions {
   fetchImpl?: typeof fetch;
 }
 
-export async function download(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
-  const fetchImpl = opts.fetchImpl ?? fetch;
-  const part = `${dest}.part`;
-  mkdirSync(dirname(dest), { recursive: true });
-
-  let offset = 0;
+function readPartialSize(part: string): number {
   try {
-    offset = statSync(part).size;
+    return statSync(part).size;
   } catch {
-    // no partial — fresh download
+    return 0;
   }
+}
 
-  const headers: Record<string, string> = {};
-  if (offset > 0) headers.Range = `bytes=${offset}-`;
-
+async function openDownloadResponse(
+  fetchImpl: typeof fetch,
+  url: string,
+  initialOffset: number,
+): Promise<{ body: ReadableStream<Uint8Array>; offset: number; total: number | null }> {
+  const headers: Record<string, string> = initialOffset > 0 ? { Range: `bytes=${initialOffset}-` } : {};
   const res = await fetchImpl(url, { headers, redirect: "follow" });
+  let offset = initialOffset;
   if (res.status === 200) {
     offset = 0; // server ignored the range — start over
   } else if (res.status === 404) {
@@ -67,43 +55,58 @@ export async function download(url: string, dest: string, opts: DownloadOptions 
     throw new Error(`download failed: HTTP ${res.status} for ${url}`);
   }
   if (!res.body) throw new Error(`download failed: empty body for ${url}`);
-
   const lengthHeader = res.headers.get("content-length");
   const total = lengthHeader ? offset + Number.parseInt(lengthHeader, 10) : null;
+  return { body: res.body, offset, total };
+}
 
+async function streamBodyToPart(
+  body: ReadableStream<Uint8Array>,
+  part: string,
+  offset: number,
+  total: number | null,
+  onProgress?: (doneBytes: number, totalBytes: number | null) => void,
+): Promise<void> {
   const out = createWriteStream(part, offset > 0 ? { flags: "a" } : {});
   let done = offset;
-  const reader = res.body.getReader();
+  const reader = body.getReader();
   try {
     for (;;) {
       const { value, done: finished } = await reader.read();
       if (finished) break;
-      if (value) {
-        done += value.length;
-        if (!out.write(value)) {
-          await new Promise<void>((r) => out.once("drain", () => r()));
-        }
-        opts.onProgress?.(done, total);
+      if (!value) continue;
+      done += value.length;
+      if (!out.write(value)) {
+        await new Promise<void>((r) => out.once("drain", () => r()));
       }
+      onProgress?.(done, total);
     }
   } finally {
     await new Promise<void>((r) => out.end(() => r()));
   }
+}
 
+async function verifyPartChecksum(part: string, url: string, opts: DownloadOptions): Promise<void> {
   const algo = opts.sha256 ? "sha256" : opts.sha1 ? "sha1" : null;
   const expected = opts.sha256 ?? opts.sha1;
-  if (algo && expected) {
-    const actual = await hashFile(part, algo);
-    if (actual !== expected.toLowerCase()) {
-      // A corrupt partial would resume corrupt forever — a mismatch removes it.
-      const { rmSync } = await import("node:fs");
-      rmSync(part, { force: true });
-      throw new Error(
-        `checksum mismatch for ${url}\n  expected ${algo} ${expected}\n  got      ${actual}\n` +
-          "The partial download was removed — re-run to try again.",
-      );
-    }
-  }
+  if (!algo || !expected) return;
+  const actual = await hashFile(part, algo);
+  if (actual === expected.toLowerCase()) return;
+  // A corrupt partial would resume corrupt forever — a mismatch removes it.
+  rmSync(part, { force: true });
+  throw new Error(
+    `checksum mismatch for ${url}\n  expected ${algo} ${expected}\n  got      ${actual}\n` +
+      "The partial download was removed — re-run to try again.",
+  );
+}
+
+export async function download(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
+  const part = `${dest}.part`;
+  mkdirSync(dirname(dest), { recursive: true });
+  const initialOffset = readPartialSize(part);
+  const { body, offset, total } = await openDownloadResponse(opts.fetchImpl ?? fetch, url, initialOffset);
+  await streamBodyToPart(body, part, offset, total, opts.onProgress);
+  await verifyPartChecksum(part, url, opts);
   renameSync(part, dest);
 }
 
@@ -115,6 +118,11 @@ function hashFile(path: string, algo: "sha256" | "sha1"): Promise<string> {
       .on("error", reject)
       .on("end", () => resolve(hash.digest("hex")));
   });
+}
+
+function formatProgressText(line: string, tty: boolean, finishLine: boolean): string {
+  if (!tty) return `${line}\n`;
+  return `\r${line}${finishLine ? "\n" : ""}`;
 }
 
 /**
@@ -130,17 +138,15 @@ export function progressLine(label: string): (done: number, total: number | null
   return (done, total) => {
     const doneMB = Math.round(done / 1e6);
     if (total === null) {
-      if (doneMB !== lastMB && doneMB % 25 === 0) {
-        lastMB = doneMB;
-        process.stderr.write(`${tty ? "\r" : ""}▸ ${label}  ${doneMB} MB${tty ? "" : "\n"}`);
-      }
+      if (doneMB === lastMB || doneMB % 25 !== 0) return;
+      lastMB = doneMB;
+      process.stderr.write(formatProgressText(`▸ ${label}  ${doneMB} MB`, tty, false));
       return;
     }
     const pct = Math.floor((done / total) * 100);
     if (pct === lastPct || pct % stepPct !== 0) return;
     lastPct = pct;
-    const totalMB = Math.round(total / 1e6);
-    const line = `▸ ${label}  ${doneMB}/${totalMB} MB  ${pct}%`;
-    process.stderr.write(tty ? `\r${line}${pct === 100 ? "\n" : ""}` : `${line}\n`);
+    const line = `▸ ${label}  ${doneMB}/${Math.round(total / 1e6)} MB  ${pct}%`;
+    process.stderr.write(formatProgressText(line, tty, pct === 100));
   };
 }

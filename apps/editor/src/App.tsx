@@ -2,11 +2,115 @@ import React from "react";
 import { computeStageLayout } from "./stageLayout";
 import { Timeline } from "./Timeline";
 import { ProjectPicker } from "./ProjectPicker";
-import { useAppController } from "./useAppController";
+import { useAppController, type AppState, type LiveProduction } from "./useAppController";
 import { AppModals, AppTopBar } from "./AppTopBarAndModals";
 import { AppBanners } from "./AppBanners";
 import { AppMainRow } from "./AppWorkspace";
 import { shell, stateScreen } from "./appStyles";
+
+function mapOutputSecToSource(
+  spans: ReadonlyArray<{ outIn: number; outOut: number; srcIn: number }>,
+  outSec: number,
+): number {
+  const hit = spans.find((sp) => outSec >= sp.outIn && outSec < sp.outOut);
+  if (hit) return hit.srcIn + (outSec - hit.outIn);
+  return spans.length > 0 ? spans[0]!.srcIn : outSec;
+}
+
+const AppErrorScreen: React.FC<{
+  error: string;
+  onRetry: () => void;
+}> = ({ error, onRetry }) => (
+  <div style={shell}>
+    <div style={stateScreen}>
+      <div style={{ color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
+        Couldn&apos;t load the production: {error}
+      </div>
+      <button
+        type="button"
+        className="ossclip-btn"
+        style={{ marginTop: 16, alignSelf: "flex-start" }}
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </div>
+  </div>
+);
+
+const AppLoadingScreen: React.FC<{
+  showPicker: boolean;
+  recentProjects: string[];
+  openProject: (path: string) => Promise<string | null>;
+}> = ({ showPicker, recentProjects, openProject }) => (
+  <div style={shell}>
+    {showPicker ? (
+      <ProjectPicker
+        recent={recentProjects}
+        required
+        onOpen={openProject}
+        onClose={() => {}}
+      />
+    ) : (
+      <div style={stateScreen} role="status" aria-live="polite">
+        <span className="ossclip-spin" aria-hidden />
+        <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
+      </div>
+    )}
+  </div>
+);
+
+function resolveOverlayTimelineProps(s: AppState) {
+  if (s.overlayPlan.words === null) {
+    return { overlayMarkers: null, onAddOverlayAt: undefined, onFindOverlayMatches: undefined };
+  }
+  return {
+    overlayMarkers: s.overlayMarkers,
+    onAddOverlayAt: s.addOverlayAt,
+    onFindOverlayMatches: s.findOverlayMatches,
+  };
+}
+
+const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+  const spans = live.spans ?? [];
+  const overlayProps = resolveOverlayTimelineProps(s);
+  return (
+    <Timeline
+      cues={live.sceneCues}
+      cuts={s.edits.doc.cuts}
+      spans={spans}
+      cleanup={s.cleanupCutlist}
+      durationSec={live.outputDurationSec}
+      fps={live.settings.fps}
+      playerRef={s.playerRef}
+      selection={s.selection}
+      onSelect={s.selectScene}
+      edits={s.edits}
+      onRevived={s.retranscribeRange}
+      videoSrc={live.videoFileName}
+      toLive={s.clock.toLive}
+      pinSourceSec={s.clock.toSourceSec}
+      sfxMarkers={s.sfxPlan.sfx === null ? null : s.sfxMarkers}
+      sfxWords={s.sfxWords}
+      sfxSelected={s.sfxSelection}
+      onSelectSfx={s.selectSfxAndSeek}
+      overlayMarkers={overlayProps.overlayMarkers}
+      overlayWords={s.overlayWords}
+      overlaySelected={s.overlaySelection}
+      onSelectOverlay={s.selectOverlayAndSeek}
+      overlaySounds={s.overlaySoundsLive}
+      onAddOverlayAt={overlayProps.onAddOverlayAt}
+      onFindOverlayMatches={overlayProps.onFindOverlayMatches}
+      suggestionChips={s.logoChips}
+      onOpenSuggestion={s.openLogoSuggestion}
+      redactions={s.mergedRedactions}
+      resolvedRedactions={live.redactions ?? []}
+      redactionSelected={s.redactionSelection}
+      onSelectRedaction={s.selectRedaction}
+      toSourceSec={(outSec) => mapOutputSecToSource(spans, outSec)}
+    />
+  );
+};
 
 export const App: React.FC = () => {
   const s = useAppController();
@@ -14,46 +118,25 @@ export const App: React.FC = () => {
 
   if (error) {
     return (
-      <div style={shell}>
-        <div style={stateScreen}>
-          <div style={{ color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
-            Couldn&apos;t load the production: {error}
-          </div>
-          <button
-            type="button"
-            className="ossclip-btn"
-            style={{ marginTop: 16, alignSelf: "flex-start" }}
-            onClick={() => {
-              setError(null);
-              void loadProduction().catch((err) =>
-                setError(err instanceof Error ? err.message : String(err)),
-              );
-            }}
-          >
-            Try again
-          </button>
-        </div>
-      </div>
+      <AppErrorScreen
+        error={error}
+        onRetry={() => {
+          setError(null);
+          void loadProduction().catch((err) =>
+            setError(err instanceof Error ? err.message : String(err)),
+          );
+        }}
+      />
     );
   }
 
   if (!live) {
     return (
-      <div style={shell}>
-        {showPicker ? (
-          <ProjectPicker
-            recent={recentProjects}
-            required
-            onOpen={openProject}
-            onClose={() => {}}
-          />
-        ) : (
-          <div style={stateScreen} role="status" aria-live="polite">
-            <span className="ossclip-spin" aria-hidden />
-            <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
-          </div>
-        )}
-      </div>
+      <AppLoadingScreen
+        showPicker={showPicker}
+        recentProjects={recentProjects}
+        openProject={openProject}
+      />
     );
   }
 
@@ -63,7 +146,6 @@ export const App: React.FC = () => {
     aspect,
     viewZoom,
   );
-  const { edits, cleanupCutlist, sfxPlan, sfxSelection, redactionSelection, retranscribeRange, selection, selectScene, selectSfxAndSeek, selectRedaction, playerRef, mergedRedactions, clock, sfxWords, sfxMarkers, overlayPlan, overlayMarkers, overlayWords, overlaySelection, selectOverlayAndSeek, overlaySoundsLive, addOverlayAt, findOverlayMatches, logoChips, openLogoSuggestion } = s;
 
   return (
     <div className="ossclip-shell" style={shell}>
@@ -74,75 +156,7 @@ export const App: React.FC = () => {
       <AppModals s={s} live={live} />
       <AppBanners s={s} />
       <AppMainRow s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />
-      <Timeline
-        cues={live.sceneCues}
-        cuts={edits.doc.cuts}
-        // The CURRENT render-props' spans (PLAN 2026-08-04 Task 4c fix
-        // wave, review finding 1) — Timeline needs these to place an
-        // ALREADY-APPLIED cut's seam marker at its true position via
-        // `sourceToOutputClamped`; a NOT-YET-APPLIED cut's struck band
-        // doesn't consume them at all.
-        spans={live.spans ?? []}
-        // Produce's labeled removals (cut review step 2) — the seams also
-        // place through `spans`, same lookup as an applied cut's.
-        cleanup={cleanupCutlist}
-        durationSec={live.outputDurationSec}
-        fps={live.settings.fps}
-        playerRef={playerRef}
-        selection={selection}
-        onSelect={selectScene}
-        edits={edits}
-        // The revived-range hook (Phase A): Timeline calls this AFTER the
-        // keep/dismiss dispatch, and only when material came BACK — see
-        // `onRevived`'s docstring for why a re-remove must not fire it.
-        onRevived={retranscribeRange}
-        videoSrc={live.videoFileName}
-        // The struck band's DISPLAY half (step 4 follow-up): a fresh cut's
-        // doc window is old-clock, this ruler is the live one — the Timeline
-        // prop doc owns the argument; identity when no veto is live.
-        toLive={clock.toLive}
-        // The pin's own conversion (source-anchoring audit, 2026-08-26): a
-        // drag commit stores SOURCE seconds, so the block stays where it was
-        // dropped across the next re-cut. Same mapper ⌘B's `splits[].src`
-        // resolves through — one clock, both anchors.
-        pinSourceSec={clock.toSourceSec}
-        // The sound lane (Phase 4): NULL when this production has no plan, so
-        // the row is not drawn at all — an empty array would draw an empty
-        // lane, which is a different (and real) state (the prop's doc).
-        sfxMarkers={sfxPlan.sfx === null ? null : sfxMarkers}
-        sfxWords={sfxWords}
-        sfxSelected={sfxSelection}
-        onSelectSfx={selectSfxAndSeek}
-        overlayMarkers={overlayPlan.words === null ? null : overlayMarkers}
-        overlayWords={overlayWords}
-        overlaySelected={overlaySelection}
-        onSelectOverlay={selectOverlayAndSeek}
-        overlaySounds={overlaySoundsLive}
-        onAddOverlayAt={overlayPlan.words === null ? undefined : addOverlayAt}
-        onFindOverlayMatches={overlayPlan.words === null ? undefined : findOverlayMatches}
-        suggestionChips={logoChips}
-        onOpenSuggestion={openLogoSuggestion}
-        redactions={mergedRedactions}
-        resolvedRedactions={live.redactions ?? []}
-        redactionSelected={redactionSelection}
-        onSelectRedaction={selectRedaction}
-        toSourceSec={(outSec) => {
-          // Output→source through the spans (R20 §97) — the filmstrip frame
-          // must be the source second actually playing there, not the raw
-          // output second, or every thumbnail past the first cut is wrong.
-          for (const sp of live.spans ?? []) {
-            if (outSec >= sp.outIn && outSec < sp.outOut) return sp.srcIn + (outSec - sp.outIn);
-          }
-          return (live.spans ?? [])[0]?.srcIn ?? outSec;
-        }}
-      />
+      <AppTimeline s={s} live={live} />
     </div>
   );
 };
-
-
-/**
- * The render log tail (R17 §84): the FULL captured stream in its own scroll
- * box, stuck to the bottom while new lines arrive — until the user scrolls
- * up to read, which un-sticks it (scrolling back down re-arms the stick).
- */

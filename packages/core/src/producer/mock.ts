@@ -1,41 +1,38 @@
 import type { z } from "zod/v4";
-import type { LlmProvider } from "./provider";
+import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
-import { BeatSheetSchema } from "./beats";
 
-/**
- * Deterministic offline producer: segments the transcript into fixed-size
- * moments and cycles through a few scene kinds. Exists so the whole
- * produce path is exercisable with zero network (PHASE1 §4 "offline path is
- * first-class") — and so tests can run the exact code path `--produce` runs.
- */
+const MOCK_KINDS = ["TitleCard", "none", "StatCard", "none", "FlowDiagram", "none", "RuleCard"] as const;
+
+function computeMockWindow(user: string, wordCount: number, clip: boolean): { start: number; end: number } {
+  if (!clip) return { start: 0, end: wordCount - 1 };
+  const targetSec = Number.parseFloat(/Target clip length: ~(\d+(?:\.\d+)?)s/.exec(user)?.[1] ?? "60");
+  const start = Math.min(Math.floor(wordCount * 0.4), Math.max(0, wordCount - 2));
+  const end = Math.min(wordCount - 1, start + Math.max(3, Math.round(targetSec * 2.8)));
+  return { start, end };
+}
+
+function buildMockMoments(winStart: number, winEnd: number) {
+  const per = Math.max(3, Math.ceil((winEnd - winStart + 1) / 6));
+  const moments = [];
+  for (let start = winStart, k = 0; start <= winEnd && moments.length < 8; start += per, k++) {
+    moments.push({
+      startWord: start,
+      endWord: Math.min(start + per - 1, winEnd),
+      purpose: `beat ${k + 1}`,
+      onScreenCopy: `BEAT ${k + 1}`,
+      sceneKind: MOCK_KINDS[k % MOCK_KINDS.length]!,
+    });
+  }
+  return moments;
+}
+
 export class MockProvider implements LlmProvider {
   readonly name = "mock";
   readonly usage: LlmUsage[] = [];
 
-  async complete<T>(req: {
-    system: string;
-    user: string;
-    schema: z.ZodType<T>;
-    schemaName: string;
-  }): Promise<T> {
-    const result =
-      req.schemaName === "beat_sheet" || req.schemaName === "clip_beat_sheet"
-        ? this.beatSheet(req.user, req.schema, req.schemaName === "clip_beat_sheet")
-        : req.schemaName === "transcript_repair"
-          ? // A deterministic no-op: the offline path must exercise the repair
-            // call without inventing corrections a real provider would justify.
-            req.schema.parse({ repairs: [] })
-          : req.schemaName === "sfx_plan"
-            ? this.sfxPlan(req.user, req.schema)
-            : req.schemaName === "logo_flags"
-              ? // No names: the offline path must exercise the finder call
-                // without inventing brands (and network fetches) for them.
-                req.schema.parse({ names: [] })
-              : this.sceneProps(req.user, req.schema, req.schemaName);
-    // Estimated, and costing exactly nothing — but recorded, because the
-    // offline path is first-class and "how big are the prompts this pipeline
-    // sends" is worth answering without spending anything to find out.
+  async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
+    const result = this.dispatch(req);
     this.usage.push({
       provider: this.name,
       schemaName: req.schemaName,
@@ -49,30 +46,20 @@ export class MockProvider implements LlmProvider {
     return result;
   }
 
+  private dispatch<T>(req: LlmCompleteRequest<T>): T {
+    if (req.schemaName === "beat_sheet" || req.schemaName === "clip_beat_sheet") {
+      return this.beatSheet(req.user, req.schema, req.schemaName === "clip_beat_sheet");
+    }
+    if (req.schemaName === "transcript_repair") return req.schema.parse({ repairs: [] });
+    if (req.schemaName === "sfx_plan") return this.sfxPlan(req.user, req.schema);
+    if (req.schemaName === "logo_flags") return req.schema.parse({ names: [] });
+    return this.sceneProps(req.user, req.schema, req.schemaName);
+  }
+
   private beatSheet<T>(user: string, schema: z.ZodType<T>, clip: boolean): T {
     const wordCount = (user.match(/\[\d+\]/g) ?? []).length;
-    // Clip mode (R19 §93): a deterministic highlight — a stretch starting 40%
-    // in, sized at ~2.8 words/sec of the requested target. No timestamps here,
-    // so `resolveClipWindow` does the real fitting (trim + sentence snap) on
-    // the actual word stamps downstream.
-    const targetSec = Number.parseFloat(/Target clip length: ~(\d+(?:\.\d+)?)s/.exec(user)?.[1] ?? "60");
-    const winStart = clip ? Math.min(Math.floor(wordCount * 0.4), Math.max(0, wordCount - 2)) : 0;
-    const winEnd = clip
-      ? Math.min(wordCount - 1, winStart + Math.max(3, Math.round(targetSec * 2.8)))
-      : wordCount - 1;
-    const kinds = ["TitleCard", "none", "StatCard", "none", "FlowDiagram", "none", "RuleCard"] as const;
-    const per = Math.max(3, Math.ceil((winEnd - winStart + 1) / 6));
-    const moments = [];
-    for (let start = winStart, k = 0; start <= winEnd; start += per, k++) {
-      moments.push({
-        startWord: start,
-        endWord: Math.min(start + per - 1, winEnd),
-        purpose: `beat ${k + 1}`,
-        onScreenCopy: `BEAT ${k + 1}`,
-        sceneKind: kinds[k % kinds.length]!,
-      });
-      if (moments.length >= 8) break;
-    }
+    const { start: winStart, end: winEnd } = computeMockWindow(user, wordCount, clip);
+    const moments = buildMockMoments(winStart, winEnd);
     const sheet = {
       hook: "MOCK HOOK",
       moments,
@@ -83,20 +70,7 @@ export class MockProvider implements LlmProvider {
     return schema.parse(sheet);
   }
 
-  /**
-   * A scripted SFX plan (`--sfx`): the budget the prompt states, spread evenly
-   * across the take, cycling through the menu the prompt offered.
-   *
-   * Reads the MENU rather than naming sounds, so the fixture pipeline keeps
-   * working when the starter pack changes and so a `--sfx-level` below `meme`
-   * can never be handed a meme sound the menu withheld. Evenly spread because
-   * the deterministic gate is the point of the offline path: bunched
-   * placements would be eaten by the 1.5s spacing pass and the fixture would
-   * assert whatever survived rather than what was planned.
-   */
   private sfxPlan<T>(user: string, schema: z.ZodType<T>): T {
-    // The `- <id>: <whenToUse>` menu lines only — the graphics plan's bullets
-    // read `- words [3..7] …`, which has no `<slug>:` head.
     const ids = [...user.matchAll(/^- ([a-z0-9-]+): /gm)].map((m) => m[1]!);
     const wordCount = (user.match(/\[\d+\]/g) ?? []).length;
     const max = Number.parseInt(/Place AT MOST (\d+) sound effects/.exec(user)?.[1] ?? "0", 10);
@@ -105,8 +79,6 @@ export class MockProvider implements LlmProvider {
     for (let k = 0; k < n; k++) {
       placements.push({
         soundId: ids[k % ids.length]!,
-        // Interior anchors (k+1 of n+1): word 0 is the hook's first syllable,
-        // and an effect on it fires before the viewer has heard anything.
         word: Math.min(wordCount - 1, Math.floor(((k + 1) * wordCount) / (n + 1))),
         rationale: `mock: evenly spaced placement ${k + 1} of ${n}`,
       });

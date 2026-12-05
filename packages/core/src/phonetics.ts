@@ -117,8 +117,11 @@ function phraseKey(text: string): string {
 // distance on the raw normalized word, not the phonetic key `soundsLike`
 // compares, because "blooper"/"looker" fails the onset test below yet is
 // exactly the mishearing the marker match needs to catch.
-export function levenshtein(a: string, b: string): number {
-  if (a === b) return 0;
+export function editDistance<T>(
+  a: ArrayLike<T>,
+  b: ArrayLike<T>,
+  equals: (x: T, y: T) => boolean = (x, y) => x === y,
+): number {
   if (a.length === 0) return b.length;
   if (b.length === 0) return a.length;
   let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -128,12 +131,17 @@ export function levenshtein(a: string, b: string): number {
       curr[j] = Math.min(
         prev[j]! + 1,
         curr[j - 1]! + 1,
-        prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1),
+        prev[j - 1]! + (equals(a[i - 1]!, b[j - 1]!) ? 0 : 1),
       );
     }
     prev = curr;
   }
   return prev[b.length]!;
+}
+
+export function levenshtein(a: string, b: string): number {
+  if (a === b) return 0;
+  return editDistance(a, b);
 }
 
 /**

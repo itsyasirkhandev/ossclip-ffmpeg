@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
-import { createInterface } from "node:readline/promises";
+import { createInterface, type Interface } from "node:readline/promises";
 import { CONFIG_DIR, loadConfig, saveConfigPatch, type OssclipConfig } from "@ossclip/core";
 import {
   MODELS,
@@ -19,6 +19,7 @@ import {
   type SetupStep,
   type StepKind,
 } from "./plan";
+import { probeBin } from "./probes";
 import { PinnedAssetGoneError, download, progressLine } from "./download";
 import { extractArchive, findFile, markExecutable } from "./extract";
 import { promptForProvider } from "./provider";
@@ -49,10 +50,6 @@ export interface SetupCliOptions {
  * (§145). Pure, and exported so the platform matrix is assertable — the whole
  * point is that a Windows or Linux user is never the one who finds out the
  * command was wrong (§136).
- *
- * Deliberately NOT doctor's `installHint`: doctor imports from this directory,
- * and pointing setup back at doctor would invert that. These are the same
- * commands doctor prints, and doctor.test.ts pins those independently.
  */
 export function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
   if (kind === "model") return "download it by hand — `ossclip doctor` prints the exact curl";
@@ -73,13 +70,147 @@ export function manualInstall(kind: StepKind, platform: NodeJS.Platform): string
     : WHISPER_BUILD_HINT;
 }
 
-const probeBin = (bin: string, arg: string): Promise<boolean> =>
-  new Promise((resolve) => {
-    // Existence is the question, not exit code (same contract as doctor).
-    const child = spawn(bin, [arg], { stdio: "ignore" });
-    child.on("error", () => resolve(false));
-    child.on("exit", () => resolve(true));
+interface StepContext {
+  cfg: OssclipConfig;
+  opts: SetupCliOptions;
+  model: string;
+  patch: Partial<OssclipConfig>;
+  rl: Interface | null;
+}
+
+async function runFfmpegStep(step: SetupStep, patch: Partial<OssclipConfig>): Promise<void> {
+  if (step.status === "download" && step.asset) {
+    const [ffmpegBin, ffprobeBin] = step.asset.bins;
+    if (!ffmpegBin || !ffprobeBin) throw new Error("manifest bug: ffmpeg asset needs two bins");
+    const dir = await provision("ffmpeg", step.asset);
+    patch.ffmpegPath = mustFind(dir, ffmpegBin);
+    patch.ffprobePath = mustFind(dir, ffprobeBin);
+    await verifyRuns(patch.ffmpegPath, "-version", "ffmpeg");
+    await verifyRuns(patch.ffprobePath, "-version", "ffprobe");
+    console.log(`▸ ffmpeg ready: ${patch.ffmpegPath}`);
+    return;
+  }
+  if (step.status === "brew") {
+    await brewInstall(step.hint ?? "ffmpeg");
+    await verifyRuns("ffmpeg", "-version", "ffmpeg");
+    return;
+  }
+  if (step.status === "manual") {
+    console.log(`✗ ffmpeg needs a manual step: ${step.hint}`);
+  }
+}
+
+async function runWhisperStep(step: SetupStep, patch: Partial<OssclipConfig>): Promise<void> {
+  if (step.status === "download" && step.asset) {
+    const [whisperBin] = step.asset.bins;
+    if (!whisperBin) throw new Error("manifest bug: whisper asset needs a bin");
+    const dir = await provision("whisper", step.asset);
+    const bin = mustFind(dir, whisperBin);
+    await verifyRuns(bin, "--help", "whisper-cli", WHISPER_BUILD_HINT);
+    patch.whisperPath = bin;
+    console.log(`▸ whisper-cli ready: ${bin}`);
+    return;
+  }
+  if (step.status === "brew") {
+    await brewInstall(step.hint ?? "whisper-cpp");
+    await verifyRuns("whisper-cli", "--help", "whisper-cli", WHISPER_BUILD_HINT);
+    return;
+  }
+  if (step.status === "manual") {
+    console.log(`✗ whisper-cli needs a manual step: ${step.hint}`);
+  }
+}
+
+function logModelNotes(model: string): (typeof MODELS)[string] | undefined {
+  const info = MODELS[model];
+  if (info?.note) console.log(`▸ ${model}: ${info.note}`);
+  if (!info) {
+    console.log(`▸ ${model} isn't in the pinned table — downloading without a checksum.`);
+  } else if (!info.sha1) {
+    console.log(`▸ ${model} has no pinned checksum yet — downloading without one.`);
+  }
+  return info;
+}
+
+function resolveModelSources(cfg: OssclipConfig): Record<string, string> | undefined {
+  const sources = validModelSources(cfg.modelSources);
+  if (cfg.modelSources !== undefined && sources === undefined) {
+    console.log("⚠ config modelSources ignored — expected an object of name → URL strings");
+  }
+  return sources;
+}
+
+async function runModelStep(step: SetupStep, ctx: StepContext): Promise<void> {
+  if (step.status === "manual") {
+    console.log(`✗ model needs a manual step: ${step.hint}`);
+    return;
+  }
+  if (step.status !== "download") return;
+
+  const modelPath = whisperModelPath(ctx.model, ctx.cfg.modelDir);
+  const info = logModelNotes(ctx.model);
+  const sizeNote = info?.sizeMB ? ` (~${info.sizeMB} MB)` : "";
+  console.log(`▸ downloading ggml-${ctx.model}.bin${sizeNote}…`);
+  await download(modelUrl(ctx.model, resolveModelSources(ctx.cfg)), modelPath, {
+    sha1: info?.sha1,
+    onProgress: progressLine(`ggml-${ctx.model}.bin`),
   });
+  console.log(`▸ model ready: ${modelPath}`);
+  if (ctx.opts.model && ctx.opts.model !== ctx.cfg.model) ctx.patch.model = ctx.opts.model;
+}
+
+async function runProviderStep(step: SetupStep, rl: Interface | null): Promise<void> {
+  if (step.status !== "prompt") return;
+  if (rl) {
+    await promptForProvider({ ask: (q) => rl.question(q), say: (l) => console.log(l) }, CONFIG_DIR);
+    return;
+  }
+  console.log(
+    "▸ no LLM provider configured (non-interactive run) — needed for --produce only; " +
+      "a logged-in Claude Code or Google Antigravity (agy) CLI is picked up automatically, " +
+      "or set ANTHROPIC_API_KEY or GEMINI_API_KEY when you want it.",
+  );
+}
+
+async function executeStep(step: SetupStep, ctx: StepContext): Promise<void> {
+  if (step.kind === "ffmpeg") return runFfmpegStep(step, ctx.patch);
+  if (step.kind === "whisper") return runWhisperStep(step, ctx.patch);
+  if (step.kind === "model") return runModelStep(step, ctx);
+  return runProviderStep(step, ctx.rl);
+}
+
+function formatStepFailure(kind: StepKind, err: unknown, platform: NodeJS.Platform): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  const detour =
+    err instanceof PinnedAssetGoneError
+      ? `\n  Until it is re-pinned, install it yourself: ${manualInstall(kind, platform)}`
+      : "";
+  return `${msg}${detour}`;
+}
+
+async function shouldProceed(steps: SetupStep[], rl: Interface | null): Promise<boolean> {
+  if (!rl || !steps.some((s) => s.status !== "satisfied")) return true;
+  const answer = (await rl.question("Proceed? [Y/n] ")).trim().toLowerCase();
+  return answer !== "n" && answer !== "no";
+}
+
+async function runAllSteps(
+  steps: SetupStep[],
+  ctx: StepContext,
+  platform: NodeJS.Platform,
+): Promise<string[]> {
+  const failures: string[] = [];
+  for (const step of steps) {
+    try {
+      await executeStep(step, ctx);
+    } catch (err) {
+      const detail = formatStepFailure(step.kind, err, platform);
+      failures.push(`${step.kind}: ${detail}`);
+      console.error(`✗ ${step.kind} failed: ${detail}`);
+    }
+  }
+  return failures;
+}
 
 export async function setup(
   opts: SetupCliOptions,
@@ -105,135 +236,17 @@ export async function setup(
   console.log("");
 
   const interactive = process.stdin.isTTY === true && !opts.yes;
-  const needsWork = steps.some((s) => s.status !== "satisfied");
-  const failures: string[] = [];
-  const rl = interactive
-    ? createInterface({ input: process.stdin, output: process.stdout })
-    : null;
+  const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
+  const patch: Partial<OssclipConfig> = {};
+  let failures: string[] = [];
   try {
-    if (needsWork && rl) {
-      const answer = (await rl.question("Proceed? [Y/n] ")).trim().toLowerCase();
-      if (answer === "n" || answer === "no") {
-        console.log("▸ nothing changed.");
-        return { stepsTotal: steps.length, stepsSatisfied: 0, stepsFailed: 0 };
-      }
+    if (!(await shouldProceed(steps, rl))) {
+      console.log("▸ nothing changed.");
+      return { stepsTotal: steps.length, stepsSatisfied: 0, stepsFailed: 0 };
     }
-
-    const patch: Partial<OssclipConfig> = {};
-    for (const step of steps) {
-      // One step failing (a dropped download, a brew hiccup) must not throw
-      // away the others' work — record it, keep going, save what succeeded,
-      // and let the closing doctor run print the remaining fixes.
-      try {
-        await runStep(step);
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        // A rotated-away pin is ossclip's bug, and the user still needs a
-        // working toolchain today — so name the hand-install for their
-        // platform instead of leaving them on a bare 404 (#6, §145).
-        const detour =
-          err instanceof PinnedAssetGoneError
-            ? `\n  Until it is re-pinned, install it yourself: ${manualInstall(step.kind, probes.platform)}`
-            : "";
-        failures.push(`${step.kind}: ${msg}${detour}`);
-        console.error(`✗ ${step.kind} failed: ${msg}${detour}`);
-      }
-    }
-
-    async function runStep(step: SetupStep): Promise<void> {
-      switch (step.kind) {
-        case "ffmpeg":
-          if (step.status === "download" && step.asset) {
-            const [ffmpegBin, ffprobeBin] = step.asset.bins;
-            if (!ffmpegBin || !ffprobeBin) throw new Error("manifest bug: ffmpeg asset needs two bins");
-            const dir = await provision("ffmpeg", step.asset);
-            patch.ffmpegPath = mustFind(dir, ffmpegBin);
-            patch.ffprobePath = mustFind(dir, ffprobeBin);
-            await verifyRuns(patch.ffmpegPath, "-version", "ffmpeg");
-            await verifyRuns(patch.ffprobePath, "-version", "ffprobe");
-            console.log(`▸ ffmpeg ready: ${patch.ffmpegPath}`);
-          } else if (step.status === "brew") {
-            await brewInstall(step.hint ?? "ffmpeg");
-            await verifyRuns("ffmpeg", "-version", "ffmpeg");
-          } else if (step.status === "manual") {
-            console.log(`✗ ffmpeg needs a manual step: ${step.hint}`);
-          }
-          break;
-        case "whisper":
-          if (step.status === "download" && step.asset) {
-            const [whisperBin] = step.asset.bins;
-            if (!whisperBin) throw new Error("manifest bug: whisper asset needs a bin");
-            const dir = await provision("whisper", step.asset);
-            const bin = mustFind(dir, whisperBin);
-            // The probe matters here more than anywhere: a prebuilt that
-            // doesn't run on this libc must fail NOW with the build recipe,
-            // not half-configured at first transcription.
-            await verifyRuns(bin, "--help", "whisper-cli", WHISPER_BUILD_HINT);
-            patch.whisperPath = bin;
-            console.log(`▸ whisper-cli ready: ${bin}`);
-          } else if (step.status === "brew") {
-            await brewInstall(step.hint ?? "whisper-cpp");
-            await verifyRuns("whisper-cli", "--help", "whisper-cli", WHISPER_BUILD_HINT);
-          } else if (step.status === "manual") {
-            console.log(`✗ whisper-cli needs a manual step: ${step.hint}`);
-          }
-          break;
-        case "model":
-          if (step.status === "download") {
-            const modelPath = whisperModelPath(model, cfg.modelDir);
-            const info = MODELS[model];
-            // Provenance out loud for a curated fine-tune — the user is about
-            // to fetch a community model, and the note says whose.
-            if (info?.note) console.log(`▸ ${model}: ${info.note}`);
-            if (!info) {
-              console.log(
-                `▸ ${model} isn't in the pinned table — downloading without a checksum.`,
-              );
-            } else if (!info.sha1) {
-              // A curated entry can predate its published checksum (the URL
-              // is pinned before the upstream upload settles) — disclose the
-              // unverified download the same way an off-table name does.
-              console.log(`▸ ${model} has no pinned checksum yet — downloading without one.`);
-            }
-            const sources = validModelSources(cfg.modelSources);
-            if (cfg.modelSources !== undefined && sources === undefined) {
-              console.log(
-                "⚠ config modelSources ignored — expected an object of name → URL strings",
-              );
-            }
-            console.log(
-              `▸ downloading ggml-${model}.bin${info?.sizeMB ? ` (~${info.sizeMB} MB)` : ""}…`,
-            );
-            await download(modelUrl(model, sources), modelPath, {
-              sha1: info?.sha1,
-              onProgress: progressLine(`ggml-${model}.bin`),
-            });
-            console.log(`▸ model ready: ${modelPath}`);
-            if (opts.model && opts.model !== cfg.model) patch.model = opts.model;
-          } else if (step.status === "manual") {
-            console.log(`✗ model needs a manual step: ${step.hint}`);
-          }
-          break;
-        case "provider":
-          if (step.status === "prompt" && rl) {
-            await promptForProvider(
-              { ask: (q) => rl.question(q), say: (l) => console.log(l) },
-              CONFIG_DIR,
-            );
-          } else if (step.status === "prompt") {
-            console.log(
-              "▸ no LLM provider configured (non-interactive run) — needed for --produce only; " +
-                "a logged-in Claude Code or Google Antigravity (agy) CLI is picked up automatically, " +
-                "or set ANTHROPIC_API_KEY or GEMINI_API_KEY when you want it.",
-            );
-          }
-          break;
-      }
-    }
-
+    failures = await runAllSteps(steps, { cfg, opts, model, patch, rl }, probes.platform);
     if (Object.keys(patch).length > 0) {
-      const path = saveConfigPatch(patch);
-      console.log(`▸ recorded in ${path}`);
+      console.log(`▸ recorded in ${saveConfigPatch(patch)}`);
     }
   } finally {
     rl?.close();
@@ -246,8 +259,6 @@ export async function setup(
   const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
   console.log(formatDoctor(checks));
   if (failures.length > 0) process.exitCode = 1;
-  // The caller (program.ts) owns telemetry; this module stays network-free
-  // beyond its own downloads. It just reports what happened.
   return {
     stepsTotal: steps.length,
     stepsSatisfied: steps.filter((s) => s.status === "satisfied").length,

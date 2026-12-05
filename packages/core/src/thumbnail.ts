@@ -345,18 +345,21 @@ export function buildThumbnailPrompt(
  * Treats the response as `unknown` so the pure tests exercise it with plain
  * objects and never import the SDK.
  */
+function findInlineDataInParts(parts: unknown): string | null {
+  if (!Array.isArray(parts)) return null;
+  for (const part of parts) {
+    const data = (part as { inlineData?: { data?: unknown } })?.inlineData?.data;
+    if (typeof data === "string" && data.length > 0) return data;
+  }
+  return null;
+}
+
 export function extractImageBytes(response: unknown): Uint8Array {
   const candidates = (response as { candidates?: unknown })?.candidates;
   if (Array.isArray(candidates)) {
     for (const candidate of candidates) {
-      const parts = (candidate as { content?: { parts?: unknown } })?.content?.parts;
-      if (!Array.isArray(parts)) continue;
-      for (const part of parts) {
-        const data = (part as { inlineData?: { data?: unknown } })?.inlineData?.data;
-        if (typeof data === "string" && data.length > 0) {
-          return new Uint8Array(Buffer.from(data, "base64"));
-        }
-      }
+      const data = findInlineDataInParts((candidate as { content?: { parts?: unknown } })?.content?.parts);
+      if (data !== null) return new Uint8Array(Buffer.from(data, "base64"));
     }
   }
   throw new Error(

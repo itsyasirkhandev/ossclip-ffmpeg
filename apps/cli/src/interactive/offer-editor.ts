@@ -80,17 +80,31 @@ export async function offerEditor(
   // whole summary behind a stack trace. `liveEditPortDeps` reads the real
   // `isInteractive()`, so the three-way prompt is available exactly where this
   // offer already asks questions, and absent in a piped run.
-  const { openEditServer, liveEditPortDeps } = await import("../edit-port");
-  const opened = await openEditServer(
+  const url = await launchEditorServer(
     result.workdir,
     { port: opts.port, pinned: opts.portPinned },
-    liveEditPortDeps((port) => startEditServer(result.workdir, { port, pageDir })),
+    pageDir,
   );
-  if (opened.kind === "cancelled") return;
-  const url = opened.kind === "attached" ? opened.url : opened.server.url;
-  // The attach path already printed "▸ already open at …"; a second line
-  // underneath it would read as a second server.
-  if (opened.kind === "started") console.log(`▸ editor at ${url}`);
+  if (url === null) return;
   const { openInBrowser } = await import("../open");
   openInBrowser(url);
+}
+
+/** Shared busy-port ladder + startup log for `offerEditor` and `ossclip edit`. */
+export async function launchEditorServer(
+  workdir: string | undefined,
+  portOpts: { port: number; pinned: boolean },
+  pageDir: string,
+): Promise<string | null> {
+  const { startEditServer } = await import("../edit");
+  const { openEditServer, liveEditPortDeps } = await import("../edit-port");
+  const opened = await openEditServer(
+    workdir ?? null,
+    portOpts,
+    liveEditPortDeps((port) => startEditServer(workdir, { port, pageDir })),
+  );
+  if (opened.kind === "cancelled") return null;
+  const url = opened.kind === "attached" ? opened.url : opened.server.url;
+  if (opened.kind === "started") console.log(`▸ editor at ${url}`);
+  return url;
 }

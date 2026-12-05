@@ -165,13 +165,33 @@ export interface UsageTotals {
   unpricedModels: string[];
 }
 
+interface CostAccumulator {
+  billed: number | null;
+  equivalent: number | null;
+  unpriced: Set<string>;
+}
+
+function accumulateRecordCost(
+  acc: CostAccumulator,
+  record: LlmUsage,
+  pricing: Record<string, ModelPrice>,
+): void {
+  const { usd: recordUsd } = costOf(record, pricing);
+  if (recordUsd === null) {
+    acc.unpriced.add(record.model ?? record.provider);
+    acc.equivalent = null;
+    if (record.billed) acc.billed = null;
+    return;
+  }
+  if (acc.equivalent !== null) acc.equivalent += recordUsd;
+  if (record.billed && acc.billed !== null) acc.billed += recordUsd;
+}
+
 export function summarizeUsage(
   records: readonly LlmUsage[],
   pricing: Record<string, ModelPrice> = {},
 ): UsageTotals {
-  const unpriced = new Set<string>();
-  let billed: number | null = 0;
-  let equivalent: number | null = 0;
+  const cost: CostAccumulator = { billed: 0, equivalent: 0, unpriced: new Set<string>() };
   let input = 0;
   let output = 0;
   let cached = 0;
@@ -185,15 +205,7 @@ export function summarizeUsage(
     cached += r.cachedInputTokens ?? 0;
     ms += r.ms ?? 0;
     if (!r.exact) estimated = true;
-    const { usd } = costOf(r, pricing);
-    if (usd === null) {
-      unpriced.add(r.model ?? r.provider);
-      equivalent = null;
-      if (r.billed) billed = null;
-    } else {
-      if (equivalent !== null) equivalent += usd;
-      if (r.billed && billed !== null) billed += usd;
-    }
+    accumulateRecordCost(cost, r, pricing);
     if (r.billed) billedAny = true;
   }
 
@@ -203,11 +215,11 @@ export function summarizeUsage(
     outputTokens: output,
     cachedInputTokens: cached,
     ms,
-    billedUsd: billedAny ? billed : 0,
-    equivalentUsd: equivalent,
+    billedUsd: billedAny ? cost.billed : 0,
+    equivalentUsd: cost.equivalent,
     anyEstimated: estimated,
     allUnbilled: !billedAny,
-    unpricedModels: [...unpriced],
+    unpricedModels: [...cost.unpriced],
   };
 }
 
@@ -290,38 +302,14 @@ export function groupUsage(
 }
 
 /** Per-call-type breakdown for report.txt — where the cost actually went. */
-export function formatUsageReport(
-  records: readonly LlmUsage[],
-  pricing: Record<string, ModelPrice> = {},
-): string {
-  if (records.length === 0) return "";
-  const t = summarizeUsage(records, pricing);
+function formatReportSubject(records: readonly LlmUsage[]): string {
+  const providers = [...new Set(records.map((r) => r.provider))];
+  if (providers.length > 1) return providers.join(" → ");
   const first = records[0]!;
-  // After a §143 timeout fallback (2026-08-22) the records genuinely span two
-  // providers, and a header naming only records[0]'s would credit the whole
-  // run to the one that failed the editorial call. First-seen order joined
-  // " → " says who handed off to whom; the model suffix drops in that case
-  // because one model name would be attributed to calls another model made.
-  // Single-provider runs render byte-identically to before.
-  const providers: string[] = [];
-  for (const r of records) {
-    if (!providers.includes(r.provider)) providers.push(r.provider);
-  }
-  const who =
-    providers.length > 1
-      ? providers.join(" → ")
-      : `${first.provider}${first.model ? ` · ${first.model}` : ""}`;
-  // A column of $0.0000 says nothing; an offline run's cost column is a dash.
-  const free = t.allUnbilled && t.equivalentUsd === 0;
-  const money = (v: number | null): string => (free ? "—" : v === null ? "?" : usd(v));
-  const rows = groupUsage(records, pricing).map((g) => {
-    const name = g.calls > 1 ? `${g.schemaName} ×${g.calls}` : g.schemaName;
-    return (
-      `  ${name.padEnd(26)}${n(g.inputTokens).padStart(9)} in ${n(g.outputTokens).padStart(8)} out` +
-      `${money(g.usd).padStart(10)}${g.exact ? "" : "  (est)"}`
-    );
-  });
-  const total = money(t.equivalentUsd);
+  return `${first.provider}${first.model ? ` · ${first.model}` : ""}`;
+}
+
+function buildReportNotes(t: UsageTotals): string[] {
   const notes: string[] = [];
   if (t.cachedInputTokens > 0) {
     notes.push(
@@ -348,9 +336,29 @@ export function formatUsageReport(
   } else if (t.equivalentUsd !== 0) {
     notes.push("  Prices are the built-in per-family assumption; override in ~/.ossclip/config.json.");
   }
+  return notes;
+}
+
+export function formatUsageReport(
+  records: readonly LlmUsage[],
+  pricing: Record<string, ModelPrice> = {},
+): string {
+  if (records.length === 0) return "";
+  const t = summarizeUsage(records, pricing);
+  const who = formatReportSubject(records);
+  const free = t.allUnbilled && t.equivalentUsd === 0;
+  const money = (v: number | null): string => (free ? "—" : v === null ? "?" : usd(v));
+  const rows = groupUsage(records, pricing).map((g) => {
+    const name = g.calls > 1 ? `${g.schemaName} ×${g.calls}` : g.schemaName;
+    return (
+      `  ${name.padEnd(26)}${n(g.inputTokens).padStart(9)} in ${n(g.outputTokens).padStart(8)} out` +
+      `${money(g.usd).padStart(10)}${g.exact ? "" : "  (est)"}`
+    );
+  });
+  const total = money(t.equivalentUsd);
+  const notes = buildReportNotes(t);
   return (
-    `\nllm usage (${who}` +
-    `${t.ms > 0 ? `, ${secs(t.ms)}` : ""}):\n` +
+    `\nllm usage (${who}${t.ms > 0 ? `, ${secs(t.ms)}` : ""}):\n` +
     rows.join("\n") +
     "\n" +
     `  ${"TOTAL".padEnd(26)}${n(t.inputTokens).padStart(9)} in ${n(t.outputTokens).padStart(8)} out${total.padStart(10)}\n` +
@@ -403,19 +411,20 @@ export function providerOfLog(log: Pick<UsageLog, "runs" | "records">): string |
 }
 
 /** Models the log last saw in a run that made calls. */
+function distinctSuccessfulModels(records: readonly LlmUsage[]): string[] {
+  const seen: string[] = [];
+  for (const r of records) {
+    if (!r.failed && r.model && !seen.includes(r.model)) seen.push(r.model);
+  }
+  return seen;
+}
+
 function modelsOfLog(log: Pick<UsageLog, "runs" | "records">): string[] {
   for (let i = log.runs.length - 1; i >= 0; i--) {
     const run = log.runs[i]!;
     if (!run.cached && run.models.length > 0) return [...run.models];
   }
-  const seen: string[] = [];
-  for (const r of log.records) {
-    // Failed attempts never contribute a model (§143) — same rule as the
-    // per-run list below.
-    if (r.failed) continue;
-    if (r.model && !seen.includes(r.model)) seen.push(r.model);
-  }
-  return seen;
+  return distinctSuccessfulModels(log.records);
 }
 
 export function appendUsageRun(
@@ -428,23 +437,9 @@ export function appendUsageRun(
   const prevRecords = Array.isArray(prev.records) ? prev.records : [];
   const records = [...run.records];
   const cached = records.length === 0;
-  const models: string[] = [];
-  for (const r of records) {
-    // A run's model list answers "who made this", not "who was asked" — a
-    // failed attempt's model (the timed-out agy placeholder, §143) stays in
-    // the records and every cost report, but never in the attribution list a
-    // cached run inherits or the production stamp copies.
-    if (r.failed) continue;
-    if (r.model && !models.includes(r.model)) models.push(r.model);
-  }
-  // A cached run inherits the models it is REUSING the output of, exactly as
-  // it inherits the provider — otherwise the stamp on a cached production
-  // names a provider with no models beside it.
   const inheritedModels = cached
     ? modelsOfLog({ runs: prevRuns, records: prevRecords })
-    : models;
-  // A cached run still names the provider it INHERITS, so the history reads
-  // as a continuous account rather than a gap.
+    : distinctSuccessfulModels(records);
   const provider =
     records[0]?.provider ??
     run.provider ??
@@ -453,7 +448,6 @@ export function appendUsageRun(
   const entry: UsageRun = { at: run.at, provider, models: inheritedModels, cached, records, totals };
   return {
     runs: [...prevRuns, entry],
-    // Never overwrite a real accounting with an empty one.
     records: cached ? prevRecords : records,
     totals: cached && prevRecords.length > 0 ? summarizeUsage(prevRecords, pricing) : totals,
   };

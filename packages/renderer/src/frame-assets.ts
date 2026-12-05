@@ -181,39 +181,27 @@ function writePngCommand(out: string, input: string, extraFilter?: string): { ou
  * input list as short as the settings allow: a `radius` of 0 means no mask and
  * no `alphamerge` at all.
  */
-export function buildFrameAssetPlan(req: FrameAssetRequest, publicDir: string): FrameAssetPlan {
+function buildBackgroundCommand(
+  req: FrameAssetRequest,
+  publicDir: string,
+  bgOut: string,
+): { out: string; args: string[] } {
   const { style, geometry: g } = req;
-  const dir = join(publicDir, FRAME_ASSET_DIR);
-  const rel = (name: string) => `${FRAME_ASSET_DIR}/${name}`;
-  const abs = (name: string) => join(dir, name);
-  const commands: Array<{ out: string; args: string[] }> = [];
-
-  // Background: always built, even for `none` — the padding ring needs a
-  // colour in BOTH renderers, and the stage's own theme token is that colour.
-  const bgOut = abs("background.png");
   const bg = style.background;
   if (bg.type === "color") {
     const c = parseCssColor(bg.color);
-    commands.push(
-      writePngCommand(bgOut, c ? colorSource(hex2(c), g.width, g.height) : colorSource("0x000000", g.width, g.height)),
-    );
-  } else if (bg.type === "gradient") {
+    return writePngCommand(bgOut, colorSource(c ? hex2(c) : "0x000000", g.width, g.height));
+  }
+  if (bg.type === "gradient") {
     const e = gradientGeqExprs(style, g.width, g.height);
-    commands.push(
-      writePngCommand(
-        bgOut,
-        colorSource("0x000000", g.width, g.height),
-        e ? `geq=r='${e.r}':g='${e.g}':b='${e.b}':a='255'` : undefined,
-      ),
+    return writePngCommand(
+      bgOut,
+      colorSource("0x000000", g.width, g.height),
+      e ? `geq=r='${e.r}':g='${e.g}':b='${e.b}':a='255'` : undefined,
     );
-  } else if (bg.type === "image" || bg.type === "wallpaper") {
-    // Rasterised to the frame here rather than scaled inside the main graph:
-    // `cover` is NOT a value `force_original_aspect_ratio` accepts (only
-    // disable|decrease|increase), so cover-fit is `increase` + `crop`.
-    // The name is relative to the render's public dir (the `videoFileName`
-    // contract), and ffmpeg resolves `-i` against the CWD, so it is joined
-    // here rather than left for the command line.
-    commands.push({
+  }
+  if (bg.type === "image" || bg.type === "wallpaper") {
+    return {
       out: bgOut,
       args: [
         "-v", "error", "-y",
@@ -223,53 +211,72 @@ export function buildFrameAssetPlan(req: FrameAssetRequest, publicDir: string): 
         "-frames:v", "1",
         bgOut,
       ],
-    });
-  } else {
-    commands.push(writePngCommand(bgOut, colorSource(req.themeBg, g.width, g.height)));
+    };
   }
+  return writePngCommand(bgOut, colorSource(req.themeBg, g.width, g.height));
+}
+
+function buildMaskCommand(g: FrameAssetRequest["geometry"], out: string): { out: string; args: string[] } {
+  return {
+    out,
+    args: [
+      "-v", "error", "-y",
+      "-f", "lavfi",
+      "-i", `color=c=black:s=${g.content.width}x${g.content.height},format=gray,geq=lum='${maskArgs(g)}'`,
+      "-frames:v", "1",
+      out,
+    ],
+  };
+}
+
+function buildShadowCommand(
+  g: FrameAssetRequest["geometry"],
+  style: FrameAssetRequest["style"],
+  out: string,
+): { out: string; args: string[] } {
+  const color = parseCssColor(style.shadowColor) ?? { r: 0, g: 0, b: 0, a: 1 };
+  const sigma = style.shadowBlur / 2;
+  return writePngCommand(
+    out,
+    `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='0':g='0':b='0':a='${shadowArgs(g, style, color.a)}'`,
+    `gblur=sigma=${n(sigma)}`,
+  );
+}
+
+function buildBorderCommand(
+  g: FrameAssetRequest["geometry"],
+  style: FrameAssetRequest["style"],
+  out: string,
+): { out: string; args: string[] } {
+  const color = parseCssColor(style.borderColor) ?? { r: 255, g: 255, b: 255, a: 0 };
+  return writePngCommand(
+    out,
+    `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='${color.r}':g='${color.g}':b='${color.b}':a='${borderArgs(g, color.a)}'`,
+  );
+}
+
+export function buildFrameAssetPlan(req: FrameAssetRequest, publicDir: string): FrameAssetPlan {
+  const { style, geometry: g } = req;
+  const dir = join(publicDir, FRAME_ASSET_DIR);
+  const rel = (name: string) => `${FRAME_ASSET_DIR}/${name}`;
+  const abs = (name: string) => join(dir, name);
+  const commands: Array<{ out: string; args: string[] }> = [
+    buildBackgroundCommand(req, publicDir, abs("background.png")),
+  ];
 
   const plan: FrameAssetPlan = { background: rel("background.png"), commands };
-
   if (g.radius > 0) {
-    const out = abs("mask.png");
-    const cw = g.content.width;
-    const ch = g.content.height;
-    commands.push({
-      out,
-      args: [
-        "-v", "error", "-y",
-        "-f", "lavfi",
-        "-i", `color=c=black:s=${cw}x${ch},format=gray,geq=lum='${maskArgs(g)}'`,
-        "-frames:v", "1",
-        out,
-      ],
-    });
+    commands.push(buildMaskCommand(g, abs("mask.png")));
     plan.mask = rel("mask.png");
   }
-
   if (style.shadowBlur > 0 && style.shadowOpacity > 0) {
-    const out = abs("shadow.png");
-    const color = parseCssColor(style.shadowColor) ?? { r: 0, g: 0, b: 0, a: 1 };
-    // CSS blur radius B is a Gaussian with sigma = B/2.
-    const sigma = style.shadowBlur / 2;
-    commands.push(writePngCommand(
-      out,
-      `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='0':g='0':b='0':a='${shadowArgs(g, style, color.a)}'`,
-      `gblur=sigma=${n(sigma)}`,
-    ));
+    commands.push(buildShadowCommand(g, style, abs("shadow.png")));
     plan.shadow = rel("shadow.png");
   }
-
   if (g.borderWidth > 0) {
-    const out = abs("border.png");
-    const color = parseCssColor(style.borderColor) ?? { r: 255, g: 255, b: 255, a: 0 };
-    commands.push(writePngCommand(
-      out,
-      `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='${color.r}':g='${color.g}':b='${color.b}':a='${borderArgs(g, color.a)}'`,
-    ));
+    commands.push(buildBorderCommand(g, style, abs("border.png")));
     plan.border = rel("border.png");
   }
-
   return plan;
 }
 

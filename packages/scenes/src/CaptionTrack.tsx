@@ -1,4 +1,3 @@
-import type { FrameSize } from "./geometry";
 import React from "react";
 import {
   AbsoluteFill,
@@ -15,21 +14,24 @@ import {
   lineDirection,
   NASTALIQ_FONT_NAME,
   NASTALIQ_FONT_REL,
+  withStableKeys,
   type CaptionLine,
   type SceneCue,
   type Theme,
 } from "@ossclip/core/browser";
-import { safeAreaFor, activeCueAt } from "./stage";
+import { safeAreaFor } from "./stage";
 import {
+  captionAnchorForLine,
   captionFontFamilyFor,
   captionLineHeightFor,
   captionStrokePx,
   captionTypography,
+  DEFAULT_CAPTION_ANCHOR,
+  hiddenAtFrame,
   resolveCaptionFontSize,
 } from "./caption-track-utils";
-import { withStableKeys } from "@ossclip/core/browser";
 import { frameWindow } from "./frames";
-import { captionAnchorAvoiding, regionsDuring, type OccupiedRegion } from "./source-fit";
+import type { OccupiedRegion } from "./source-fit";
 import { CAPTION_POP_SEC, easeOutQuad } from "./motion";
 
 export interface CaptionTrackProps {
@@ -71,8 +73,6 @@ export interface CaptionTrackProps {
   hideDuring?: { start: number; end: number }[];
 }
 
-export const DEFAULT_CAPTION_ANCHOR = 0.76;
-
 /**
  * A caption word may sit slightly outside the cue that carries the ask — the
  * cue starts at its anchor's first word, and speech runs on either side. The
@@ -100,128 +100,6 @@ function inCtaWindow(
     startSec <= window.endSec + CTA_WINDOW_PAD_SEC
   );
 }
-
-export function captionAnchorForLine(
-  cues: readonly SceneCue[],
-  sourceTextRegions: readonly OccupiedRegion[],
-  line: { start: number; end: number },
-  frame: FrameSize,
-  verticalAnchor: number,
-): { anchor: number; scale: number } {
-  const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
-  const anchor =
-    active?.captionY !== undefined
-      ? active.captionY
-      : cues.length > 0 || sourceTextRegions.length > 0
-        ? captionAnchorAvoiding(
-            active?.layout ?? "full-bleed",
-            regionsDuring(sourceTextRegions, line.start, line.end),
-            active?.graphicRect,
-            frame,
-          )
-        : verticalAnchor;
-  return { anchor, scale: active?.captionScale ?? 1 };
-}
-
-export function hiddenAtFrame(
-  absFrame: number,
-  windows: readonly { start: number; end: number }[],
-  fps: number,
-): boolean {
-  return windows.some((w) => {
-    const { from, durationInFrames } = frameWindow(w.start, w.end, fps);
-    return absFrame >= from && absFrame < from + durationInFrames;
-  });
-}
-
-const CAPTION_CHAR_EM = 0.66;
-const CAPTION_WORD_GAP_EM = 0.28;
-
-export function estimateCaptionRows(
-  words: readonly string[],
-  fontSizePx: number,
-  availableWidthPx: number,
-): number {
-  let rows = 1;
-  let used = 0;
-  for (const word of words) {
-    const w = word.length * CAPTION_CHAR_EM * fontSizePx;
-    const next = used === 0 ? w : used + CAPTION_WORD_GAP_EM * fontSizePx + w;
-    if (used > 0 && next > availableWidthPx) {
-      rows += 1;
-      used = w;
-    } else {
-      used = next;
-    }
-  }
-  return rows;
-}
-
-export interface CaptionGeometryOpts {
-  cues?: readonly SceneCue[];
-  sourceTextRegions?: readonly OccupiedRegion[];
-  frame: FrameSize;
-  verticalAnchor?: number;
-  fontSizePx?: number;
-}
-
-function captionBlockExtent(line: CaptionLine, opts: CaptionGeometryOpts): { top: number; bottom: number } {
-  const { frame } = opts;
-  const { anchor, scale } = captionAnchorForLine(
-    opts.cues ?? [],
-    opts.sourceTextRegions ?? [],
-    line,
-    frame,
-    opts.verticalAnchor ?? DEFAULT_CAPTION_ANCHOR,
-  );
-  const fontPx = resolveCaptionFontSize(opts.fontSizePx, frame) * scale;
-  const texts = line.words.map((w) => w.text);
-  const direction = lineDirection(texts.join(" "));
-  const safe = safeAreaFor(frame);
-  const rows = estimateCaptionRows(texts, fontPx, frame.width * (1 - safe.left - safe.right));
-  const half = (rows * ((fontPx * captionLineHeightFor(direction)) / frame.height)) / 2;
-  return { top: anchor - half, bottom: anchor + half };
-}
-
-export function captionBlockTop(line: CaptionLine, opts: CaptionGeometryOpts): number {
-  return captionBlockExtent(line, opts).top;
-}
-
-export function captionBlockBottom(line: CaptionLine, opts: CaptionGeometryOpts): number {
-  return captionBlockExtent(line, opts).bottom;
-}
-
-export function captionTopAtFor(
-  lines: readonly CaptionLine[],
-  opts: CaptionGeometryOpts,
-): (tSec: number) => number | null {
-  return (tSec) => {
-    let top: number | null = null;
-    for (const line of lines) {
-      if (tSec < line.start || tSec >= line.end) continue;
-      const t = captionBlockTop(line, opts);
-      top = top === null ? t : Math.min(top, t);
-    }
-    return top;
-  };
-}
-
-export function captionBottomAtFor(
-  lines: readonly CaptionLine[],
-  opts: CaptionGeometryOpts,
-): (tSec: number) => number | null {
-  return (tSec) => {
-    let bottom: number | null = null;
-    for (const line of lines) {
-      if (tSec < line.start || tSec >= line.end) continue;
-      const b = captionBlockBottom(line, opts);
-      bottom = bottom === null ? b : Math.max(bottom, b);
-    }
-    return bottom;
-  };
-}
-
-
 
 /**
  * Registers the bundled Nastaliq face for this render. FontFace + delayRender

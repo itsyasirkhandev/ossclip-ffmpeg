@@ -166,24 +166,29 @@ describe("Inspector — Background & frame categories", () => {
       },
       onDocChange: (d) => (doc = d),
     });
+    const style = () => {
+      expect(doc).toBeDefined();
+      expect(doc!.frameStyle).toBeDefined();
+      return doc!.frameStyle!;
+    };
     await click("frame-card-padding-reset");
-    expect(doc?.frameStyle?.padding).toBe(5);
-    expect(doc?.frameStyle?.shadowBlur).toBe(99);
-    expect(doc?.frameStyle?.radius).toBe(99);
+    expect(style().padding).toBe(5);
+    expect(style().shadowBlur).toBe(99);
+    expect(style().radius).toBe(99);
 
     await click("frame-card-shadow-reset");
-    expect(doc?.frameStyle?.shadowBlur).toBe(35);
-    expect(doc?.frameStyle?.shadowOffsetY).toBe(15);
-    expect(doc?.frameStyle?.padding).toBe(5);
-    expect(doc?.frameStyle?.radius).toBe(99);
+    expect(style().shadowBlur).toBe(35);
+    expect(style().shadowOffsetY).toBe(15);
+    expect(style().padding).toBe(5);
+    expect(style().radius).toBe(99);
 
     await click("frame-card-border-reset");
-    expect(doc?.frameStyle?.radius).toBe(16);
-    expect(doc?.frameStyle?.borderWidth).toBe(4);
-    expect(doc?.frameStyle?.borderColor).toBe("rgba(255, 255, 255, 0.2)");
-    expect(doc?.frameStyle?.shadowBlur).toBe(35);
+    expect(style().radius).toBe(16);
+    expect(style().borderWidth).toBe(4);
+    expect(style().borderColor).toBe("rgba(255, 255, 255, 0.2)");
+    expect(style().shadowBlur).toBe(35);
     // Every reset keeps the background alone.
-    expect(doc?.frameStyle?.background).toEqual({ type: "wallpaper", file: wallpaperFile(1) });
+    expect(style().background).toEqual({ type: "wallpaper", file: wallpaperFile(1) });
   });
 
   it("the footer's Remove is the way back to a plain video: the key is deleted", async () => {

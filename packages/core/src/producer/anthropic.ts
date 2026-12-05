@@ -1,15 +1,58 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import type { z } from "zod/v4";
-import type { LlmProvider } from "./provider";
+import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import type { LlmUsage } from "./usage";
 
 export const DEFAULT_CLAUDE_MODEL = "claude-opus-5";
 
-/**
- * Claude via the official SDK with schema-constrained structured output.
- * Auth: ANTHROPIC_API_KEY env (SDK default resolution).
- */
+interface AnthropicUsagePayload {
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens?: number | null;
+  cache_creation_input_tokens?: number | null;
+}
+
+function buildAnthropicUsageRecord(args: {
+  provider: string;
+  model: string;
+  schemaName: string;
+  usage: AnthropicUsagePayload;
+  ms: number;
+}): LlmUsage {
+  const cached =
+    (args.usage.cache_read_input_tokens ?? 0) + (args.usage.cache_creation_input_tokens ?? 0);
+  return {
+    provider: args.provider,
+    model: args.model,
+    schemaName: args.schemaName,
+    inputTokens: args.usage.input_tokens + cached,
+    outputTokens: args.usage.output_tokens,
+    cachedInputTokens: cached,
+    exact: true,
+    billed: true,
+    ms: args.ms,
+  };
+}
+
+function unwrapAnthropicOutput<T>(response: {
+  stop_reason: string | null;
+  stop_details?: { category?: string | null } | null;
+  parsed_output: unknown;
+}): T {
+  if (response.stop_reason === "refusal") {
+    throw new Error(
+      `claude declined the request (${response.stop_details?.category ?? "unspecified"})`,
+    );
+  }
+  if (response.stop_reason === "max_tokens") {
+    throw new Error("claude output truncated at max_tokens");
+  }
+  if (response.parsed_output == null) {
+    throw new Error("claude returned no parseable structured output");
+  }
+  return response.parsed_output as T;
+}
+
 export class AnthropicProvider implements LlmProvider {
   readonly name = "claude";
   readonly usage: LlmUsage[] = [];
@@ -22,13 +65,7 @@ export class AnthropicProvider implements LlmProvider {
     this.client = new Anthropic(apiKey ? { apiKey } : {});
   }
 
-  async complete<T>(req: {
-    system: string;
-    user: string;
-    schema: z.ZodType<T>;
-    schemaName: string;
-    maxTokens?: number;
-  }): Promise<T> {
+  async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
     const started = Date.now();
     const response = await this.client.messages.parse({
       model: this.model,
@@ -37,37 +74,15 @@ export class AnthropicProvider implements LlmProvider {
       messages: [{ role: "user", content: req.user }],
       output_config: { format: zodOutputFormat(req.schema) },
     });
-    // Recorded before the failure checks: a refusal or a truncation still
-    // consumed tokens, and a run that fell over is exactly when the cost of
-    // getting there matters.
-    this.usage.push({
-      provider: this.name,
-      model: response.model ?? this.model,
-      schemaName: req.schemaName,
-      // The API reports cached tokens OUTSIDE `input_tokens`; ossclip's
-      // `inputTokens` means every input token however it was served, so they
-      // are folded in here and also reported separately for the discount note.
-      inputTokens:
-        response.usage.input_tokens +
-        (response.usage.cache_read_input_tokens ?? 0) +
-        (response.usage.cache_creation_input_tokens ?? 0),
-      outputTokens: response.usage.output_tokens,
-      cachedInputTokens:
-        (response.usage.cache_read_input_tokens ?? 0) +
-        (response.usage.cache_creation_input_tokens ?? 0),
-      exact: true,
-      billed: true,
-      ms: Date.now() - started,
-    });
-    if (response.stop_reason === "refusal") {
-      throw new Error(`claude declined the request (${response.stop_details?.category ?? "unspecified"})`);
-    }
-    if (response.stop_reason === "max_tokens") {
-      throw new Error("claude output truncated at max_tokens");
-    }
-    if (response.parsed_output == null) {
-      throw new Error("claude returned no parseable structured output");
-    }
-    return response.parsed_output as T;
+    this.usage.push(
+      buildAnthropicUsageRecord({
+        provider: this.name,
+        model: response.model ?? this.model,
+        schemaName: req.schemaName,
+        usage: response.usage,
+        ms: Date.now() - started,
+      }),
+    );
+    return unwrapAnthropicOutput<T>(response);
   }
 }

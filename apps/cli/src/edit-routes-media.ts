@@ -1,0 +1,409 @@
+import { existsSync, readFileSync } from "node:fs";
+import { copyFile, readFile, rename, unlink } from "node:fs/promises";
+import { type IncomingMessage, type ServerResponse } from "node:http";
+import { basename, dirname, extname, join } from "node:path";
+import { z } from "zod/v4";
+import {
+  LIBRARY_MAX_BYTES,
+  LibraryAddError,
+  OverrideDocSchema,
+  ProductionOverlaysSchema,
+  ProductionSfxSchema,
+  addLibraryEntry,
+  imageSize,
+  loadConfig,
+  loadLutLibrary,
+  mapFromKeptSpans,
+  matchLibrary,
+  overlayRematchGuards,
+  overlayStagedFile,
+  resolveColorGrade,
+  sniffImageFormat,
+  type Word,
+} from "@ossclip/core";
+import { NO_SUCH_LOGO_CANDIDATE } from "./logo-candidate-file";
+import { snapshotEntry, stageOverlayFiles } from "./overlays";
+import {
+  IMAGE_FORMAT_MIME,
+  IMAGE_SANDBOX_HEADERS,
+  LIBRARY_BODY_MAX_BYTES,
+  LibraryAddBodySchema,
+  MIME,
+  isInside,
+  isJsonRequest,
+  looksLikeHtml,
+  readJsonBody,
+  readProductionJson,
+  sendFile,
+  zodMessage,
+  type SendFn,
+} from "./edit-http";
+import { type EditContext } from "./edit-context";
+
+const CandidateIndexSchema = z.string().regex(/^[0-3]$/);
+const LibraryPreviewBodySchema = z.object({
+  source: z.union([
+    z.strictObject({ url: z.string().min(1) }),
+    z.strictObject({ path: z.string().min(1) }),
+    z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
+  ]),
+});
+
+async function readValidatedJson<T>(
+  req: IncomingMessage,
+  send: SendFn,
+  schema: z.ZodType<T>,
+  maxBytes: number,
+  overLimitMsg?: string,
+): Promise<T | null> {
+  if (!isJsonRequest(req)) {
+    send(415, { error: "expected content-type: application/json" });
+    return null;
+  }
+  const body = await readJsonBody(req, maxBytes, overLimitMsg);
+  if (!body.ok) {
+    send(400, { error: body.error });
+    return null;
+  }
+  const parsed = schema.safeParse(body.value);
+  if (!parsed.success) {
+    send(400, { error: zodMessage(parsed.error) });
+    return null;
+  }
+  return parsed.data;
+}
+
+function sendLibraryError(ctx: EditContext, send: SendFn, err: unknown): void {
+  const message = err instanceof Error ? err.message : String(err);
+  send(err instanceof LibraryAddError ? 400 : 500, { error: ctx.scrubLibraryPath(message) });
+}
+
+async function handleGetSfxPlan(ctx: EditContext, send: SendFn): Promise<void> {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const production = await readProductionJson(ctx.workdir);
+  if (!production) return send(200, { sfx: null, words: null });
+  const parsedSfx = ProductionSfxSchema.safeParse(production.sfx);
+  const words = ctx.repairedWords(production);
+  send(200, {
+    sfx: parsedSfx.success ? parsedSfx.data : null,
+    words: words === null ? null : words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
+  });
+}
+
+function handleGetSfxLibrary(ctx: EditContext, send: SendFn): void {
+  const library = ctx.sfxLibrary();
+  send(200, {
+    sounds: library.sounds.map((s) => ({
+      id: s.id,
+      whenToUse: s.whenToUse,
+      tags: s.tags,
+      gain: s.gain,
+      ...(s.durationSec !== undefined ? { durationSec: s.durationSec } : {}),
+      packName: s.packName,
+    })),
+    issues: library.issues,
+  });
+}
+
+function handleGetLuts(ctx: EditContext, send: SendFn): void {
+  const library = (ctx.opts.loadLuts ?? loadLutLibrary)();
+  const configGrade = resolveColorGrade((ctx.opts.loadCfg ?? loadConfig)().colorGrade, "config").grade;
+  send(200, {
+    items: library.items.map((l) => ({ id: l.id, title: l.title, file: basename(l.path) })),
+    issues: library.issues,
+    configGrade: configGrade ?? null,
+  });
+}
+
+function handleGetSfxAudio(ctx: EditContext, req: IncomingMessage, res: ServerResponse, url: URL, send: SendFn): void {
+  const id = url.searchParams.get("id") ?? "";
+  const sound = ctx.sfxLibrary().sounds.find((s) => s.id === id);
+  if (sound === undefined || !existsSync(sound.absPath)) {
+    return send(404, { error: `no sound "${id}" in the library` });
+  }
+  sendFile(req, res, sound.absPath, MIME[extname(sound.absPath).toLowerCase()] ?? "application/octet-stream", false);
+}
+
+function handleGetLibraryFile(ctx: EditContext, req: IncomingMessage, res: ServerResponse, url: URL, send: SendFn): void {
+  const id = url.searchParams.get("id") ?? "";
+  const entry = ctx.overlayLibrary().find((e) => e.id === id);
+  if (entry === undefined || !existsSync(entry.absPath)) {
+    return send(404, { error: `no "${id}" in the library` });
+  }
+  sendFile(req, res, entry.absPath, MIME[`.${entry.format}`] ?? "application/octet-stream", false, IMAGE_SANDBOX_HEADERS);
+}
+
+async function handleGetLogoCandidateFile(
+  ctx: EditContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  send: SendFn,
+): Promise<void> {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const n = CandidateIndexSchema.safeParse(url.searchParams.get("n") ?? "");
+  const file = n.success ? await ctx.logoCandidateFile(url.searchParams.get("suggestion") ?? "", Number(n.data)) : null;
+  if (file === null || !ctx.isCandidateFile(file)) return send(404, { error: NO_SUCH_LOGO_CANDIDATE });
+  sendFile(req, res, file, MIME[extname(file).toLowerCase()] ?? "application/octet-stream", false, IMAGE_SANDBOX_HEADERS);
+}
+
+function buildLibraryPreviewResponse(
+  bytes: Uint8Array,
+  fromUrl: boolean,
+): { ok: false; error: string } | { ok: true; payload: Record<string, unknown> } {
+  if (bytes.byteLength > LIBRARY_MAX_BYTES) {
+    const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
+    return { ok: false, error: `file is ${mb(bytes.byteLength)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB` };
+  }
+  const format = sniffImageFormat(bytes);
+  if (format === null) {
+    return {
+      ok: false,
+      error:
+        fromUrl && looksLikeHtml(bytes)
+          ? "that URL returned a web page, not an image"
+          : "file is not a supported image (png, jpg, webp, svg or gif)",
+    };
+  }
+  const size = imageSize(bytes);
+  return {
+    ok: true,
+    payload: {
+      format,
+      mimeType: IMAGE_FORMAT_MIME[format],
+      bytes: bytes.byteLength,
+      ...(size !== null ? { width: size.width, height: size.height } : {}),
+      data: Buffer.from(bytes).toString("base64"),
+    },
+  };
+}
+
+async function handleLibraryPreview(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
+  const data = await readValidatedJson(
+    req,
+    send,
+    LibraryPreviewBodySchema,
+    LIBRARY_BODY_MAX_BYTES,
+    `file is over the ${(LIBRARY_MAX_BYTES / (1024 * 1024)).toFixed(1)} MB limit`,
+  );
+  if (data === null) return;
+  try {
+    const resolved = await ctx.librarySourceBytes(data.source);
+    if (!resolved.ok) return send(400, { error: resolved.error });
+    const preview = buildLibraryPreviewResponse(resolved.bytes, "url" in data.source);
+    if (!preview.ok) return send(400, { error: preview.error });
+    send(200, preview.payload);
+  } catch (err) {
+    sendLibraryError(ctx, send, err);
+  }
+}
+
+async function handleLibraryAdd(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
+  const data = await readValidatedJson(
+    req,
+    send,
+    LibraryAddBodySchema,
+    LIBRARY_BODY_MAX_BYTES,
+    `file is over the ${(LIBRARY_MAX_BYTES / (1024 * 1024)).toFixed(1)} MB limit`,
+  );
+  if (data === null) return;
+  const { name, aliases, kind, source } = data;
+  try {
+    const resolved = await ctx.librarySourceBytes(source);
+    if (!resolved.ok) return send(400, { error: resolved.error });
+    const existing = await ctx.libraryEntryWithBytes(resolved.bytes);
+    if (existing !== undefined) return send(200, { entry: ctx.libraryEntryMeta(existing) });
+    const entry = await addLibraryEntry(
+      resolved.bytes,
+      { name, ...(aliases !== undefined ? { aliases } : {}), ...(kind !== undefined ? { kind } : {}) },
+      ctx.libraryDir(),
+    );
+    send(201, { entry: ctx.libraryEntryMeta(entry) });
+  } catch (err) {
+    sendLibraryError(ctx, send, err);
+  }
+}
+
+async function handleGetOverlaysPlan(ctx: EditContext, send: SendFn): Promise<void> {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const production = await readProductionJson(ctx.workdir);
+  if (!production) return send(200, { overlays: null, words: null });
+  const parsedOverlays = ProductionOverlaysSchema.safeParse(production.overlays);
+  const words = ctx.repairedWords(production)?.map(({ text, start, end }) => ({ text, start, end })) ?? null;
+  send(200, { overlays: parsedOverlays.success ? parsedOverlays.data : null, words });
+}
+
+async function handleOverlaysStage(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const data = await readValidatedJson(req, send, z.object({ entryId: z.string().min(1) }), 64 * 1024);
+  if (data === null) return;
+  const library = ctx.overlayLibrary();
+  const entry = library.find((e) => e.id === data.entryId);
+  if (entry === undefined) return send(404, { error: `no "${data.entryId}" in the library` });
+  const snapshot = snapshotEntry(entry);
+  const workCopy = join(ctx.workdir, ...overlayStagedFile(snapshot).split("/"));
+  if (existsSync(workCopy)) {
+    const tmp = `${workCopy}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      await copyFile(entry.absPath, tmp);
+      await rename(tmp, workCopy);
+    } catch (err) {
+      await unlink(tmp).catch(() => {});
+      const message = err instanceof Error ? err.message : String(err);
+      return send(500, { error: ctx.scrubLibraryPath(`could not copy "${entry.id}": ${message}`) });
+    }
+  }
+  const staged = stageOverlayFiles([snapshot], library, ctx.workdir, ctx.workdir);
+  if (staged.issues.length > 0) return send(400, { error: ctx.scrubLibraryPath(staged.issues.join("; ")) });
+  send(200, { entry: snapshot });
+}
+
+async function mapWordsToKeptSpans(
+  propsPath: string,
+  words: Word[],
+): Promise<{
+  timed: Word[];
+  kept: ((i: number) => boolean) | undefined;
+  keptMap: ReturnType<typeof mapFromKeptSpans> | undefined;
+}> {
+  try {
+    const spans = z
+      .array(z.object({ srcIn: z.number(), srcOut: z.number(), outIn: z.number(), outOut: z.number() }))
+      .safeParse((JSON.parse(await readFile(propsPath, "utf8")) as { spans?: unknown }).spans);
+    if (spans.success && spans.data.length > 0) {
+      const keptMap = mapFromKeptSpans(spans.data);
+      const mapped = words.map((w) => keptMap.mapWord(w));
+      const timed = words.map((w, i) => (mapped[i] ? { ...w, start: mapped[i]!.start, end: mapped[i]!.end } : w));
+      return { timed, kept: (i: number) => mapped[i] !== null, keptMap };
+    }
+  } catch {
+    // fallback to source time
+  }
+  return { timed: words, kept: undefined, keptMap: undefined };
+}
+
+async function handleOverlaysMatch(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const data = await readValidatedJson(req, send, z.object({ overlays: OverrideDocSchema.shape.overlays }), 4 * 1024 * 1024);
+  if (data === null) return;
+  const production = (await readProductionJson(ctx.workdir)) ?? {};
+  const words = ctx.repairedWords(production);
+  if (words === null) return send(400, { error: "this project has no transcript to match against — re-run produce" });
+  const planParse = ProductionOverlaysSchema.safeParse(production.overlays);
+  const plan = planParse.success ? planParse.data : undefined;
+  const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx.propsPath(), words);
+  const { skipEntryIds: handled, occupiedStarts } = overlayRematchGuards(plan, data.overlays, words, keptMap);
+  const library = ctx.overlayLibrary();
+  const matched = matchLibrary(timed, library, { kept, skipEntryIds: handled, occupiedStarts });
+  const skipped = matchLibrary(timed, library, { kept, minGapSec: 0 }).placements.filter((p) => handled.has(p.entryId)).length;
+  const used = new Set(matched.placements.map((p) => p.entryId));
+  const entries = library.filter((e) => used.has(e.id)).map(snapshotEntry);
+  const staged = stageOverlayFiles(entries, library, ctx.workdir, ctx.workdir);
+  const stagedIds = new Set(entries.filter((e) => staged.staged.has(overlayStagedFile(e))).map((e) => e.id));
+  const dropped = [
+    ...matched.dropped.map((d) => ({ entryId: d.entryId, word: d.word, reason: "too close to another overlay" })),
+    ...matched.placements
+      .filter((p) => !stagedIds.has(p.entryId))
+      .map((p) => ({
+        entryId: p.entryId,
+        word: p.word,
+        reason: ctx.scrubLibraryPath(
+          staged.issues.find((i) => i.startsWith(`"${entries.find((e) => e.id === p.entryId)?.name ?? p.entryId}":`)) ??
+            "its file could not be staged",
+        ),
+      })),
+  ];
+  send(200, {
+    placements: matched.placements.filter((p) => stagedIds.has(p.entryId)),
+    entries: entries.filter((e) => stagedIds.has(e.id)),
+    skipped,
+    dropped,
+  });
+}
+
+function readLegacySourcePath(workdir: string): string | null {
+  const prodFile = join(workdir, "production.json");
+  if (!existsSync(prodFile)) return null;
+  try {
+    const prod = JSON.parse(readFileSync(prodFile, "utf8")) as { source?: { path?: string } };
+    return prod.source?.path ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function tryResolveLegacyMediaFile(workdir: string, relName: string): string | null {
+  const sourcePath = readLegacySourcePath(workdir);
+  if (!sourcePath) return null;
+  if (basename(sourcePath) === relName && existsSync(sourcePath)) return sourcePath;
+  const sourceDirFile = join(dirname(sourcePath), relName);
+  return isInside(dirname(sourcePath), sourceDirFile) && existsSync(sourceDirFile) ? sourceDirFile : null;
+}
+
+function handleGetMedia(ctx: EditContext, req: IncomingMessage, res: ServerResponse, url: URL, send: SendFn): void {
+  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  const relName = decodeURIComponent(url.pathname.slice("/media/".length));
+  const file = join(ctx.workdir, relName);
+  if (isInside(ctx.workdir, file) && existsSync(file)) {
+    const type = MIME[extname(file)] ?? "application/octet-stream";
+    sendFile(req, res, file, type, true, type === "image/svg+xml" ? IMAGE_SANDBOX_HEADERS : {});
+    return;
+  }
+  const legacy = tryResolveLegacyMediaFile(ctx.workdir, relName);
+  if (legacy !== null) {
+    sendFile(req, res, legacy, MIME[extname(legacy)] ?? "application/octet-stream", true);
+    return;
+  }
+  send(404, { error: "not found" });
+}
+
+type MediaHandler = (
+  ctx: EditContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  send: SendFn,
+) => Promise<void> | void;
+
+const MEDIA_ROUTES: Record<string, MediaHandler> = {
+  "GET /api/sfx/plan": (ctx, _req, _res, _url, send) => handleGetSfxPlan(ctx, send),
+  "GET /api/sfx/library": (ctx, _req, _res, _url, send) => handleGetSfxLibrary(ctx, send),
+  "GET /api/luts": (ctx, _req, _res, _url, send) => handleGetLuts(ctx, send),
+  "GET /api/sfx/audio": (ctx, req, res, url, send) => handleGetSfxAudio(ctx, req, res, url, send),
+  "GET /api/library": (ctx, _req, _res, _url, send) => send(200, { entries: ctx.overlayLibrary().map(ctx.libraryEntryMeta) }),
+  "GET /api/library/file": (ctx, req, res, url, send) => handleGetLibraryFile(ctx, req, res, url, send),
+  "GET /api/logo-candidates/file": (ctx, req, res, url, send) => handleGetLogoCandidateFile(ctx, req, res, url, send),
+  "POST /api/library/preview": (ctx, req, _res, _url, send) => handleLibraryPreview(ctx, req, send),
+  "POST /api/library": (ctx, req, _res, _url, send) => handleLibraryAdd(ctx, req, send),
+  "GET /api/overlays/plan": (ctx, _req, _res, _url, send) => handleGetOverlaysPlan(ctx, send),
+  "POST /api/overlays/stage": (ctx, req, _res, _url, send) => handleOverlaysStage(ctx, req, send),
+  "POST /api/overlays/match": (ctx, req, _res, _url, send) => handleOverlaysMatch(ctx, req, send),
+};
+
+export async function handleMediaAndStaticRoute(
+  ctx: EditContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  url: URL,
+  send: SendFn,
+): Promise<boolean> {
+  const handler = MEDIA_ROUTES[`${req.method ?? "GET"} ${url.pathname}`];
+  if (handler) {
+    await handler(ctx, req, res, url, send);
+    return true;
+  }
+  if (url.pathname.startsWith("/media/")) {
+    handleGetMedia(ctx, req, res, url, send);
+    return true;
+  }
+  const pageDir = ctx.opts.pageDir;
+  if (pageDir) {
+    const rel = url.pathname === "/" ? "index.html" : decodeURIComponent(url.pathname.slice(1));
+    const file = join(pageDir, rel);
+    if (isInside(pageDir, file) && existsSync(file)) {
+      sendFile(req, res, file, MIME[extname(file)] ?? "text/plain", false);
+      return true;
+    }
+  }
+  return false;
+}

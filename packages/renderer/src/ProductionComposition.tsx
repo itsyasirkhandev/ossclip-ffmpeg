@@ -205,34 +205,113 @@ function prepareCompositionData(args: {
   return { src, punchPlan, coverInVideoProps, sfx, grade, resolvedRedactions, overlays, cardWindows };
 }
 
-export const ProductionComposition: React.FC<ProductionCompProps> = ({
-  videoFileName,
-  spans,
-  captionLines,
-  sceneCues,
-  theme,
-  settings,
-  face,
-  zoomPlan,
-  ctaKeyword,
-  ctaWindow,
-  sourceTextRegions,
-  contentTimeline,
-  framingTimeline,
-  sourceSize,
-  contentCropMode,
-  sourceFit,
-  watermark,
-  captionsHidden,
-  staticCamera,
-  punch,
-  coverInVideo,
-  sfxCues,
-  colorGrade,
-  frameStyle,
-  redactions,
-  overlayCues,
-}) => {
+function buildEdlVideoProps(args: {
+  src: string;
+  spans: ProductionCompProps["spans"];
+  sceneCues: ProductionCompProps["sceneCues"];
+  punchPlan: PunchPlan | null;
+  sourceFit: ProductionCompProps["sourceFit"];
+  staticCamera: boolean | undefined;
+  resolvedRedactions: ReturnType<typeof redactionsPropsFor>;
+}) {
+  const gainSegments = args.sceneCues.flatMap((c) =>
+    c.video?.volume !== undefined && c.video.volume !== 1
+      ? [{ startSec: c.startSec, endSec: c.endSec, gain: c.video.volume }]
+      : [],
+  );
+  return {
+    src: args.src,
+    spans: args.spans,
+    ...(gainSegments.length > 0 ? { gain: gainSegments } : {}),
+    ...(args.punchPlan ? { punch: args.punchPlan } : {}),
+    ...(args.sourceFit === "contain" ? { punchInScale: 1, background: "transparent" } : {}),
+    ...(args.staticCamera === true ? { punchInScale: 1 } : {}),
+    ...(args.resolvedRedactions.length > 0 ? { redactions: args.resolvedRedactions } : {}),
+  };
+}
+
+const EmptyProductionFallback: React.FC = () => (
+  <AbsoluteFill
+    style={{
+      backgroundColor: "#111",
+      color: "#888",
+      alignItems: "center",
+      justifyContent: "center",
+      fontFamily: "monospace",
+      fontSize: 40,
+    }}
+  >
+    no production loaded
+  </AbsoluteFill>
+);
+
+const ProductionOverlays: React.FC<{
+  props: ProductionCompProps;
+  captionsVisible: boolean;
+  sfx: SfxCueProps[];
+  overlays: OverlayCueProps[];
+  cardWindows: Array<{ start: number; end: number }>;
+  coverInVideoProps: CoverInVideoProps | null;
+  overlayGeometry: ReturnType<typeof overlayGeometryFor>;
+}> = ({ props, captionsVisible, sfx, overlays, cardWindows, coverInVideoProps, overlayGeometry }) => (
+  <>
+    {sfx.length > 0 ? <SfxTrack cues={sfx} /> : null}
+    {captionsVisible ? (
+      <CaptionTrack
+        lines={props.captionLines}
+        cues={props.sceneCues}
+        activeColor={props.theme.accent}
+        theme={props.theme}
+        ctaKeyword={props.ctaKeyword}
+        ctaWindow={props.ctaWindow}
+        sourceTextRegions={props.sourceTextRegions}
+        {...(cardWindows.length > 0 ? { hideDuring: cardWindows } : {})}
+      />
+    ) : null}
+    {overlays.length > 0 ? (
+      <OverlayTrack
+        cues={overlays}
+        captionTopAt={overlayGeometry.captionTopAt}
+        captionBottomAt={overlayGeometry.captionBottomAt}
+        graphicRectAt={overlayGeometry.graphicRectAt}
+      />
+    ) : null}
+    {showWatermark(props.watermark) ? (
+      <Watermark
+        theme={props.theme}
+        frame={{ width: props.settings.width, height: props.settings.height }}
+      />
+    ) : null}
+    {coverInVideoProps ? <CoverInVideo cover={coverInVideoProps} /> : null}
+  </>
+);
+
+export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
+  const {
+    videoFileName,
+    spans,
+    captionLines,
+    sceneCues,
+    theme,
+    settings,
+    face,
+    zoomPlan,
+    sourceTextRegions,
+    contentTimeline,
+    framingTimeline,
+    sourceSize,
+    contentCropMode,
+    sourceFit,
+    captionsHidden,
+    staticCamera,
+    punch,
+    coverInVideo,
+    sfxCues,
+    colorGrade,
+    frameStyle,
+    redactions,
+    overlayCues,
+  } = props;
   const captionsVisible = showCaptions(captionsHidden);
   const overlayGeometry = React.useMemo(
     () =>
@@ -245,31 +324,29 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
       }),
     [captionsHidden, captionLines, sceneCues, sourceTextRegions, settings.width, settings.height],
   );
-  if (!videoFileName) {
-    return (
-      <AbsoluteFill
-        style={{
-          backgroundColor: "#111",
-          color: "#888",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: "monospace",
-          fontSize: 40,
-        }}
-      >
-        no production loaded
-      </AbsoluteFill>
-    );
-  }
-  const { src, punchPlan, coverInVideoProps, sfx, grade, resolvedRedactions, overlays, cardWindows } = prepareCompositionData({ videoFileName, sourceFit, staticCamera, punch, coverInVideo, sfxCues, colorGrade, redactions, overlayCues });
-  // Per-window user gain (`video.volume` on a cue, 2026-08-31): cue windows
-  // become EdlVideo gain segments. Only non-unity entries — an empty list is
-  // the pre-feature audio graph, byte for byte.
-  const gainSegments = sceneCues.flatMap((c) =>
-    c.video?.volume !== undefined && c.video.volume !== 1
-      ? [{ startSec: c.startSec, endSec: c.endSec, gain: c.video.volume }]
-      : [],
-  );
+  if (!videoFileName) return <EmptyProductionFallback />;
+
+  const prepared = prepareCompositionData({
+    videoFileName,
+    sourceFit,
+    staticCamera,
+    punch,
+    coverInVideo,
+    sfxCues,
+    colorGrade,
+    redactions,
+    overlayCues,
+  });
+  const edlVideoProps = buildEdlVideoProps({
+    src: prepared.src,
+    spans,
+    sceneCues,
+    punchPlan: prepared.punchPlan,
+    sourceFit,
+    staticCamera,
+    resolvedRedactions: prepared.resolvedRedactions,
+  });
+
   return (
     <AbsoluteFill style={{ backgroundColor: "black" }}>
       <VideoStage
@@ -284,72 +361,21 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
         sourceSize={sourceSize}
         contentCropMode={contentCropMode}
         sourceFit={sourceFit}
-        colorGrade={grade}
+        colorGrade={prepared.grade}
         frameStyle={frameStyle}
       >
-        {/* Under `contain` the cut punch-in would scale an exactly-fitted
-            picture and crop it back, and the video's own black backing would
-            paint over the stage backdrop in the inset margins — so both are
-            neutralised here rather than inside EdlVideo, which has no idea
-            what shape its slot is. */}
-        <EdlVideo
-          src={src}
-          spans={spans}
-          {...(gainSegments.length > 0 ? { gain: gainSegments } : {})}
-          {...(punchPlan ? { punch: punchPlan } : {})}
-          {...(sourceFit === "contain" ? { punchInScale: 1, background: "transparent" } : {})}
-          {...(staticCamera === true ? { punchInScale: 1 } : {})}
-          {...(resolvedRedactions.length > 0 ? { redactions: resolvedRedactions } : {})}
-        />
+        <EdlVideo {...edlVideoProps} />
       </VideoStage>
       <SceneLayer cues={sceneCues} theme={theme} />
-      {/* After the scene layer, before the captions: the track draws nothing,
-          so its position is about the audio graph, not the stacking order —
-          and mounted only when there ARE cues, so a run without --sfx builds
-          the same tree it always did (SfxTrack.tsx has the loudnorm argument
-          for why the mixing happens in here at all). */}
-      {sfx.length > 0 ? <SfxTrack cues={sfx} /> : null}
-      {/* Hidden pulls the WHOLE layer, CTA keyword styling included: the
-          §16/§22 quote-and-capitalize treatment is a styling OF caption
-          words — there is no keyword to emphasize once the track is gone.
-          ACCEPTED trade, and it answers the field question outright: yes,
-          --no-captions (or the editor's Captions toggle) also removes the
-          CTA emphasis, rather than promoting the keyword to some new
-          caption-less overlay this feature never designed. */}
-      {captionsVisible ? (
-        <CaptionTrack
-          lines={captionLines}
-          cues={sceneCues}
-          activeColor={theme.accent}
-          theme={theme}
-          ctaKeyword={ctaKeyword}
-          ctaWindow={ctaWindow}
-          sourceTextRegions={sourceTextRegions}
-          {...(cardWindows.length > 0 ? { hideDuring: cardWindows } : {})}
-        />
-      ) : null}
-      {overlays.length > 0 ? (
-        <OverlayTrack
-          cues={overlays}
-          captionTopAt={overlayGeometry.captionTopAt}
-          captionBottomAt={overlayGeometry.captionBottomAt}
-          graphicRectAt={overlayGeometry.graphicRectAt}
-        />
-      ) : null}
-      {/* Its own TOP layer, above scenes and captions: the credit must never
-          be occluded by a graphic, and living outside SceneLayer keeps it out
-          of the editor's cue-driven world entirely (see Watermark.tsx for the
-          hit-testing reasoning). Sized from `settings` so both shapes place
-          it inside their own safe area. */}
-      {showWatermark(watermark) ? (
-        <Watermark theme={theme} frame={{ width: settings.width, height: settings.height }} />
-      ) : null}
-      {/* LAST, so it is above even the credit: for the frames it covers, the
-          cover IS the video — a wordmark or a caption showing through would
-          be exactly the composite the overlay exists to avoid. It occupies
-          only its own opening window (CoverInVideo mounts a Sequence), so
-          everything above renders normally the moment it ends. */}
-      {coverInVideoProps ? <CoverInVideo cover={coverInVideoProps} /> : null}
+      <ProductionOverlays
+        props={props}
+        captionsVisible={captionsVisible}
+        sfx={prepared.sfx}
+        overlays={prepared.overlays}
+        cardWindows={prepared.cardWindows}
+        coverInVideoProps={prepared.coverInVideoProps}
+        overlayGeometry={overlayGeometry}
+      />
     </AbsoluteFill>
   );
 };

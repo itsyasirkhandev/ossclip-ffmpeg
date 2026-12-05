@@ -92,68 +92,47 @@ export interface ProduceAnswers {
   extras: ProduceExtras;
 }
 
-export function produceArgv(a: ProduceAnswers): string[] {
-  const argv = ["produce", a.input];
+function pushIf(argv: string[], cond: boolean, ...tokens: string[]): void {
+  if (cond) argv.push(...tokens);
+}
 
-  // A flag whose value equals the default is NEVER emitted. A wizard run
-  // where every answer was the default must teach `ossclip produce <file>`
-  // and nothing more — anything longer becomes a command line the user
-  // copies forever without knowing which parts mattered.
-  if (a.aspect !== "9:16") argv.push("--aspect", a.aspect);
-  if (a.resolution && a.resolution !== "1080") argv.push("--resolution", a.resolution);
-  if (a.cleanup !== "standard") argv.push("--cleanup", a.cleanup);
-  if (a.out) argv.push("--out", a.out);
-  // Rendering is the CLI's default, so only reviewing is worth saying — the
-  // rule above is about the DEFAULT, not about which option the prompt
-  // preselected. --out still travels either way: nothing renders now, but the
-  // editor's Render button replays command.json, and that is where out lands.
-  if (a.review === true) argv.push("--review");
+function pushVal(argv: string[], flag: string, value: string | undefined): void {
+  if (value) argv.push(flag, value);
+}
 
-  if (a.graphics) {
-    argv.push("--produce");
-    // Intent feeds the producer brain, which only runs under --produce —
-    // emitting it alone would be a flag with nothing to act on.
-    if (a.intent) argv.push("--intent", a.intent);
-  }
-
-  const e = a.extras;
+function appendExtraFlags(argv: string[], e: ProduceExtras): void {
   if (e.clip !== undefined) argv.push("--clip", String(e.clip));
-  if (e.sourceFit === "contain") argv.push("--source-fit", "contain");
-  if (e.speaker) argv.push("--speaker", e.speaker);
-  if (e.whisperModel) argv.push("--whisper-model", e.whisperModel);
-  // Empty answer means "whisper's default (en)" — the elision rule above:
-  // no flag whose value equals the default.
-  if (e.whisperLanguage) argv.push("--whisper-language", e.whisperLanguage);
-  if (e.blooperMarker) argv.push("--blooper-marker", e.blooperMarker);
-  if (e.sourceIsEdited === true) argv.push("--source-is-edited");
-  if (e.watermark === true) argv.push("--watermark");
-  // Strict `=== false` (never `!e.captions`): undefined means "the default,
-  // on" and must emit nothing per the elision rule above.
-  if (e.captions === false) argv.push("--no-captions");
-  // Same strict rule: only the wizard's OFF tick emits, and only the
-  // negative spelling — auto must stay an ABSENT flag, or the taught
-  // command line restates a default.
-  if (e.jumpCuts === false) argv.push("--no-jump-cuts");
-  if (e.subjectTracking === true) argv.push("--subject-tracking");
-  if (e.redact === true) argv.push("--redact");
-  // One flag, never both: `--sfx-level` already implies `--sfx` (program.ts's
-  // `sfxFlag`), which is why replay-argv pins a level WITHOUT the switch too —
-  // emitting the pair would teach a flag that changes nothing. And `normal` is
-  // the CLI's own default, so naming it would restate a default per the
-  // elision rule above: a normal-level run's whole sound design is `--sfx`.
+  pushIf(argv, e.sourceFit === "contain", "--source-fit", "contain");
+  pushVal(argv, "--speaker", e.speaker);
+  pushVal(argv, "--whisper-model", e.whisperModel);
+  pushVal(argv, "--whisper-language", e.whisperLanguage);
+  pushVal(argv, "--blooper-marker", e.blooperMarker);
+  pushIf(argv, e.sourceIsEdited === true, "--source-is-edited");
+  pushIf(argv, e.watermark === true, "--watermark");
+  pushIf(argv, e.captions === false, "--no-captions");
+  pushIf(argv, e.jumpCuts === false, "--no-jump-cuts");
+  pushIf(argv, e.subjectTracking === true, "--subject-tracking");
+  pushIf(argv, e.redact === true, "--redact");
   if (e.sfx === "normal") argv.push("--sfx");
   else if (e.sfx !== undefined) argv.push("--sfx-level", e.sfx);
-  // Watermark's shape: only the ON tick emits (off is the default, elided),
-  // and the portrait only rides along with a value — the wizard already
-  // dropped empty answers.
-  if (e.youtube === true) argv.push("--youtube");
-  // The youtube follow-ups ride only with a value, portrait's exact rule:
-  // the wizard already dropped empty answers, and an unset field means "the
-  // config decides" — emitting a bare flag would be a commander error.
-  if (e.audience) argv.push("--audience", e.audience);
-  if (e.portrait) argv.push("--portrait", e.portrait);
-  if (e.thumbnailBrief) argv.push("--thumbnail-brief", e.thumbnailBrief);
-  if (e.llm) argv.push("--llm", e.llm);
+  pushIf(argv, e.youtube === true, "--youtube");
+  pushVal(argv, "--audience", e.audience);
+  pushVal(argv, "--portrait", e.portrait);
+  pushVal(argv, "--thumbnail-brief", e.thumbnailBrief);
+  pushVal(argv, "--llm", e.llm);
+}
 
+export function produceArgv(a: ProduceAnswers): string[] {
+  const argv = ["produce", a.input];
+  pushIf(argv, a.aspect !== "9:16", "--aspect", a.aspect);
+  pushIf(argv, Boolean(a.resolution && a.resolution !== "1080"), "--resolution", a.resolution ?? "");
+  pushIf(argv, a.cleanup !== "standard", "--cleanup", a.cleanup);
+  pushVal(argv, "--out", a.out);
+  pushIf(argv, a.review === true, "--review");
+  if (a.graphics) {
+    argv.push("--produce");
+    pushVal(argv, "--intent", a.intent);
+  }
+  appendExtraFlags(argv, a.extras);
   return argv;
 }

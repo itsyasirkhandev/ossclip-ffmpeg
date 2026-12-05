@@ -140,45 +140,140 @@ export const VideoStage: React.FC<{
   });
 
   const stage = (
-    <>
-      {colorGrade && computed.gradeId ? (
-        <ColorGradeFilterDefs gradeId={computed.gradeId} colorGrade={colorGrade} />
-      ) : null}
-      <AbsoluteFill style={{ background: theme.bg, opacity: computed.backdrop }} />
-      <div data-edit-video={computed.activeCueId} style={computed.slotStyle}>
-        <div style={computed.mediaStyle}>
-          {computed.fitContain ? (
-            <FitBox source={sourceSize!} slot={computed.slotSize}>
-              {children}
-            </FitBox>
-          ) : (
-            <ContentCrop
-              timeline={contentTimeline}
-              framing={framingTimeline}
-              spans={spans}
-              sourceSize={sourceSize}
-              mode={contentCropMode}
-              tSec={t}
-              slot={computed.slotSize}
-              posX={computed.slot.objectPosX}
-              posY={computed.slot.objectPosY}
-            >
-              {children}
-            </ContentCrop>
-          )}
-        </div>
-        <div style={{ position: "absolute", inset: 0, background: "black", opacity: computed.slot.dim }} />
-      </div>
-    </>
+    <StageContent
+      colorGrade={colorGrade}
+      computed={computed}
+      themeBg={theme.bg}
+      contentTimeline={contentTimeline}
+      framingTimeline={framingTimeline}
+      spans={spans}
+      sourceSize={sourceSize}
+      contentCropMode={contentCropMode}
+      tSec={t}
+    >
+      {children}
+    </StageContent>
   );
 
-  if (!frameStyle || !computed.chrome) return <AbsoluteFill>{stage}</AbsoluteFill>;
   return (
-    <FramedStageChrome frameStyle={frameStyle} chrome={computed.chrome} themeBg={theme.bg}>
+    <StageShell frameStyle={frameStyle} chrome={computed.chrome} themeBg={theme.bg}>
       {stage}
+    </StageShell>
+  );
+};
+
+const StageShell: React.FC<{
+  frameStyle: FrameStyle | undefined;
+  chrome: ReturnType<typeof computeVideoStageState>["chrome"];
+  themeBg: string;
+  children: React.ReactNode;
+}> = ({ frameStyle, chrome, themeBg, children }) => {
+  if (!frameStyle || !chrome) return <AbsoluteFill>{children}</AbsoluteFill>;
+  return (
+    <FramedStageChrome frameStyle={frameStyle} chrome={chrome} themeBg={themeBg}>
+      {children}
     </FramedStageChrome>
   );
 };
+
+const StageMedia: React.FC<{
+  fitContain: boolean;
+  sourceSize: { width: number; height: number } | undefined;
+  slotSize: { width: number; height: number };
+  contentTimeline: ContentRectSegment[] | undefined;
+  framingTimeline: FramingSegment[] | undefined;
+  spans: SpanLike[] | undefined;
+  contentCropMode: ContentCropMode;
+  tSec: number;
+  posX: number;
+  posY: number;
+  children: React.ReactNode;
+}> = ({
+  fitContain,
+  sourceSize,
+  slotSize,
+  contentTimeline,
+  framingTimeline,
+  spans,
+  contentCropMode,
+  tSec,
+  posX,
+  posY,
+  children,
+}) => {
+  if (fitContain) {
+    return (
+      <FitBox source={sourceSize!} slot={slotSize}>
+        {children}
+      </FitBox>
+    );
+  }
+  return (
+    <ContentCrop
+      timeline={contentTimeline}
+      framing={framingTimeline}
+      spans={spans}
+      sourceSize={sourceSize}
+      mode={contentCropMode}
+      tSec={tSec}
+      slot={slotSize}
+      posX={posX}
+      posY={posY}
+    >
+      {children}
+    </ContentCrop>
+  );
+};
+
+const StageContent: React.FC<{
+  colorGrade: ColorGradeProps | null | undefined;
+  computed: ReturnType<typeof computeVideoStageState>;
+  themeBg: string;
+  contentTimeline: ContentRectSegment[] | undefined;
+  framingTimeline: FramingSegment[] | undefined;
+  spans: SpanLike[] | undefined;
+  sourceSize: { width: number; height: number } | undefined;
+  contentCropMode: ContentCropMode;
+  tSec: number;
+  children: React.ReactNode;
+}> = ({
+  colorGrade,
+  computed,
+  themeBg,
+  contentTimeline,
+  framingTimeline,
+  spans,
+  sourceSize,
+  contentCropMode,
+  tSec,
+  children,
+}) => (
+  <>
+    {colorGrade && computed.gradeId ? (
+      <ColorGradeFilterDefs gradeId={computed.gradeId} colorGrade={colorGrade} />
+    ) : null}
+    <AbsoluteFill style={{ background: themeBg, opacity: computed.backdrop }} />
+    <div data-edit-video={computed.activeCueId} style={computed.slotStyle}>
+      <div style={computed.mediaStyle}>
+        <StageMedia
+          fitContain={computed.fitContain}
+          sourceSize={sourceSize}
+          slotSize={computed.slotSize}
+          contentTimeline={contentTimeline}
+          framingTimeline={framingTimeline}
+          spans={spans}
+          contentCropMode={contentCropMode}
+          tSec={tSec}
+          posX={computed.slot.objectPosX}
+          posY={computed.slot.objectPosY}
+        >
+          {children}
+        </StageMedia>
+      </div>
+      <div style={{ position: "absolute", inset: 0, background: "black", opacity: computed.slot.dim }} />
+    </div>
+  </>
+);
 
 function resolveAutoZoom(
   zoomPlan: ZoomSegment[] | undefined,
