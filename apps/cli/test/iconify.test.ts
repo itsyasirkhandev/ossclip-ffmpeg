@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  ICONIFY_LOGO_PREFIXES,
+  fetchIconifySvg,
+  iconifyDisplayName,
+  iconifySvgUrl,
+  isValidHexColor,
+  parseIconifyId,
+  searchIconify,
+} from "../src/iconify";
+
+const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
+
+describe("iconify helpers", () => {
+  it("validates prefix:name ids and rejects traversal or garbage", () => {
+    expect(parseIconifyId("logos:react")).toEqual({ prefix: "logos", name: "react" });
+    expect(parseIconifyId("simple-icons:next-dot-js")).toEqual({ prefix: "simple-icons", name: "next-dot-js" });
+    expect(parseIconifyId("../etc:passwd")).toBeNull();
+    expect(parseIconifyId("logos/react")).toBeNull();
+    expect(parseIconifyId("logos:React")).toBeNull();
+    expect(parseIconifyId("")).toBeNull();
+  });
+
+  it("validates 3-digit and 6-digit hex colors", () => {
+    expect(isValidHexColor("#fff")).toBe(true);
+    expect(isValidHexColor("#00E5A3")).toBe(true);
+    expect(isValidHexColor("red")).toBe(false);
+    expect(isValidHexColor("#12345")).toBe(false);
+  });
+
+  it("derives readable display names and strips trailing noise suffixes", () => {
+    expect(iconifyDisplayName("logos:react")).toBe("React");
+    expect(iconifyDisplayName("skill-icons:nextjs-dark")).toBe("Nextjs");
+    expect(iconifyDisplayName("logos:google-cloud-icon")).toBe("Google Cloud");
+    expect(iconifyDisplayName("logos:go")).toBe("GO");
+  });
+
+  it("builds SVG URLs with height and optional color", () => {
+    expect(iconifySvgUrl("logos:react")).toBe("https://api.iconify.design/logos/react.svg?height=256");
+    expect(iconifySvgUrl("simple-icons:github", { color: "#FFFFFF", height: 128 })).toBe(
+      "https://api.iconify.design/simple-icons/github.svg?height=128&color=%23FFFFFF",
+    );
+    expect(() => iconifySvgUrl("bad/id")).toThrow(/invalid Iconify icon id/);
+    expect(() => iconifySvgUrl("logos:react", { color: "not-a-color" })).toThrow(/invalid hex color/);
+  });
+
+  it("searches Iconify with brand logo prefixes by default and all icons when requested", async () => {
+    const calls: string[] = [];
+    const fakeFetch = vi.fn(async (input: string | URL | Request) => {
+      calls.push(String(input));
+      return new Response(
+        JSON.stringify({
+          icons: ["logos:react", "simple-icons:react"],
+          total: 2,
+          collections: {
+            logos: { name: "SVG Logos", palette: true },
+            "simple-icons": { name: "Simple Icons", palette: false },
+          },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as unknown as typeof fetch;
+
+    const logos = await searchIconify("react", { fetch: fakeFetch });
+    expect(calls[0]).toContain(`prefixes=${encodeURIComponent(ICONIFY_LOGO_PREFIXES.join(","))}`);
+    expect(logos.total).toBe(2);
+    expect(logos.icons).toEqual([
+      {
+        id: "logos:react",
+        prefix: "logos",
+        name: "react",
+        displayName: "React",
+        collectionName: "SVG Logos",
+        hasPalette: true,
+      },
+      {
+        id: "simple-icons:react",
+        prefix: "simple-icons",
+        name: "react",
+        displayName: "React",
+        collectionName: "Simple Icons",
+        hasPalette: false,
+      },
+    ]);
+
+    await searchIconify("react", { scope: "all", limit: 12, fetch: fakeFetch });
+    expect(calls[1]).not.toContain("prefixes=");
+    expect(calls[1]).toContain("limit=12");
+  });
+
+  it("fetches and sniffs SVG bytes, refusing non-SVG responses", async () => {
+    const svgFetch = vi.fn(async () => new Response(SAMPLE_SVG, { status: 200 })) as unknown as typeof fetch;
+    const bytes = await fetchIconifySvg("logos:react", { fetch: svgFetch });
+    expect(new TextDecoder().decode(bytes)).toContain("<svg");
+
+    const htmlFetch = vi.fn(async () => new Response("<html>not svg</html>", { status: 200 })) as unknown as typeof fetch;
+    await expect(fetchIconifySvg("logos:react", { fetch: htmlFetch })).rejects.toThrow(/did not return an SVG/);
+  });
+});

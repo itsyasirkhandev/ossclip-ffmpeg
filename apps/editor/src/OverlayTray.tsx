@@ -2,8 +2,13 @@ import React from "react";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import type { OverlayTrayRequest } from "./overlayLane";
 import { ModalShell } from "./ModalShell";
+import { OverlayTrayIconify } from "./OverlayTrayIconify";
 import { libraryFileUrl, previewCaption, type LibraryEntryMeta } from "./overlayTrayModel";
-import { useOverlayTrayController, type PreviewState } from "./useOverlayTrayController";
+import {
+  useOverlayTrayController,
+  type OverlayTrayTab,
+  type PreviewState,
+} from "./useOverlayTrayController";
 
 export interface OverlayTrayProps {
   request: OverlayTrayRequest;
@@ -11,6 +16,34 @@ export interface OverlayTrayProps {
   onClose: () => void;
   previewDelayMs?: number;
 }
+
+const OverlayTrayTabs: React.FC<{
+  tab: OverlayTrayTab;
+  onChange: (tab: OverlayTrayTab) => void;
+}> = ({ tab, onChange }) => (
+  <div style={tabsRow} role="tablist" aria-label="Overlay source">
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === "library"}
+      data-testid="overlay-tray-tab-library"
+      onClick={() => onChange("library")}
+      style={tab === "library" ? tabBtnActive : tabBtn}
+    >
+      My Library
+    </button>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === "iconify"}
+      data-testid="overlay-tray-tab-iconify"
+      onClick={() => onChange("iconify")}
+      style={tab === "iconify" ? tabBtnActive : tabBtn}
+    >
+      Iconify
+    </button>
+  </div>
+);
 
 const OverlayTrayGrid: React.FC<{
   library: LibraryEntryMeta[] | null;
@@ -23,7 +56,7 @@ const OverlayTrayGrid: React.FC<{
       <div style={muted}>Loading…</div>
     ) : shown.length === 0 ? (
       <div style={muted}>
-        {library.length === 0 ? "The library is empty. Add one below." : "Nothing matches that name."}
+        {library.length === 0 ? "The library is empty. Add one below or browse Iconify." : "Nothing matches that name."}
       </div>
     ) : (
       shown.map((e) => (
@@ -228,26 +261,39 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
           if (!e.metaKey && !e.ctrlKey && e.key !== "Escape") e.stopPropagation();
         }}
       >
-        <input
-          data-testid="overlay-tray-search"
-          type="text"
-          aria-label="Search the library by name"
-          placeholder="Search the library by name"
-          value={c.query}
-          onChange={(e) => c.setQuery(e.target.value)}
-          style={{ ...textInput, marginTop: 10, width: "100%", boxSizing: "border-box" }}
-        />
-        <OverlayTrayGrid library={c.library} shown={c.shown} busy={c.busy} onPick={c.onPick} />
-        <OverlayTrayPasteDrop
-          paste={c.paste}
-          pasteError={c.pasteError}
-          droppedFileName={c.droppedFileName}
-          dragOver={c.dragOver}
-          onPasteChange={c.onPasteChange}
-          onEnter={c.addNew}
-          onDragOverChange={c.setDragOver}
-          onDropFile={c.onDropFile}
-        />
+        <OverlayTrayTabs tab={c.tab} onChange={c.setTab} />
+        {c.tab === "library" ? (
+          <>
+            <input
+              data-testid="overlay-tray-search"
+              type="text"
+              aria-label="Search the library by name"
+              placeholder="Search the library by name"
+              value={c.query}
+              onChange={(e) => c.setQuery(e.target.value)}
+              style={{ ...textInput, marginTop: 10, width: "100%", boxSizing: "border-box" }}
+            />
+            <OverlayTrayGrid library={c.library} shown={c.shown} busy={c.busy} onPick={c.onPick} />
+            <OverlayTrayPasteDrop
+              paste={c.paste}
+              pasteError={c.pasteError}
+              droppedFileName={c.droppedFileName}
+              dragOver={c.dragOver}
+              onPasteChange={c.onPasteChange}
+              onEnter={c.addNew}
+              onDragOverChange={c.setDragOver}
+              onDropFile={c.onDropFile}
+            />
+          </>
+        ) : (
+          <OverlayTrayIconify
+            initialQuery={c.presetName ?? ""}
+            selectedId={c.selectedIconifyId}
+            busy={c.busy}
+            searchDelayMs={previewDelayMs}
+            onSelectIcon={c.onSelectIconify}
+          />
+        )}
         {c.given !== null ? <OverlayTrayPreviewBox preview={c.preview} /> : null}
         {c.given !== null ? (
           <OverlayTrayNewForm
@@ -273,6 +319,32 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
 };
 
 const trayPanelStyle: React.CSSProperties = { maxHeight: "86vh", overflowY: "auto" };
+
+const tabsRow: React.CSSProperties = {
+  display: "flex",
+  gap: 6,
+  marginTop: 10,
+  borderBottom: "1px solid #2C2C38",
+  paddingBottom: 8,
+};
+
+const tabBtn: React.CSSProperties = {
+  background: "transparent",
+  border: "1px solid transparent",
+  borderRadius: 6,
+  color: "#8B8B9E",
+  fontSize: 12,
+  fontWeight: 600,
+  padding: "5px 10px",
+  cursor: "pointer",
+};
+
+const tabBtnActive: React.CSSProperties = {
+  ...tabBtn,
+  background: "#1A1A24",
+  border: "1px solid #3A3A48",
+  color: "#EDEDF2",
+};
 
 const textInput: React.CSSProperties = {
   background: "#1A1A24",

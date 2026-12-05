@@ -150,6 +150,7 @@ import { lastFlagValue, thumbnailPanelState } from "./thumbnail-panel";
 import { captionRegenProvider } from "./caption-regen-panel";
 import { binOnPath } from "./llm-detect";
 import { fetchLibraryBytes } from "./library-fetch";
+import { fetchIconifySvg, isValidHexColor, parseIconifyId, searchIconify } from "./iconify";
 import { NO_SUCH_LOGO_CANDIDATE, logoCandidatePath } from "./logo-candidate-file";
 import { snapshotEntry, stageOverlayFiles } from "./overlays";
 import {
@@ -507,6 +508,13 @@ const zodMessage = (e: z.ZodError): string =>
  * Task 6 ruling): the server resolves the file from production.json, and
  * `strictObject` refuses a `file` the page tries to send along.
  */
+const IconifySourceSchema = z.strictObject({
+  iconify: z.strictObject({
+    id: z.string().min(1),
+    color: z.string().optional(),
+  }),
+});
+
 const LibraryAddBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
   aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
@@ -517,6 +525,7 @@ const LibraryAddBodySchema = z.object({
     z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
     // At most 4 candidates per name (logo-finder plan Global Constraints).
     z.strictObject({ candidate: z.strictObject({ suggestion: z.string(), n: z.number().int().min(0).max(3) }) }),
+    IconifySourceSchema,
   ]),
 });
 
@@ -529,6 +538,7 @@ const LibraryPreviewBodySchema = z.object({
     z.strictObject({ url: z.string().min(1) }),
     z.strictObject({ path: z.string().min(1) }),
     z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
+    IconifySourceSchema,
   ]),
 });
 
@@ -628,6 +638,81 @@ function sendFile(
     }
   });
   stream.pipe(res);
+}
+
+async function handleIconifySearchRoute(
+  url: URL,
+  send: (status: number, body: unknown) => void,
+  libraryFetch: typeof fetch | undefined,
+): Promise<void> {
+  const q = (url.searchParams.get("q") ?? "").trim();
+  if (q === "") {
+    send(200, { icons: [], total: 0 });
+    return;
+  }
+  const scopeParam = url.searchParams.get("scope");
+  const scope: "logos" | "all" = scopeParam === "all" ? "all" : "logos";
+  const rawLimit = Number(url.searchParams.get("limit") ?? "36");
+  const limit = Number.isFinite(rawLimit) ? rawLimit : 36;
+  try {
+    const result = await searchIconify(q, { scope, limit, fetch: libraryFetch });
+    send(200, result);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    send(502, { error: message });
+  }
+}
+
+async function handleIconifySvgRoute(
+  url: URL,
+  res: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  libraryFetch: typeof fetch | undefined,
+): Promise<void> {
+  const id = (url.searchParams.get("id") ?? "").trim();
+  if (!parseIconifyId(id)) {
+    send(400, { error: "invalid Iconify icon id" });
+    return;
+  }
+  const rawColor = (url.searchParams.get("color") ?? "").trim();
+  if (rawColor !== "" && !isValidHexColor(rawColor)) {
+    send(400, { error: "invalid hex color" });
+    return;
+  }
+  try {
+    const bytes = await fetchIconifySvg(id, {
+      ...(rawColor ? { color: rawColor } : {}),
+      fetch: libraryFetch,
+    });
+    res.writeHead(200, {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Length": bytes.byteLength,
+      "Cache-Control": "public, max-age=3600",
+      ...IMAGE_SANDBOX_HEADERS,
+    });
+    res.end(Buffer.from(bytes));
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    send(502, { error: message });
+  }
+}
+
+async function handleIconifyRoutes(
+  url: URL,
+  req: IncomingMessage,
+  res: ServerResponse,
+  send: (status: number, body: unknown) => void,
+  libraryFetch: typeof fetch | undefined,
+): Promise<boolean> {
+  if (url.pathname === "/api/iconify/search" && req.method === "GET") {
+    await handleIconifySearchRoute(url, send, libraryFetch);
+    return true;
+  }
+  if (url.pathname === "/api/iconify/svg" && req.method === "GET") {
+    await handleIconifySvgRoute(url, res, send, libraryFetch);
+    return true;
+  }
+  return false;
 }
 
 export async function startEditServer(
@@ -1120,6 +1205,13 @@ export async function startEditServer(
     if ("path" in source) {
       if (!isAbsolute(source.path)) return refuseSource("the path must be absolute (e.g. /Users/you/logo.png)");
       return readBoundedLocalFile(source.path, "no file at that path", "that path is not a file");
+    }
+    if ("iconify" in source) {
+      const bytes = await fetchIconifySvg(source.iconify.id, {
+        color: source.iconify.color,
+        fetch: opts.libraryFetch,
+      });
+      return { ok: true, bytes };
     }
     if ("candidate" in source) {
       const file = await logoCandidateFile(source.candidate.suggestion, source.candidate.n);
@@ -3287,6 +3379,8 @@ export async function startEditServer(
           const message = err instanceof Error ? err.message : String(err);
           send(err instanceof LibraryAddError ? 400 : 500, { error: scrubLibraryPath(message) });
         };
+
+        if (await handleIconifyRoutes(url, req, res, send, opts.libraryFetch)) return;
 
         if (url.pathname === "/api/library/preview" && req.method === "POST") {
           // The tray's preview before Add: the exact bytes Add would save,

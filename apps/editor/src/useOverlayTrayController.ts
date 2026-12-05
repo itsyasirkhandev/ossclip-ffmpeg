@@ -7,6 +7,7 @@ import {
   fetchOverlayLibrary,
   fetchOverlayPreview,
   stageOverlayEntry,
+  type IconifyIconItem,
   type NewOverlaySource,
 } from "./overlayTrayApi";
 import {
@@ -21,6 +22,8 @@ import {
 } from "./overlayTrayModel";
 import { useMountedRef } from "./useNativeDialog";
 
+export type OverlayTrayTab = "library" | "iconify";
+
 export type PreviewState =
   | { status: "idle" }
   | { status: "loading" }
@@ -32,6 +35,12 @@ interface DroppedFile {
   mimeType: string;
   fileName: string;
   seq: number;
+}
+
+interface SelectedIconify {
+  id: string;
+  displayName: string;
+  color?: string;
 }
 
 function readDroppedOverlayFile(
@@ -77,7 +86,7 @@ function useOverlayLibraryData(setError: (err: string | null) => void) {
 function useOverlayPreview(
   given: NewOverlaySource | null,
   givenKey: string | null,
-  isDrop: boolean,
+  immediate: boolean,
   previewDelayMs: number,
 ): PreviewState {
   const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
@@ -93,7 +102,7 @@ function useOverlayPreview(
     }
     setPreview({ status: "loading" });
     let cancelled = false;
-    const delay = isDrop ? 0 : previewDelayMs;
+    const delay = immediate ? 0 : previewDelayMs;
     const timer = setTimeout(() => {
       const current = givenRef.current;
       if (!current) return;
@@ -109,7 +118,7 @@ function useOverlayPreview(
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [givenKey, isDrop, previewDelayMs]);
+  }, [givenKey, immediate, previewDelayMs]);
 
   return preview;
 }
@@ -117,6 +126,7 @@ function useOverlayPreview(
 function useOverlayTrayFormState(presetName: string | undefined) {
   const [paste, setPaste] = useState("");
   const [dropped, setDropped] = useState<DroppedFile | null>(null);
+  const [iconifyPick, setIconifyPick] = useState<SelectedIconify | null>(null);
   const dropSeq = useRef(0);
   const [name, setName] = useState(presetName ?? "");
   const nameTouchedRef = useRef(presetName !== undefined);
@@ -136,26 +146,24 @@ function useOverlayTrayFormState(presetName: string | undefined) {
 
   const setDroppedFile = (file: File, data: string) => {
     setPaste("");
+    setIconifyPick(null);
     dropSeq.current += 1;
     setDropped({ data, mimeType: file.type, fileName: file.name, seq: dropSeq.current });
     prefill({ name: file.name, mimeType: file.type });
   };
 
+  const selectIconify = (item: IconifyIconItem, color: string | undefined) => {
+    setPaste("");
+    setDropped(null);
+    setIconifyPick({ id: item.id, displayName: item.displayName, ...(color ? { color } : {}) });
+    if (!nameTouchedRef.current) setName(item.displayName);
+    setKind("logo");
+  };
+
   return {
-    paste,
-    setPaste,
-    dropped,
-    setDropped,
-    name,
-    onNameChange,
-    aliases,
-    setAliases,
-    kind,
-    setKind,
-    dragOver,
-    setDragOver,
-    prefill,
-    setDroppedFile,
+    paste, setPaste, dropped, setDropped, iconifyPick, setIconifyPick,
+    name, onNameChange, aliases, setAliases, kind, setKind,
+    dragOver, setDragOver, prefill, setDroppedFile, selectIconify,
   };
 }
 
@@ -173,15 +181,20 @@ function useOverlayTrayEscape(onClose: () => void): void {
 
 function deriveTraySource(
   dropped: DroppedFile | null,
+  iconifyPick: SelectedIconify | null,
   pasted: ReturnType<typeof classifyPaste>,
-): { given: NewOverlaySource | null; givenKey: string | null } {
+): { given: NewOverlaySource | null; givenKey: string | null; immediate: boolean } {
   if (dropped !== null) {
-    return { given: { data: dropped.data, mimeType: dropped.mimeType }, givenKey: `drop:${dropped.seq}` };
+    return { given: { data: dropped.data, mimeType: dropped.mimeType }, givenKey: `drop:${dropped.seq}`, immediate: true };
+  }
+  if (iconifyPick !== null) {
+    const iconify = { id: iconifyPick.id, ...(iconifyPick.color ? { color: iconifyPick.color } : {}) };
+    return { given: { iconify }, givenKey: `iconify:${iconifyPick.id}:${iconifyPick.color ?? ""}`, immediate: true };
   }
   if (pasted.ok) {
-    return { given: pasted.source, givenKey: `paste:${JSON.stringify(pasted.source)}` };
+    return { given: pasted.source, givenKey: `paste:${JSON.stringify(pasted.source)}`, immediate: false };
   }
-  return { given: null, givenKey: null };
+  return { given: null, givenKey: null, immediate: false };
 }
 
 function useOverlayTrayActions(args: {
@@ -242,11 +255,24 @@ function useOverlayTrayActions(args: {
   const onPasteChange = (text: string) => {
     form.setPaste(text);
     form.setDropped(null);
+    form.setIconifyPick(null);
     setError(null);
     if (classifyPaste(text).ok) form.prefill({ name: text });
   };
 
-  return { busy, onPick: (id: string) => void run(() => stageAndFinish(id)), addNew, onDropFile, onPasteChange };
+  const onSelectIconify = (item: IconifyIconItem, color: string | undefined) => {
+    setError(null);
+    form.selectIconify(item, color);
+  };
+
+  return {
+    busy,
+    onPick: (id: string) => void run(() => stageAndFinish(id)),
+    addNew,
+    onDropFile,
+    onPasteChange,
+    onSelectIconify,
+  };
 }
 
 function useOverlayTrayDerived(
@@ -256,12 +282,39 @@ function useOverlayTrayDerived(
   previewDelayMs: number,
 ) {
   const pasted = useMemo(() => classifyPaste(form.paste), [form.paste]);
-  const { given, givenKey } = deriveTraySource(form.dropped, pasted);
-  const preview = useOverlayPreview(given, givenKey, form.dropped !== null, previewDelayMs);
+  const { given, givenKey, immediate } = deriveTraySource(form.dropped, form.iconifyPick, pasted);
+  const preview = useOverlayPreview(given, givenKey, immediate, previewDelayMs);
   const source: NewOverlaySource | null =
     preview.status === "ok" ? { data: preview.preview.data, mimeType: preview.preview.mimeType } : null;
   const shown = useMemo(() => filterLibrary(library ?? [], query), [library, query]);
   return { pasted, given, preview, source, shown };
+}
+
+function buildTrayViewModel(
+  tab: OverlayTrayTab,
+  setTab: (t: OverlayTrayTab) => void,
+  query: string,
+  setQuery: (q: string) => void,
+  library: LibraryEntryMeta[] | null,
+  presetName: string | undefined,
+  error: string | null,
+  form: ReturnType<typeof useOverlayTrayFormState>,
+  derived: ReturnType<typeof useOverlayTrayDerived>,
+  actions: ReturnType<typeof useOverlayTrayActions>,
+) {
+  return {
+    tab, setTab, query, setQuery, library, shown: derived.shown, presetName,
+    paste: form.paste,
+    pasteError: derived.pasted.ok ? null : derived.pasted.error,
+    droppedFileName: form.dropped?.fileName ?? null,
+    selectedIconifyId: form.iconifyPick?.id ?? null,
+    dragOver: form.dragOver, setDragOver: form.setDragOver,
+    given: derived.given, preview: derived.preview, canAdd: derived.source !== null,
+    name: form.name, aliases: form.aliases, setAliases: form.setAliases,
+    kind: form.kind, setKind: form.setKind, error,
+    onNameChange: form.onNameChange,
+    ...actions,
+  };
 }
 
 export function useOverlayTrayController({
@@ -275,24 +328,15 @@ export function useOverlayTrayController({
   onClose: () => void;
   previewDelayMs: number;
 }) {
+  const [tab, setTab] = useState<OverlayTrayTab>("library");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
   const mounted = useMountedRef();
-  const form = useOverlayTrayFormState(request.mode === "add" ? request.name : undefined);
+  const presetName = request.mode === "add" ? request.name : undefined;
+  const form = useOverlayTrayFormState(presetName);
   useOverlayTrayEscape(onClose);
   const { library, setLibrary } = useOverlayLibraryData(setError);
-  const { pasted, given, preview, source, shown } = useOverlayTrayDerived(form, library, query, previewDelayMs);
-  const actions = useOverlayTrayActions({ source, form, mounted, onStaged, setLibrary, setError });
-  return {
-    query, setQuery, library, shown,
-    paste: form.paste,
-    pasteError: pasted.ok === false ? pasted.error : null,
-    droppedFileName: form.dropped?.fileName ?? null,
-    dragOver: form.dragOver, setDragOver: form.setDragOver,
-    given, preview, canAdd: source !== null,
-    name: form.name, aliases: form.aliases, setAliases: form.setAliases,
-    kind: form.kind, setKind: form.setKind, error,
-    onNameChange: form.onNameChange,
-    ...actions,
-  };
+  const derived = useOverlayTrayDerived(form, library, query, previewDelayMs);
+  const actions = useOverlayTrayActions({ source: derived.source, form, mounted, onStaged, setLibrary, setError });
+  return buildTrayViewModel(tab, setTab, query, setQuery, library, presetName, error, form, derived, actions);
 }
