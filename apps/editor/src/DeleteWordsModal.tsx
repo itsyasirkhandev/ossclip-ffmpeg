@@ -19,7 +19,7 @@ const COPY: Record<DeleteWordsTarget, { label: string; detail: (plan: DeleteWord
     caption: {
       label: "Remove from captions only",
       // Names what survives, not the mechanism — the DeleteSceneModal rule.
-      detail: () => "restorable — the words stay in the transcript and the audio",
+      detail: () => "restorable (the words stay in the transcript and audio)",
     },
     "caption-video": {
       label: "Remove captions + video",

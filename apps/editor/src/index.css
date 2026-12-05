@@ -1,21 +1,10 @@
-/* Global CSS entry (loaded from main.tsx).
- *
- * Design tokens + the states an inline style cannot express (`:hover`,
- * `:focus-visible`, `::-webkit-scrollbar`, `::selection`). Shell/panel
- * colors live here as custom properties so the ~17 TSX style blocks stop
- * inventing near-identical hexes (#111116 vs #12121A vs #121218).
- *
- * Type: Inter is loaded for real via `@fontsource-variable/inter` (imported
- * from main.tsx) — it used to be named in stacks and silently fall back to
- * system-ui on any machine without the font installed. Mono stays the OS
- * stack (`ui-monospace`): bundling a second face for timestamps and paths
- * buys nothing a dense tool needs. */
+/* Global design tokens and states inline styles cannot express (:hover, :focus-visible, ::selection).
+ * Inter loads via @fontsource-variable/inter in main.tsx; mono stays on the OS stack. */
 
 :root {
   color-scheme: dark;
   accent-color: var(--accent-select);
 
-  /* Surfaces — one dark per role, not one per file. */
   --bg-app: #0b0b0e;
   --bg-panel: #111116;
   --bg-modal: #12121a;
@@ -23,44 +12,32 @@
   --bg-input: #0f0f14;
   --bg-input-deep: #09090d;
 
-  /* Borders */
-  --border-subtle: #1e1e24;
-  --border-default: #2a2a33;
-  --border-strong: #3a3a48;
-  --border-input: #2c2c38;
+  /* Interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116). */
+  --border-subtle: #24242d;
+  --border-default: #4a4a5a;
+  --border-strong: #68687c;
+  --border-input: #626274;
 
-  /* Text — ladder checked against WCAG AA on the surfaces above.
-   * faint #85858F ≈ 5.1:1 on #12121A (the old #6a6a75 was 3.5:1, #55555f
-   * was 2.7:1 and failed even as large text). */
+  /* Text ladder meets WCAG AA (>= 4.5:1) on panel, modal, and elevated surfaces. */
   --text-primary: #ededf2;
   --text-secondary: #c9c9d4;
   --text-muted: #9a9aa3;
   --text-faint: #85858f;
 
-  /* Accents — semantic, not decorative.
-   * brand yellow: primary action, playhead, wordmark, unsaved (the one
-   *   deliberate accent; never glow, never gradient).
-   * select blue: UI selection (active toggles, scene boxes) — orthogonal
-   *   to brand so "selected" never reads as "primary action".
-   * success green: saved / confirmed — flat, no shadow glow (R-13).
-   * danger red: destructive and errors only. */
   --accent-brand: #ffe14d;
   --accent-select: #5b8cff;
   --accent-success: #5fbf77;
   --accent-danger: #ff5c5c;
   --focus-ring: #8ab4f8;
 
-  /* Radius scale — 6 controls, 8 menus/small modals, 10 large modals. */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 10px;
 
-  /* Elevation — shadow marks raised surfaces only (menus, modals). */
   --shadow-menu: 0 10px 24px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 20px 40px rgba(0, 0, 0, 0.6);
 
-  /* z-index tiers (was scattered 30/40/60/80 across modals). */
   --z-menu: 30;
   --z-modal: 40;
   --z-toast: 60;
@@ -69,17 +46,12 @@
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI",
     Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
-  /* Inter has no Arabic coverage; without an explicit Arabic-capable stack
-   * the transcript falls back to whatever the OS picks per glyph. */
+  /* Inter has no Arabic coverage, so Arabic/Urdu transcripts declare an explicit fallback stack. */
   --font-sans-arabic: "Inter Variable", "Inter", system-ui,
     "Noto Nastaliq Urdu", "Geeza Pro", "Noto Naskh Arabic", sans-serif;
   --font-mono-arabic: "Inter Variable", "Inter", system-ui, "Noto Nastaliq Urdu",
     "Geeza Pro", "Noto Naskh Arabic", sans-serif;
 }
-
-/* ---------------------------------------------------------------------------
- * Base
- * ------------------------------------------------------------------------ */
 
 body {
   margin: 0;
@@ -89,12 +61,57 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* One visible focus ring for every interactive element. Inline styles
- * cannot express :focus-visible, and a growing list of panels shipped
- * `outline: none` with no replacement (R-32). `:focus` (not only
- * -visible) on form controls: programmatic focus (autoFocus, arrow-key
- * lists) does not always count as "visible" to Chromium, and a keyboard
- * user would steer an invisible cursor. */
+/* Pointer cursor base layer for enabled interactive controls. */
+a[href],
+button,
+summary,
+select,
+label[for] {
+  cursor: pointer;
+}
+
+[role="button"],
+[role="link"],
+[role="tab"],
+[role="menuitem"],
+[role="option"],
+[role="switch"] {
+  cursor: pointer;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+input[type="range"],
+input[type="color"] {
+  cursor: pointer;
+}
+
+:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.ossclip-skip-link {
+  position: fixed;
+  top: -100px;
+  left: 12px;
+  z-index: 100;
+  background: var(--accent-brand);
+  color: var(--bg-app);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: var(--radius-md);
+  text-decoration: none;
+}
+
+.ossclip-skip-link:focus {
+  top: 10px;
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -120,17 +137,9 @@ textarea:focus-visible,
 input,
 select,
 textarea {
-  /* Kill the UA blue ring; the rule above replaces it with ours. */
   outline-color: transparent;
 }
 
-button:disabled {
-  cursor: default;
-}
-
-/* Shared control chrome. Layout (padding/font-size) stays in the style
- * object at each call site; color + hover + focus live here so the
- * states exist exactly once. */
 .ossclip-btn {
   font-family: var(--font-sans);
   font-size: 12px;
@@ -145,7 +154,7 @@ button:disabled {
 
 .ossclip-btn:hover:not(:disabled) {
   background: #22222c;
-  border-color: #3a3a48;
+  border-color: var(--border-strong);
 }
 
 .ossclip-btn:active:not(:disabled) {
@@ -154,7 +163,7 @@ button:disabled {
 
 .ossclip-btn:disabled {
   opacity: 0.5;
-  cursor: default;
+  cursor: not-allowed;
 }
 
 .ossclip-btn-primary {
@@ -171,12 +180,12 @@ button:disabled {
 .ossclip-btn-danger {
   color: var(--accent-danger);
   background: transparent;
-  border-color: #452626;
+  border-color: #9e4444;
 }
 
 .ossclip-btn-danger:hover:not(:disabled) {
   background: #2a1616;
-  border-color: #6b3535;
+  border-color: #c95959;
 }
 
 .ossclip-btn-success {
@@ -210,11 +219,6 @@ button:disabled {
   border-radius: var(--radius-sm);
 }
 
-/* Background & frame: the card header is the disclosure, and the sliders are
- * native ranges — two states inline styles cannot express. Blue fill, the
- * select token, because a slider position is UI selection rather than a
- * primary action (yellow stays with actions). The focus ring comes from the
- * global :focus-visible rule, so keyboard users still get one. */
 .ossclip-frame-card-toggle {
   background: transparent;
   border: none;
@@ -236,7 +240,6 @@ button:disabled {
   cursor: pointer;
 }
 
-/* Feature toggle switch (Background & frame, etc.) */
 .ossclip-switch {
   position: relative;
   display: inline-flex;
@@ -261,7 +264,7 @@ button:disabled {
   inset: 0;
   border-radius: 10px;
   background: var(--bg-input);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-input);
   box-sizing: border-box;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
@@ -297,8 +300,6 @@ button:disabled {
   outline-offset: 2px;
 }
 
-/* Dropdown / popover rows (YouTube menu, etc.). Transparent base so the
- * hover background is not outranked by an inline style. */
 .ossclip-menu-item {
   font-family: var(--font-sans);
   font-size: 12px;
@@ -317,12 +318,10 @@ button:disabled {
   background: #22222c;
 }
 
-/* Text inputs — focus ring lives here so panels drop their
- * `outline: "none"` without losing keyboard affordance. */
 .ossclip-input {
   font-family: var(--font-sans);
   background: var(--bg-input);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-input);
   border-radius: var(--radius-md);
   color: #fff;
   padding: 6px 8px;
@@ -334,11 +333,11 @@ button:disabled {
   border-color: var(--focus-ring);
 }
 
-/* Modal chrome (ModalShell — native <dialog> + showModal()). */
 .ossclip-modal-panel {
   width: 560px;
   max-width: 92vw;
   max-height: 90vh;
+  max-height: 90dvh;
   overflow: auto;
   box-sizing: border-box;
   margin: auto;
@@ -440,14 +439,11 @@ button:disabled {
   margin-top: 24px;
 }
 
-/* Footers that pin a note on the left and actions on the right. */
 .ossclip-modal-footer-between {
   justify-content: space-between;
   width: 100%;
 }
 
-/* Spinner — was only injected by App.tsx when the render-status row
- * mounted, so any other spinner (global load) had no keyframes at all. */
 @keyframes ossclip-spin {
   to {
     transform: rotate(360deg);
@@ -464,9 +460,6 @@ button:disabled {
   animation: ossclip-spin 0.8s linear infinite;
 }
 
-/* MOTION dial is 1 (hover states only) for this tool — no scroll-reveal,
- * no loops beyond the functional spinner. Honour OS reduced-motion by
- * parking that spinner too. */
 @media (prefers-reduced-motion: reduce) {
   .ossclip-spin {
     animation: none;
@@ -474,24 +467,13 @@ button:disabled {
     border-right-color: var(--accent-brand);
   }
 
-  .ossclip-progress {
+  .ossclip-switch-track,
+  .ossclip-switch-thumb {
     transition: none;
   }
 }
 
-/* ---------------------------------------------------------------------------
- * Existing scoped rules (kept)
- * ------------------------------------------------------------------------ */
-
-/* The transcript's drag-select preview, in the SAME yellow the committed
- * band is painted in (TranscriptPanel's `selectedStyle`). Without it the drag
- * showed the UA's blue highlight and the mouseup replaced it with yellow — a
- * colour flash at the end of every selection, on the one gesture that must
- * feel native. Scoped to the body's descendants (the words), never the pane's
- * inputs; ::selection cannot be an inline style, which is why it lives here
- * (§138). The -moz- twin is not an alias: Firefox implements only the
- * prefixed form, and a comma-joined selector list is dropped WHOLE by any
- * engine that fails to parse one of its members. */
+/* Keep transcript drag-select yellow; separate rules prevent engines from dropping unknown pseudo-elements. */
 [data-testid="transcript-body"] ::selection {
   background: #ffe14d;
   color: #111;
@@ -502,14 +484,6 @@ button:disabled {
   color: #111;
 }
 
-/* Picker rows are a list people click down, so they need the states a link
- * has and an inline style cannot carry (§138). The row's colours live here
- * rather than beside its layout in ProjectPicker.tsx for exactly that reason:
- * an inline `background` outranks every rule below and would make them dead
- * code. The focus ring is :focus, not :focus-visible — arrow-key navigation
- * moves focus with a programmatic focus(), which Chromium does not always
- * count as visible, and a keyboard user would be steering an invisible
- * cursor. */
 .ossclip-picker-row {
   color: var(--text-secondary);
   background: transparent;
@@ -523,13 +497,13 @@ button:disabled {
 }
 
 .ossclip-picker-row:disabled {
-  cursor: default;
+  cursor: not-allowed;
   opacity: 0.5;
 }
 
 .ossclip-picker-row:hover:not(:disabled) {
   background: #1f1f28;
-  border-color: #3a3a48;
+  border-color: var(--border-strong);
 }
 
 .ossclip-picker-row:focus {

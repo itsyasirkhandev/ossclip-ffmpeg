@@ -90,7 +90,7 @@ const ThumbnailMediaPreview: React.FC<{
         />
       ) : (
         <div data-testid="thumbnail-placeholder" style={placeholder}>
-          No thumbnail generated yet — edit the concept and hit Regenerate.
+          No thumbnail generated yet. Edit the concept and click Regenerate.
         </div>
       )}
     </div>
@@ -130,7 +130,7 @@ const ThumbnailConceptForm: React.FC<{
   <>
     {p.info.status === "skipped" ? (
       <div data-testid="thumbnail-skipped-note" style={{ ...subtitle, marginTop: 8 }}>
-        Thumbnail was skipped at the concept approval prompt — regenerating replaces that decision.
+        Thumbnail was skipped at the concept approval prompt. Regenerating replaces that decision.
       </div>
     ) : null}
     <ThumbnailMediaPreview
@@ -144,7 +144,7 @@ const ThumbnailConceptForm: React.FC<{
     />
     <div style={{ marginTop: 16 }}>
       <label htmlFor="thumbnail-overlay-input" style={labelStyle}>
-        Overlay text — the words ON the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
+        Overlay text: words on the image ({OVERLAY_CHAR_CAP} chars, 4–9 words)
       </label>
       <input
         id="thumbnail-overlay-input"
@@ -158,7 +158,7 @@ const ThumbnailConceptForm: React.FC<{
     </div>
     <div style={{ marginTop: 12 }}>
       <label htmlFor="thumbnail-scene-input" style={labelStyle}>
-        Scene — what the image shows
+        Scene: what the image shows
       </label>
       <textarea
         id="thumbnail-scene-input"
@@ -171,7 +171,7 @@ const ThumbnailConceptForm: React.FC<{
     </div>
     <div style={{ marginTop: 12 }}>
       <label htmlFor="thumbnail-style-input" style={labelStyle}>
-        Style notes — palette, lighting, mood
+        Style notes: palette, lighting, mood
       </label>
       <textarea
         id="thumbnail-style-input"

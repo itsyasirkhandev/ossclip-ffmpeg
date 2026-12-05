@@ -522,7 +522,7 @@ const PublishChannelChip: React.FC<{
     }}
   >
     {channel.name}
-    {note !== null ? ` — ${note}` : ""}
+    {note !== null ? ` (${note})` : ""}
   </button>
 );
 
@@ -553,7 +553,7 @@ const PublishNetworkBody: React.FC<PublishNetworkCommonProps & {
     <>
       {group.mixed ? (
         <div data-testid={`publish-mixed-${group.network}`} style={{ ...subtitle, marginBottom: 6 }}>
-          These channels had different captions — editing here sets one for every channel you pick in
+          These channels had different captions. Editing here sets one for every channel you pick in
           this group.
         </div>
       ) : null}
@@ -745,7 +745,7 @@ const PublishFooterNotices: React.FC<{ s: ReturnType<typeof usePublishPanelState
     {s.busy ? (
       <>
         <div data-testid="publish-busy-note" style={{ ...subtitle, marginTop: 12 }}>
-          Encoding the delivery file and uploading through Postiz — this can take a few minutes for a
+          Encoding the delivery file and uploading through Postiz. This can take a few minutes for a
           long video.
         </div>
         <div data-testid="publish-progress" style={{ ...subtitle, marginTop: 4 }}>
@@ -766,7 +766,7 @@ const PublishFormBody: React.FC<{ s: ReturnType<typeof usePublishPanelState> }> 
     {s.receipt !== null ? (
       <div data-testid="publish-receipt-note" style={{ ...subtitle, marginTop: 8 }}>
         This project already published on {s.receipt.publishedAt} to{" "}
-        {s.receipt.targets.map((t) => t.provider).join(", ")} — publishing again will post it again.
+        {s.receipt.targets.map((t) => t.provider).join(", ")}. Publishing again will post it again.
       </div>
     ) : null}
     <div style={{ marginTop: 16 }}>
@@ -774,7 +774,7 @@ const PublishFormBody: React.FC<{ s: ReturnType<typeof usePublishPanelState> }> 
         Accounts
       </label>
       {(s.info?.integrations ?? []).length === 0 ? (
-        <div style={subtitle}>No accounts connected in Postiz yet — connect them there first.</div>
+        <div style={subtitle}>No accounts connected in Postiz yet. Connect them there first.</div>
       ) : null}
       <PublishBatchRegenBar s={s} />
       {s.groups.map((group) => (
@@ -898,12 +898,12 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
       title="Publish to social"
       testId="publish-modal"
       width={640}
-      panelStyle={{ maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100vh - 96px)", padding: 24 }}
+      panelStyle={{ maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100dvh - 96px)", padding: 24 }}
       footer={
         canPublish ? (
           <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
-              Sends through your Postiz instance, on your accounts — nothing goes anywhere until
+              Sends through your Postiz instance on your connected accounts. Nothing goes anywhere until
               you press the button.
             </div>
             <button
@@ -938,7 +938,7 @@ const backdrop: React.CSSProperties = {
 const panel: React.CSSProperties = {
   width: 640,
   maxWidth: "calc(100vw - 48px)",
-  maxHeight: "calc(100vh - 96px)",
+  maxHeight: "calc(100dvh - 96px)",
   overflowY: "auto",
   background: "#121218",
   border: "1px solid #2C2C38",

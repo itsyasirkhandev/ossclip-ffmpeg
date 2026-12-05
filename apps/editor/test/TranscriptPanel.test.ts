@@ -646,7 +646,7 @@ describe("TranscriptPanel selection and caption word hide (§59b revisited)", ()
     // text node beside it.
     expect(w.textContent).toBe("a");
     expect(w.style.textDecoration).toBe("line-through");
-    expect(w.title).toBe("hidden from captions — select and Restore");
+    expect(w.title).toBe("hidden from captions (select and Restore)");
   });
 
   it("an all-hidden selection offers Restore, which DELETES the keys", async () => {
@@ -1594,7 +1594,7 @@ describe("TranscriptPanel base lookup by anchor (range edits)", () => {
     const minted = word(2);
     // Covered by the LIVE entry, so the title routes to the range editor —
     // the 1:1 retype is refused on it (`openRetype`'s coverage refusal).
-    expect(minted.title).toBe("part of a rewritten range (was “b c”) — select it and use Edit");
+    expect(minted.title).toBe("part of a rewritten range (was “b c”), select it and use Edit");
     // Same edited color as a retyped word — the base-map miss is the flag.
     expect(minted.style.color).toBe(word(1).style.color);
     expect(word(4).title).toBe("click to jump · double-click to retype");

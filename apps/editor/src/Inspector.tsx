@@ -348,13 +348,13 @@ const soundOptions = (
 ): React.ReactNode[] => {
   const options = library.map((s) => (
     <option key={s.id} value={s.id}>
-      {s.id} — {s.whenToUse}
+      {s.id}: {s.whenToUse}
     </option>
   ));
   if (current !== null && !library.some((s) => s.id === current)) {
     options.unshift(
       <option key={current} value={current}>
-        {current} — not in the library any more
+        {current} (not in the library)
       </option>,
     );
   }
@@ -383,7 +383,7 @@ const SfxAddSection: React.FC<{
       <span style={label}>Add a sound</span>
       {library.length === 0 ? (
         <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-          No sounds installed — drop a pack in ~/.ossclip/sfx.
+          No sounds installed. Drop a pack in ~/.ossclip/sfx.
         </div>
       ) : (
         <>
@@ -426,7 +426,7 @@ const SfxAddSection: React.FC<{
           </div>
           {refused ? (
             <div data-testid="sfx-add-refused" style={{ fontSize: 12, color: "#FFE14D" }}>
-              No transcript word under the playhead — a sound effect is anchored to a word, so
+              No transcript word under the playhead. A sound effect is anchored to a word, so
               park the playhead over speech and try again.
             </div>
           ) : null}
@@ -1954,7 +1954,7 @@ const RedactionStatusNotice: React.FC<{
   if (outStart === null) {
     return (
       <div style={{ fontSize: 12, color: "#FFE14D" }}>
-        In cut footage — restore the cut or adjust source times ({r.srcStart.toFixed(2)}s –{" "}
+        In cut footage: restore the cut or adjust source times ({r.srcStart.toFixed(2)}s –{" "}
         {r.srcEnd.toFixed(2)}s).
       </div>
     );
@@ -2499,7 +2499,7 @@ const SceneGraphicAndCaptionsSection: React.FC<{
             <div style={section}>
               <span style={label}>Graphic box</span>
               <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-                Frame fractions — or drag the handles on the stage.
+                Frame fractions, or drag the handles on the stage.
               </div>
               <div style={pairGrid}>
                 <NumberField id="box-x" value={eff.x} min={0} max={1} dragStep={0.002} onCommit={boxPatch("x")} />
@@ -2596,7 +2596,7 @@ const SceneGraphicAndCaptionsSection: React.FC<{
               <button
                 data-testid="caption-y-all"
                 style={{ ...button, color: "#EDEDF2", border: "1px solid #2A2A33" }}
-                title="Write this scene's caption position and scale to every scene — one undo step"
+                title="Apply this scene's caption position and scale to every scene (one undo step)"
                 onClick={() => {
                   blurActive();
                   edits.patchCaptionStyleAll(allSceneIds, { y: effY, scale: effScale });
@@ -2747,7 +2747,7 @@ const SceneAudioSection: React.FC<{
       }
     />
     <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-      This window only — for a clip recorded quieter than the rest. Above 100% amplifies (preview
+      This window only, for a clip recorded quieter than the rest. Above 100% amplifies (preview
       and render); very high boosts also raise the recording's noise floor.
     </div>
   </div>
@@ -2870,7 +2870,7 @@ function commitSceneChunkCut(args: {
   }
   if (range.kind === "degenerate") {
     onClockRefused(
-      "Can't cut this window: it isn't in the last render yet — render once (or re-remove the pause) to cut it.",
+      "Can't cut this window: it isn't in the last render yet. Render once (or re-remove the pause) to cut it.",
     );
     return;
   }
@@ -2924,7 +2924,7 @@ const SceneTimingActionsSection: React.FC<{
   const { selection, cue, isPlain, hiddenElements } = p;
   const { edits, anchorText } = p.props;
   const timingStatus = isPlain
-    ? "Derived from the cut — not movable"
+    ? "Derived from the cut (not movable)"
     : cue.pinned
       ? "Pinned to these times"
       : "Tracking transcript";
@@ -3144,14 +3144,14 @@ const SceneInspectorView: React.FC<{
             const ph = playheadSec?.();
             return ph !== undefined && (ph < cue.startSec || ph >= cue.endSec) ? (
               <div data-testid="playhead-outside-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
-                The playhead is outside this block — edits here preview once
+                The playhead is outside this block. Edits here preview once
                 playback enters its window.
               </div>
             ) : null;
           })()}
           {isPlain ? (
             <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-              A continuous stretch of the talking head — no graphic. Frame it
+              A continuous stretch of the talking head with no graphic. Frame it
               below; its window follows the cut.
             </div>
           ) : null}
@@ -3163,7 +3163,7 @@ const SceneInspectorView: React.FC<{
               <React.Fragment key={g.id}>
                 <div style={{ fontSize: 12, color: "#9A9AA3" }}>
                   <span style={{ fontFamily: "ui-monospace, monospace" }}>{g.id}</span>
-                  {" — its graphic is off; the window plays as this take."}
+                  {". Its graphic is off, so the window plays as this take."}
                 </div>
                 <button
                   data-testid={`restore-scene-${g.id}`}
@@ -3349,7 +3349,7 @@ const ProjectColorGradeSection: React.FC<{
               // show a grade no render produces (colorPanel.ts's
               // `liveGradeSpec` is where the preview declines).
               <div data-testid="grade-lut-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
-                LUT grades apply on the next render — the preview stays ungraded.
+                LUT grades apply on the next render; the preview stays ungraded.
               </div>
             ) : null}
             {sliders !== null ? (
@@ -3446,7 +3446,7 @@ const ProjectRedactionsSection: React.FC<{
           </div>
         ) : (
           <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-            No blurs yet — click above or + Blur in the toolbar to mask part of the video.
+            No blurs yet. Click above or + Blur in the toolbar to mask part of the video.
           </div>
         )}
         {hiddenAutoRedactions.length > 0 ? (
@@ -3608,7 +3608,7 @@ const ProjectCaptionsSwitchNote: React.FC<{
   if (captionsHiddenByFlag === true) {
     return (
       <div data-testid="captions-flag-note" style={{ fontSize: 12, color: "#FFE14D", marginTop: 4 }}>
-        This project was produced with --no-captions, which Render replays — captions cannot be
+        This project was produced with --no-captions, which Render replays, so captions cannot be
         enabled here; re-run produce without the flag.
       </div>
     );
@@ -3616,7 +3616,7 @@ const ProjectCaptionsSwitchNote: React.FC<{
   if (captionsHidden === true) {
     return (
       <div style={{ fontSize: 12, color: "#9A9AA3", marginTop: 4 }}>
-        Hidden everywhere — the CTA keyword styling rides the caption track, so it is hidden too.
+        Hidden everywhere. The CTA keyword styling rides the caption track, so it is hidden too.
         Per-scene caption position/scale edits are kept.
       </div>
     );
@@ -3632,7 +3632,7 @@ const ProjectThemeTokensSection: React.FC<{
   <>
     <div style={section}>
       <span style={label}>Theme</span>
-      <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected — global tokens.</div>
+      <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected (global tokens).</div>
     </div>
     <div style={section}>
       <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
@@ -3751,7 +3751,7 @@ const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ props }) =>
         {/* R21 §105 — the standard honesty line. It stays even on a no-LLM
             run: the cut and captions are machine-derived from ASR either way. */}
         <div data-testid="ai-disclaimer" style={{ fontSize: 12, color: "#9A9AA3" }}>
-          AI can make mistakes. The cut, captions and graphics are generated — review them
+          AI can make mistakes. The cut, captions, and graphics are generated, so review them
           before publishing.
         </div>
       </div>

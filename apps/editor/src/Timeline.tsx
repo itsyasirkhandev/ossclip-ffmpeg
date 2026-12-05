@@ -976,8 +976,8 @@ const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
         onClick={() => setSfxPreview((v) => !v)}
         title={
           sfxPreview
-            ? "Sound effects play with the preview — click to mute them"
-            : "Sound effects are muted in the preview — click to hear them"
+            ? "Sound effects play with the preview. Click to mute them."
+            : "Sound effects are muted in the preview. Click to hear them."
         }
       >
         {/* A glyph, not an emoji — the strip's own vocabulary (`▾ logs`,
@@ -1054,9 +1054,9 @@ const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> 
               ? Math.min(100, Math.max(0, (seam.outSec / durationSec) * 100))
               : 0;
           const title = seam.vetoed
-            ? `${seam.label} — kept: playing in the preview (click to re-remove)`
+            ? `${seam.label}: kept, playing in the preview (click to re-remove)`
             : seam.vetoable
-              ? `${seam.label} — click to keep this; the preview updates immediately`
+              ? `${seam.label}: click to keep this (preview updates immediately)`
               : seam.label;
           return (
             <div
@@ -1181,7 +1181,7 @@ const TimelineSfxLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
               `${m.soundId} · word ${word} · gain ${m.gain}` +
               (m.muted ? " · muted (restore it in the panel)" : "") +
               (m.kind === "added" ? " · added by you" : "") +
-              " — drag to another word"
+              ": drag to another word"
             }
             onMouseDown={(e) => {
               // The strip's own idiom: act on mousedown, stop the
@@ -1573,7 +1573,7 @@ const TimelineCutItem: React.FC<{
     <div
       role="presentation"
       data-testid={`timeline-cut-seam-${cut.startSec}-${cut.endSec}`}
-      title="Restore cut — the material returns on the next produce/Render"
+      title="Restore cut (material returns on the next render)"
       onMouseDown={(e) => {
         e.stopPropagation();
         e.preventDefault();

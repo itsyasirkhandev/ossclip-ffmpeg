@@ -88,7 +88,7 @@ export function parseAtSeconds(
   if (raw.trim() === "") return { ok: true };
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) {
-    return { ok: false, message: `"${raw}" is not a timestamp in seconds — 0 or more, please.` };
+    return { ok: false, message: `"${raw}" is not a valid timestamp in seconds (enter 0 or greater).` };
   }
   return { ok: true, atSec: n };
 }
@@ -130,7 +130,7 @@ export function sourceFrameOption(provenance: CoverProvenanceView | null): Sourc
 export function frameSourceNote(from: CoverFrom): string {
   return from === "final"
     ? "A frame from the finished video carries the burned-in captions, graphics and watermark."
-    : "The original take — clean, framed the way produce framed it. Needs a cover.json.";
+    : "The original take: clean, framed the way produce framed it. Requires a cover.json.";
 }
 
 /**
@@ -190,7 +190,7 @@ export function playheadAtSeconds(args: {
     return {
       atSec: args.playheadOutSec,
       note:
-        "Couldn't convert to the original take's clock — this render recorded no cutlist, so " +
+        "Couldn't convert to the original take's clock because this render recorded no cutlist, so " +
         `${args.playheadOutSec.toFixed(1)}s of the finished video is being used as-is.`,
     };
   }
@@ -224,7 +224,7 @@ export function playheadAtSeconds(args: {
  */
 export function snappedPlayheadNote(playheadOutSec: number): string {
   return (
-    `That moment isn't in the rendered video yet — snapped to the nearest rendered moment, ` +
+    `That moment isn't in the rendered video yet. Snapped to the nearest rendered moment, ` +
     `${playheadOutSec.toFixed(2)}s. The mp4 genuinely lacks the frame until the next render; ` +
     `render once to take a cover from it, or read it off the original take by typing that ` +
     `take's own seconds.`
@@ -260,7 +260,7 @@ export function atFieldOnFromToggle(args: {
     return {
       atRaw: args.atRaw,
       note:
-        "Couldn't convert between clocks — this render recorded no cutlist; " +
+        "Couldn't convert between clocks because this render recorded no cutlist; " +
         "the seconds are unchanged.",
     };
   }
@@ -282,7 +282,7 @@ export function atFieldOnFromToggle(args: {
   return {
     atRaw: clamped.toFixed(2),
     note:
-      `${at.atSec.toFixed(1)}s of the original take was cut from the finished video — ` +
+      `${at.atSec.toFixed(1)}s of the original take was cut from the finished video, ` +
       `snapped to the nearest kept moment, ${clamped.toFixed(1)}s.`,
   };
 }

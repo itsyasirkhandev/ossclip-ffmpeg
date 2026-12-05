@@ -40,13 +40,13 @@ const CoverImagePreview: React.FC<{ previewUrl: string | null; imageUrl: string 
           />
         ) : (
           <div data-testid="cover-placeholder" style={placeholder}>
-            No cover on disk yet — set a headline and hit Apply.
+            No cover on disk yet. Set a headline and click Apply.
           </div>
         )}
       </div>
       {previewUrl ? (
         <div data-testid="cover-preview-badge" style={previewBadge}>
-          Preview — not saved. The cover on disk is unchanged; Apply writes it for real.
+          Preview (not saved). The cover on disk is unchanged until you click Apply.
         </div>
       ) : null}
     </>
@@ -104,7 +104,7 @@ const CoverFrameSection: React.FC<{
         data-testid="cover-at-input"
         type="text"
         inputMode="decimal"
-        placeholder="seconds — blank keeps the current still"
+        placeholder="seconds (blank keeps current still)"
         value={atRaw}
         onChange={(e) => onAtRawChange(e.target.value)}
         style={{ ...textInput, flex: 1 }}
@@ -144,7 +144,7 @@ const CoverFrameSection: React.FC<{
       </div>
     ) : null}
     <div style={{ ...footNote, marginTop: 4 }}>
-      Leave the seconds blank and the cover re-uses the still it already has — no frame
+      Leave the seconds blank and the cover re-uses the still it already has, with no frame
       extraction at all, and this choice does not apply.
     </div>
   </div>
@@ -177,7 +177,7 @@ const CoverHeadlineField: React.FC<{
 }> = ({ text, headline, onTextChange }) => (
   <div style={{ marginTop: 16 }}>
     <label htmlFor="cover-text-input" style={labelStyle}>
-      Headline — at most {COVER_MAX_WORDS} words (§35)
+      Headline (up to {COVER_MAX_WORDS} words)
     </label>
     <input
       id="cover-text-input"
@@ -473,7 +473,7 @@ const CoverPanelFooter: React.FC<{
   return (
     <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
       <div style={footNote}>
-        {outPath ? `Writes ${outPath} — the video itself is untouched.` : "The video itself is untouched."}
+        {outPath ? `Writes ${outPath}. The video itself is untouched.` : "The video itself is untouched."}
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button data-testid="cover-cancel-btn" style={ghostBtn} onClick={onClose}>

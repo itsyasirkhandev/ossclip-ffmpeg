@@ -324,17 +324,17 @@ export function migrationLossNotices(
         // the edit stays in the project — nor promise that a retype anchors
         // it, since the word the search found may itself carry no source
         // timing (final review round 2).
-        return `${older}, and the word is still here but too far from where the edit was stored to be sure it is the same one — it was left alone. It is still saved. Retype it here if that is the word you meant.`;
+        return `${older}, and the word is still here but too far from where the edit was stored to be sure it is the same one, so it was left alone. It is still saved. Retype it here if that is the word you meant.`;
       case "ambiguous":
-        return `${older}, and more than one word here says it — it was left alone rather than applied to the wrong one. Retype the one you meant.`;
+        return `${older}, and more than one word here says it, so it was left alone rather than applied to the wrong one. Retype the one you meant.`;
       case "unanchorable":
         return `${older}, but this project's files carry no source timing for that word, so nothing can be anchored to it. Re-run produce, then retype it.`;
       case "collision":
-        return `${older} twice, and both point at the same word — neither was applied. Retype the one you meant.`;
+        return `${older} twice, and both point at the same word, so neither was applied. Retype the one you meant.`;
       case "superseded":
         return `${older} and again since; the newer edit was kept and the older one dropped.`;
       default:
-        return `${older}, and no word here says it any more — the cut probably removed it. Retype it if you still want it.`;
+        return `${older}, and no word here says it any more (the cut probably removed it). Retype it if you still want it.`;
     }
   });
 }
@@ -365,7 +365,7 @@ export function migrationLossNotices(
 export function droppedEditNotices(dropped: AppliedCaptionEdits["dropped"]): string[] {
   return dropped.map((d) => {
     if (d.reason === "duplicate-anchor") {
-      return `“${d.expected}” shares its moment with another word — only the first was retyped.`;
+      return `“${d.expected}” shares its moment with another word, so only the first was retyped.`;
     }
     if (d.found === null) {
       return `“${d.expected}” was retyped, but no word in this cut sits at that moment any more.`;
@@ -391,12 +391,12 @@ export function droppedEditNotices(dropped: AppliedCaptionEdits["dropped"]): str
 export function droppedHideNotices(dropped: AppliedCaptionEdits["dropped"]): string[] {
   return dropped.map((d) => {
     if (d.reason === "duplicate-anchor") {
-      return `“${d.expected}” shares its moment with another word — only the first was hidden from the captions.`;
+      return `“${d.expected}” shares its moment with another word, so only the first was hidden from the captions.`;
     }
     if (d.found === null) {
-      return `“${d.expected}” was hidden from the captions, but no word in this cut sits at that moment any more — the hidden word no longer exists.`;
+      return `“${d.expected}” was hidden from the captions, but no word in this cut sits at that moment any more (the hidden word no longer exists).`;
     }
-    return `“${d.expected}” was hidden from the captions, but the transcript says “${d.found}” there now — it was left visible rather than hiding a different word.`;
+    return `“${d.expected}” was hidden from the captions, but the transcript says “${d.found}” there now, so it was left visible rather than hiding a different word.`;
   });
 }
 
@@ -411,12 +411,12 @@ export function droppedHideNotices(dropped: AppliedCaptionEdits["dropped"]): str
 export function droppedRangeNotices(dropped: AppliedCaptionEdits["dropped"]): string[] {
   return dropped.map((d) => {
     if (d.reason === "duplicate-anchor") {
-      return `“${d.expected}” was rewritten, but an earlier rewrite already claimed the word it starts on — only the first applied.`;
+      return `“${d.expected}” was rewritten, but an earlier rewrite already claimed the word it starts on, so only the first applied.`;
     }
     if (d.found === null) {
-      return `“${d.expected}” was rewritten, but its words no longer sit at those source moments — re-select and Edit if you still want it.`;
+      return `“${d.expected}” was rewritten, but its words no longer sit at those source moments. Re-select and Edit if you still want it.`;
     }
-    return `“${d.expected}” was rewritten, but the transcript says “${d.found}” there now — the whole rewrite was left unapplied rather than guessing at part of it.`;
+    return `“${d.expected}” was rewritten, but the transcript says “${d.found}” there now, so the whole rewrite was left unapplied rather than guessing at part of it.`;
   });
 }
 
@@ -434,9 +434,9 @@ export function droppedRangeNotices(dropped: AppliedCaptionEdits["dropped"]): st
 export function droppedLineTimingNotices(dropped: AppliedCaptionEdits["dropped"]): string[] {
   return dropped.map((d) => {
     if (d.reason === "duplicate-anchor") {
-      return `A re-timed caption (${d.key}) starts on the same moment as another — only the first was re-timed.`;
+      return `A re-timed caption (${d.key}) starts on the same moment as another, so only the first was re-timed.`;
     }
-    return `A re-timed caption (${d.key}) no longer exists — the cut removed it, so its timing nudge was dropped.`;
+    return `A re-timed caption (${d.key}) no longer exists because the cut removed it, so its timing nudge was dropped.`;
   });
 }
 

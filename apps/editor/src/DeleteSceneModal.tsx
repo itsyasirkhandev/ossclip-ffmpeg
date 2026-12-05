@@ -21,7 +21,7 @@ const COPY: Record<DeleteTarget, { label: string; detail: (plan: DeletePlan) => 
     // the take underneath, still playing, for the same stretch of time.
     detail: (plan) =>
       plan.isSplitHalf
-        ? "this half only — the take underneath keeps playing"
+        ? "this half only (the take underneath keeps playing)"
         : "the take underneath keeps playing",
   },
   take: {

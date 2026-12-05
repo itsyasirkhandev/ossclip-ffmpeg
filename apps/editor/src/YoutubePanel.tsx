@@ -80,7 +80,7 @@ const YoutubeTitlesField: React.FC<{
 const YoutubeChaptersSection: React.FC<{ chapters: YoutubeChapterInfo[] }> = ({ chapters }) => (
   <div style={{ marginTop: 12 }}>
     <div style={labelStyle}>
-      Chapters (read-only — embedded in the description on save/render)
+      Chapters (read-only, embedded in the description on save/render)
     </div>
     <div data-testid="youtube-chapters" style={chaptersBox}>
       {withStableKeys(chapters, (c) => `${c.atSec}-${c.title}`).map(({ key, item: c }) => (
@@ -108,7 +108,7 @@ const YoutubeExtrasSection: React.FC<{
     {hook60 !== null ? (
       <div style={{ marginTop: 12 }}>
         <label htmlFor="youtube-hook60-input" style={labelStyle}>
-          First-60s hook strategy (for you — never uploaded)
+          First-60s hook strategy (internal note, never uploaded)
         </label>
         <textarea
           id="youtube-hook60-input"
@@ -352,7 +352,7 @@ const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState>
       </div>
       <div style={{ marginTop: 12 }}>
         <label htmlFor="youtube-hashtags-input" style={labelStyle}>
-          Hashtags — space-separated, # added if missing
+          Hashtags (space-separated, # added if missing)
         </label>
         <input
           id="youtube-hashtags-input"
@@ -365,7 +365,7 @@ const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState>
       </div>
       <div style={{ marginTop: 12 }}>
         <label htmlFor="youtube-tags-input" style={labelStyle}>
-          Tags — comma-separated
+          Tags (comma-separated)
         </label>
         <input
           id="youtube-tags-input"
@@ -383,7 +383,7 @@ const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState>
           }}
         >
           {tagsUsed} / {TAGS_CHAR_LIMIT}
-          {tagsUsed > TAGS_CHAR_LIMIT ? " — tags past the budget are dropped on save" : ""}
+          {tagsUsed > TAGS_CHAR_LIMIT ? " (tags past the budget are dropped on save)" : ""}
         </div>
       </div>
       {state.info?.pack?.chapters && state.info.pack.chapters.length > 0 ? (

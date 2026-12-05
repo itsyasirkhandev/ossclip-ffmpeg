@@ -1493,14 +1493,14 @@ test("click-away deselects, and the sidebar resizes by its edge (field report 20
 
   // Select a block — the Inspector leaves the global panel.
   await selectBlockAt(page, page.locator('[data-testid^="timeline-block-"]').first());
-  await expect(page.getByText("Nothing selected — global tokens.")).toHaveCount(0);
+  await expect(page.getByText("Nothing selected (global tokens).")).toHaveCount(0);
 
   // A press on the empty dark area AROUND the player clears the selection.
   // The stage is centered, so a point just inside the stage area's left edge
   // (vertically centered, clear of the zoom bar) is outside the stage box.
   const area = (await page.getByTestId("stage").locator("..").locator("..").boundingBox())!;
   await page.mouse.click(area.x + 8, area.y + area.height * 0.5);
-  await expect(page.getByText("Nothing selected — global tokens.")).toBeVisible();
+  await expect(page.getByText("Nothing selected (global tokens).")).toBeVisible();
 
   // The sidebar's left edge drags to resize, and the width sticks.
   const sidebar = page.getByTestId("sidebar");

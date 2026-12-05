@@ -1494,14 +1494,14 @@ function useTranscriptTiming(props: TranscriptPanelProps, core: TranscriptCore) 
     if (key === null) return undefined;
     const win = edits.doc.captionLineWindows[key];
     if (win !== undefined) {
-      return `caption placed at ${win.srcStart.toFixed(2)}s–${win.srcEnd.toFixed(2)}s of the source — Timing to change`;
+      return `caption placed at ${win.srcStart.toFixed(2)}s–${win.srcEnd.toFixed(2)}s of the source (use Timing to change)`;
     }
     const nudge = edits.doc.captionLineTiming[key];
     return nudge === undefined
       ? undefined
       : // ms readout, the doc's own unit rounded for humans — `in` is the
         // caption's opening seam, `out` its closing one.
-        `caption timing adjusted (${Math.round(nudge.lead * 1000)}ms in / ${Math.round(nudge.tail * 1000)}ms out) — Timing to change`;
+        `caption timing adjusted (${Math.round(nudge.lead * 1000)}ms in / ${Math.round(nudge.tail * 1000)}ms out, use Timing to change)`;
   };
 
   /** How many CAPTIONS the current selection covers — the gesture snaps to
@@ -1867,15 +1867,15 @@ const TranscriptHeader: React.FC<{
         </div>
         {helpOpen ? (
           <div data-testid="transcript-help" style={scopeNote}>
-            Drag across words — or shift-click — to mark a run. Its toolbar
-            offers Edit (rewrite freely — word count may change, captions
+            Drag across words (or shift-click) to mark a run. Its toolbar
+            offers Edit (rewrite freely; word count may change, captions
             only; works on a single word too, the way to split a merged one),
-            Timing (whole CAPTIONS — drag the waveform handles to move when
+            Timing (whole captions: drag the waveform handles to move when
             they come in and go out, or drag between them to shift them all,
-            taking the time from the captions either side) and Delete —
-            from the captions only (restorable — the word stays here and in
+            taking the time from the captions either side), and Delete
+            from the captions only (restorable: the word stays here and in
             the audio) or from the video too, on the next Render. Double-click
-            retype stays 1:1 — word count and timing fixed, so scene anchors
+            retype stays 1:1 with word count and timing fixed so scene anchors
             and the caption highlight keep working.
           </div>
         ) : null}
@@ -1934,12 +1934,12 @@ function wordBaseTitle(
   hidden: boolean,
   rangeEntry: { was: string } | undefined,
 ): string {
-  if (hidden) return "hidden from captions — select and Restore";
+  if (hidden) return "hidden from captions (select and Restore)";
   if (rangeEntry !== undefined) {
-    return `part of a rewritten range (was “${rangeEntry.was}”) — select it and use Edit`;
+    return `part of a rewritten range (was “${rangeEntry.was}”), select it and use Edit`;
   }
-  if (w.synthetic) return `rewritten (was “${w.base}”) — select and Edit to change`;
-  if (w.live !== w.base) return `edited (was “${w.base}”) — double-click to retype`;
+  if (w.synthetic) return `rewritten (was “${w.base}”), select and Edit to change`;
+  if (w.live !== w.base) return `edited (was “${w.base}”), double-click to retype`;
   return "click to jump · double-click to retype";
 }
 
@@ -2098,7 +2098,7 @@ const TranscriptDeleteAllOptions: React.FC<{
         disabled={!canCap}
         title={
           canCap
-            ? "Hide every occurrence from the captions — restorable, the words stay here and in the audio"
+            ? "Hide every occurrence from the captions (restorable; words stay here and in the audio)"
             : "Every occurrence is already hidden from the captions"
         }
       >
@@ -2114,8 +2114,8 @@ const TranscriptDeleteAllOptions: React.FC<{
         disabled={!canVid}
         title={
           canVid
-            ? "Cut every occurrence out of the video on the next Render — the captions disappear now"
-            : "Can't cut these occurrences from the video — a rewritten word has interpolated timestamps, or every range is already cut"
+            ? "Cut every occurrence out of the video on the next Render (captions disappear now)"
+            : "Can't cut these occurrences from the video: a rewritten word has interpolated timestamps, or every range is already cut"
         }
       >
         Delete all + video…
@@ -2147,7 +2147,7 @@ const TranscriptDeleteAllFlyout: React.FC<{
       <MenuItem
         data-testid="transcript-delete-all-menu"
         onClick={() => setDeleteAllOpen((v) => !v)}
-        title={`This ${unit} occurs in ${places} — delete every occurrence`}
+        title={`This ${unit} occurs in ${places} (delete every occurrence)`}
       >
         {`Delete all (${deleteAll.others}) ${deleteAllOpen ? "▴" : "▾"}`}
       </MenuItem>
@@ -2179,7 +2179,7 @@ const TranscriptDeleteFlyoutMenu: React.FC<{
 }> = (props) => {
   const { anySelectedAnchorless, setDeleteOpen, setDeleteAllOpen, hideSelection, requestDelete } = props;
   const anchorlessMsg =
-    "A selected word has no source anchor (this project predates them) — re-run produce first";
+    "A selected word has no source anchor (this project predates them). Re-run produce first.";
   const close = () => {
     setDeleteOpen(false);
     setDeleteAllOpen(false);
@@ -2196,7 +2196,7 @@ const TranscriptDeleteFlyoutMenu: React.FC<{
         title={
           anySelectedAnchorless
             ? anchorlessMsg
-            : "Hide these words from the captions — restorable, the words stay here and in the audio"
+            : "Hide these words from the captions (restorable; words stay here and in the audio)"
         }
       >
         Delete captions
@@ -2211,7 +2211,7 @@ const TranscriptDeleteFlyoutMenu: React.FC<{
         title={
           anySelectedAnchorless
             ? anchorlessMsg
-            : "Delete these words — from the captions only, or from the video too"
+            : "Delete these words from the captions only, or from the video too"
         }
       >
         Delete + video…
@@ -2265,7 +2265,7 @@ const TranscriptDeleteActionGroup: React.FC<{
           props.setDeleteOpen((v) => !v);
           props.setDeleteAllOpen(false);
         }}
-        title="Delete these words — from the captions only, or from the video too"
+        title="Delete these words from the captions only, or from the video too"
       >
         Delete ▾
       </MenuItem>
@@ -2312,15 +2312,15 @@ const TranscriptEditTimingButtons: React.FC<{
                 anySelectedAnchorless
                   ? // The §137 refusal, same wording as the delete items: a
                     // word with no source anchor cannot carry an edit.
-                    "A selected word has no source anchor (this project predates them) — re-run produce first"
+                    "A selected word has no source anchor (this project predates them). Re-run produce first."
                   : selectionRangeEntry !== undefined
                     ? // The gesture expands to the covered entry's whole run
                       // (`openRangeEdit`) — say so, instead of promising a
                       // 1:1 retype a covered word cannot carry.
                       "Re-edit the rewritten range this selection touches"
                     : selected.length === 1
-                      ? "Retype this word (1:1 — same as double-click)"
-                      : "Rewrite these words as free text — word count may change"
+                      ? "Retype this word (1:1, same as double-click)"
+                      : "Rewrite these words as free text (word count may change)"
               }
             >
               Edit
@@ -2338,7 +2338,7 @@ const TranscriptEditTimingButtons: React.FC<{
                   ? // The §137 refusal — a timing nudge is keyed by the
                     // caption's first word's source anchor like every other
                     // caption edit.
-                    "A selected word has no source anchor (this project predates them) — re-run produce first"
+                    "A selected word has no source anchor (this project predates them). Re-run produce first."
                   : selectedCaptionCount === 1
                     ? "Adjust when this caption appears and leaves"
                     : `Adjust when these ${selectedCaptionCount} captions appear and leave`
@@ -2518,7 +2518,7 @@ const TranscriptRangePopover: React.FC<{
                 data-testid="transcript-apply-all"
                 style={toolbarButton}
                 onClick={() => commitRangeAll(rangeEditing)}
-                title="Rewrite this selection AND every other place the same words occur — one undo step"
+                title="Rewrite this selection and every other place the same words occur (one undo step)"
               >
                 Apply to all ({occurrences.length})
               </button>
@@ -2603,7 +2603,7 @@ const TranscriptTimingControls: React.FC<{
         title={
           single
             ? "Store where this caption sits in the source audio"
-            : "Store where these captions sit in the source audio — one undo step for the whole gesture"
+            : "Store where these captions sit in the source audio (one undo step for the whole gesture)"
         }
       >
         Apply

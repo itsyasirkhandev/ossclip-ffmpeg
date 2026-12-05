@@ -105,4 +105,4 @@ export function angleLabel(angle: TitleAngle): string {
  * thumbnail panel's unavailableMessage posture, with one reason to name. */
 export const NO_PACK_MESSAGE =
   "This run never generated YouTube metadata. Run produce with --youtube (and an " +
-  "LLM provider) once — the pack lands here afterwards.";
+  "LLM provider) once, and the pack will appear here.";

@@ -8,25 +8,10 @@ import {
   cleanupReasonSummaries,
 } from "./cleanup";
 
-/**
- * The cleanup review panel (cut review step 3): one checkbox per removal
- * REASON present in produce's proposal — "remove pauses", "remove retakes" —
- * each with its count and total source seconds, so unticking one says exactly
- * what it gives back. Writes through `useEdits` (`setReasonEnabled`), so
- * undo/redo/dirty come free from `commit()`; unticking writes
- * `cleanup.reasons[reason] = false`, re-ticking DELETES the key (the
- * captionsHidden rule — a `true` entry restates the default).
- *
- * Marks rather than applies, stated in the panel itself: the preview still
- * plays the current cut, and a declined category comes back on the next
- * produce/Render — the same honesty as a not-yet-applied user cut's struck
- * band. Per-span vetoes are the timeline seams' gesture, not duplicated here.
- */
+/** Cleanup review panel: toggles proposed removal categories through useEdits. */
 
 export interface CleanupPanelProps {
-  /** The PROPOSAL (`production.cutlistProposed` via GET /api/cleanup) — the
-   * checkboxes must keep showing a category the user already declined, which
-   * the resolved cutlist cannot (a vetoed removal merges into a plain keep). */
+  /** Proposed cutlist from GET /api/cleanup so declined categories remain visible. */
   cutlist: readonly Segment[];
   edits: ReturnType<typeof useEdits>;
   onClose: () => void;
@@ -42,10 +27,10 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
       title="Cleanup"
       subtitle={
         <>
-          What produce removed, by reason. Untick a category to keep it — the preview plays
-          your choice immediately and the next render applies it. Individual removals can be
-          kept by clicking their marker above the timeline; right-click a marker to say the
-          classification was wrong ("not a retake").
+          What produce removed, by reason. Untick a category to keep it. The preview plays
+          your choice immediately and the next render applies it. Click a marker above the
+          timeline to keep an individual removal, or right-click it to mark the
+          classification wrong ("not a retake").
         </>
       }
       testId="cleanup-modal"
@@ -67,14 +52,17 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
                   checked={enabled}
                   onChange={(e) => edits.setReasonEnabled(s.reason, e.target.checked)}
                 />
-                <span style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }} />
+                <span
+                  aria-hidden="true"
+                  style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }}
+                />
                 <span style={{ ...rowLabel, ...(enabled ? {} : { color: "#8B8B9E" }) }}>
-                  {REMOVAL_REASON_LABEL[s.reason]} — {s.count} removal{s.count === 1 ? "" : "s"}{" "}
+                  {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"}{" "}
                   · {s.seconds.toFixed(1)}s
                 </span>
                 {enabled ? null : (
                   <span data-testid={`cleanup-declined-${s.reason}`} style={declinedNote}>
-                    kept — live in the preview
+                    kept (live in preview)
                   </span>
                 )}
               </label>
@@ -90,19 +78,21 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
       {edits.doc.cleanup.dismissed.length > 0 ? (
         <div style={{ marginTop: 16 }}>
           <div style={{ ...subtitleRest, marginBottom: 6 }}>
-            Dismissed markers — the material is ordinary footage now. Restore one to bring
-            the proposal (and its marker) back.
+            Dismissed markers treat the material as ordinary footage. Restore one to bring
+            the proposal and its marker back.
           </div>
           {edits.doc.cleanup.dismissed.map((d) => (
             <div
               key={`${d.srcIn}-${d.srcOut}`}
               data-testid={`cleanup-dismissed-${d.srcIn}-${d.srcOut}`}
-              style={row}
+              style={dismissedRow}
             >
               <span style={rowLabel}>
                 {d.srcIn.toFixed(1)}s – {d.srcOut.toFixed(1)}s ({(d.srcOut - d.srcIn).toFixed(1)}s)
               </span>
               <button
+                type="button"
+                className="ossclip-btn"
                 data-testid={`cleanup-restore-dismissed-${d.srcIn}-${d.srcOut}`}
                 style={restoreBtn}
                 onClick={() => edits.restoreDismissed(d.srcIn, d.srcOut)}
@@ -125,14 +115,7 @@ const subtitleRest: React.CSSProperties = {
 };
 
 const restoreBtn: React.CSSProperties = {
-  fontSize: 12,
-  fontWeight: 600,
-  color: "#C9C9D4",
-  background: "#1A1A21",
-  border: "1px solid #2A2A33",
-  borderRadius: 6,
   padding: "5px 10px",
-  cursor: "pointer",
   whiteSpace: "nowrap",
 };
 
@@ -141,11 +124,16 @@ const row: React.CSSProperties = {
   alignItems: "center",
   gap: 10,
   padding: "8px 10px",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   background: "#09090D",
   marginBottom: 8,
   cursor: "pointer",
+};
+
+const dismissedRow: React.CSSProperties = {
+  ...row,
+  cursor: "default",
 };
 
 const swatch: React.CSSProperties = {
