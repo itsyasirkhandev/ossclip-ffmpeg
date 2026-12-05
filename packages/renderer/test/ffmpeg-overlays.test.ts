@@ -1,4 +1,8 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { rasterizeSvgOverlays } from "../src/ffmpeg-svg";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -120,6 +124,37 @@ describe("ffmpeg overlay compositing", () => {
 
       const info = await stat(outPath);
       expect(info.size).toBeGreaterThan(1000);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("rasterizeSvgOverlays", () => {
+  it("converts .svg overlays to cached RGBA PNGs and leaves raster formats untouched", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ossclip-svg-raster-"));
+    try {
+      const svgPath = join(dir, "claude.svg");
+      const pngPath = join(dir, "keep.png");
+      await writeFile(
+        svgPath,
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 32 32"><rect x="-4" y="-4" width="32" height="32" rx="5" fill="#ffffff"/><circle cx="12" cy="12" r="8" fill="#d97757"/></svg>',
+        "utf8",
+      );
+      await writeFile(pngPath, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+
+      const specs = [
+        { filePath: svgPath, atSec: 1, endSec: 2.5, look: "overlay" as const, x: 100, y: 100, w: 300, h: 300 },
+        { filePath: pngPath, atSec: 3, endSec: 4.5, look: "overlay" as const, x: 100, y: 100, w: 300, h: 300 },
+      ];
+      const out = await rasterizeSvgOverlays(specs, dir);
+      expect(out[0]!.filePath.endsWith(".raster.png")).toBe(true);
+      expect(out[1]!.filePath).toBe(pngPath);
+      const bytes = await readFile(out[0]!.filePath);
+      expect(bytes[0]).toBe(0x89);
+      expect(bytes[1]).toBe(0x50);
+      expect(bytes[2]).toBe(0x4e);
+      expect(bytes[3]).toBe(0x47);
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

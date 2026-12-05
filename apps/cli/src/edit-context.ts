@@ -69,12 +69,13 @@ const tooBigSource = (size: number): SourceBytes => {
 };
 
 async function readIconifySourceBytes(
-  iconify: { id: string; color?: string },
+  iconify: { id: string; color?: string; bg?: string },
   libraryFetch: typeof fetch | undefined,
 ): Promise<SourceBytes> {
   try {
     const bytes = await fetchIconifySvg(iconify.id, {
       ...(iconify.color ? { color: iconify.color } : {}),
+      ...(iconify.bg ? { bg: iconify.bg } : {}),
       fetch: libraryFetch,
     });
     return { ok: true, bytes };

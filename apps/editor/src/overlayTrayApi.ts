@@ -15,7 +15,7 @@ export interface IconifyIconItem {
 export type NewOverlaySource =
   | PasteSource
   | { data: string; mimeType: string }
-  | { iconify: { id: string; color?: string } };
+  | { iconify: { id: string; color?: string; bg?: string } };
 
 const sendJson = (url: string, method: "POST" | "PATCH", body: unknown): Promise<Response> =>
   fetch(url, {
@@ -36,9 +36,10 @@ async function sendJsonEntry<T>(url: string, method: "POST" | "PATCH", payload: 
   return body.entry;
 }
 
-export function iconifySvgPreviewUrl(id: string, color?: string): string {
+export function iconifySvgPreviewUrl(id: string, color?: string, bg?: string): string {
   const params = new URLSearchParams({ id });
   if (color) params.set("color", color);
+  if (bg) params.set("bg", bg);
   return `/api/iconify/svg?${params.toString()}`;
 }
 
