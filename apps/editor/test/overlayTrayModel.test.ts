@@ -104,6 +104,14 @@ describe("matchSummary", () => {
       "added 1, skipped 2 already placed or removed",
     );
   });
+  it("splits already placed vs removed counts when provided", () => {
+    expect(
+      matchSummary({ placements: [], skipped: 3, skippedPlaced: 1, skippedRemoved: 2, dropped: [] }),
+    ).toBe("added 0, skipped 3 (1 already placed, 2 removed)");
+    expect(
+      matchSummary({ placements: [], restoredIds: ["a@1"], skipped: 1, skippedPlaced: 1, skippedRemoved: 0, dropped: [] }),
+    ).toBe("added 1, skipped 1 (1 already placed)");
+  });
   it("reports dropped first mentions on their own, never as skipped", () => {
     expect(
       matchSummary({ placements: [], skipped: 0, dropped: [{ entryId: "gde", reason: "too close to another overlay" }] }),

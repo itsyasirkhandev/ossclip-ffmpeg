@@ -194,19 +194,70 @@ function collectOccupiedStarts(
   return starts;
 }
 
+export interface OverlayRematchSplit {
+  skipEntryIds: Set<string>;
+  placedEntryIds: Set<string>;
+  removedEntryIds: Set<string>;
+  restorablePlanIds: string[];
+  occupiedStarts: number[];
+}
+
+function collectRemovedFromEdits(
+  edits: NonNullable<OverrideDoc["overlays"]>["edits"],
+  placedEntryIds: Set<string>,
+  removedEntryIds: Set<string>,
+): void {
+  for (const [key, edit] of Object.entries(edits)) {
+    if (edit.removed !== true || !key.includes("@")) continue;
+    const entryId = key.slice(0, key.lastIndexOf("@"));
+    if (!placedEntryIds.has(entryId)) removedEntryIds.add(entryId);
+  }
+}
+
+export function overlayRematchSplit(
+  plan: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] } | undefined,
+  layer: OverrideDoc["overlays"],
+  words: readonly Word[],
+  map?: TimeMap,
+  opts?: { includeRemoved?: boolean },
+): OverlayRematchSplit {
+  const applied = applyOverlayOverrides(plan, layer);
+  const placedEntryIds = new Set<string>(applied.placements.map((p) => p.entryId));
+  const edits = layer?.edits ?? {};
+  const removedEntryIds = new Set<string>();
+  const restorablePlanIds: string[] = [];
+
+  for (const p of plan?.placements ?? []) {
+    if (edits[p.id]?.removed === true) {
+      if (!placedEntryIds.has(p.entryId)) removedEntryIds.add(p.entryId);
+      restorablePlanIds.push(p.id);
+    } else {
+      placedEntryIds.add(p.entryId);
+    }
+  }
+  collectRemovedFromEdits(edits, placedEntryIds, removedEntryIds);
+
+  const skipEntryIds = new Set<string>(placedEntryIds);
+  const blockIds = opts?.includeRemoved
+    ? (plan?.placements ?? []).filter((p) => edits[p.id]?.removed === true).map((p) => p.entryId)
+    : [...removedEntryIds];
+  for (const id of blockIds) skipEntryIds.add(id);
+
+  return {
+    skipEntryIds,
+    placedEntryIds,
+    removedEntryIds,
+    restorablePlanIds,
+    occupiedStarts: collectOccupiedStarts(applied, words, map),
+  };
+}
+
 export function overlayRematchGuards(
   plan: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] } | undefined,
   layer: OverrideDoc["overlays"],
   words: readonly Word[],
   map?: TimeMap,
 ): { skipEntryIds: Set<string>; occupiedStarts: number[] } {
-  const applied = applyOverlayOverrides(plan, layer);
-  const skipEntryIds = new Set<string>();
-  for (const p of [...(plan?.placements ?? []), ...(layer?.added ?? []), ...applied.placements]) {
-    skipEntryIds.add(p.entryId);
-  }
-  for (const [key, edit] of Object.entries(layer?.edits ?? {})) {
-    if (edit.removed === true && key.includes("@")) skipEntryIds.add(key.slice(0, key.lastIndexOf("@")));
-  }
-  return { skipEntryIds, occupiedStarts: collectOccupiedStarts(applied, words, map) };
+  const { skipEntryIds, occupiedStarts } = overlayRematchSplit(plan, layer, words, map);
+  return { skipEntryIds, occupiedStarts };
 }

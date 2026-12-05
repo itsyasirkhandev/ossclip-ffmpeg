@@ -36,44 +36,79 @@ import {
   zoomLabel,
 } from "./timelineStyles";
 
+type MatchFn = NonNullable<TimelineProps["onFindOverlayMatches"]>;
+
 const TimelineOverlayMatchControls: React.FC<{
   overlayMatching: boolean;
   setOverlayMatching: (v: boolean) => void;
   overlayMatchStatus: string | null;
   setOverlayMatchStatus: (v: string | null) => void;
-  onFindOverlayMatches: () => Promise<string>;
-}> = ({ overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus, onFindOverlayMatches }) => (
-  <>
-    <button
-      type="button"
-      data-testid="overlay-find-matches"
-      style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
-      disabled={overlayMatching}
-      title="Place the first spoken mention of every library entry not already placed or removed"
-      onClick={async () => {
-        setOverlayMatching(true);
-        try {
-          setOverlayMatchStatus(await onFindOverlayMatches());
-        } finally {
-          setOverlayMatching(false);
-        }
-      }}
-    >
-      {overlayMatching ? "matching…" : "Find library matches"}
-    </button>
-    {overlayMatchStatus === null ? null : (
-      <span data-testid="overlay-match-status" role="status" style={laneStatus}>
-        {overlayMatchStatus}
-      </span>
-    )}
-  </>
-);
+  overlaySkippedRemoved: number;
+  setOverlaySkippedRemoved: (v: number) => void;
+  onFindOverlayMatches: MatchFn;
+}> = ({
+  overlayMatching,
+  setOverlayMatching,
+  overlayMatchStatus,
+  setOverlayMatchStatus,
+  overlaySkippedRemoved,
+  setOverlaySkippedRemoved,
+  onFindOverlayMatches,
+}) => {
+  const runMatch = async (includeRemoved: boolean) => {
+    setOverlayMatching(true);
+    try {
+      const outcome = await onFindOverlayMatches(includeRemoved ? { includeRemoved: true } : undefined);
+      if (typeof outcome === "string") {
+        setOverlayMatchStatus(outcome);
+        setOverlaySkippedRemoved(0);
+      } else {
+        setOverlayMatchStatus(outcome.message);
+        setOverlaySkippedRemoved(outcome.skippedRemoved);
+      }
+    } finally {
+      setOverlayMatching(false);
+    }
+  };
+  return (
+    <>
+      <button
+        type="button"
+        data-testid="overlay-find-matches"
+        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+        disabled={overlayMatching}
+        title="Place the first spoken mention of every library entry not already placed or removed"
+        onClick={() => void runMatch(false)}
+      >
+        {overlayMatching ? "matching…" : "Find library matches"}
+      </button>
+      {overlayMatchStatus === null ? null : (
+        <span data-testid="overlay-match-status" role="status" style={laneStatus}>
+          {overlayMatchStatus}
+        </span>
+      )}
+      {overlaySkippedRemoved > 0 ? (
+        <button
+          type="button"
+          data-testid="overlay-rematch-removed"
+          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+          disabled={overlayMatching}
+          title="Re-match and restore library entries you previously removed from this timeline"
+          onClick={() => void runMatch(true)}
+        >
+          Re-match removed ({overlaySkippedRemoved})
+        </button>
+      ) : null}
+    </>
+  );
+};
 
 export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
   const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches } = props;
   const {
     sfxPreview, setSfxPreview, zoom, applyZoom,
     overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus,
+    overlaySkippedRemoved, setOverlaySkippedRemoved,
   } = s;
   return (
   <div style={zoomBar}>
@@ -84,6 +119,8 @@ export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState 
           setOverlayMatching={setOverlayMatching}
           overlayMatchStatus={overlayMatchStatus}
           setOverlayMatchStatus={setOverlayMatchStatus}
+          overlaySkippedRemoved={overlaySkippedRemoved}
+          setOverlaySkippedRemoved={setOverlaySkippedRemoved}
           onFindOverlayMatches={onFindOverlayMatches}
         />
       )}

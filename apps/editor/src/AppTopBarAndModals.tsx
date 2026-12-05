@@ -340,7 +340,7 @@ const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
     {s.showCleanup ? (
       <CleanupPanel cutlist={s.cleanupCutlist} edits={s.edits} onClose={() => s.setShowCleanup(false)} />
     ) : null}
-    {s.showLibrary ? <LibraryManagerModal onClose={() => s.setShowLibrary(false)} /> : null}
+    {s.showLibrary ? <LibraryManagerModal onClose={() => s.setShowLibrary(false)} onItemUpdated={(id) => s.edits.clearRemovedOverlayEntry(id)} /> : null}
   </>
 );
 

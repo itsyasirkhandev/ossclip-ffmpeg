@@ -148,6 +148,34 @@ function buildNextSfxEdit(
   return next;
 }
 
+function shouldClearRemovedKey(
+  key: string,
+  restoreSet: ReadonlySet<string>,
+  entryIds: ReadonlySet<string>,
+): boolean {
+  if (restoreSet.has(key)) return true;
+  const at = key.lastIndexOf("@");
+  return at !== -1 && entryIds.has(key.slice(0, at));
+}
+
+function stripRemovedOverlayEdits(
+  edits: NonNullable<OverrideDoc["overlays"]>["edits"],
+  restoredIds: readonly string[],
+  entryIds: ReadonlySet<string>,
+): NonNullable<OverrideDoc["overlays"]>["edits"] {
+  const restoreSet = new Set(restoredIds);
+  let changed = false;
+  const next = { ...edits };
+  for (const [key, edit] of Object.entries(edits)) {
+    if (edit.removed !== true || !shouldClearRemovedKey(key, restoreSet, entryIds)) continue;
+    changed = true;
+    const { removed: _drop, ...rest } = edit;
+    if (Object.keys(rest).length === 0) delete next[key];
+    else next[key] = rest;
+  }
+  return changed ? next : edits;
+}
+
 export const mediaEditHandlers: EditHandlerMap<
   | "patchSfx"
   | "muteSfx"
@@ -164,6 +192,7 @@ export const mediaEditHandlers: EditHandlerMap<
   | "skipSuggestion"
   | "unskipSuggestion"
   | "addOverlayMatches"
+  | "clearRemovedOverlayEntry"
   | "swapOverlay"> = {
   patchSfx: (state, action, commit) => {
     const slot = sfxSlot(state.doc);
@@ -363,15 +392,31 @@ export const mediaEditHandlers: EditHandlerMap<
   },
 
   addOverlayMatches: (state, action, commit) => {
-    if (action.placements.length === 0) return state;
+    const restoredIds = action.restoredIds ?? [];
+    if (action.placements.length === 0 && restoredIds.length === 0) return state;
     const slot = overlaySlot(state.doc);
     const added = [...slot.added];
+    const matchedEntries = new Set<string>();
     for (const p of action.placements) {
+      matchedEntries.add(p.entryId);
       added.push({ ...p, id: mintOverlayAddedId(p.entryId, p.word, added) });
     }
+    const edits = stripRemovedOverlayEdits(slot.edits, restoredIds, matchedEntries);
     return commit(
-      withOverlays(state.doc, { ...slot, added, entries: upsertEntries(slot.entries, action.entries) }),
+      withOverlays(state.doc, {
+        ...slot,
+        edits,
+        added,
+        entries: upsertEntries(slot.entries, action.entries),
+      }),
     );
+  },
+
+  clearRemovedOverlayEntry: (state, action, commit) => {
+    const slot = overlaySlot(state.doc);
+    const edits = stripRemovedOverlayEdits(slot.edits, [], new Set([action.entryId]));
+    if (edits === slot.edits) return state;
+    return commit(withOverlays(state.doc, { ...slot, edits }));
   },
 
   swapOverlay: (state, action, commit) => {

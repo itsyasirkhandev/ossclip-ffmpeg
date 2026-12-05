@@ -297,7 +297,7 @@ describe("Find library matches (lane header)", () => {
     startSec: 0,
     endSec: 5,
   };
-  function Harness({ onFind }: { onFind?: () => Promise<string> }) {
+  function Harness({ onFind }: { onFind?: (opts?: { includeRemoved?: boolean }) => Promise<string | { message: string; skippedRemoved: number }> }) {
     const edits = useEdits();
     return React.createElement(Timeline, {
       cues: [cue],
@@ -327,6 +327,29 @@ describe("Find library matches (lane header)", () => {
     expect(container.querySelector('[data-testid="overlay-match-status"]')!.textContent).toBe(
       "added 1, skipped 0 already placed or removed",
     );
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it("shows Re-match removed button when removed entries were skipped", async () => {
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    const onFind = vi
+      .fn()
+      .mockResolvedValueOnce({ message: "added 0, skipped 2 (1 already placed, 1 removed)", skippedRemoved: 1 })
+      .mockResolvedValueOnce({ message: "added 1, skipped 1 (1 already placed)", skippedRemoved: 0 });
+    await act(async () => root.render(React.createElement(Harness, { onFind })));
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="overlay-find-matches"]')!.click();
+    });
+    const rematchBtn = container.querySelector<HTMLButtonElement>('[data-testid="overlay-rematch-removed"]');
+    expect(rematchBtn?.textContent).toBe("Re-match removed (1)");
+    await act(async () => {
+      rematchBtn!.click();
+    });
+    expect(onFind).toHaveBeenNthCalledWith(2, { includeRemoved: true });
+    expect(container.querySelector('[data-testid="overlay-rematch-removed"]')).toBeNull();
     act(() => root.unmount());
     container.remove();
   });

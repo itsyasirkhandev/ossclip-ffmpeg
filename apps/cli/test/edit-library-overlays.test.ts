@@ -215,6 +215,33 @@ describe("overlay endpoints", () => {
     expect(body.dropped[0].reason).not.toContain(lib);
   });
 
+  it("match splits skippedPlaced vs skippedRemoved and re-matches removed when includeRemoved is true", async () => {
+    const work = await fixtureWorkdir();
+    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    const { url, lib } = await boot({ work });
+    await writeLibrary(lib, [
+      { id: "bravo", names: ["bravo"] },
+      { id: "delta", names: ["delta"] },
+    ]);
+    const overlays = {
+      added: [{ id: "bravo-1", entryId: "bravo", word: 1, source: "user" }],
+      entries: [snap("bravo", "bravo")],
+      edits: { "delta@3": { removed: true } },
+    };
+    const first = await (await post(`${url}/api/overlays/match`, { overlays })).json();
+    expect(first.placements).toEqual([]);
+    expect(first.skipped).toBe(2);
+    expect(first.skippedPlaced).toBe(1);
+    expect(first.skippedRemoved).toBe(1);
+
+    const rematch = await (
+      await post(`${url}/api/overlays/match`, { overlays, includeRemoved: true })
+    ).json();
+    expect(rematch.skippedPlaced).toBe(1);
+    expect(rematch.skippedRemoved).toBe(0);
+    expect(rematch.placements.length + rematch.dropped.length).toBe(1);
+  });
+
   it("match without a transcript → 400", async () => {
     const { url } = await boot();
     const res = await post(`${url}/api/overlays/match`, {});
