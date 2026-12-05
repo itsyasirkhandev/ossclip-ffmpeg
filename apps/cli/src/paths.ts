@@ -42,7 +42,7 @@ export function expandHome(path: string, home: string = homedir()): string {
  * Test whether a path represents a drive root (e.g. "C:\", "D:", "D:/")
  * or filesystem root ("/", "\\").
  */
-export function isDriveOrFsRoot(dir: string): boolean {
+function isDriveOrFsRoot(dir: string): boolean {
   return /^[a-zA-Z]:[/\\]?$/.test(dir) || dir === "/" || dir === "\\";
 }
 

@@ -2,7 +2,8 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { FONT_OPTIONS, FontCombobox, fontLabelFor } from "../src/FontCombobox";
+import { FontCombobox } from "../src/FontCombobox";
+import { FONT_OPTIONS, fontLabelFor } from "../src/fontComboboxUtils";
 
 // Same one-time act() opt-in as Inspector.test.ts — this file mounts a
 // component rather than calling renderToStaticMarkup.

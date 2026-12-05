@@ -14,6 +14,7 @@ import {
   type CaptionLine,
   type Segment,
 } from "@ossclip/core/browser";
+import { TranscriptPanel } from "../src/TranscriptPanel";
 import {
   captionWindowEntries,
   clampCaptionSpan,
@@ -23,8 +24,7 @@ import {
   overlappingCaptionWindows,
   postHideLineIndices,
   timingAudioWindow,
-  TranscriptPanel,
-} from "../src/TranscriptPanel";
+} from "../src/transcriptPanelUtils";
 import type { DeleteWordsPlan } from "../src/deleteWords";
 import { rebuildCaptionTrack } from "../src/liveCaptionTrack";
 import { useEdits } from "../src/useEdits";

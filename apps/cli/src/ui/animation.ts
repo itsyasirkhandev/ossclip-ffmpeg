@@ -3,7 +3,7 @@ import { isInteractive } from "../interactive/tty";
 /**
  * ANSI Color & Style Helpers (zero-dependency, ultra-fast string templates).
  */
-export const ansi = {
+const ansi = {
   reset: "\x1b[0m",
   bold: "\x1b[1m",
   dim: "\x1b[2m",
@@ -61,7 +61,7 @@ export function formatTimecode(seconds: number, fps = 30): string {
 /**
  * Strip ANSI escape codes to calculate visual string width.
  */
-export function stripAnsi(str: string): string {
+function stripAnsi(str: string): string {
   // eslint-disable-next-line no-control-regex
   return str.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, "");
 }
@@ -81,7 +81,7 @@ const SPINNERS = {
 /**
  * Render an organic multi-harmonic analog synthesizer oscilloscope wave.
  */
-export function renderSynthWave(frame: number, width = 16): string {
+function renderSynthWave(frame: number, width = 16): string {
   const BRAILLE_WAVE = ["⣀", "⠤", "⠒", "⠊", "⠉", "⠑", "⠒", "⠤", "⣀", "⡀", "⠄", "⠂", "⠁", "⠈", "⠐", "⠠", "⢀"];
   let wave = "";
   for (let i = 0; i < width; i++) {

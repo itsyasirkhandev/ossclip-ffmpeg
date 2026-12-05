@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ModalShell } from "./ModalShell";
+import { fetchJsonResponse } from "./editorApi";
+import { isScrollContinuable, nextRowIndex, splitRecentPath } from "./projectPickerUtils";
 
 /**
  * The project picker (R17 §83): what a bare `ossclip edit` opens onto, and
@@ -23,42 +25,166 @@ type FsListing = { dir: string; parent: string | null; isWorkdir: boolean; entri
  * only part that told two entries apart. Pure so the boundary is testable
  * without a DOM.
  */
-export const splitRecentPath = (path: string, tailSegments = 3): { head: string; tail: string } => {
-  const segments = path.split("/");
-  // A leading "/" yields an empty first segment; it belongs to the head, and
-  // a path with no head at all (a bare name) must still render its tail.
-  if (segments.length <= tailSegments) return { head: "", tail: path };
-  const cut = segments.length - tailSegments;
-  return { head: segments.slice(0, cut).join("/") || "/", tail: segments.slice(cut).join("/") };
+
+
+const resolvePickerTargetIndex = (key: string, current: number, count: number): number | null => {
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (key === "ArrowDown") return nextRowIndex(current, 1, count);
+  if (key === "ArrowUp") return nextRowIndex(current, -1, count);
+  return null;
 };
 
-/**
- * Whether a scroll region has more below the fold — i.e. whether the "there
- * is more" fade should be on. The 1px slack absorbs sub-pixel clientHeight
- * on fractional-DPI displays, where an at-the-end list reports a scrollTop
- * a hair short of scrollHeight and would otherwise fade forever.
- */
-export const isScrollContinuable = (m: {
-  scrollTop: number;
-  clientHeight: number;
-  scrollHeight: number;
-}): boolean => m.scrollTop + m.clientHeight < m.scrollHeight - 1;
-
-/**
- * Where arrow-key focus lands, clamped rather than wrapped: wrapping from the
- * last row back to the first in a scroll list reads as a scroll jump, not as
- * navigation. Returns `current` unchanged when the move would leave the list.
- */
-export const nextRowIndex = (current: number, delta: number, count: number): number => {
-  if (count <= 0) return -1;
-  return Math.max(0, Math.min(count - 1, current + delta));
+const onPickerListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+  const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
+  if (rows.length === 0) return;
+  const current = rows.indexOf(document.activeElement as HTMLButtonElement);
+  const target = resolvePickerTargetIndex(e.key, current, rows.length);
+  if (target === null) return;
+  e.preventDefault();
+  rows[target]?.focus();
 };
+
+const RecentProjectsSection: React.FC<{
+  recent: string[];
+  busy: boolean;
+  recentRef: React.RefObject<HTMLDivElement>;
+  overflows: boolean;
+  onScroll: () => void;
+  onOpen: (path: string) => void;
+}> = ({ recent, busy, recentRef, overflows, onScroll, onOpen }) => (
+  <div style={{ marginTop: 16, flexShrink: 0 }}>
+    <div style={sectionTitle}>recent</div>
+    <div
+      ref={recentRef}
+      className="ossclip-scroll-list"
+      style={overflows ? { ...recentList, ...bottomFade } : recentList}
+      onScroll={onScroll}
+      onKeyDown={onPickerListKeyDown}
+      data-testid="project-recent-list"
+    >
+      {recent.map((p) => {
+        const { head, tail } = splitRecentPath(p);
+        return (
+          <button
+            key={p}
+            data-testid="project-recent"
+            className="ossclip-picker-row"
+            style={{ ...entryButton, ...recentRow }}
+            disabled={busy}
+            onClick={() => onOpen(p)}
+            title={p}
+          >
+            <span style={{ color: "#FFE14D", flexShrink: 0 }}>▸</span>
+            <span style={recentText}>
+              <span style={recentTail}>{tail}</span>
+              {head ? <span style={recentHead}>{head}</span> : null}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  </div>
+);
+
+const DirectoryBrowseSection: React.FC<{
+  listing: FsListing | null;
+  busy: boolean;
+  listRef: React.RefObject<HTMLDivElement>;
+  overflows: boolean;
+  onScroll: () => void;
+  onBrowse: (dir: string) => void;
+  onOpen: (path: string) => void;
+}> = ({ listing, busy, listRef, overflows, onScroll, onBrowse, onOpen }) => (
+  <div style={browseSection}>
+    <div style={sectionTitle}>browse</div>
+    <div style={{ color: "#85858F", fontSize: 12, marginBottom: 6 }}>
+      Folders only. Hidden ones are omitted, and any projects produced inside a folder
+      show up directly as <span style={{ color: "#FFE14D" }}>▸ .ossclip/…</span> entries.
+    </div>
+    {listing ? (
+      <>
+        <div style={pathRow}>
+          <span style={pathText} title={listing.dir}>
+            {listing.dir}
+          </span>
+          {listing.isWorkdir ? (
+            <button
+              data-testid="project-open-current"
+              style={openHereButton}
+              disabled={busy}
+              onClick={() => onOpen(listing.dir)}
+            >
+              open this project
+            </button>
+          ) : null}
+        </div>
+        <div
+          ref={listRef}
+          className="ossclip-scroll-list"
+          style={overflows ? { ...entryList, ...bottomFade } : entryList}
+          onScroll={onScroll}
+          onKeyDown={onPickerListKeyDown}
+          data-testid="project-fs-list"
+        >
+          {listing.parent ? (
+            <button
+              data-testid="project-fs-up"
+              aria-label="Parent directory"
+              className="ossclip-picker-row"
+              style={entryButton}
+              disabled={busy}
+              onClick={() => onBrowse(listing.parent!)}
+            >
+              <span style={{ color: "#85858F", flexShrink: 0 }}>↑</span>
+              <span style={entryName}>..</span>
+            </button>
+          ) : null}
+          {listing.entries.map((e) => (
+            <button
+              key={e.path}
+              data-testid={e.isWorkdir ? "project-fs-workdir" : "project-fs-dir"}
+              className={`ossclip-picker-row${e.isWorkdir ? " is-workdir" : ""}`}
+              style={entryButton}
+              disabled={busy}
+              onClick={() => (e.isWorkdir ? onOpen(e.path) : onBrowse(e.path))}
+              title={e.path}
+            >
+              <span style={{ flexShrink: 0, color: e.isWorkdir ? "#FFE14D" : "#85858F" }}>
+                {e.isWorkdir ? "▸" : "▪"}
+              </span>
+              <span style={entryName}>
+                {e.name}
+                {e.isWorkdir ? null : <span style={{ color: "#85858F" }}>/</span>}
+              </span>
+              {e.isWorkdir ? <span style={workdirBadge}>project</span> : null}
+            </button>
+          ))}
+          {listing.entries.length === 0 ? (
+            <div style={{ color: "#85858F", fontSize: 12, padding: "6px 8px" }}>
+              no folders here
+            </div>
+          ) : null}
+        </div>
+      </>
+    ) : (
+      <div style={{ color: "#85858F", fontSize: 13 }}>loading…</div>
+    )}
+  </div>
+);
+
+async function loadFsListing(dir?: string, signal?: AbortSignal): Promise<FsListing> {
+  const res = await fetchJsonResponse<FsListing & { error?: string }>(
+    `/api/fs${dir ? `?dir=${encodeURIComponent(dir)}` : ""}`,
+    { signal },
+  );
+  if (!res.ok) throw new Error(res.body?.error ?? `listing failed: ${res.status}`);
+  return res.body;
+}
 
 export const ProjectPicker: React.FC<{
   recent: string[];
   required: boolean;
-  /** Resolves to an error message to show, or null on success (the caller
-   * unmounts the picker as part of loading the new project). */
   onOpen: (path: string) => Promise<string | null>;
   onClose: () => void;
 }> = ({ recent, required, onOpen, onClose }) => {
@@ -67,40 +193,33 @@ export const ProjectPicker: React.FC<{
   const [busy, setBusy] = useState(false);
   const listRef = useRef<HTMLDivElement | null>(null);
   const recentRef = useRef<HTMLDivElement | null>(null);
-  // Bottom fade only while the list is actually scrollable and not already
-  // at its end — a static fade on a short list would lie about there being
-  // more to see. Both lists carry it: the recents list is the one that
-  // overflows first, and it was the one with no affordance at all (§138).
   const [listOverflows, setListOverflows] = useState(false);
   const [recentOverflows, setRecentOverflows] = useState(false);
 
   const recomputeListOverflow = (): void => {
-    // Degrade to no-fade if the ref is unmounted (spec's stated fallback).
     setListOverflows(listRef.current ? isScrollContinuable(listRef.current) : false);
   };
   const recomputeRecentOverflow = (): void => {
     setRecentOverflows(recentRef.current ? isScrollContinuable(recentRef.current) : false);
   };
 
-  const browse = async (dir?: string): Promise<void> => {
+  const browse = async (dir?: string, signal?: AbortSignal): Promise<void> => {
     try {
-      const res = await fetch(`/api/fs${dir ? `?dir=${encodeURIComponent(dir)}` : ""}`);
-      const body = (await res.json()) as FsListing & { error?: string };
-      if (!res.ok) throw new Error(body.error ?? `listing failed: ${res.status}`);
+      const body = await loadFsListing(dir, signal);
       setListing(body);
     } catch (err) {
+      if (signal?.aborted) return;
       setError(err instanceof Error ? err.message : String(err));
     }
   };
+
   useEffect(() => {
-    void browse();
-    // The browser starts at home once per mount; navigation is click-driven.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const controller = new AbortController();
+    void browse(undefined, controller.signal);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
-    // Recompute after every listing change (content height changes) and on
-    // window resize (the flex list's clientHeight changes with the window).
     const recompute = (): void => {
       recomputeListOverflow();
       recomputeRecentOverflow();
@@ -108,28 +227,7 @@ export const ProjectPicker: React.FC<{
     recompute();
     window.addEventListener("resize", recompute);
     return () => window.removeEventListener("resize", recompute);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listing, recent]);
-
-  // Arrow keys walk the rows of whichever list has focus; Enter and Space are
-  // already the <button>'s own business, so they are deliberately not handled
-  // here. focus() scrolls the row into view for free, which is what keeps
-  // keyboard navigation and the scroll region agreeing with each other.
-  const onListKeyDown = (e: React.KeyboardEvent<HTMLDivElement>): void => {
-    const delta = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
-    if (delta === 0 && e.key !== "Home" && e.key !== "End") return;
-    const rows = Array.from(e.currentTarget.querySelectorAll<HTMLButtonElement>("button"));
-    if (rows.length === 0) return;
-    const current = rows.indexOf(document.activeElement as HTMLButtonElement);
-    const target =
-      e.key === "Home"
-        ? 0
-        : e.key === "End"
-          ? rows.length - 1
-          : nextRowIndex(current, delta, rows.length);
-    e.preventDefault();
-    rows[target]?.focus();
-  };
 
   const open = (path: string): void => {
     setBusy(true);
@@ -164,130 +262,33 @@ export const ProjectPicker: React.FC<{
         overflow: "hidden",
       }}
     >
-        {error ? (
-          <div data-testid="project-picker-error" style={errorLine}>
-            {error}
-          </div>
-        ) : null}
-        {recent.length > 0 ? (
-          <div style={{ marginTop: 16, flexShrink: 0 }}>
-            <div style={sectionTitle}>recent</div>
-            {/* The list keeps its own modest scroll (spec: "recent list keeps
-                a modest maxHeight with its own scroll") instead of growing
-                unbounded — a full recents list at a short window height would
-                otherwise collapse `browseSection` to zero and push the browse
-                panel past the card, unreachable. */}
-            <div
-              ref={recentRef}
-              className="ossclip-scroll-list"
-              style={recentOverflows ? { ...recentList, ...bottomFade } : recentList}
-              onScroll={recomputeRecentOverflow}
-              onKeyDown={onListKeyDown}
-              data-testid="project-recent-list"
-            >
-              {recent.map((p) => {
-                const { head, tail } = splitRecentPath(p);
-                return (
-                  <button
-                    key={p}
-                    data-testid="project-recent"
-                    className="ossclip-picker-row"
-                    style={{ ...entryButton, ...recentRow }}
-                    disabled={busy}
-                    onClick={() => open(p)}
-                    title={p}
-                  >
-                    <span style={{ color: "#FFE14D", flexShrink: 0 }}>▸</span>
-                    <span style={recentText}>
-                      <span style={recentTail}>{tail}</span>
-                      {head ? <span style={recentHead}>{head}</span> : null}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        ) : null}
-        <div style={browseSection}>
-          <div style={sectionTitle}>browse</div>
-          <div style={{ color: "#85858F", fontSize: 12, marginBottom: 6 }}>
-            Folders only. Hidden ones are omitted, and any projects produced inside a folder
-            show up directly as <span style={{ color: "#FFE14D" }}>▸ .ossclip/…</span> entries.
-          </div>
-          {listing ? (
-            <>
-              <div style={pathRow}>
-                <span style={pathText} title={listing.dir}>
-                  {listing.dir}
-                </span>
-                {listing.isWorkdir ? (
-                  <button
-                    data-testid="project-open-current"
-                    style={openHereButton}
-                    disabled={busy}
-                    onClick={() => open(listing.dir)}
-                  >
-                    open this project
-                  </button>
-                ) : null}
-              </div>
-              <div
-                ref={listRef}
-                className="ossclip-scroll-list"
-                style={listOverflows ? { ...entryList, ...bottomFade } : entryList}
-                onScroll={recomputeListOverflow}
-                onKeyDown={onListKeyDown}
-                data-testid="project-fs-list"
-              >
-                {listing.parent ? (
-                  <button
-                    data-testid="project-fs-up"
-                    className="ossclip-picker-row"
-                    style={entryButton}
-                    disabled={busy}
-                    onClick={() => void browse(listing.parent!)}
-                  >
-                    <span style={{ color: "#85858F", flexShrink: 0 }}>↑</span>
-                    <span style={entryName}>..</span>
-                  </button>
-                ) : null}
-                {listing.entries.map((e) => (
-                  <button
-                    key={e.path}
-                    data-testid={e.isWorkdir ? "project-fs-workdir" : "project-fs-dir"}
-                    className={`ossclip-picker-row${e.isWorkdir ? " is-workdir" : ""}`}
-                    style={entryButton}
-                    disabled={busy}
-                    // A project opens; an ordinary folder descends. One click
-                    // each — the isWorkdir flag decides which it is.
-                    onClick={() => (e.isWorkdir ? open(e.path) : void browse(e.path))}
-                    title={e.path}
-                  >
-                    <span style={{ flexShrink: 0, color: e.isWorkdir ? "#FFE14D" : "#85858F" }}>
-                      {e.isWorkdir ? "▸" : "▪"}
-                    </span>
-                    <span style={entryName}>
-                      {e.name}
-                      {e.isWorkdir ? null : <span style={{ color: "#85858F" }}>/</span>}
-                    </span>
-                    {e.isWorkdir ? <span style={workdirBadge}>project</span> : null}
-                  </button>
-                ))}
-                {listing.entries.length === 0 ? (
-                  <div style={{ color: "#85858F", fontSize: 12, padding: "6px 8px" }}>
-                    no folders here
-                  </div>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            <div style={{ color: "#85858F", fontSize: 13 }}>loading…</div>
-          )}
+      {error ? (
+        <div data-testid="project-picker-error" style={errorLine}>
+          {error}
         </div>
+      ) : null}
+      {recent.length > 0 ? (
+        <RecentProjectsSection
+          recent={recent}
+          busy={busy}
+          recentRef={recentRef}
+          overflows={recentOverflows}
+          onScroll={recomputeRecentOverflow}
+          onOpen={open}
+        />
+      ) : null}
+      <DirectoryBrowseSection
+        listing={listing}
+        busy={busy}
+        listRef={listRef}
+        overflows={listOverflows}
+        onScroll={recomputeListOverflow}
+        onBrowse={(dir) => void browse(dir)}
+        onOpen={open}
+      />
     </ModalShell>
   );
 };
-
 const backdrop: React.CSSProperties = {
   position: "fixed",
   inset: 0,

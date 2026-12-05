@@ -18,7 +18,15 @@ import {
   type SceneCue,
   type Theme,
 } from "@ossclip/core/browser";
-import { safeAreaFor, activeCueAt, captionFontSizeFor, type FrameSize } from "./stage";
+import { safeAreaFor, activeCueAt } from "./stage";
+import {
+  captionFontFamilyFor,
+  captionLineHeightFor,
+  captionStrokePx,
+  captionTypography,
+  resolveCaptionFontSize,
+} from "./caption-track-utils";
+import { withStableKeys } from "@ossclip/core/browser";
 import { frameWindow } from "./frames";
 import { captionAnchorAvoiding, regionsDuring, type OccupiedRegion } from "./source-fit";
 import { CAPTION_POP_SEC, easeOutQuad } from "./motion";
@@ -69,7 +77,7 @@ export interface CaptionTrackProps {
 const CTA_WINDOW_PAD_SEC = 0.4;
 
 /** `agents.` → `"AGENTS".` — quote-and-caps the word, punctuation kept outside. */
-export function ctaDisplay(text: string, keyword: string | undefined): string {
+function ctaDisplay(text: string, keyword: string | undefined): string {
   if (!keyword) return text;
   const core = text.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
   if (core.toLowerCase() !== keyword.toLowerCase()) return text;
@@ -77,7 +85,7 @@ export function ctaDisplay(text: string, keyword: string | undefined): string {
 }
 
 /** Is this caption word inside the CTA moment? No window ⇒ no treatment. */
-export function inCtaWindow(
+function inCtaWindow(
   startSec: number,
   window: { startSec: number; endSec: number } | undefined,
 ): boolean {
@@ -88,77 +96,7 @@ export function inCtaWindow(
   );
 }
 
-/** The size a line renders at: an explicit prop wins outright, else the frame default. */
-export function resolveCaptionFontSize(
-  fontSizePx: number | undefined,
-  frame: FrameSize,
-): number {
-  return fontSizePx ?? captionFontSizeFor(frame);
-}
 
-/**
- * Stroke width for a caption font size. The historical 10px stroke was tuned
- * against 64px portrait type; fixed at 10 it swallows the smaller landscape
- * letterforms (44px default, 2026-08-16), so it rides the font instead.
- * Portrait output is byte-identical: 64 → 10.
- */
-export function captionStrokePx(fontSizePx: number): number {
-  return (fontSizePx * 10) / 64;
-}
-
-/**
- * Caption typography from the theme (F6, 2026-08-16). The fallbacks ARE the
- * historical literals, so a themeless caller (pre-theme render-props, the
- * editor before it passes one) renders byte-identically — and the default
- * theme differs from them only in spelling white as #FFFFFF, the same color.
- * The stroke's rgba is deliberately NOT themed: it is an outline for
- * contrast against arbitrary video, not a palette color, and a light theme
- * fg with a theme-matched light stroke would erase caption legibility.
- * Pure — the theme prop's honored/absent matrix is testable without Remotion.
- */
-export function captionTypography(theme: Theme | undefined): {
-  fontFamily: string;
-  color: string;
-} {
-  return {
-    fontFamily:
-      theme?.fontDisplay ?? "'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif",
-    color: theme?.fg ?? "white",
-  };
-}
-
-/**
- * Per-line font stack (bundled Nastaliq, 2026-08-17). An RTL line leads with
- * the bundled Noto Nastaliq Urdu; an LTR line keeps the resolved base stack
- * BYTE-IDENTICAL, so Latin captions cannot change appearance. PREPENDED, not
- * replacing: a config theme's `fontDisplay` (F6) stays the rest of the stack,
- * so an RTL line still falls back to the user's own fonts for anything
- * Nastaliq lacks. Within an RTL line, embedded Latin loanwords and digits DO
- * render in Nastaliq's own Latin glyphs (verified against the v3.007 TTF's
- * cmap: A–z and 0–9 are covered) — accepted, since one face per line keeps
- * the weight consistent through a code-switched Urdu line.
- */
-export function captionFontFamilyFor(
-  direction: "rtl" | "ltr",
-  baseFontFamily: string,
-): string {
-  return direction === "rtl" ? `'${NASTALIQ_FONT_NAME}', ${baseFontFamily}` : baseFontFamily;
-}
-
-/**
- * Per-line line-height. Nastaliq's diagonal stacking runs far above and below
- * the Latin baseline — the bundled face declares ascender−descender = 2.5×
- * its em (read from the v3.007 TTF's hhea table; Inter is ~1.2×) — so at the
- * historical 1.15 a wrapped Urdu line's stacks collide with the row beneath.
- * RTL lines get 1.9: glyphs are never CLIPPED (nothing here sets
- * overflow:hidden — the box is just spacing), and most caption lines are a
- * single ≤3-word row, so going all the way to the font's own 2.5 would only
- * push a rare two-row line out of its safe-area band. LTR lines keep 1.15,
- * the byte-identical historical value.
- */
-export function captionLineHeightFor(direction: "rtl" | "ltr"): number {
-  return direction === "rtl" ? 1.9 : 1.15;
-}
 
 /**
  * Registers the bundled Nastaliq face for this render. FontFace + delayRender
@@ -268,7 +206,7 @@ const LineView: React.FC<{
           textShadow: `0 4px ${(fontSizePx * 24) / 64}px rgba(0,0,0,0.55)`,
         }}
       >
-        {line.words.map((w, i) => {
+        {withStableKeys(line.words, (w) => `${w.start}-${w.end}-${w.text}`).map(({ key: wordKey, item: w, index: i }) => {
           const held = Math.max(w.end, w.start + 0.12);
           const inWindow = t >= w.start && t <= held;
           // Ramp from the word's OWN start, then hold — frame-driven, because
@@ -280,7 +218,7 @@ const LineView: React.FC<{
           const pop = easeOutQuad(p);
           return (
             <span
-              key={i}
+              key={wordKey}
               // The editor double-click retypes a word in place; the RAW text
               // rides along because the rendered text may be CTA-decorated,
               // and the retype's stale-guard must compare against the truth.
@@ -327,6 +265,24 @@ const LineView: React.FC<{
  * are provided, each line is anchored per the active layout's caption slot
  * and hidden entirely while a graphic owns the frame (PHASE1 §1).
  */
+function resolveCaptionLineAnchor(
+  line: CaptionLine,
+  active: ReturnType<typeof activeCueAt>,
+  cuesLength: number,
+  sourceTextRegions: NonNullable<CaptionTrackProps["sourceTextRegions"]>,
+  frame: { width: number; height: number },
+  verticalAnchor: number,
+): number {
+  if (active?.captionY !== undefined) return active.captionY;
+  if (cuesLength === 0 && sourceTextRegions.length === 0) return verticalAnchor;
+  return captionAnchorAvoiding(
+    active?.layout ?? "full-bleed",
+    regionsDuring(sourceTextRegions, line.start, line.end),
+    active?.graphicRect,
+    frame,
+  );
+}
+
 export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   lines,
   cues = [],
@@ -358,41 +314,16 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
           the same predicate produce keys the font copy on, so the fetch and
           the file can't disagree. */}
       {captionsNeedNastaliq(lines) ? <NastaliqFontLoader /> : null}
-      {lines.map((line, i) => {
+      {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(({ key: lineKey, item: line, index: i }) => {
         const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
-        // ONE rect-aware path for every line (R11 Task 2b). The old split —
-        // `captionAnchorAvoiding` only when the source had burned-in text,
-        // the pure layout anchor otherwise — meant a hand-moved graphic box
-        // silently sat on top of the captions on a clean source, the common
-        // case. With no regions and no moved rect this resolves to exactly
-        // the layout anchor the old branch returned.
-        // A hand-set per-scene anchor (R15 §56) wins over the automatic
-        // chain outright — like every other hand edit, the user's placement
-        // is a decision, not an input to the avoidance search.
-        const anchor =
-          active?.captionY !== undefined
-            ? active.captionY
-            : cues.length > 0 || sourceTextRegions.length > 0
-              ? captionAnchorAvoiding(
-                  active?.layout ?? "full-bleed",
-                  regionsDuring(sourceTextRegions, line.start, line.end),
-                  active?.graphicRect,
-                  frame,
-                )
-              : verticalAnchor;
-        // End frame from the end TIME, never from a rounded duration — see
-        // frameWindow. Two lines either side of a cue boundary resolve to
-        // different anchors, so a one-frame overlap there renders as two
-        // captions stacked at two heights (§115).
+        const anchor = resolveCaptionLineAnchor(line, active, cues.length, sourceTextRegions, frame, verticalAnchor);
         const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
         return (
-          <Sequence key={i} from={from} durationInFrames={durationInFrames}>
+          <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
             <LineView
               line={line}
               wordOffset={offsets[i]!}
               verticalAnchor={anchor}
-              // Per-scene size multiplier (R16 §64) — resolved per line like
-              // the anchor, from the cue the line starts under.
               fontSizePx={resolvedFont * (active?.captionScale ?? 1)}
               activeColor={activeColor}
               fontFamily={fontFamily}

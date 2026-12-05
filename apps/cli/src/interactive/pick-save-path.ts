@@ -115,7 +115,7 @@ export interface SavePathPrompts {
 }
 
 /** The live clack-backed prompts; tests inject a scripted replacement. */
-export function clackSavePathPrompts(): SavePathPrompts {
+function clackSavePathPrompts(): SavePathPrompts {
   return {
     select: async (opts) => unwrap(await select(opts)) as string,
     text: async (opts) => unwrap(await text({ ...opts, defaultValue: "" })) as string,

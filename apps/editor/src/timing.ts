@@ -21,7 +21,7 @@ export function timeAtX(
 }
 
 /** Timeline zoom bounds (R14 §53). 1 = the whole clip fits the viewport. */
-export const TIMELINE_ZOOM_MAX = 16;
+const TIMELINE_ZOOM_MAX = 16;
 
 export const clampZoom = (z: number): number =>
   Math.min(TIMELINE_ZOOM_MAX, Math.max(1, z));

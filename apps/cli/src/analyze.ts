@@ -67,7 +67,7 @@ const FORMAT_EXTENSIONS: Record<ExportFormat, string> = {
  * of a caption word are deliberately not asked for: the SRT only needs text
  * and output-time bounds, and legacy files predate `srcStart` (§137).
  */
-export const RenderPropsExportSchema = z.object({
+const RenderPropsExportSchema = z.object({
   spans: z.array(
     z.object({
       srcIn: z.number(),

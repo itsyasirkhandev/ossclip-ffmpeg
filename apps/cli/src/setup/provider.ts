@@ -48,7 +48,7 @@ export async function promptForProvider(io: ProviderIO, configDir: string): Prom
   io.say(`▸ saved to ${envPath} (delete that line to revoke)`);
 }
 
-export function saveProviderKey(configDir: string, key: string, value: string): string {
+function saveProviderKey(configDir: string, key: string, value: string): string {
   const envPath = join(configDir, ".env");
   mkdirSync(dirname(envPath), { recursive: true });
   appendFileSync(envPath, `${key}=${value}\n`, { mode: 0o600 });

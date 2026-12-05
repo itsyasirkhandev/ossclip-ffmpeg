@@ -84,7 +84,6 @@ export const DeleteWordsModal: React.FC<{
           </button>
           <button
             ref={confirmRef}
-            autoFocus
             type="submit"
             data-testid="delete-words-confirm"
             className="ossclip-btn ossclip-btn-danger"

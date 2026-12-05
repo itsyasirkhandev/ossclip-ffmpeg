@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { frameWindow, playableSpans } from "../src/frames";
-import { gainAtSec } from "../src/EdlVideo";
+import { gainAtSec } from "../src/edl-audio";
 
 /**
  * FINDINGS §115. Adjacent <Sequence> windows must never share a frame: the

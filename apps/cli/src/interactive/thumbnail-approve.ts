@@ -34,7 +34,7 @@ export interface ApprovePrompts {
 }
 
 /** The live clack-backed prompts; tests inject a scripted replacement. */
-export function clackApprovePrompts(): ApprovePrompts {
+function clackApprovePrompts(): ApprovePrompts {
   return {
     select: async (opts) => unwrap(await select(opts)) as string,
     text: async (opts) => unwrap(await text({ ...opts, defaultValue: "" })) as string,

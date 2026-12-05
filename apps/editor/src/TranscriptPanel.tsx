@@ -13,441 +13,154 @@ import type { useEdits } from "./useEdits";
 import { deleteWordsAllPlanFor, deleteWordsPlanFor, type DeleteWordsPlan, type DeleteWordsTarget } from "./deleteWords";
 import { findOccurrences } from "./transcriptSelection";
 import { downloadTextFile, transcriptText } from "./transcriptExport";
+import { handleInlineEditKeyDown } from "./editorApi";
 import { peaksForWindow } from "./waveform";
 
-/** The timing widget's waveform strip, in CSS px — also the canvas bitmap
- * size, so the handle-drag px→seconds conversion needs no rect measure.
- * Twice the old popover's 280 since the tool became audio-first (2026-08-26):
- * the window it shows is ±10s rather than ±1s, and at 280px a 20s window put
- * a syllable inside two pixels — unaimable for the gesture the whole tool
- * exists for ("this caption belongs where that word is"). */
-const TIMING_CANVAS_W = 560;
-const TIMING_CANVAS_H = 48;
-/**
- * How much audio to show either side of the selection, SOURCE seconds.
- *
- * Ten, not one: the field case is a caption sitting 1.5–3s from the words it
- * belongs to, and a window that stopped at the neighbours' edges could not
- * show the material the caption should be moved ONTO. This is also the drag's
- * bound — you may place a caption anywhere you can hear, and nowhere you
- * cannot (`timingAudioWindow`).
- */
-const TIMING_WIN_PAD_SEC = 10;
+import {
+  TIMING_CANVAS_W,
+  TIMING_CANVAS_H,
+  loadSourceAudio,
+  menuPlacement,
+  timingAudioWindow,
+  captionWindowEntries,
+  overlappingCaptionWindows,
+  clampCaptionSpan,
+  dragCaptionSpan,
+  postHideLineIndices,
+  wordIndexOfNode,
+  timingLineAt,
+  type TimingLine,
+} from "./transcriptPanelUtils";
 
-/**
- * Lazy loader for the SOURCE audio the waveform strip draws.
- * `/media/audio.wav` exists in every produced workdir (produce stages it for
- * the render), and it is SOURCE-time audio — which since the timing tool
- * became audio-first is the ONLY clock the widget speaks, so the strip needs
- * no conversion at all (`timingAudioWindow`). The same file is what the
- * widget's `<audio>` element plays; this decode exists for the PICTURE.
- * Fetched and decoded ONCE per WORKDIR, module-level, because every widget
- * open in one project reads the same file. Purely decorative, the
- * `useTakeThumbs`
- * posture (Timeline.tsx): any failure — jsdom's missing AudioContext, a 404
- * on a hand-built workdir, a codec refusal — resolves null and the popover
- * draws a flat strip; nothing here may throw in a gesture's path.
- *
- * KEYED BY WORKDIR, not a bare singleton (2026-08-19 review): `/media/*`
- * resolves against the server's CURRENT workdir and project switches happen
- * in-page (R17 §83), so a cache that outlived the project aligned project B's
- * captions against project A's waveform — silently, because the strip is
- * decorative and nothing on screen names which audio it drew.
- */
-let sourceAudio: {
-  /** The workdir this decode belongs to; null is "no project open". */
-  key: string | null;
-  promise: Promise<{ channel: Float32Array; sampleRate: number } | null>;
-} | null = null;
-export const loadSourceAudio = (
-  workdir: string | null,
-): Promise<{ channel: Float32Array; sampleRate: number } | null> => {
-  if (sourceAudio === null || sourceAudio.key !== workdir) {
-    sourceAudio = {
-      key: workdir,
-      promise: (async () => {
-        if (typeof AudioContext === "undefined" || typeof fetch === "undefined") return null;
-        const res = await fetch("/media/audio.wav");
-        if (!res.ok) return null;
-        const buf = await res.arrayBuffer();
-        const ctx = new AudioContext();
-        try {
-          const decoded = await ctx.decodeAudioData(buf);
-          // Channel 0 copied out so the whole AudioBuffer can be collected.
-          return { channel: decoded.getChannelData(0).slice(), sampleRate: decoded.sampleRate };
-        } finally {
-          void ctx.close();
-        }
-      })().catch(() => null),
-    };
-  }
-  return sourceAudio.promise;
-};
-
-/** The gap between the anchor word and the floating surface, px. */
-const MENU_GAP = 6;
-/** How close the surface may sit to either edge of the pane, px. */
-const MENU_MARGIN = 8;
-
-/**
- * Where the anchored surface (bar, range editor, timing popover) sits, in the
- * body's CONTENT coordinates — the PURE half of the layout effect that feeds
- * it, split out for the same reason `openCommand` is split from
- * `openInBrowser`: this is the whole placement decision, and jsdom reports
- * all-zero offsets, so the only way to test the clamp and the flip is to hand
- * them numbers directly.
- *
- * Preference is BELOW the anchor. It flips above only when the surface would
- * extend past the body's visible bottom AND there is room above inside the
- * same visible window — a flip that merely trades one overflow for another
- * (a pane shorter than the surface) keeps the below position, where the
- * content at least scrolls into reach.
- */
-export const menuPlacement = (m: {
-  /** The anchor span's own box, in content coords. For a selection whose
-   * endpoints share a visual line this is their UNION. */
-  anchorTop: number;
-  anchorHeight: number;
-  anchorLeft: number;
-  anchorWidth: number;
-  /** Measured after mount; zero on the first pass, before it exists. */
-  menuW: number;
-  menuH: number;
-  /** The body's visible window, in the same content coords. */
-  scrollTop: number;
-  clientWidth: number;
-  clientHeight: number;
-}): { top: number; left: number } => {
-  const below = m.anchorTop + m.anchorHeight + MENU_GAP;
-  const above = m.anchorTop - m.menuH - MENU_GAP;
-  const fitsBelow = below + m.menuH <= m.scrollTop + m.clientHeight;
-  const top = fitsBelow || above < m.scrollTop ? below : above;
-  // Centred on the anchor, then clamped into the pane. `max` LAST on
-  // purpose: when the pane is narrower than the surface the clamp's upper
-  // bound goes negative, and taking it would push the surface off the left
-  // edge — the margin wins instead and the overflow lands on the right,
-  // where the buttons that matter are still reachable.
-  const wanted = m.anchorLeft + m.anchorWidth / 2 - m.menuW / 2;
-  const left = Math.max(MENU_MARGIN, Math.min(wanted, m.clientWidth - m.menuW - MENU_MARGIN));
-  return { top, left };
-};
-
-/** The prefix every word span's testid carries — also the handle the native
- * selection mapping below walks up to. */
-const WORD_TESTID = "transcript-word-";
-
-/**
- * The flat word index a native selection ENDPOINT lands in, or null when the
- * node is not inside a word span. Text nodes carry no `closest`, so a text
- * endpoint (the usual case — a selection's endpoints are offsets into text)
- * resolves through its parent element first.
- */
-const wordIndexOfNode = (node: Node | null): number | null => {
-  if (node === null) return null;
-  const el = node.nodeType === 3 ? node.parentElement : (node as Partial<Element>);
-  const span = el?.closest?.(`[data-testid^="${WORD_TESTID}"]`) ?? null;
-  if (span === null) return null;
-  const index = Number(span.getAttribute("data-testid")!.slice(WORD_TESTID.length));
-  return Number.isInteger(index) ? index : null;
-};
-
-/**
- * One caption LINE as the timing widget addresses it: its §137 anchor, its
- * DERIVED SOURCE extent (`srcStart`/`srcEnd` — what the widget drags, stores
- * and draws over the waveform) and its derived OUTPUT window, which the panel
- * still needs for the player seek a word click performs.
- *
- * The source pair is the load-bearing one since the tool became audio-first:
- * it is the same clock `captionLineWindows` stores and the same clock the
- * waveform is in, so a placement needs no conversion and survives a re-cut.
- */
-export interface TimingLine {
-  /** The line's key: its FIRST word's source anchor (`applyCaptionLineWindows`
-   * and `applyCaptionLineTiming` key on the same word). */
-  key: string;
-  srcStart: number;
-  start: number;
-  end: number;
-  /** The line's SOURCE end — the last word's own extent when it has one
-   * (`timingLineAt` has the minted-word fallback). */
-  srcEnd: number;
+function measureSelectionBounds(
+  loSpan: HTMLElement | null,
+  hiSpan: HTMLElement,
+): { left: number; width: number } {
+  const sameLine = loSpan !== null && loSpan.offsetTop === hiSpan.offsetTop;
+  const left = sameLine ? Math.min(loSpan.offsetLeft, hiSpan.offsetLeft) : hiSpan.offsetLeft;
+  const right = sameLine
+    ? Math.max(loSpan.offsetLeft + loSpan.offsetWidth, hiSpan.offsetLeft + hiSpan.offsetWidth)
+    : hiSpan.offsetLeft + hiSpan.offsetWidth;
+  return { left, width: right - left };
 }
 
-/**
- * The stretch of SOURCE audio the widget shows — and, because you may only
- * place a caption where you can hear it, the drag's bounds.
- *
- * The selection's own source span plus `TIMING_WIN_PAD_SEC` either side,
- * clamped into the recording. `duration` is what the decode (or the audio
- * element) reports; a NON-FINITE or non-positive one — jsdom, a 404 on a
- * hand-built workdir, metadata that has not arrived yet — clamps at zero on
- * the left only and leaves the right edge alone, so the widget opens on
- * something usable instead of collapsing to nothing while the file loads.
- *
- * Pure, and separate from the drawing for the openCommand/openInBrowser
- * reason: the window decides what is audible, what is drawn AND how many
- * seconds a pixel is worth, so it must be assertable without a canvas.
- */
-export const timingAudioWindow = (
-  span: { start: number; end: number },
-  duration: number,
-): { start: number; end: number } => {
-  const start = Math.max(0, span.start - TIMING_WIN_PAD_SEC);
-  const end = span.end + TIMING_WIN_PAD_SEC;
-  return {
-    start,
-    end: Number.isFinite(duration) && duration > 0 ? Math.min(end, Math.max(duration, start)) : end,
-  };
-};
+function readMenuDimensions(menuEl: HTMLDivElement | null): { menuW: number; menuH: number } {
+  return menuEl ? { menuW: menuEl.offsetWidth, menuH: menuEl.offsetHeight } : { menuW: 0, menuH: 0 };
+}
 
-/**
- * The `captionLineWindows` entries a drag implies — ONE pure decision the
- * strip, the readout and Apply all read (the openCommand/openInBrowser split),
- * so what the user heard is exactly what is stored.
- *
- * SOURCE SECONDS THROUGHOUT. This is `captionTimingEntries`' ratio math (which
- * it replaces) moved onto the waveform's own clock: the group's lines are
- * mapped PROPORTIONALLY from the captured span onto the drag target, so a
- * rigid pan (ratio 1) shifts every line by the same delta and a handle stretch
- * scales the interior with it, keeping a multi-caption group's rhythm. The
- * divergence from the old output-space version is that there is nothing else
- * to write: an absolute window has no seam to share, so NO NEIGHBOUR ENTRY IS
- * PRODUCED and no coincidence test is needed (`captionLineWindows`: overlap is
- * legal, and the neighbour is the user's to move if they want it moved).
- *
- * A line that comes back onto its DERIVED window — within `DERIVED_EPS`, which
- * is the reducer's own sub-millisecond rule in source seconds — yields `null`,
- * the delete: a window that restates the derivation is still an override.
- *
- * Identity when the captured span is degenerate (a hand-edited doc, a line the
- * hides collapsed): `0/0` would store NaN windows, so the group moves RIGIDLY
- * with its opening edge instead — `scaleWordsIntoWindow` takes the same escape
- * for the same reason.
- */
-const DERIVED_EPS = 0.001;
-export const captionWindowEntries = (m: {
-  /** The dragged caption lines, in order, with their DERIVED source extents. */
-  lines: ReadonlyArray<{ srcStart: number; srcEnd: number }>;
-  /** The group's DERIVED source span — what the drag started from. */
-  span: { start: number; end: number };
-  /** The drag target, source seconds. */
-  newSpan: { start: number; end: number };
-}): Array<{ srcStart: number; window: { srcStart: number; srcEnd: number } | null }> => {
-  const width = m.span.end - m.span.start;
-  const ratio = width > 0 ? (m.newSpan.end - m.newSpan.start) / width : 1;
-  const at = (t: number): number => m.newSpan.start + (t - m.span.start) * ratio;
-  return m.lines.map((l) => {
-    const srcStart = at(l.srcStart);
-    const srcEnd = at(l.srcEnd);
-    const derived =
-      Math.abs(srcStart - l.srcStart) < DERIVED_EPS && Math.abs(srcEnd - l.srcEnd) < DERIVED_EPS;
-    return { srcStart: l.srcStart, window: derived ? null : { srcStart, srcEnd } };
+function computeTranscriptMenuPos(
+  bodyEl: HTMLDivElement | null,
+  menuEl: HTMLDivElement | null,
+  selLo: number | null,
+  selHi: number | null,
+): { top: number; left: number } | null {
+  if (selLo === null || selHi === null || !bodyEl) return null;
+  const loSpan = bodyEl.querySelector<HTMLElement>(`[data-testid="transcript-word-${selLo}"]`);
+  const hiSpan = bodyEl.querySelector<HTMLElement>(`[data-testid="transcript-word-${selHi}"]`);
+  if (!hiSpan) return null;
+  const { left, width } = measureSelectionBounds(loSpan, hiSpan);
+  return menuPlacement({
+    anchorTop: hiSpan.offsetTop,
+    anchorHeight: hiSpan.offsetHeight,
+    anchorLeft: left,
+    anchorWidth: width,
+    ...readMenuDimensions(menuEl),
+    scrollTop: bodyEl.scrollTop,
+    clientWidth: bodyEl.clientWidth,
+    clientHeight: bodyEl.clientHeight,
   });
-};
+}
 
-/**
- * Which caption lines share a moment with another one — the OVERLAP TINT's
- * whole decision, pure so the strip and the transcript words tint from one
- * verdict rather than two.
- *
- * Overlap is LEGAL (`captionLineWindows`: an absolute window is not a seam
- * edit, and the renderer stacks overlapping Sequences), so this reports rather
- * than resolves: the user placed both windows and only they can say which one
- * should move. Touching edges are NOT an overlap — the packed stream is
- * gap-free by construction (`captionLineTiming`'s docstring: 116/116 seams
- * measured exactly 0.0), so a strict test would tint every caption in the
- * project amber the moment the widget opened.
- *
- * O(n²) deliberately: `n` is the lines of one caption track and the windows
- * are not sorted once they may overlap, so a sweep would have to sort first to
- * say the same thing about a few hundred entries.
- */
-export const overlappingCaptionWindows = (
-  lines: ReadonlyArray<{ key: string; srcStart: number; srcEnd: number }>,
-): Set<string> => {
-  const out = new Set<string>();
-  for (let i = 0; i < lines.length; i++) {
-    for (let j = i + 1; j < lines.length; j++) {
-      const a = lines[i]!;
-      const b = lines[j]!;
-      if (a.srcStart < b.srcEnd && b.srcStart < a.srcEnd) {
-        out.add(a.key);
-        out.add(b.key);
-      }
-    }
-  }
-  return out;
-};
-
-/** A span forced inside `[lo, hi]`, end never before start. Used for the SEED
- * (reopening over a STORED window — a hand-edited doc can hold anything) so
- * the widget can never open on a span its own drag would refuse to reach. */
-export const clampCaptionSpan = (
-  span: { start: number; end: number },
-  lo: number,
-  hi: number,
-): { start: number; end: number } => {
-  const start = Math.min(Math.max(span.start, lo), hi);
-  return { start, end: Math.min(Math.max(span.end, start), hi) };
-};
-
-/**
- * Where a drag target lands: the span captured at pointerdown moved by
- * `dSec`, clamped into `[lo, hi]`. Pure — the drag is one arithmetic decision
- * the window listener merely feeds pixels to, the openCommand/openInBrowser
- * split the widget already follows.
- *
- * Unchanged through two rewrites (per-word deltas → caption deltas → absolute
- * source windows): the band rigidity and the no-invert rule were always right,
- * and only what BOUNDS it has moved — today it is the AUDIBLE window
- * (`timingAudioWindow`), since a caption may be placed anywhere the user can
- * hear and nowhere they cannot. The BAND is the reason this is not three
- * inline expressions: a
- * pan must stay RIGID. Clamping its two edges independently would let one hit
- * a bound while the other kept moving — a pan that silently SQUASHES the
- * group, which is the stretch gesture the user did not ask for. So the DELTA
- * is reduced until both edges fit, and the span keeps its width.
- *
- * The handles clamp against the opposite edge as well as the window, so a
- * drag can collapse the span to zero width but never INVERT it: a negative
- * ratio in `captionWindowEntries` would mirror the group's caption order, and
- * a collapsed span is pushed back apart to `MIN_CAPTION_SEC` — by the schema
- * before it can be stored, and by `applyCaptionLineWindows` before it can be
- * rendered.
- */
-export const dragCaptionSpan = (m: {
-  edge: "lead" | "tail" | "band";
-  /** The `newSpan` as it stood when the pointer went down. */
-  span: { start: number; end: number };
-  dSec: number;
-  lo: number;
-  hi: number;
-}): { start: number; end: number } => {
-  if (m.edge === "band") {
-    const d = Math.min(Math.max(m.dSec, m.lo - m.span.start), m.hi - m.span.end);
-    return { start: m.span.start + d, end: m.span.end + d };
-  }
-  if (m.edge === "lead") {
-    return {
-      start: Math.min(Math.max(m.span.start + m.dSec, m.lo), Math.min(m.hi, m.span.end)),
-      end: m.span.end,
-    };
-  }
-  return {
-    start: m.span.start,
-    end: Math.max(Math.min(m.span.end + m.dSec, m.hi), Math.max(m.lo, m.span.start)),
-  };
-};
-
-/**
- * One line of a captured track as the popover addresses it, or null when it
- * carries no §137 anchor to key on (a pre-§137 workdir) — `captionAnchorOf`'s
- * DATA verdict, never a throw: this runs inside a memo with no error boundary
- * above it.
- */
-export const timingLineAt = (lines: readonly CaptionLine[], i: number): TimingLine | null => {
-  const line = lines[i];
-  const first = line?.words[0];
-  const key = captionAnchorOf(first);
-  if (!line || !first || key === null) return null;
-  const last = line.words[line.words.length - 1]!;
-  return {
-    key,
-    srcStart: first.srcStart,
-    start: line.start,
-    end: line.end,
-    // The last word's own source extent when it has one; a minted word (a
-    // range rewrite interpolates `srcStart`, and `captionAnchorOf` only
-    // vouches for the FIRST word) falls back to the line's output duration,
-    // which is the right order of magnitude for a decorative strip.
-    srcEnd: Number.isFinite(last.srcStart)
-      ? last.srcStart + (last.end - last.start)
-      : first.srcStart + (line.end - line.start),
-  };
-};
-
-/**
- * For each PRE-hide line (`liveLines`, what the panel renders), the index of
- * the POST-hide line (`timingLines`, what core times) it became — or null
- * when the hide layer removed the line outright.
- *
- * The panel renders pre-hide lines on purpose (hidden words stay on screen,
- * struck through, so they can be selected and restored), but
- * `applyCaptionLineTiming` runs on the POST-hide lines and keys every entry
- * by the surviving line's FIRST word (App.tsx's layer order). Hiding a
- * caption's first word therefore re-keys the caption: a nudge captured
- * against the pre-hide line stored the HIDDEN word's anchor, no line began on
- * it, core reported `found: null`, and the caption never moved — while the
- * panel still painted the "timing adjusted" marker and resumed the next drag
- * from that orphaned entry (2026-08-19 review, the HIGH finding).
- *
- * Matched by ANCHOR, in ORDER, never positionally: hides only remove words
- * (and lines that lost all of them), so the post-hide lines are a SUBSEQUENCE
- * of the pre-hide ones, and a shared anchor between two lines is enough to
- * pair them. The ordered walk is what keeps MANUFACTURED duplicate anchors
- * (`backfillSrcStart`, captions.ts:44-50 — two words, one instant) from
- * pairing a line with a namesake elsewhere in the track.
- */
-export const postHideLineIndices = (
-  liveLines: readonly CaptionLine[],
-  timingLines: readonly CaptionLine[],
-): Array<number | null> => {
-  const out: Array<number | null> = [];
-  let j = 0;
-  for (const line of liveLines) {
-    const anchors = new Set(
-      line.words.map((w) => captionAnchorOf(w)).filter((a): a is string => a !== null),
+function syncTranscriptMenuPos(
+  bodyEl: HTMLDivElement | null,
+  menuEl: HTMLDivElement | null,
+  selLo: number | null,
+  selHi: number | null,
+  setMenuPos: React.Dispatch<React.SetStateAction<{ top: number; left: number } | null>>,
+): void {
+  const next = computeTranscriptMenuPos(bodyEl, menuEl, selLo, selHi);
+  if (next !== null) {
+    setMenuPos((prev) =>
+      prev !== null && prev.top === next.top && prev.left === next.left ? prev : next,
     );
-    const post = timingLines[j];
-    // A line whose words are ALL anchorless (a pre-§137 workdir) matches
-    // nothing and maps to null — `openTiming` refuses such a group anyway,
-    // for the same §137 reason.
-    const shared = (w: CaptionWord): boolean => {
-      const anchor = captionAnchorOf(w);
-      return anchor !== null && anchors.has(anchor);
-    };
-    if (post !== undefined && post.words.some(shared)) {
-      out.push(j);
-      j++;
-    } else {
-      out.push(null);
-    }
   }
-  return out;
-};
+}
 
-/**
- * The transcript view (R15 §59): every caption word in one scrollable,
- * searchable list — find a word, fix it, jump the preview to it.
- *
- * Deliberately thin, because the hard half already exists: edits write
- * through `OverrideDoc.captions` (the R11 retype layer), which the live memo
- * merges into the preview and `produce` applies on re-render. The scope is
- * the layer's own contract — 1:1 retype, stated in the header: cues anchor
- * to word INDICES and word timings drive the kinetic highlight, so
- * inserting, splitting or merging words is a re-timing project, not a text
- * box (§59b). DELETION is the one part of §59b since revisited (2026-08-18):
- * words can be hidden from the CAPTIONS via `OverrideDoc.captionWordsHidden`
- * — non-destructive and restorable, applied after retypes by
- * `applyCaptionLayers`, never touching the transcript, the timing, or the
- * audio — so the anchors §59b protects stay intact. Cutting the VIDEO from
- * the transcript rides the EXISTING cuts machinery, not a new one (§59c's
- * refusal was about inventing a second EDL): Delete builds a
- * `deleteWordsPlanFor` plan and App's modal offers captions-only (the hide
- * above) or captions + video (`cutWords` — a `doc.cuts` entry, applied on
- * the next produce like every other cut). DELETE ALL (2026-09-26) is the
- * Apply-to-all reach for deletion: the same `findOccurrences` sweep finds
- * every other place the word/phrase occurs, and `deleteWordsAllPlanFor`
- * turns selection + occurrences into ONE plan — one hide commit, or one
- * multi-window cut commit, so the gesture stays one undo step.
- * RANGE EDITS (2026-08-18) are the
- * one deliberate relaxation of §59b's 1:1 rule: a multi-word selection's
- * Edit button rewrites the run as free text (word count may change) via
- * `OverrideDoc.captionRangeEdits` — the re-timing §59b called a project
- * lives in core (`applyCaptionRangeEdits`), on the derived lines only, so
- * `transcript.words` and the scene anchors into it stay untouched.
- */
-export const TranscriptPanel: React.FC<{
+function drawTimingWaveformPeaks(
+  ctx: CanvasRenderingContext2D,
+  timingWin: { start: number; end: number },
+  audio: { channel: Float32Array; sampleRate: number } | null,
+): void {
+  const bucketCount = Math.floor(TIMING_CANVAS_W / 2);
+  const buckets =
+    audio === null
+      ? new Float32Array(bucketCount)
+      : peaksForWindow(audio.channel, audio.sampleRate, timingWin.start, timingWin.end, bucketCount)
+          .buckets;
+  const mid = TIMING_CANVAS_H / 2;
+  ctx.fillStyle = "#3E3E4C";
+  for (let i = 0; i < buckets.length; i++) {
+    const h = Math.max(1, buckets[i]! * (TIMING_CANVAS_H - 6));
+    ctx.fillRect(i * 2, mid - h / 2, 1, h);
+  }
+}
+
+function drawTimingNeighbors(
+  ctx: CanvasRenderingContext2D,
+  toX: (srcSec: number) => number,
+  dragged: ReadonlySet<string>,
+  effectiveWindows: ReadonlyArray<{ key: string; srcStart: number; srcEnd: number }>,
+  overlappingKeys: ReadonlySet<string>,
+): void {
+  for (const row of effectiveWindows) {
+    if (dragged.has(row.key)) continue;
+    const x = toX(row.srcStart);
+    const w = Math.max(1, toX(row.srcEnd) - x);
+    ctx.fillStyle = overlappingKeys.has(row.key)
+      ? "rgba(240, 165, 60, 0.28)"
+      : "rgba(255, 255, 255, 0.05)";
+    ctx.fillRect(x, 0, w, TIMING_CANVAS_H);
+  }
+}
+
+function drawTimingActiveSpan(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  conflicted: boolean,
+): void {
+  ctx.fillStyle = conflicted ? "rgba(240, 165, 60, 0.28)" : "rgba(255, 225, 77, 0.22)";
+  ctx.fillRect(x0, 0, Math.max(1, x1 - x0), TIMING_CANVAS_H);
+  ctx.fillStyle = conflicted ? "#F0A53C" : "#FFE14D";
+  ctx.fillRect(x0 - 1, 0, 2, TIMING_CANVAS_H);
+  ctx.fillRect(x1 - 1, 0, 2, TIMING_CANVAS_H);
+}
+
+function drawTimingCanvas(
+  canvas: HTMLCanvasElement | null,
+  timing: { newSpan: { start: number; end: number } } | null,
+  timingWin: { start: number; end: number } | null,
+  timingCaptions: ReadonlyArray<{ key: string }> | null,
+  effectiveWindows: ReadonlyArray<{ key: string; srcStart: number; srcEnd: number }>,
+  overlappingKeys: ReadonlySet<string>,
+  audio: { channel: Float32Array; sampleRate: number } | null,
+): void {
+  const ctx = canvas?.getContext?.("2d") ?? null;
+  if (!timing || !timingWin || !ctx) return;
+  const toX = (srcSec: number): number =>
+    ((srcSec - timingWin.start) / (timingWin.end - timingWin.start)) * TIMING_CANVAS_W;
+  ctx.fillStyle = "#0F0F14";
+  ctx.fillRect(0, 0, TIMING_CANVAS_W, TIMING_CANVAS_H);
+  drawTimingWaveformPeaks(ctx, timingWin, audio);
+  const captions = timingCaptions ?? [];
+  drawTimingNeighbors(ctx, toX, new Set(captions.map((l) => l.key)), effectiveWindows, overlappingKeys);
+  const conflicted = captions.some((l) => overlappingKeys.has(l.key));
+  drawTimingActiveSpan(ctx, toX(timing.newSpan.start), toX(timing.newSpan.end), conflicted);
+}
+
+const IDENTITY_SEC = (sec: number): number => sec;
+
+export interface TranscriptPanelProps {
   /** Pristine pre-edit lines — the truth the retype guard compares against. */
   baseLines: CaptionLine[];
   /** The live merged lines — what the preview shows, edits included. */
@@ -496,19 +209,9 @@ export const TranscriptPanel: React.FC<{
    * edge (`previewClockMappers.fromLive`), which the hit test below treats
    * like any other between-words instant: the highlight simply holds. */
   fromPlayerSec?: (sec: number) => number;
-}> = ({
-  baseLines,
-  liveLines,
-  timingLines,
-  fps,
-  playerRef,
-  edits,
-  onDeleteWords,
-  width,
-  workdir,
-  toPlayerSec = (sec: number): number => sec,
-  fromPlayerSec = (sec: number): number => sec,
-}) => {
+}
+
+function useTranscriptDraftState() {
   const [query, setQuery] = useState("");
   /**
    * The open retype box. `srcStart` and `base` are CAPTURED when it opens,
@@ -539,7 +242,7 @@ export const TranscriptPanel: React.FC<{
    * `editing` comment above records — the effect below clears it whenever
    * the word count changes rather than letting it drift onto other words.
    */
-  const [sel, setSel] = useState<{ anchor: number; focus: number } | null>(null);
+  const [selRaw, setSelRaw] = useState<{ anchor: number; focus: number; wordsLen: number } | null>(null);
   /**
    * The open RANGE editor (free-text rewrite, 2026-08-18). Everything the
    * commit needs is CAPTURED at open, the `editing` rule above: the endpoint
@@ -551,7 +254,7 @@ export const TranscriptPanel: React.FC<{
    * every per-word retype inside the interval in the same commit), so a
    * live-joined `was` would stale it permanently.
    */
-  const [rangeEditing, setRangeEditing] = useState<{
+  const [rangeEditingRaw, setRangeEditing] = useState<{
     draft: string;
     fromSrcStart: number;
     toSrcStart: number;
@@ -615,6 +318,10 @@ export const TranscriptPanel: React.FC<{
    * overlap is legal now (`captionLineWindows`), so a neighbour is something
    * to tint, not a wall.
    */
+  return { query, setQuery, editing, setEditing, selRaw, setSelRaw, rangeEditingRaw, setRangeEditing };
+}
+
+function useTranscriptTimingUiState(workdir: string | null) {
   const [timing, setTiming] = useState<{
     /** The caption track as captured at the open. */
     track: CaptionLine[];
@@ -633,30 +340,6 @@ export const TranscriptPanel: React.FC<{
    * same two seconds repeatedly rather than by pressing Play again. */
   const [timingLoop, setTimingLoop] = useState(false);
 
-  // Click-away clears the panel's transient state (field report 2026-08-31,
-  // the same gesture that deselects a timeline block): a press anywhere
-  // OUTSIDE the panel drops the word selection, the anchored menus (range
-  // editor, retype box, timing popover) and the browser's own highlight.
-  // Document-level on purpose — the empty stage, the sidebar, the timeline
-  // are all "outside" without this file knowing any of them. Guarded so a
-  // click with nothing open sets no state (no re-render). `mousedown`, not
-  // click, so the close beats whatever the press goes on to do.
-  useEffect(() => {
-    const onDown = (e: MouseEvent): void => {
-      const root = rootRef.current;
-      if (!root || root.contains(e.target as Node)) return;
-      if (sel !== null) setSel(null);
-      if (rangeEditing !== null) setRangeEditing(null);
-      if (editing !== null) setEditing(null);
-      if (timing !== null) setTiming(null);
-      const native = window.getSelection();
-      if (native && native.anchorNode && root.contains(native.anchorNode)) {
-        native.removeAllRanges();
-      }
-    };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [sel, rangeEditing, editing, timing]);
   /** Where the widget's own audio element is, SOURCE seconds — the playhead
    * line, and null when nothing is playing. */
   const [timingPlayhead, setTimingPlayhead] = useState<number | null>(null);
@@ -667,7 +350,19 @@ export const TranscriptPanel: React.FC<{
    * on jsdom neither does, which `timingAudioWindow` handles by not clamping
    * the right edge.
    */
-  const [audioDuration, setAudioDuration] = useState(0);
+  const [audioState, setAudioState] = useState<{
+    workdir: string | null;
+    audio: { channel: Float32Array; sampleRate: number } | null;
+    duration: number;
+  }>({ workdir, audio: null, duration: 0 });
+  const audio = audioState.workdir === workdir ? audioState.audio : null;
+  const audioDuration = audioState.workdir === workdir ? audioState.duration : 0;
+  const setAudioDuration = (d: number): void =>
+    setAudioState((prev) => ({
+      workdir,
+      audio: prev.workdir === workdir ? prev.audio : null,
+      duration: d,
+    }));
   const timingCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const timingAudioRef = useRef<HTMLAudioElement | null>(null);
   /**
@@ -692,10 +387,14 @@ export const TranscriptPanel: React.FC<{
   } | null>(null);
   /** The decoded source audio, null until the singleton loader resolves —
    * and null forever when it can't (the flat-strip fallback). */
-  const [audio, setAudio] = useState<{ channel: Float32Array; sampleRate: number } | null>(null);
+
   // The word under the playhead, so reading follows playback. Index only —
   // recomputed on frameupdate but committed to state solely when it changes,
   // or the panel would re-render at the frame rate.
+  return { timing, setTiming, timingPlaying, setTimingPlaying, timingLoop, setTimingLoop, timingPlayhead, setTimingPlayhead, audioState, setAudioState, audio, audioDuration, setAudioDuration, timingCanvasRef, timingAudioRef, timingDrag, setTimingDrag };
+}
+
+function useTranscriptMenuRefs() {
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   /** The full help text, collapsed behind the `?` toggle (2026-08-18): the
    * old always-on paragraph cost four lines of pane height to restate a
@@ -744,6 +443,10 @@ export const TranscriptPanel: React.FC<{
   // FIRST's base text: wrong edited styling and a wrong `was` capture. The
   // flatten below consumes occurrences by ordinal instead — the k-th live
   // claimant of an anchor pairs with the k-th base text.
+  return { currentIndex, setCurrentIndex, helpOpen, setHelpOpen, menuPos, setMenuPos, deleteOpen, setDeleteOpen, deleteAllOpen, setDeleteAllOpen, bodyRef, rootRef, menuRef };
+}
+
+function useTranscriptWordData(baseLines: CaptionLine[], liveLines: CaptionLine[], edits: TranscriptPanelProps["edits"]) {
   const baseByAnchor = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const line of baseLines) {
@@ -825,13 +528,6 @@ export const TranscriptPanel: React.FC<{
   // range highlighting (or hiding, via Delete) different words than the
   // user selected. Cleared rather than remapped: no anchor survives here to
   // remap through.
-  useEffect(() => {
-    setSel(null);
-    // The anchored popover goes with it (the Escape branch's rule below):
-    // without a selection it has no anchor, and an invisible open editor
-    // would resurface, stale draft and all, at the next selection.
-    setRangeEditing(null);
-  }, [words.length]);
 
   // The hide layer's keys, derived from the doc each render so undo/redo and
   // Restore all reflect immediately. A word is hidden when its own anchor is
@@ -864,6 +560,21 @@ export const TranscriptPanel: React.FC<{
   // as the render's NastaliqFontLoader, minus delayRender, which only exists
   // for Remotion's seek-and-screenshot renders. Guarded so jsdom (no
   // FontFace/document.fonts) never throws.
+  return { baseByAnchor, words, hiddenKeys, isHidden, panelDir };
+}
+
+function useTranscriptSearchAndEffects(
+  props: TranscriptPanelProps,
+  words: ReturnType<typeof useTranscriptWordData>["words"],
+  panelDir: "ltr" | "rtl",
+  query: string,
+  currentIndex: number | null,
+  setCurrentIndex: React.Dispatch<React.SetStateAction<number | null>>,
+  setAudioState: ReturnType<typeof useTranscriptTimingUiState>["setAudioState"],
+  timing: ReturnType<typeof useTranscriptTimingUiState>["timing"],
+  bodyRef: React.RefObject<HTMLDivElement | null>,
+) {
+  const { fps, playerRef, workdir, fromPlayerSec = IDENTITY_SEC } = props;
   useEffect(() => {
     if (panelDir !== "rtl") return;
     if (typeof FontFace === "undefined" || !document.fonts) return;
@@ -900,7 +611,7 @@ export const TranscriptPanel: React.FC<{
     };
     player.addEventListener("frameupdate", onFrame);
     return () => player.removeEventListener("frameupdate", onFrame);
-  }, [playerRef, fps, words, fromPlayerSec]);
+  }, [playerRef, fps, words, fromPlayerSec, setCurrentIndex]);
 
   // The view follows the cursor (R16 §72): while playback reads through the
   // transcript, the highlighted word stays in view. `nearest` scrolls only
@@ -911,7 +622,7 @@ export const TranscriptPanel: React.FC<{
     bodyRef.current
       ?.querySelector<HTMLElement>(`[data-testid="transcript-word-${currentIndex}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
-  }, [currentIndex]);
+  }, [currentIndex, bodyRef]);
 
   // NFC on both sides before lowercasing: Arabic text arrives in composed OR
   // decomposed form (آ U+0622 vs ا+ٓ U+0627 U+0653 is the same glyph), and a
@@ -927,14 +638,15 @@ export const TranscriptPanel: React.FC<{
   const matches = useMemo(() => (q ? new Set(matchList) : null), [q, matchList]);
   // Find NAVIGATION (R17 §81): a cursor over the match list, driven by the
   // chevrons and Enter/⇧Enter, scrolling the hit to view — the usual finder.
-  const [matchCursor, setMatchCursor] = useState(0);
+  const [cursorState, setCursorState] = useState<{ q: string; idx: number }>({ q: "", idx: 0 });
+  const matchCursor = cursorState.q === q ? cursorState.idx : 0;
+  const setMatchCursor = (next: number): void => setCursorState({ q, idx: next });
   const scrollToWord = (index: number): void => {
     bodyRef.current
       ?.querySelector<HTMLElement>(`[data-testid="transcript-word-${index}"]`)
       ?.scrollIntoView?.({ block: "center" });
   };
   useEffect(() => {
-    setMatchCursor(0);
     if (matchList.length > 0) scrollToWord(matchList[0]!);
     // Jump to the first hit as the query narrows — matchList identity tracks q.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -946,65 +658,88 @@ export const TranscriptPanel: React.FC<{
     scrollToWord(matchList[next]!);
   };
 
-  const commit = (open: NonNullable<typeof editing>): void => {
-    const text = open.draft.trim();
-    // Empty is a cancel: a word cannot be deleted here — 1:1 is the contract.
-    // The anchor needs no re-check: `openRetype` below refuses to open on a
-    // word that has none, so nothing unanchorable can reach `patchCaption`
-    // (which would throw in `captionKeyFor`).
-    if (text) edits.patchCaption(open.srcStart, text, open.base);
-    setEditing(null);
-  };
+  return { q, matchList, matches, matchCursor, setMatchCursor, scrollToWord, gotoMatch };
+}
 
-  /**
-   * Open the retype box — or refuse (§137). A word with no SOURCE anchor
-   * cannot carry an edit, and the refusal belongs HERE rather than at the
-   * commit: gating at the commit let the user type a correction, press Enter,
-   * and watch the word revert with no explanation, which is precisely the
-   * silent-discard experience this whole change exists to remove. `Overlay`'s
-   * stage double-click already refuses to open; the two paths agree.
-   *
-   * `captionAnchorOf` is core's single definition of "anchorable" — the same
-   * verdict `CaptionTrack` gates its `data-caption-src` on, so the transcript
-   * and the stage can never disagree about which words are editable.
-   */
-  const openRetype = (w: (typeof words)[number]): void => {
-    if (captionAnchorOf(w.word) === null) return;
-    // A word covered by a LIVE range rewrite refuses the 1:1 retype too —
-    // neither outcome of committing one is the edit the user meant. Equal
-    // count: the retype changes the run's live text, so the range entry's
-    // whole-run `was` guard stales and the ENTIRE rewrite drops. Count
-    // changed: the retype keys to a minted anchor, and the edits layer runs
-    // BEFORE ranges (`applyCaptionLayers`), so no word ever carries that
-    // anchor when it looks — the edit never applies. The gesture for a
-    // covered word is the range editor; its title says so.
-    if (coveringRangeEntry(w.word) !== undefined) return;
-    setEditing({ index: w.index, draft: w.live, srcStart: w.word.srcStart, base: w.base });
-  };
+function useTranscriptClickAway(args: {
+  rootRef: React.RefObject<HTMLDivElement | null>;
+  selRaw: ReturnType<typeof useTranscriptDraftState>["selRaw"];
+  setSelRaw: ReturnType<typeof useTranscriptDraftState>["setSelRaw"];
+  setDeleteOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setDeleteAllOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  rangeEditingRaw: ReturnType<typeof useTranscriptDraftState>["rangeEditingRaw"];
+  setRangeEditing: ReturnType<typeof useTranscriptDraftState>["setRangeEditing"];
+  editing: ReturnType<typeof useTranscriptDraftState>["editing"];
+  setEditing: ReturnType<typeof useTranscriptDraftState>["setEditing"];
+  timing: ReturnType<typeof useTranscriptTimingUiState>["timing"];
+  setTiming: ReturnType<typeof useTranscriptTimingUiState>["setTiming"];
+  setTimingDrag: ReturnType<typeof useTranscriptTimingUiState>["setTimingDrag"];
+  timingPlaying: boolean;
+  timingAudioRef: React.RefObject<HTMLAudioElement | null>;
+  setTimingPlaying: React.Dispatch<React.SetStateAction<boolean>>;
+  setTimingPlayhead: React.Dispatch<React.SetStateAction<number | null>>;
+}) {
+  const { rootRef, selRaw, setSelRaw, setDeleteOpen, setDeleteAllOpen, rangeEditingRaw, setRangeEditing, editing, setEditing, timing, setTiming, setTimingDrag, timingPlaying, timingAudioRef, setTimingPlaying, setTimingPlayhead } = args;
+  // Click-away clears the panel's transient state (field report 2026-08-31,
+  // the same gesture that deselects a timeline block): a press anywhere
+  // OUTSIDE the panel drops the word selection, the anchored menus (range
+  // editor, retype box, timing popover) and the browser's own highlight.
+  // Document-level on purpose — the empty stage, the sidebar, the timeline
+  // are all "outside" without this file knowing any of them. Guarded so a
+  // click with nothing open sets no state (no re-render). `mousedown`, not
+  // click, so the close beats whatever the press goes on to do.
+  useEffect(() => {
+    const clearTiming = (): void => {
+      if (timing === null) return;
+      setTiming(null);
+      setTimingDrag(null);
+      if (!timingPlaying) return;
+      timingAudioRef.current?.pause();
+      setTimingPlaying(false);
+      setTimingPlayhead(null);
+    };
+    const onDown = (e: MouseEvent): void => {
+      const root = rootRef.current;
+      if (!root || root.contains(e.target as Node)) return;
+      if (selRaw !== null) {
+        setDeleteOpen(false);
+        setDeleteAllOpen(false);
+        setSelRaw(null);
+      }
+      if (rangeEditingRaw !== null) setRangeEditing(null);
+      if (editing !== null) setEditing(null);
+      clearTiming();
+      clearNativeSelectionInRoot(root);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [selRaw, rangeEditingRaw, editing, timing, timingPlaying, rootRef, setDeleteOpen, setDeleteAllOpen, setSelRaw, setRangeEditing, setEditing, setTiming, setTimingDrag, timingAudioRef, setTimingPlaying, setTimingPlayhead]);
+}
 
-  // The LIVE range entry COVERING a word, if any. Coverage is by interval —
-  // the word's anchor ms inside the entry's `[fromMs, toMs]` — because that
-  // is the one test that catches every word of a rewritten run: verbatim
-  // endpoint anchors sit ON the interval's edges, and minted anchors were
-  // interpolated strictly inside it by construction. One helper feeds the
-  // title, the retype refusal (a covered word cannot carry a per-word edit)
-  // and the Edit expansion (a covered selection re-edits the ENTRY's run).
-  const coveringRangeEntry = (
-    w: CaptionWord,
-  ): (typeof edits.doc.captionRangeEdits)[number] | undefined => {
-    const anchor = captionAnchorOf(w);
-    if (anchor === null) return undefined;
-    const ms = Number(anchor.slice(1));
-    return edits.doc.captionRangeEdits.find((e) => {
-      const lo = Number(e.fromKey.slice(1));
-      const hi = Number(e.toKey.slice(1));
-      return ms >= Math.min(lo, hi) && ms <= Math.max(lo, hi);
-    });
-  };
-
-  const selLo = sel === null ? null : Math.min(sel.anchor, sel.focus);
-  const selHi = sel === null ? null : Math.max(sel.anchor, sel.focus);
-  const selected = selLo === null || selHi === null ? [] : words.slice(selLo, selHi + 1);
+function deriveTranscriptSelectionState(args: {
+  sel: { anchor: number; focus: number } | null;
+  words: ReturnType<typeof useTranscriptWordData>["words"];
+  isHidden: ReturnType<typeof useTranscriptWordData>["isHidden"];
+  rangeEditingRaw: ReturnType<typeof useTranscriptDraftState>["rangeEditingRaw"];
+  baseLines: CaptionLine[];
+  liveLines: CaptionLine[];
+  edits: TranscriptPanelProps["edits"];
+  bodyRef: React.RefObject<HTMLDivElement | null>;
+  menuRef: React.MutableRefObject<HTMLDivElement | null>;
+  setMenuPos: React.Dispatch<React.SetStateAction<{ top: number; left: number } | null>>;
+  editing: ReturnType<typeof useTranscriptDraftState>["editing"];
+  timing: ReturnType<typeof useTranscriptTimingUiState>["timing"];
+  coveringRangeEntry: (word: CaptionLine["words"][number]) => NonNullable<TranscriptPanelProps["edits"]["doc"]["captionRangeEdits"]>[number] | undefined;
+  setSel: (next: { anchor: number; focus: number } | null | ((prev: { anchor: number; focus: number } | null) => { anchor: number; focus: number } | null)) => void;
+  onDeleteWords: TranscriptPanelProps["onDeleteWords"];
+}) {
+  const { sel, words, isHidden, rangeEditingRaw, bodyRef, menuRef, setMenuPos, editing, timing, coveringRangeEntry, setSel } = args;
+  const [selLo, selHi] = sel === null ? [null, null] : [Math.min(sel.anchor, sel.focus), Math.max(sel.anchor, sel.focus)];
+  const rangeEditing =
+    rangeEditingRaw && selLo === rangeEditingRaw.selLo && selHi === rangeEditingRaw.selHi
+      ? rangeEditingRaw
+      : null;
+  const selected = selLo !== null ? words.slice(selLo, selHi! + 1) : [];
   // Restore is offered only when EVERY selected word is hidden — a mixed
   // selection reads as "hide the rest", which is what the hide action does.
   const allSelectedHidden = selected.length > 0 && selected.every(isHidden);
@@ -1099,48 +834,119 @@ export const TranscriptPanel: React.FC<{
   // are layout effects, so both land before paint; the functional update
   // returns the PREVIOUS object when nothing moved, which is what lets React
   // bail out instead of looping.
-  useLayoutEffect(() => {
-    if (selLo === null || selHi === null) {
-      setMenuPos(null);
-      return;
+  const attachMenuRef = (el: HTMLDivElement | null): void => {
+    menuRef.current = el;
+    if (el !== null) {
+      syncTranscriptMenuPos(bodyRef.current, el, selLo, selHi, setMenuPos);
     }
-    const bodyEl = bodyRef.current;
-    const loSpan =
-      bodyEl?.querySelector<HTMLElement>(`[data-testid="transcript-word-${selLo}"]`) ?? null;
-    const hiSpan =
-      bodyEl?.querySelector<HTMLElement>(`[data-testid="transcript-word-${selHi}"]`) ?? null;
-    if (!bodyEl || hiSpan === null) {
-      setMenuPos(null);
-      return;
+  };
+
+  return { selLo, selHi, selected, allSelectedHidden, anySelectedAnchorless, rangeEditing, selectionRangeEntry, onBodyMouseUp, attachMenuRef };
+}
+
+function useTranscriptCore(props: TranscriptPanelProps) {
+  const { baseLines, liveLines, edits, onDeleteWords, width, workdir } = props;
+  const { query, setQuery, editing, setEditing, selRaw, setSelRaw, rangeEditingRaw, setRangeEditing } = useTranscriptDraftState();
+  const { timing, setTiming, timingPlaying, setTimingPlaying, timingLoop, setTimingLoop, timingPlayhead, setTimingPlayhead, audioState, setAudioState, audio, audioDuration, setAudioDuration, timingCanvasRef, timingAudioRef, timingDrag, setTimingDrag } = useTranscriptTimingUiState(workdir);
+  const { currentIndex, setCurrentIndex, helpOpen, setHelpOpen, menuPos, setMenuPos, deleteOpen, setDeleteOpen, deleteAllOpen, setDeleteAllOpen, bodyRef, rootRef, menuRef } = useTranscriptMenuRefs();
+  const { baseByAnchor, words, hiddenKeys, isHidden, panelDir } = useTranscriptWordData(baseLines, liveLines, edits);
+  useTranscriptClickAway({ rootRef, selRaw, setSelRaw, setDeleteOpen, setDeleteAllOpen, rangeEditingRaw, setRangeEditing, editing, setEditing, timing, setTiming, setTimingDrag, timingPlaying, timingAudioRef, setTimingPlaying, setTimingPlayhead });
+  const { q, matchList, matches, matchCursor, setMatchCursor, scrollToWord, gotoMatch } = useTranscriptSearchAndEffects(props, words, panelDir, query, currentIndex, setCurrentIndex, setAudioState, timing, bodyRef);
+  const closeTiming = (): void => {
+    setTiming(null);
+    setTimingDrag(null);
+    if (timingPlaying) {
+      timingAudioRef.current?.pause();
+      setTimingPlaying(false);
+      setTimingPlayhead(null);
     }
-    // Anchor to the two ENDPOINT spans' union when they share a visual line,
-    // so the bar centres on the band the eye sees. Across a wrap their union
-    // spans the whole pane and its centre means nothing, so the LAST word
-    // wins — it is where the gesture ended and where the eye is. Offset
-    // coords are RTL-agnostic (the span is already where the bidi algorithm
-    // put it), which is also why the union is min/max of both edges rather
-    // than "first" and "last".
-    const sameLine = loSpan !== null && loSpan.offsetTop === hiSpan.offsetTop;
-    const left = sameLine ? Math.min(loSpan.offsetLeft, hiSpan.offsetLeft) : hiSpan.offsetLeft;
-    const right = sameLine
-      ? Math.max(loSpan.offsetLeft + loSpan.offsetWidth, hiSpan.offsetLeft + hiSpan.offsetWidth)
-      : hiSpan.offsetLeft + hiSpan.offsetWidth;
-    const menuEl = menuRef.current;
-    const next = menuPlacement({
-      anchorTop: hiSpan.offsetTop,
-      anchorHeight: hiSpan.offsetHeight,
-      anchorLeft: left,
-      anchorWidth: right - left,
-      menuW: menuEl?.offsetWidth ?? 0,
-      menuH: menuEl?.offsetHeight ?? 0,
-      scrollTop: bodyEl.scrollTop,
-      clientWidth: bodyEl.clientWidth,
-      clientHeight: bodyEl.clientHeight,
+  };
+  const sel = selRaw !== null && selRaw.wordsLen === words.length ? selRaw : null;
+  const setSel = (
+    next:
+      | { anchor: number; focus: number }
+      | null
+      | ((prev: { anchor: number; focus: number } | null) => { anchor: number; focus: number } | null),
+  ): void => {
+    setDeleteOpen(false);
+    setDeleteAllOpen(false);
+    closeTiming();
+    setSelRaw((prev) => {
+      const cur =
+        prev !== null && prev.wordsLen === words.length
+          ? { anchor: prev.anchor, focus: prev.focus }
+          : null;
+      const resolved = typeof next === "function" ? next(cur) : next;
+      return resolved === null ? null : { ...resolved, wordsLen: words.length };
     });
-    setMenuPos((prev) =>
-      prev !== null && prev.top === next.top && prev.left === next.left ? prev : next,
-    );
-  }, [selLo, selHi, width, editing, rangeEditing, timing, menuPos]);
+  };
+
+  const commit = (open: NonNullable<typeof editing>): void => {
+    const text = open.draft.trim();
+    // Empty is a cancel: a word cannot be deleted here — 1:1 is the contract.
+    // The anchor needs no re-check: `openRetype` below refuses to open on a
+    // word that has none, so nothing unanchorable can reach `patchCaption`
+    // (which would throw in `captionKeyFor`).
+    if (text) edits.patchCaption(open.srcStart, text, open.base);
+    setEditing(null);
+  };
+
+  /**
+   * Open the retype box — or refuse (§137). A word with no SOURCE anchor
+   * cannot carry an edit, and the refusal belongs HERE rather than at the
+   * commit: gating at the commit let the user type a correction, press Enter,
+   * and watch the word revert with no explanation, which is precisely the
+   * silent-discard experience this whole change exists to remove. `Overlay`'s
+   * stage double-click already refuses to open; the two paths agree.
+   *
+   * `captionAnchorOf` is core's single definition of "anchorable" — the same
+   * verdict `CaptionTrack` gates its `data-caption-src` on, so the transcript
+   * and the stage can never disagree about which words are editable.
+   */
+  const openRetype = (w: (typeof words)[number]): void => {
+    if (captionAnchorOf(w.word) === null) return;
+    // A word covered by a LIVE range rewrite refuses the 1:1 retype too —
+    // neither outcome of committing one is the edit the user meant. Equal
+    // count: the retype changes the run's live text, so the range entry's
+    // whole-run `was` guard stales and the ENTIRE rewrite drops. Count
+    // changed: the retype keys to a minted anchor, and the edits layer runs
+    // BEFORE ranges (`applyCaptionLayers`), so no word ever carries that
+    // anchor when it looks — the edit never applies. The gesture for a
+    // covered word is the range editor; its title says so.
+    if (coveringRangeEntry(w.word) !== undefined) return;
+    setEditing({ index: w.index, draft: w.live, srcStart: w.word.srcStart, base: w.base });
+  };
+
+  // The LIVE range entry COVERING a word, if any. Coverage is by interval —
+  // the word's anchor ms inside the entry's `[fromMs, toMs]` — because that
+  // is the one test that catches every word of a rewritten run: verbatim
+  // endpoint anchors sit ON the interval's edges, and minted anchors were
+  // interpolated strictly inside it by construction. One helper feeds the
+  // title, the retype refusal (a covered word cannot carry a per-word edit)
+  // and the Edit expansion (a covered selection re-edits the ENTRY's run).
+  const coveringRangeEntry = (
+    w: CaptionWord,
+  ): (typeof edits.doc.captionRangeEdits)[number] | undefined => {
+    const anchor = captionAnchorOf(w);
+    if (anchor === null) return undefined;
+    const ms = Number(anchor.slice(1));
+    return edits.doc.captionRangeEdits.find((e) => {
+      const lo = Number(e.fromKey.slice(1));
+      const hi = Number(e.toKey.slice(1));
+      return ms >= Math.min(lo, hi) && ms <= Math.max(lo, hi);
+    });
+  };
+
+  const {
+    selLo, selHi, selected, allSelectedHidden, anySelectedAnchorless, rangeEditing,
+    selectionRangeEntry, onBodyMouseUp, attachMenuRef,
+  } = deriveTranscriptSelectionState({
+    sel, words, isHidden, rangeEditingRaw, baseLines, liveLines, edits, bodyRef, menuRef, setMenuPos,
+    editing, timing, coveringRangeEntry, setSel, onDeleteWords,
+  });
+  useLayoutEffect(() => {
+    syncTranscriptMenuPos(bodyRef.current, menuRef.current, selLo, selHi, setMenuPos);
+  }, [selLo, selHi, width, editing, rangeEditing, timing, bodyRef, menuRef, setMenuPos]);
 
   // The Delete ▾ flyout never outlives the selection it was opened for — a
   // flyout that survived a selection change would offer its rows for words
@@ -1149,20 +955,13 @@ export const TranscriptPanel: React.FC<{
   // capture describes the word that WAS selected — a selection that moved
   // (including the null a word-count change forces via the `sel` effect
   // above) must drop it rather than let Apply nudge the previous word.
-  useEffect(() => {
-    setDeleteOpen(false);
-    setDeleteAllOpen(false);
-    setTiming(null);
-  }, [selLo, selHi]);
+
 
   // Belt-and-braces behind the word click handlers' explicit close (the
   // `rangeEditing.selLo/selHi` comment above): if the selection moved by ANY
   // path while the editor is open, the capture no longer describes what is
   // on screen — drop it rather than let Apply rewrite the previous run.
-  useEffect(() => {
-    if (rangeEditing === null) return;
-    if (selLo !== rangeEditing.selLo || selHi !== rangeEditing.selHi) setRangeEditing(null);
-  }, [rangeEditing, selLo, selHi]);
+
 
   // "Apply to all (n)" candidates, recomputed while the popover is open so
   // the count tracks the doc (an occurrence just rewritten by another entry
@@ -1214,6 +1013,82 @@ export const TranscriptPanel: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deleteOpen, selLo, selHi, words, selected, anySelectedAnchorless, edits.doc]);
 
+  return {
+    query,
+    setQuery,
+    editing,
+    setEditing,
+    selRaw,
+    setSelRaw,
+    rangeEditingRaw,
+    setRangeEditing,
+    timing,
+    setTiming,
+    timingPlaying,
+    setTimingPlaying,
+    timingLoop,
+    setTimingLoop,
+    timingPlayhead,
+    setTimingPlayhead,
+    audioState,
+    setAudioState,
+    audio,
+    audioDuration,
+    setAudioDuration,
+    timingCanvasRef,
+    timingAudioRef,
+    timingDrag,
+    setTimingDrag,
+    currentIndex,
+    setCurrentIndex,
+    helpOpen,
+    setHelpOpen,
+    menuPos,
+    setMenuPos,
+    deleteOpen,
+    setDeleteOpen,
+    deleteAllOpen,
+    setDeleteAllOpen,
+    bodyRef,
+    rootRef,
+    menuRef,
+    baseByAnchor,
+    words,
+    closeTiming,
+    sel,
+    setSel,
+    hiddenKeys,
+    isHidden,
+    panelDir,
+    q,
+    matchList,
+    matches,
+    matchCursor,
+    setMatchCursor,
+    scrollToWord,
+    gotoMatch,
+    commit,
+    openRetype,
+    coveringRangeEntry,
+    selLo,
+    selHi,
+    rangeEditing,
+    selected,
+    allSelectedHidden,
+    anySelectedAnchorless,
+    selectionRangeEntry,
+    onBodyMouseUp,
+    attachMenuRef,
+    occurrences,
+    deleteAll,
+  };
+}
+
+type TranscriptCore = ReturnType<typeof useTranscriptCore>;
+
+function createTranscriptEditActions(props: TranscriptPanelProps, core: TranscriptCore) {
+  const { liveLines, edits, onDeleteWords } = props;
+  const { editing, setRangeEditing, timing, words, sel, setSel, isHidden, commit, openRetype, selLo, selHi, rangeEditing, selected, anySelectedAnchorless, selectionRangeEntry, occurrences, deleteAll } = core;
   const requestDelete = (preferred?: DeleteWordsTarget): void => {
     // The §137 refusal stays at the gesture, unchanged from the old direct
     // hide: a selection with an anchorless word is refused whole (disabled
@@ -1444,6 +1319,147 @@ export const TranscriptPanel: React.FC<{
 
   /** Each RENDERED line's index in the timed (post-hide) track — the one
    * translation every timing surface goes through (`postHideLineIndices`). */
+  return {
+    requestDelete,
+    openRangeEdit,
+    commitRange,
+    commitRangeAll,
+    hideSelection,
+    hideAllOccurrences,
+    restoreSelection,
+  };
+}
+
+type TranscriptEditActions = ReturnType<typeof createTranscriptEditActions>;
+
+function useTranscriptTimingEffects(args: {
+  timingCanvasRef: TranscriptCore["timingCanvasRef"];
+  timing: TranscriptCore["timing"];
+  timingWin: { start: number; end: number } | null;
+  timingCaptions: ReadonlyArray<{ key: string }> | null;
+  effectiveWindows: ReadonlyArray<{ key: string; srcStart: number; srcEnd: number }>;
+  overlappingKeys: ReadonlySet<string>;
+  audio: { channel: Float32Array; sampleRate: number } | null;
+  timingDrag: TranscriptCore["timingDrag"];
+  setTiming: TranscriptCore["setTiming"];
+  setTimingDrag: TranscriptCore["setTimingDrag"];
+  timingToX: (srcSec: number) => number;
+}) {
+  const { timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio, timingDrag, setTiming, setTimingDrag, timingToX } = args;
+  useEffect(() => {
+    drawTimingCanvas(
+      timingCanvasRef.current,
+      timing,
+      timingWin,
+      timingCaptions,
+      effectiveWindows,
+      overlappingKeys,
+      audio,
+    );
+  }, [timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio]);
+
+  /** px → seconds for the drag: the canvas bitmap IS its CSS size
+   * (TIMING_CANVAS_W), so no rect measure — jsdom-testable for free. */
+  const timingSecPerPx =
+    timingWin === null ? 0 : (timingWin.end - timingWin.start) / TIMING_CANVAS_W;
+
+  /** The handles' x positions over the canvas, same mapping as the draw. */
+  const timingHandleX =
+    timing === null || timingWin === null
+      ? null
+      : { lead: timingToX(timing.newSpan.start), tail: timingToX(timing.newSpan.end) };
+
+  const onTimingHandleDown =
+    (edge: "lead" | "tail" | "band") =>
+    (e: React.PointerEvent<HTMLElement>): void => {
+      if (timing === null) return;
+      // Suppress the text selection a drag over the widget would otherwise
+      // start (and, with it, the body's own drag-select mapping above).
+      e.preventDefault();
+      // No `setPointerCapture` (2026-08-18 round 5): capture was the ONLY
+      // thing routing moves back to a 10px element the pointer leaves within
+      // the first few px of any real drag — and it was try/caught, so every
+      // failure (jsdom, a synthetic event with no pointerId, a browser that
+      // refuses) silently produced a drag that received neither the moves nor
+      // the UP. The window listeners below need no routing to begin with.
+      setTimingDrag({ edge, startX: e.clientX, span: timing.newSpan });
+    };
+
+  /**
+   * The live handle drag lives on WINDOW, not on the handle (the Timeline /
+   * Overlay drag idiom, and the fix for "left the mouse button and it was
+   * still dragging"): a pointer that leaves the 12px strip — which every
+   * real drag does immediately — kept firing at the window while the element
+   * heard nothing, so the release was missed and the next move re-entered the
+   * drag. EVERY terminator ends it: pointerup, pointercancel (a touch turned
+   * into a scroll, a palm rejection) and the window losing focus (an OS drag
+   * away, a cmd-tab — no pointerup is ever delivered for those).
+   *
+   * Keyed on `timingDrag` AND `timing`, so the move closure below always
+   * reads the current capture: the alternative is a ref the effect never
+   * refreshes, which is the class of bug this whole rewrite is about.
+   */
+  useEffect(() => {
+    if (timingDrag === null || timing === null || timingWin === null) return;
+    const onMove = (e: PointerEvent): void => {
+      // Clamped into the AUDIBLE window, which is the only bound left: a
+      // caption may be placed anywhere the user can hear (`timingAudioWindow`)
+      // and nowhere they cannot, and neighbours are tinted rather than
+      // enforced (`captionLineWindows`).
+      setTiming((prev) =>
+        prev === null
+          ? null
+          : {
+              ...prev,
+              newSpan: dragCaptionSpan({
+                edge: timingDrag.edge,
+                span: timingDrag.span,
+                dSec: (e.clientX - timingDrag.startX) * timingSecPerPx,
+                lo: timingWin.start,
+                hi: timingWin.end,
+              }),
+            },
+      );
+    };
+    const onEnd = (): void => setTimingDrag(null);
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onEnd);
+    window.addEventListener("pointercancel", onEnd);
+    window.addEventListener("blur", onEnd);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onEnd);
+      window.removeEventListener("pointercancel", onEnd);
+      window.removeEventListener("blur", onEnd);
+    };
+  }, [timingDrag, timing, timingWin, timingSecPerPx, setTiming, setTimingDrag]);
+
+  // EVERY close path drops a live drag — Apply, Cancel, Escape, the
+  // selection-change sweep and the word-click handler all just
+  // `closeTiming()`, so the clear lives here rather than at each of them
+  // (the playback stop below is the same shape, for the same reason). This
+  // is what the old ref could not have: a drag that outlived its widget made
+  // the next BARE HOVER over a reopened handle jump by the stale startX.
+  // Unmount needs nothing — the effect above removes its window listeners.
+
+
+  /**
+   * Play the selection — the widget's OWN audio element over the source file,
+   * not the main player (2026-08-26). The whole point of the tool is to hear
+   * the words the caption should sit on, and the player speaks OUTPUT time
+   * over a video that may not even contain them any more; `/media/audio.wav`
+   * is the whole recording, in the same source seconds everything else here
+   * uses. That also deletes the four coupling blocks this used to need (a
+   * seek+play, a frameupdate watcher to stop at the far edge, a mirror of the
+   * player's own pause events, and a close-path pause) — an element that
+   * plays a range is one `currentTime` write and one `timeupdate` test.
+   */
+  return { timingSecPerPx, timingHandleX, onTimingHandleDown };
+}
+
+function useTranscriptTiming(props: TranscriptPanelProps, core: TranscriptCore) {
+  const { liveLines, timingLines, edits, workdir } = props;
+  const { timing, setTiming, timingPlaying, setTimingPlaying, timingLoop, setTimingPlayhead, setAudioState, audio, audioDuration, timingCanvasRef, timingAudioRef, timingDrag, setTimingDrag, words, closeTiming, openRetype, rangeEditing, selected, anySelectedAnchorless } = core;
   const timedLineIndex = useMemo(
     () => postHideLineIndices(liveLines, timingLines),
     [liveLines, timingLines],
@@ -1534,6 +1550,23 @@ export const TranscriptPanel: React.FC<{
     // The DERIVED span in SOURCE seconds — the words' own extent, which is
     // exactly what the waveform underneath is showing.
     const span = { start: first.srcStart, end: last.srcEnd };
+    if (audio === null) {
+      const targetWorkdir = workdir;
+      void loadSourceAudio(targetWorkdir).then((a) => {
+        if (a !== null) {
+          setAudioState((prev) => ({
+            workdir: targetWorkdir,
+            audio: a,
+            duration:
+              a.sampleRate > 0
+                ? a.channel.length / a.sampleRate
+                : prev.workdir === targetWorkdir
+                  ? prev.duration
+                  : 0,
+          }));
+        }
+      });
+    }
     setTiming({
       track,
       from,
@@ -1646,32 +1679,14 @@ export const TranscriptPanel: React.FC<{
   // (R17 §83, in-page) drops it, or the next widget would draw project A's
   // audio under project B's captions. The module cache is keyed the same way
   // (`loadSourceAudio`); this is the panel's own copy of it.
-  useEffect(() => {
-    setAudio(null);
-    setAudioDuration(0);
-  }, [workdir]);
+
 
   // Kick the audio decode the first time the widget opens — not at mount,
   // because most sessions never open it and the decode holds the whole
   // channel in memory. The `<audio>` element streams the same file with Range
   // requests (edit.ts's `/media/` handler) and needs no decode at all; this is
   // for the PICTURE.
-  useEffect(() => {
-    if (timing === null || audio !== null) return;
-    let cancelled = false;
-    void loadSourceAudio(workdir).then((a) => {
-      if (!cancelled && a !== null) {
-        setAudio(a);
-        // The decode is the more reliable of the two duration sources — the
-        // element's metadata may never arrive (jsdom) — and both write the
-        // same state, whichever gets there.
-        if (a.sampleRate > 0) setAudioDuration(a.channel.length / a.sampleRate);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [timing, audio, workdir]);
+
 
   /**
    * SOURCE seconds → x over the strip, the ONE mapping the draw, the handles,
@@ -1688,158 +1703,10 @@ export const TranscriptPanel: React.FC<{
   // PLAYHEAD is deliberately not drawn here — it moves several times a second
   // and lives in its own absolutely-positioned element, so following it costs
   // no waveform redraw.
-  useEffect(() => {
-    if (timing === null || timingWin === null) return;
-    const canvas = timingCanvasRef.current;
-    // jsdom implements no 2d context (getContext returns null there) — the
-    // widget's tests assert presence, never pixels.
-    const ctx = canvas?.getContext?.("2d") ?? null;
-    if (!canvas || !ctx) return;
-    const toX = timingToX;
-    ctx.fillStyle = "#0F0F14";
-    ctx.fillRect(0, 0, TIMING_CANVAS_W, TIMING_CANVAS_H);
-    // 2px bars; a null decode draws the all-zero buckets — the flat strip.
-    const bucketCount = Math.floor(TIMING_CANVAS_W / 2);
-    const buckets =
-      audio === null
-        ? new Float32Array(bucketCount)
-        : peaksForWindow(
-            audio.channel,
-            audio.sampleRate,
-            timingWin.start,
-            timingWin.end,
-            bucketCount,
-          ).buckets;
-    ctx.fillStyle = "#4a4a58";
-    const barW = TIMING_CANVAS_W / bucketCount;
-    for (let i = 0; i < bucketCount; i++) {
-      const h = Math.max(1, buckets[i]! * (TIMING_CANVAS_H - 4));
-      ctx.fillRect(i * barW, (TIMING_CANVAS_H - h) / 2, Math.max(1, barW - 1), h);
-    }
-    // The OTHER captions in the window, as context: a faint block each, AMBER
-    // where it conflicts with something (`overlappingCaptionWindows`). This is
-    // the guard that replaces the old sweep — overlap is allowed, so the tool
-    // has to make it visible instead of preventing it.
-    const dragged = new Set(timingCaptions?.map((l) => l.key) ?? []);
-    for (const row of effectiveWindows) {
-      if (dragged.has(row.key)) continue;
-      const x = toX(row.srcStart);
-      const w = Math.max(1, toX(row.srcEnd) - x);
-      ctx.fillStyle = overlappingKeys.has(row.key)
-        ? "rgba(240, 165, 60, 0.28)"
-        : "rgba(255, 255, 255, 0.05)";
-      ctx.fillRect(x, 0, w, TIMING_CANVAS_H);
-    }
-    // The selection region: a translucent band with a bright line at each
-    // edge, where the drag handles sit. Amber when this placement is the one
-    // in conflict, so the tint is on the thing the user is holding.
-    const x0 = toX(timing.newSpan.start);
-    const x1 = toX(timing.newSpan.end);
-    const conflicted = timingCaptions?.some((l) => overlappingKeys.has(l.key)) ?? false;
-    ctx.fillStyle = conflicted ? "rgba(240, 165, 60, 0.22)" : "rgba(255, 225, 77, 0.18)";
-    ctx.fillRect(x0, 0, Math.max(1, x1 - x0), TIMING_CANVAS_H);
-    ctx.fillStyle = conflicted ? "#F0A53C" : "#FFE14D";
-    ctx.fillRect(x0 - 1, 0, 2, TIMING_CANVAS_H);
-    ctx.fillRect(x1 - 1, 0, 2, TIMING_CANVAS_H);
-    // `timingToX` is remade every render and reads only `timingWin`, which is
-    // a dep already.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio]);
-
-  /** px → seconds for the drag: the canvas bitmap IS its CSS size
-   * (TIMING_CANVAS_W), so no rect measure — jsdom-testable for free. */
-  const timingSecPerPx =
-    timingWin === null ? 0 : (timingWin.end - timingWin.start) / TIMING_CANVAS_W;
-
-  /** The handles' x positions over the canvas, same mapping as the draw. */
-  const timingHandleX =
-    timing === null || timingWin === null
-      ? null
-      : { lead: timingToX(timing.newSpan.start), tail: timingToX(timing.newSpan.end) };
-
-  const onTimingHandleDown =
-    (edge: "lead" | "tail" | "band") =>
-    (e: React.PointerEvent<HTMLElement>): void => {
-      if (timing === null) return;
-      // Suppress the text selection a drag over the widget would otherwise
-      // start (and, with it, the body's own drag-select mapping above).
-      e.preventDefault();
-      // No `setPointerCapture` (2026-08-18 round 5): capture was the ONLY
-      // thing routing moves back to a 10px element the pointer leaves within
-      // the first few px of any real drag — and it was try/caught, so every
-      // failure (jsdom, a synthetic event with no pointerId, a browser that
-      // refuses) silently produced a drag that received neither the moves nor
-      // the UP. The window listeners below need no routing to begin with.
-      setTimingDrag({ edge, startX: e.clientX, span: timing.newSpan });
-    };
-
-  /**
-   * The live handle drag lives on WINDOW, not on the handle (the Timeline /
-   * Overlay drag idiom, and the fix for "left the mouse button and it was
-   * still dragging"): a pointer that leaves the 12px strip — which every
-   * real drag does immediately — kept firing at the window while the element
-   * heard nothing, so the release was missed and the next move re-entered the
-   * drag. EVERY terminator ends it: pointerup, pointercancel (a touch turned
-   * into a scroll, a palm rejection) and the window losing focus (an OS drag
-   * away, a cmd-tab — no pointerup is ever delivered for those).
-   *
-   * Keyed on `timingDrag` AND `timing`, so the move closure below always
-   * reads the current capture: the alternative is a ref the effect never
-   * refreshes, which is the class of bug this whole rewrite is about.
-   */
-  useEffect(() => {
-    if (timingDrag === null || timing === null || timingWin === null) return;
-    const onMove = (e: PointerEvent): void => {
-      // Clamped into the AUDIBLE window, which is the only bound left: a
-      // caption may be placed anywhere the user can hear (`timingAudioWindow`)
-      // and nowhere they cannot, and neighbours are tinted rather than
-      // enforced (`captionLineWindows`).
-      setTiming({
-        ...timing,
-        newSpan: dragCaptionSpan({
-          edge: timingDrag.edge,
-          span: timingDrag.span,
-          dSec: (e.clientX - timingDrag.startX) * timingSecPerPx,
-          lo: timingWin.start,
-          hi: timingWin.end,
-        }),
-      });
-    };
-    const onEnd = (): void => setTimingDrag(null);
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onEnd);
-    window.addEventListener("pointercancel", onEnd);
-    window.addEventListener("blur", onEnd);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onEnd);
-      window.removeEventListener("pointercancel", onEnd);
-      window.removeEventListener("blur", onEnd);
-    };
-  }, [timingDrag, timing, timingWin, timingSecPerPx]);
-
-  // EVERY close path drops a live drag — Apply, Cancel, Escape, the
-  // selection-change sweep and the word-click handler all just
-  // `setTiming(null)`, so the clear lives here rather than at each of them
-  // (the playback stop below is the same shape, for the same reason). This
-  // is what the old ref could not have: a drag that outlived its widget made
-  // the next BARE HOVER over a reopened handle jump by the stale startX.
-  // Unmount needs nothing — the effect above removes its window listeners.
-  useEffect(() => {
-    if (timing === null && timingDrag !== null) setTimingDrag(null);
-  }, [timing, timingDrag]);
-
-  /**
-   * Play the selection — the widget's OWN audio element over the source file,
-   * not the main player (2026-08-26). The whole point of the tool is to hear
-   * the words the caption should sit on, and the player speaks OUTPUT time
-   * over a video that may not even contain them any more; `/media/audio.wav`
-   * is the whole recording, in the same source seconds everything else here
-   * uses. That also deletes the four coupling blocks this used to need (a
-   * seek+play, a frameupdate watcher to stop at the far edge, a mirror of the
-   * player's own pause events, and a close-path pause) — an element that
-   * plays a range is one `currentTime` write and one `timeupdate` test.
-   */
+  const { timingSecPerPx, timingHandleX, onTimingHandleDown } = useTranscriptTimingEffects({
+    timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio,
+    timingDrag, setTiming, setTimingDrag, timingToX,
+  });
   const toggleTimingPlay = (): void => {
     const el = timingAudioRef.current;
     if (el === null || timing === null) return;
@@ -1890,15 +1757,10 @@ export const TranscriptPanel: React.FC<{
   };
 
   // EVERY close path stops playback — Apply, Cancel, Escape and the
-  // selection-change sweep all just `setTiming(null)`, so the stop lives here
+  // selection-change sweep all just `closeTiming()`, so the stop lives here
   // rather than being repeated at each of them. The element is left mounted
   // (it is cheap and streams on demand), so this is a pause, not an unmount.
-  useEffect(() => {
-    if (timing !== null || !timingPlaying) return;
-    timingAudioRef.current?.pause();
-    setTimingPlaying(false);
-    setTimingPlayhead(null);
-  }, [timing, timingPlaying]);
+
 
   const applyWindows = (entries: NonNullable<typeof windowEntries>): void => {
     // The SAME entries the strip drew with (`windowEntries` feeds both), so
@@ -1911,11 +1773,64 @@ export const TranscriptPanel: React.FC<{
     // Close the widget but KEEP the selection — unlike the rewrite/delete
     // gestures, timing is often iterated on, and re-selecting the same words
     // to try again would be pure friction.
-    setTiming(null);
+    closeTiming();
   };
 
+  return {
+    timedLineIndex,
+    lineKeyOf,
+    timingMarkOfLine,
+    selectedCaptionCount,
+    openTiming,
+    timingCaptions,
+    windowEntries,
+    effectiveWindows,
+    overlappingKeys,
+    timedCaptionCount,
+    timingWin,
+    timingToX,
+    timingSecPerPx,
+    timingHandleX,
+    onTimingHandleDown,
+    toggleTimingPlay,
+    onTimingTimeUpdate,
+    applyWindows,
+  };
+}
+
+type TranscriptTiming = ReturnType<typeof useTranscriptTiming>;
+
+const TranscriptHeader: React.FC<{
+  props: TranscriptPanelProps;
+  core: TranscriptCore;
+}> = ({ props, core }) => {
+  const {
+  baseLines,
+  liveLines,
+  timingLines,
+  fps,
+  playerRef,
+  edits,
+  onDeleteWords,
+  width,
+  workdir,
+  toPlayerSec = IDENTITY_SEC,
+  fromPlayerSec = IDENTITY_SEC,
+  } = props;
+  const {
+    query,
+    setQuery,
+    helpOpen,
+    setHelpOpen,
+    matches,
+    matchList,
+    matchCursor,
+    gotoMatch,
+    words,
+    isHidden,
+    panelDir,
+  } = core;
   return (
-    <div data-testid="transcript-panel" ref={rootRef} style={{ ...panel, width }}>
       <div style={header}>
         <span style={title}>Transcript</span>
         {/* ONE hint line (2026-08-18): the old four-line scope paragraph is
@@ -1964,6 +1879,7 @@ export const TranscriptPanel: React.FC<{
         ) : null}
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
           <input
+            aria-label="Find a word in transcript"
             data-testid="transcript-search"
             style={{ ...search, flex: 1 }}
             placeholder="Find a word…"
@@ -2008,285 +1924,384 @@ export const TranscriptPanel: React.FC<{
           </div>
         ) : null}
       </div>
-      {/* The dir ATTRIBUTE, not CSS `direction`: the attribute also flips
-          `text-align: start` and native selection/caret behavior, which the
-          property alone does not. */}
-      <div
-        style={body}
-        data-testid="transcript-body"
-        dir={panelDir}
-        ref={bodyRef}
-        // Drag-select maps to the word range on RELEASE, never per-move: the
-        // browser owns the in-flight highlight (that is what makes the drag
-        // feel native), and this handler converts its answer once, at the end
-        // — see `onBodyMouseUp`. `mouseup`, not `pointerup`: the native
-        // selection is only final by the time the mouse event fires.
-        onMouseUp={onBodyMouseUp}
-        // Panel-scoped keyboard handling, NEVER a window listener — but the
-        // scoping alone is NOT what keeps Overlay's global Delete (delete-
-        // scene) and Escape (deselect) from double-firing: the keydown still
-        // BUBBLES from this div to Overlay's window listener, so one Delete
-        // opened the word modal AND the scene modal at once. Every key the
-        // handler below actually HANDLES calls stopPropagation — and only
-        // those, so an Escape with nothing selected here still reaches
-        // Overlay's deselect. `tabIndex` makes the pane focusable so
-        // clicking into it scopes the keys here.
-        tabIndex={0}
-        onKeyDown={(e) => {
-          // An open retype box or range editor owns the keyboard — and the
-          // popover renders INSIDE this div now (so it scrolls with its
-          // anchor), so its keys BUBBLE here: without this guard a
-          // Backspace typed into the textarea would fire the word-delete
-          // gesture on the live selection underneath it.
-          if (editing !== null || rangeEditing !== null) return;
-          // The timing popover owns Escape as CANCEL — the selection stays,
-          // and the bar returns at the same anchor (a second Escape then
-          // clears the selection via the branch below). No other key is
-          // claimed: the popover holds no text input to protect.
-          if (timing !== null) {
-            if (e.key === "Escape") {
-              e.stopPropagation();
-              setTiming(null);
-            }
-            return;
-          }
-          if (e.key === "Escape") {
-            if (sel === null) return;
-            e.stopPropagation();
-            setSel(null);
-            // The popover is ANCHORED to the selection now: clearing `sel`
-            // alone would leave an invisible open editor that pops back up,
-            // stale draft and all, at the NEXT selection's anchor.
-            setRangeEditing(null);
-            return;
-          }
-          if ((e.key === "Delete" || e.key === "Backspace") && sel !== null) {
-            e.preventDefault();
-            e.stopPropagation();
-            // Mirror the toolbar's Delete↔Restore swap: on an all-hidden
-            // selection the modal's only remaining target would be the
-            // DESTRUCTIVE video cut, preselected and Enter-armed — and the
-            // Delete→Enter reflex must never escalate a recoverable hide
-            // into a video cut.
-            if (allSelectedHidden) restoreSelection();
-            else requestDelete();
-          }
-        }}
-      >
-        {words.length === 0 ? (
-          // R-27: a blank body read as a broken panel. Name the gap and the
-          // action that fills it — not "No data".
-          <div
-            data-testid="transcript-empty"
-            style={{
-              padding: "16px 12px",
-              fontSize: 12,
-              lineHeight: 1.5,
-              color: "var(--text-muted)",
-            }}
-          >
-            No captions to edit yet. Run <code style={{ color: "var(--text-secondary)" }}>ossclip produce</code>{" "}
-            with captions enabled, then reopen this panel.
-          </div>
-        ) : null}
-        {words.map((w, i) => {
-          // Computed once per word: the title, the dblclick refusal and the
-          // Edit expansion must all agree on whether this word sits inside a
-          // live rewrite.
-          const rangeEntry = coveringRangeEntry(w.word);
-          // Timing marker (2026-08-18 round 4; per CAPTION since the
-          // `captionLineTiming` rewrite): a stored nudge gets a dotted
-          // underline plus a title suffix on EVERY word of the caption it
-          // moved — the record is per line, so marking only the line's first
-          // word would say a nudge belongs to one word of it. The suffix
-          // COMPOSES with whatever the base title says — timing is orthogonal
-          // to text edits and hides, so it must not displace their messages.
-          const timedEntry = timingMarkOfLine(w.lineIndex);
-          // The overlap tint, per CAPTION like the marker: the conflict is
-          // between two line WINDOWS, so every word of a conflicted caption
-          // carries it (`overlappingCaptionWindows`).
-          const overlapping = ((): boolean => {
-            const key = lineKeyOf(w.lineIndex);
-            return key !== null && overlappingKeys.has(key);
-          })();
-          const baseTitle = isHidden(w)
-            ? "hidden from captions (select and Restore)"
-            : rangeEntry !== undefined
-              ? // Inside a LIVE rewrite: the 1:1 retype is refused
-                // (`openRetype`), so the title routes to the one
-                // gesture that works, naming the run it belongs to.
-                `part of a rewritten range (was “${rangeEntry.was}”), select it and use Edit`
-              : w.synthetic
-                ? // A minted word whose entry is gone (hand-edited
-                  // doc): no base WORD to name, so the title names
-                  // its own base fallback.
-                  `rewritten (was “${w.base}”), select and Edit to change`
-                : w.live !== w.base
-                  ? `edited (was “${w.base}”), double-click to retype`
-                  : "click to jump · double-click to retype";
-          return (
-            <React.Fragment key={w.index}>
-              {/* A REAL space between word spans, not a margin: margins are
-                  not line-break opportunities, and without whitespace the
-                  browser treated each caption line as one unbreakable inline
-                  run — wrapping only at in-text hyphens while everything else
-                  ran off the pane's right edge (the §65 report).
+  );
+};
 
-                  It lived INSIDE the preceding span for one release
-                  (2026-08-18 round 3, to paint the selection band across the
-                  gap) and was REVERTED here: a trailing space at the end of a
-                  visual line normally HANGS and adds nothing to the line's
-                  width, but inside a padded inline box the box keeps it and
-                  extends past the content edge. Measured on the e2e fixture
-                  at 1280×720, the body scrolled sideways — scrollWidth 289 vs
-                  clientWidth 285, exactly one space — and §65's wrap guard
-                  failed (CI run 32195920547). The band is continuous again
-                  via `selectedStyle`'s box-shadow, which paints over the bare
-                  space without occupying layout. */}
-              {i > 0 ? " " : null}
-              {editing?.index === w.index ? (
-                <input
-                  autoFocus
-                  data-testid="transcript-edit"
-                  style={editInput}
-                  value={editing.draft}
-                  onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
-                  onBlur={() => commit(editing)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
-                      (e.target as HTMLInputElement).blur();
-                    }
-                    if (e.key === "Escape") setEditing(null);
-                  }}
-                />
-              ) : (
-                <span
-                  data-testid={`transcript-word-${w.index}`}
-                  onClick={(e) => {
-                    // An open range editor closes BEFORE the selection moves
-                    // (field bug 2026-08-18 round 3): the popover is anchored
-                    // to the selection, so a moved selection re-rendered it at
-                    // the NEW words while it still held its stale capture —
-                    // Apply then rewrote the PREVIOUS run while visually
-                    // pointing at the new one. The `rangeEditing.selLo` sweep
-                    // above backstops any path this misses. The timing popover
-                    // closes for the same reason — explicitly, because a click
-                    // on the SAME word leaves selLo/selHi unchanged and the
-                    // selection-change sweep never fires.
-                    if (rangeEditing !== null) setRangeEditing(null);
-                    if (timing !== null) setTiming(null);
-                    if (e.shiftKey) {
-                      // Extend the selection (create one if none) and SUPPRESS
-                      // the seek: extending a range is a selection gesture, and
-                      // yanking the playhead to every shift-click would scrub
-                      // the preview across the video while the user is only
-                      // marking words.
-                      setSel((prev) =>
-                        prev === null
-                          ? { anchor: w.index, focus: w.index }
-                          : { ...prev, focus: w.index },
-                      );
-                      return;
-                    }
-                    // CEIL, not round (field case 2026-08-18): rounding down
-                    // can land the quantized playhead a fraction BEFORE
-                    // `w.start`, inside the PREVIOUS word's window — the
-                    // frameupdate hit test then highlights the neighbour while
-                    // the click selected this word, and the two boxes read as a
-                    // double selection. Constant with degenerate ASR stamps
-                    // (whisper's zero-length runs repair to 50ms words, finer
-                    // than a 33ms frame is round-safe for). Mapped onto the
-                    // player's clock FIRST (the `toPlayerSec` prop doc): under
-                    // a live cleanup re-cut `w.start` is an old-clock time,
-                    // and the unmapped seek landed exactly the revived
-                    // seconds early for every word past a kept pause.
-                    playerRef.current?.seekTo(Math.ceil(toPlayerSec(w.start) * fps));
-                    setSel({ anchor: w.index, focus: w.index });
-                  }}
-                  onDoubleClick={() => openRetype(w)}
-                  title={
-                    // The suffix COMPOSES with whatever the base title says —
-                    // timing is orthogonal to text edits and hides, so it must
-                    // not displace their messages (`timingMarkOfLine` owns
-                    // which record speaks).
-                    `${baseTitle}${timedEntry === undefined ? "" : ` · ${timedEntry}`}${
-                      overlapping ? " · overlaps another caption" : ""
-                    }`
-                  }
-                  style={{
-                    ...word,
-                    // A dotted BORDER, never textDecoration: line-through is
-                    // the hide marker (`hiddenStyle`) and a second
-                    // textDecoration would clobber it. (Underline used to be
-                    // the playhead marker here too; since 2026-08-26 that is a
-                    // background, which is what gave hidden words their
-                    // strike-through back while the playhead sits on them.)
-                    ...(timedEntry !== undefined ? timedWordStyle : {}),
-                    // Hidden layers UNDER the find/edited styles: a search hit
-                    // on a hidden word must still read as a hit, and the
-                    // strike-through survives regardless (nothing above sets
-                    // textDecoration).
-                    ...(isHidden(w) ? hiddenStyle : {}),
-                    // `editedStyle` layers UNDER the selection band (2026-08-18
-                    // round 3): its edited tint is the same yellow the band is
-                    // now painted in, so spreading it above `selectedStyle`
-                    // rendered edited words yellow-on-yellow — invisible while
-                    // selected. The band's own #111 wins; the tint returns the
-                    // moment the word is deselected.
-                    ...(w.live !== w.base || w.synthetic ? editedStyle : {}),
-                    // The overlap tint layers with `editedStyle` (both are
-                    // colour only) and UNDER the selection band, the same rule
-                    // and for the same reason: amber-on-yellow is invisible
-                    // while selected, and the conflict is still there when the
-                    // selection moves on.
-                    ...(overlapping ? overlappingWordStyle : {}),
-                    // The playhead marker moved UNDER the selection band when
-                    // it became a background (2026-08-26). As an underline it
-                    // could sit on top and compose; as a background it would
-                    // punch a differently-coloured hole in the band — which is
-                    // the "the box fought the band" failure `currentStyle`'s
-                    // own docstring records, in a new form. `editedStyle` is
-                    // ordered here for exactly the same reason.
-                    ...(currentIndex === w.index ? currentStyle : {}),
-                    ...(selLo !== null && w.index >= selLo && w.index <= selHi! ? selectedStyle : {}),
-                    ...(matches?.has(w.index) ? matchStyle : {}),
-                    ...(matchList[matchCursor] === w.index ? currentMatchStyle : {}),
-                  }}
-                >
-                  {w.live}
-                </span>
-              )}
-            </React.Fragment>
-          );
-        })}
-        {/* The selection bar (2026-08-18 round 3) — a compact HORIZONTAL
-            row (Edit · Timing · Delete ▾ · count), rendered INSIDE the
-            scrollable body and absolutely positioned at the anchor word's
-            content coords, so it scrolls with the words instead of closing
-            on every scroll (the layout effect above has the full why).
-            Deliberately NO backdrop: the transcript stays interactive so a
-            shift-click can keep extending the selection — Escape, the
-            selection clearing, a word-count change and the gestures
-            themselves are the close paths. */}
-        {sel !== null &&
-        menuPos !== null &&
-        editing === null &&
-        rangeEditing === null &&
-        timing === null ? (
-          <div
-            data-testid="transcript-selection-menu"
-            role="menu"
-            ref={menuRef}
-            // CHROME, not content (field screenshot 2026-08-18 round 5): the
-            // bar inherits the body's `dir="rtl"` on an Urdu transcript,
-            // which reversed the whole button row — `word 1 · Delete ·
-            // Timing · Edit`, with the count reading as the leading label.
-            // Its labels are English UI strings whose order is a designed
-            // sequence, so it is pinned LTR like every other menu in the app.
-            dir="ltr"
-            style={{ ...floatingMenu, top: menuPos.top, left: menuPos.left }}
-          >
+function wordBaseTitle(
+  w: { live: string; base: string; synthetic: boolean },
+  hidden: boolean,
+  rangeEntry: { was: string } | undefined,
+): string {
+  if (hidden) return "hidden from captions (select and Restore)";
+  if (rangeEntry !== undefined) {
+    return `part of a rewritten range (was “${rangeEntry.was}”), select it and use Edit`;
+  }
+  if (w.synthetic) return `rewritten (was “${w.base}”), select and Edit to change`;
+  if (w.live !== w.base) return `edited (was “${w.base}”), double-click to retype`;
+  return "click to jump · double-click to retype";
+}
+
+function wordStateStyle(args: {
+  edited: boolean;
+  hidden: boolean;
+  timed: boolean;
+  overlapping: boolean;
+  isCurrent: boolean;
+  isSelected: boolean;
+  isMatch: boolean;
+  isCurrentMatch: boolean;
+}): React.CSSProperties {
+  const layers: Array<[boolean, React.CSSProperties]> = [
+    [args.timed, timedWordStyle],
+    [args.hidden, hiddenStyle],
+    [args.edited, editedStyle],
+    [args.overlapping, overlappingWordStyle],
+    [args.isCurrent, currentStyle],
+    [args.isSelected, selectedStyle],
+    [args.isMatch, matchStyle],
+    [args.isCurrentMatch, currentMatchStyle],
+  ];
+  const out: React.CSSProperties = { ...word };
+  for (const [on, style] of layers) {
+    if (on) Object.assign(out, style);
+  }
+  return out;
+}
+
+function computeWordPresentation(args: {
+  w: { live: string; base: string; synthetic: boolean };
+  hidden: boolean;
+  rangeEntry: { was: string } | undefined;
+  timedEntry: string | undefined;
+  overlapping: boolean;
+  isCurrent: boolean;
+  isSelected: boolean;
+  isMatch: boolean;
+  isCurrentMatch: boolean;
+}): { title: string; style: React.CSSProperties } {
+  const { w, hidden, rangeEntry, timedEntry, overlapping } = args;
+  const baseTitle = wordBaseTitle(w, hidden, rangeEntry);
+  const timedSuffix = timedEntry === undefined ? "" : ` · ${timedEntry}`;
+  const overlapSuffix = overlapping ? " · overlaps another caption" : "";
+  return {
+    title: `${baseTitle}${timedSuffix}${overlapSuffix}`,
+    style: wordStateStyle({
+      edited: w.live !== w.base || w.synthetic,
+      hidden,
+      timed: timedEntry !== undefined,
+      overlapping,
+      isCurrent: args.isCurrent,
+      isSelected: args.isSelected,
+      isMatch: args.isMatch,
+      isCurrentMatch: args.isCurrentMatch,
+    }),
+  };
+}
+
+function handleTranscriptWordClick(
+  e: React.MouseEvent,
+  w: TranscriptCore["words"][number],
+  props: TranscriptPanelProps,
+  core: TranscriptCore,
+): void {
+  const toPlayerSec = props.toPlayerSec ?? IDENTITY_SEC;
+  if (core.rangeEditing !== null) core.setRangeEditing(null);
+  if (core.timing !== null) core.closeTiming();
+  if (e.shiftKey) {
+    core.setSel((prev) =>
+      prev === null ? { anchor: w.index, focus: w.index } : { ...prev, focus: w.index },
+    );
+    return;
+  }
+  props.playerRef.current?.seekTo(Math.ceil(toPlayerSec(w.start) * props.fps));
+  core.setSel({ anchor: w.index, focus: w.index });
+}
+
+const TranscriptWordItem: React.FC<{
+  w: TranscriptCore["words"][number];
+  i: number;
+  props: TranscriptPanelProps;
+  core: TranscriptCore;
+  timingState: TranscriptTiming;
+}> = ({ w, i, props, core, timingState }) => {
+  const { editing, setEditing, selLo, selHi, currentIndex, matches, matchList, matchCursor, commit, openRetype } = core;
+  const lineKey = timingState.lineKeyOf(w.lineIndex);
+  const isSelected = selLo !== null && selHi !== null && w.index >= selLo && w.index <= selHi;
+  const { title: wordTitle, style: computedWordStyle } = computeWordPresentation({
+    w,
+    hidden: core.isHidden(w),
+    rangeEntry: core.coveringRangeEntry(w.word),
+    timedEntry: timingState.timingMarkOfLine(w.lineIndex),
+    overlapping: lineKey !== null && timingState.overlappingKeys.has(lineKey),
+    isCurrent: currentIndex === w.index,
+    isSelected,
+    isMatch: Boolean(matches?.has(w.index)),
+    isCurrentMatch: matchList[matchCursor] === w.index,
+  });
+  return (
+    <React.Fragment key={w.index}>
+      {i > 0 ? " " : null}
+      {editing?.index === w.index ? (
+        <input
+          autoFocus
+          aria-label="Edit word"
+          data-testid="transcript-edit"
+          style={editInput}
+          value={editing.draft}
+          onChange={(e) => setEditing({ ...editing, draft: e.target.value })}
+          onBlur={() => commit(editing)}
+          onKeyDown={(e) => handleInlineEditKeyDown(e, () => setEditing(null))}
+        />
+      ) : (
+        <span
+          role="option"
+          aria-selected={isSelected}
+          tabIndex={-1}
+          data-testid={`transcript-word-${w.index}`}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              e.currentTarget.click();
+            }
+          }}
+          onClick={(e) => handleTranscriptWordClick(e, w, props, core)}
+          onDoubleClick={() => openRetype(w)}
+          title={wordTitle}
+          style={computedWordStyle}
+        >
+          {w.live}
+        </span>
+      )}
+    </React.Fragment>
+  );
+};
+
+const TranscriptDeleteAllOptions: React.FC<{
+  deleteAll: NonNullable<TranscriptCore["deleteAll"]>;
+  closeMenus: () => void;
+  hideAllOccurrences: TranscriptEditActions["hideAllOccurrences"];
+  setSel: TranscriptCore["setSel"];
+  onDeleteWords: TranscriptPanelProps["onDeleteWords"];
+}> = ({ deleteAll, closeMenus, hideAllOccurrences, setSel, onDeleteWords }) => {
+  const canCap = deleteAll.plan.targets.includes("caption");
+  const canVid = deleteAll.plan.targets.includes("caption-video");
+  return (
+    <>
+      <MenuItem
+        data-testid="transcript-delete-all"
+        onClick={() => {
+          closeMenus();
+          hideAllOccurrences();
+        }}
+        disabled={!canCap}
+        title={
+          canCap
+            ? "Hide every occurrence from the captions (restorable; words stay here and in the audio)"
+            : "Every occurrence is already hidden from the captions"
+        }
+      >
+        Delete all captions
+      </MenuItem>
+      <MenuItem
+        data-testid="transcript-delete-all-video"
+        onClick={() => {
+          closeMenus();
+          onDeleteWords({ ...deleteAll.plan, defaultTarget: "caption-video" });
+          setSel(null);
+        }}
+        disabled={!canVid}
+        title={
+          canVid
+            ? "Cut every occurrence out of the video on the next Render (captions disappear now)"
+            : "Can't cut these occurrences from the video: a rewritten word has interpolated timestamps, or every range is already cut"
+        }
+      >
+        Delete all + video…
+      </MenuItem>
+    </>
+  );
+};
+
+const TranscriptDeleteAllFlyout: React.FC<{
+  selected: TranscriptCore["selected"];
+  deleteAll: TranscriptCore["deleteAll"];
+  deleteAllOpen: boolean;
+  setDeleteAllOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setDeleteOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  hideAllOccurrences: TranscriptEditActions["hideAllOccurrences"];
+  setSel: TranscriptCore["setSel"];
+  onDeleteWords: TranscriptPanelProps["onDeleteWords"];
+}> = (props) => {
+  const { selected, deleteAll, deleteAllOpen, setDeleteAllOpen, setDeleteOpen } = props;
+  if (deleteAll === null) return null;
+  const closeMenus = () => {
+    setDeleteOpen(false);
+    setDeleteAllOpen(false);
+  };
+  const unit = selected.length === 1 ? "word" : "phrase";
+  const places = `${deleteAll.others} other place${deleteAll.others === 1 ? "" : "s"}`;
+  return (
+    <>
+      <MenuItem
+        data-testid="transcript-delete-all-menu"
+        onClick={() => setDeleteAllOpen((v) => !v)}
+        title={`This ${unit} occurs in ${places} (delete every occurrence)`}
+      >
+        {`Delete all (${deleteAll.others}) ${deleteAllOpen ? "▴" : "▾"}`}
+      </MenuItem>
+      {deleteAllOpen ? (
+        <TranscriptDeleteAllOptions
+          deleteAll={deleteAll}
+          closeMenus={closeMenus}
+          hideAllOccurrences={props.hideAllOccurrences}
+          setSel={props.setSel}
+          onDeleteWords={props.onDeleteWords}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const TranscriptDeleteFlyoutMenu: React.FC<{
+  anySelectedAnchorless: boolean;
+  deleteAllOpen: boolean;
+  setDeleteOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  setDeleteAllOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  deleteAll: TranscriptCore["deleteAll"];
+  requestDelete: TranscriptEditActions["requestDelete"];
+  hideSelection: TranscriptEditActions["hideSelection"];
+  hideAllOccurrences: TranscriptEditActions["hideAllOccurrences"];
+  setSel: TranscriptCore["setSel"];
+  selected: TranscriptCore["selected"];
+  onDeleteWords: TranscriptPanelProps["onDeleteWords"];
+}> = (props) => {
+  const { anySelectedAnchorless, setDeleteOpen, setDeleteAllOpen, hideSelection, requestDelete } = props;
+  const anchorlessMsg =
+    "A selected word has no source anchor (this project predates them). Re-run produce first.";
+  const close = () => {
+    setDeleteOpen(false);
+    setDeleteAllOpen(false);
+  };
+  return (
+    <div data-testid="transcript-delete-flyout" dir="ltr" style={deleteFlyout}>
+      <MenuItem
+        data-testid="transcript-hide"
+        onClick={() => {
+          close();
+          hideSelection();
+        }}
+        disabled={anySelectedAnchorless}
+        title={
+          anySelectedAnchorless
+            ? anchorlessMsg
+            : "Hide these words from the captions (restorable; words stay here and in the audio)"
+        }
+      >
+        Delete captions
+      </MenuItem>
+      <MenuItem
+        data-testid="transcript-delete"
+        onClick={() => {
+          close();
+          requestDelete("caption-video");
+        }}
+        disabled={anySelectedAnchorless}
+        title={
+          anySelectedAnchorless
+            ? anchorlessMsg
+            : "Delete these words from the captions only, or from the video too"
+        }
+      >
+        Delete + video…
+      </MenuItem>
+      <TranscriptDeleteAllFlyout
+        selected={props.selected}
+        deleteAll={props.deleteAll}
+        deleteAllOpen={props.deleteAllOpen}
+        setDeleteAllOpen={setDeleteAllOpen}
+        setDeleteOpen={setDeleteOpen}
+        hideAllOccurrences={props.hideAllOccurrences}
+        setSel={props.setSel}
+        onDeleteWords={props.onDeleteWords}
+      />
+    </div>
+  );
+};
+
+const TranscriptDeleteActionGroup: React.FC<{
+  allSelectedHidden: boolean;
+  anySelectedAnchorless: boolean;
+  deleteOpen: boolean;
+  setDeleteOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  deleteAllOpen: boolean;
+  setDeleteAllOpen: React.Dispatch<React.SetStateAction<boolean>>;
+  deleteAll: TranscriptCore["deleteAll"];
+  requestDelete: TranscriptEditActions["requestDelete"];
+  hideSelection: TranscriptEditActions["hideSelection"];
+  hideAllOccurrences: TranscriptEditActions["hideAllOccurrences"];
+  restoreSelection: TranscriptEditActions["restoreSelection"];
+  setSel: TranscriptCore["setSel"];
+  selected: TranscriptCore["selected"];
+  onDeleteWords: TranscriptPanelProps["onDeleteWords"];
+}> = (props) => {
+  if (props.allSelectedHidden) {
+    return (
+      <MenuItem
+        data-testid="transcript-restore"
+        onClick={props.restoreSelection}
+        title="Show these words in the captions again"
+      >
+        Restore
+      </MenuItem>
+    );
+  }
+  return (
+    <span style={{ position: "relative" }}>
+      <MenuItem
+        data-testid="transcript-delete-menu"
+        onClick={() => {
+          props.setDeleteOpen((v) => !v);
+          props.setDeleteAllOpen(false);
+        }}
+        title="Delete these words from the captions only, or from the video too"
+      >
+        Delete ▾
+      </MenuItem>
+      {props.deleteOpen ? (
+        <TranscriptDeleteFlyoutMenu
+          anySelectedAnchorless={props.anySelectedAnchorless}
+          deleteAllOpen={props.deleteAllOpen}
+          setDeleteOpen={props.setDeleteOpen}
+          setDeleteAllOpen={props.setDeleteAllOpen}
+          deleteAll={props.deleteAll}
+          requestDelete={props.requestDelete}
+          hideSelection={props.hideSelection}
+          hideAllOccurrences={props.hideAllOccurrences}
+          setSel={props.setSel}
+          selected={props.selected}
+          onDeleteWords={props.onDeleteWords}
+        />
+      ) : null}
+    </span>
+  );
+};
+
+const TranscriptEditTimingButtons: React.FC<{
+  selected: TranscriptCore["selected"];
+  anySelectedAnchorless: boolean;
+  selectionRangeEntry: TranscriptCore["selectionRangeEntry"];
+  selectedCaptionCount: number;
+  openRangeEdit: TranscriptEditActions["openRangeEdit"];
+  openTiming: TranscriptTiming["openTiming"];
+}> = ({
+  selected,
+  anySelectedAnchorless,
+  selectionRangeEntry,
+  selectedCaptionCount,
+  openRangeEdit,
+  openTiming,
+}) => (
+  <>
             <MenuItem
               data-testid="transcript-edit-range"
               onClick={openRangeEdit}
@@ -2329,151 +2344,125 @@ export const TranscriptPanel: React.FC<{
             >
               Timing
             </MenuItem>
-            {allSelectedHidden ? (
-              // Restore REPLACES the Delete ▾ button on an all-hidden
-              // selection (the old toolbar's swap): the only delete left to
-              // offer would be the destructive video cut.
-              <MenuItem
-                data-testid="transcript-restore"
-                onClick={restoreSelection}
-                title="Show these words in the captions again"
-              >
-                Restore
-              </MenuItem>
-            ) : (
-              // Delete ▾ folds the two delete scopes into one bar slot; the
-              // flyout keeps the caption-only arm a DIRECT item (it names
-              // its scope, so the modal's caption/video decision stays
-              // reserved for the video item).
-              <span style={{ position: "relative" }}>
-                <MenuItem
-                  data-testid="transcript-delete-menu"
-                  onClick={() => {
-                    setDeleteOpen((v) => !v);
-                    // Each open starts on the base two rows, never mid-accordion.
-                    setDeleteAllOpen(false);
-                  }}
-                  title="Delete these words from the captions only, or from the video too"
-                >
-                  Delete ▾
-                </MenuItem>
-                {deleteOpen ? (
-                  // dir pinned like the bar above — the flyout is chrome too,
-                  // and an rtl base right-aligned its two English rows.
-                  <div data-testid="transcript-delete-flyout" dir="ltr" style={deleteFlyout}>
-                    <MenuItem
-                      data-testid="transcript-hide"
-                      onClick={() => {
-                        setDeleteOpen(false);
-                        setDeleteAllOpen(false);
-                        hideSelection();
-                      }}
-                      disabled={anySelectedAnchorless}
-                      title={
-                        anySelectedAnchorless
-                          ? "A selected word has no source anchor (this project predates them). Re-run produce first."
-                          : "Hide these words from the captions (restorable; words stay here and in the audio)"
-                      }
-                    >
-                      Delete captions
-                    </MenuItem>
-                    <MenuItem
-                      data-testid="transcript-delete"
-                      onClick={() => {
-                        setDeleteOpen(false);
-                        setDeleteAllOpen(false);
-                        // The item's own scope: open the confirm on the video
-                        // arm, not the recoverable default.
-                        requestDelete("caption-video");
-                      }}
-                      disabled={anySelectedAnchorless}
-                      title={
-                        anySelectedAnchorless
-                          ? // The §137 refusal, worded: a word with no source anchor
-                            // cannot carry a hide, and disabling with the reason
-                            // beats a delete that silently skips part of the selection.
-                            "A selected word has no source anchor (this project predates them). Re-run produce first."
-                          : "Delete these words from the captions only, or from the video too"
-                      }
-                    >
-                      Delete + video…
-                    </MenuItem>
-                    {/* Delete all (the "Apply to all" reach for deletion):
-                        only offered when the word/phrase actually repeats
-                        elsewhere, and only when the planner found something
-                        deletable. The two scopes sit behind the accordion so
-                        one stray click on Delete ▾ cannot reach the
-                        destructive arm. */}
-                    {deleteAll !== null ? (
-                      <MenuItem
-                        data-testid="transcript-delete-all-menu"
-                        onClick={() => setDeleteAllOpen((v) => !v)}
-                        title={`This ${selected.length === 1 ? "word" : "phrase"} occurs in ${
-                          deleteAll.others
-                        } other place${deleteAll.others === 1 ? "" : "s"} (delete every occurrence)`}
-                      >
-                        {`Delete all (${deleteAll.others}) ${deleteAllOpen ? "▴" : "▾"}`}
-                      </MenuItem>
-                    ) : null}
-                    {deleteAll !== null && deleteAllOpen ? (
-                      <>
-                        <MenuItem
-                          data-testid="transcript-delete-all"
-                          onClick={() => {
-                            setDeleteOpen(false);
-                            setDeleteAllOpen(false);
-                            hideAllOccurrences();
-                          }}
-                          disabled={!deleteAll.plan.targets.includes("caption")}
-                          title={
-                            deleteAll.plan.targets.includes("caption")
-                              ? "Hide every occurrence from the captions (restorable; words stay here and in the audio)"
-                              : "Every occurrence is already hidden from the captions"
-                          }
-                        >
-                          Delete all captions
-                        </MenuItem>
-                        <MenuItem
-                          data-testid="transcript-delete-all-video"
-                          onClick={() => {
-                            setDeleteOpen(false);
-                            setDeleteAllOpen(false);
-                            if (deleteAll === null) return;
-                            // The arm named the video scope: preselect it in
-                            // the modal (the `defaultTarget` contract), never
-                            // the recoverable default the user just declined.
-                            onDeleteWords({ ...deleteAll.plan, defaultTarget: "caption-video" });
-                            setSel(null);
-                          }}
-                          disabled={!deleteAll.plan.targets.includes("caption-video")}
-                          title={
-                            deleteAll.plan.targets.includes("caption-video")
-                              ? "Cut every occurrence out of the video on the next Render (captions disappear now)"
-                              : "Can't cut these occurrences from the video: a rewritten word has interpolated timestamps, or every range is already cut"
-                          }
-                        >
-                          Delete all + video…
-                        </MenuItem>
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-              </span>
-            )}
+  </>
+);
+
+const TranscriptSelectionMenu: React.FC<{
+  props: TranscriptPanelProps;
+  core: TranscriptCore;
+  editActions: TranscriptEditActions;
+  timingState: TranscriptTiming;
+}> = ({ props, core, editActions, timingState }) => {
+  const {
+  baseLines,
+  liveLines,
+  timingLines,
+  fps,
+  playerRef,
+  edits,
+  onDeleteWords,
+  width,
+  workdir,
+  toPlayerSec = IDENTITY_SEC,
+  fromPlayerSec = IDENTITY_SEC,
+  } = props;
+  const {
+    sel,
+    setSel,
+    selectionRangeEntry,
+    menuPos,
+    editing,
+    rangeEditing,
+    timing,
+    attachMenuRef,
+    selected,
+    allSelectedHidden,
+    anySelectedAnchorless,
+    deleteOpen,
+    setDeleteOpen,
+    deleteAllOpen,
+    setDeleteAllOpen,
+    deleteAll,
+  } = core;
+  const {
+    openRangeEdit,
+    requestDelete,
+    hideSelection,
+    hideAllOccurrences,
+    restoreSelection,
+  } = editActions;
+  const { selectedCaptionCount, openTiming } = timingState;
+  return (
+    <>
+        {sel !== null &&
+        menuPos !== null &&
+        editing === null &&
+        rangeEditing === null &&
+        timing === null ? (
+          <div
+            data-testid="transcript-selection-menu"
+            role="menu"
+            ref={attachMenuRef}
+            // CHROME, not content (field screenshot 2026-08-18 round 5): the
+            // bar inherits the body's `dir="rtl"` on an Urdu transcript,
+            // which reversed the whole button row — `word 1 · Delete ·
+            // Timing · Edit`, with the count reading as the leading label.
+            // Its labels are English UI strings whose order is a designed
+            // sequence, so it is pinned LTR like every other menu in the app.
+            dir="ltr"
+            style={{ ...floatingMenu, top: menuPos.top, left: menuPos.left }}
+          >
+            <TranscriptEditTimingButtons
+              selected={selected}
+              anySelectedAnchorless={anySelectedAnchorless}
+              selectionRangeEntry={selectionRangeEntry}
+              selectedCaptionCount={selectedCaptionCount}
+              openRangeEdit={openRangeEdit}
+              openTiming={openTiming}
+            />
+            <TranscriptDeleteActionGroup
+              allSelectedHidden={allSelectedHidden}
+              anySelectedAnchorless={anySelectedAnchorless}
+              deleteOpen={deleteOpen}
+              setDeleteOpen={setDeleteOpen}
+              deleteAllOpen={deleteAllOpen}
+              setDeleteAllOpen={setDeleteAllOpen}
+              deleteAll={deleteAll}
+              requestDelete={requestDelete}
+              hideSelection={hideSelection}
+              hideAllOccurrences={hideAllOccurrences}
+              restoreSelection={restoreSelection}
+              setSel={setSel}
+              selected={selected}
+              onDeleteWords={onDeleteWords}
+            />
             <span style={menuLabel}>
               {selected.length} word{selected.length === 1 ? "" : "s"}
             </span>
           </div>
         ) : null}
-        {/* The free-text run editor, in the bar's place (same anchor): it is
-            a text box, not a decision — the modal idiom stays reserved for
-            destructive confirms (DeleteWordsModal). Blur does NOT commit
-            any more (2026-08-18): with Apply/Cancel buttons IN the popover,
-            a blur-commit would fire on the way to pressing Cancel. */}
+    </>
+  );
+};
+
+const TranscriptRangePopover: React.FC<{
+  core: TranscriptCore;
+  editActions: TranscriptEditActions;
+}> = ({ core, editActions }) => {
+  const {
+    rangeEditing,
+    setRangeEditing,
+    menuPos,
+    attachMenuRef,
+    occurrences,
+  } = core;
+  const { commitRange, commitRangeAll } = editActions;
+  return (
+    <>
         {rangeEditing !== null && menuPos !== null ? (
         <div
           data-testid="transcript-range-popover"
-          ref={menuRef}
+          ref={attachMenuRef}
           // The popover's CHROME is LTR (the bar's rule) — its Apply/Cancel
           // row is a designed sequence. The textarea inside carries its own
           // `dir="auto"`, so an Urdu rewrite still types right-to-left.
@@ -2491,6 +2480,7 @@ export const TranscriptPanel: React.FC<{
         >
           <textarea
             autoFocus
+            aria-label="Edit selected words"
             data-testid="transcript-range-edit"
             rows={3}
             // The box holds TRANSCRIPT text, so it keeps a first-strong base
@@ -2541,17 +2531,217 @@ export const TranscriptPanel: React.FC<{
           </div>
         </div>
       ) : null}
-        {/* The widget's OWN transport (`toggleTimingPlay` owns the why).
-            SOURCE seconds, the same clock as everything else here; the server
-            serves this file with Range support (edit.ts's `/media/` handler),
-            so seeking into the middle of a long recording does not fetch the
-            head of it. `preload="none"` because most opens never press Play.
+    </>
+  );
+};
 
-            MOUNTED OUTSIDE the widget, not inside it: every close path is a
-            plain `setTiming(null)`, and an element that unmounts in the same
-            commit takes the ref with it — the close-path effect then has
-            nothing to pause, and the audio kept playing over a widget that
-            was gone. */}
+function formatTimingSpanLabel(
+  start: number,
+  end: number,
+  count: number,
+  overlaps: boolean,
+): string {
+  const plural = count === 1 ? "" : "s";
+  return `${start.toFixed(2)}s – ${end.toFixed(2)}s · ${count} caption${plural}${overlaps ? " · overlaps" : ""}`;
+}
+
+const TranscriptTimingControls: React.FC<{
+  timing: NonNullable<TranscriptCore["timing"]>;
+  timingPlaying: boolean;
+  timingLoop: boolean;
+  setTimingLoop: React.Dispatch<React.SetStateAction<boolean>>;
+  toggleTimingPlay: () => void;
+  windowEntries: TranscriptTiming["windowEntries"];
+  overlappingKeys: TranscriptTiming["overlappingKeys"];
+  timingCaptions: TranscriptTiming["timingCaptions"];
+  timedCaptionCount: number;
+  applyWindows: TranscriptTiming["applyWindows"];
+  closeTiming: () => void;
+}> = (props) => {
+  const { timing, timingPlaying, timingLoop, timedCaptionCount } = props;
+  const single = timedCaptionCount === 1;
+  const overlaps = (props.timingCaptions ?? []).some((l) => props.overlappingKeys.has(l.key));
+  const playTitle = timingPlaying
+    ? "Pause"
+    : single
+      ? "Play the audio under this caption's window"
+      : "Play the audio under these captions' window";
+  return (
+    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <button
+        data-testid="transcript-timing-play"
+        style={toolbarButton}
+        onClick={props.toggleTimingPlay}
+        title={playTitle}
+      >
+        {timingPlaying ? "Pause" : "Play"}
+      </button>
+      <button
+        data-testid="transcript-timing-loop"
+        style={timingLoop ? { ...toolbarButton, ...toolbarButtonOn } : toolbarButton}
+        aria-pressed={timingLoop}
+        onClick={() => props.setTimingLoop((on) => !on)}
+        title={
+          timingLoop
+            ? "Stop at the end of the selection instead of repeating it"
+            : "Repeat the selection so the same seconds can be checked against the words"
+        }
+      >
+        Loop
+      </button>
+      <span data-testid="transcript-timing-span" style={menuLabel}>
+        {formatTimingSpanLabel(timing.newSpan.start, timing.newSpan.end, timedCaptionCount, overlaps)}
+      </span>
+      <button
+        data-testid="transcript-timing-apply"
+        style={toolbarButton}
+        onClick={() => {
+          if (props.windowEntries !== null) props.applyWindows(props.windowEntries);
+        }}
+        title={
+          single
+            ? "Store where this caption sits in the source audio"
+            : "Store where these captions sit in the source audio (one undo step for the whole gesture)"
+        }
+      >
+        Apply
+      </button>
+      <button
+        data-testid="transcript-timing-cancel"
+        style={toolbarButton}
+        onClick={() => props.closeTiming()}
+        title="Discard the placement (Esc)"
+      >
+        Cancel
+      </button>
+    </div>
+  );
+};
+
+function timingOverlayTitles(single: boolean) {
+  return single
+    ? {
+        band: "Drag to move this caption onto the audio it belongs to, its duration intact",
+        lead: "Drag to move when this caption comes in",
+        tail: "Drag to move when this caption goes out",
+      }
+    : {
+        band: "Drag to move these captions onto the audio they belong to, every duration intact",
+        lead: "Drag to move when the first caption comes in",
+        tail: "Drag to move when the last caption goes out",
+      };
+}
+
+const TranscriptTimingHandlesOverlay: React.FC<{
+  single: boolean;
+  timingDrag: TranscriptCore["timingDrag"];
+  timingHandleX: NonNullable<TranscriptTiming["timingHandleX"]>;
+  timingPlayhead: TranscriptCore["timingPlayhead"];
+  timingToX: TranscriptTiming["timingToX"];
+  onTimingHandleDown: TranscriptTiming["onTimingHandleDown"];
+}> = ({ single, timingDrag, timingHandleX, timingPlayhead, timingToX, onTimingHandleDown }) => {
+  const titles = timingOverlayTitles(single);
+  const activeEdge = timingDrag?.edge ?? null;
+  return (
+    <>
+      <div
+        data-testid="transcript-timing-band"
+        title={titles.band}
+        onPointerDown={onTimingHandleDown("band")}
+        style={{
+          ...timingBand,
+          left: timingHandleX.lead,
+          width: Math.max(0, timingHandleX.tail - timingHandleX.lead),
+          cursor: activeEdge === "band" ? "grabbing" : "grab",
+        }}
+      />
+      <TimingHandle
+        data-testid="transcript-timing-handle-lead"
+        title={titles.lead}
+        x={timingHandleX.lead}
+        active={activeEdge === "lead"}
+        onPointerDown={onTimingHandleDown("lead")}
+      />
+      <TimingHandle
+        data-testid="transcript-timing-handle-tail"
+        title={titles.tail}
+        x={timingHandleX.tail}
+        active={activeEdge === "tail"}
+        onPointerDown={onTimingHandleDown("tail")}
+      />
+      {timingPlayhead !== null ? (
+        <div
+          data-testid="transcript-timing-playhead"
+          style={{ ...timingPlayheadLine, left: timingToX(timingPlayhead) }}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const TranscriptTimingWaveform: React.FC<{
+  timedCaptionCount: number;
+  timingDrag: TranscriptCore["timingDrag"];
+  timingCanvasRef: TranscriptCore["timingCanvasRef"];
+  timingHandleX: TranscriptTiming["timingHandleX"];
+  timingPlayhead: TranscriptCore["timingPlayhead"];
+  timingToX: TranscriptTiming["timingToX"];
+  onTimingHandleDown: TranscriptTiming["onTimingHandleDown"];
+}> = (props) => (
+  <div style={{ position: "relative", width: TIMING_CANVAS_W, height: TIMING_CANVAS_H }}>
+    <canvas
+      data-testid="transcript-timing-canvas"
+      ref={props.timingCanvasRef}
+      width={TIMING_CANVAS_W}
+      height={TIMING_CANVAS_H}
+      style={{ display: "block", borderRadius: 4 }}
+    />
+    {props.timingHandleX !== null ? (
+      <TranscriptTimingHandlesOverlay
+        single={props.timedCaptionCount === 1}
+        timingDrag={props.timingDrag}
+        timingHandleX={props.timingHandleX}
+        timingPlayhead={props.timingPlayhead}
+        timingToX={props.timingToX}
+        onTimingHandleDown={props.onTimingHandleDown}
+      />
+    ) : null}
+  </div>
+);
+
+const TranscriptTimingSection: React.FC<{
+  core: TranscriptCore;
+  timingState: TranscriptTiming;
+}> = ({ core, timingState }) => {
+  const {
+    timing,
+    timingDrag,
+    closeTiming,
+    menuPos,
+    attachMenuRef,
+    timingAudioRef,
+    timingCanvasRef,
+    timingPlaying,
+    timingPlayhead,
+    timingLoop,
+    setTimingLoop,
+    setAudioDuration,
+  } = core;
+  const {
+    timingWin,
+    timingCaptions,
+    windowEntries,
+    overlappingKeys,
+    timedCaptionCount,
+    timingToX,
+    timingHandleX,
+    onTimingHandleDown,
+    toggleTimingPlay,
+    onTimingTimeUpdate,
+    applyWindows,
+  } = timingState;
+  return (
+    <>
         <audio
           data-testid="transcript-timing-audio"
           ref={timingAudioRef}
@@ -2565,7 +2755,9 @@ export const TranscriptPanel: React.FC<{
             const d = e.currentTarget.duration;
             if (Number.isFinite(d) && d > 0) setAudioDuration(d);
           }}
-        />
+        >
+          <track kind="captions" />
+        </audio>
         {/* The TIMING widget (audio-first since 2026-08-26), in the bar's
             place at the same anchor — the range editor's swap idiom. A
             waveform strip of the SOURCE audio ±10s around the selected
@@ -2577,7 +2769,7 @@ export const TranscriptPanel: React.FC<{
         {timing !== null && timingWin !== null && menuPos !== null ? (
           <div
             data-testid="transcript-timing-popover"
-            ref={menuRef}
+            ref={attachMenuRef}
             // Chrome, pinned LTR (the bar's rule) — and here the direction is
             // load-bearing beyond label order: the waveform strip and its two
             // handles are positioned in `left` px over a time axis that runs
@@ -2592,149 +2784,193 @@ export const TranscriptPanel: React.FC<{
               gap: 6,
             }}
           >
-            <div style={{ position: "relative", width: TIMING_CANVAS_W, height: TIMING_CANVAS_H }}>
-              <canvas
-                data-testid="transcript-timing-canvas"
-                ref={timingCanvasRef}
-                width={TIMING_CANVAS_W}
-                height={TIMING_CANVAS_H}
-                style={{ display: "block", borderRadius: 4 }}
-              />
-              {timingHandleX !== null ? (
-                <>
-                  {/* The BAND between the handles: a rigid PAN of both edges
-                      (`dragCaptionSpan`), the gesture for "these captions
-                      belong a beat later". Rendered BEFORE the handles so they
-                      paint over it — the two edges keep their own 12px zones,
-                      and the band only owns what is left between them. */}
-                  <div
-                    data-testid="transcript-timing-band"
-                    title={
-                      timedCaptionCount === 1
-                        ? "Drag to move this caption onto the audio it belongs to, its duration intact"
-                        : "Drag to move these captions onto the audio they belong to, every duration intact"
-                    }
-                    onPointerDown={onTimingHandleDown("band")}
-                    style={{
-                      ...timingBand,
-                      left: timingHandleX.lead,
-                      width: Math.max(0, timingHandleX.tail - timingHandleX.lead),
-                      cursor: timingDrag?.edge === "band" ? "grabbing" : "grab",
-                    }}
-                  />
-                  {/* 12px hit zones centred on the region's edge lines — wider
-                      than the 2px grip they carry, or the drag would demand
-                      pixel aim. Only pointerDOWN lives on the element: the
-                      move and the release are window listeners (the drag
-                      effect above has the why). */}
-                  <TimingHandle
-                    data-testid="transcript-timing-handle-lead"
-                    title={
-                      timedCaptionCount === 1
-                        ? "Drag to move when this caption comes in"
-                        : "Drag to move when the first caption comes in"
-                    }
-                    x={timingHandleX.lead}
-                    active={timingDrag?.edge === "lead"}
-                    onPointerDown={onTimingHandleDown("lead")}
-                  />
-                  <TimingHandle
-                    data-testid="transcript-timing-handle-tail"
-                    title={
-                      timedCaptionCount === 1
-                        ? "Drag to move when this caption goes out"
-                        : "Drag to move when the last caption goes out"
-                    }
-                    x={timingHandleX.tail}
-                    active={timingDrag?.edge === "tail"}
-                    onPointerDown={onTimingHandleDown("tail")}
-                  />
-                  {/* The playhead, only while something is playing — its own
-                      element rather than a canvas line, so following it costs
-                      no waveform redraw (the draw effect's note). */}
-                  {timingPlayhead !== null ? (
-                    <div
-                      data-testid="transcript-timing-playhead"
-                      style={{ ...timingPlayheadLine, left: timingToX(timingPlayhead) }}
-                    />
-                  ) : null}
-                </>
-              ) : null}
-            </div>
-            <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-              <button
-                data-testid="transcript-timing-play"
-                style={toolbarButton}
-                onClick={toggleTimingPlay}
-                title={
-                  timingPlaying
-                    ? "Pause"
-                    : timedCaptionCount === 1
-                      ? "Play the audio under this caption's window"
-                      : "Play the audio under these captions' window"
-                }
-              >
-                {timingPlaying ? "Pause" : "Play"}
-              </button>
-              <button
-                data-testid="transcript-timing-loop"
-                style={timingLoop ? { ...toolbarButton, ...toolbarButtonOn } : toolbarButton}
-                aria-pressed={timingLoop}
-                onClick={() => setTimingLoop((on) => !on)}
-                title={
-                  timingLoop
-                    ? "Stop at the end of the selection instead of repeating it"
-                    : "Repeat the selection so the same seconds can be checked against the words"
-                }
-              >
-                Loop
-              </button>
-              <span data-testid="transcript-timing-span" style={menuLabel}>
-                {timing.newSpan.start.toFixed(2)}s – {timing.newSpan.end.toFixed(2)}s
-                {/* The CAPTION count, always — unlike the old word count it
-                    is never noise: the gesture SNAPPED the selection to whole
-                    captions, and the readout is where the user finds out how
-                    many they are about to move. */}
-                {` · ${timedCaptionCount} caption${timedCaptionCount === 1 ? "" : "s"}`}
-                {/* The overlap is SAID as well as tinted: the tint answers
-                    "which ones", a word answers "is that deliberate?" —
-                    overlapping captions render stacked (`captionLineWindows`),
-                    which is legal and occasionally wanted. */}
-                {(timingCaptions ?? []).some((l) => overlappingKeys.has(l.key))
-                  ? " · overlaps"
-                  : ""}
-              </span>
-              <button
-                data-testid="transcript-timing-apply"
-                style={toolbarButton}
-                onClick={() => {
-                  // Non-null by construction — the widget only renders with a
-                  // capture, which is what these entries are derived from.
-                  if (windowEntries !== null) applyWindows(windowEntries);
-                }}
-                title={
-                  timedCaptionCount === 1
-                    ? "Store where this caption sits in the source audio"
-                    : "Store where these captions sit in the source audio (one undo step for the whole gesture)"
-                }
-              >
-                Apply
-              </button>
-              <button
-                data-testid="transcript-timing-cancel"
-                style={toolbarButton}
-                onClick={() => setTiming(null)}
-                title="Discard the placement (Esc)"
-              >
-                Cancel
-              </button>
-            </div>
+            <TranscriptTimingWaveform
+              timedCaptionCount={timedCaptionCount}
+              timingDrag={timingDrag}
+              timingCanvasRef={timingCanvasRef}
+              timingHandleX={timingHandleX}
+              timingPlayhead={timingPlayhead}
+              timingToX={timingToX}
+              onTimingHandleDown={onTimingHandleDown}
+            />
+            <TranscriptTimingControls
+              timing={timing}
+              timingPlaying={timingPlaying}
+              timingLoop={timingLoop}
+              setTimingLoop={setTimingLoop}
+              toggleTimingPlay={toggleTimingPlay}
+              windowEntries={windowEntries}
+              overlappingKeys={overlappingKeys}
+              timingCaptions={timingCaptions}
+              timedCaptionCount={timedCaptionCount}
+              applyWindows={applyWindows}
+              closeTiming={closeTiming}
+            />
           </div>
         ) : null}
+    </>
+  );
+};
+
+function clearNativeSelectionInRoot(root: HTMLElement): void {
+  const native = window.getSelection();
+  if (native?.anchorNode && root.contains(native.anchorNode)) {
+    native.removeAllRanges();
+  }
+}
+
+function handleTranscriptSelectionKey(
+  e: React.KeyboardEvent,
+  args: {
+    allSelectedHidden: boolean;
+    clearSelection: () => void;
+    restoreSelection: () => void;
+    requestDelete: () => void;
+  },
+): void {
+  if (e.key === "Escape") {
+    e.stopPropagation();
+    args.clearSelection();
+    return;
+  }
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (args.allSelectedHidden) args.restoreSelection();
+  else args.requestDelete();
+}
+
+function handleTranscriptBodyKeyDown(
+  e: React.KeyboardEvent,
+  args: {
+    editing: unknown;
+    rangeEditing: unknown;
+    timing: unknown;
+    sel: unknown;
+    allSelectedHidden: boolean;
+    closeTiming: () => void;
+    clearSelection: () => void;
+    restoreSelection: () => void;
+    requestDelete: () => void;
+  },
+): void {
+  if (args.editing !== null || args.rangeEditing !== null) return;
+  if (args.timing !== null) {
+    if (e.key === "Escape") {
+      e.stopPropagation();
+      args.closeTiming();
+    }
+    return;
+  }
+  if (args.sel !== null) handleTranscriptSelectionKey(e, args);
+}
+
+export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
+  const { width } = props;
+  const core = useTranscriptCore(props);
+  const editActions = createTranscriptEditActions(props, core);
+  const timingState = useTranscriptTiming(props, core);
+  const {
+    rootRef,
+    bodyRef,
+    panelDir,
+    onBodyMouseUp,
+    words,
+    sel,
+    setSel,
+    editing,
+    setEditing,
+    rangeEditing,
+    setRangeEditing,
+    timing,
+    closeTiming,
+    allSelectedHidden,
+    anySelectedAnchorless,
+  } = core;
+  const { requestDelete, restoreSelection } = editActions;
+
+  return (
+    <div data-testid="transcript-panel" ref={rootRef} style={{ ...panel, width }}>
+      <TranscriptHeader props={props} core={core} />
+      <div
+        style={body}
+        role="region"
+        aria-label="Transcript"
+        data-testid="transcript-body"
+        dir={panelDir}
+        ref={bodyRef}
+        // Drag-select maps to the word range on RELEASE, never per-move: the
+        // browser owns the in-flight highlight (that is what makes the drag
+        // feel native), and this handler converts its answer once, at the end
+        // — see `onBodyMouseUp`. `mouseup`, not `pointerup`: the native
+        // selection is only final by the time the mouse event fires.
+        onMouseUp={onBodyMouseUp}
+        // Panel-scoped keyboard handling, NEVER a window listener — but the
+        // scoping alone is NOT what keeps Overlay's global Delete (delete-
+        // scene) and Escape (deselect) from double-firing: the keydown still
+        // BUBBLES from this div to Overlay's window listener, so one Delete
+        // opened the word modal AND the scene modal at once. Every key the
+        // handler below actually HANDLES calls stopPropagation — and only
+        // those, so an Escape with nothing selected here still reaches
+        // Overlay's deselect. `tabIndex` makes the pane focusable so
+        // clicking into it scopes the keys here.
+        tabIndex={0}
+        onKeyDown={(e) =>
+          handleTranscriptBodyKeyDown(e, {
+            editing,
+            rangeEditing,
+            timing,
+            sel,
+            allSelectedHidden,
+            closeTiming,
+            clearSelection: () => {
+              setSel(null);
+              setRangeEditing(null);
+            },
+            restoreSelection,
+            requestDelete,
+          })
+        }
+      >
+        {words.length === 0 ? (
+          // R-27: a blank body read as a broken panel. Name the gap and the
+          // action that fills it — not "No data".
+          <div
+            data-testid="transcript-empty"
+            style={{
+              padding: "16px 12px",
+              fontSize: 12,
+              lineHeight: 1.5,
+              color: "var(--text-muted)",
+            }}
+          >
+            No captions to edit yet. Run <code style={{ color: "var(--text-secondary)" }}>ossclip produce</code>{" "}
+            with captions enabled, then reopen this panel.
+          </div>
+        ) : null}
+        {words.map((w, i) => (
+          <TranscriptWordItem
+            key={w.index}
+            w={w}
+            i={i}
+            props={props}
+            core={core}
+            timingState={timingState}
+          />
+        ))}
+        <TranscriptSelectionMenu
+          props={props}
+          core={core}
+          editActions={editActions}
+          timingState={timingState}
+        />
+        <TranscriptRangePopover core={core} editActions={editActions} />
+        <TranscriptTimingSection core={core} timingState={timingState} />
       </div>
     </div>
   );
 };
+
 
 /** A menu row: full-width ghost button with a hover highlight. Hover via
  * local state rather than a stylesheet class (§138 put the picker rows'

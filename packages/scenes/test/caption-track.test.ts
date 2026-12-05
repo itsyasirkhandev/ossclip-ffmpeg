@@ -6,7 +6,7 @@ import {
   captionStrokePx,
   captionTypography,
   resolveCaptionFontSize,
-} from "../src/CaptionTrack";
+} from "../src/caption-track-utils";
 import { captionFontSizeFor, LANDSCAPE_FRAME, PORTRAIT_FRAME } from "../src/stage";
 
 // Pure resolution math only: CaptionTrack itself renders inside Remotion's

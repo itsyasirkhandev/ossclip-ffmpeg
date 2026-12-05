@@ -12,7 +12,8 @@ import {
   redactionsPropsFor,
 } from "@ossclip/scenes";
 import { buildFfmpegFilterGraph, renderProductionFfmpeg, type FrameGraphSpec } from "../src/ffmpeg-renderer";
-import { defaultProductionProps, type ProductionCompProps } from "../src/ProductionComposition";
+import type { ProductionCompProps } from "../src/ProductionComposition";
+import { defaultProductionProps } from "../src/defaults";
 
 const hasFfmpeg = (() => {
   try {

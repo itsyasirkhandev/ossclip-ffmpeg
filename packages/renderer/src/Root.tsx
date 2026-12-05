@@ -2,15 +2,13 @@ import React from "react";
 import { Composition } from "remotion";
 import {
   ProductionComposition,
-  defaultProductionProps,
   type ProductionCompProps,
 } from "./ProductionComposition";
 import {
-  COVER_ID,
   CoverComposition,
-  defaultCoverProps,
   type CoverCompProps,
 } from "./CoverComposition";
+import { COVER_ID, defaultCoverProps, defaultProductionProps } from "./defaults";
 
 export const COMPOSITION_ID = "production";
 

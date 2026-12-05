@@ -79,7 +79,7 @@ export function captionDropLine(drop: AppliedCaptionEdits["dropped"][number]): s
  * legacy-key branch exists here because `captionWordsHidden` never had a
  * positional-key era (`OverrideDocSchema`'s own note).
  */
-export function captionHideDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
+function captionHideDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
   if (drop.reason === "duplicate-anchor") {
     // A note about reach, not a failure — the hide applied, to the FIRST word
     // carrying this anchor (two words share one source instant by design,
@@ -111,7 +111,7 @@ export function captionHideDropLine(drop: AppliedCaptionEdits["dropped"][number]
  * `${fromKey}..${toKey}` pair. No legacy-key branch: `captionRangeEdits`
  * postdates §137, so a positional-key era never existed for it.
  */
-export function captionRangeDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
+function captionRangeDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
   if (drop.reason === "duplicate-anchor") {
     return (
       `  ⚠ range edit "${drop.expected}" (${drop.key}): an earlier range edit already ` +
@@ -143,7 +143,7 @@ export function captionRangeDropLine(drop: AppliedCaptionEdits["dropped"][number
  * say "caption timing", not "word". No legacy-key branch:
  * `captionLineTiming` postdates §137.
  */
-export function captionTimingDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
+function captionTimingDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
   if (drop.reason === "duplicate-anchor") {
     // A note about reach, not a failure — the nudge applied, to the FIRST
     // line starting on this anchor (two words share one source instant by

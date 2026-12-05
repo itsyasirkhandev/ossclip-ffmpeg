@@ -107,7 +107,7 @@ export async function download(url: string, dest: string, opts: DownloadOptions 
   renameSync(part, dest);
 }
 
-export function hashFile(path: string, algo: "sha256" | "sha1"): Promise<string> {
+function hashFile(path: string, algo: "sha256" | "sha1"): Promise<string> {
   return new Promise((resolve, reject) => {
     const hash = createHash(algo);
     createReadStream(path)

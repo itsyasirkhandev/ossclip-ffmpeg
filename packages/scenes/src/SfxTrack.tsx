@@ -1,6 +1,7 @@
 import React from "react";
 import { Audio, Sequence, staticFile, useVideoConfig } from "remotion";
 import { visibleSfxCues, type SfxCueProps } from "./sfx-track";
+import { withStableKeys } from "@ossclip/core/browser";
 
 /**
  * The `--sfx` sound-effect track: one `<Sequence>` per cue, each mounting an
@@ -27,12 +28,12 @@ export const SfxTrack: React.FC<{ cues: readonly SfxCueProps[] }> = ({ cues }) =
   const { fps, durationInFrames } = useVideoConfig();
   return (
     <>
-      {visibleSfxCues(cues, fps, durationInFrames).map((cue, i) => (
+      {withStableKeys(visibleSfxCues(cues, fps, durationInFrames), (cue) => `${cue.from}-${cue.soundFile}`).map(({ key: cueKey, item: cue }) => (
         <Sequence
           // Index in the VISIBLE list plus the frame: two effects can share a
           // frame (different sounds, same beat), so neither alone is a stable
           // key, and React would remount one of them on any list change.
-          key={`${cue.from}-${i}`}
+          key={cueKey}
           from={cue.from}
           layout="none"
         >

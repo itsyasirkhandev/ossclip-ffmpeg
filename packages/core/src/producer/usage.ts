@@ -251,7 +251,7 @@ export function formatUsageLine(
   return `▸ llm: ${parts.join(" · ")}${t.anyEstimated ? " (tokens partly estimated)" : ""}`;
 }
 
-interface Grouped {
+export interface Grouped {
   schemaName: string;
   calls: number;
   inputTokens: number;

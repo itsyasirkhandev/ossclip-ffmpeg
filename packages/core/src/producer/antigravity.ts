@@ -35,7 +35,7 @@ export const AGY_PRINT_TIMEOUT = "90s";
  * E2BIG into a directed error naming providers that can take the prompt
  * (FINDINGS §132, antigravity provider).
  */
-export const MAX_AGY_PROMPT_BYTES = 700_000;
+const MAX_AGY_PROMPT_BYTES = 700_000;
 
 /**
  * Remove the constraints agy would REJECT a whole generation over and we can

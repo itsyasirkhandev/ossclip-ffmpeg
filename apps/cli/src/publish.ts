@@ -208,7 +208,7 @@ export function youtubePrivacyFlag(v: string): YoutubePrivacy {
 }
 
 /** `--delivery` — what actually uploads (2026-08-29 handoff, item 1). */
-export const DELIVERY_MODES = ["auto", "master"] as const;
+const DELIVERY_MODES = ["auto", "master"] as const;
 export type DeliveryMode = (typeof DELIVERY_MODES)[number];
 
 /**
