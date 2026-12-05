@@ -43,7 +43,7 @@ const ADD_WORD = 20;
 const MAX_PLAN_WORD = 7;
 
 test.beforeAll(async () => {
-  originalProduction = await readFile(PRODUCTION, "utf8");
+  originalProduction = await readFile(PRODUCTION, "utf8").catch(() => null);
   originalOverrides = await readFile(OVERRIDES, "utf8").catch(() => null);
   const props = JSON.parse(await readFile(PROPS, "utf8")) as {
     captionLines: { words: { text: string; start: number; end: number }[] }[];
@@ -51,7 +51,7 @@ test.beforeAll(async () => {
   const words = props.captionLines.flatMap((l) => l.words.map(({ text, start, end }) => ({ text, start, end })));
   expect(words[ADD_WORD]?.text).toBe("people");
   expect(words.slice(MAX_PLAN_WORD, MAX_PLAN_WORD + 2).map((w) => w.text)).toEqual(["max", "plan"]);
-  const production = JSON.parse(originalProduction);
+  const production = originalProduction !== null ? JSON.parse(originalProduction) : {};
   production.transcript = { language: "en", words };
   await writeFile(PRODUCTION, JSON.stringify(production));
   await rm(OVERRIDES, { force: true });
@@ -59,6 +59,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (originalProduction !== null) await writeFile(PRODUCTION, originalProduction);
+  else await rm(PRODUCTION, { force: true });
   if (originalOverrides !== null) await writeFile(OVERRIDES, originalOverrides);
   else await rm(OVERRIDES, { force: true });
 });

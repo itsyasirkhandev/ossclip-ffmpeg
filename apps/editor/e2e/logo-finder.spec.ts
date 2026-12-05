@@ -39,7 +39,7 @@ let originalProduction: string | null = null;
 let originalOverrides: string | null = null;
 
 test.beforeAll(async () => {
-  originalProduction = await readFile(PRODUCTION, "utf8");
+  originalProduction = await readFile(PRODUCTION, "utf8").catch(() => null);
   originalOverrides = await readFile(OVERRIDES, "utf8").catch(() => null);
   const props = JSON.parse(await readFile(PROPS, "utf8")) as {
     captionLines: { words: { text: string; start: number; end: number }[] }[];
@@ -47,7 +47,7 @@ test.beforeAll(async () => {
   const words = props.captionLines.flatMap((l) => l.words.map(({ text, start, end }) => ({ text, start, end })));
   expect(words[PICK_WORD]?.text).toBe("Code");
   expect(words[SKIP_WORD]?.text).toBe("Claude");
-  const production = JSON.parse(originalProduction);
+  const production = originalProduction !== null ? JSON.parse(originalProduction) : {};
   production.transcript = { language: "en", words };
   production.overlays = {
     entries: [],
@@ -71,6 +71,7 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (originalProduction !== null) await writeFile(PRODUCTION, originalProduction);
+  else await rm(PRODUCTION, { force: true });
   if (originalOverrides !== null) await writeFile(OVERRIDES, originalOverrides);
   else await rm(OVERRIDES, { force: true });
   await rm(CANDIDATES, { recursive: true, force: true });
