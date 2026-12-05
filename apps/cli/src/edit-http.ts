@@ -235,6 +235,7 @@ export const LibraryIconifySourceSchema = z.strictObject({
   iconify: z.strictObject({
     id: z.string().min(1),
     color: z.string().min(1).optional(),
+    bg: z.string().min(1).optional(),
   }),
 });
 

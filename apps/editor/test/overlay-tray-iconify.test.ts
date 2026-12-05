@@ -118,11 +118,12 @@ describe("OverlayTray Iconify tab", () => {
       "color=%23FFFFFF",
     );
 
+    await click("iconify-bg-white");
     await click("iconify-item-logos:react");
     await settle();
 
     const previewCall = calls.find((c) => c.url === "/api/library/preview");
-    expect(previewCall?.body).toEqual({ source: { iconify: { id: "logos:react" } } });
+    expect(previewCall?.body).toEqual({ source: { iconify: { id: "logos:react", bg: "#FFFFFF" } } });
     expect(find<HTMLInputElement>("overlay-tray-name")!.value).toBe("React");
 
     await click("overlay-tray-add");

@@ -22,6 +22,7 @@ import {
   type FrameGraphSpec,
 } from "./ffmpeg-filtergraph";
 import { escapeFilterPath, generateAssSubtitles, generateCoverAss } from "./ffmpeg-subtitles";
+import { rasterizeSvgOverlays } from "./ffmpeg-svg";
 import { ensureFrameAssets } from "./frame-assets";
 import type { RenderJobOptions } from "./render-options";
 
@@ -258,7 +259,8 @@ export async function renderProductionFfmpeg(
     prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
   ]);
   const redactions = props.redactions ? redactionsPropsFor(props.redactions) : undefined;
-  const overlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
+  const rawOverlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
+  const overlaySpecs = await rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir);
 
   const graph = buildFfmpegFilterGraph({
     spans,

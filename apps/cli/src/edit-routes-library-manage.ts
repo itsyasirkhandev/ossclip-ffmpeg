@@ -48,19 +48,30 @@ export async function handleIconifySearch(ctx: EditContext, url: URL, send: Send
   }
 }
 
+function parseIconifySvgParams(
+  url: URL,
+): { ok: true; id: string; color?: string; bg?: string } | { ok: false; error: string } {
+  const id = (url.searchParams.get("id") ?? "").trim();
+  if (!parseIconifyId(id)) return { ok: false, error: "invalid Iconify icon id" };
+  const color = (url.searchParams.get("color") ?? "").trim();
+  if (color !== "" && !isValidHexColor(color)) return { ok: false, error: "invalid hex color" };
+  const bg = (url.searchParams.get("bg") ?? "").trim();
+  if (bg !== "" && !isValidHexColor(bg)) return { ok: false, error: "invalid background hex color" };
+  return { ok: true, id, ...(color ? { color } : {}), ...(bg ? { bg } : {}) };
+}
+
 export async function handleIconifySvg(
   ctx: EditContext,
   res: ServerResponse,
   url: URL,
   send: SendFn,
 ): Promise<void> {
-  const id = (url.searchParams.get("id") ?? "").trim();
-  if (!parseIconifyId(id)) return send(400, { error: "invalid Iconify icon id" });
-  const rawColor = (url.searchParams.get("color") ?? "").trim();
-  if (rawColor !== "" && !isValidHexColor(rawColor)) return send(400, { error: "invalid hex color" });
+  const parsed = parseIconifySvgParams(url);
+  if (!parsed.ok) return send(400, { error: parsed.error });
   try {
-    const bytes = await fetchIconifySvg(id, {
-      ...(rawColor ? { color: rawColor } : {}),
+    const bytes = await fetchIconifySvg(parsed.id, {
+      ...(parsed.color ? { color: parsed.color } : {}),
+      ...(parsed.bg ? { bg: parsed.bg } : {}),
       fetch: ctx.opts.libraryFetch,
     });
     res.writeHead(200, {

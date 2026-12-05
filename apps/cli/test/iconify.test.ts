@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   ICONIFY_LOGO_PREFIXES,
+  applySvgBackground,
   fetchIconifySvg,
   iconifyDisplayName,
   iconifySvgUrl,
@@ -95,5 +96,19 @@ describe("iconify helpers", () => {
 
     const htmlFetch = vi.fn(async () => new Response("<html>not svg</html>", { status: 200 })) as unknown as typeof fetch;
     await expect(fetchIconifySvg("logos:react", { fetch: htmlFetch })).rejects.toThrow(/did not return an SVG/);
+  });
+});
+
+describe("applySvgBackground", () => {
+  it("expands viewBox with padding and inserts a rounded background rect", () => {
+    const raw = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100"/></svg>');
+    const out = Buffer.from(applySvgBackground(raw, "#FFFFFF")).toString("utf8");
+    expect(out).toContain('viewBox="-16 -16 132 132"');
+    expect(out).toContain('<rect x="-16" y="-16" width="132" height="132" rx="21.12" fill="#ffffff"/>');
+  });
+
+  it("rejects invalid background hex colors", () => {
+    const raw = Buffer.from('<svg viewBox="0 0 24 24"></svg>');
+    expect(() => applySvgBackground(raw, "not-a-color")).toThrow(/invalid background hex color/i);
   });
 });

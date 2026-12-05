@@ -41,6 +41,7 @@ interface SelectedIconify {
   id: string;
   displayName: string;
   color?: string;
+  bg?: string;
 }
 
 function readDroppedOverlayFile(
@@ -152,10 +153,15 @@ export function useOverlayTrayFormState(presetName: string | undefined) {
     prefill({ name: file.name, mimeType: file.type });
   };
 
-  const selectIconify = (item: IconifyIconItem, color: string | undefined) => {
+  const selectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string | undefined) => {
     setPaste("");
     setDropped(null);
-    setIconifyPick({ id: item.id, displayName: item.displayName, ...(color ? { color } : {}) });
+    setIconifyPick({
+      id: item.id,
+      displayName: item.displayName,
+      ...(color ? { color } : {}),
+      ...(bg ? { bg } : {}),
+    });
     if (!nameTouchedRef.current) setName(item.displayName);
     setKind("logo");
   };
@@ -197,9 +203,9 @@ export function createOverlaySourceHandlers(
     if (classifyPaste(text).ok) form.prefill({ name: text });
   };
 
-  const onSelectIconify = (item: IconifyIconItem, color: string | undefined) => {
+  const onSelectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string | undefined) => {
     setError(null);
-    form.selectIconify(item, color);
+    form.selectIconify(item, color, bg);
   };
 
   return { onDropFile, onPasteChange, onSelectIconify };
@@ -226,8 +232,16 @@ function deriveTraySource(
     return { given: { data: dropped.data, mimeType: dropped.mimeType }, givenKey: `drop:${dropped.seq}`, immediate: true };
   }
   if (iconifyPick !== null) {
-    const iconify = { id: iconifyPick.id, ...(iconifyPick.color ? { color: iconifyPick.color } : {}) };
-    return { given: { iconify }, givenKey: `iconify:${iconifyPick.id}:${iconifyPick.color ?? ""}`, immediate: true };
+    const iconify = {
+      id: iconifyPick.id,
+      ...(iconifyPick.color ? { color: iconifyPick.color } : {}),
+      ...(iconifyPick.bg ? { bg: iconifyPick.bg } : {}),
+    };
+    return {
+      given: { iconify },
+      givenKey: `iconify:${iconifyPick.id}:${iconifyPick.color ?? ""}:${iconifyPick.bg ?? ""}`,
+      immediate: true,
+    };
   }
   if (pasted.ok) {
     return { given: pasted.source, givenKey: `paste:${JSON.stringify(pasted.source)}`, immediate: false };
