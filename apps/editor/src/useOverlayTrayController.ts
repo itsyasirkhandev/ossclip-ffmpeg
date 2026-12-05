@@ -63,7 +63,7 @@ function readDroppedOverlayFile(
   reader.readAsDataURL(file);
 }
 
-function useOverlayLibraryData(setError: (err: string | null) => void) {
+export function useOverlayLibraryData(setError: (err: string | null) => void) {
   const [library, setLibrary] = useState<LibraryEntryMeta[] | null>(null);
   useEffect(() => {
     let cancelled = false;
@@ -123,7 +123,7 @@ function useOverlayPreview(
   return preview;
 }
 
-function useOverlayTrayFormState(presetName: string | undefined) {
+export function useOverlayTrayFormState(presetName: string | undefined) {
   const [paste, setPaste] = useState("");
   const [dropped, setDropped] = useState<DroppedFile | null>(null);
   const [iconifyPick, setIconifyPick] = useState<SelectedIconify | null>(null);
@@ -160,11 +160,49 @@ function useOverlayTrayFormState(presetName: string | undefined) {
     setKind("logo");
   };
 
+  const reset = () => {
+    setPaste("");
+    setDropped(null);
+    setIconifyPick(null);
+    setName(presetName ?? "");
+    nameTouchedRef.current = presetName !== undefined;
+    setAliases("");
+    setKind("logo");
+    setDragOver(false);
+  };
+
   return {
     paste, setPaste, dropped, setDropped, iconifyPick, setIconifyPick,
     name, onNameChange, aliases, setAliases, kind, setKind,
-    dragOver, setDragOver, prefill, setDroppedFile, selectIconify,
+    dragOver, setDragOver, prefill, setDroppedFile, selectIconify, reset,
   };
+}
+
+export function createOverlaySourceHandlers(
+  form: ReturnType<typeof useOverlayTrayFormState>,
+  setError: (err: string | null) => void,
+) {
+  const onDropFile = (file: File) => {
+    readDroppedOverlayFile(file, setError, (data) => {
+      setError(null);
+      form.setDroppedFile(file, data);
+    });
+  };
+
+  const onPasteChange = (text: string) => {
+    form.setPaste(text);
+    form.setDropped(null);
+    form.setIconifyPick(null);
+    setError(null);
+    if (classifyPaste(text).ok) form.prefill({ name: text });
+  };
+
+  const onSelectIconify = (item: IconifyIconItem, color: string | undefined) => {
+    setError(null);
+    form.selectIconify(item, color);
+  };
+
+  return { onDropFile, onPasteChange, onSelectIconify };
 }
 
 function useOverlayTrayEscape(onClose: () => void): void {
@@ -245,37 +283,15 @@ function useOverlayTrayActions(args: {
     });
   };
 
-  const onDropFile = (file: File) => {
-    readDroppedOverlayFile(file, setError, (data) => {
-      setError(null);
-      form.setDroppedFile(file, data);
-    });
-  };
-
-  const onPasteChange = (text: string) => {
-    form.setPaste(text);
-    form.setDropped(null);
-    form.setIconifyPick(null);
-    setError(null);
-    if (classifyPaste(text).ok) form.prefill({ name: text });
-  };
-
-  const onSelectIconify = (item: IconifyIconItem, color: string | undefined) => {
-    setError(null);
-    form.selectIconify(item, color);
-  };
-
   return {
     busy,
     onPick: (id: string) => void run(() => stageAndFinish(id)),
     addNew,
-    onDropFile,
-    onPasteChange,
-    onSelectIconify,
+    ...createOverlaySourceHandlers(form, setError),
   };
 }
 
-function useOverlayTrayDerived(
+export function useOverlayTrayDerived(
   form: ReturnType<typeof useOverlayTrayFormState>,
   library: LibraryEntryMeta[] | null,
   query: string,

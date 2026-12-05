@@ -113,4 +113,49 @@ describe("edit server Iconify routes", () => {
     expect(added.entry).toMatchObject({ id: "stripe", format: "svg", names: ["Stripe"] });
     expect(loadOverlayLibrary(libraryDir).entries.map((e) => e.id)).toEqual(["stripe"]);
   });
+
+  it("updates and deletes library items via PATCH and DELETE /api/library/item", async () => {
+    const fakeFetch = vi.fn(async () => new Response(SAMPLE_SVG, { status: 200 })) as unknown as typeof fetch;
+    const { baseUrl, libraryDir } = await bootServer(fakeFetch);
+
+    const addRes = await fetch(`${baseUrl}/api/library`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        name: "Stripe",
+        kind: "logo",
+        source: { iconify: { id: "simple-icons:stripe" } },
+      }),
+    });
+    expect(addRes.status).toBe(201);
+
+    const patchRes = await fetch(`${baseUrl}/api/library/item`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id: "stripe",
+        name: "Stripe Payments",
+        aliases: ["Stripe"],
+        kind: "image",
+        look: "card",
+        sound: null,
+      }),
+    });
+    expect(patchRes.status).toBe(200);
+    const patched = (await patchRes.json()) as { entry: { id: string; names: string[]; kind: string; look?: string; sound?: string | null } };
+    expect(patched.entry).toMatchObject({
+      id: "stripe",
+      names: ["Stripe Payments", "Stripe"],
+      kind: "image",
+      look: "card",
+      sound: null,
+    });
+
+    const delRes = await fetch(`${baseUrl}/api/library/item?id=stripe`, { method: "DELETE" });
+    expect(delRes.status).toBe(200);
+    expect(loadOverlayLibrary(libraryDir).entries).toEqual([]);
+
+    const missingRes = await fetch(`${baseUrl}/api/library/item?id=stripe`, { method: "DELETE" });
+    expect(missingRes.status).toBe(404);
+  });
 });

@@ -470,6 +470,7 @@ function useAppModalFlags() {
   // undo/redo/dirty/save all apply to its checkboxes; only the open/closed
   // state lives here.
   const [showCleanup, setShowCleanup] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   useEffect(() => {
     if (!showYoutubeMenu) return;
     // Esc closes the menu the way it closes the panels (capture-phase, so
@@ -500,7 +501,7 @@ function useAppModalFlags() {
   // J/K/L transport (PLAN Task 2): the reducer owns the ladder; this owns the
   // side effects. `playing` is the Player's own event-mirrored state, so the
   // reducer always sees the transport as it actually is.
-  return { showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo, showYoutubeMenu, setShowYoutubeMenu, showCover, setShowCover, showPublish, setShowPublish, showCleanup, setShowCleanup, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, logsOpen, setLogsOpen };
+  return { showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo, showYoutubeMenu, setShowYoutubeMenu, showCover, setShowCover, showPublish, setShowPublish, showCleanup, setShowCleanup, showLibrary, setShowLibrary, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, logsOpen, setLogsOpen };
 }
 
 function useAppUiState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void, setOverlaySelection: (id: string | null) => void) {

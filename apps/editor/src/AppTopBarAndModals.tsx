@@ -7,6 +7,7 @@ import { ProjectPicker } from "./ProjectPicker";
 import { RenderModal } from "./RenderModal";
 import { ThumbnailPanel } from "./ThumbnailPanel";
 import { CleanupPanel } from "./CleanupPanel";
+import { LibraryManagerModal } from "./LibraryManagerModal";
 import { YoutubePanel } from "./YoutubePanel";
 import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
@@ -153,7 +154,7 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
 };
 
 const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, addBlurAtPlayhead } = s;
+  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, showLibrary, setShowLibrary, addBlurAtPlayhead } = s;
   return (
     <div className="ossclip-topbar-actions">
       <button
@@ -217,8 +218,18 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         Cleanup
       </button>
       <button
+        type="button"
         className="ossclip-btn"
-        data-testid="add-blur-top-button"
+        data-testid="library-button"
+        style={{ ...ghostButton, ...(showLibrary ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowLibrary(true)}
+        title="Add, edit, or remove logos, images, and GIFs in your library"
+      >
+        Library
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="add-blur-top-button" 
         style={ghostButton}
         onClick={addBlurAtPlayhead}
         disabled={!live}
@@ -274,7 +285,7 @@ const AppPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, li
     edits, cleanupCutlist, showRenderModal, setShowRenderModal, defaultOutPath, setDefaultOutPath,
     playerRef, showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo,
     setShowYoutubeSeo, showCover, setShowCover, showPublish, setShowPublish, showCleanup,
-    setShowCleanup, clock, onRender,
+    setShowCleanup, showLibrary, setShowLibrary, clock, onRender,
   } = s;
   return (
     <>
@@ -283,6 +294,7 @@ const AppPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, li
       {showCleanup ? (
         <CleanupPanel cutlist={cleanupCutlist} edits={edits} onClose={() => setShowCleanup(false)} />
       ) : null}
+      {showLibrary ? <LibraryManagerModal onClose={() => setShowLibrary(false)} /> : null}
       {showYoutubeSeo ? <YoutubePanel onClose={() => setShowYoutubeSeo(false)} /> : null}
       {showPublish ? <PublishPanel onClose={() => setShowPublish(false)} /> : null}
       {showCover ? (

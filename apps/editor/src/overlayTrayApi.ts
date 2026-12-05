@@ -17,9 +17,9 @@ export type NewOverlaySource =
   | { data: string; mimeType: string }
   | { iconify: { id: string; color?: string } };
 
-const postJson = (url: string, body: unknown): Promise<Response> =>
+const sendJson = (url: string, method: "POST" | "PATCH", body: unknown): Promise<Response> =>
   fetch(url, {
-    method: "POST",
+    method,
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -28,6 +28,13 @@ const errorOf = async (res: Response): Promise<string> => {
   const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
   return typeof body?.error === "string" ? body.error : `request failed (${res.status})`;
 };
+
+async function sendJsonEntry<T>(url: string, method: "POST" | "PATCH", payload: unknown): Promise<T> {
+  const res = await sendJson(url, method, payload);
+  if (!res.ok) throw new Error(await errorOf(res));
+  const body = (await res.json()) as { entry: T };
+  return body.entry;
+}
 
 export function iconifySvgPreviewUrl(id: string, color?: string): string {
   const params = new URLSearchParams({ id });
@@ -54,26 +61,37 @@ export async function fetchOverlayLibrary(): Promise<LibraryEntryMeta[]> {
 }
 
 export async function fetchOverlayPreview(source: NewOverlaySource): Promise<LibraryPreview> {
-  const res = await postJson("/api/library/preview", { source });
+  const res = await sendJson("/api/library/preview", "POST", { source });
   if (!res.ok) throw new Error(await errorOf(res));
   return (await res.json()) as LibraryPreview;
 }
 
-export async function addLibraryOverlay(payload: {
+export function addLibraryOverlay(payload: {
   name: string;
   aliases?: string[];
   kind?: "logo" | "image" | "gif";
   source: NewOverlaySource | { candidate: { suggestion: string; n: number } };
 }): Promise<LibraryEntryMeta> {
-  const res = await postJson("/api/library", payload);
-  if (!res.ok) throw new Error(await errorOf(res));
-  const body = (await res.json()) as { entry: LibraryEntryMeta };
-  return body.entry;
+  return sendJsonEntry<LibraryEntryMeta>("/api/library", "POST", payload);
 }
 
-export async function stageOverlayEntry(entryId: string): Promise<OverlayEntrySnapshot> {
-  const res = await postJson("/api/overlays/stage", { entryId });
+export function stageOverlayEntry(entryId: string): Promise<OverlayEntrySnapshot> {
+  return sendJsonEntry<OverlayEntrySnapshot>("/api/overlays/stage", "POST", { entryId });
+}
+
+export function updateLibraryOverlay(payload: {
+  id: string;
+  name: string;
+  aliases?: string[];
+  kind: "logo" | "image" | "gif";
+  look?: "overlay" | "card" | null;
+  sound?: string | null;
+}): Promise<LibraryEntryMeta> {
+  return sendJsonEntry<LibraryEntryMeta>("/api/library/item", "PATCH", payload);
+}
+
+export async function deleteLibraryOverlay(id: string): Promise<void> {
+  const params = new URLSearchParams({ id });
+  const res = await fetch(`/api/library/item?${params.toString()}`, { method: "DELETE" });
   if (!res.ok) throw new Error(await errorOf(res));
-  const body = (await res.json()) as { entry: OverlayEntrySnapshot };
-  return body.entry;
 }

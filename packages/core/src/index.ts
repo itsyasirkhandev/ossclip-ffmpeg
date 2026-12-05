@@ -56,3 +56,5 @@ export * from "./resolution";
 export * from "./redactions";
 export * from "./redact-detect";
 export { run } from "./exec";
+
+export { removeLibraryEntry, updateLibraryEntry, type LibraryEntryUpdate } from "./overlay-library-manage";

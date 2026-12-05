@@ -266,7 +266,7 @@ export function slugifyEntryId(name: string, taken: ReadonlySet<string>): string
 const stemToName = (stem: string): string => stem.replace(/[-_]+/g, " ").trim();
 
 /** True when `file` resolves inside `dir` — an index entry must not reach out. */
-function insideDir(dir: string, file: string): boolean {
+export function insideDir(dir: string, file: string): boolean {
   if (isAbsolute(file)) return false;
   const rel = relative(resolve(dir), resolve(dir, file));
   return rel !== "" && !rel.startsWith("..") && !isAbsolute(rel);
@@ -459,7 +459,7 @@ const AddMetaSchema = z.object({
 });
 
 /** Write via a same-dir temp file + rename, so a crash never leaves half a file. */
-async function writeAtomic(path: string, data: Uint8Array | string, dir: string): Promise<void> {
+export async function writeAtomic(path: string, data: Uint8Array | string, dir: string): Promise<void> {
   const tmp = join(dir, `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
   try {
     await writeFile(tmp, data, { flag: "wx" });
@@ -484,7 +484,7 @@ async function writeAtomic(path: string, data: Uint8Array | string, dir: string)
  * Not safe against two concurrent adds to the same dir (read-modify-write of
  * the index); the single edit server is the only writer.
  */
-async function readOrInitLibraryIndex(indexPath: string): Promise<z.infer<typeof IndexShellSchema>> {
+export async function readOrInitLibraryIndex(indexPath: string): Promise<z.infer<typeof IndexShellSchema>> {
   let text: string | undefined;
   try {
     text = await readFile(indexPath, "utf8");
@@ -517,7 +517,7 @@ function collectTakenLibraryIds(dir: string, indexEntries: readonly unknown[]): 
   return taken;
 }
 
-function dedupeEntryNames(name: string, aliases: readonly string[]): string[] {
+export function dedupeEntryNames(name: string, aliases: readonly string[]): string[] {
   const seen = new Set([name.toLowerCase()]);
   const names = [name];
   for (const alias of aliases.map((a) => a.trim())) {

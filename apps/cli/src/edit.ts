@@ -97,6 +97,8 @@ import {
   type ImageFormat,
   ProductionOverlaysSchema,
   addLibraryEntry,
+  removeLibraryEntry,
+  updateLibraryEntry,
   loadOverlayLibrary,
   mapFromKeptSpans,
   matchLibrary,
@@ -542,6 +544,16 @@ const LibraryPreviewBodySchema = z.object({
   ]),
 });
 
+
+const LibraryUpdateBodySchema = z.object({
+  id: z.string().min(1),
+  name: z.string().trim().min(1).max(80),
+  aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
+  kind: z.enum(["logo", "image", "gif"]),
+  look: z.enum(["overlay", "card"]).nullable().optional(),
+  sound: z.string().trim().min(1).nullable().optional(),
+});
+
 /** The MIME a previewed image is handed back as, by its SNIFFED format. */
 const IMAGE_FORMAT_MIME: Record<ImageFormat, string> = {
   png: "image/png",
@@ -710,6 +722,78 @@ async function handleIconifyRoutes(
   }
   if (url.pathname === "/api/iconify/svg" && req.method === "GET") {
     await handleIconifySvgRoute(url, res, send, libraryFetch);
+    return true;
+  }
+  return false;
+}
+
+function sendLibraryItemError(
+  send: (status: number, body: unknown) => void,
+  err: unknown,
+  scrubLibraryPath: (m: string) => string,
+): void {
+  const message = err instanceof Error ? err.message : String(err);
+  const status = err instanceof LibraryAddError ? (message.startsWith("no ") ? 404 : 400) : 500;
+  send(status, { error: scrubLibraryPath(message) });
+}
+
+type ReadAndParseFn = <T>(
+  schema: z.ZodType<T>,
+  maxBytes: number,
+  overLimitMsg?: string,
+) => Promise<T | null>;
+
+async function handleLibraryUpdateRoute(
+  readAndParse: ReadAndParseFn,
+  send: (status: number, body: unknown) => void,
+  libraryDir: () => string,
+  libraryEntryMeta: (e: LoadedLibraryEntry) => unknown,
+  scrubLibraryPath: (m: string) => string,
+): Promise<void> {
+  const data = await readAndParse(LibraryUpdateBodySchema, 64 * 1024);
+  if (!data) return;
+  try {
+    const updated = await updateLibraryEntry(data.id, data, libraryDir());
+    send(200, { entry: libraryEntryMeta(updated) });
+  } catch (err) {
+    sendLibraryItemError(send, err, scrubLibraryPath);
+  }
+}
+
+async function handleLibraryDeleteRoute(
+  url: URL,
+  send: (status: number, body: unknown) => void,
+  libraryDir: () => string,
+  scrubLibraryPath: (m: string) => string,
+): Promise<void> {
+  const id = (url.searchParams.get("id") ?? "").trim();
+  if (id === "") {
+    send(400, { error: "missing library item id" });
+    return;
+  }
+  try {
+    await removeLibraryEntry(id, libraryDir());
+    send(200, { ok: true, id });
+  } catch (err) {
+    sendLibraryItemError(send, err, scrubLibraryPath);
+  }
+}
+
+async function handleLibraryItemRoutes(
+  url: URL,
+  req: IncomingMessage,
+  readAndParse: ReadAndParseFn,
+  send: (status: number, body: unknown) => void,
+  libraryDir: () => string,
+  libraryEntryMeta: (e: LoadedLibraryEntry) => unknown,
+  scrubLibraryPath: (m: string) => string,
+): Promise<boolean> {
+  if (url.pathname === "/api/library/item" && req.method === "PATCH") {
+    await handleLibraryUpdateRoute(readAndParse, send, libraryDir, libraryEntryMeta, scrubLibraryPath);
+    return true;
+  }
+  if (url.pathname === "/api/library/item" && req.method === "DELETE") {
+    await handleLibraryDeleteRoute(url, send, libraryDir, scrubLibraryPath);
     return true;
   }
   return false;
@@ -3381,6 +3465,7 @@ export async function startEditServer(
         };
 
         if (await handleIconifyRoutes(url, req, res, send, opts.libraryFetch)) return;
+        if (await handleLibraryItemRoutes(url, req, readValidatedJson, send, libraryDir, libraryEntryMeta, scrubLibraryPath)) return;
 
         if (url.pathname === "/api/library/preview" && req.method === "POST") {
           // The tray's preview before Add: the exact bytes Add would save,
