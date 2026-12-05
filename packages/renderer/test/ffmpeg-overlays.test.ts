@@ -1,0 +1,125 @@
+import { describe, expect, it } from "vitest";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execFileSync } from "node:child_process";
+import { defaultTheme } from "@ossclip/core/browser";
+import {
+  buildFfmpegFilterGraph,
+  buildFfmpegRenderArgs,
+  renderProductionFfmpeg,
+} from "../src/ffmpeg-renderer";
+
+describe("ffmpeg overlay compositing", () => {
+  it("keeps the filter graph byte-identical when overlays are omitted", () => {
+    const without = buildFfmpegFilterGraph({ width: 1080, height: 1920 });
+    const empty = buildFfmpegFilterGraph({ width: 1080, height: 1920, overlays: [] });
+    expect(empty.filterComplex).toBe(without.filterComplex);
+    expect(empty.overlayInputs).toEqual([]);
+  });
+
+  it("emits timed overlay filters and input args for PNG and GIF overlays", () => {
+    const graph = buildFfmpegFilterGraph({
+      width: 1080,
+      height: 1920,
+      overlays: [
+        {
+          filePath: "/tmp/logo.png",
+          atSec: 1.5,
+          endSec: 4.0,
+          look: "overlay",
+          x: 200,
+          y: 300,
+          w: 400,
+          h: 400,
+        },
+        {
+          filePath: "/tmp/anim.gif",
+          atSec: 5.0,
+          endSec: 7.5,
+          look: "card",
+          x: 270,
+          y: 690,
+          w: 540,
+          h: 540,
+        },
+      ],
+    });
+    expect(graph.overlayInputs).toEqual([
+      { filePath: "/tmp/logo.png", isGif: false },
+      { filePath: "/tmp/anim.gif", isGif: true },
+    ]);
+    expect(graph.filterComplex).toContain("[1:v]scale=400:400");
+    expect(graph.filterComplex).toContain("enable='between(t,1.500,4.000)'");
+    expect(graph.filterComplex).toContain("drawbox=x=0:y=0:w=iw:h=ih:color=black@0.92:t=fill:enable='between(t,5.000,7.500)'");
+    expect(graph.filterComplex).toContain("[2:v]scale=540:540");
+
+    const args = buildFfmpegRenderArgs({
+      inputVideo: "/tmp/in.mp4",
+      filterScriptPath: "/tmp/filter.txt",
+      audioOutLabel: graph.audioOutLabel,
+      outPath: "/tmp/out.mp4",
+      overlayInputs: graph.overlayInputs,
+      fps: 30,
+    });
+    expect(args).toContain("-ignore_loop");
+    expect(args).toContain("/tmp/logo.png");
+    expect(args).toContain("/tmp/anim.gif");
+  });
+
+  it("renders a real video with a spoken-cue PNG logo overlay via FFmpeg", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ossclip-ffmpeg-ov-"));
+    try {
+      const videoPath = join(dir, "video.mp4");
+      const logoPath = join(dir, "logo.png");
+      const outPath = join(dir, "out.mp4");
+      execFileSync("ffmpeg", [
+        "-y", "-v", "error",
+        "-f", "lavfi", "-i", "color=c=navy:s=320x180:r=30:d=2",
+        "-f", "lavfi", "-i", "sine=frequency=440:duration=2",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+        videoPath,
+      ]);
+      execFileSync("ffmpeg", [
+        "-y", "-v", "error",
+        "-f", "lavfi", "-i", "color=c=yellow:s=64x64:d=1",
+        "-frames:v", "1",
+        logoPath,
+      ]);
+
+      await renderProductionFfmpeg(
+        {
+          videoFileName: "video.mp4",
+          spans: [{ srcIn: 0, srcOut: 2, outStart: 0 }],
+          captionLines: [],
+          sceneCues: [],
+          theme: defaultTheme,
+          settings: { width: 320, height: 180, fps: 30, crf: 23, preset: "ultrafast" },
+          outputDurationSec: 2,
+          overlayCues: [
+            {
+              id: "gde@1",
+              entryId: "gde",
+              file: "logo.png",
+              atSec: 0.4,
+              endSec: 1.6,
+              look: "overlay",
+            },
+          ],
+        },
+        {
+          publicDir: dir,
+          outPath,
+          ffmpegPath: "ffmpeg",
+          preset: "ultrafast",
+          crf: 23,
+        },
+      );
+
+      const info = await stat(outPath);
+      expect(info.size).toBeGreaterThan(1000);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});

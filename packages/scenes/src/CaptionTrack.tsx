@@ -1,3 +1,4 @@
+import type { FrameSize } from "./geometry";
 import React from "react";
 import {
   AbsoluteFill,
@@ -66,7 +67,11 @@ export interface CaptionTrackProps {
    * crowded caption still beats a missing one (FINDINGS §26).
    */
   sourceTextRegions?: OccupiedRegion[];
+  /** Output-time windows in which no caption line renders (e.g. full-screen overlay cards). */
+  hideDuring?: { start: number; end: number }[];
 }
+
+export const DEFAULT_CAPTION_ANCHOR = 0.76;
 
 /**
  * A caption word may sit slightly outside the cue that carries the ask — the
@@ -94,6 +99,126 @@ function inCtaWindow(
     startSec >= window.startSec - CTA_WINDOW_PAD_SEC &&
     startSec <= window.endSec + CTA_WINDOW_PAD_SEC
   );
+}
+
+export function captionAnchorForLine(
+  cues: readonly SceneCue[],
+  sourceTextRegions: readonly OccupiedRegion[],
+  line: { start: number; end: number },
+  frame: FrameSize,
+  verticalAnchor: number,
+): { anchor: number; scale: number } {
+  const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
+  const anchor =
+    active?.captionY !== undefined
+      ? active.captionY
+      : cues.length > 0 || sourceTextRegions.length > 0
+        ? captionAnchorAvoiding(
+            active?.layout ?? "full-bleed",
+            regionsDuring(sourceTextRegions, line.start, line.end),
+            active?.graphicRect,
+            frame,
+          )
+        : verticalAnchor;
+  return { anchor, scale: active?.captionScale ?? 1 };
+}
+
+export function hiddenAtFrame(
+  absFrame: number,
+  windows: readonly { start: number; end: number }[],
+  fps: number,
+): boolean {
+  return windows.some((w) => {
+    const { from, durationInFrames } = frameWindow(w.start, w.end, fps);
+    return absFrame >= from && absFrame < from + durationInFrames;
+  });
+}
+
+const CAPTION_CHAR_EM = 0.66;
+const CAPTION_WORD_GAP_EM = 0.28;
+
+export function estimateCaptionRows(
+  words: readonly string[],
+  fontSizePx: number,
+  availableWidthPx: number,
+): number {
+  let rows = 1;
+  let used = 0;
+  for (const word of words) {
+    const w = word.length * CAPTION_CHAR_EM * fontSizePx;
+    const next = used === 0 ? w : used + CAPTION_WORD_GAP_EM * fontSizePx + w;
+    if (used > 0 && next > availableWidthPx) {
+      rows += 1;
+      used = w;
+    } else {
+      used = next;
+    }
+  }
+  return rows;
+}
+
+export interface CaptionGeometryOpts {
+  cues?: readonly SceneCue[];
+  sourceTextRegions?: readonly OccupiedRegion[];
+  frame: FrameSize;
+  verticalAnchor?: number;
+  fontSizePx?: number;
+}
+
+function captionBlockExtent(line: CaptionLine, opts: CaptionGeometryOpts): { top: number; bottom: number } {
+  const { frame } = opts;
+  const { anchor, scale } = captionAnchorForLine(
+    opts.cues ?? [],
+    opts.sourceTextRegions ?? [],
+    line,
+    frame,
+    opts.verticalAnchor ?? DEFAULT_CAPTION_ANCHOR,
+  );
+  const fontPx = resolveCaptionFontSize(opts.fontSizePx, frame) * scale;
+  const texts = line.words.map((w) => w.text);
+  const direction = lineDirection(texts.join(" "));
+  const safe = safeAreaFor(frame);
+  const rows = estimateCaptionRows(texts, fontPx, frame.width * (1 - safe.left - safe.right));
+  const half = (rows * ((fontPx * captionLineHeightFor(direction)) / frame.height)) / 2;
+  return { top: anchor - half, bottom: anchor + half };
+}
+
+export function captionBlockTop(line: CaptionLine, opts: CaptionGeometryOpts): number {
+  return captionBlockExtent(line, opts).top;
+}
+
+export function captionBlockBottom(line: CaptionLine, opts: CaptionGeometryOpts): number {
+  return captionBlockExtent(line, opts).bottom;
+}
+
+export function captionTopAtFor(
+  lines: readonly CaptionLine[],
+  opts: CaptionGeometryOpts,
+): (tSec: number) => number | null {
+  return (tSec) => {
+    let top: number | null = null;
+    for (const line of lines) {
+      if (tSec < line.start || tSec >= line.end) continue;
+      const t = captionBlockTop(line, opts);
+      top = top === null ? t : Math.min(top, t);
+    }
+    return top;
+  };
+}
+
+export function captionBottomAtFor(
+  lines: readonly CaptionLine[],
+  opts: CaptionGeometryOpts,
+): (tSec: number) => number | null {
+  return (tSec) => {
+    let bottom: number | null = null;
+    for (const line of lines) {
+      if (tSec < line.start || tSec >= line.end) continue;
+      const b = captionBlockBottom(line, opts);
+      bottom = bottom === null ? b : Math.max(bottom, b);
+    }
+    return bottom;
+  };
 }
 
 
@@ -149,6 +274,8 @@ const LineView: React.FC<{
   textColor: string;
   ctaKeyword?: string;
   ctaWindow?: { startSec: number; endSec: number };
+  fromFrame: number;
+  hideDuring?: { start: number; end: number }[];
 }> = ({
   line,
   wordOffset,
@@ -159,9 +286,12 @@ const LineView: React.FC<{
   textColor,
   ctaKeyword,
   ctaWindow,
+  fromFrame,
+  hideDuring,
 }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
+  if (hideDuring && hiddenAtFrame(fromFrame + frame, hideDuring, fps)) return null;
   const safeArea = safeAreaFor({ width, height });
   // The parent <Sequence> starts at line.start, so local frame 0 === line.start.
   const t = line.start + frame / fps;
@@ -265,34 +395,17 @@ const LineView: React.FC<{
  * are provided, each line is anchored per the active layout's caption slot
  * and hidden entirely while a graphic owns the frame (PHASE1 §1).
  */
-function resolveCaptionLineAnchor(
-  line: CaptionLine,
-  active: ReturnType<typeof activeCueAt>,
-  cuesLength: number,
-  sourceTextRegions: NonNullable<CaptionTrackProps["sourceTextRegions"]>,
-  frame: { width: number; height: number },
-  verticalAnchor: number,
-): number {
-  if (active?.captionY !== undefined) return active.captionY;
-  if (cuesLength === 0 && sourceTextRegions.length === 0) return verticalAnchor;
-  return captionAnchorAvoiding(
-    active?.layout ?? "full-bleed",
-    regionsDuring(sourceTextRegions, line.start, line.end),
-    active?.graphicRect,
-    frame,
-  );
-}
-
 export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   lines,
   cues = [],
-  verticalAnchor = 0.76,
+  verticalAnchor = DEFAULT_CAPTION_ANCHOR,
   fontSizePx,
   activeColor = "#FFE14D",
   theme,
   ctaKeyword,
   ctaWindow,
   sourceTextRegions = [],
+  hideDuring,
 }) => {
   const { fps, width, height } = useVideoConfig();
   const frame = { width, height };
@@ -315,8 +428,7 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
           the file can't disagree. */}
       {captionsNeedNastaliq(lines) ? <NastaliqFontLoader /> : null}
       {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(({ key: lineKey, item: line, index: i }) => {
-        const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
-        const anchor = resolveCaptionLineAnchor(line, active, cues.length, sourceTextRegions, frame, verticalAnchor);
+        const { anchor, scale } = captionAnchorForLine(cues, sourceTextRegions, line, frame, verticalAnchor);
         const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
         return (
           <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
@@ -324,12 +436,14 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
               line={line}
               wordOffset={offsets[i]!}
               verticalAnchor={anchor}
-              fontSizePx={resolvedFont * (active?.captionScale ?? 1)}
+              fontSizePx={resolvedFont * scale}
               activeColor={activeColor}
               fontFamily={fontFamily}
               textColor={textColor}
               ctaKeyword={ctaKeyword}
               ctaWindow={ctaWindow}
+              fromFrame={from}
+              hideDuring={hideDuring && hideDuring.length > 0 ? hideDuring : undefined}
             />
           </Sequence>
         );

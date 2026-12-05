@@ -141,9 +141,145 @@ export const ProductionSfxSchema = z.object({
 });
 export type ProductionSfx = z.infer<typeof ProductionSfxSchema>;
 
+/**
+ * One library entry as a PROJECT remembers it (overlay-library spec
+ * §Placement schema, "Snapshot"): the metadata a render needs, copied out of
+ * `~/.ossclip/library/library.json` at the moment the entry was placed. The
+ * file itself is snapshotted beside it into `<workdir>/library/<id>.<ext>`,
+ * which is why `ext` is here and the library's own `file` name is not — a
+ * render must never depend on the library folder again (spec anti-goals).
+ *
+ * Restated here rather than derived from `overlay-library.ts`'s entry schema
+ * for the `ProductionSfxSchema` reason: that module is node-only (fs all the
+ * way down), and this one is in the editor's runtime graph.
+ *
+ * `kind` is a LABEL only (ruling R8): whether the renderer animates the file
+ * is decided by `ext`, never by `kind`, so a mislabelled entry cannot turn a
+ * GIF still or feed a PNG to the GIF decoder.
+ */
+export const OverlayEntrySnapshotSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  name: z.string().min(1),
+  names: z.array(z.string().min(1)).min(1),
+  kind: z.enum(["logo", "image", "gif"]),
+  ext: z.enum(["png", "jpg", "webp", "svg", "gif"]),
+  look: z.enum(["overlay", "card"]).optional(),
+  /** An sfx sound id, or `null` for silent. Absent means the `pop` default. */
+  sound: z.string().min(1).nullable().optional(),
+});
+export type OverlayEntrySnapshot = z.infer<typeof OverlayEntrySnapshotSchema>;
+
+/**
+ * One overlay on the timeline, WORD-indexed like an sfx placement so it
+ * survives recuts (spec §Placement schema). The id is stable —
+ * `${entryId}@${word}` for a match — because it is the key the user's
+ * override layer is stored under: a removed match stays removed on
+ * re-produce only because the re-match mints the same id. `@` is allowed
+ * here for exactly that reason; a USER-added id may not contain one
+ * (`OverrideDocSchema.overlays.added`).
+ *
+ * Every per-placement field is optional and absent means "the entry's
+ * default" (look → entry.look ?? "overlay", duration → 1.5s overlay / 2.0s
+ * card, sound → entry.sound ?? "pop"); `resolveOverlayCues` owns the fallbacks.
+ */
+/**
+ * A hand-placed overlay box (overlay-transform): frame fractions, the
+ * graphicRect convention. Set only by the editor's move/resize handles; the
+ * renderer then draws the image there, contain-fit, and stops dodging the
+ * captions — a box the user put somewhere is where it goes. Validated here
+ * because it is hand-editable user data (§35); the minimums keep a resize
+ * from collapsing an image into an unclickable speck.
+ */
+export const OverlayRectSchema = z.object({
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  w: z.number().min(0.02).max(1),
+  h: z.number().min(0.02).max(1),
+});
+export type OverlayRect = z.infer<typeof OverlayRectSchema>;
+
+export const OverlayPlacementSchema = z.object({
+  id: z.string().regex(/^[A-Za-z0-9_@-]+$/),
+  entryId: z.string(),
+  word: z.number().int().nonnegative(),
+  look: z.enum(["overlay", "card"]).optional(),
+  durationSec: z.number().min(0.5).max(6).optional(),
+  sound: z.string().min(1).nullable().optional(),
+  rect: OverlayRectSchema.optional(),
+  source: z.enum(["match", "user"]),
+  /**
+   * The logo suggestion this placement was picked from (logo-finder spec
+   * §Stored shape). What hides the suggestion's chip is this id, NOT a name
+   * check, so a pick saved under an edited name ("Gemini" for "Google
+   * Gemini") still hides it (`visibleSuggestions`). Optional and absent on
+   * every placement that predates the finder, so old files parse unchanged.
+   */
+  fromSuggestion: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+});
+export type OverlayPlacement = z.infer<typeof OverlayPlacementSchema>;
+
+/**
+ * One fetched logo candidate for a suggestion (logo-finder spec §Step 2).
+ * `file` is WORKDIR-relative and pinned by the regex to
+ * `logo-candidates/<suggestionId>/<n>.<ext>`: production.json is hand-editable,
+ * and the candidate file is served and copied into the library by id, so a
+ * `../` or absolute path here must fail to parse rather than reach the fs.
+ * One digit for `n` because there are at most 4 candidates per name.
+ */
+export const LogoCandidateSchema = z.object({
+  file: z.string().regex(/^logo-candidates\/[a-z0-9-]+\/[0-9]\.(png|jpg|webp|svg|gif)$/),
+  source: z.enum(["header", "icon", "manifest", "og"]),
+  width: z.number().optional(),
+  height: z.number().optional(),
+});
+export type LogoCandidate = z.infer<typeof LogoCandidateSchema>;
+
+/**
+ * A spoken name the overlay library lacks, flagged by the LLM during produce
+ * (logo-finder spec §Stored shape). The editor draws it as a dashed chip; it
+ * is never a placement, so it never reaches the player props.
+ *
+ * `id` is the slug of the NAME (`suggestionIdFor`), not of the word, so a
+ * skip keyed by it survives a recut that moves the first kept mention.
+ */
+export const LogoSuggestionSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
+  name: z.string().min(1).max(80),
+  /** Transcript word index of the first kept mention — never seconds. */
+  word: z.number().int().nonnegative(),
+  /** Absent when the LLM gave none or it was invalid. */
+  domain: z.string().optional(),
+  // At most 4 candidates per name (logo-finder plan Global Constraints).
+  candidates: z.array(LogoCandidateSchema).max(4),
+  /** Why there are no candidates ("site timed out", "no logo found"). */
+  note: z.string().optional(),
+});
+export type LogoSuggestion = z.infer<typeof LogoSuggestionSchema>;
+
+/** The matched overlay plan `production.json` stores: snapshots + placements. */
+export const ProductionOverlaysSchema = z.object({
+  entries: z.array(OverlayEntrySnapshotSchema),
+  placements: z.array(OverlayPlacementSchema),
+  /**
+   * The logo finder's flags (logo-finder spec §Stored shape). Optional with
+   * no default so every production.json written before the finder parses
+   * unchanged; at most 8 per video (plan Global Constraints).
+   */
+  suggestions: z.array(LogoSuggestionSchema).max(8).optional(),
+});
+export type ProductionOverlays = z.infer<typeof ProductionOverlaysSchema>;
+
 /** The single source of truth for a production. Every pipeline stage is a pure function over this. */
 export const ProductionSchema = z.object({
   version: z.literal(1),
+  /**
+   * The cover headline this project's plan generated (beat sheet coverText,
+   * else hook, through `coverHeadline`). Carried forward by a replay, because
+   * a `--scenes` render has no beat sheet: without it, a `--review` project —
+   * whose only render IS the editor's replay — shipped every cover bare
+   * (field report 2026-11-07). Absent when no plan ever made one.
+   */
+  coverHeadline: z.string().optional(),
   source: z.object({
     path: z.string(),
     probe: ProbeSchema,
@@ -238,6 +374,14 @@ export const ProductionSchema = z.object({
    * TimeMap, `resolveSfxCues`).
    */
   sfx: ProductionSfxSchema.optional(),
+  /**
+   * The matched overlay plan (overlay-library spec §Placement schema), beside
+   * `sfx` and shaped like it: word-indexed placements plus the entry
+   * snapshots they render from. Optional with absent-means-no-overlays, so a
+   * production without a library writes `production.json` byte-identical to
+   * what it always wrote (plan Global Constraints, back-compat).
+   */
+  overlays: ProductionOverlaysSchema.optional(),
   /**
    * WHO planned this production (R16 §78). `usage.json` answers "what did
    * that cost", but it describes one run and a fully-cached re-run makes no

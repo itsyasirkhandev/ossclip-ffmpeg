@@ -20,6 +20,7 @@ import { ghostCues as computeGhostCues } from "./ghosts";
 import type { PlayerProductionProps, RawRenderProps } from "./appTypes";
 import { useAppBaseState, type AppBaseState } from "./useAppBaseState";
 import { useAppProductionLoader } from "./useAppProductionLoader";
+import { useAppOverlayState } from "./useAppOverlayState";
 import {
   safeSpansMap,
   useAppCaptionMemos,
@@ -331,6 +332,7 @@ export function useAppController() {
   const red = useAppRedactionMemos(b);
   const liveM = useAppLiveMemos(b, cap, red);
   const sfx = useAppSfxMemos(b, liveM, red);
+  const ov = useAppOverlayState(b, liveM, sfx.sfxMarkers);
   const life = useAppLifecycle(b, loader, liveM, sfx);
   useEffect(() => {
     if (!b.selection || !liveM.live) return;
@@ -343,7 +345,7 @@ export function useAppController() {
         : undefined;
     b.setSelection(covering ? { sceneId: covering.id, elementId: null } : null);
   }, [b.selection, liveM.live, b.edits.doc.scenes, life.ghostCues, b.setSelection]);
-  return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...life };
+  return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...ov, ...life };
 }
 
 export type AppState = ReturnType<typeof useAppController>;

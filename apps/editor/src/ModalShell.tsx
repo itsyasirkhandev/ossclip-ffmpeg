@@ -149,7 +149,7 @@ export const ModalShell: React.FC<ModalShellProps> = ({
         {closeLabel}
       </button>
     ) : (
-      <button type="button" className="ossclip-modal-close" onClick={onClose} aria-label="Close">
+      <button type="button" className="ossclip-modal-close" data-testid={closeTestId} onClick={onClose} aria-label="Close">
         ✕
       </button>
     );

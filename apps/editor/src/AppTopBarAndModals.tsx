@@ -10,6 +10,8 @@ import { CleanupPanel } from "./CleanupPanel";
 import { YoutubePanel } from "./YoutubePanel";
 import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
+import { OverlayTray } from "./OverlayTray";
+import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
 import { formatElapsed, pinnedInfoLines, renderProgress } from "./renderStatus";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
@@ -311,9 +313,32 @@ const AppPanelModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, li
 };
 
 const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => {
-  const { edits, setClockRefusedNotice, showPicker, setShowPicker, recentProjects, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, openProject, clock, liveTranscript } = s;
+  const { edits, setClockRefusedNotice, showPicker, setShowPicker, recentProjects, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, openProject, clock, liveTranscript, overlayTray, onOverlayStaged, closeOverlayTray, logoPopover, openLogoChip, setLogoPopover, openOverlayTray, closeLogoPopover } = s;
   return (
     <>
+      {overlayTray !== null ? (
+        <OverlayTray request={overlayTray} onStaged={onOverlayStaged} onClose={closeOverlayTray} />
+      ) : null}
+      {logoPopover !== null && openLogoChip !== null ? (
+        <LogoSuggestionPopover
+          key={openLogoChip.id}
+          chip={openLogoChip}
+          anchor={logoPopover}
+          onPicked={(entry) => {
+            edits.addOverlay(entry, openLogoChip.word, "user", openLogoChip.id);
+            setLogoPopover(null);
+          }}
+          onSkip={() => {
+            edits.skipSuggestion(openLogoChip.id);
+            setLogoPopover(null);
+          }}
+          onPasteOwn={(name) => {
+            setLogoPopover(null);
+            openOverlayTray({ mode: "add", word: openLogoChip.word, name, fromSuggestion: openLogoChip.id });
+          }}
+          onClose={closeLogoPopover}
+        />
+      ) : null}
       {deletePlan ? (
         <DeleteSceneModal
           plan={deletePlan}

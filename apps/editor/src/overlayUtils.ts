@@ -150,6 +150,7 @@ export function elementBelow(clientX: number, clientY: number): Element | null {
       el.hasAttribute("data-edit-id") ||
       el.hasAttribute("data-edit-scene") ||
       el.hasAttribute("data-caption-word") ||
+      el.hasAttribute("data-edit-overlay") ||
       // Inside the video slot (any descendant — the deepest hit is usually
       // the <video> itself): stop, `findVideoFrom` walks up to the tag.
       el.closest("[data-edit-video]") !== null ||

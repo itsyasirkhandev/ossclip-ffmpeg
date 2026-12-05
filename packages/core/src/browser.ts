@@ -178,9 +178,31 @@ export {
   type RedactionStyle,
   type ResolvedRedaction,
 } from "./redactions";
+export {
+  matchLibrary,
+  mentionsOf,
+  normalizeMatchToken,
+  type MatchablePlacement,
+  type MatchDrop,
+} from "./overlay-match";
+export {
+  dropSfxNearOverlays,
+  OVERLAY_PUBLIC_SUBDIR,
+  overlayStagedFile,
+  resolveOverlayCues,
+  type OverlayCue,
+  type OverlayIssue,
+} from "./overlay-cues";
+export { suggestionIdFor, visibleSuggestions, type VisibleSuggestion } from "./logo-suggestions";
 export type {
+  LogoCandidate,
+  LogoSuggestion,
+  OverlayEntrySnapshot,
+  OverlayPlacement,
+  OverlayRect,
   Probe,
   Production,
+  ProductionOverlays,
   // `RemovalReason` rides along with `Segment` (cut review step 2): the
   // editor's reason→colour map is a `Record<RemovalReason, string>` precisely
   // so a NEW reason in the vocabulary fails typecheck in the editor instead

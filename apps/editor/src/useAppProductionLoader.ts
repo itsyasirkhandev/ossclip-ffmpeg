@@ -5,6 +5,7 @@ import type { useEdits } from "./useEdits";
 import { fetchJsonResponse } from "./editorApi";
 import { transportReduce, type TransportKey } from "./transport";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
+import type { OverlayPlan } from "./overlayLane";
 import type { RunInfo } from "./Inspector";
 import { EMPTY_LUT_MENU, type LutMenu } from "./colorPanel";
 import {
@@ -162,6 +163,7 @@ function loadAuxiliaryProjectEndpoints(b: AppBaseState): void {
   void fetchNormalizedTranscript().then((doc) => b.setTranscriptDoc(doc)).catch(() => b.setTranscriptDoc(null));
   void fetch("/api/sfx/plan").then(async (r) => b.setSfxPlan(r.ok ? ((await r.json()) as { sfx: SfxPlan | null; words: { text: string; start: number; end: number }[] | null }) : { sfx: null, words: null })).catch(() => b.setSfxPlan({ sfx: null, words: null }));
   void fetch("/api/sfx/library").then(async (r) => b.setSfxLibrary(r.ok ? (((await r.json()) as { sounds?: SfxLibrarySound[] }).sounds ?? []) : [])).catch(() => b.setSfxLibrary([]));
+  void fetch("/api/overlays/plan").then(async (r) => b.setOverlayPlan(r.ok ? ((await r.json()) as { overlays: OverlayPlan | null; words: { text: string; start: number; end: number }[] | null }) : { overlays: null, words: null })).catch(() => b.setOverlayPlan({ overlays: null, words: null }));
   void fetch("/api/luts").then(async (r) => b.setLutMenu(r.ok ? ((await r.json()) as LutMenu) : EMPTY_LUT_MENU)).catch(() => b.setLutMenu(EMPTY_LUT_MENU));
 }
 
@@ -219,11 +221,15 @@ async function runLoadProduction(b: AppBaseState, beginRenderPoll: () => void): 
   b.setSfxSelection(null);
   b.setRedactionSelection(null);
   b.setRedactionPreview(null);
+  b.setOverlaySelection(null);
+  b.setOverlayTray(null);
+  b.setLogoPopover(null);
+  b.setOverlayRectPreview(null);
   await resumeProjectRenderStatus(b, prevWorkdir, nextWorkdir, beginRenderPoll);
 }
 
 export function useAppProductionLoader(b: AppBaseState) {
-  const { edits, editsDirtyRef, setDirtyDiscardedNotice, setCaptionMigrationLoss, setRenderCaptionLoss, captionsRef, setRenderProps, setRunInfo, setCleanupCutlist, setTranscriptDoc, setSfxPlan, setSfxLibrary, setLutMenu, setAutoRedactions, setRedactionPreview, setError, setSelection, setSfxSelection, setRedactionSelection, setPlaying, setRate, playing, rate, setVideoPreview, setShowPicker, setRecentProjects, setWorkdirPath, loadedWorkdirRef, setCanRender, setRender, setDefaultOutPath, setGraphicPreview, playerRef, stageAreaEl, setViewZoom, setLogsOpen, setRenderRefusedNotice } = b;
+  const { edits, editsDirtyRef, setDirtyDiscardedNotice, setCaptionMigrationLoss, setRenderCaptionLoss, captionsRef, setRenderProps, setRunInfo, setCleanupCutlist, setTranscriptDoc, setSfxPlan, setSfxLibrary, setLutMenu, setAutoRedactions, setRedactionPreview, setError, setSelection, setSfxSelection, setRedactionSelection, setOverlaySelection, setOverlayTray, setLogoPopover, setOverlayRectPreview, setPlaying, setRate, playing, rate, setVideoPreview, setShowPicker, setRecentProjects, setWorkdirPath, loadedWorkdirRef, setCanRender, setRender, setDefaultOutPath, setGraphicPreview, playerRef, stageAreaEl, setViewZoom, setLogsOpen, setRenderRefusedNotice } = b;
   const retranscribeBusy = useRef(false);
   const renderPollRef = useRef<number | null>(null);
   /**
@@ -338,6 +344,10 @@ export function useAppProductionLoader(b: AppBaseState) {
         setSfxSelection(null);
         setRedactionSelection(null);
         setRedactionPreview(null);
+        setOverlaySelection(null);
+        setOverlayTray(null);
+        setLogoPopover(null);
+        setOverlayRectPreview(null);
         setAutoRedactions([]);
         setVideoPreview(null);
         setGraphicPreview(null);
@@ -351,7 +361,7 @@ export function useAppProductionLoader(b: AppBaseState) {
         return err instanceof Error ? err.message : String(err);
       }
     },
-    [edits.dirty, loadProduction, setAutoRedactions, setGraphicPreview, setRedactionPreview, setRedactionSelection, setRender, setRenderProps, setSelection, setSfxSelection, setShowPicker, setVideoPreview, setViewZoom],
+    [edits.dirty, loadProduction, setAutoRedactions, setGraphicPreview, setRedactionPreview, setRedactionSelection, setOverlaySelection, setOverlayTray, setLogoPopover, setOverlayRectPreview, setRender, setRenderProps, setSelection, setSfxSelection, setShowPicker, setVideoPreview, setViewZoom],
   );
 
   // The retyped caption words, applied once (§137). Hoisted out of the `live`

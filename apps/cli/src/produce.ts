@@ -201,6 +201,14 @@ import {
   // doc-comment has the reason.
   resolveSfxBundledPack,
   generateSfxPlan,
+  generateLogoFlags,
+  validateLogoFlags,
+  logoFlagsCacheKey,
+  LOGO_FINDER_PROMPT_VERSION,
+  LogoFlagsSchema,
+  type LogoFlag,
+  type LogoFlags,
+  type LogoSuggestion,
   resolveSfxCues,
   // Scene id → final start second, the scene-anchored placements' clock
   // (2026-08-29). Built from `sceneCues`, never from the raw plan.
@@ -220,6 +228,19 @@ import {
   type SfxLevel,
   type SfxPlacement,
   type SfxValidationIssue,
+  // The overlay library (overlay-library spec): first-mention matching on a
+  // fresh run, the user's layer over it, and the resolver to output-time cues.
+  loadOverlayLibrary,
+  matchLibrary,
+  applyOverlayOverrides,
+  overlayRematchGuards,
+  resolveOverlayCues,
+  dropSfxNearOverlays,
+  overlayStagedFile,
+  type LoadedLibraryEntry,
+  type OverlayCue,
+  type OverlayIssue,
+  type ProductionOverlays,
   type ProviderName,
   type ResolutionChoice,
   type Scene,
@@ -268,9 +289,21 @@ import { RenderTimelineHUD, StageAnimator, printProductionCompleteBanner } from 
 import { reconcileCaptionEdits } from "./caption-report";
 import { overridesWriteLine, writeOverrideDoc } from "./overrides-write";
 import { recordedProduceArgs } from "./replay-argv";
+import {
+  formatOverlayAccounting,
+  priorOverlayPlan,
+  snapshotEntry,
+  stageOverlayFiles,
+  stageSfxSounds,
+  formatLogoFinderLine,
+  reusableSuggestion,
+} from "./overlays";
+import { createGuardedFetch } from "./guarded-fetch";
+import { findLogoCandidates } from "./logo-finder";
 import { remoteWhisperHost, resolveWhisperBackend } from "./whisper-backend";
 import { makeCancelSignal, renderCover, renderProduction } from "@ossclip/renderer";
 import type { RenderPhase } from "@ossclip/renderer";
+import { overlayGeometryFor, overlaysWithoutRoom } from "@ossclip/scenes";
 import {
   DEFAULT_FACE,
   coverTextRect,
@@ -278,6 +311,9 @@ import {
   regionsDuring,
   routeAroundSourceText,
 } from "@ossclip/scenes/geometry";
+
+/** The frame rate every production renders at; the overlay room check samples at it too. */
+const RENDER_FPS = 30;
 
 /**
  * What a finished run tells its caller. The workdir is what the post-produce
@@ -875,6 +911,23 @@ export interface ProduceOptions {
    * separately as an unvalidated value and `resolveSfxLevel` arbitrates.
    */
   sfxLevel?: SfxLevel;
+  /**
+   * The overlay library folder (overlay-library plan Global Constraints, test
+   * isolation): `~/.ossclip/library/` when absent. The hidden
+   * `--library-dir` reaches it, so tests and the verify-ossclip drive point
+   * a fresh run at a temp library instead of the user's. Already
+   * `expandHome`d by program.ts.
+   */
+  libraryDir?: string;
+  /**
+   * TEST SEAM, no flag reaches it: the logo finder's fetch (logo-finder spec
+   * §Step 2). Production always uses `createGuardedFetch()`, which refuses
+   * private addresses at connect time; tests inject a fake so no test
+   * touches the network (plan Global Constraints).
+   */
+  logoFetch?: typeof fetch;
+  /** TEST SEAM, no flag reaches it: the finder's 30 s fetch budget, so a test can expire it. */
+  logoFinderBudgetMs?: number;
   /**
    * Whether `--sort` was TYPED, as opposed to commander filling in its
    * `"name"` default. `sort` alone can't tell those apart, and `--sort` does
@@ -4805,6 +4858,9 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   // own cut removed is dropped here, and the copies must land where
   // `staticFile()` will look.
   let sfxCues: SfxCue[] = [];
+  /** `sfxCues[k]`'s index in the edited plan (`resolveSfxCues`' cuePlacements),
+   * so a cue the overlay pass drops is reported against its placement. */
+  let sfxCuePlacements: number[] = [];
   /** Planning drops + render drops, counted together by the one accounting
    * line the console and report.txt share (`formatSfxAccounting`). */
   let sfxAllIssues: SfxValidationIssue[] = sfxIssues;
@@ -4846,26 +4902,343 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
       sceneStarts: sceneStartSeconds(sceneCues),
     });
     sfxCues = resolved.cues;
+    sfxCuePlacements = resolved.cuePlacements;
     sfxAllIssues = [...sfxIssues, ...resolved.dropped];
     for (const d of resolved.dropped) console.log(`  ⚠ sfx: ${d.issue}`);
-    // Staged into the render's public dir — which IS the workdir
-    // (planRenderPublicDir), so one destination serves both the render's
-    // `staticFile()` and `ossclip edit`'s `/media/` mount. Only the sounds
-    // actually CUED are copied — the library is a menu, not a payload.
-    const staged = new Set(sfxCues.map((c) => c.soundFile));
-    for (const sound of sfxSounds) {
-      const rel = sfxStagedFile(sound);
-      if (!staged.has(rel)) continue;
-      // `join` on the filesystem side where `rel` itself stays
-      // POSIX-literal — it is a served URL, these are paths (the
-      // `sideImageDestRel` split).
-      const dest = join(renderPublicDirPath, ...rel.split("/"));
-      mkdirSync(dirname(dest), { recursive: true });
-      copyFileSync(sound.absPath, dest);
+  }
+
+  // The caption lines are built BEFORE the overlays (final review I3): an
+  // overlay with no room beside them is dropped with its pop, and that ⚠
+  // has to reach report.txt, which is written below.
+  const baseCaptionLines = buildCaptionLines(transcript, map, {
+    // GRAPHIC cues only: a plain take is presentationally a gap, and letting
+    // the fill's derived boundaries re-split caption lines would change
+    // caption output for zero visual reason (PLAN Task A4.4).
+    breakpoints: graphicCues.flatMap((c) => [c.startSec, c.endSec]),
+    // Orientation-dependent packing (captionPackingFor has the budget math):
+    // portrait gets the core defaults verbatim, landscape doubles them.
+    ...captionPackingFor(landscape),
+  });
+  // §137 (Task 6 review, Critical 1): the caption half of a run — migrate the
+  // doc's keys, apply what applies, and account for the rest — is one pure
+  // pass in `caption-report.ts`, and this is its I/O.
+  //
+  // MIGRATION RUNS HERE, not only in the editor. The editor's is in memory and
+  // `edits.load` leaves the doc CLEAN, so `onRender` (which saves only when
+  // dirty) sends a user who opened an old project, saw every retype come back
+  // on screen, and clicked Render straight into this function with the
+  // untouched legacy doc — and `applyCaptionEdits` matched nothing, so the
+  // render shipped without a single retype after showing a state strictly more
+  // convincing than the truth. None of the reasoning that keeps this call out
+  // of `edit.ts` applies: `buildCaptionLines` just stamped a real `srcStart`
+  // on every word above (`captions.ts:128`), so there is nothing to backfill
+  // and no repair rule to duplicate.
+  //
+  // THE MIGRATED DOC IS WRITTEN BACK — the decision, stated: through the one
+  // sanctioned `overrides.json` write further down, with its `.bak` and atomic
+  // rename, never a second write here. A legacy key's resolvability DECAYS (it
+  // is found by the word it names, so the next re-plan that rewrites that word
+  // loses it for good), and this is the only durable repair in the product —
+  // the editor's evaporates, as Critical 1 showed. The edits it could NOT
+  // place stay in the doc regardless (`captionEditsToKeep`): they are printed
+  // by name below, and a run that cannot anchor one today is not permission to
+  // delete it — the next run, against a different cut, may place it (final
+  // review, Critical 1).
+  const captionWork = reconcileCaptionEdits(overrideDoc, baseCaptionLines, map);
+  overrideDoc = captionWork.doc;
+  const captionLines = captionWork.lines;
+  const captionKeysReanchored = captionWork.reanchored;
+  for (const line of captionWork.log) console.log(line);
+
+  // ---- Overlays: library matches → placements → cues (overlay-library spec) -
+  // HERE, with the FINAL map and after the sfx resolve, for three reasons:
+  // matching runs on the KEPT words (spec §Matching) and the user's own cuts
+  // decide what is kept; the matcher's 1.5s overlap gap is measured on SCREEN
+  // (ruling R12); and a planned sfx near an overlay pop is dropped (spec
+  // §Resolve, "Spacing") before either is staged.
+  /** The MATCHED plan production.json stores — never the user's layer. */
+  let overlayPlan: ProductionOverlays | undefined;
+  let overlayCues: OverlayCue[] = [];
+  let overlaySoundCues: SfxCue[] = [];
+  /** The pops' own library (see `overlaySoundFile`); undefined = never needed. */
+  let overlaySounds: LoadedSfxSound[] | undefined;
+  /** One accounting line + its ⚠s, shared by the console and report.txt (§118b). */
+  let overlayLine: string | undefined;
+  const overlayWarnings: string[] = [];
+  const overlayWarn = (w: string): void => {
+    overlayWarnings.push(w);
+    console.log(`  ⚠ overlay: ${w}`);
+  };
+  // Loaded at most once: always on a fresh run (to match), and on a replay
+  // only when a workdir copy has gone missing and the library is the one
+  // place left to restore it from (spec "Staging").
+  let overlayLibrary: LoadedLibraryEntry[] | undefined;
+  const loadLibrary = (): LoadedLibraryEntry[] => {
+    if (overlayLibrary === undefined) {
+      const lib = loadOverlayLibrary(opts.libraryDir);
+      for (const i of lib.issues) overlayWarn(`library ${i.file}: ${i.message}`);
+      overlayLibrary = lib.entries;
     }
+    return overlayLibrary;
+  };
+  let matchDrops: { entryId: string; word: number }[] = [];
+  if (opts.scenes) {
+    // A replay (the editor's Render re-runs command.json with `--scenes`)
+    // carries the plan forward and never re-matches (spec §Placement schema,
+    // "When matching runs"): an old project must not change because the
+    // library grew. `--scenes` is the replay's mark, the sfx carry-forward's.
+    overlayPlan = priorOverlayPlan(work);
+    if (overlayPlan) console.log(`▸ overlays carried forward (${overlayPlan.placements.length})`);
+  } else {
+    const library = loadLibrary();
+    if (library.length > 0) {
+      const at = transcript.words.map((w) => map.mapWord(w));
+      // Output-time starts on the kept words (ruling R12): two names 3s apart
+      // in the source with a 2s pause cut between them land 1s apart on
+      // screen, and that is the gap that decides whether the logos stack.
+      const words = transcript.words.map((w, i) => (at[i] ? { ...w, start: at[i]!.start, end: at[i]!.end } : w));
+      // The user's layer is honoured BEFORE matching (ruling R17), with the
+      // SAME guards "Find library matches" uses: without them a fresh run
+      // re-matched the GDE that Find-matches had already put in `added`
+      // (an `@`-free id, ruling R5, so no edit key could collide) — two cues
+      // and two pops on one word — and resurrected a deleted one, whose only
+      // record is the editor's `entry@word` tombstone. No plan is passed:
+      // this run is re-deriving it, and skipping the old plan's entries
+      // would mean nothing ever re-matched.
+      const guards = overlayRematchGuards(undefined, overrideDoc.overlays, transcript.words, map);
+      const matched = matchLibrary(words, library, { kept: (i) => at[i] !== null, ...guards });
+      matchDrops = matched.dropped;
+      if (matched.placements.length > 0) {
+        const used = new Set(matched.placements.map((p) => p.entryId));
+        overlayPlan = {
+          entries: library.filter((e) => used.has(e.id)).map(snapshotEntry),
+          placements: matched.placements,
+        };
+      }
+    }
+  }
+  // The user's layer on top in EVERY case (spec): a removed match stays
+  // removed on a re-match because its id is stable, and the tray's own adds
+  // ride `overrides.json.overlays` with their snapshots.
+  const appliedOverlays = applyOverlayOverrides(overlayPlan, overrideDoc.overlays);
+  for (const d of appliedOverlays.dropped) {
+    overlayWarn(`edit "${d.key}" no longer matches any placement — the re-match dropped it`);
+  }
+  for (const d of matchDrops) {
+    const name = overlayLibrary?.find((e) => e.id === d.entryId)?.names[0] ?? d.entryId;
+    overlayWarn(
+      `"${name}" on word ${d.word} ("${transcript.words[d.word]?.text ?? "?"}") skipped — ` +
+        `too close to another overlay`,
+    );
+  }
+  let overlayIssues: OverlayIssue[] = [];
+  if (appliedOverlays.placements.length > 0) {
+    const usedIds = new Set(appliedOverlays.placements.map((p) => p.entryId));
+    const toStage = appliedOverlays.entries.filter((e) => usedIds.has(e.id));
+    const workCopyMissing = toStage.some((e) => !existsSync(join(work, ...overlayStagedFile(e).split("/"))));
+    const stage = stageOverlayFiles(toStage, workCopyMissing ? loadLibrary() : [], work, renderPublicDirPath);
+    for (const i of stage.issues) overlayWarn(i);
+    // Overlay sounds play REGARDLESS of `--sfx` (spec §Resolve, author's
+    // call), from a library loaded with the bundled pack ALWAYS in, so `pop`
+    // keeps working when `sfxBundledPack` excludes it (spec, "my call").
+    // Lazy: the resolver only asks for a placement it emits with a non-null
+    // sound, so an all-silent project never reads a pack. Without this the
+    // pops would render silent with no ⚠ line at all.
+    const overlaySoundFile = (soundId: string) => {
+      if (overlaySounds === undefined) {
+        const lib = loadSfxLibrary({ includeBundled: true });
+        // An `--sfx` run already printed this pack's issues from its own load.
+        if (!sfxOn) for (const issue of lib.issues) console.log(`  ⚠ sfx pack ${issue.pack}: ${issue.issue}`);
+        overlaySounds = lib.sounds;
+      }
+      const s = overlaySounds.find((x) => x.id === soundId);
+      if (!s) return undefined;
+      return {
+        soundFile: sfxStagedFile(s),
+        gain: s.gain,
+        ...(s.durationSec === undefined ? {} : { durationSec: s.durationSec }),
+      };
+    };
+    const resolved = resolveOverlayCues(appliedOverlays, transcript.words, map, map.outputDuration, {
+      // The staged WORKDIR copy is what renders (spec "Staging"), so it is
+      // what decides — `staged` only holds entries whose workdir file exists.
+      exists: (rel) => stage.staged.has(rel),
+      soundFile: overlaySoundFile,
+    });
+    overlayIssues = resolved.issues;
+    for (const i of overlayIssues) overlayWarn(i.issue);
+    // No room beside the captions (final review I3): the logo would render as
+    // a sliver or not at all while its pop still played. Measured with the
+    // SAME geometry the composition places it with, so this cannot drop one
+    // the render would have shown.
+    const noRoom = overlaysWithoutRoom(
+      resolved.cues,
+      overlayGeometryFor({
+        captionLines,
+        sceneCues,
+        sourceTextRegions: textRegions,
+        captionsHidden: resolveCaptionsHidden(opts.captions, overrideDoc.captionsHidden),
+        frame,
+      }),
+      frame,
+      RENDER_FPS,
+    );
+    for (const c of resolved.cues) {
+      if (!noRoom.has(c.id)) continue;
+      const name = appliedOverlays.entries.find((e) => c.file === overlayStagedFile(e))?.name ?? c.id;
+      overlayWarn(
+        `"${name}" at ${c.atSec.toFixed(2)}s dropped with its pop — no room beside the captions ` +
+          `(move it by hand in the editor, or move the caption)`,
+      );
+    }
+    overlayCues = resolved.cues.filter((c) => !noRoom.has(c.id));
+    overlaySoundCues = resolved.soundCues.filter((c) => c.overlayId === undefined || !noRoom.has(c.overlayId));
+    // Spacing against planned sfx (spec §Resolve): the pop wins, and each
+    // casualty is an ordinary sfx drop with reason "overlay", so the
+    // accounting line names it like any other (`formatSfxAccounting`).
+    const near = dropSfxNearOverlays(sfxCues, overlaySoundCues);
+    for (const [k, idx] of near.droppedIndices.entries()) {
+      const c = near.dropped[k]!;
+      const issue = {
+        placement: sfxCuePlacements[idx]!,
+        reason: "overlay" as const,
+        issue: `${c.soundFile} at ${c.atSec.toFixed(2)}s dropped — an overlay pops within 0.5s`,
+      };
+      sfxAllIssues = [...sfxAllIssues, issue];
+      console.log(`  ⚠ sfx: ${issue.issue}`);
+    }
+    sfxCues = near.kept;
+  }
+  if (appliedOverlays.placements.length > 0 || overlayWarnings.length > 0) {
+    overlayLine = formatOverlayAccounting(appliedOverlays, overlayCues, overlayIssues, matchDrops.length);
+    console.log(`▸ ${overlayLine}`);
+  }
+
+  // ---- Logo finder: names the library lacks → suggestions (logo-finder spec)
+  // HERE, after `applyOverlayOverrides`, because `covered` is what THIS run
+  // actually places (ruling R9): the live placements, matched and user-added,
+  // with removed ones already gone. Runs only where an LLM is in play and the
+  // plan is being made (spec §When the finder runs); a replay or a plain
+  // re-run carries the prior suggestions forward, so it never touches the
+  // network and never wipes chips the author has not handled yet.
+  const priorSuggestions = priorOverlayPlan(work)?.suggestions;
+  let logoSuggestions: LogoSuggestion[] | undefined = priorSuggestions;
+  let logoFinderLine: string;
+  if (provider && opts.produce === true && !opts.scenes) {
+    // Where the LLM failed is the one thing the skip line has to say apart
+    // from everything else, so the call is marked rather than guessed from
+    // the error's text.
+    let inLlmCall = false;
+    try {
+      const words = transcript.words;
+      const keptWord = words.map((w) => map.mapWord(w) !== null);
+      const kept = (i: number): boolean => keptWord[i] === true;
+      // `covered.words`: each live placement's OWN word, not where a cut one
+      // fell forward to — `resolveOverlayCues` does not expose the landing
+      // index. A fallen-forward match lands on a later mention of one of its
+      // entry's names, which `covered.names` already covers.
+      const usedEntryIds = new Set(appliedOverlays.placements.map((p) => p.entryId));
+      const covered = {
+        words: new Set(appliedOverlays.placements.map((p) => p.word)),
+        names: appliedOverlays.entries.filter((e) => usedEntryIds.has(e.id)).flatMap((e) => e.names),
+      };
+      // Sorted, so the cache key does not move with the library's file order.
+      const libraryNames = loadLibrary()
+        .flatMap((e) => e.names)
+        .sort();
+      // The key's words are the prompt's `<index>: <word>` lines (Task 2
+      // review): a recut that keeps the same texts at shifted indices is a
+      // different question, and reusing its answer would point at stale words.
+      const flagsKey = logoFlagsCacheKey({
+        promptVersion: LOGO_FINDER_PROMPT_VERSION,
+        words: words.flatMap((w, i) => (kept(i) ? [`${i}: ${w.text}`] : [])),
+        libraryNames,
+      });
+      const flagsCache = join(work, `logo-flags-${flagsKey}.json`);
+      // The RAW answer is cached, never the validated flags (R9): `covered`
+      // changes without the prompt changing, so validation re-runs on every
+      // read. Parsed, never trusted — a malformed file means ask again.
+      let raw: LogoFlags | undefined;
+      if (existsSync(flagsCache)) {
+        try {
+          const cached = LogoFlagsSchema.safeParse(JSON.parse(await readFile(flagsCache, "utf8")));
+          if (cached.success) raw = cached.data;
+        } catch {
+          // Not JSON: the same as malformed.
+        }
+      }
+      let flags: LogoFlag[];
+      if (raw) {
+        flags = validateLogoFlags(raw, words, kept, covered).flags;
+      } else {
+        inLlmCall = true;
+        const fresh = await phases.time("llm", () =>
+          generateLogoFlags(provider!, words, kept, libraryNames, covered),
+        );
+        inLlmCall = false;
+        await writeFile(flagsCache, JSON.stringify(fresh.raw, null, 2));
+        flags = fresh.flags;
+      }
+      // R4: a name whose logos are already in the workdir is not fetched
+      // again, so a re-plan with nothing changed stays offline.
+      const exists = (rel: string): boolean => existsSync(join(work, ...rel.split("/")));
+      const reused = flags.map((f) => reusableSuggestion(f, priorSuggestions, exists));
+      const toFetch = flags.filter((_, i) => reused[i] === undefined);
+      const fetched =
+        toFetch.length > 0
+          ? await findLogoCandidates(toFetch, {
+              work,
+              fetch: opts.logoFetch ?? createGuardedFetch(),
+              ...(opts.logoFinderBudgetMs !== undefined ? { budgetMs: opts.logoFinderBudgetMs } : {}),
+            })
+          : [];
+      let next = 0;
+      logoSuggestions = reused.map((r) => r ?? fetched[next++]!);
+      logoFinderLine = formatLogoFinderLine({ suggestions: logoSuggestions });
+    } catch (e) {
+      // R17: the finder is best-effort and never fails a produce. The prior
+      // suggestions stay — a failed call is no reason to wipe chips.
+      logoSuggestions = priorSuggestions;
+      const reason = (e instanceof Error ? e.message : String(e)).split("\n", 1)[0]!.trim();
+      logoFinderLine = formatLogoFinderLine({
+        skipped: inLlmCall ? `the LLM call failed: ${reason}` : `the finder failed: ${reason}`,
+      });
+    }
+  } else {
+    // R5: a carry-forward run reports what it carried, computed from it.
+    logoFinderLine =
+      priorSuggestions && priorSuggestions.length > 0
+        ? formatLogoFinderLine({ suggestions: priorSuggestions })
+        : formatLogoFinderLine({ skipped: "no LLM provider" });
+  }
+  console.log(`▸ ${logoFinderLine}`);
+  // Plan presence (plan ruling): `overlays` is written when there are
+  // placements OR suggestions, so a video whose only overlay news is a chip
+  // still keeps it. No suggestions means no key, so a run without them writes
+  // the same production.json as before the finder existed.
+  {
+    const { suggestions: _carried, ...matchedPlan } = overlayPlan ?? { entries: [], placements: [] };
+    if (logoSuggestions && logoSuggestions.length > 0) {
+      overlayPlan = { ...matchedPlan, suggestions: logoSuggestions };
+    } else if (overlayPlan) {
+      overlayPlan = matchedPlan;
+    }
+  }
+
+  // The sfx accounting counts PLANNED effects only — an overlay pop is not a
+  // placement the plan made, so it joins the cue list after the count.
+  if (sfxPlan) {
     sfxLine = formatSfxAccounting(sfxCues.length, sfxPlanned, sfxPlan.level, sfxAllIssues);
     console.log(`▸ ${sfxLine}`);
   }
+  if (overlaySoundCues.length > 0) {
+    sfxCues = [...sfxCues, ...overlaySoundCues].sort((a, b) => a.atSec - b.atSec);
+  }
+  // Staged into the render's public dir AND the workdir when they differ,
+  // for the Nastaliq font's reason verbatim (`stageSfxSounds`). The `--sfx`
+  // library first, so a planned effect plays the sound it was planned with.
+  stageSfxSounds([...sfxSounds, ...(overlaySounds ?? [])], sfxCues, [renderPublicDirPath, work]);
+
 
   // ---- Credential OCR redaction (default OFF; --redact enables OCR) ----
   // Detection runs in SOURCE time and normalized source-frame coordinates so
@@ -4950,6 +5323,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     // instants. Absent when this run has no sound design, so a no-`--sfx`
     // production.json is byte-identical to a pre-feature one.
     sfx: sfxPlan,
+    overlays: overlayPlan,
     producer: producerStamp,
     // Absent when empty so clean runs keep production.json byte-identical to
     // pre-feature artifacts (`ProductionSchema`: optional, absent-means-none).
@@ -5050,6 +5424,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
       `\n${sfxLine}\n` +
       sfxAllIssues.map((i) => `  ⚠ placement ${i.placement}: ${i.issue}\n`).join("");
   }
+  if (overlayLine) {
+    report += `\n${overlayLine}\n` + overlayWarnings.map((w) => `  ⚠ ${w}\n`).join("");
+  }
+  report += `\n${logoFinderLine}\n`;
   if (resolvedRedactions.length > 0) {
     report += `\n${redactionsLine.replace(/^▸\s*/, "")}\n`;
   }
@@ -5073,45 +5451,6 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   console.log(report);
   console.log("");
 
-  const baseCaptionLines = buildCaptionLines(transcript, map, {
-    // GRAPHIC cues only: a plain take is presentationally a gap, and letting
-    // the fill's derived boundaries re-split caption lines would change
-    // caption output for zero visual reason (PLAN Task A4.4).
-    breakpoints: graphicCues.flatMap((c) => [c.startSec, c.endSec]),
-    // Orientation-dependent packing (captionPackingFor has the budget math):
-    // portrait gets the core defaults verbatim, landscape doubles them.
-    ...captionPackingFor(landscape),
-  });
-  // §137 (Task 6 review, Critical 1): the caption half of a run — migrate the
-  // doc's keys, apply what applies, and account for the rest — is one pure
-  // pass in `caption-report.ts`, and this is its I/O.
-  //
-  // MIGRATION RUNS HERE, not only in the editor. The editor's is in memory and
-  // `edits.load` leaves the doc CLEAN, so `onRender` (which saves only when
-  // dirty) sends a user who opened an old project, saw every retype come back
-  // on screen, and clicked Render straight into this function with the
-  // untouched legacy doc — and `applyCaptionEdits` matched nothing, so the
-  // render shipped without a single retype after showing a state strictly more
-  // convincing than the truth. None of the reasoning that keeps this call out
-  // of `edit.ts` applies: `buildCaptionLines` just stamped a real `srcStart`
-  // on every word above (`captions.ts:128`), so there is nothing to backfill
-  // and no repair rule to duplicate.
-  //
-  // THE MIGRATED DOC IS WRITTEN BACK — the decision, stated: through the one
-  // sanctioned `overrides.json` write further down, with its `.bak` and atomic
-  // rename, never a second write here. A legacy key's resolvability DECAYS (it
-  // is found by the word it names, so the next re-plan that rewrites that word
-  // loses it for good), and this is the only durable repair in the product —
-  // the editor's evaporates, as Critical 1 showed. The edits it could NOT
-  // place stay in the doc regardless (`captionEditsToKeep`): they are printed
-  // by name below, and a run that cannot anchor one today is not permission to
-  // delete it — the next run, against a different cut, may place it (final
-  // review, Critical 1).
-  const captionWork = reconcileCaptionEdits(overrideDoc, baseCaptionLines, map);
-  overrideDoc = captionWork.doc;
-  const captionLines = captionWork.lines;
-  const captionKeysReanchored = captionWork.reanchored;
-  for (const line of captionWork.log) console.log(line);
 
   // Const re-binding of the accepted plan so its narrowing survives into the
   // `framingTimeline` map closure below — `framingPlan` is a `let`, and TS
@@ -5827,6 +6166,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     // one, and the composition reads an absent key as silence, not as an empty
     // track it still has to mount.
     ...(sfxCues.length > 0 ? { sfxCues } : {}),
+    // Library overlays (overlay-library spec §Resolve), the same
+    // absent-means-off contract: no cues, no key, so a run without a library
+    // keeps a render-props.json byte-identical to a pre-feature one.
+    ...(overlayCues.length > 0 ? { overlayCues } : {}),
     // `--color-grade` PRESET looks, written only when one resolved (the
     // watermark's absent-means-off contract): the two-stage SVG filter spec
     // ({tableR, tableG, tableB, colorMatrix}, gradeToSvgFilterSpec) the

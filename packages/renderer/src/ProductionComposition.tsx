@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
-import { CaptionTrack, CoverInVideo, EdlVideo, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
+import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
 import {
   type CaptionLine,
   type ContentRectSegment,
@@ -175,8 +175,35 @@ export interface ProductionCompProps {
    * through `redactionsPropsFor` below (parse, never coerce).
    */
   redactions?: ResolvedRedaction[];
+  /** Library logos, images and GIFs on cue, resolved to output seconds. */
+  overlayCues?: OverlayCueProps[];
 }
 
+
+function prepareCompositionData(args: {
+  videoFileName: string;
+  sourceFit?: ProductionCompProps["sourceFit"];
+  staticCamera?: boolean;
+  punch?: ProductionCompProps["punch"];
+  coverInVideo?: ProductionCompProps["coverInVideo"];
+  sfxCues?: ProductionCompProps["sfxCues"];
+  colorGrade?: ProductionCompProps["colorGrade"];
+  redactions?: ProductionCompProps["redactions"];
+  overlayCues?: ProductionCompProps["overlayCues"];
+}) {
+  const src = /^https?:\/\//.test(args.videoFileName) ? args.videoFileName : staticFile(args.videoFileName);
+  const punchPlan =
+    args.sourceFit === "contain" || args.staticCamera === true ? null : punchPropsFor(args.punch);
+  const coverInVideoProps = coverInVideoPropsFor(args.coverInVideo);
+  const sfx = sfxCuesFor(args.sfxCues);
+  const grade = colorGradePropsFor(args.colorGrade);
+  const resolvedRedactions = redactionsPropsFor(args.redactions);
+  const overlays = overlayCuesFor(args.overlayCues);
+  const cardWindows = overlays
+    .filter((c) => c.look === "card")
+    .map((c) => ({ start: c.atSec, end: c.endSec }));
+  return { src, punchPlan, coverInVideoProps, sfx, grade, resolvedRedactions, overlays, cardWindows };
+}
 
 export const ProductionComposition: React.FC<ProductionCompProps> = ({
   videoFileName,
@@ -204,7 +231,20 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
   colorGrade,
   frameStyle,
   redactions,
+  overlayCues,
 }) => {
+  const captionsVisible = showCaptions(captionsHidden);
+  const overlayGeometry = React.useMemo(
+    () =>
+      overlayGeometryFor({
+        captionLines,
+        sceneCues,
+        sourceTextRegions: sourceTextRegions ?? [],
+        captionsHidden,
+        frame: { width: settings.width, height: settings.height },
+      }),
+    [captionsHidden, captionLines, sceneCues, sourceTextRegions, settings.width, settings.height],
+  );
   if (!videoFileName) {
     return (
       <AbsoluteFill
@@ -221,26 +261,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
       </AbsoluteFill>
     );
   }
-  const src = /^https?:\/\//.test(videoFileName) ? videoFileName : staticFile(videoFileName);
-  // The punch plan is dropped — not just rescaled — under contain/static:
-  // both already force punchInScale 1 in the spreads below, and a plan
-  // passed alongside would override that base scale inside EdlVideo. The
-  // suppression has to live here for the same reason the spreads do:
-  // EdlVideo has no idea what shape its slot is or that the camera is off.
-  const punchPlan =
-    sourceFit === "contain" || staticCamera === true ? null : punchPropsFor(punch);
-  // Gated here rather than at the mount below so the parse runs once per
-  // render and the JSX stays a plain presence check (punchPlan's shape).
-  const coverInVideoProps = coverInVideoPropsFor(coverInVideo);
-  // Gated here for the same reason, so the per-entry parse runs once per
-  // render rather than once per frame.
-  const sfx = sfxCuesFor(sfxCues);
-  // Gated here for the same once-per-render reason; VideoStage receives an
-  // already-parsed spec (or null) and never sees the raw props value.
-  const grade = colorGradePropsFor(colorGrade);
-  // Gated once per render (parse, never coerce) so malformed entries drop
-  // cleanly and absent/empty produces zero extra props or DOM in EdlVideo.
-  const resolvedRedactions = redactionsPropsFor(redactions);
+  const { src, punchPlan, coverInVideoProps, sfx, grade, resolvedRedactions, overlays, cardWindows } = prepareCompositionData({ videoFileName, sourceFit, staticCamera, punch, coverInVideo, sfxCues, colorGrade, redactions, overlayCues });
   // Per-window user gain (`video.volume` on a cue, 2026-08-31): cue windows
   // become EdlVideo gain segments. Only non-unity entries — an empty list is
   // the pre-feature audio graph, byte for byte.
@@ -295,19 +316,24 @@ export const ProductionComposition: React.FC<ProductionCompProps> = ({
           --no-captions (or the editor's Captions toggle) also removes the
           CTA emphasis, rather than promoting the keyword to some new
           caption-less overlay this feature never designed. */}
-      {showCaptions(captionsHidden) ? (
+      {captionsVisible ? (
         <CaptionTrack
           lines={captionLines}
           cues={sceneCues}
           activeColor={theme.accent}
-          // fontDisplay/fg for the caption type (F6) — the accent above was
-          // always themed; this completes the set so a config theme reaches
-          // every caption color except the contrast stroke (see
-          // captionTypography for why the stroke stays fixed).
           theme={theme}
           ctaKeyword={ctaKeyword}
           ctaWindow={ctaWindow}
           sourceTextRegions={sourceTextRegions}
+          {...(cardWindows.length > 0 ? { hideDuring: cardWindows } : {})}
+        />
+      ) : null}
+      {overlays.length > 0 ? (
+        <OverlayTrack
+          cues={overlays}
+          captionTopAt={overlayGeometry.captionTopAt}
+          captionBottomAt={overlayGeometry.captionBottomAt}
+          graphicRectAt={overlayGeometry.graphicRectAt}
         />
       ) : null}
       {/* Its own TOP layer, above scenes and captions: the credit must never

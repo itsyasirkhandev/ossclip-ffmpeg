@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { Command, InvalidArgumentError } from "commander";
+import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod/v4";
 import {
   AUDIO_ENHANCE_PRESETS,
@@ -421,6 +421,9 @@ export function buildProgram(): Command {
         return parsed.data;
       },
     )
+    .addOption(
+      new Option("--library-dir <dir>", "internal: overlay library folder (default ~/.ossclip/library)").hideHelp(),
+    )
     .option(
       "--llm <provider>",
       // Must state `defaultProviderName`'s real order — the old text omitted
@@ -836,6 +839,7 @@ export function buildProgram(): Command {
           // config's `sfx` key decide (`resolveSfx` at the use site).
           sfx: sfxFlag(opts.sfx, opts.sfxLevel),
           sfxLevel: opts.sfxLevel,
+          libraryDir: opts.libraryDir !== undefined ? resolve(expandHome(opts.libraryDir)) : undefined,
           audioEnhance: opts.audioEnhance,
           provider,
           llmModel: opts.llmModel,
