@@ -1,14 +1,32 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { FRAME_ASSET_DIR, buildFrameAssetPlan, gradientGeqExprs } from "../src/frame-assets";
+import {
+  FRAME_ASSET_DIR,
+  buildFrameAssetPlan,
+  ensureFrameAssets,
+  gradientGeqExprs,
+} from "../src/frame-assets";
 import { defaultFrameStyle, frameGeometry, wallpaperFile, type FrameStyle } from "@ossclip/core/browser";
 
 const OUT = { width: 1080, height: 1920 };
 
-function plan(style: Partial<FrameStyle>, publicDir = "/pub") {
+const hasFfmpeg = (() => {
+  try {
+    execFileSync("ffmpeg", ["-version"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+function plan(style: Partial<FrameStyle>, publicDir = "/pub", themeBg = "#0B0B0E") {
   const full = { ...defaultFrameStyle(), ...style };
   return buildFrameAssetPlan(
-    { style: full, geometry: frameGeometry(full, OUT), themeBg: "#0B0B0E" },
+    { style: full, geometry: frameGeometry(full, OUT), themeBg },
     publicDir,
   );
 }
@@ -66,6 +84,18 @@ describe("buildFrameAssetPlan — what gets built", () => {
       .find((c) => c.out.endsWith("border.png"))!.args.join(" ")).toContain(":a='255*1*min(");
   });
 
+  it("preserves custom shadowColor RGB channels in geq instead of hardcoding black", () => {
+    const chain = plan({
+      shadowBlur: 30,
+      shadowOpacity: 0.75,
+      shadowColor: "rgba(99, 102, 241, 0.8)",
+    })
+      .commands.find((c) => c.out.endsWith("shadow.png"))!
+      .args.join(" ");
+    expect(chain).toContain("color=c=0x6366f1:");
+    expect(chain).toContain("geq=r='99':g='102':b='241':a='255*0.6*");
+  });
+
   it("sizes the mask to the content box and the shadow/stroke to the frame", () => {
     const p = plan({ padding: 6, radius: 24, borderWidth: 6 });
     expect(p.mask).toBeDefined();
@@ -118,6 +148,24 @@ describe("buildFrameAssetPlan — background kinds", () => {
     expect(chain).toContain("#0B0B0E");
   });
 
+  it("composites translucent CSS background colors over themeBg", () => {
+    // rgba(255, 0, 0, 0.5) over #0000ff -> (128, 0, 128) = 0x800080
+    const chainRgba = plan(
+      { background: { type: "color", color: "rgba(255, 0, 0, 0.5)" } },
+      "/pub",
+      "#0000ff",
+    ).commands[0]!.args.join(" ");
+    expect(chainRgba).toContain("color=c=0x800080:");
+
+    // #00ff0080 (alpha ~ 128/255) over #000000 -> (0, 128, 0) = 0x008000
+    const chainHex8 = plan(
+      { background: { type: "color", color: "#00ff0080" } },
+      "/pub",
+      "#000000",
+    ).commands[0]!.args.join(" ");
+    expect(chainHex8).toContain("color=c=0x008000:");
+  });
+
   it("cover-fits an image (increase + crop — `cover` is not a valid var value)", () => {
     const p = plan({ background: { type: "image", file: "side-images/pic.png" } }, "/pub");
     const cmd = p.commands[0]!;
@@ -144,6 +192,75 @@ describe("buildFrameAssetPlan — background kinds", () => {
   it("passes an absolute image path through untouched", () => {
     const p = plan({ background: { type: "image", file: "/abs/pic.png" } }, "/pub");
     expect(p.commands[0]!.args.join(" ")).toContain("/abs/pic.png");
+  });
+});
+
+describe("ensureFrameAssets — SVG background & wallpaper fallback", () => {
+  it("rasterizes an SVG background image via sharp at exact frame dimensions without calling ffmpeg", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ossclip-svg-bg-"));
+    try {
+      const svg = [
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">',
+        '  <rect width="100" height="100" fill="#1e293b"/>',
+        '  <circle cx="50" cy="50" r="30" fill="#38bdf8"/>',
+        "</svg>",
+      ].join("\n");
+      writeFileSync(join(dir, "backdrop.SVG"), svg, "utf8");
+
+      const style: FrameStyle = {
+        ...defaultFrameStyle(),
+        background: { type: "image", file: "backdrop.SVG" },
+        radius: 0,
+        borderWidth: 0,
+        shadowBlur: 0,
+        shadowOpacity: 0,
+      };
+      const geometry = frameGeometry(style, { width: 320, height: 180 });
+      // Pass a non-existent ffmpeg binary to prove the SVG background does NOT invoke ffmpeg.
+      const res = await ensureFrameAssets(
+        { style, geometry, themeBg: "#0B0B0E" },
+        dir,
+        "/nonexistent/ffmpeg",
+      );
+
+      const bgPath = join(dir, res.background);
+      expect(existsSync(bgPath)).toBe(true);
+      const meta = await sharp(bgPath).metadata();
+      expect(meta.format).toBe("png");
+      expect(meta.width).toBe(320);
+      expect(meta.height).toBe(180);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(!hasFfmpeg)("falls back to bundled apps/editor/public wallpaper when not pre-copied to publicDir", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ossclip-wp-fallback-"));
+    try {
+      const style: FrameStyle = {
+        ...defaultFrameStyle(),
+        background: { type: "wallpaper", file: wallpaperFile(1) },
+        radius: 0,
+        borderWidth: 0,
+        shadowBlur: 0,
+        shadowOpacity: 0,
+      };
+      const geometry = frameGeometry(style, { width: 160, height: 90 });
+      const res = await ensureFrameAssets(
+        { style, geometry, themeBg: "#0B0B0E" },
+        dir,
+        "ffmpeg",
+      );
+
+      const bgPath = join(dir, res.background);
+      expect(existsSync(bgPath)).toBe(true);
+      const meta = await sharp(bgPath).metadata();
+      expect(meta.format).toBe("png");
+      expect(meta.width).toBe(160);
+      expect(meta.height).toBe(90);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

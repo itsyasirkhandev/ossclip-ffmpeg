@@ -1,29 +1,44 @@
 import { resolve } from "node:path";
-import type { ResolvedRedaction } from "@ossclip/core/browser";
+import type { FaceCrop, ResolvedRedaction, SceneCue } from "@ossclip/core/browser";
+import type { FfmpegCoverSpec } from "./ffmpeg-effects";
+import {
+  appendOverlayFilters,
+  appendPostStagePipeline,
+  appendSfxFilters,
+  assFilterExpr,
+  isValidFfmpegOverlay,
+  isValidSceneGraphic,
+  type FfmpegOverlaySpec,
+  type FfmpegSfxSpec,
+  type FfmpegWatermarkSpec,
+} from "./ffmpeg-filtergraph-post";
 import { appendRedactionFilters } from "./ffmpeg-redactions";
+import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
+import { appendSceneAudioVolumeFilters, appendStageLayoutFilters } from "./ffmpeg-stage";
 import { escapeFilterPath } from "./ffmpeg-subtitles";
 
-export interface FfmpegOverlaySpec {
-  filePath: string;
-  atSec: number;
-  endSec: number;
-  look: "overlay" | "card";
-  align?: "bottom" | "center";
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface FfmpegSfxSpec {
-  filePath: string;
-  atSec: number;
-  gain: number;
-}
+export type {
+  FfmpegOverlaySpec,
+  FfmpegSfxSpec,
+  FfmpegWatermarkSpec,
+} from "./ffmpeg-filtergraph-post";
 
 export interface FfmpegOverlayInput {
   filePath: string;
   isGif: boolean;
+}
+
+export interface FfmpegTimedImageInput {
+  filePath: string;
+  loop: boolean;
+}
+
+export interface FfmpegStageLayoutSpec {
+  cues: readonly SceneCue[];
+  themeBg: string;
+  face?: FaceCrop | null;
+  sourceFit?: "cover" | "contain";
+  pipMaskPaths: ReadonlyMap<string, string>;
 }
 
 /** What `frame-assets.ts` built, resolved to the paths ffmpeg will read. */
@@ -38,6 +53,31 @@ export interface FrameGraphSpec {
   mask?: string;
   shadow?: string;
   border?: string;
+}
+
+interface SharedFinalizeParams {
+  width: number;
+  height: number;
+  cropVf?: string;
+  assPath?: string | null;
+  assFontsDir?: string | null;
+  stageLayout?: FfmpegStageLayoutSpec;
+  sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  overlays?: readonly FfmpegOverlaySpec[];
+  watermark?: FfmpegWatermarkSpec;
+  coverInVideo?: FfmpegCoverSpec;
+}
+
+interface VideoGraphResult {
+  filterComplex: string;
+  videoOutLabel: string;
+  audioOutLabel: string;
+  frameInputs: string[];
+  stageExtraInputs: string[];
+  sceneGraphicInputs: FfmpegTimedImageInput[];
+  overlayInputs: FfmpegOverlayInput[];
+  watermarkInput?: string;
+  coverInput?: string;
 }
 
 /**
@@ -56,115 +96,6 @@ export function generateFfconcatScript(
     lines.push(`outpoint ${s.srcOut.toFixed(4)}`);
   }
   return lines.join("\n") + "\n";
-}
-
-function isValidFfmpegOverlay(o: FfmpegOverlaySpec): boolean {
-  const nums = [o.atSec, o.endSec, o.x, o.y, o.w, o.h];
-  return (
-    o.filePath.length > 0 &&
-    nums.every(Number.isFinite) &&
-    o.atSec >= 0 &&
-    o.endSec > o.atSec &&
-    o.w >= 2 &&
-    o.h >= 2
-  );
-}
-
-function isValidFfmpegSfx(s: FfmpegSfxSpec): boolean {
-  return s.filePath.length > 0 && Number.isFinite(s.atSec) && s.atSec >= 0 && Number.isFinite(s.gain) && s.gain > 0;
-}
-
-function appendSfxFilters(
-  filterParts: string[],
-  baseAudioLabel: string,
-  firstInputIndex: number,
-  sfx?: readonly FfmpegSfxSpec[],
-): { audioOutLabel: string; sfxInputs: string[] } {
-  const valid = (sfx ?? []).filter(isValidFfmpegSfx);
-  if (valid.length === 0) return { audioOutLabel: baseAudioLabel, sfxInputs: [] };
-  const sfxInputs: string[] = [];
-  const labels: string[] = [];
-  filterParts.push(`${baseAudioLabel}aformat=sample_fmts=fltp:channel_layouts=stereo[abase]`);
-  for (let i = 0; i < valid.length; i++) {
-    const s = valid[i]!;
-    const idx = firstInputIndex + i;
-    const delayMs = Math.max(0, Math.round(s.atSec * 1000));
-    const gain = Math.min(2, Math.max(0, s.gain));
-    const label = `[sfx${i}]`;
-    sfxInputs.push(s.filePath);
-    labels.push(label);
-    filterParts.push(
-      `[${idx}:a]aformat=sample_fmts=fltp:channel_layouts=stereo,volume=${gain.toFixed(3)},adelay=${delayMs}:all=1${label}`,
-    );
-  }
-  filterParts.push(
-    `[abase]${labels.join("")}amix=inputs=${1 + valid.length}:duration=first:dropout_transition=0:normalize=0[amixed]`,
-  );
-  return { audioOutLabel: "[amixed]", sfxInputs };
-}
-
-function overlayFilterChain(ov: FfmpegOverlaySpec, idx: number, i: number): {
-  scaledLabel: string;
-  scaleFilter: string;
-  ox: string;
-  oy: string;
-  enable: string;
-} {
-  const enable = `between(t,${ov.atSec.toFixed(3)},${ov.endSec.toFixed(3)})`;
-  const boxW = Math.max(2, Math.round(ov.w));
-  const boxH = Math.max(2, Math.round(ov.h));
-  const boxX = Math.round(ov.x);
-  const boxY = Math.round(ov.y);
-  const dur = Math.max(0.05, ov.endSec - ov.atSec);
-  const enterDur = Math.min(0.25, dur * 0.4);
-  const exitDur = Math.min(0.25, dur * 0.4);
-  const fadeOutStart = Math.max(0, dur - exitDur);
-  const scaledLabel = `[ovimg${i}]`;
-  const scaleFilter =
-    `[${idx}:v]scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
-    `format=rgba,trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS,` +
-    `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
-    `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
-    `setpts=PTS+${ov.atSec.toFixed(3)}/TB${scaledLabel}`;
-  const ox = `${boxX}+(${boxW}-w)/2`;
-  const baseOy = ov.align === "bottom" ? `${boxY}+${boxH}-h` : `${boxY}+(${boxH}-h)/2`;
-  const oy = `${baseOy}+round(18*pow(max(0,1-(t-${ov.atSec.toFixed(3)})/${enterDur.toFixed(3)}),2))`;
-  return { scaledLabel, scaleFilter, ox, oy, enable };
-}
-
-function appendOverlayFilters(
-  filterParts: string[],
-  inputLabel: string,
-  firstInputIndex: number,
-  overlays?: readonly FfmpegOverlaySpec[],
-): { videoOutLabel: string; overlayInputs: FfmpegOverlayInput[] } {
-  const valid = (overlays ?? []).filter(isValidFfmpegOverlay);
-  if (valid.length === 0) {
-    return { videoOutLabel: inputLabel, overlayInputs: [] };
-  }
-  const overlayInputs: FfmpegOverlayInput[] = [];
-  let curLabel = inputLabel;
-  for (let i = 0; i < valid.length; i++) {
-    const ov = valid[i]!;
-    const idx = firstInputIndex + i;
-    overlayInputs.push({ filePath: ov.filePath, isGif: ov.filePath.toLowerCase().endsWith(".gif") });
-    const step = overlayFilterChain(ov, idx, i);
-    if (ov.look === "card") {
-      const cardLabel = `[ovcard${i}]`;
-      filterParts.push(
-        `${curLabel}drawbox=x=0:y=0:w=iw:h=ih:color=black@0.92:t=fill:enable='${step.enable}'${cardLabel}`,
-      );
-      curLabel = cardLabel;
-    }
-    filterParts.push(step.scaleFilter);
-    const nextLabel = i === valid.length - 1 ? "[vovdone]" : `[vov${i}]`;
-    filterParts.push(
-      `${curLabel}${step.scaledLabel}overlay=x='${step.ox}':y='${step.oy}':enable='${step.enable}':eof_action=pass${nextLabel}`,
-    );
-    curLabel = nextLabel;
-  }
-  filterParts.push(`${curLabel}format=yuv420p[vout]`);
-  return { videoOutLabel: "[vout]", overlayInputs };
 }
 
 function appendTrimOrConcatInputs(
@@ -237,130 +168,299 @@ function appendFrameOverlayStep(
   return nextLabel;
 }
 
+function appendStageVideoSource(
+  parts: string[],
+  inputLabel: string,
+  cropVf: string | undefined,
+  stageLayout: FfmpegStageLayoutSpec,
+  stageWidth: number,
+  stageHeight: number,
+  firstExtraInputIndex: number,
+): { videoOutLabel: string; extraInputs: string[] } {
+  let stageSrc = inputLabel;
+  if (cropVf) {
+    parts.push(`${stageSrc}${cropVf}[vcrop]`);
+    stageSrc = "[vcrop]";
+  }
+  return appendStageLayoutFilters({
+    filterParts: parts,
+    inputLabel: stageSrc,
+    cues: stageLayout.cues,
+    stageWidth,
+    stageHeight,
+    themeBg: stageLayout.themeBg,
+    face: stageLayout.face,
+    sourceFit: stageLayout.sourceFit,
+    firstExtraInputIndex,
+    pipMaskPaths: stageLayout.pipMaskPaths,
+  });
+}
+
 function buildFrameGraph(spec: {
   frame: FrameGraphSpec;
   cropVf?: string;
   assPath: string | null;
+  assFontsDir?: string | null;
   videoOutLabel: string;
   filterParts: string[];
-}): { videoOutLabel: string; frameInputs: string[] } {
+  stageLayout?: FfmpegStageLayoutSpec;
+  hasPostSteps: boolean;
+}): { videoOutLabel: string; frameInputs: string[]; stageExtraInputs: string[] } {
   const g = spec.frame.geometry;
   const box = `${g.content.width}:${g.content.height}`;
   const parts = spec.filterParts;
   const { frameInputs, idxBackground, idxMask, idxShadow, idxBorder } = collectFrameInputs(spec.frame);
-  const prep = spec.cropVf ? `${spec.cropVf},` : "";
-  const fitted = `${box}:force_original_aspect_ratio=decrease:flags=lanczos`;
 
   parts.push(`[${idxBackground}:v]format=rgba[bgbase]`);
   const bgFull = appendFrameOverlayStep(parts, "[bgbase]", idxShadow, "overlay=0:0", "[bged]");
   parts.push(`${bgFull}split=2[bgbox][bgunder]`);
   parts.push(`[bgbox]format=rgba,crop=${box}:${g.content.x}:${g.content.y}[bginner]`);
-  parts.push(`${spec.videoOutLabel}${prep}scale=${fitted},setsar=1,format=rgba[vpic]`);
+
+  let stageExtraInputs: string[] = [];
+  if (spec.stageLayout) {
+    const stageRes = appendStageVideoSource(
+      parts,
+      spec.videoOutLabel,
+      spec.cropVf,
+      spec.stageLayout,
+      g.content.width,
+      g.content.height,
+      1 + frameInputs.length,
+    );
+    stageExtraInputs = stageRes.extraInputs;
+    parts.push(`${stageRes.videoOutLabel}setsar=1,format=rgba[vpic]`);
+  } else {
+    const prep = spec.cropVf ? `${spec.cropVf},` : "";
+    const fitted = `${box}:force_original_aspect_ratio=decrease:flags=lanczos`;
+    parts.push(`${spec.videoOutLabel}${prep}scale=${fitted},setsar=1,format=rgba[vpic]`);
+  }
   parts.push(`[bginner][vpic]overlay=(W-w)/2:(H-h)/2[vbox]`);
 
   const boxed = appendFrameOverlayStep(parts, "[vbox]", idxMask, "alphamerge", "[boxed]");
   parts.push(`[bgunder]${boxed}overlay=${g.content.x}:${g.content.y}[comp]`);
   const composed = appendFrameOverlayStep(parts, "[comp]", idxBorder, "overlay=0:0", "[bordered]");
 
+  if (spec.hasPostSteps) {
+    parts.push(`${composed}format=yuv420p,setsar=1[vstageout]`);
+    return { videoOutLabel: "[vstageout]", frameInputs, stageExtraInputs };
+  }
   if (spec.assPath) {
     parts.push(`${composed}format=yuv420p,setsar=1[vpre]`);
-    parts.push(`[vpre]ass='${escapeFilterPath(spec.assPath)}'[vout]`);
+    parts.push(`[vpre]${assFilterExpr(spec.assPath, spec.assFontsDir)}[vout]`);
   } else {
     parts.push(`${composed}format=yuv420p,setsar=1[vout]`);
   }
-  return { videoOutLabel: "[vout]", frameInputs };
+  return { videoOutLabel: "[vout]", frameInputs, stageExtraInputs };
 }
 
-function finalizeFramedFilterGraph(
+function resolvePostStageSpecs(params: SharedFinalizeParams) {
+  const validSceneGraphics = (params.sceneGraphics ?? []).filter(isValidSceneGraphic);
+  const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
+  const hasExtraPost = validSceneGraphics.length > 0 || Boolean(params.watermark || params.coverInVideo);
+  return { validSceneGraphics, validOverlays, hasExtraPost };
+}
+
+function finalizeWithPostStage(
+  filterParts: string[],
+  stageOutLabel: string,
+  audioOutLabel: string,
+  frameInputs: string[],
+  stageExtraInputs: string[],
+  params: SharedFinalizeParams,
+  validSceneGraphics: readonly FfmpegSceneGraphicSpec[],
+  validOverlays: readonly FfmpegOverlaySpec[],
+): VideoGraphResult {
+  const post = appendPostStagePipeline({
+    filterParts,
+    stageOutLabel,
+    firstInputIndex: 1 + frameInputs.length + stageExtraInputs.length,
+    width: params.width,
+    height: params.height,
+    assPath: params.assPath,
+    assFontsDir: params.assFontsDir,
+    sceneGraphics: validSceneGraphics,
+    overlays: validOverlays,
+    watermark: params.watermark,
+    coverInVideo: params.coverInVideo,
+  });
+  return {
+    filterComplex: filterParts.join(";"),
+    videoOutLabel: post.videoOutLabel,
+    audioOutLabel,
+    frameInputs,
+    stageExtraInputs,
+    sceneGraphicInputs: post.sceneGraphicInputs,
+    overlayInputs: post.overlayInputs,
+    watermarkInput: post.watermarkInput,
+    coverInput: post.coverInput,
+  };
+}
+
+function finalizeSimpleFramedGraph(
   filterParts: string[],
   videoOutLabel: string,
   audioOutLabel: string,
-  params: { frame: FrameGraphSpec; cropVf?: string; assPath?: string | null; overlays?: readonly FfmpegOverlaySpec[] },
-) {
+  params: SharedFinalizeParams & { frame: FrameGraphSpec },
+  validOverlays: readonly FfmpegOverlaySpec[],
+): VideoGraphResult {
   const graph = buildFrameGraph({
     frame: params.frame,
     cropVf: params.cropVf,
     assPath: params.assPath ?? null,
+    assFontsDir: params.assFontsDir,
     videoOutLabel,
     filterParts,
+    stageLayout: params.stageLayout,
+    hasPostSteps: false,
   });
-  const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
   if (validOverlays.length === 0) {
     return {
       filterComplex: filterParts.join(";"),
       videoOutLabel: graph.videoOutLabel,
       audioOutLabel,
       frameInputs: graph.frameInputs,
-      overlayInputs: [] as FfmpegOverlayInput[],
+      stageExtraInputs: graph.stageExtraInputs,
+      sceneGraphicInputs: [],
+      overlayInputs: [],
     };
   }
   const lastIdx = filterParts.length - 1;
   filterParts[lastIdx] = filterParts[lastIdx]!.replace(/\[vout\]$/, "[vpreov]");
-  const ov = appendOverlayFilters(filterParts, "[vpreov]", 1 + graph.frameInputs.length, validOverlays);
+  const ov = appendOverlayFilters(
+    filterParts,
+    "[vpreov]",
+    1 + graph.frameInputs.length + graph.stageExtraInputs.length,
+    validOverlays,
+  );
   return {
     filterComplex: filterParts.join(";"),
     videoOutLabel: ov.videoOutLabel,
     audioOutLabel,
     frameInputs: graph.frameInputs,
+    stageExtraInputs: graph.stageExtraInputs,
+    sceneGraphicInputs: [],
     overlayInputs: ov.overlayInputs,
   };
 }
 
-function finalizePlainFilterGraph(
+function finalizeFramedFilterGraph(
   filterParts: string[],
   videoOutLabel: string,
   audioOutLabel: string,
-  params: { width: number; height: number; cropVf?: string; assPath?: string | null; overlays?: readonly FfmpegOverlaySpec[] },
-) {
-  const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
+  params: SharedFinalizeParams & { frame: FrameGraphSpec },
+): VideoGraphResult {
+  const { validSceneGraphics, validOverlays, hasExtraPost } = resolvePostStageSpecs(params);
+  if (!hasExtraPost) {
+    return finalizeSimpleFramedGraph(filterParts, videoOutLabel, audioOutLabel, params, validOverlays);
+  }
+  const graph = buildFrameGraph({
+    frame: params.frame,
+    cropVf: params.cropVf,
+    assPath: null,
+    videoOutLabel,
+    filterParts,
+    stageLayout: params.stageLayout,
+    hasPostSteps: true,
+  });
+  return finalizeWithPostStage(
+    filterParts,
+    graph.videoOutLabel,
+    audioOutLabel,
+    graph.frameInputs,
+    graph.stageExtraInputs,
+    params,
+    validSceneGraphics,
+    validOverlays,
+  );
+}
+
+function finalizeSimplePlainGraph(
+  filterParts: string[],
+  videoOutLabel: string,
+  audioOutLabel: string,
+  params: SharedFinalizeParams,
+  validOverlays: readonly FfmpegOverlaySpec[],
+): VideoGraphResult {
   const hasOverlays = validOverlays.length > 0;
   const prep = params.cropVf ? `${params.cropVf},` : "";
-  const fittedLabel = params.assPath ? "[vfitout]" : hasOverlays ? "[vpreov]" : "[vout]";
+  const tailLabel = hasOverlays ? "[vpreov]" : "[vout]";
+  const fittedLabel = params.assPath ? "[vfitout]" : tailLabel;
   filterParts.push(
     `${videoOutLabel}${prep}scale=${params.width}:${params.height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${params.width}:${params.height}:(ow-iw)/2:(oh-ih)/2,setsar=1${fittedLabel}`,
   );
   if (params.assPath) {
-    filterParts.push(`[vfitout]ass='${escapeFilterPath(params.assPath)}'${hasOverlays ? "[vpreov]" : "[vout]"}`);
+    filterParts.push(`[vfitout]${assFilterExpr(params.assPath, params.assFontsDir)}${tailLabel}`);
   }
   const ov = appendOverlayFilters(filterParts, "[vpreov]", 1, validOverlays);
   return {
     filterComplex: filterParts.join(";"),
     videoOutLabel: hasOverlays ? ov.videoOutLabel : "[vout]",
     audioOutLabel,
-    frameInputs: [] as string[],
+    frameInputs: [],
+    stageExtraInputs: [],
+    sceneGraphicInputs: [],
     overlayInputs: ov.overlayInputs,
   };
 }
 
-export function buildFfmpegFilterGraph(params: {
-  spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
-  cropVf?: string;
-  width: number;
-  height: number;
-  assPath?: string | null;
-  useConcatDemuxer?: boolean;
-  frame?: FrameGraphSpec;
-  redactions?: readonly ResolvedRedaction[];
-  overlays?: readonly FfmpegOverlaySpec[];
-  sfx?: readonly FfmpegSfxSpec[];
-}) {
-  const spans = params.spans ?? [];
-  const filterParts: string[] = [];
-  const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
-  const videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions);
+function buildPlainStageOutput(
+  filterParts: string[],
+  videoOutLabel: string,
+  params: SharedFinalizeParams,
+): { stageOutLabel: string; stageExtraInputs: string[] } {
+  if (params.stageLayout) {
+    const stageRes = appendStageVideoSource(
+      filterParts,
+      videoOutLabel,
+      params.cropVf,
+      params.stageLayout,
+      params.width,
+      params.height,
+      1,
+    );
+    return { stageOutLabel: stageRes.videoOutLabel, stageExtraInputs: stageRes.extraInputs };
+  }
+  const prep = params.cropVf ? `${params.cropVf},` : "";
+  filterParts.push(
+    `${videoOutLabel}${prep}scale=${params.width}:${params.height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${params.width}:${params.height}:(ow-iw)/2:(oh-ih)/2,setsar=1[vstageout]`,
+  );
+  return { stageOutLabel: "[vstageout]", stageExtraInputs: [] };
+}
 
-  const videoGraph = params.frame
-    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, {
-        frame: params.frame,
-        cropVf: params.cropVf,
-        assPath: params.assPath,
-        overlays: params.overlays,
-      })
-    : finalizePlainFilterGraph(filterParts, videoOutLabel, initial.audioOutLabel, params);
+function finalizePlainFilterGraph(
+  filterParts: string[],
+  videoOutLabel: string,
+  audioOutLabel: string,
+  params: SharedFinalizeParams,
+): VideoGraphResult {
+  const { validSceneGraphics, validOverlays, hasExtraPost } = resolvePostStageSpecs(params);
+  if (!params.stageLayout && !hasExtraPost) {
+    return finalizeSimplePlainGraph(filterParts, videoOutLabel, audioOutLabel, params, validOverlays);
+  }
+  const { stageOutLabel, stageExtraInputs } = buildPlainStageOutput(filterParts, videoOutLabel, params);
+  return finalizeWithPostStage(
+    filterParts,
+    stageOutLabel,
+    audioOutLabel,
+    [],
+    stageExtraInputs,
+    params,
+    validSceneGraphics,
+    validOverlays,
+  );
+}
 
-  const sfxFirstIdx = 1 + videoGraph.frameInputs.length + videoGraph.overlayInputs.length;
+function appendFinalSfx(videoGraph: VideoGraphResult, sfx?: readonly FfmpegSfxSpec[]) {
+  const sfxFirstIdx =
+    1 +
+    videoGraph.frameInputs.length +
+    videoGraph.stageExtraInputs.length +
+    videoGraph.sceneGraphicInputs.length +
+    videoGraph.overlayInputs.length +
+    (videoGraph.watermarkInput ? 1 : 0) +
+    (videoGraph.coverInput ? 1 : 0);
   const sfxParts: string[] = [];
-  const sfxRes = appendSfxFilters(sfxParts, videoGraph.audioOutLabel, sfxFirstIdx, params.sfx);
+  const sfxRes = appendSfxFilters(sfxParts, videoGraph.audioOutLabel, sfxFirstIdx, sfx);
   if (sfxParts.length === 0) {
     return { ...videoGraph, sfxInputs: [] as string[] };
   }
@@ -370,6 +470,81 @@ export function buildFfmpegFilterGraph(params: {
     audioOutLabel: sfxRes.audioOutLabel,
     sfxInputs: sfxRes.sfxInputs,
   };
+}
+
+export function buildFfmpegFilterGraph(params: {
+  spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
+  cropVf?: string;
+  width: number;
+  height: number;
+  assPath?: string | null;
+  assFontsDir?: string | null;
+  useConcatDemuxer?: boolean;
+  frame?: FrameGraphSpec;
+  redactions?: readonly ResolvedRedaction[];
+  colorGradeLutPath?: string | null;
+  stageLayout?: FfmpegStageLayoutSpec;
+  sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  overlays?: readonly FfmpegOverlaySpec[];
+  watermark?: FfmpegWatermarkSpec;
+  coverInVideo?: FfmpegCoverSpec;
+  sceneAudioCues?: readonly SceneCue[];
+  sfx?: readonly FfmpegSfxSpec[];
+}) {
+  const spans = params.spans ?? [];
+  const filterParts: string[] = [];
+  const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
+  let videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions);
+
+  if (params.colorGradeLutPath) {
+    filterParts.push(`${videoOutLabel}lut3d='${escapeFilterPath(params.colorGradeLutPath)}'[vgraded]`);
+    videoOutLabel = "[vgraded]";
+  }
+
+  const baseAudioLabel = appendSceneAudioVolumeFilters(filterParts, initial.audioOutLabel, params.sceneAudioCues);
+  const videoGraph = params.frame
+    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...params, frame: params.frame })
+    : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, params);
+
+  return appendFinalSfx(videoGraph, params.sfx);
+}
+
+interface RenderInputArgParams {
+  inputVideo: string;
+  concatScriptPath?: string;
+  frameInputs?: string[];
+  stageExtraInputs?: readonly string[];
+  sceneGraphicInputs?: readonly FfmpegTimedImageInput[];
+  overlayInputs?: readonly FfmpegOverlayInput[];
+  watermarkInput?: string;
+  coverInput?: string;
+  sfxInputs?: readonly string[];
+}
+
+function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
+  const inputArgs = params.concatScriptPath
+    ? ["-f", "concat", "-safe", "0", "-i", resolve(params.concatScriptPath)]
+    : ["-i", resolve(params.inputVideo)];
+  const frameArgs = (params.frameInputs ?? []).flatMap((file) => ["-framerate", fpsStr, "-i", resolve(file)]);
+  const stageArgs = (params.stageExtraInputs ?? []).flatMap((file) => ["-framerate", fpsStr, "-i", resolve(file)]);
+  return [...inputArgs, ...frameArgs, ...stageArgs];
+}
+
+function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
+  const sceneGraphicArgs = (params.sceneGraphicInputs ?? []).flatMap((item) =>
+    item.loop
+      ? ["-loop", "1", "-framerate", fpsStr, "-i", resolve(item.filePath)]
+      : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
+  );
+  const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
+    item.isGif
+      ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
+      : ["-loop", "1", "-framerate", fpsStr, "-i", resolve(item.filePath)],
+  );
+  const watermarkArgs = params.watermarkInput ? ["-framerate", fpsStr, "-i", resolve(params.watermarkInput)] : [];
+  const coverArgs = params.coverInput ? ["-loop", "1", "-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
+  const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
+  return [...sceneGraphicArgs, ...overlayArgs, ...watermarkArgs, ...coverArgs, ...sfxArgs];
 }
 
 /**
@@ -384,32 +559,23 @@ export function buildFfmpegRenderArgs(params: {
   preset?: string;
   crf?: number | string;
   frameInputs?: string[];
+  stageExtraInputs?: readonly string[];
+  sceneGraphicInputs?: readonly FfmpegTimedImageInput[];
   overlayInputs?: readonly FfmpegOverlayInput[];
+  watermarkInput?: string;
+  coverInput?: string;
   sfxInputs?: readonly string[];
   fps?: number;
 }) {
+  const fpsStr = String(params.fps ?? 30);
   const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
   const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
-  const inputArgs = params.concatScriptPath
-    ? ["-f", "concat", "-safe", "0", "-i", resolve(params.concatScriptPath)]
-    : ["-i", resolve(params.inputVideo)];
-  const frameArgs = (params.frameInputs ?? []).flatMap((file) => [
-    "-framerate", String(params.fps ?? 30), "-i", resolve(file),
-  ]);
-  const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
-    item.isGif
-      ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : ["-loop", "1", "-framerate", String(params.fps ?? 30), "-i", resolve(item.filePath)],
-  );
-  const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
 
   return [
     "-v", "error",
     "-y",
-    ...inputArgs,
-    ...frameArgs,
-    ...overlayArgs,
-    ...sfxArgs,
+    ...collectPrimaryInputArgs(params, fpsStr),
+    ...collectPostInputArgs(params, fpsStr),
     "-filter_complex_script", resolve(params.filterScriptPath),
     "-map", "[vout]",
     "-map", params.audioOutLabel,
