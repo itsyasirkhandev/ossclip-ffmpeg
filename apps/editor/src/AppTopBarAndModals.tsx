@@ -7,6 +7,7 @@ import { ProjectPicker } from "./ProjectPicker";
 import { RenderModal } from "./RenderModal";
 import { ThumbnailPanel } from "./ThumbnailPanel";
 import { CleanupPanel } from "./CleanupPanel";
+import { LibraryManagerModal } from "./LibraryManagerModal";
 import { YoutubePanel } from "./YoutubePanel";
 import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
@@ -199,7 +200,7 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
 };
 
 const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, addBlurAtPlayhead } = s;
+  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, showLibrary, setShowLibrary, addBlurAtPlayhead } = s;
   const openTitle = workdirPath
     ? `Open another project (currently ${workdirPath})`
     : "Open another project";
@@ -266,8 +267,18 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         Cleanup
       </button>
       <button
+        type="button"
         className="ossclip-btn"
-        data-testid="add-blur-top-button"
+        data-testid="library-button"
+        style={{ ...ghostButton, ...(showLibrary ? { borderColor: "#5b8cff" } : {}) }}
+        onClick={() => setShowLibrary(true)}
+        title="Add, edit, or remove logos, images, and GIFs in your library"
+      >
+        Library
+      </button>
+      <button
+        className="ossclip-btn"
+        data-testid="add-blur-top-button" 
         style={ghostButton}
         onClick={addBlurAtPlayhead}
         disabled={!live}
@@ -329,6 +340,7 @@ const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
     {s.showCleanup ? (
       <CleanupPanel cutlist={s.cleanupCutlist} edits={s.edits} onClose={() => s.setShowCleanup(false)} />
     ) : null}
+    {s.showLibrary ? <LibraryManagerModal onClose={() => s.setShowLibrary(false)} /> : null}
   </>
 );
 

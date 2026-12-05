@@ -37,6 +37,7 @@ import { lastFlagValue, thumbnailPanelState, type ThumbnailPanelState } from "./
 import { captionRegenProvider } from "./caption-regen-panel";
 import { binOnPath } from "./llm-detect";
 import { fetchLibraryBytes } from "./library-fetch";
+import { fetchIconifySvg } from "./iconify";
 import { NO_SUCH_LOGO_CANDIDATE, logoCandidatePath } from "./logo-candidate-file";
 import { publishConfigured } from "./publish-helpers";
 import {
@@ -66,6 +67,21 @@ const tooBigSource = (size: number): SourceBytes => {
   const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
   return refuseSource(`file is ${mb(size)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB`);
 };
+
+async function readIconifySourceBytes(
+  iconify: { id: string; color?: string },
+  libraryFetch: typeof fetch | undefined,
+): Promise<SourceBytes> {
+  try {
+    const bytes = await fetchIconifySvg(iconify.id, {
+      ...(iconify.color ? { color: iconify.color } : {}),
+      fetch: libraryFetch,
+    });
+    return { ok: true, bytes };
+  } catch (err) {
+    return refuseSource(err instanceof Error ? err.message : String(err));
+  }
+}
 
 async function readBoundedLocalFile(
   filePath: string,
@@ -342,6 +358,7 @@ export function createEditContext(opts: EditServerOptions): EditContext {
         if (file === null) return refuseSource(NO_SUCH_LOGO_CANDIDATE);
         return readBoundedLocalFile(file, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE);
       }
+      if ("iconify" in source) return readIconifySourceBytes(source.iconify, opts.libraryFetch);
       return { ok: true, bytes: Buffer.from(source.data, "base64") };
     },
     currentYoutubePack: async () => {

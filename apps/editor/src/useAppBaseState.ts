@@ -404,6 +404,7 @@ function useAppModalFlags() {
   const [showCover, setShowCover] = useState(false);
   const [showPublish, setShowPublish] = useState(false);
   const [showCleanup, setShowCleanup] = useState(false);
+  const [showLibrary, setShowLibrary] = useState(false);
   useEffect(() => {
     if (!showYoutubeMenu) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -434,6 +435,8 @@ function useAppModalFlags() {
     setShowPublish,
     showCleanup,
     setShowCleanup,
+    showLibrary,
+    setShowLibrary,
     deletePlan,
     setDeletePlan,
     deleteWordsPlan,

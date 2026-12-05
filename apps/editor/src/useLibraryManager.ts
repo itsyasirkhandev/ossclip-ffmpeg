@@ -1,0 +1,199 @@
+import type React from "react";
+import { useMemo, useState } from "react";
+import {
+  addLibraryOverlay,
+  deleteLibraryOverlay,
+  updateLibraryOverlay,
+} from "./overlayTrayApi";
+import { filterLibrary, parseAliases, type LibraryEntryMeta } from "./overlayTrayModel";
+import { useMountedRef } from "./useNativeDialog";
+import {
+  createOverlaySourceHandlers,
+  useOverlayLibraryData,
+  useOverlayTrayDerived,
+  useOverlayTrayFormState,
+} from "./useOverlayTrayController";
+
+export type LibraryManagerTab = "browse" | "add" | "iconify";
+export type LibraryKindFilter = "all" | "logo" | "image" | "gif";
+
+export interface EditDraft {
+  id: string;
+  name: string;
+  aliases: string;
+  kind: "logo" | "image" | "gif";
+  look: "overlay" | "card";
+  muted: boolean;
+}
+
+function draftFromEntry(entry: LibraryEntryMeta): EditDraft {
+  return {
+    id: entry.id,
+    name: entry.names[0] ?? entry.id,
+    aliases: entry.names.slice(1).join(", "),
+    kind: entry.kind,
+    look: entry.look ?? "overlay",
+    muted: entry.sound === null,
+  };
+}
+
+function buildAddModel(
+  form: ReturnType<typeof useOverlayTrayFormState>,
+  derived: ReturnType<typeof useOverlayTrayDerived>,
+  handlers: ReturnType<typeof createOverlaySourceHandlers>,
+) {
+  return {
+    paste: form.paste,
+    pasteError: derived.pasted.ok ? null : derived.pasted.error,
+    droppedFileName: form.dropped?.fileName ?? null,
+    selectedIconifyId: form.iconifyPick?.id ?? null,
+    name: form.name,
+    onNameChange: form.onNameChange,
+    aliases: form.aliases,
+    setAliases: form.setAliases,
+    kind: form.kind,
+    setKind: form.setKind,
+    dragOver: form.dragOver,
+    setDragOver: form.setDragOver,
+    given: derived.given,
+    preview: derived.preview,
+    canSave: derived.source !== null,
+    onPasteChange: handlers.onPasteChange,
+    onUploadFile: handlers.onDropFile,
+    onSelectIconify: handlers.onSelectIconify,
+  };
+}
+
+function useManagerMutations(args: {
+  setEntries: React.Dispatch<React.SetStateAction<LibraryEntryMeta[] | null>>;
+  setError: (msg: string | null) => void;
+  setEditing: (d: EditDraft | null) => void;
+  setConfirmDeleteId: (id: string | null) => void;
+  setTab: (t: LibraryManagerTab) => void;
+}) {
+  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab } = args;
+  const [busy, setBusy] = useState(false);
+  const mounted = useMountedRef();
+
+  const runWork = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    let errMsg: string | null = null;
+    try {
+      await work();
+    } catch (e) {
+      errMsg = e instanceof Error ? e.message : String(e);
+    } finally {
+      setBusy(false);
+    }
+    if (errMsg !== null && mounted.current) setError(errMsg);
+  };
+
+  const commitEdit = (draft: EditDraft) => {
+    const trimmed = draft.name.trim();
+    if (trimmed === "") {
+      setError("Give it a name (it is what the transcript is matched against)");
+      return;
+    }
+    void runWork(async () => {
+      const updated = await updateLibraryOverlay({
+        id: draft.id,
+        name: trimmed,
+        aliases: parseAliases(draft.aliases, trimmed),
+        kind: draft.kind,
+        look: draft.look === "card" ? "card" : null,
+        sound: draft.muted ? null : undefined,
+      });
+      if (!mounted.current) return;
+      setEntries((prev) => (prev ?? []).map((e) => (e.id === updated.id ? updated : e)));
+      setEditing(null);
+    });
+  };
+
+  const commitDelete = (id: string, editingId: string | null) => {
+    void runWork(async () => {
+      await deleteLibraryOverlay(id);
+      if (!mounted.current) return;
+      setEntries((prev) => (prev ?? []).filter((e) => e.id !== id));
+      setConfirmDeleteId(null);
+      if (editingId === id) setEditing(null);
+    });
+  };
+
+  const commitCreate = (
+    name: string,
+    aliases: string,
+    kind: "logo" | "image" | "gif",
+    source: { data: string; mimeType: string },
+    onReset: () => void,
+  ) => {
+    const trimmed = name.trim();
+    if (trimmed === "") {
+      setError("Give it a name (it is what the transcript is matched against)");
+      return;
+    }
+    void runWork(async () => {
+      const aliasList = parseAliases(aliases, trimmed);
+      const created = await addLibraryOverlay({
+        name: trimmed,
+        ...(aliasList.length > 0 ? { aliases: aliasList } : {}),
+        kind,
+        source,
+      });
+      if (!mounted.current) return;
+      setEntries((prev) => {
+        const list = prev ?? [];
+        return list.some((e) => e.id === created.id)
+          ? list.map((e) => (e.id === created.id ? created : e))
+          : [...list, created];
+      });
+      onReset();
+      setTab("browse");
+    });
+  };
+
+  return { busy, commitEdit, commitDelete, commitCreate };
+}
+
+export function useLibraryManager(previewDelayMs: number) {
+  const [tab, setTab] = useState<LibraryManagerTab>("browse");
+  const [query, setQuery] = useState("");
+  const [kindFilter, setKindFilter] = useState<LibraryKindFilter>("all");
+  const [editing, setEditing] = useState<EditDraft | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const { library: entries, setLibrary: setEntries } = useOverlayLibraryData(setError);
+  const form = useOverlayTrayFormState(undefined);
+  const derived = useOverlayTrayDerived(form, entries, query, previewDelayMs);
+  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab });
+  const handlers = createOverlaySourceHandlers(form, setError);
+
+  const filtered = useMemo(() => {
+    const byName = filterLibrary(entries ?? [], query);
+    return kindFilter === "all" ? byName : byName.filter((e) => e.kind === kindFilter);
+  }, [entries, query, kindFilter]);
+
+  const startEdit = (entry: LibraryEntryMeta) => {
+    setConfirmDeleteId(null);
+    setError(null);
+    setEditing(draftFromEntry(entry));
+  };
+
+  const saveNewItem = () => {
+    if (mut.busy || derived.preview.status !== "ok") return;
+    const source = { data: derived.preview.preview.data, mimeType: derived.preview.preview.mimeType };
+    mut.commitCreate(form.name, form.aliases, form.kind, source, form.reset);
+  };
+
+  return {
+    tab, setTab, query, setQuery, kindFilter, setKindFilter,
+    entries, filtered, editing, setEditing, confirmDeleteId, setConfirmDeleteId,
+    busy: mut.busy, error,
+    startEdit,
+    saveEdit: () => { if (editing && !mut.busy) mut.commitEdit(editing); },
+    confirmDelete: (id: string) => { if (!mut.busy) mut.commitDelete(id, editing?.id ?? null); },
+    saveNewItem,
+    add: buildAddModel(form, derived, handlers),
+  };
+}

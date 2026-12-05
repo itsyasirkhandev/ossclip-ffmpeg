@@ -7,14 +7,14 @@
 }
 
 .ossclip-topbar {
-  gap: 14px;
-  padding: 10px 20px;
+  gap: 10px;
+  padding: 10px 16px;
 }
 
 .ossclip-topbar-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   align-items: center;
 }
 

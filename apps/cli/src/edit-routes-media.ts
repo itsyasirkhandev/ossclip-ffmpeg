@@ -28,6 +28,7 @@ import {
   IMAGE_SANDBOX_HEADERS,
   LIBRARY_BODY_MAX_BYTES,
   LibraryAddBodySchema,
+  LibraryIconifySourceSchema,
   MIME,
   isInside,
   isJsonRequest,
@@ -39,6 +40,7 @@ import {
   type SendFn,
 } from "./edit-http";
 import { type EditContext } from "./edit-context";
+import { handleIconifySearch, handleIconifySvg, handleLibraryDelete, handleLibraryUpdate } from "./edit-routes-library-manage";
 
 const CandidateIndexSchema = z.string().regex(/^[0-3]$/);
 const LibraryPreviewBodySchema = z.object({
@@ -46,6 +48,7 @@ const LibraryPreviewBodySchema = z.object({
     z.strictObject({ url: z.string().min(1) }),
     z.strictObject({ path: z.string().min(1) }),
     z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
+    LibraryIconifySourceSchema,
   ]),
 });
 
@@ -375,6 +378,10 @@ const MEDIA_ROUTES: Record<string, MediaHandler> = {
   "GET /api/logo-candidates/file": (ctx, req, res, url, send) => handleGetLogoCandidateFile(ctx, req, res, url, send),
   "POST /api/library/preview": (ctx, req, _res, _url, send) => handleLibraryPreview(ctx, req, send),
   "POST /api/library": (ctx, req, _res, _url, send) => handleLibraryAdd(ctx, req, send),
+  "GET /api/iconify/search": (ctx, _req, _res, url, send) => handleIconifySearch(ctx, url, send),
+  "GET /api/iconify/svg": (ctx, _req, res, url, send) => handleIconifySvg(ctx, res, url, send),
+  "PATCH /api/library/item": (ctx, req, _res, _url, send) => handleLibraryUpdate(ctx, req, send, readValidatedJson),
+  "DELETE /api/library/item": (ctx, _req, _res, url, send) => handleLibraryDelete(ctx, url, send),
   "GET /api/overlays/plan": (ctx, _req, _res, _url, send) => handleGetOverlaysPlan(ctx, send),
   "POST /api/overlays/stage": (ctx, req, _res, _url, send) => handleOverlaysStage(ctx, req, send),
   "POST /api/overlays/match": (ctx, req, _res, _url, send) => handleOverlaysMatch(ctx, req, send),

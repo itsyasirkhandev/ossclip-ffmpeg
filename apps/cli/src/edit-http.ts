@@ -231,6 +231,13 @@ export const IMAGE_FORMAT_MIME: Record<ImageFormat, string> = {
 
 export const LIBRARY_BODY_MAX_BYTES = Math.ceil((LIBRARY_MAX_BYTES * 4) / 3) + 64 * 1024;
 
+export const LibraryIconifySourceSchema = z.strictObject({
+  iconify: z.strictObject({
+    id: z.string().min(1),
+    color: z.string().min(1).optional(),
+  }),
+});
+
 export const LibraryAddBodySchema = z.object({
   name: z.string().trim().min(1).max(80),
   aliases: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
@@ -240,6 +247,7 @@ export const LibraryAddBodySchema = z.object({
     z.strictObject({ path: z.string().min(1) }),
     z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
     z.strictObject({ candidate: z.strictObject({ suggestion: z.string(), n: z.number().int().min(0).max(3) }) }),
+    LibraryIconifySourceSchema,
   ]),
 });
 
