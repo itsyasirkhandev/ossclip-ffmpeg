@@ -19,21 +19,29 @@ export type LibraryKindFilter = "all" | "logo" | "image" | "gif";
 
 export interface EditDraft {
   id: string;
+  format: LibraryEntryMeta["format"];
   name: string;
   aliases: string;
   kind: "logo" | "image" | "gif";
   look: "overlay" | "card";
   muted: boolean;
+  /** undefined = keep existing, null = remove background, "#rrggbb" = set/update background */
+  bg: string | null | undefined;
+  /** undefined = keep existing, "#rrggbb" = apply monochrome tint */
+  tint: string | undefined;
 }
 
 function draftFromEntry(entry: LibraryEntryMeta): EditDraft {
   return {
     id: entry.id,
+    format: entry.format,
     name: entry.names[0] ?? entry.id,
     aliases: entry.names.slice(1).join(", "),
     kind: entry.kind,
     look: entry.look ?? "overlay",
     muted: entry.sound === null,
+    bg: undefined,
+    tint: undefined,
   };
 }
 
@@ -70,9 +78,10 @@ function useManagerMutations(args: {
   setEditing: (d: EditDraft | null) => void;
   setConfirmDeleteId: (id: string | null) => void;
   setTab: (t: LibraryManagerTab) => void;
+  bumpImageVersion: () => void;
   onItemUpdated?: (entryId: string) => void;
 }) {
-  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab, onItemUpdated } = args;
+  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab, bumpImageVersion, onItemUpdated } = args;
   const [busy, setBusy] = useState(false);
   const mounted = useMountedRef();
 
@@ -104,9 +113,12 @@ function useManagerMutations(args: {
         kind: draft.kind,
         look: draft.look === "card" ? "card" : null,
         sound: draft.muted ? null : undefined,
+        ...(draft.format === "svg" && draft.bg !== undefined ? { bg: draft.bg } : {}),
+        ...(draft.format === "svg" && draft.tint !== undefined ? { color: draft.tint } : {}),
       });
       if (!mounted.current) return;
       setEntries((prev) => (prev ?? []).map((e) => (e.id === updated.id ? updated : e)));
+      if (draft.bg !== undefined || draft.tint !== undefined) bumpImageVersion();
       setEditing(null);
       onItemUpdated?.(updated.id);
     });
@@ -165,11 +177,13 @@ export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entry
   const [editing, setEditing] = useState<EditDraft | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [imageVersion, setImageVersion] = useState(0);
+  const bumpImageVersion = () => setImageVersion((v) => v + 1);
 
   const { library: entries, setLibrary: setEntries } = useOverlayLibraryData(setError);
   const form = useOverlayTrayFormState(undefined);
   const derived = useOverlayTrayDerived(form, entries, query, previewDelayMs);
-  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab, onItemUpdated });
+  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab, bumpImageVersion, onItemUpdated });
   const handlers = createOverlaySourceHandlers(form, setError);
 
   const filtered = useMemo(() => {
@@ -192,7 +206,7 @@ export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entry
   return {
     tab, setTab, query, setQuery, kindFilter, setKindFilter,
     entries, filtered, editing, setEditing, confirmDeleteId, setConfirmDeleteId,
-    busy: mut.busy, error,
+    busy: mut.busy, error, imageVersion,
     startEdit,
     saveEdit: () => { if (editing && !mut.busy) mut.commitEdit(editing); },
     confirmDelete: (id: string) => { if (!mut.busy) mut.commitDelete(id, editing?.id ?? null); },

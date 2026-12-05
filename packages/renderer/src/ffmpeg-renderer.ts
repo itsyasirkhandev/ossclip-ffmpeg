@@ -11,6 +11,7 @@ import {
   overlayFits,
   overlayGeometryFor,
   redactionsPropsFor,
+  sfxCuesFor,
 } from "@ossclip/scenes";
 import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
@@ -19,6 +20,7 @@ import {
   buildFfmpegRenderArgs,
   generateFfconcatScript,
   type FfmpegOverlaySpec,
+  type FfmpegSfxSpec,
   type FrameGraphSpec,
 } from "./ffmpeg-filtergraph";
 import { escapeFilterPath, generateAssSubtitles, generateCoverAss } from "./ffmpeg-subtitles";
@@ -57,21 +59,34 @@ export function parseFfmpegRenderProgress(
 
 function toPixelOverlaySpec(
   filePath: string,
-  cue: { atSec: number; endSec: number; look: "overlay" | "card" },
+  cue: { atSec: number; endSec: number; look: "overlay" | "card"; rect?: unknown },
   rect: { x: number; y: number; w: number; h: number },
   width: number,
   height: number,
 ): FfmpegOverlaySpec {
+  const align: "bottom" | "center" = cue.look === "overlay" && !cue.rect ? "bottom" : "center";
   return {
     filePath,
     atSec: cue.atSec,
     endSec: cue.endSec,
     look: cue.look,
+    align,
     x: Math.round(rect.x * width),
     y: Math.round(rect.y * height),
     w: Math.round(rect.w * width),
     h: Math.round(rect.h * height),
   };
+}
+
+function resolveFfmpegSfxSpecs(props: ProductionCompProps, publicDir: string): FfmpegSfxSpec[] {
+  const cues = sfxCuesFor(props.sfxCues);
+  const out: FfmpegSfxSpec[] = [];
+  for (const c of cues) {
+    const filePath = isAbsolute(c.soundFile) ? c.soundFile : join(publicDir, c.soundFile);
+    if (!existsSync(filePath)) continue;
+    out.push({ filePath, atSec: c.atSec, gain: c.gain });
+  }
+  return out;
 }
 
 function resolveOverlayRect(
@@ -261,6 +276,7 @@ export async function renderProductionFfmpeg(
   const redactions = props.redactions ? redactionsPropsFor(props.redactions) : undefined;
   const rawOverlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
   const overlaySpecs = await rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir);
+  const sfxSpecs = resolveFfmpegSfxSpecs(props, opts.publicDir);
 
   const graph = buildFfmpegFilterGraph({
     spans,
@@ -272,6 +288,7 @@ export async function renderProductionFfmpeg(
     frame,
     redactions,
     overlays: overlaySpecs.length > 0 ? overlaySpecs : undefined,
+    sfx: sfxSpecs.length > 0 ? sfxSpecs : undefined,
   });
 
   const filterScriptPath = join(opts.publicDir, "filter_complex.txt");
@@ -287,6 +304,7 @@ export async function renderProductionFfmpeg(
     crf: opts.crf,
     frameInputs: graph.frameInputs,
     overlayInputs: graph.overlayInputs,
+    sfxInputs: graph.sfxInputs,
     fps: props.settings?.fps,
   });
 

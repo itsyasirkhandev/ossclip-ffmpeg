@@ -1,5 +1,6 @@
 import React from "react";
 import { ModalShell } from "./ModalShell";
+import { LibraryEditSvgColors } from "./LibraryEditSvgColors";
 import { OverlayTrayIconify } from "./OverlayTrayIconify";
 import { overlayModalPanelStyle as panelStyle, overlayTabBtnActiveStyle as tabBtnActive, overlayTabBtnStyle as tabBtn, overlayTabsRowStyle as tabsRow } from "./overlayTrayStyles";
 import { OverlayTrayNewForm, OverlayTrayPasteDrop, OverlayTrayPreviewBox } from "./OverlayTrayParts";
@@ -117,6 +118,7 @@ const EditEntryForm: React.FC<{
       />
       Mute pop sound by default
     </label>
+    <LibraryEditSvgColors draft={draft} onChange={onChange} />
     <div style={actionRow}>
       <button type="button" data-testid="library-edit-cancel" style={secondaryBtn} disabled={busy} onClick={onCancel}>
         Cancel
@@ -130,16 +132,17 @@ const EditEntryForm: React.FC<{
 
 const LibraryEntryRow: React.FC<{
   entry: LibraryEntryMeta;
+  imageVersion: number;
   confirmingDelete: boolean;
   busy: boolean;
   onEdit: () => void;
   onRequestDelete: () => void;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
-}> = ({ entry, confirmingDelete, busy, onEdit, onRequestDelete, onCancelDelete, onConfirmDelete }) => (
+}> = ({ entry, imageVersion, confirmingDelete, busy, onEdit, onRequestDelete, onCancelDelete, onConfirmDelete }) => (
   <div data-testid={`library-row-${entry.id}`} style={entryRow}>
     <div style={thumbWrap}>
-      <img src={libraryFileUrl(entry.id)} alt="" width={40} height={40} draggable={false} style={rowImg} />
+      <img src={`${libraryFileUrl(entry.id)}&v=${imageVersion}`} alt="" width={40} height={40} draggable={false} style={rowImg} />
     </div>
     <div style={entryMeta}>
       <div style={entryTitleRow}>
@@ -196,12 +199,13 @@ const LibraryEntryRow: React.FC<{
 const LibraryEntriesList: React.FC<{
   entries: LibraryEntryMeta[] | null;
   filtered: LibraryEntryMeta[];
+  imageVersion: number;
   confirmDeleteId: string | null;
   busy: boolean;
   onStartEdit: (e: LibraryEntryMeta) => void;
   onSetConfirmDeleteId: (id: string | null) => void;
   onConfirmDelete: (id: string) => void;
-}> = ({ entries, filtered, confirmDeleteId, busy, onStartEdit, onSetConfirmDeleteId, onConfirmDelete }) => (
+}> = ({ entries, filtered, imageVersion, confirmDeleteId, busy, onStartEdit, onSetConfirmDeleteId, onConfirmDelete }) => (
   <div data-testid="library-manager-list" style={listBox}>
     {entries === null ? (
       <div style={muted}>Loading…</div>
@@ -216,6 +220,7 @@ const LibraryEntriesList: React.FC<{
         <LibraryEntryRow
           key={entry.id}
           entry={entry}
+          imageVersion={imageVersion}
           confirmingDelete={confirmDeleteId === entry.id}
           busy={busy}
           onEdit={() => onStartEdit(entry)}
@@ -235,6 +240,7 @@ const BrowseLibraryView: React.FC<{
   onKindFilterChange: (k: LibraryKindFilter) => void;
   entries: LibraryEntryMeta[] | null;
   filtered: LibraryEntryMeta[];
+  imageVersion: number;
   editing: EditDraft | null;
   onEditingChange: (d: EditDraft | null) => void;
   confirmDeleteId: string | null;
@@ -244,7 +250,7 @@ const BrowseLibraryView: React.FC<{
   onSaveEdit: () => void;
   onConfirmDelete: (id: string) => void;
 }> = ({
-  query, onQueryChange, kindFilter, onKindFilterChange, entries, filtered,
+  query, onQueryChange, kindFilter, onKindFilterChange, entries, filtered, imageVersion,
   editing, onEditingChange, confirmDeleteId, onSetConfirmDeleteId,
   busy, onStartEdit, onSaveEdit, onConfirmDelete,
 }) => (
@@ -293,6 +299,7 @@ const BrowseLibraryView: React.FC<{
     <LibraryEntriesList
       entries={entries}
       filtered={filtered}
+      imageVersion={imageVersion}
       confirmDeleteId={confirmDeleteId}
       busy={busy}
       onStartEdit={onStartEdit}
@@ -328,6 +335,7 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClos
             onKindFilterChange={m.setKindFilter}
             entries={m.entries}
             filtered={m.filtered}
+            imageVersion={m.imageVersion}
             editing={m.editing}
             onEditingChange={m.setEditing}
             confirmDeleteId={m.confirmDeleteId}

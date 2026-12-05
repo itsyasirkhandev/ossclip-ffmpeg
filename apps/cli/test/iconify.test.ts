@@ -9,6 +9,7 @@ import {
   parseIconifyId,
   searchIconify,
 } from "../src/iconify";
+import { applySvgTint, updateSvgBackground } from "../src/svg-style";
 
 const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
 
@@ -104,11 +105,31 @@ describe("applySvgBackground", () => {
     const raw = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100"/></svg>');
     const out = Buffer.from(applySvgBackground(raw, "#FFFFFF")).toString("utf8");
     expect(out).toContain('viewBox="-16 -16 132 132"');
-    expect(out).toContain('<rect x="-16" y="-16" width="132" height="132" rx="21.12" fill="#ffffff"/>');
+    expect(out).toContain('<rect data-ossclip-bg="1" x="-16" y="-16" width="132" height="132" rx="21.12" fill="#ffffff"/>');
   });
 
   it("rejects invalid background hex colors", () => {
     const raw = Buffer.from('<svg viewBox="0 0 24 24"></svg>');
     expect(() => applySvgBackground(raw, "not-a-color")).toThrow(/invalid background hex color/i);
+  });
+});
+
+describe("svg-style lossless update and tint", () => {
+  it("adds, updates, and removes SVG background cleanly and tints monochrome icons", () => {
+    const raw = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h24"/></svg>');
+    const withWhite = updateSvgBackground(raw, "#FFFFFF");
+    expect(Buffer.from(withWhite).toString("utf8")).toContain('data-ossclip-bg="1"');
+    const withDark = updateSvgBackground(withWhite, "#111116");
+    const darkStr = Buffer.from(withDark).toString("utf8");
+    expect(darkStr).toContain('fill="#111116"');
+    expect(darkStr.match(/data-ossclip-bg="1"/g)?.length).toBe(1);
+
+    const tinted = Buffer.from(applySvgTint(withDark, "#00E5A3")).toString("utf8");
+    expect(tinted).toContain('fill="#00e5a3"');
+    expect(tinted).toContain('fill="#111116"');
+
+    const stripped = Buffer.from(updateSvgBackground(withDark, null)).toString("utf8");
+    expect(stripped).not.toContain('data-ossclip-bg="1"');
+    expect(stripped).toContain('viewBox="0 0 24 24"');
   });
 });

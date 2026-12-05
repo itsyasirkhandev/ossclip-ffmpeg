@@ -87,6 +87,8 @@ export function updateLibraryOverlay(payload: {
   kind: "logo" | "image" | "gif";
   look?: "overlay" | "card" | null;
   sound?: string | null;
+  bg?: string | null;
+  color?: string;
 }): Promise<LibraryEntryMeta> {
   return sendJsonEntry<LibraryEntryMeta>("/api/library/item", "PATCH", payload);
 }
