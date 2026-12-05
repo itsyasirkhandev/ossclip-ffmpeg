@@ -63,7 +63,7 @@ export const App: React.FC = () => {
     aspect,
     viewZoom,
   );
-  const { edits, cleanupCutlist, sfxPlan, sfxSelection, redactionSelection, retranscribeRange, selection, selectScene, selectSfx, selectRedaction, playing, render, playerRef, mergedRedactions, clock, sfxWords, sfxMarkers } = s;
+  const { edits, cleanupCutlist, sfxPlan, sfxSelection, redactionSelection, retranscribeRange, selection, selectScene, selectSfxAndSeek, selectRedaction, playerRef, mergedRedactions, clock, sfxWords, sfxMarkers, overlayPlan, overlayMarkers, overlayWords, overlaySelection, selectOverlayAndSeek, overlaySoundsLive, addOverlayAt, findOverlayMatches, logoChips, openLogoSuggestion } = s;
 
   return (
     <div className="ossclip-shell" style={shell}>
@@ -112,7 +112,16 @@ export const App: React.FC = () => {
         sfxMarkers={sfxPlan.sfx === null ? null : sfxMarkers}
         sfxWords={sfxWords}
         sfxSelected={sfxSelection}
-        onSelectSfx={selectSfx}
+        onSelectSfx={selectSfxAndSeek}
+        overlayMarkers={overlayPlan.words === null ? null : overlayMarkers}
+        overlayWords={overlayWords}
+        overlaySelected={overlaySelection}
+        onSelectOverlay={selectOverlayAndSeek}
+        overlaySounds={overlaySoundsLive}
+        onAddOverlayAt={overlayPlan.words === null ? undefined : addOverlayAt}
+        onFindOverlayMatches={overlayPlan.words === null ? undefined : findOverlayMatches}
+        suggestionChips={logoChips}
+        onOpenSuggestion={openLogoSuggestion}
         redactions={mergedRedactions}
         resolvedRedactions={live.redactions ?? []}
         redactionSelected={redactionSelection}

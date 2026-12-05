@@ -126,6 +126,7 @@ function applyBoxHandle(start: GraphicRect, handle: BoxHandle, fdx: number, fdy:
 const PLAYER_CONTROLS_STRIP_PX = 64;
 
 export interface OverlayProps {
+  onOverlayPress?: (id: string, clientX: number, clientY: number) => void;
   /** The DOM node the Player mounted into — the coordinate space to hit-test. */
   stageRef: React.RefObject<HTMLDivElement>;
   selection: Selection | null;
@@ -339,6 +340,7 @@ type CaptionEditState = {
 type CanvasBoxFn = () => { left: number; top: number; w: number; h: number } | null;
 
 interface MouseDownCtx {
+  onOverlayPress?: (id: string, clientX: number, clientY: number) => void;
   stageRef: OverlayProps["stageRef"];
   boxRef: React.RefObject<HTMLDivElement>;
   redactionBoxRef: React.RefObject<HTMLDivElement>;
@@ -546,9 +548,15 @@ function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e:
 function handleOverlayMouseDown(ctx: MouseDownCtx, e: MouseEvent): void {
   const stage = ctx.stageRef.current;
   if (!stage || !stage.contains(e.target as Node) || isActiveTypingTarget(e.target)) return;
+  if (e.target instanceof Element && e.target.closest("[data-overlay-box]")) return;
   blurTypingElement();
   if (e.altKey || e.button !== 0 || tryStartExistingSelectionDrag(ctx, stage, e)) return;
   const el = elementBelow(e.clientX, e.clientY);
+  const overlayEl = el?.closest<HTMLElement>("[data-edit-overlay]");
+  if (overlayEl && ctx.onOverlayPress) {
+    ctx.onOverlayPress(overlayEl.dataset.editOverlay!, e.clientX, e.clientY);
+    return;
+  }
   const hit = findEditableFrom(el);
   if (!hit) {
     handleNonEditableStageClick(ctx, stage, el, e);
@@ -1331,9 +1339,11 @@ function editorOwnsPointerDown(
   const target = e.target as Node;
   if (selectionRef.current?.elementId && boxRef.current?.contains(target)) return true;
   if (redactionSelectionRef.current && redactionBoxRef.current?.contains(target)) return true;
+  const below = elementBelow(e.clientX, e.clientY);
   return (
     findRedactionAt(stage, e.clientX, e.clientY) !== null ||
-    findEditableFrom(elementBelow(e.clientX, e.clientY)) !== null
+    findEditableFrom(below) !== null ||
+    below?.closest("[data-edit-overlay]") != null
   );
 }
 
@@ -1455,6 +1465,7 @@ function useOverlayState({
   hasOldClockPreimage = ALWAYS_TRUE,
   toSourceSec = null,
   onClockRefused = NOOP_CLOCK_REFUSED,
+  onOverlayPress,
   redactionSelection = null,
   onSelectRedaction,
   activeRedactions = EMPTY_REDACTIONS,
@@ -1535,8 +1546,9 @@ function useOverlayState({
         settings,
         activeRedactions,
         onSelectRedaction,
+        onOverlayPress,
       }),
-    [stageRef, select, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset],
+    [stageRef, select, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset],
   );
 
   useEffect(
@@ -1635,6 +1647,7 @@ function useOverlayState({
       onClockRefused,
       autoRedactionIds,
       onSelectRedaction,
+      onOverlayPress,
     ],
   );
 

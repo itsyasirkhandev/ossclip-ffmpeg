@@ -49,6 +49,24 @@ if (!existsSync(readyMarker)) {
 // unchanged and keeps the two ends (webServer + spec) unambiguously in sync.
 process.env.OSSCLIP_E2E_WORKDIR = WORKDIR;
 
+const HOME_DIR = `${WORKDIR}-home`;
+const homeMarker = join(HOME_DIR, ".fixture-ready");
+if (!existsSync(homeMarker)) {
+  rmSync(HOME_DIR, { recursive: true, force: true });
+  mkdirSync(join(HOME_DIR, ".ossclip"), { recursive: true });
+  cpSync(fileURLToPath(new URL("./e2e/fixtures/library", import.meta.url)), join(HOME_DIR, ".ossclip", "library"), {
+    recursive: true,
+  });
+  mkdirSync(join(HOME_DIR, "assets"), { recursive: true });
+  cpSync(fileURLToPath(new URL("./e2e/fixtures/clean-edit.png", import.meta.url)), join(HOME_DIR, "assets", "clean-edit.png"));
+  writeFileSync(homeMarker, "");
+}
+process.env.OSSCLIP_E2E_HOME = HOME_DIR;
+
+const EDIT_PORT = Number(process.env.E2E_EDIT_PORT ?? 5174);
+const VITE_PORT = Number(process.env.E2E_VITE_PORT ?? 5173);
+const vitePortOverridden = process.env.E2E_VITE_PORT !== undefined || process.env.E2E_EDIT_PORT !== undefined;
+
 export default defineConfig({
   testDir: "./e2e",
   // Retry ON CI ONLY. This suite drives real timing — a video element
@@ -67,7 +85,7 @@ export default defineConfig({
   // specs running in a parallel worker. A dependent project serializes it:
   // `landscape` starts only after `main` has fully finished.
   projects: [
-    { name: "main", testIgnore: /(landscape|renderflow|recut|sliver-cut)\.spec\.ts/ },
+    { name: "main", testIgnore: /(landscape|renderflow|recut|sliver-cut|overlays|logo-finder)\.spec\.ts/ },
     { name: "landscape", testMatch: /landscape\.spec\.ts/, dependencies: ["main"] },
     // Writes a command.json into the shared workdir (the main project's
     // R11 test asserts its ABSENCE), so it runs last, serialized.
@@ -82,9 +100,11 @@ export default defineConfig({
     // (the 2026-08-31 ADK crash) and restores it after — serialized behind
     // everything for the same reason the other rewriters are.
     { name: "sliver-cut", testMatch: /sliver-cut\.spec\.ts/, dependencies: ["recut"] },
+    { name: "overlays", testMatch: /overlays\.spec\.ts/, dependencies: ["sliver-cut"] },
+    { name: "logo-finder", testMatch: /logo-finder\.spec\.ts/, dependencies: ["overlays"] },
   ],
   use: {
-    baseURL: "http://127.0.0.1:5173",
+    baseURL: `http://127.0.0.1:${VITE_PORT}`,
     // Tall enough that the stage (≈676px) AND the timeline below it are both
     // inside the viewport: several specs drive raw `page.mouse` events at
     // measured coordinates, and raw mouse — unlike locator.click() — never
@@ -110,7 +130,7 @@ export default defineConfig({
       // `pnpm ossclip` is a root-level script (apps/editor has no such
       // script of its own), so this must run from the monorepo root rather
       // than the default cwd (this config file's directory).
-      command: `pnpm ossclip edit ${WORKDIR} --no-open`,
+      command: `node_modules/.bin/tsx apps/cli/src/index.ts edit ${WORKDIR} --no-open --port ${EDIT_PORT}`,
       cwd: "../..",
       // Opening WORKDIR records it as a recent project (edit.ts's
       // `recordRecentProject`). Aim that write at a tmp dir, or every e2e run
@@ -118,14 +138,14 @@ export default defineConfig({
       // at the 12-entry cap, evicts a project they actually produced
       // (2026-09-29). `recentDir` cannot help here — this is the CLI, not a
       // test harness — so the env seam on recentsPath is the only lever.
-      env: { OSSCLIP_RECENTS_DIR: join(tmpdir(), "ossclip-e2e-recents") },
-      port: 5174,
+      env: { HOME: HOME_DIR, USERPROFILE: HOME_DIR, OSSCLIP_RECENTS_DIR: join(tmpdir(), "ossclip-e2e-recents") },
+      port: EDIT_PORT,
       // Deliberately NOT reused: this server's whole identity is the fresh
       // per-run WORKDIR above. Reusing a server left running from a prior
       // invocation would silently point every request at that OLD run's
       // (possibly already-mutated) directory instead of this one's.
       reuseExistingServer: false,
     },
-    { command: "pnpm --filter @ossclip/editor dev", port: 5173, reuseExistingServer: true },
+    { command: "pnpm --filter @ossclip/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
   ],
 });

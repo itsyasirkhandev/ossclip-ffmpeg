@@ -4,6 +4,8 @@ import type { PlayerRef } from "@remotion/player";
 import type { CaptionKeyMigration, Redaction, Segment } from "@ossclip/core/browser";
 import { useEdits } from "./useEdits";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
+import type { OverlayPlan, OverlayTrayRequest } from "./overlayLane";
+import type { OverlayImageBoxHandle, OverlayRectPreview } from "./OverlayImageBox";
 import type { GraphicPreview, RedactionPreview, Selection, VideoPreview } from "./Overlay";
 import type { RunInfo } from "./Inspector";
 import { EMPTY_LUT_MENU, type LutMenu } from "./colorPanel";
@@ -181,6 +183,7 @@ function useAppProjectData() {
   const [autoRedactions, setAutoRedactions] = useState<Redaction[]>([]);
   const [redactionSelection, setRedactionSelection] = useState<string | null>(null);
   const [redactionPreview, setRedactionPreview] = useState<RedactionPreview | null>(null);
+
   /**
    * One range re-decode in flight at a time, client side (Phase A,
    * 2026-08-26). The server single-flights too (409), but a chip that fires
@@ -190,7 +193,7 @@ function useAppProjectData() {
   return { renderProps, setRenderProps, runInfo, setRunInfo, cleanupCutlist, setCleanupCutlist, transcriptDoc, setTranscriptDoc, sfxPlan, setSfxPlan, sfxLibrary, setSfxLibrary, lutMenu, setLutMenu, sfxSelection, setSfxSelection, autoRedactions, setAutoRedactions, redactionSelection, setRedactionSelection, redactionPreview, setRedactionPreview };
 }
 
-function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void) {
+function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void, setOverlaySelection: (id: string | null) => void) {
   const [error, setError] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
   // Sidebar width (field report 2026-08-31): user-draggable, persisted as a
@@ -215,21 +218,32 @@ function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRe
     setSelection(sel);
     setSfxSelection(null);
     setRedactionSelection(null);
-  }, [setSfxSelection, setRedactionSelection]);
+    setOverlaySelection(null);
+  }, [setSfxSelection, setRedactionSelection, setOverlaySelection]);
   const selectSfx = useCallback((key: string | null) => {
     setSfxSelection(key);
     if (key !== null) {
       setSelection(null);
       setRedactionSelection(null);
+      setOverlaySelection(null);
     }
-  }, [setSfxSelection, setRedactionSelection]);
+  }, [setSfxSelection, setRedactionSelection, setOverlaySelection]);
   const selectRedaction = useCallback((id: string | null) => {
     setRedactionSelection(id);
     if (id !== null) {
       setSelection(null);
       setSfxSelection(null);
+      setOverlaySelection(null);
     }
-  }, [setRedactionSelection, setSfxSelection]);
+  }, [setRedactionSelection, setSfxSelection, setOverlaySelection]);
+  const selectOverlay = useCallback((id: string | null) => {
+    setOverlaySelection(id);
+    if (id !== null) {
+      setSelection(null);
+      setSfxSelection(null);
+      setRedactionSelection(null);
+    }
+  }, [setOverlaySelection, setSfxSelection, setRedactionSelection]);
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
   // A live, uncommitted framing tweak (PLAN Task B3): the stage drag and the
@@ -240,7 +254,7 @@ function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRe
   // no workdir yet (required — there is nothing behind it) or when the top
   // bar's Open button raises it to switch. `required` is derived: no loaded
   // production means nothing to dismiss back to.
-  return { error, setError, selection, setSelection, sidebarW, setSidebarW, selectScene, selectSfx, selectRedaction, playing, setPlaying, rate, setRate, videoPreview, setVideoPreview };
+  return { error, setError, selection, setSelection, sidebarW, setSidebarW, selectScene, selectSfx, selectRedaction, selectOverlay, playing, setPlaying, rate, setRate, videoPreview, setVideoPreview };
 }
 
 function useAppPickerAndRenderState() {
@@ -489,8 +503,8 @@ function useAppModalFlags() {
   return { showShortcuts, setShowShortcuts, showThumbnail, setShowThumbnail, showYoutubeSeo, setShowYoutubeSeo, showYoutubeMenu, setShowYoutubeMenu, showCover, setShowCover, showPublish, setShowPublish, showCleanup, setShowCleanup, deletePlan, setDeletePlan, deleteWordsPlan, setDeleteWordsPlan, logsOpen, setLogsOpen };
 }
 
-function useAppUiState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void) {
-  const sel = useAppSelectionState(setSfxSelection, setRedactionSelection);
+function useAppUiState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void, setOverlaySelection: (id: string | null) => void) {
+  const sel = useAppSelectionState(setSfxSelection, setRedactionSelection, setOverlaySelection);
   const picker = useAppPickerAndRenderState();
   const stage = useAppStageRefs();
   const zoom = useAppViewZoom(stage.stageAreaRef, stage.stageAreaEl);
@@ -499,13 +513,28 @@ function useAppUiState(setSfxSelection: (k: string | null) => void, setRedaction
   return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals };
 }
 
+function useAppOverlayBaseState() {
+  const [overlayPlan, setOverlayPlan] = useState<{
+    overlays: OverlayPlan | null;
+    words: { text: string; start: number; end: number }[] | null;
+  }>({ overlays: null, words: null });
+  const [overlaySelection, setOverlaySelection] = useState<string | null>(null);
+  const [overlayTray, setOverlayTray] = useState<OverlayTrayRequest | null>(null);
+  const openOverlayTray = useCallback((req: OverlayTrayRequest) => setOverlayTray(req), []);
+  const [logoPopover, setLogoPopover] = useState<{ id: string; left: number; top: number } | null>(null);
+  const [overlayRectPreview, setOverlayRectPreview] = useState<OverlayRectPreview | null>(null);
+  const overlayImageBoxRef = useRef<OverlayImageBoxHandle>(null);
+  return { overlayPlan, setOverlayPlan, overlaySelection, setOverlaySelection, overlayTray, setOverlayTray, openOverlayTray, logoPopover, setLogoPopover, overlayRectPreview, setOverlayRectPreview, overlayImageBoxRef };
+}
+
 export function useAppBaseState() {
   const edits = useEdits();
   const notices = useAppNoticeFlags(edits);
   const dismissals = useAppDismissals();
   const proj = useAppProjectData();
-  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection);
-  return { edits, ...notices, ...dismissals, ...proj, ...ui };
+  const ov = useAppOverlayBaseState();
+  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection, ov.setOverlaySelection);
+  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui };
 }
 export type AppBaseState = ReturnType<typeof useAppBaseState>;
 

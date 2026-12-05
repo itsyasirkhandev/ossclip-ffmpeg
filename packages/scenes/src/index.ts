@@ -1,15 +1,25 @@
 export { EdlVideo, type EdlVideoProps } from "./EdlVideo";
 
-export { CaptionTrack, type CaptionTrackProps } from "./CaptionTrack";
+export {
+  CaptionTrack,
+  captionAnchorForLine,
+  captionBottomAtFor,
+  captionTopAtFor,
+  type CaptionGeometryOpts,
+  type CaptionTrackProps,
+} from "./CaptionTrack";
 export { VideoStage } from "./VideoStage";
 export { SceneLayer } from "./SceneLayer";
 export { Watermark } from "./Watermark";
 export { CoverInVideo } from "./CoverInVideo";
 export { SfxTrack } from "./SfxTrack";
+export { OverlayTrack, overlayCuesFor, type OverlayCueProps } from "./overlay-track";
 export * from "./stage";
 export * from "./watermark-layout";
 export * from "./cover-in-video";
 export * from "./sfx-track";
+export * from "./overlay-rect";
+export * from "./overlay-room";
 export * from "./punch-plan";
 export * from "./color-grade";
 export * from "./caption-visibility";

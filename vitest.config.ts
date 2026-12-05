@@ -1,8 +1,13 @@
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { configDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      "@ossclip/scenes/geometry": resolve(__dirname, "packages/scenes/src/geometry.ts"),
+    },
+  },
   test: {
     // The editor's Playwright smoke test (apps/editor/e2e/edit.spec.ts) uses
     // its own runner (`playwright test`, see apps/editor/playwright.config.ts)

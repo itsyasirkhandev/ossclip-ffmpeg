@@ -24,6 +24,7 @@ import {
 } from "./timing";
 import type { useEdits } from "./useEdits";
 import { nearestSfxWord, sfxAudioUrl, type SfxMarker, type SfxWordAnchor } from "./sfxLane";
+import { overlayMediaUrl, type OverlayMarker, type SuggestionChip } from "./overlayLane";
 import {
   previewVolume,
   sfxPreloadIds,
@@ -162,6 +163,15 @@ export interface TimelineProps {
   resolvedRedactions?: readonly ResolvedRedaction[];
   redactionSelected?: string | null;
   onSelectRedaction?: (id: string | null) => void;
+  overlayMarkers?: readonly OverlayMarker[] | null;
+  overlayWords?: readonly SfxWordAnchor[];
+  overlaySelected?: string | null;
+  onSelectOverlay?: (id: string | null) => void;
+  overlaySounds?: readonly SfxPlaybackMarker[];
+  onAddOverlayAt?: (sec: number) => void;
+  onFindOverlayMatches?: () => Promise<string>;
+  suggestionChips?: readonly SuggestionChip[];
+  onOpenSuggestion?: (id: string, anchor: { left: number; top: number }) => void;
 }
 
 interface DragState {
@@ -503,6 +513,19 @@ function useTimelineCoreRefs(playerRef: TimelineProps["playerRef"]) {
   return { trackRef, dragRef, scrubbingRef, blockPressRef, lastPageRef, frame, setFrame, frameRef };
 }
 
+function useTimelineOverlayState() {
+  const overlayPressRef = useRef<{ marker: OverlayMarker; startX: number; moved: boolean } | null>(null);
+  const [overlayDrag, setOverlayDrag] = useState<{ id: string; word: number; atSec: number } | null>(null);
+  const overlayDragRef = useRef(overlayDrag);
+  useEffect(() => {
+    overlayDragRef.current = overlayDrag;
+  }, [overlayDrag]);
+  const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
+  const [overlayMatching, setOverlayMatching] = useState(false);
+  const [overlayMatchStatus, setOverlayMatchStatus] = useState<string | null>(null);
+  return { overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef, overlayMenu, setOverlayMenu, overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus };
+}
+
 function useTimelineAuxState() {
   const [chipMenu, setChipMenu] = useState<{ x: number; y: number; seam: RemovalSeam } | null>(null);
   const sfxPressRef = useRef<{ marker: SfxMarker; startX: number; moved: boolean } | null>(null);
@@ -520,7 +543,13 @@ function useTimelineAuxState() {
   useEffect(() => {
     blurDragRef.current = blurDrag;
   }, [blurDrag]);
-  return { chipMenu, setChipMenu, sfxPressRef, sfxDrag, setSfxDrag, sfxDragRef, blurPressRef, blurDrag, setBlurDrag, blurDragRef };
+  const ov = useTimelineOverlayState();
+  return {
+    chipMenu, setChipMenu,
+    sfxPressRef, sfxDrag, setSfxDrag, sfxDragRef,
+    ...ov,
+    blurPressRef, blurDrag, setBlurDrag, blurDragRef,
+  };
 }
 
 function useTimelineZoom() {
@@ -556,7 +585,7 @@ function useTimelineZoom() {
 }
 
 function useTimelineMedia(props: TimelineProps) {
-  const { cues, videoSrc, toSourceSec, playerRef, fps, sfxMarkers = null } = props;
+  const { cues, videoSrc, toSourceSec, playerRef, fps, sfxMarkers = null, overlaySounds = NO_SOUNDS } = props;
   const takeThumbTimes = React.useMemo(
     () =>
       toSourceSec
@@ -566,12 +595,16 @@ function useTimelineMedia(props: TimelineProps) {
   );
   const takeThumbs = useTakeThumbs(videoSrc, takeThumbTimes);
   const [sfxPreview, setSfxPreview] = useState(true);
-  useSfxPreview(playerRef, fps, sfxMarkers, sfxPreview);
+  const previewMarkers = React.useMemo<readonly SfxPlaybackMarker[] | null>(() => {
+    if (sfxMarkers === null && overlaySounds.length === 0) return null;
+    return [...(sfxMarkers ?? []), ...overlaySounds].sort((a, b) => a.atSec - b.atSec);
+  }, [sfxMarkers, overlaySounds]);
+  useSfxPreview(playerRef, fps, previewMarkers, sfxPreview);
   return { takeThumbs, sfxPreview, setSfxPreview };
 }
 
 function useTimelineState(props: TimelineProps) {
-  const { cues, durationSec, fps, playerRef, selection, edits, pinSourceSec = null, sfxWords = EMPTY_SFX_WORDS, redactions = EMPTY_REDACTIONS } = props;
+  const { cues, durationSec, fps, playerRef, selection, edits, pinSourceSec = null, sfxWords = EMPTY_SFX_WORDS, overlayWords = EMPTY_SFX_WORDS, redactions = EMPTY_REDACTIONS } = props;
   const core = useTimelineCoreRefs(playerRef);
   const aux = useTimelineAuxState();
   const zoomState = useTimelineZoom();
@@ -620,11 +653,12 @@ function useTimelineState(props: TimelineProps) {
         cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, redactions,
         trackRef: core.trackRef, dragRef: core.dragRef, scrubbingRef: core.scrubbingRef,
         blockPressRef: core.blockPressRef, frameRef: core.frameRef, sfxPressRef: aux.sfxPressRef,
-        sfxDragRef: aux.sfxDragRef, blurPressRef: aux.blurPressRef, blurDragRef: aux.blurDragRef,
+        sfxDragRef: aux.sfxDragRef, overlayPressRef: aux.overlayPressRef, overlayDragRef: aux.overlayDragRef,
+        setOverlayDrag: aux.setOverlayDrag, overlayWords, blurPressRef: aux.blurPressRef, blurDragRef: aux.blurDragRef,
         setSfxDrag: aux.setSfxDrag, setBlurDrag: aux.setBlurDrag, setDragPreview,
         scrollerRef: zoomState.scrollerRef, lastPageRef: core.lastPageRef,
       }),
-    [cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, redactions, core.trackRef, core.dragRef, core.scrubbingRef, core.blockPressRef, core.frameRef, core.lastPageRef, aux.sfxPressRef, aux.sfxDragRef, aux.blurPressRef, aux.blurDragRef, aux.setSfxDrag, aux.setBlurDrag, zoomState.scrollerRef],
+    [cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, overlayWords, redactions, aux.overlayPressRef, aux.overlayDragRef, aux.setOverlayDrag, core.trackRef, core.dragRef, core.scrubbingRef, core.blockPressRef, core.frameRef, core.lastPageRef, aux.sfxPressRef, aux.sfxDragRef, aux.blurPressRef, aux.blurDragRef, aux.setSfxDrag, aux.setBlurDrag, zoomState.scrollerRef],
   );
 
   return { ...core, ...aux, ...zoomState, ...media, dragPreview, setDragPreview, seekTrack, beginEdgeDrag };
@@ -799,6 +833,10 @@ function setupTimelineDragListeners(ctx: {
   frameRef: TimelineState["frameRef"];
   sfxPressRef: TimelineState["sfxPressRef"];
   sfxDragRef: TimelineState["sfxDragRef"];
+  overlayPressRef: TimelineState["overlayPressRef"];
+  overlayDragRef: TimelineState["overlayDragRef"];
+  setOverlayDrag: TimelineState["setOverlayDrag"];
+  overlayWords: readonly SfxWordAnchor[];
   blurPressRef: TimelineState["blurPressRef"];
   blurDragRef: TimelineState["blurDragRef"];
   setSfxDrag: TimelineState["setSfxDrag"];
@@ -807,7 +845,7 @@ function setupTimelineDragListeners(ctx: {
   scrollerRef: TimelineState["scrollerRef"];
   lastPageRef: TimelineState["lastPageRef"];
 }): () => void {
-  const { blockPressRef, blurDragRef, blurPressRef, cues, dragRef, durationSec, edits, fps, frameRef, lastPageRef, pinSourceSec, redactions, scrollerRef, scrubbingRef, seekTrack, setBlurDrag, setDragPreview, setSfxDrag, sfxDragRef, sfxPressRef, sfxWords, trackRef } = ctx;
+  const { blockPressRef, blurDragRef, blurPressRef, cues, dragRef, durationSec, edits, fps, frameRef, lastPageRef, overlayDragRef, overlayPressRef, overlayWords, pinSourceSec, redactions, scrollerRef, scrubbingRef, seekTrack, setBlurDrag, setDragPreview, setOverlayDrag, setSfxDrag, sfxDragRef, sfxPressRef, sfxWords, trackRef } = ctx;
   const pageAtEdge = (clientX: number): void => {
     const scroller = scrollerRef.current;
     if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
@@ -827,6 +865,7 @@ function setupTimelineDragListeners(ctx: {
     scrubbingRef.current ||
     blockPressRef.current?.moved === true ||
     sfxPressRef.current?.moved === true ||
+    overlayPressRef.current?.moved === true ||
     dragRef.current !== null;
 
   const moveSfx = (e: MouseEvent): boolean => {
@@ -836,6 +875,16 @@ function setupTimelineDragListeners(ctx: {
     sfxPress.moved = true;
     const hit = resolveSfxDropWord(trackRef.current, e.clientX, durationSec, sfxWords);
     if (hit) setSfxDrag({ key: sfxPress.marker.key, word: hit.word, atSec: hit.atSec });
+    return true;
+  };
+
+  const moveOverlay = (e: MouseEvent): boolean => {
+    const overlayPress = overlayPressRef.current;
+    if (!overlayPress) return false;
+    if (!overlayPress.moved && Math.abs(e.clientX - overlayPress.startX) < MOVE_THRESHOLD_PX) return true;
+    overlayPress.moved = true;
+    const hit = resolveSfxDropWord(trackRef.current, e.clientX, durationSec, overlayWords);
+    if (hit) setOverlayDrag({ id: overlayPress.marker.id, word: hit.word, atSec: hit.atSec });
     return true;
   };
 
@@ -907,7 +956,7 @@ function setupTimelineDragListeners(ctx: {
 
   const onMove = (e: MouseEvent) => {
     if (isGestureLive()) pageAtEdge(e.clientX);
-    if (moveSfx(e) || moveBlur(e)) return;
+    if (moveSfx(e) || moveOverlay(e) || moveBlur(e)) return;
     if (scrubbingRef.current) {
       seekTrack(e.clientX);
       return;
@@ -923,6 +972,18 @@ function setupTimelineDragListeners(ctx: {
     const drag = sfxDragRef.current;
     setSfxDrag(null);
     commitSfxDragPatch(sfxPress, drag, edits);
+    return true;
+  };
+
+  const finishOverlayUp = (): boolean => {
+    const overlayPress = overlayPressRef.current;
+    if (!overlayPress) return false;
+    overlayPressRef.current = null;
+    const drag = overlayDragRef.current;
+    setOverlayDrag(null);
+    if (overlayPress.moved && drag && drag.id === overlayPress.marker.id && drag.word !== overlayPress.marker.word) {
+      edits.patchOverlay(overlayPress.marker.id, { word: drag.word });
+    }
     return true;
   };
 
@@ -953,7 +1014,7 @@ function setupTimelineDragListeners(ctx: {
 
   const onUp = () => {
     scrubbingRef.current = false;
-    if (finishSfxUp() || finishBlurUp() || finishBlockUp()) return;
+    if (finishSfxUp() || finishOverlayUp() || finishBlurUp() || finishBlockUp()) return;
     const drag = dragRef.current;
     if (!drag) return;
     setDragPreview((preview) => {
@@ -967,44 +1028,80 @@ function setupTimelineDragListeners(ctx: {
   return attachWindowDragListeners(onMove, onUp);
 }
 
+const TimelineOverlayMatchControls: React.FC<{
+  overlayMatching: boolean;
+  setOverlayMatching: (v: boolean) => void;
+  overlayMatchStatus: string | null;
+  setOverlayMatchStatus: (v: string | null) => void;
+  onFindOverlayMatches: () => Promise<string>;
+}> = ({ overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus, onFindOverlayMatches }) => (
+  <>
+    <button
+      type="button"
+      data-testid="overlay-find-matches"
+      style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+      disabled={overlayMatching}
+      title="Place the first spoken mention of every library entry not already placed or removed"
+      onClick={async () => {
+        setOverlayMatching(true);
+        try {
+          setOverlayMatchStatus(await onFindOverlayMatches());
+        } finally {
+          setOverlayMatching(false);
+        }
+      }}
+    >
+      {overlayMatching ? "matching…" : "Find library matches"}
+    </button>
+    {overlayMatchStatus === null ? null : (
+      <span data-testid="overlay-match-status" role="status" style={laneStatus}>
+        {overlayMatchStatus}
+      </span>
+    )}
+  </>
+);
+
 const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
-  const { sfxMarkers = null } = props;
-  const { sfxPreview, setSfxPreview, zoom, applyZoom } = s;
+  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches } = props;
+  const {
+    sfxPreview, setSfxPreview, zoom, applyZoom,
+    overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus,
+  } = s;
   return (
   <div style={zoomBar}>
-    {sfxMarkers === null ? null : (
-      // "SFX in preview" — the lane's own chrome, so it lives with the
-      // lane: no plan, no lane, no toggle (the `sfxMarkers === null` rule
-      // the row itself follows). Pushed to the LEFT of the zoom controls
-      // by its own margin, over the diamonds it governs, rather than
-      // joining the view controls it has nothing to do with.
-      <button
-        data-testid="sfx-preview-toggle"
-        style={{
-          ...zoomButton,
-          marginRight: "auto",
-          width: "auto",
-          padding: "0 6px",
-          // Off reads as OFF at a glance: the lane's colour when live, the
-          // zoom controls' muted grey when it is not.
-          color: sfxPreview ? SFX_COLOR : "#9A9AA3",
-          borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
-        }}
-        aria-pressed={sfxPreview}
-        onClick={() => setSfxPreview((v) => !v)}
-        title={
-          sfxPreview
-            ? "Sound effects play with the preview. Click to mute them."
-            : "Sound effects are muted in the preview. Click to hear them."
-        }
-      >
-        {/* A glyph, not an emoji — the strip's own vocabulary (`▾ logs`,
-            `▸ Hear it`), and the word says which state it is IN, not
-            which one the click would reach: this button is a monitor
-            state, and the timeline has room to say so. */}
-        {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
-      </button>
-    )}
+    <div style={laneControls}>
+      {overlayMarkers === null || !onFindOverlayMatches ? null : (
+        <TimelineOverlayMatchControls
+          overlayMatching={overlayMatching}
+          setOverlayMatching={setOverlayMatching}
+          overlayMatchStatus={overlayMatchStatus}
+          setOverlayMatchStatus={setOverlayMatchStatus}
+          onFindOverlayMatches={onFindOverlayMatches}
+        />
+      )}
+      {sfxMarkers === null ? null : (
+        <button
+          type="button"
+          data-testid="sfx-preview-toggle"
+          style={{
+            ...zoomButton,
+            width: "auto",
+            padding: "0 6px",
+            color: sfxPreview ? SFX_COLOR : "#9A9AA3",
+            borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
+          }}
+          aria-pressed={sfxPreview}
+          onClick={() => setSfxPreview((v) => !v)}
+          title={
+            sfxPreview
+              ? "Sound effects play with the preview. Click to mute them."
+              : "Sound effects are muted in the preview. Click to hear them."
+          }
+        >
+          {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
+        </button>
+      )}
+    </div>
     {/* Zoom controls (R14 §53), always visible so the feature is
         discoverable — buttons anchor about the viewport centre,
         ctrl/cmd+wheel about the cursor. */}
@@ -1745,14 +1842,144 @@ const TimelineTrack: React.FC<{ props: TimelineProps; s: TimelineState; playhead
   );
 };
 
+function overlayChipTitle(m: OverlayMarker, word: number): string {
+  const suffix = [
+    m.removed ? " · removed (restore it in the panel)" : "",
+    m.added ? " · added by you" : "",
+  ].join("");
+  return `${m.name} · ${m.look} · word ${word}${suffix}. Drag to another word.`;
+}
+
+function overlayChipStyle(
+  m: OverlayMarker,
+  atSec: number,
+  durationSec: number,
+  selected: boolean,
+  dragging: boolean,
+): React.CSSProperties {
+  const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (atSec / durationSec) * 100)) : 0;
+  const widthPct = durationSec > 0 ? Math.min(100 - leftPct, ((m.endSec - m.atSec) / durationSec) * 100) : 0;
+  return {
+    ...overlayChip,
+    left: `${leftPct}%`,
+    width: `${widthPct}%`,
+    borderColor: selected ? "#5b8cff" : OVERLAY_COLOR,
+    opacity: m.removed ? 0.4 : 1,
+    borderStyle: m.removed || m.added ? "dashed" : "solid",
+    zIndex: selected || dragging ? 3 : 2,
+  };
+}
+
+const TimelineOverlayChip: React.FC<{
+  m: OverlayMarker;
+  durationSec: number;
+  selected: boolean;
+  drag: { id: string; word: number; atSec: number } | null;
+  onSelectOverlay?: (id: string | null) => void;
+  overlayPressRef: React.MutableRefObject<{ marker: OverlayMarker; startX: number; moved: boolean } | null>;
+}> = ({ m, durationSec, selected, drag, onSelectOverlay, overlayPressRef }) => {
+  const dragging = drag?.id === m.id;
+  const atSec = dragging ? drag.atSec : m.atSec;
+  return (
+    <div
+      role="presentation"
+      data-testid={`overlay-chip-${m.id}`}
+      data-removed={m.removed ? "true" : undefined}
+      data-selected={selected ? "true" : undefined}
+      title={overlayChipTitle(m, dragging ? drag.word : m.word)}
+      onMouseDown={(e) => {
+        if (e.button === 2) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onSelectOverlay?.(m.id);
+        overlayPressRef.current = { marker: m, startX: e.clientX, moved: false };
+      }}
+      style={overlayChipStyle(m, atSec, durationSec, selected, dragging)}
+    >
+      <img src={overlayMediaUrl(m.file)} alt="" width={40} height={20} draggable={false} style={overlayThumb} />
+    </div>
+  );
+};
+
+const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+  const {
+    overlayMarkers = null,
+    overlaySelected = null,
+    onSelectOverlay,
+    onAddOverlayAt,
+    suggestionChips = NO_SUGGESTIONS,
+    onOpenSuggestion,
+    durationSec,
+  } = props;
+  const { overlayDrag, overlayPressRef, setOverlayMenu, trackRef } = s;
+  if (overlayMarkers === null) return null;
+  return (
+    <div
+      data-testid="overlay-lane"
+      style={overlayLane}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const r = trackRef.current?.getBoundingClientRect();
+        if (!r || durationSec <= 0 || !onAddOverlayAt) return;
+        setOverlayMenu({ x: e.clientX, y: e.clientY, sec: timeAtX(e.clientX, r.left, r.width, durationSec) });
+      }}
+    >
+      {overlayMarkers.map((m) => (
+        <TimelineOverlayChip
+          key={m.id}
+          m={m}
+          durationSec={durationSec}
+          selected={overlaySelected === m.id}
+          drag={overlayDrag}
+          onSelectOverlay={onSelectOverlay}
+          overlayPressRef={overlayPressRef}
+        />
+      ))}
+      {suggestionChips.map((c) => {
+        const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (c.atSec / durationSec) * 100)) : 0;
+        return (
+          <button
+            type="button"
+            key={`suggestion:${c.id}`}
+            data-testid={`logo-suggestion-${c.id}`}
+            title={`${c.name}? Not in your library. Click to pick a logo, skip, or paste your own.`}
+            onMouseDown={(e) => {
+              if (e.button === 2) return;
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              onOpenSuggestion?.(c.id, { left: r.left, top: r.top });
+            }}
+            style={{ ...suggestionChip, left: `${leftPct}%` }}
+          >
+            <span style={suggestionLabel}>{c.name}</span>
+            <span style={{ fontWeight: 700 }}>?</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 export const Timeline: React.FC<TimelineProps> = (props) => {
   const s = useTimelineState(props);
   const { edits, durationSec, fps, onRevived } = props;
-  const { chipMenu, setChipMenu, scrollerRef, zoom, frame } = s;
+  const { chipMenu, setChipMenu, overlayMenu, setOverlayMenu, scrollerRef, zoom, frame } = s;
   const playheadPct = durationSec > 0 ? Math.min(1, frame / fps / durationSec) * 100 : 0;
 
   return (
     <div style={strip} onMouseDownCapture={blurTypingElement}>
+      {overlayMenu !== null ? (
+        <ContextMenu
+          x={overlayMenu.x}
+          y={overlayMenu.y}
+          onClose={() => setOverlayMenu(null)}
+          items={[{ label: "Add logo/image here…", onPick: () => props.onAddOverlayAt?.(overlayMenu.sec) }]}
+        />
+      ) : null}
   {chipMenu !== null
     ? (() => {
         const labels = chipMenuLabels(chipMenu.seam);
@@ -1792,6 +2019,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
         <div style={{ width: `${zoom * 100}%`, minWidth: "100%", paddingBottom: 6 }}>
           <TimelineRemovalLane props={props} s={s} />
           <TimelineSfxLane props={props} s={s} />
+          <TimelineOverlayLane props={props} s={s} />
           <TimelineBlurLane props={props} s={s} />
           <TimelineRuler props={props} s={s} />
           <TimelineTrack props={props} s={s} playheadPct={playheadPct} />
@@ -1816,6 +2044,21 @@ const zoomBar: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   marginBottom: 4,
+};
+
+/** The lane controls' group: one auto margin pushes the zoom controls right. */
+const laneControls: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  marginRight: "auto",
+};
+
+/** The find-matches report: readable, unlike the zoom hint's whisper grey. */
+const laneStatus: React.CSSProperties = {
+  fontSize: 10,
+  color: "#9A9AA3",
+  userSelect: "none",
 };
 
 const zoomButton: React.CSSProperties = {
@@ -2025,6 +2268,61 @@ const markerChip: React.CSSProperties = {
  * playhead's yellow, the cut's red, or the kept band's violet: an effect is
  * neither a time, a removal, nor a revival. */
 const SFX_COLOR = "#4ECDC4";
+const NO_SOUNDS: readonly SfxPlaybackMarker[] = [];
+const OVERLAY_COLOR = "#F5A623";
+const overlayLane: React.CSSProperties = {
+  position: "relative",
+  height: 22,
+  marginBottom: 2,
+};
+const overlayChip: React.CSSProperties = {
+  position: "absolute",
+  top: 1,
+  bottom: 1,
+  minWidth: 20,
+  boxSizing: "border-box",
+  borderWidth: 1,
+  borderStyle: "solid",
+  borderRadius: 4,
+  background: "rgba(245, 166, 35, 0.15)",
+  overflow: "hidden",
+  cursor: "pointer",
+  display: "flex",
+  alignItems: "center",
+};
+const NO_SUGGESTIONS: readonly SuggestionChip[] = [];
+const suggestionChip: React.CSSProperties = {
+  position: "absolute",
+  top: 1,
+  bottom: 1,
+  maxWidth: 120,
+  boxSizing: "border-box",
+  borderWidth: 1,
+  borderStyle: "dashed",
+  borderColor: OVERLAY_COLOR,
+  borderRadius: 4,
+  background: "transparent",
+  color: OVERLAY_COLOR,
+  fontSize: 10,
+  lineHeight: 1,
+  padding: "0 4px",
+  gap: 2,
+  overflow: "hidden",
+  cursor: "pointer",
+  display: "flex",
+  alignItems: "center",
+  whiteSpace: "nowrap",
+  zIndex: 1,
+};
+const suggestionLabel: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis" };
+const overlayThumb: React.CSSProperties = {
+  height: "100%",
+  maxWidth: 40,
+  width: "auto",
+  objectFit: "contain",
+  pointerEvents: "none",
+};
+
 const BLUR_COLOR = "#A78BFA";
 
 const blurLane: React.CSSProperties = {
