@@ -1,5 +1,5 @@
 import React from "react";
-import { cutRangeToOldClock, mapFromKeptSpans } from "@ossclip/core/browser";
+import { cutRangeToOldClock } from "@ossclip/core/browser";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { DeleteSceneModal } from "./DeleteSceneModal";
 import { DeleteWordsModal } from "./DeleteWordsModal";
@@ -12,7 +12,7 @@ import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
 import { OverlayTray } from "./OverlayTray";
 import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
-import { formatElapsed, pinnedInfoLines, renderProgress } from "./renderStatus";
+import { formatElapsed, renderProgress } from "./renderStatus";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
   ghostButton,
@@ -406,29 +406,7 @@ const AppConfirmModals: React.FC<{ s: AppState }> = ({ s }) => {
             // undo step.
             if (target === "caption") edits.hideCaptionWords(deleteWordsPlan.words);
             else {
-              // WHICH CLOCK the plan's windows speak decides both halves of
-              // this write, and the answer is `liveTranscript` — the exact
-              // value that chose the panel's streams a few hundred lines
-              // below, shared so the two cannot disagree. Every window goes
-              // through the SAME mapper: Delete all can mix windows on both
-              // sides of a revived/cut edge, and a shared window is one
-              // decision however many occurrences it covers.
-              //
-              // Rebuilt streams (phase 2): the words are on the PLAYER's
-              // clock, so `toSourceSec` resolves the anchor and the
-              // historical `cuts[].startSec/endSec` record has to be mapped
-              // BACK with `fromLive` — clamping inside revived material,
-              // which is fine: `src` is authoritative the moment it exists
-              // (OverrideDocSchema.cuts), the pair is the record.
-              //
-              // Old-clock streams: `oldToSourceSec`, NOT `toSourceSec` — the
-              // live clock would resolve a source instant exactly the revived
-              // seconds off — and the record passes through UNCHANGED,
-              // already being old-clock (which is why this writer never
-              // needed `cutRangeToOldClock`).
-              //
-              // Null mapper (no spans, no live map) → today's bare,
-              // marked-only write, either way.
+              // Map windows through live or old clock based on `liveTranscript`.
               const toSource = liveTranscript ? clock.toSourceSec : clock.oldToSourceSec;
               const round = (sec: number): number => Math.round(sec * 1000) / 1000;
               const windows = deleteWordsPlan.windows.map((w) => {

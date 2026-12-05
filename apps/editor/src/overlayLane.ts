@@ -134,6 +134,65 @@ export function overlayMediaUrl(stagedFile: string): string {
  * and a chip parked at zero would promise otherwise (the sfx lane's rule).
  * No map (malformed spans, nothing rendered) is no lane content at all.
  */
+function stripRemovedFlags(layer: OverrideDoc["overlays"]): OverrideDoc["overlays"] {
+  if (layer === undefined) return undefined;
+  const edits = Object.fromEntries(
+    Object.entries(layer.edits ?? {}).map(([k, e]) => {
+      const { removed: _r, ...rest } = e;
+      return [k, rest];
+    }),
+  );
+  return { ...layer, edits };
+}
+
+function buildOverlayMarker(
+  c: ReturnType<typeof resolveOverlayCues>["cues"][number],
+  p: OverlayPlacement,
+  entry: { name: string; sound?: string | null },
+  removed: Set<string>,
+  addedIds: Set<string>,
+): OverlayMarker {
+  const isAdded = addedIds.has(c.id);
+  const sound = p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
+  return {
+    id: c.id,
+    atSec: c.atSec,
+    endSec: c.endSec,
+    entryId: p.entryId,
+    name: entry.name,
+    look: c.look,
+    removed: removed.has(c.id) && !isAdded,
+    word: p.word,
+    file: c.file,
+    added: isAdded,
+    ...(p.durationSec !== undefined ? { durationSec: p.durationSec } : {}),
+    placedByHand: p.rect !== undefined,
+    sound,
+    defaultSound: entry.sound ?? DEFAULT_SOUND,
+  };
+}
+
+function collectOverlayMarkers(
+  cues: ReturnType<typeof resolveOverlayCues>["cues"],
+  applied: ReturnType<typeof applyOverlayOverrides>,
+  edits: NonNullable<OverrideDoc["overlays"]>["edits"],
+  removed: Set<string>,
+  addedIds: Set<string>,
+): OverlayMarker[] {
+  const byId = new Map<string, OverlayPlacement>();
+  for (const p of applied.placements) if (!byId.has(p.id)) byId.set(p.id, p);
+  const entries = new Map(applied.entries.map((e) => [e.id, e]));
+  const markers: OverlayMarker[] = [];
+  for (const c of cues) {
+    const p = byId.get(c.id);
+    const entry = p ? entries.get(p.entryId) : undefined;
+    if (!p || !entry) continue;
+    const m = buildOverlayMarker(c, p, entry, removed, addedIds);
+    if (!(m.added && edits[m.id]?.removed === true)) markers.push(m);
+  }
+  return markers;
+}
+
 export function overlayLaneMarkers(
   plan: OverlayPlan | null,
   layer: OverrideDoc["overlays"],
@@ -143,56 +202,10 @@ export function overlayLaneMarkers(
   if (map === null) return [];
   const edits = layer?.edits ?? {};
   const removed = new Set(Object.keys(edits).filter((k) => edits[k]?.removed === true));
-  const unremoved: OverrideDoc["overlays"] =
-    layer === undefined
-      ? undefined
-      : {
-          ...layer,
-          edits: Object.fromEntries(
-            Object.entries(edits).map(([k, e]) => {
-              const { removed: _r, ...rest } = e;
-              return [k, rest];
-            }),
-          ),
-        };
-  const applied = applyOverlayOverrides(plan ?? undefined, unremoved);
+  const applied = applyOverlayOverrides(plan ?? undefined, stripRemovedFlags(layer));
   const { cues } = resolveOverlayCues(applied, words, map, map.outputDuration);
-  const byId = new Map<string, OverlayPlacement>();
-  for (const p of applied.placements) if (!byId.has(p.id)) byId.set(p.id, p);
-  const entries = new Map(applied.entries.map((e) => [e.id, e]));
   const addedIds = new Set((layer?.added ?? []).map((a) => a.id));
-  const markers: OverlayMarker[] = [];
-  for (const c of cues) {
-    const p = byId.get(c.id);
-    const entry = p === undefined ? undefined : entries.get(p.entryId);
-    // The resolver only emits a cue for a placement whose entry it found, so
-    // both lookups succeed; the guard keeps a type, not a case.
-    if (p === undefined || entry === undefined) continue;
-    markers.push({
-      id: c.id,
-      atSec: c.atSec,
-      endSec: c.endSec,
-      entryId: p.entryId,
-      name: entry.name,
-      look: c.look,
-      // A match only: an added placement is spliced, never negated, so a
-      // stray `removed` on its id (a hand edit) is not a ghost to restore.
-      removed: removed.has(c.id) && !addedIds.has(c.id),
-      word: p.word,
-      file: c.file,
-      added: addedIds.has(c.id),
-      ...(p.durationSec !== undefined ? { durationSec: p.durationSec } : {}),
-      placedByHand: p.rect !== undefined,
-      // `!== undefined`, never `??`: null is an explicit silence at either
-      // level, the resolver's own rule.
-      sound: p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND,
-      defaultSound: entry.sound ?? DEFAULT_SOUND,
-    });
-  }
-  // A stray `removed` on an added id would otherwise draw an extra chip the
-  // render does not have (`applyOverlayOverrides` drops it); dropping it here
-  // keeps the lane and the render agreeing.
-  return markers.filter((m) => !(m.added && edits[m.id]?.removed === true));
+  return collectOverlayMarkers(cues, applied, edits, removed, addedIds);
 }
 
 /**

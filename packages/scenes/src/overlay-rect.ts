@@ -70,6 +70,29 @@ const bandH = (b: Band): number => b.bottom - b.top;
  * it then sits where the default layout's caption WOULD be, so an overlay
  * does not jump around the frame just because a pause had no words.
  */
+function overlapsOverlayColumn(g: Rect | undefined, x: number, w: number, top: number, floor: number): g is Rect {
+  return Boolean(g && g.x < x + w && g.x + g.w > x && g.y < floor && g.y + g.h > top);
+}
+
+function resolveGraphicBand(g: Rect, safeTop: number, floor: number, minH: number): { band: Band; anchor: "top" | "bottom" } | null {
+  const between: Band = { top: Math.max(safeTop, g.y + g.h + OVERLAY_GAP), bottom: floor };
+  if (bandH(between) >= minH) return { band: between, anchor: "bottom" };
+  const over: Band = { top: safeTop, bottom: Math.min(floor, g.y - OVERLAY_GAP) };
+  return bandH(over) >= minH ? { band: over, anchor: "top" } : null;
+}
+
+function resolveCaptionBounds(
+  frame: FrameSize,
+  rawTop: number | null,
+  rawBottom: number | null | undefined,
+): { captionTop: number; captionBottom: number | undefined } {
+  const defaultAnchor = layoutSlots("full-bleed", undefined, [], frame).captionAnchor;
+  const captionTop = rawTop ?? defaultAnchor - CAPTION_HALF_BAND;
+  const captionBottom =
+    rawBottom === undefined ? undefined : rawTop === null || rawBottom === null ? defaultAnchor + CAPTION_HALF_BAND : rawBottom;
+  return { captionTop, captionBottom };
+}
+
 export function overlayRect(args: {
   frame: FrameSize;
   /** Fraction of frame height; null = no caption on screen. */
@@ -89,14 +112,7 @@ export function overlayRect(args: {
   const x = (1 - w) / 2;
   const desiredH = (w * frame.width) / frame.height;
   const minH = desiredH * MIN_BOX_SHARE;
-  const defaultAnchor = layoutSlots("full-bleed", undefined, [], frame).captionAnchor;
-  const captionTop = args.captionTop ?? defaultAnchor - CAPTION_HALF_BAND;
-  const captionBottom =
-    args.captionBottom === undefined
-      ? undefined
-      : args.captionTop === null || args.captionBottom === null
-        ? defaultAnchor + CAPTION_HALF_BAND
-        : args.captionBottom;
+  const { captionTop, captionBottom } = resolveCaptionBounds(frame, args.captionTop, args.captionBottom);
   const floor = Math.min(captionTop - OVERLAY_GAP, 1 - safe.bottom);
 
   const bottomAnchored = (b: Band): Rect => {
@@ -108,28 +124,16 @@ export function overlayRect(args: {
   const aboveCaptions: Band = { top: safe.top, bottom: floor };
   // A graphic matters only if it actually shares the space the overlay would
   // use: horizontally across the centred box, vertically inside the band.
-  const g =
-    graphicRect &&
-    graphicRect.x < x + w &&
-    graphicRect.x + graphicRect.w > x &&
-    graphicRect.y < floor &&
-    graphicRect.y + graphicRect.h > safe.top
-      ? graphicRect
-      : undefined;
-
-  if (g) {
-    const between: Band = { top: Math.max(safe.top, g.y + g.h + OVERLAY_GAP), bottom: floor };
-    if (bandH(between) >= minH) return bottomAnchored(between);
-    const overGraphic: Band = { top: safe.top, bottom: Math.min(floor, g.y - OVERLAY_GAP) };
-    if (bandH(overGraphic) >= minH) return topAnchored(overGraphic);
+  if (overlapsOverlayColumn(graphicRect, x, w, safe.top, floor)) {
+    const hit = resolveGraphicBand(graphicRect, safe.top, floor, minH);
+    if (hit) return hit.anchor === "bottom" ? bottomAnchored(hit.band) : topAnchored(hit.band);
   }
   if (bandH(aboveCaptions) >= minH) return bottomAnchored(aboveCaptions);
   if (captionBottom !== undefined) {
     const belowCaptions: Band = { top: Math.max(safe.top, captionBottom + OVERLAY_GAP), bottom: 1 - safe.bottom };
     if (bandH(belowCaptions) >= minH) return topAnchored(belowCaptions);
   }
-  const h = Math.max(0, bandH(aboveCaptions));
-  return { x, y: Math.min(safe.top, Math.max(0, floor)), w, h };
+  return { x, y: Math.min(safe.top, Math.max(0, floor)), w, h: Math.max(0, bandH(aboveCaptions)) };
 }
 
 /**
@@ -208,6 +212,14 @@ export function graphicRectAtFor(
  * above or below — ruling R19) and the bounding box of every graphic seen
  * (it must dodge each one).
  */
+function unionRect(a: Rect | undefined, b: Rect | undefined): Rect | undefined {
+  if (!b) return a;
+  if (!a) return b;
+  const x = Math.min(a.x, b.x);
+  const y = Math.min(a.y, b.y);
+  return { x, y, w: Math.max(a.x + a.w, b.x + b.w) - x, h: Math.max(a.y + a.h, b.y + b.h) - y };
+}
+
 export function overlayBoxForCue(
   cue: { atSec: number; endSec: number },
   fps: number,
@@ -226,20 +238,7 @@ export function overlayBoxForCue(
     if (top !== null) captionTop = captionTop === null ? top : Math.min(captionTop, top);
     const bottom = captionBottomAt(t);
     if (bottom !== null) captionBottom = captionBottom === null ? bottom : Math.max(captionBottom, bottom);
-    const g = graphicRectAt(t);
-    if (g) {
-      if (!graphic) graphic = g;
-      else {
-        const x = Math.min(graphic.x, g.x);
-        const y = Math.min(graphic.y, g.y);
-        graphic = {
-          x,
-          y,
-          w: Math.max(graphic.x + graphic.w, g.x + g.w) - x,
-          h: Math.max(graphic.y + graphic.h, g.y + g.h) - y,
-        };
-      }
-    }
+    graphic = unionRect(graphic, graphicRectAt(t));
   }
   return overlayRect({ frame, captionTop, captionBottom, ...(graphic ? { graphicRect: graphic } : {}) });
 }

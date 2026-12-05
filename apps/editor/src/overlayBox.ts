@@ -40,12 +40,8 @@ export function pageToFrac(
   r: { left: number; top: number; width: number; height: number },
   canvas: CanvasBox,
 ): OverlayRect {
-  return {
-    x: (r.left - canvas.left) / canvas.w,
-    y: (r.top - canvas.top) / canvas.h,
-    w: r.width / canvas.w,
-    h: r.height / canvas.h,
-  };
+  const { left, top, w: cw, h: ch } = canvas;
+  return { x: (r.left - left) / cw, y: (r.top - top) / ch, w: r.width / cw, h: r.height / ch };
 }
 
 /** Frame fractions back to page px, for drawing the box during a drag. */

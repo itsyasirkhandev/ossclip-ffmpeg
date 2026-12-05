@@ -1,26 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React from "react";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import type { OverlayTrayRequest } from "./overlayLane";
 import { ModalShell } from "./ModalShell";
-import {
-  addLibraryOverlay,
-  fetchOverlayLibrary,
-  fetchOverlayPreview,
-  stageOverlayEntry,
-  type NewOverlaySource,
-} from "./overlayTrayApi";
-import {
-  TRAY_UPLOAD_MAX_BYTES,
-  classifyPaste,
-  filterLibrary,
-  guessKind,
-  libraryFileUrl,
-  nameFromSource,
-  parseAliases,
-  previewCaption,
-  type LibraryEntryMeta,
-  type LibraryPreview,
-} from "./overlayTrayModel";
+import { libraryFileUrl, previewCaption, type LibraryEntryMeta } from "./overlayTrayModel";
+import { useOverlayTrayController, type PreviewState } from "./useOverlayTrayController";
 
 export interface OverlayTrayProps {
   request: OverlayTrayRequest;
@@ -28,12 +11,6 @@ export interface OverlayTrayProps {
   onClose: () => void;
   previewDelayMs?: number;
 }
-
-type PreviewState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "ok"; preview: LibraryPreview }
-  | { status: "error"; error: string };
 
 const OverlayTrayGrid: React.FC<{
   library: LibraryEntryMeta[] | null;
@@ -98,6 +75,30 @@ const OverlayTrayPreviewBox: React.FC<{ preview: PreviewState }> = ({ preview })
   </div>
 );
 
+const TrayTextField: React.FC<{
+  label: string;
+  testId: string;
+  value: string;
+  placeholder?: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+}> = ({ label, testId, value, placeholder, onChange, onEnter }) => (
+  <label style={fieldLabel}>
+    {label}
+    <input
+      data-testid={testId}
+      type="text"
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") onEnter();
+      }}
+      style={textInput}
+    />
+  </label>
+);
+
 const OverlayTrayNewForm: React.FC<{
   name: string;
   aliases: string;
@@ -110,33 +111,15 @@ const OverlayTrayNewForm: React.FC<{
   onAdd: () => void;
 }> = ({ name, aliases, kind, busy, canAdd, onNameChange, onAliasesChange, onKindChange, onAdd }) => (
   <div data-testid="overlay-tray-new" style={newForm}>
-    <label style={fieldLabel}>
-      Name
-      <input
-        data-testid="overlay-tray-name"
-        type="text"
-        value={name}
-        onChange={(e) => onNameChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onAdd();
-        }}
-        style={textInput}
-      />
-    </label>
-    <label style={fieldLabel}>
-      Aliases (comma-separated, optional)
-      <input
-        data-testid="overlay-tray-aliases"
-        type="text"
-        value={aliases}
-        placeholder="e.g. GDE, Google Developer Expert"
-        onChange={(e) => onAliasesChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onAdd();
-        }}
-        style={textInput}
-      />
-    </label>
+    <TrayTextField label="Name" testId="overlay-tray-name" value={name} onChange={onNameChange} onEnter={onAdd} />
+    <TrayTextField
+      label="Aliases (comma-separated, optional)"
+      testId="overlay-tray-aliases"
+      value={aliases}
+      placeholder="e.g. GDE, Google Developer Expert"
+      onChange={onAliasesChange}
+      onEnter={onAdd}
+    />
     <label style={fieldLabel}>
       Kind
       <select
@@ -161,66 +144,6 @@ const OverlayTrayNewForm: React.FC<{
     </button>
   </div>
 );
-
-function useOverlayLibraryData(setError: (err: string | null) => void) {
-  const [library, setLibrary] = useState<LibraryEntryMeta[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void fetchOverlayLibrary()
-      .then((entries) => {
-        if (!cancelled) setLibrary(entries);
-      })
-      .catch((e: unknown) => {
-        if (cancelled) return;
-        setLibrary([]);
-        setError(`could not load the library: ${e instanceof Error ? e.message : String(e)}`);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [setError]);
-  return { library, setLibrary };
-}
-
-function useOverlayPreview(
-  given: NewOverlaySource | null,
-  givenKey: string | null,
-  isDrop: boolean,
-  previewDelayMs: number,
-): PreviewState {
-  const [preview, setPreview] = useState<PreviewState>({ status: "idle" });
-  const givenRef = useRef(given);
-  useEffect(() => {
-    givenRef.current = given;
-  }, [given]);
-
-  useEffect(() => {
-    if (givenKey === null) {
-      setPreview({ status: "idle" });
-      return;
-    }
-    setPreview({ status: "loading" });
-    let cancelled = false;
-    const delay = isDrop ? 0 : previewDelayMs;
-    const timer = setTimeout(() => {
-      const current = givenRef.current;
-      if (!current) return;
-      void fetchOverlayPreview(current)
-        .then((p) => {
-          if (!cancelled) setPreview({ status: "ok", preview: p });
-        })
-        .catch((e: unknown) => {
-          if (!cancelled) setPreview({ status: "error", error: e instanceof Error ? e.message : String(e) });
-        });
-    }, delay);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [givenKey, isDrop, previewDelayMs]);
-
-  return preview;
-}
 
 const OverlayTrayPasteDrop: React.FC<{
   paste: string;
@@ -282,180 +205,6 @@ const OverlayTrayPasteDrop: React.FC<{
   </div>
 );
 
-function readDroppedOverlayFile(
-  file: File,
-  onError: (msg: string) => void,
-  onLoaded: (data: string) => void,
-): void {
-  if (file.size > TRAY_UPLOAD_MAX_BYTES) {
-    onError(
-      `file is ${(file.size / (1024 * 1024)).toFixed(1)} MB; the limit is ${(TRAY_UPLOAD_MAX_BYTES / (1024 * 1024)).toFixed(1)} MB`,
-    );
-    return;
-  }
-  const reader = new FileReader();
-  reader.onerror = () => onError("could not read the dropped file");
-  reader.onload = () => {
-    const url = String(reader.result);
-    onLoaded(url.slice(url.indexOf(",") + 1));
-  };
-  reader.readAsDataURL(file);
-}
-
-function useOverlayTrayController({
-  request,
-  onStaged,
-  onClose,
-  previewDelayMs,
-}: {
-  request: OverlayTrayRequest;
-  onStaged: (entry: OverlayEntrySnapshot) => void;
-  onClose: () => void;
-  previewDelayMs: number;
-}) {
-  const [query, setQuery] = useState("");
-  const [paste, setPaste] = useState("");
-  const [dropped, setDropped] = useState<{
-    data: string;
-    mimeType: string;
-    fileName: string;
-    seq: number;
-  } | null>(null);
-  const dropSeq = useRef(0);
-  const presetName = request.mode === "add" ? request.name : undefined;
-  const [name, setName] = useState(presetName ?? "");
-  const nameTouchedRef = useRef(presetName !== undefined);
-  const [aliases, setAliases] = useState("");
-  const [kind, setKind] = useState<"logo" | "image" | "gif">("logo");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [dragOver, setDragOver] = useState(false);
-
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopPropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [onClose]);
-
-  const { library, setLibrary } = useOverlayLibraryData(setError);
-  const pasted = useMemo(() => classifyPaste(paste), [paste]);
-  const given: NewOverlaySource | null = dropped
-    ? { data: dropped.data, mimeType: dropped.mimeType }
-    : pasted.ok
-      ? pasted.source
-      : null;
-  const givenKey =
-    dropped !== null ? `drop:${dropped.seq}` : pasted.ok ? `paste:${JSON.stringify(pasted.source)}` : null;
-  const preview = useOverlayPreview(given, givenKey, dropped !== null, previewDelayMs);
-  const source: NewOverlaySource | null =
-    preview.status === "ok" ? { data: preview.preview.data, mimeType: preview.preview.mimeType } : null;
-  const shown = useMemo(() => filterLibrary(library ?? [], query), [library, query]);
-
-  const prefill = (hint: { name: string; mimeType?: string }) => {
-    if (!nameTouchedRef.current) setName(nameFromSource(hint.name));
-    setKind(guessKind(hint));
-  };
-
-  const run = async (work: () => Promise<void>) => {
-    setBusy(true);
-    setError(null);
-    try {
-      await work();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const stageAndFinish = async (entryId: string) => {
-    const entry = await stageOverlayEntry(entryId);
-    if (!mounted.current) return;
-    onStaged(entry);
-  };
-
-  const addNew = () => {
-    if (source === null || busy) return;
-    const trimmed = name.trim();
-    if (trimmed === "") {
-      setError("Give it a name (it is what the transcript is matched against)");
-      return;
-    }
-    void run(async () => {
-      const aliasList = parseAliases(aliases, trimmed);
-      const entry = await addLibraryOverlay({
-        name: trimmed,
-        ...(aliasList.length > 0 ? { aliases: aliasList } : {}),
-        kind,
-        source,
-      });
-      setLibrary((l) => [...(l ?? []), entry]);
-      await stageAndFinish(entry.id);
-    });
-  };
-
-  const onDropFile = (file: File) => {
-    readDroppedOverlayFile(file, setError, (data) => {
-      setError(null);
-      setPaste("");
-      dropSeq.current += 1;
-      setDropped({ data, mimeType: file.type, fileName: file.name, seq: dropSeq.current });
-      prefill({ name: file.name, mimeType: file.type });
-    });
-  };
-
-  const onPasteChange = (text: string) => {
-    setPaste(text);
-    setDropped(null);
-    setError(null);
-    if (classifyPaste(text).ok) prefill({ name: text });
-  };
-
-  const onNameChange = (v: string) => {
-    setName(v);
-    nameTouchedRef.current = true;
-  };
-
-  return {
-    query,
-    setQuery,
-    library,
-    shown,
-    busy,
-    paste,
-    pasteError: pasted.ok === false ? pasted.error : null,
-    droppedFileName: dropped?.fileName ?? null,
-    dragOver,
-    setDragOver,
-    given,
-    preview,
-    canAdd: source !== null,
-    name,
-    aliases,
-    setAliases,
-    kind,
-    setKind,
-    error,
-    onPick: (id: string) => void run(() => stageAndFinish(id)),
-    onPasteChange,
-    onDropFile,
-    onNameChange,
-    addNew,
-  };
-}
-
 export const OverlayTray: React.FC<OverlayTrayProps> = ({
   request,
   onStaged,
@@ -488,9 +237,7 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
           onChange={(e) => c.setQuery(e.target.value)}
           style={{ ...textInput, marginTop: 10, width: "100%", boxSizing: "border-box" }}
         />
-
         <OverlayTrayGrid library={c.library} shown={c.shown} busy={c.busy} onPick={c.onPick} />
-
         <OverlayTrayPasteDrop
           paste={c.paste}
           pasteError={c.pasteError}
@@ -501,9 +248,7 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
           onDragOverChange={c.setDragOver}
           onDropFile={c.onDropFile}
         />
-
         {c.given !== null ? <OverlayTrayPreviewBox preview={c.preview} /> : null}
-
         {c.given !== null ? (
           <OverlayTrayNewForm
             name={c.name}
@@ -517,7 +262,6 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
             onAdd={c.addNew}
           />
         ) : null}
-
         {c.error !== null ? (
           <div data-testid="overlay-tray-error" role="alert" style={errorStyle}>
             {c.error}
@@ -527,10 +271,8 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
     </ModalShell>
   );
 };
-const trayPanelStyle: React.CSSProperties = {
-  maxHeight: "86vh",
-  overflowY: "auto",
-};
+
+const trayPanelStyle: React.CSSProperties = { maxHeight: "86vh", overflowY: "auto" };
 
 const textInput: React.CSSProperties = {
   background: "#1A1A24",
@@ -563,11 +305,7 @@ const tile: React.CSSProperties = {
   color: "#EDEDF2",
 };
 
-const tileImg: React.CSSProperties = {
-  width: 56,
-  height: 56,
-  objectFit: "contain",
-};
+const tileImg: React.CSSProperties = { width: 56, height: 56, objectFit: "contain" };
 
 const tileLabel: React.CSSProperties = {
   fontSize: 11,
@@ -578,24 +316,11 @@ const tileLabel: React.CSSProperties = {
   maxWidth: "100%",
 };
 
-const muted: React.CSSProperties = {
-  fontSize: 12,
-  color: "#8B8B9E",
-  padding: "8px 0",
-};
+const muted: React.CSSProperties = { fontSize: 12, color: "#8B8B9E", padding: "8px 0" };
 
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  color: "#C5C5D2",
-  marginBottom: 6,
-};
+const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, color: "#C5C5D2", marginBottom: 6 };
 
-const hint: React.CSSProperties = {
-  fontSize: 11,
-  color: "#F0B429",
-  marginTop: 4,
-};
+const hint: React.CSSProperties = { fontSize: 11, color: "#F0B429", marginTop: 4 };
 
 const dropZone: React.CSSProperties = {
   marginTop: 8,
@@ -642,25 +367,11 @@ const previewImg: React.CSSProperties = {
   objectFit: "contain",
 };
 
-const previewCaptionStyle: React.CSSProperties = {
-  fontSize: 11,
-  color: "#A5A5B6",
-};
+const previewCaptionStyle: React.CSSProperties = { fontSize: 11, color: "#A5A5B6" };
 
-const newForm: React.CSSProperties = {
-  marginTop: 12,
-  display: "flex",
-  flexDirection: "column",
-  gap: 8,
-};
+const newForm: React.CSSProperties = { marginTop: 12, display: "flex", flexDirection: "column", gap: 8 };
 
-const fieldLabel: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 4,
-  fontSize: 11,
-  color: "#A5A5B6",
-};
+const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#A5A5B6" };
 
 const addButton: React.CSSProperties = {
   marginTop: 4,
@@ -674,8 +385,4 @@ const addButton: React.CSSProperties = {
   cursor: "pointer",
 };
 
-const errorStyle: React.CSSProperties = {
-  marginTop: 10,
-  fontSize: 12,
-  color: "#FF6B6B",
-};
+const errorStyle: React.CSSProperties = { marginTop: 10, fontSize: 12, color: "#FF6B6B" };

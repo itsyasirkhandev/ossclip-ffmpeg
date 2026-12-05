@@ -85,31 +85,37 @@ export async function fetchLibraryBytes(
     }, o.timeoutMs);
   });
 
+  const fetchHop = async (target: URL): Promise<Response> => {
+    try {
+      return await doFetch(target, { redirect: "manual", signal: controller.signal });
+    } catch (e) {
+      if (controller.signal.aborted) throw new LibraryAddError("the download was aborted", { kind: "timeout" });
+      throw new LibraryAddError(`could not download ${target.host}: ${e instanceof Error ? e.message : String(e)}`, {
+        kind: "unreachable",
+      });
+    }
+  };
+
+  const resolveRedirect = async (res: Response, target: URL, hop: number): Promise<URL> => {
+    const location = res.headers.get("location");
+    await res.body?.cancel();
+    if (location === null) {
+      throw new LibraryAddError(`${target.host} answered ${res.status} with no Location`, {
+        kind: "status",
+        status: res.status,
+      });
+    }
+    if (hop >= o.maxRedirects) {
+      throw new LibraryAddError(`too many redirects (more than ${o.maxRedirects})`, { kind: "unreachable" });
+    }
+    return parseHttpUrl(location, target);
+  };
+
   const run = async (): Promise<Uint8Array> => {
     for (let hop = 0; ; hop++) {
-      let res: Response;
-      try {
-        res = await doFetch(current, { redirect: "manual", signal: controller.signal });
-      } catch (e) {
-        // Only the timeout aborts while a request is live.
-        if (controller.signal.aborted) throw new LibraryAddError("the download was aborted", { kind: "timeout" });
-        throw new LibraryAddError(`could not download ${current.host}: ${e instanceof Error ? e.message : String(e)}`, {
-          kind: "unreachable",
-        });
-      }
+      const res = await fetchHop(current);
       if (res.status >= 300 && res.status < 400) {
-        const location = res.headers.get("location");
-        await res.body?.cancel();
-        if (location === null) {
-          throw new LibraryAddError(`${current.host} answered ${res.status} with no Location`, {
-            kind: "status",
-            status: res.status,
-          });
-        }
-        if (hop >= o.maxRedirects) {
-          throw new LibraryAddError(`too many redirects (more than ${o.maxRedirects})`, { kind: "unreachable" });
-        }
-        current = parseHttpUrl(location, current);
+        current = await resolveRedirect(res, current, hop);
         continue;
       }
       if (!res.ok) {

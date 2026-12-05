@@ -418,6 +418,32 @@ function appendOverlayFilters(
   return { videoOutLabel: "[vout]", overlayInputs };
 }
 
+function finalizePlainFilterGraph(
+  filterParts: string[],
+  videoOutLabel: string,
+  audioOutLabel: string,
+  params: { width: number; height: number; cropVf?: string; assPath?: string | null; overlays?: readonly FfmpegOverlaySpec[] },
+) {
+  const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
+  const hasOverlays = validOverlays.length > 0;
+  const prep = params.cropVf ? `${params.cropVf},` : "";
+  const fittedLabel = params.assPath ? "[vfitout]" : hasOverlays ? "[vpreov]" : "[vout]";
+  filterParts.push(
+    `${videoOutLabel}${prep}scale=${params.width}:${params.height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${params.width}:${params.height}:(ow-iw)/2:(oh-ih)/2,setsar=1${fittedLabel}`,
+  );
+  if (params.assPath) {
+    filterParts.push(`[vfitout]ass='${escapeFilterPath(params.assPath)}'${hasOverlays ? "[vpreov]" : "[vout]"}`);
+  }
+  const ov = appendOverlayFilters(filterParts, "[vpreov]", 1, validOverlays);
+  return {
+    filterComplex: filterParts.join(";"),
+    videoOutLabel: hasOverlays ? ov.videoOutLabel : "[vout]",
+    audioOutLabel,
+    frameInputs: [] as string[],
+    overlayInputs: ov.overlayInputs,
+  };
+}
+
 export function buildFfmpegFilterGraph(params: {
   spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
   cropVf?: string;
@@ -513,28 +539,7 @@ export function buildFfmpegFilterGraph(params: {
   // opaque black — with no `frame` there is no configured background to show
   // there instead, and keeping this exact chain is what makes a run that never
   // enabled frame styling byte-identical to its own history.
-  const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
-  const hasOverlays = validOverlays.length > 0;
-  const prep = params.cropVf ? `${params.cropVf},` : "";
-  const fittedLabel = params.assPath ? "[vfitout]" : hasOverlays ? "[vpreov]" : "[vout]";
-  filterParts.push(
-    `${videoOutLabel}${prep}scale=${params.width}:${params.height}:force_original_aspect_ratio=decrease:flags=lanczos,pad=${params.width}:${params.height}:(ow-iw)/2:(oh-ih)/2,setsar=1${fittedLabel}`,
-  );
-
-  if (params.assPath) {
-    const assOutLabel = hasOverlays ? "[vpreov]" : "[vout]";
-    filterParts.push(`[vfitout]ass='${escapeFilterPath(params.assPath)}'${assOutLabel}`);
-  }
-
-  const ov = appendOverlayFilters(filterParts, "[vpreov]", 1, validOverlays);
-
-  return {
-    filterComplex: filterParts.join(";"),
-    videoOutLabel: hasOverlays ? ov.videoOutLabel : "[vout]",
-    audioOutLabel,
-    frameInputs: [] as string[],
-    overlayInputs: ov.overlayInputs,
-  };
+  return finalizePlainFilterGraph(filterParts, videoOutLabel, audioOutLabel, params);
 }
 
 /** What `frame-assets.ts` built, resolved to the paths ffmpeg will read. */
@@ -690,6 +695,67 @@ export function buildFfmpegRenderArgs(params: {
   ];
 }
 
+function toPixelOverlaySpec(
+  filePath: string,
+  cue: { atSec: number; endSec: number; look: "overlay" | "card" },
+  rect: { x: number; y: number; w: number; h: number },
+  width: number,
+  height: number,
+): FfmpegOverlaySpec {
+  return {
+    filePath,
+    atSec: cue.atSec,
+    endSec: cue.endSec,
+    look: cue.look,
+    x: Math.round(rect.x * width),
+    y: Math.round(rect.y * height),
+    w: Math.round(rect.w * width),
+    h: Math.round(rect.h * height),
+  };
+}
+
+function resolveOneFfmpegOverlay(
+  cue: ReturnType<typeof overlayCuesFor>[number],
+  publicDir: string,
+  fps: number,
+  frameSize: { width: number; height: number },
+  geom: ReturnType<typeof overlayGeometryFor>,
+): FfmpegOverlaySpec | null {
+  const filePath = isAbsolute(cue.file) ? cue.file : join(publicDir, cue.file);
+  if (!existsSync(filePath)) return null;
+  const rect =
+    cue.look === "card"
+      ? (cue.rect ?? cardRect(frameSize))
+      : (cue.rect ?? overlayBoxForCue(cue, fps, frameSize, geom.captionTopAt, geom.graphicRectAt, geom.captionBottomAt));
+  if (cue.look === "overlay" && !cue.rect && !overlayFits(rect, frameSize)) return null;
+  return toPixelOverlaySpec(filePath, cue, rect, frameSize.width, frameSize.height);
+}
+
+function resolveFfmpegOverlaySpecs(
+  props: ProductionCompProps,
+  publicDir: string,
+  width: number,
+  height: number,
+): FfmpegOverlaySpec[] {
+  const resolved = overlayCuesFor(props.overlayCues);
+  if (resolved.length === 0) return [];
+  const frameSize = { width, height };
+  const geom = overlayGeometryFor({
+    captionLines: props.captionLines ?? [],
+    sceneCues: props.sceneCues ?? [],
+    sourceTextRegions: props.sourceTextRegions ?? [],
+    captionsHidden: props.captionsHidden,
+    frame: frameSize,
+  });
+  const fps = props.settings?.fps ?? 30;
+  const specs: FfmpegOverlaySpec[] = [];
+  for (const cue of resolved) {
+    const spec = resolveOneFfmpegOverlay(cue, publicDir, fps, frameSize, geom);
+    if (spec) specs.push(spec);
+  }
+  return specs;
+}
+
 export async function renderProductionFfmpeg(
   props: ProductionCompProps,
   opts: RenderJobOptions,
@@ -771,58 +837,7 @@ export async function renderProductionFfmpeg(
   }
 
   const redactions = props.redactions ? redactionsPropsFor(props.redactions) : undefined;
-  const resolvedOverlays = overlayCuesFor(props.overlayCues);
-  const overlaySpecs: FfmpegOverlaySpec[] = [];
-  if (resolvedOverlays.length > 0) {
-    const geom = overlayGeometryFor({
-      captionLines: props.captionLines ?? [],
-      sceneCues: props.sceneCues ?? [],
-      sourceTextRegions: props.sourceTextRegions ?? [],
-      captionsHidden: props.captionsHidden,
-      frame: { width, height },
-    });
-    const fps = props.settings?.fps ?? 30;
-    const frameSize = { width, height };
-    for (const cue of resolvedOverlays) {
-      const filePath = isAbsolute(cue.file) ? cue.file : join(opts.publicDir, cue.file);
-      if (!existsSync(filePath)) continue;
-      if (cue.look === "card") {
-        const rect = cue.rect ?? cardRect(frameSize);
-        overlaySpecs.push({
-          filePath,
-          atSec: cue.atSec,
-          endSec: cue.endSec,
-          look: "card",
-          x: Math.round(rect.x * width),
-          y: Math.round(rect.y * height),
-          w: Math.round(rect.w * width),
-          h: Math.round(rect.h * height),
-        });
-      } else {
-        const rect =
-          cue.rect ??
-          overlayBoxForCue(
-            cue,
-            fps,
-            frameSize,
-            geom.captionTopAt,
-            geom.graphicRectAt,
-            geom.captionBottomAt,
-          );
-        if (!cue.rect && !overlayFits(rect, frameSize)) continue;
-        overlaySpecs.push({
-          filePath,
-          atSec: cue.atSec,
-          endSec: cue.endSec,
-          look: "overlay",
-          x: Math.round(rect.x * width),
-          y: Math.round(rect.y * height),
-          w: Math.round(rect.w * width),
-          h: Math.round(rect.h * height),
-        });
-      }
-    }
-  }
+  const overlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
   const graph = buildFfmpegFilterGraph({
     spans,
     cropVf: props.cropVf,

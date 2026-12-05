@@ -26,6 +26,9 @@ export interface OverlayCueProps {
   rect?: Rect;
 }
 
+const unitFrac = () => z.number().min(0).max(1);
+const minBoxFrac = () => z.number().min(0.02).max(1);
+
 const OverlayCuePropsSchema = z
   .object({
     id: z.string().min(1),
@@ -37,14 +40,7 @@ const OverlayCuePropsSchema = z
     endSec: z.number(),
     // Core's OverlayRectSchema bounds, re-declared (scenes does not import
     // core at runtime). A mangled rect costs the cue, not the frame.
-    rect: z
-      .object({
-        x: z.number().min(0).max(1),
-        y: z.number().min(0).max(1),
-        w: z.number().min(0.02).max(1),
-        h: z.number().min(0.02).max(1),
-      })
-      .optional(),
+    rect: z.object({ x: unitFrac(), y: unitFrac(), w: minBoxFrac(), h: minBoxFrac() }).optional(),
   })
   .refine((c) => c.endSec > c.atSec);
 

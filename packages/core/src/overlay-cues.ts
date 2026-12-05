@@ -86,6 +86,88 @@ const SFX_NEAR_OVERLAY_SEC = 0.5;
  * an "unknown sound" issue (spec §Resolve: "the overlay stays, plays silent").
  * `exists` defaults to present, `resolveSfxCues`' reasoning.
  */
+function findFallbackWord(
+  p: OverlayPlacement,
+  entry: OverlayEntrySnapshot,
+  entries: readonly OverlayEntrySnapshot[],
+  words: readonly Word[],
+  kept: (i: number) => boolean,
+): number | undefined {
+  if (p.source === "match") {
+    const others = entries.filter((e) => e.id !== entry.id);
+    return mentionsOf(words, entry.names, kept, others).find((i) => i > p.word);
+  }
+  for (let i = p.word + 1; i < words.length; i++) if (kept(i)) return i;
+  return undefined;
+}
+
+function resolveOverlayTiming(
+  p: OverlayPlacement,
+  entry: OverlayEntrySnapshot,
+  entries: readonly OverlayEntrySnapshot[],
+  words: readonly Word[],
+  map: TimeMap,
+  kept: (i: number) => boolean,
+  issues: OverlayIssue[],
+): { start: number; end: number } | null {
+  const word = words[p.word];
+  if (!word) {
+    issues.push({
+      placement: p.id,
+      reason: "outside transcript",
+      issue: `word ${p.word} is beyond this transcript (${words.length} words)`,
+    });
+    return null;
+  }
+  const direct = map.mapWord(word);
+  if (direct !== null) return direct;
+  const next = findFallbackWord(p, entry, entries, words, kept);
+  if (next === undefined) {
+    issues.push({
+      placement: p.id,
+      reason: "cut word",
+      issue: `"${entry.name}" was on word ${p.word} ("${word.text}"), which this cut removed, and no later ${
+        p.source === "match" ? "mention" : "word"
+      } survives`,
+    });
+    return null;
+  }
+  issues.push({
+    placement: p.id,
+    reason: "moved forward",
+    issue: `"${entry.name}" moved from cut word ${p.word} ("${word.text}") to word ${next} ("${words[next]!.text}")`,
+  });
+  return map.mapWord(words[next]!)!;
+}
+
+function appendOverlaySoundCue(
+  p: OverlayPlacement,
+  entry: OverlayEntrySnapshot,
+  atSec: number,
+  soundFile: ((soundId: string) => { soundFile: string; gain: number; durationSec?: number } | undefined) | undefined,
+  soundCues: SfxCue[],
+  issues: OverlayIssue[],
+): void {
+  const soundId = p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
+  if (soundId === null || !soundFile) return;
+  const sound = soundFile(soundId);
+  if (!sound) {
+    issues.push({
+      placement: p.id,
+      reason: "unknown sound",
+      issue: `"${entry.name}" sound "${soundId}" is not in the sound library — playing silent`,
+    });
+    return;
+  }
+  soundCues.push({
+    soundFile: sound.soundFile,
+    atSec,
+    overlayId: p.id,
+    gain: sound.gain,
+    ...(sound.durationSec === undefined ? {} : { durationSec: sound.durationSec }),
+  });
+}
+
 export function resolveOverlayCues(
   resolved: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] },
   words: readonly Word[],
@@ -114,85 +196,22 @@ export function resolveOverlayCues(
       issues.push({ placement: p.id, reason: "missing file", issue: `"${entry.name}" points at ${file}, which is gone` });
       continue;
     }
-    const word = words[p.word];
-    if (!word) {
-      issues.push({
-        placement: p.id,
-        reason: "outside transcript",
-        issue: `word ${p.word} is beyond this transcript (${words.length} words)`,
-      });
-      continue;
-    }
-
-    let at = map.mapWord(word);
-    if (at === null) {
-      let next: number | undefined;
-      if (p.source === "match") {
-        const others = resolved.entries.filter((e) => e.id !== entry.id);
-        next = mentionsOf(words, entry.names, kept, others).find((i) => i > p.word);
-      } else {
-        for (let i = p.word + 1; i < words.length && next === undefined; i++) if (kept(i)) next = i;
-      }
-      if (next === undefined) {
-        issues.push({
-          placement: p.id,
-          reason: "cut word",
-          issue: `"${entry.name}" was on word ${p.word} ("${word.text}"), which this cut removed, and no later ${
-            p.source === "match" ? "mention" : "word"
-          } survives`,
-        });
-        continue;
-      }
-      issues.push({
-        placement: p.id,
-        reason: "moved forward",
-        issue: `"${entry.name}" moved from cut word ${p.word} ("${word.text}") to word ${next} ("${words[next]!.text}")`,
-      });
-      at = map.mapWord(words[next]!)!;
-    }
-
+    const at = resolveOverlayTiming(p, entry, resolved.entries, words, map, kept, issues);
+    if (!at) continue;
     const look = p.look ?? entry.look ?? "overlay";
-    const durationSec = Math.min(
-      MAX_DURATION_SEC,
-      Math.max(MIN_DURATION_SEC, p.durationSec ?? DEFAULT_DURATION_SEC[look]),
-    );
-    // The word's START, as with sfx: the logo lands as the name is spoken.
-    const atSec = at.start;
+    const durationSec = Math.min(MAX_DURATION_SEC, Math.max(MIN_DURATION_SEC, p.durationSec ?? DEFAULT_DURATION_SEC[look]));
     cues.push({
       id: p.id,
       file,
       kind: entry.kind,
       look,
-      atSec,
-      // Spec §Resolve: clamped to the composition end.
-      endSec: Math.min(atSec + durationSec, outputDurationSec),
+      atSec: at.start,
+      endSec: Math.min(at.start + durationSec, outputDurationSec),
       ...(p.rect ? { rect: p.rect } : {}),
     });
-
-    // `null` means silent at either level, so presence is `!== undefined`,
-    // never `??` — `??` would turn an explicit mute back into a pop.
-    const soundId = p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
-    if (soundId === null || !opts.soundFile) continue;
-    const sound = opts.soundFile(soundId);
-    if (!sound) {
-      issues.push({
-        placement: p.id,
-        reason: "unknown sound",
-        issue: `"${entry.name}" sound "${soundId}" is not in the sound library — playing silent`,
-      });
-      continue;
-    }
-    soundCues.push({
-      soundFile: sound.soundFile,
-      atSec,
-      overlayId: p.id,
-      gain: sound.gain,
-      ...(sound.durationSec === undefined ? {} : { durationSec: sound.durationSec }),
-    });
+    appendOverlaySoundCue(p, entry, at.start, opts.soundFile, soundCues, issues);
   }
 
-  // Time order, `resolveSfxCues`' reason: a fall-forward can reorder cues
-  // relative to the placement list, and the renderer walks them in time.
   cues.sort((a, b) => a.atSec - b.atSec);
   soundCues.sort((a, b) => a.atSec - b.atSec);
   return { cues, soundCues, issues };

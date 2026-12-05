@@ -218,26 +218,64 @@ type Get = (
  * floor is skipped silently (controller ruling); only the per-name outcome
  * becomes a note.
  */
+async function mergeManifestCandidates(
+  urls: ReturnType<typeof extractLogoCandidates>,
+  html: string,
+  pageUrl: string,
+  io: { get: Get; checkBudget: () => void },
+): Promise<ReturnType<typeof extractLogoCandidates>> {
+  const manifest = manifestUrl(html, pageUrl);
+  if (manifest === undefined) return urls;
+  try {
+    let manifestAt = manifest;
+    const bytes = await io.get(manifest, PAGE_MAX_BYTES, { onFinalUrl: (u) => { manifestAt = u.href; } });
+    const json: unknown = JSON.parse(new TextDecoder("utf-8").decode(bytes));
+    return withManifestIcons(urls, manifestIcons(json, manifestAt));
+  } catch {
+    return urls;
+  } finally {
+    io.checkBudget();
+  }
+}
+
+async function fetchOneCandidate(
+  c: ReturnType<typeof extractLogoCandidates>[number],
+  seen: Set<string>,
+  io: { get: Get; checkBudget: () => void },
+): Promise<Kept | null> {
+  let bytes: Uint8Array;
+  try {
+    bytes = await io.get(c.url, IMAGE_MAX_BYTES);
+  } catch {
+    io.checkBudget();
+    return null;
+  }
+  io.checkBudget();
+  const format = sniffImageFormat(bytes);
+  if (format === null) return null;
+  let size: { width: number; height: number } | undefined;
+  if (format !== "svg") {
+    const s = imageSize(bytes);
+    if (s === null || Math.min(s.width, s.height) < MIN_SHORT_SIDE) return null;
+    size = s;
+  }
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  if (seen.has(hash)) return null;
+  seen.add(hash);
+  return { bytes, format, candidate: { source: c.source, ...(size ?? {}) } };
+}
+
 async function visitSite(
   f: LogoFlag & { domain: string },
   io: { get: Get; checkBudget: () => void },
 ): Promise<Visit> {
-  // https only, no http fallback (controller ruling): an official site that
-  // serves no TLS in 2026 is not one whose logo is worth guessing at.
   const homeUrl = `https://${f.domain}/`;
-  // Relative URLs resolve against where the page ended up after redirects
-  // (ruling R14): `https://a.test/` → `https://www.a.test/en/` makes
-  // `logo.png` mean `https://www.a.test/en/logo.png`.
   let pageUrl = homeUrl;
   let html: string;
   try {
     const bytes = await io.get(homeUrl, PAGE_MAX_BYTES, {
-      // Ruling R16: a long page is cut, not refused. The logo is in the head
-      // and header, near the top.
       overflow: "truncate",
-      onFinalUrl: (u) => {
-        pageUrl = u.href;
-      },
+      onFinalUrl: (u) => { pageUrl = u.href; },
     });
     html = new TextDecoder("utf-8").decode(bytes);
   } catch (e) {
@@ -245,54 +283,13 @@ async function visitSite(
     return { note: homepageNote(f.domain, e), kept: [] };
   }
   io.checkBudget();
-
-  let urls = extractLogoCandidates(html, pageUrl, f.name);
-  const manifest = manifestUrl(html, pageUrl);
-  if (manifest !== undefined) {
-    try {
-      // Icon `src`s are relative to the manifest, so the same R14 rule applies
-      // to wherever the manifest itself ended up.
-      let manifestAt = manifest;
-      const bytes = await io.get(manifest, PAGE_MAX_BYTES, {
-        onFinalUrl: (u) => {
-          manifestAt = u.href;
-        },
-      });
-      const json: unknown = JSON.parse(new TextDecoder("utf-8").decode(bytes));
-      urls = withManifestIcons(urls, manifestIcons(json, manifestAt));
-    } catch {
-      // A missing or broken manifest costs the manifest's icons, nothing more.
-    }
-    io.checkBudget();
-  }
-
+  const urls = await mergeManifestCandidates(extractLogoCandidates(html, pageUrl, f.name), html, pageUrl, io);
   const kept: Kept[] = [];
   const seen = new Set<string>();
   for (const c of urls) {
     if (kept.length >= MAX_CANDIDATES) break;
-    let bytes: Uint8Array;
-    try {
-      bytes = await io.get(c.url, IMAGE_MAX_BYTES);
-    } catch {
-      io.checkBudget();
-      continue;
-    }
-    io.checkBudget();
-    // The bytes decide, never the URL or content-type: an HTML error page
-    // served at `/logo.png` is refused here (spec §Step 2).
-    const format = sniffImageFormat(bytes);
-    if (format === null) continue;
-    let size: { width: number; height: number } | undefined;
-    if (format !== "svg") {
-      const s = imageSize(bytes);
-      if (s === null || Math.min(s.width, s.height) < MIN_SHORT_SIDE) continue;
-      size = s;
-    }
-    // Dedupe by content: a site often serves one icon at several URLs.
-    const hash = createHash("sha256").update(bytes).digest("hex");
-    if (seen.has(hash)) continue;
-    seen.add(hash);
-    kept.push({ bytes, format, candidate: { source: c.source, ...(size ?? {}) } });
+    const item = await fetchOneCandidate(c, seen, io);
+    if (item) kept.push(item);
   }
   return kept.length > 0 ? { kept } : { note: "no logo found", kept };
 }

@@ -513,6 +513,19 @@ function useTimelineCoreRefs(playerRef: TimelineProps["playerRef"]) {
   return { trackRef, dragRef, scrubbingRef, blockPressRef, lastPageRef, frame, setFrame, frameRef };
 }
 
+function useTimelineOverlayState() {
+  const overlayPressRef = useRef<{ marker: OverlayMarker; startX: number; moved: boolean } | null>(null);
+  const [overlayDrag, setOverlayDrag] = useState<{ id: string; word: number; atSec: number } | null>(null);
+  const overlayDragRef = useRef(overlayDrag);
+  useEffect(() => {
+    overlayDragRef.current = overlayDrag;
+  }, [overlayDrag]);
+  const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
+  const [overlayMatching, setOverlayMatching] = useState(false);
+  const [overlayMatchStatus, setOverlayMatchStatus] = useState<string | null>(null);
+  return { overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef, overlayMenu, setOverlayMenu, overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus };
+}
+
 function useTimelineAuxState() {
   const [chipMenu, setChipMenu] = useState<{ x: number; y: number; seam: RemovalSeam } | null>(null);
   const sfxPressRef = useRef<{ marker: SfxMarker; startX: number; moved: boolean } | null>(null);
@@ -530,22 +543,11 @@ function useTimelineAuxState() {
   useEffect(() => {
     blurDragRef.current = blurDrag;
   }, [blurDrag]);
-  const overlayPressRef = useRef<{ marker: OverlayMarker; startX: number; moved: boolean } | null>(null);
-  const [overlayDrag, setOverlayDrag] = useState<{ id: string; word: number; atSec: number } | null>(null);
-  const overlayDragRef = useRef(overlayDrag);
-  useEffect(() => {
-    overlayDragRef.current = overlayDrag;
-  }, [overlayDrag]);
-  const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
-  const [overlayMatching, setOverlayMatching] = useState(false);
-  const [overlayMatchStatus, setOverlayMatchStatus] = useState<string | null>(null);
+  const ov = useTimelineOverlayState();
   return {
     chipMenu, setChipMenu,
     sfxPressRef, sfxDrag, setSfxDrag, sfxDragRef,
-    overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef,
-    overlayMenu, setOverlayMenu,
-    overlayMatching, setOverlayMatching,
-    overlayMatchStatus, setOverlayMatchStatus,
+    ...ov,
     blurPressRef, blurDrag, setBlurDrag, blurDragRef,
   };
 }
@@ -1026,6 +1028,39 @@ function setupTimelineDragListeners(ctx: {
   return attachWindowDragListeners(onMove, onUp);
 }
 
+const TimelineOverlayMatchControls: React.FC<{
+  overlayMatching: boolean;
+  setOverlayMatching: (v: boolean) => void;
+  overlayMatchStatus: string | null;
+  setOverlayMatchStatus: (v: string | null) => void;
+  onFindOverlayMatches: () => Promise<string>;
+}> = ({ overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus, onFindOverlayMatches }) => (
+  <>
+    <button
+      type="button"
+      data-testid="overlay-find-matches"
+      style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+      disabled={overlayMatching}
+      title="Place the first spoken mention of every library entry not already placed or removed"
+      onClick={async () => {
+        setOverlayMatching(true);
+        try {
+          setOverlayMatchStatus(await onFindOverlayMatches());
+        } finally {
+          setOverlayMatching(false);
+        }
+      }}
+    >
+      {overlayMatching ? "matching…" : "Find library matches"}
+    </button>
+    {overlayMatchStatus === null ? null : (
+      <span data-testid="overlay-match-status" role="status" style={laneStatus}>
+        {overlayMatchStatus}
+      </span>
+    )}
+  </>
+);
+
 const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
   const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches } = props;
   const {
@@ -1036,31 +1071,13 @@ const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
   <div style={zoomBar}>
     <div style={laneControls}>
       {overlayMarkers === null || !onFindOverlayMatches ? null : (
-        <>
-          <button
-            type="button"
-            data-testid="overlay-find-matches"
-            style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
-            disabled={overlayMatching}
-            title="Place the first spoken mention of every library entry not already placed or removed"
-            onClick={async () => {
-              setOverlayMatching(true);
-              try {
-                const status = await onFindOverlayMatches();
-                setOverlayMatchStatus(status);
-              } finally {
-                setOverlayMatching(false);
-              }
-            }}
-          >
-            {overlayMatching ? "matching…" : "Find library matches"}
-          </button>
-          {overlayMatchStatus === null ? null : (
-            <span data-testid="overlay-match-status" role="status" style={laneStatus}>
-              {overlayMatchStatus}
-            </span>
-          )}
-        </>
+        <TimelineOverlayMatchControls
+          overlayMatching={overlayMatching}
+          setOverlayMatching={setOverlayMatching}
+          overlayMatchStatus={overlayMatchStatus}
+          setOverlayMatchStatus={setOverlayMatchStatus}
+          onFindOverlayMatches={onFindOverlayMatches}
+        />
       )}
       {sfxMarkers === null ? null : (
         <button
@@ -1825,6 +1842,65 @@ const TimelineTrack: React.FC<{ props: TimelineProps; s: TimelineState; playhead
   );
 };
 
+function overlayChipTitle(m: OverlayMarker, word: number): string {
+  const suffix = [
+    m.removed ? " · removed (restore it in the panel)" : "",
+    m.added ? " · added by you" : "",
+  ].join("");
+  return `${m.name} · ${m.look} · word ${word}${suffix}. Drag to another word.`;
+}
+
+function overlayChipStyle(
+  m: OverlayMarker,
+  atSec: number,
+  durationSec: number,
+  selected: boolean,
+  dragging: boolean,
+): React.CSSProperties {
+  const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (atSec / durationSec) * 100)) : 0;
+  const widthPct = durationSec > 0 ? Math.min(100 - leftPct, ((m.endSec - m.atSec) / durationSec) * 100) : 0;
+  return {
+    ...overlayChip,
+    left: `${leftPct}%`,
+    width: `${widthPct}%`,
+    borderColor: selected ? "#5b8cff" : OVERLAY_COLOR,
+    opacity: m.removed ? 0.4 : 1,
+    borderStyle: m.removed || m.added ? "dashed" : "solid",
+    zIndex: selected || dragging ? 3 : 2,
+  };
+}
+
+const TimelineOverlayChip: React.FC<{
+  m: OverlayMarker;
+  durationSec: number;
+  selected: boolean;
+  drag: { id: string; word: number; atSec: number } | null;
+  onSelectOverlay?: (id: string | null) => void;
+  overlayPressRef: React.MutableRefObject<{ marker: OverlayMarker; startX: number; moved: boolean } | null>;
+}> = ({ m, durationSec, selected, drag, onSelectOverlay, overlayPressRef }) => {
+  const dragging = drag?.id === m.id;
+  const atSec = dragging ? drag.atSec : m.atSec;
+  return (
+    <div
+      role="presentation"
+      data-testid={`overlay-chip-${m.id}`}
+      data-removed={m.removed ? "true" : undefined}
+      data-selected={selected ? "true" : undefined}
+      title={overlayChipTitle(m, dragging ? drag.word : m.word)}
+      onMouseDown={(e) => {
+        if (e.button === 2) return;
+        e.stopPropagation();
+        e.preventDefault();
+        onSelectOverlay?.(m.id);
+        overlayPressRef.current = { marker: m, startX: e.clientX, moved: false };
+      }}
+      style={overlayChipStyle(m, atSec, durationSec, selected, dragging)}
+    >
+      <img src={overlayMediaUrl(m.file)} alt="" width={40} height={20} draggable={false} style={overlayThumb} />
+    </div>
+  );
+};
+
 const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
   const {
     overlayMarkers = null,
@@ -1849,54 +1925,17 @@ const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineState }> 
         setOverlayMenu({ x: e.clientX, y: e.clientY, sec: timeAtX(e.clientX, r.left, r.width, durationSec) });
       }}
     >
-      {overlayMarkers.map((m) => {
-        const dragging = overlayDrag?.id === m.id;
-        const atSec = dragging ? overlayDrag.atSec : m.atSec;
-        const lenSec = m.endSec - m.atSec;
-        const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (atSec / durationSec) * 100)) : 0;
-        const widthPct = durationSec > 0 ? Math.min(100 - leftPct, (lenSec / durationSec) * 100) : 0;
-        const selected = overlaySelected === m.id;
-        return (
-          <div
-            role="presentation"
-            key={m.id}
-            data-testid={`overlay-chip-${m.id}`}
-            {...(m.removed ? { "data-removed": "true" } : {})}
-            {...(selected ? { "data-selected": "true" } : {})}
-            title={
-              `${m.name} · ${m.look} · word ${dragging ? overlayDrag.word : m.word}` +
-              (m.removed ? " · removed (restore it in the panel)" : "") +
-              (m.added ? " · added by you" : "") +
-              ". Drag to another word."
-            }
-            onMouseDown={(e) => {
-              if (e.button === 2) return;
-              e.stopPropagation();
-              e.preventDefault();
-              onSelectOverlay?.(m.id);
-              overlayPressRef.current = { marker: m, startX: e.clientX, moved: false };
-            }}
-            style={{
-              ...overlayChip,
-              left: `${leftPct}%`,
-              width: `${widthPct}%`,
-              borderColor: selected ? "#5b8cff" : OVERLAY_COLOR,
-              opacity: m.removed ? 0.4 : 1,
-              borderStyle: m.removed || m.added ? "dashed" : "solid",
-              zIndex: selected || dragging ? 3 : 2,
-            }}
-          >
-            <img
-              src={overlayMediaUrl(m.file)}
-              alt=""
-              width={40}
-              height={20}
-              draggable={false}
-              style={overlayThumb}
-            />
-          </div>
-        );
-      })}
+      {overlayMarkers.map((m) => (
+        <TimelineOverlayChip
+          key={m.id}
+          m={m}
+          durationSec={durationSec}
+          selected={overlaySelected === m.id}
+          drag={overlayDrag}
+          onSelectOverlay={onSelectOverlay}
+          overlayPressRef={overlayPressRef}
+        />
+      ))}
       {suggestionChips.map((c) => {
         const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (c.atSec / durationSec) * 100)) : 0;
         return (

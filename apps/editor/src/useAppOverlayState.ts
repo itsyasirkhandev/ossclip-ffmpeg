@@ -5,7 +5,7 @@ import type {
   OverlayPlacement,
   OverlayRect,
 } from "@ossclip/core/browser";
-import { nearestSfxWord, sfxWordAnchors, type SfxWordAnchor } from "./sfxLane";
+import { nearestSfxWord, sfxWordAnchors, type SfxMarker, type SfxWordAnchor } from "./sfxLane";
 import {
   overlayLaneMarkers,
   overlayPreview,
@@ -17,7 +17,6 @@ import { matchSummary } from "./overlayTrayModel";
 import type { PlayerProductionProps } from "./appTypes";
 import type { AppBaseState } from "./useAppBaseState";
 import { safeSpansMap, type useAppLiveMemos } from "./useAppLiveMemos";
-import type { SfxMarker } from "./sfxLane";
 
 interface OverlayMatchResponse {
   error?: string;
@@ -27,40 +26,18 @@ interface OverlayMatchResponse {
   dropped: { entryId: string; word: number; reason: string }[];
 }
 
-export function useAppOverlayState(
-  b: AppBaseState,
-  liveM: ReturnType<typeof useAppLiveMemos>,
-  sfxMarkers: SfxMarker[],
-) {
-  const {
-    edits,
-    renderProps,
-    playerRef,
-    sfxLibrary,
-    selectSfx,
-    overlayPlan,
-    overlaySelection,
-    selectOverlay,
-    overlayTray,
-    setOverlayTray,
-    openOverlayTray,
-    logoPopover,
-    setLogoPopover,
-    overlayRectPreview,
-    overlayImageBoxRef,
-  } = b;
+function useAppOverlayData(b: AppBaseState, liveM: ReturnType<typeof useAppLiveMemos>) {
+  const { edits, renderProps, sfxLibrary, overlayPlan, overlaySelection, logoPopover, setLogoPopover, overlayRectPreview } = b;
   const { liveRecut, live } = liveM;
 
   const rulerMap = useMemo(
     () => liveRecut?.newMap ?? safeSpansMap(renderProps?.spans),
     [liveRecut, renderProps],
   );
-
   const overlayWords = useMemo<SfxWordAnchor[]>(
     () => (overlayPlan.words === null ? [] : sfxWordAnchors(overlayPlan.words, rulerMap)),
     [overlayPlan.words, rulerMap],
   );
-
   const overlayMarkers = useMemo(
     () =>
       overlayPlan.words === null
@@ -68,25 +45,17 @@ export function useAppOverlayState(
         : overlayLaneMarkers(overlayPlan.overlays, edits.doc.overlays, overlayPlan.words, rulerMap),
     [overlayPlan, edits.doc.overlays, rulerMap],
   );
-
   const logoChips = useMemo(
     () =>
       overlayPlan.words === null
         ? []
-        : suggestionChips(
-            overlayPlan.overlays?.suggestions ?? [],
-            edits.doc.overlays,
-            overlayPlan.words,
-            rulerMap,
-          ),
+        : suggestionChips(overlayPlan.overlays?.suggestions ?? [], edits.doc.overlays, overlayPlan.words, rulerMap),
     [overlayPlan, edits.doc.overlays, rulerMap],
   );
-
   const openLogoChip = useMemo(
     () => (logoPopover === null ? null : (logoChips.find((c) => c.id === logoPopover.id) ?? null)),
     [logoChips, logoPopover],
   );
-
   useEffect(() => {
     if (logoPopover !== null && openLogoChip === null) setLogoPopover(null);
   }, [logoPopover, openLogoChip, setLogoPopover]);
@@ -95,21 +64,13 @@ export function useAppOverlayState(
     () => overlayMarkers.find((m) => m.id === overlaySelection) ?? null,
     [overlayMarkers, overlaySelection],
   );
-
   const overlayLive = useMemo(
     () =>
       overlayPlan.words === null
         ? { cues: [], sounds: [] }
-        : overlayPreview(
-            overlayPlan.overlays,
-            edits.doc.overlays,
-            overlayPlan.words,
-            rulerMap,
-            sfxLibrary,
-          ),
+        : overlayPreview(overlayPlan.overlays, edits.doc.overlays, overlayPlan.words, rulerMap, sfxLibrary),
     [overlayPlan, edits.doc.overlays, rulerMap, sfxLibrary],
   );
-
   const overlayCuesLive = useMemo(() => {
     const p = overlayRectPreview;
     return p ? overlayLive.cues.map((c) => (c.id === p.id ? { ...c, rect: p.rect } : c)) : overlayLive.cues;
@@ -132,9 +93,7 @@ export function useAppOverlayState(
     () =>
       overlayNoRoom.size === 0
         ? overlayLive.sounds
-        : overlayLive.sounds.filter(
-            (s) => ![...overlayNoRoom].some((id) => s.key === overlaySoundKey(id)),
-          ),
+        : overlayLive.sounds.filter((s) => ![...overlayNoRoom].some((id) => s.key === overlaySoundKey(id))),
     [overlayLive, overlayNoRoom],
   );
 
@@ -142,11 +101,21 @@ export function useAppOverlayState(
     if (live === null) return null;
     const { overlayCues: _baked, ...rest } = live;
     const overlayCues = overlayCuesLive.filter((c) => !overlayNoRoom.has(c.id));
-    if (overlayCues.length === 0) return rest;
-    return { ...rest, overlayCues };
+    return overlayCues.length === 0 ? rest : { ...rest, overlayCues };
   }, [live, overlayCuesLive, overlayNoRoom]);
 
-  const fps = live ? live.settings.fps : 0;
+  return { overlayWords, overlayMarkers, logoChips, openLogoChip, selectedOverlay, overlayNoRoom, overlaySoundsLive, playerProps };
+}
+
+function useAppOverlayActions(
+  b: AppBaseState,
+  fps: number,
+  sfxMarkers: SfxMarker[],
+  overlayWords: SfxWordAnchor[],
+  overlayMarkers: ReturnType<typeof overlayLaneMarkers>,
+) {
+  const { edits, playerRef, selectSfx, selectOverlay, overlayTray, setOverlayTray, openOverlayTray, setLogoPopover, overlayImageBoxRef } = b;
+
   const seekToSec = useCallback(
     (sec: number) => {
       const player = playerRef.current;
@@ -155,7 +124,6 @@ export function useAppOverlayState(
     },
     [playerRef, fps],
   );
-
   const selectSfxAndSeek = useCallback(
     (key: string | null) => {
       selectSfx(key);
@@ -164,7 +132,6 @@ export function useAppOverlayState(
     },
     [selectSfx, sfxMarkers, seekToSec],
   );
-
   const selectOverlayAndSeek = useCallback(
     (id: string | null) => {
       selectOverlay(id);
@@ -173,7 +140,6 @@ export function useAppOverlayState(
     },
     [selectOverlay, overlayMarkers, seekToSec],
   );
-
   const onOverlayPress = useCallback(
     (id: string, x: number, y: number) => {
       selectOverlay(id);
@@ -181,12 +147,10 @@ export function useAppOverlayState(
     },
     [selectOverlay, overlayImageBoxRef],
   );
-
   const commitOverlayRect = useCallback(
     (id: string, rect: OverlayRect) => edits.patchOverlay(id, { rect }),
     [edits],
   );
-
   const addOverlayAt = useCallback(
     (sec: number) => {
       const word = nearestSfxWord(overlayWords, sec);
@@ -194,29 +158,21 @@ export function useAppOverlayState(
     },
     [overlayWords, openOverlayTray],
   );
-
   const onOverlayStaged = useCallback(
     (entry: OverlayEntrySnapshot) => {
       if (overlayTray === null) return;
-      if (overlayTray.mode === "add") {
-        edits.addOverlay(entry, overlayTray.word, "user", overlayTray.fromSuggestion);
-      } else {
-        edits.swapOverlay(overlayTray.id, entry);
-      }
+      if (overlayTray.mode === "add") edits.addOverlay(entry, overlayTray.word, "user", overlayTray.fromSuggestion);
+      else edits.swapOverlay(overlayTray.id, entry);
       setOverlayTray(null);
     },
     [overlayTray, edits, setOverlayTray],
   );
-
   const closeOverlayTray = useCallback(() => setOverlayTray(null), [setOverlayTray]);
-
   const openLogoSuggestion = useCallback(
     (id: string, anchor: { left: number; top: number }) => setLogoPopover({ id, ...anchor }),
     [setLogoPopover],
   );
-
   const closeLogoPopover = useCallback(() => setLogoPopover(null), [setLogoPopover]);
-
   const findOverlayMatches = useCallback(async (): Promise<string> => {
     try {
       const res = await fetch("/api/overlays/match", {
@@ -229,9 +185,7 @@ export function useAppOverlayState(
         return `could not match: ${errBody?.error ?? `request failed (${res.status})`}`;
       }
       const body = (await res.json().catch(() => null)) as OverlayMatchResponse | null;
-      if (body === null) {
-        return `could not match: request failed (${res.status})`;
-      }
+      if (body === null) return `could not match: request failed (${res.status})`;
       edits.addOverlayMatches(body.placements, body.entries);
       return matchSummary(body);
     } catch (e) {
@@ -240,14 +194,6 @@ export function useAppOverlayState(
   }, [edits]);
 
   return {
-    overlayWords,
-    overlayMarkers,
-    logoChips,
-    openLogoChip,
-    selectedOverlay,
-    overlayNoRoom,
-    overlaySoundsLive,
-    playerProps,
     selectSfxAndSeek,
     selectOverlayAndSeek,
     onOverlayPress,
@@ -259,4 +205,15 @@ export function useAppOverlayState(
     closeLogoPopover,
     findOverlayMatches,
   };
+}
+
+export function useAppOverlayState(
+  b: AppBaseState,
+  liveM: ReturnType<typeof useAppLiveMemos>,
+  sfxMarkers: SfxMarker[],
+) {
+  const data = useAppOverlayData(b, liveM);
+  const fps = liveM.live ? liveM.live.settings.fps : 0;
+  const actions = useAppOverlayActions(b, fps, sfxMarkers, data.overlayWords, data.overlayMarkers);
+  return { ...data, ...actions };
 }

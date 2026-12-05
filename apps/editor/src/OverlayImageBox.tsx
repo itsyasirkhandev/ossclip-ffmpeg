@@ -61,42 +61,26 @@ const overlaySelector = (id: string): string => `[data-edit-overlay="${CSS.escap
  * hook there is the hit-test that hands a press on the picture to
  * `beginMove`.
  */
-export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayImageBoxProps>(function OverlayImageBox(
-  { stageRef, playerRef, settings, safeArea, selectedId, onPreview, onCommit },
-  ref,
-) {
+function computeDraggedOverlayRect(
+  start: OverlayRect,
+  mode: "move" | OverlayCorner,
+  fdx: number,
+  fdy: number,
+  altKey: boolean,
+  safeArea: SafeArea,
+): { rect: OverlayRect; guides: Guide[] } {
+  if (mode !== "move") return { rect: resizeOverlayRect(start, mode, fdx, fdy), guides: [] };
+  const moved = moveOverlayRect(start, fdx, fdy);
+  if (altKey) return { rect: moved, guides: [] };
+  const snapped = guideSnap(moved, "move", safeArea, THRESHOLD_FRAC);
+  return { rect: moveOverlayRect(snapped.rect, 0, 0), guides: snapped.guides };
+}
+
+function useOverlayPageRect(
+  stageRef: React.RefObject<HTMLDivElement>,
+  selectedId: string | null,
+): DOMRect | null {
   const [pageRect, setPageRect] = useState<DOMRect | null>(null);
-  const [dragRect, setDragRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [guides, setGuides] = useState<Guide[]>([]);
-  const dragRef = useRef<{
-    id: string;
-    mode: "move" | OverlayCorner;
-    x: number;
-    y: number;
-    start: OverlayRect;
-    canvas: CanvasBox;
-    last: OverlayRect | null;
-  } | null>(null);
-  // The callbacks a drag's window listeners call — refs so a re-render
-  // mid-drag (every preview is one) never strands a listener on a stale prop.
-  const onPreviewRef = useRef(onPreview);
-  const onCommitRef = useRef(onCommit);
-  useEffect(() => {
-    onPreviewRef.current = onPreview;
-    onCommitRef.current = onCommit;
-  });
-
-  const canvasBox = useCallback((): CanvasBox | null => {
-    const stage = stageRef.current;
-    const scale = playerRef.current?.getScale();
-    const host =
-      stage?.querySelector(".__remotion-player")?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
-    if (!host || !scale) return null;
-    return canvasBoxFor(host, scale, settings);
-  }, [stageRef, playerRef, settings]);
-
-  // Track the picture while selected (Overlay.tsx's rAF posture: the Player
-  // re-renders per frame, and the entrance pop changes the box's size).
   useEffect(() => {
     if (selectedId === null) {
       setPageRect(null);
@@ -111,41 +95,69 @@ export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayIm
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   }, [stageRef, selectedId]);
+  return pageRect;
+}
+
+const OverlaySnapGuides: React.FC<{ canvas: CanvasBox | null; guides: Guide[] }> = ({ canvas, guides }) => {
+  if (!canvas || guides.length === 0) return null;
+  return (
+    <>
+      {guides.map((g) => (
+        <div
+          key={g.axis}
+          data-testid={`overlay-guide-${g.axis}`}
+          style={{
+            position: "fixed",
+            pointerEvents: "none",
+            background: ACCENT,
+            ...(g.axis === "x"
+              ? { left: canvas.left + g.at * canvas.w, top: canvas.top, height: canvas.h, width: 1 }
+              : { top: canvas.top + g.at * canvas.h, left: canvas.left, width: canvas.w, height: 1 }),
+          }}
+        />
+      ))}
+    </>
+  );
+};
+
+function useOverlayBoxDrag(
+  stageRef: React.RefObject<HTMLDivElement>,
+  canvasBox: () => CanvasBox | null,
+  safeArea: SafeArea,
+  onPreview: (preview: OverlayRectPreview | null) => void,
+  onCommit: (id: string, rect: OverlayRect) => void,
+) {
+  const [dragRect, setDragRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [guides, setGuides] = useState<Guide[]>([]);
+  const dragRef = useRef<{
+    id: string;
+    mode: "move" | OverlayCorner;
+    x: number;
+    y: number;
+    start: OverlayRect;
+    canvas: CanvasBox;
+    last: OverlayRect | null;
+  } | null>(null);
+  const onPreviewRef = useRef(onPreview);
+  const onCommitRef = useRef(onCommit);
+  useEffect(() => {
+    onPreviewRef.current = onPreview;
+    onCommitRef.current = onCommit;
+  });
 
   const startDrag = useCallback(
     (id: string, mode: "move" | OverlayCorner, clientX: number, clientY: number) => {
       const el = stageRef.current?.querySelector<HTMLElement>(overlaySelector(id));
       const canvas = canvasBox();
       if (!el || !canvas) return;
-      dragRef.current = {
-        id,
-        mode,
-        x: clientX,
-        y: clientY,
-        start: pageToFrac(el.getBoundingClientRect(), canvas),
-        canvas,
-        last: null,
-      };
+      dragRef.current = { id, mode, x: clientX, y: clientY, start: pageToFrac(el.getBoundingClientRect(), canvas), canvas, last: null };
       const onMove = (e: MouseEvent) => {
         const d = dragRef.current;
         if (!d) return;
         const fdx = (e.clientX - d.x) / d.canvas.w;
         const fdy = (e.clientY - d.y) / d.canvas.h;
         if (fdx === 0 && fdy === 0) return;
-        let next: OverlayRect;
-        let shown: Guide[] = [];
-        if (d.mode === "move") {
-          next = moveOverlayRect(d.start, fdx, fdy);
-          // Snapping on a move only, and Alt opts out (the graphic box's
-          // rule): a corner snap would have to break the locked aspect.
-          if (!e.altKey) {
-            const snapped = guideSnap(next, "move", safeArea, THRESHOLD_FRAC);
-            next = moveOverlayRect(snapped.rect, 0, 0);
-            shown = snapped.guides;
-          }
-        } else {
-          next = resizeOverlayRect(d.start, d.mode, fdx, fdy);
-        }
+        const { rect: next, guides: shown } = computeDraggedOverlayRect(d.start, d.mode, fdx, fdy, e.altKey, safeArea);
         d.last = next;
         setGuides(shown);
         setDragRect(fracToPage(next, d.canvas));
@@ -158,7 +170,6 @@ export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayIm
         dragRef.current = null;
         setGuides([]);
         setDragRect(null);
-        // A press with no movement is a click — it selected, it moves nothing.
         if (d?.last) onCommitRef.current(d.id, d.last);
         onPreviewRef.current(null);
       };
@@ -167,6 +178,22 @@ export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayIm
     },
     [stageRef, canvasBox, safeArea],
   );
+  return { dragRect, guides, startDrag };
+}
+
+export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayImageBoxProps>(function OverlayImageBox(
+  { stageRef, playerRef, settings, safeArea, selectedId, onPreview, onCommit },
+  ref,
+) {
+  const pageRect = useOverlayPageRect(stageRef, selectedId);
+  const canvasBox = useCallback((): CanvasBox | null => {
+    const stage = stageRef.current;
+    const scale = playerRef.current?.getScale();
+    const host =
+      stage?.querySelector(".__remotion-player")?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
+    return host && scale ? canvasBoxFor(host, scale, settings) : null;
+  }, [stageRef, playerRef, settings]);
+  const { dragRect, guides, startDrag } = useOverlayBoxDrag(stageRef, canvasBox, safeArea, onPreview, onCommit);
 
   useImperativeHandle(ref, () => ({ beginMove: (id, x, y) => startDrag(id, "move", x, y) }), [startDrag]);
 
@@ -175,29 +202,13 @@ export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayIm
   const canvas = guides.length > 0 ? canvasBox() : null;
   return (
     <>
-      {canvas
-        ? guides.map((g) => (
-            <div
-              key={g.axis}
-              data-testid={`overlay-guide-${g.axis}`}
-              style={{
-                position: "fixed",
-                pointerEvents: "none",
-                background: ACCENT,
-                ...(g.axis === "x"
-                  ? { left: canvas.left + g.at * canvas.w, top: canvas.top, height: canvas.h, width: 1 }
-                  : { top: canvas.top + g.at * canvas.h, left: canvas.left, width: canvas.w, height: 1 }),
-              }}
-            />
-          ))
-        : null}
+      <OverlaySnapGuides canvas={canvas} guides={guides} />
       <div
         role="presentation"
         data-overlay-box=""
         data-testid="overlay-image-box"
         onMouseDown={(e) => {
           if (e.button !== 0 || e.altKey) return;
-          // preventDefault: no text selection or native image drag mid-gesture.
           e.preventDefault();
           const corner = (e.target as HTMLElement).closest<HTMLElement>("[data-overlay-corner]")?.dataset
             .overlayCorner as OverlayCorner | undefined;

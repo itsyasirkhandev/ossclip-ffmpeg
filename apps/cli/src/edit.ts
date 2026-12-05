@@ -974,55 +974,26 @@ export async function startEditServer(
    * SOURCE seconds; null when there is no usable transcript, or when a repair
    * produce applied no longer replays.
    */
-  const repairedWords = (production: Record<string, unknown>): Word[] | null => {
-    const parsedTranscript = TranscriptSchema.safeParse(production.transcript);
-    let words: Word[] | null = null;
-    if (parsedTranscript.success) {
-      const stored = Array.isArray(production.repairs)
-        ? (production.repairs as Array<Record<string, unknown>>)
-        : [];
-      const applied = stored.filter((r) => r.applied === true);
-      if (applied.length === 0) {
-        words = parsedTranscript.data.words;
-      } else {
-        // The dictionary rides along for the reason produce's own repair
-        // REPLAY passes it (its cached-repairs block): a
-        // dictionary-vouched correction clears the phonetic gate only
-        // when the vouched set is present, and `applyRepairs` re-decides
-        // every proposal it is handed rather than trusting the stored
-        // verdict.
-        // `dictionary` is `unknown` on the config (file-only, validated
-        // at the consumer — config.ts's posture), narrowed here the same
-        // way `retranscribeSettings` (top of this file) narrows it.
-        const rawDict = (opts.loadCfg ?? loadConfig)().dictionary;
-        const dictionary =
-          Array.isArray(rawDict) && rawDict.every((t) => typeof t === "string")
-            ? (rawDict as string[])
-            : undefined;
-        const decided = applyRepairs(
-          parsedTranscript.data,
-          applied.map((r) => ({
-            startWord: Number(r.startWord),
-            endWord: Number(r.endWord),
-            heard: String(r.heard),
-            correction: String(r.correction),
-          })),
-          { dictionary },
-        );
-        // A repair that produce APPLIED but this replay refuses means the
-        // reconstruction is not the array the placements were counted
-        // against — and a refused splice can change the word count, so
-        // every index after it would be off by one with nothing to say
-        // so. Refuse the whole word list rather than serve a plausible
-        // wrong one (§137's never-misapply rule): the lane hides, and no
-        // gesture can write an index into the wrong space.
-        words = decided.applied.every((r) => r.applied)
-          ? decided.transcript.words
-          : null;
-      }
-    }
-    return words;
+  const readConfigDictionary = (): string[] | undefined => {
+    const rawDict = (opts.loadCfg ?? loadConfig)().dictionary;
+    return Array.isArray(rawDict) && rawDict.every((t) => typeof t === "string") ? (rawDict as string[]) : undefined;
   };
+  const repairedWords = (production: Record<string, unknown>): Word[] | null => {
+    const parsed = TranscriptSchema.safeParse(production.transcript);
+    if (!parsed.success) return null;
+    const stored = Array.isArray(production.repairs) ? (production.repairs as Array<Record<string, unknown>>) : [];
+    const applied = stored.filter((r) => r.applied === true);
+    if (applied.length === 0) return parsed.data.words;
+    const proposals = applied.map((r) => ({
+      startWord: Number(r.startWord),
+      endWord: Number(r.endWord),
+      heard: String(r.heard),
+      correction: String(r.correction),
+    }));
+    const decided = applyRepairs(parsed.data, proposals, { dictionary: readConfigDictionary() });
+    return decided.applied.every((r) => r.applied) ? decided.transcript.words : null;
+  };
+
   // ---- Overlay library (overlay-library spec §Server endpoints) -----------
   // Machine-global like the sfx library, so its routes need no workdir; the
   // folder is the injectable `libraryDir` (tests never touch ~/.ossclip).
@@ -1110,11 +1081,33 @@ export async function startEditServer(
    * for the caller's catch.
    */
   type SourceBytes = { ok: true; bytes: Uint8Array } | { ok: false; error: string };
-  const librarySourceBytes = async (source: z.infer<typeof LibraryAddBodySchema>["source"]): Promise<SourceBytes> => {
-    const refuse = (error: string): SourceBytes => ({ ok: false, error });
+  const refuseSource = (error: string): SourceBytes => ({ ok: false, error });
+  const tooBigSource = (size: number): SourceBytes => {
     const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
-    const tooBig = (size: number): SourceBytes =>
-      refuse(`file is ${mb(size)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB`);
+    return refuseSource(`file is ${mb(size)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB`);
+  };
+  const readBoundedLocalFile = async (
+    filePath: string,
+    notFoundMsg: string,
+    notFileMsg: string,
+    readErrMsg?: string,
+  ): Promise<SourceBytes> => {
+    let st: ReturnType<typeof statSync>;
+    try {
+      st = statSync(filePath);
+    } catch {
+      return refuseSource(notFoundMsg);
+    }
+    if (!st.isFile()) return refuseSource(notFileMsg);
+    if (st.size > LIBRARY_MAX_BYTES) return tooBigSource(st.size);
+    try {
+      return { ok: true, bytes: await readFile(filePath) };
+    } catch (err) {
+      if (readErrMsg !== undefined) return refuseSource(readErrMsg);
+      throw err;
+    }
+  };
+  const librarySourceBytes = async (source: z.infer<typeof LibraryAddBodySchema>["source"]): Promise<SourceBytes> => {
     if ("url" in source) {
       const bytes = await fetchLibraryBytes(source.url, {
         fetch: opts.libraryFetch,
@@ -1125,52 +1118,17 @@ export async function startEditServer(
       return { ok: true, bytes };
     }
     if ("path" in source) {
-      // Absolute only: a relative path would resolve against the server's
-      // cwd, which the user cannot see from the page.
-      if (!isAbsolute(source.path)) return refuse("the path must be absolute (e.g. /Users/you/logo.png)");
-      let st: ReturnType<typeof statSync>;
-      try {
-        st = statSync(source.path);
-      } catch {
-        return refuse("no file at that path");
-      }
-      if (!st.isFile()) return refuse("that path is not a file");
-      // Size BEFORE the read (plan review focus 4, "a 25 MB file"): the cap
-      // exists so a mistaken pick of a video is refused without pulling
-      // gigabytes into memory first.
-      if (st.size > LIBRARY_MAX_BYTES) return tooBig(st.size);
-      return { ok: true, bytes: await readFile(source.path) };
+      if (!isAbsolute(source.path)) return refuseSource("the path must be absolute (e.g. /Users/you/logo.png)");
+      return readBoundedLocalFile(source.path, "no file at that path", "that path is not a file");
     }
     if ("candidate" in source) {
-      // Resolved server-side from production.json, never from the body
-      // (logo-finder Task 6 ruling). Size before the read, the path branch's
-      // rule: produce caps a candidate at 5 MB, but the file on disk is
-      // whatever is there now.
       const file = await logoCandidateFile(source.candidate.suggestion, source.candidate.n);
-      if (file === null) return refuse(NO_SUCH_LOGO_CANDIDATE);
-      // Final review Minor 2: the file passed `existsSync` but can be gone, a
-      // directory or unreadable by the stat or the read. That fs error is not
-      // a LibraryAddError, so the caller's catch would answer 500 with
-      // `<workdir>/logo-candidates/...` in it, a path `scrubLibraryPath` does
-      // not fold. To the page it is simply a candidate that is no longer there.
-      let st: ReturnType<typeof statSync>;
-      try {
-        st = statSync(file);
-      } catch {
-        return refuse(NO_SUCH_LOGO_CANDIDATE);
-      }
-      if (!st.isFile()) return refuse(NO_SUCH_LOGO_CANDIDATE);
-      if (st.size > LIBRARY_MAX_BYTES) return tooBig(st.size);
-      try {
-        return { ok: true, bytes: await readFile(file) };
-      } catch {
-        return refuse(NO_SUCH_LOGO_CANDIDATE);
-      }
+      if (file === null) return refuseSource(NO_SUCH_LOGO_CANDIDATE);
+      return readBoundedLocalFile(file, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE);
     }
-    // Size after the decode is `addLibraryEntry`'s check; the body cap
-    // already bounded what was buffered.
     return { ok: true, bytes: Buffer.from(source.data, "base64") };
   };
+
   const approvedPackPath = (): string => join(workdir!, YOUTUBE_APPROVED_BASENAME);
   /** The pack the panel shows: the approved file first (the user's
    * decision), else the newest valid `youtube-<key>.json` cache (what the
@@ -3304,6 +3262,32 @@ export async function startEditServer(
           return;
         }
 
+        const readValidatedJson = async <T>(
+          schema: z.ZodType<T>,
+          maxBytes: number,
+          overLimitMsg?: string,
+        ): Promise<T | null> => {
+          if (!isJsonRequest(req)) {
+            send(415, { error: "expected content-type: application/json" });
+            return null;
+          }
+          const body = await readJsonBody(req, maxBytes, overLimitMsg);
+          if (!body.ok) {
+            send(400, { error: body.error });
+            return null;
+          }
+          const parsed = schema.safeParse(body.value);
+          if (!parsed.success) {
+            send(400, { error: zodMessage(parsed.error) });
+            return null;
+          }
+          return parsed.data;
+        };
+        const sendLibraryError = (err: unknown): void => {
+          const message = err instanceof Error ? err.message : String(err);
+          send(err instanceof LibraryAddError ? 400 : 500, { error: scrubLibraryPath(message) });
+        };
+
         if (url.pathname === "/api/library/preview" && req.method === "POST") {
           // The tray's preview before Add: the exact bytes Add would save,
           // fetched and checked by the same `librarySourceBytes`, handed back
@@ -3312,21 +3296,18 @@ export async function startEditServer(
           // changes between preview and Add cannot swap the image. Writes
           // nothing. A candidate is not previewable here: the logo popover
           // already shows its own thumbnails by id.
-          if (!isJsonRequest(req)) return send(415, { error: "expected content-type: application/json" });
-          const body = await readJsonBody(
-            req,
+          const data = await readValidatedJson(
+            LibraryPreviewBodySchema,
             LIBRARY_BODY_MAX_BYTES,
             `file is over the ${(LIBRARY_MAX_BYTES / (1024 * 1024)).toFixed(1)} MB limit`,
           );
-          if (!body.ok) return send(400, { error: body.error });
-          const parsed = LibraryPreviewBodySchema.safeParse(body.value);
-          if (!parsed.success) return send(400, { error: zodMessage(parsed.error) });
+          if (data === null) return;
           try {
-            const resolved = await librarySourceBytes(parsed.data.source);
+            const resolved = await librarySourceBytes(data.source);
             if (!resolved.ok) return send(400, { error: resolved.error });
             const { bytes } = resolved;
             if (bytes.byteLength > LIBRARY_MAX_BYTES) {
-              const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
+                  const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
               return send(400, { error: `file is ${mb(bytes.byteLength)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB` });
             }
             const format = sniffImageFormat(bytes);
@@ -3337,7 +3318,7 @@ export async function startEditServer(
               // obvious, instead of the generic format list.
               return send(400, {
                 error:
-                  "url" in parsed.data.source && looksLikeHtml(bytes)
+                  "url" in data.source && looksLikeHtml(bytes)
                     ? "that URL returned a web page, not an image"
                     : `file is not a supported image (png, jpg, webp, svg or gif)`,
               });
@@ -3351,8 +3332,7 @@ export async function startEditServer(
               data: Buffer.from(bytes).toString("base64"),
             });
           } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            return send(err instanceof LibraryAddError ? 400 : 500, { error: scrubLibraryPath(message) });
+            return sendLibraryError(err);
           }
         }
 
@@ -3360,19 +3340,13 @@ export async function startEditServer(
           // The tray's add (spec §Server endpoints): a pasted URL or path, or
           // a dropped file. No workdir guard — it writes the global library,
           // not a project; placing it is the separate `/api/overlays/stage`.
-          if (!isJsonRequest(req)) return send(415, { error: "expected content-type: application/json" });
-          // Worded in FILE size: the user dropped a 25 MB file, and "body
-          // over 26.7 MB" (its base64) would name a number they never saw.
-          const body = await readJsonBody(
-            req,
+          const data = await readValidatedJson(
+            LibraryAddBodySchema,
             LIBRARY_BODY_MAX_BYTES,
             `file is over the ${(LIBRARY_MAX_BYTES / (1024 * 1024)).toFixed(1)} MB limit`,
           );
-          if (!body.ok) return send(400, { error: body.error });
-          const parsed = LibraryAddBodySchema.safeParse(body.value);
-          if (!parsed.success) return send(400, { error: zodMessage(parsed.error) });
-          const { name, aliases, kind, source } = parsed.data;
-          const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
+          if (data === null) return;
+          const { name, aliases, kind, source } = data;
           try {
             const resolved = await librarySourceBytes(source);
             if (!resolved.ok) return send(400, { error: resolved.error });
@@ -3389,8 +3363,7 @@ export async function startEditServer(
             );
             return send(201, { entry: libraryEntryMeta(entry) });
           } catch (err) {
-            const message = err instanceof Error ? err.message : String(err);
-            return send(err instanceof LibraryAddError ? 400 : 500, { error: scrubLibraryPath(message) });
+            return sendLibraryError(err);
           }
         }
 
@@ -3411,11 +3384,8 @@ export async function startEditServer(
             return send(200, { overlays: null, words: null });
           }
           const parsedOverlays = ProductionOverlaysSchema.safeParse(production.overlays);
-          const words = repairedWords(production);
-          return send(200, {
-            overlays: parsedOverlays.success ? parsedOverlays.data : null,
-            words: words === null ? null : words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
-          });
+          const words = repairedWords(production)?.map(({ text, start, end }) => ({ text, start, end })) ?? null;
+          return send(200, { overlays: parsedOverlays.success ? parsedOverlays.data : null, words });
         }
 
         if (url.pathname === "/api/overlays/stage" && req.method === "POST") {
@@ -3425,14 +3395,11 @@ export async function startEditServer(
           // workdir (Task 6 ruling): the editor previews `/media/library/…`,
           // and every render restages from this copy.
           if (!workdir) return send(409, { error: "no workdir open" });
-          if (!isJsonRequest(req)) return send(415, { error: "expected content-type: application/json" });
-          const body = await readJsonBody(req, 64 * 1024);
-          if (!body.ok) return send(400, { error: body.error });
-          const parsed = z.object({ entryId: z.string().min(1) }).safeParse(body.value);
-          if (!parsed.success) return send(400, { error: zodMessage(parsed.error) });
+          const data = await readValidatedJson(z.object({ entryId: z.string().min(1) }), 64 * 1024);
+          if (data === null) return;
           const library = overlayLibrary();
-          const entry = library.find((e) => e.id === parsed.data.entryId);
-          if (entry === undefined) return send(404, { error: `no "${parsed.data.entryId}" in the library` });
+          const entry = library.find((e) => e.id === data.entryId);
+          if (entry === undefined) return send(404, { error: `no "${data.entryId}" in the library` });
           const snapshot = snapshotEntry(entry);
           // A pick RE-COPIES (spec "Snapshot": "New art in the library
           // reaches a project only through a tray swap, which re-copies").
@@ -3468,15 +3435,9 @@ export async function startEditServer(
           // `overlays.added` (minting `@`-free ids, ruling R5) and saves
           // through PUT /api/overrides like every other edit.
           if (!workdir) return send(409, { error: "no workdir open" });
-          if (!isJsonRequest(req)) return send(415, { error: "expected content-type: application/json" });
-          const body = await readJsonBody(req, 4 * 1024 * 1024);
-          if (!body.ok) return send(400, { error: body.error });
-          // The page's CURRENT layer, unsaved edits included — the doc's own
-          // schema, so a stale page cannot smuggle in a shape produce would
-          // refuse.
-          const parsed = z.object({ overlays: OverrideDocSchema.shape.overlays }).safeParse(body.value);
-          if (!parsed.success) return send(400, { error: zodMessage(parsed.error) });
-          const layer = parsed.data.overlays;
+          const data = await readValidatedJson(z.object({ overlays: OverrideDocSchema.shape.overlays }), 4 * 1024 * 1024);
+          if (data === null) return;
+          const layer = data.overlays;
 
           let production: Record<string, unknown> = {};
           try {

@@ -163,73 +163,58 @@ function toHeaders(res: IncomingMessage): Headers {
 // is not here: it is refused with every status outside 200-599.
 const NULL_BODY = new Set([204, 205, 304]);
 
+function parseAndValidateGuardedRequest(
+  input: string | URL | Request,
+  init: RequestInit,
+  isAllowed: (ip: string, host: string) => boolean,
+): { url: URL; headers: Record<string, string>; signal: AbortSignal | undefined } {
+  if (typeof input !== "string" && !(input instanceof URL)) {
+    throw new Error("guarded fetch takes a URL, not a Request");
+  }
+  const url = new URL(input);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`guarded fetch only fetches http(s) URLs (got ${url.protocol})`);
+  }
+  const method = (init.method ?? "GET").toUpperCase();
+  if (method !== "GET") throw new Error(`guarded fetch only sends GET (got ${method})`);
+  if (init.body !== undefined && init.body !== null) throw new Error("guarded fetch sends no body");
+  if (init.redirect !== "manual") throw new Error('guarded fetch needs redirect: "manual"');
+  const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  if (isIP(host) !== 0 && !isAllowed(host, host)) throw refusal(host, "is");
+  const signal = init.signal ?? undefined;
+  signal?.throwIfAborted();
+  const headers: Record<string, string> = Object.fromEntries(new Headers(init.headers).entries());
+  headers["accept-encoding"] ??= "identity";
+  return { url, headers, signal };
+}
+
+function buildFetchResponse(res: IncomingMessage, host: string): Response {
+  const status = res.statusCode ?? 0;
+  if (status < 200 || status > 599) throw new Error(`${host} answered an invalid status ${status}`);
+  const init = { status, statusText: res.statusMessage, headers: toHeaders(res) };
+  if (NULL_BODY.has(status)) {
+    res.resume();
+    return new Response(null, init);
+  }
+  return new Response(Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>, init);
+}
+
 export function createGuardedFetch(o: GuardOptions = {}): typeof fetch {
   const isAllowed = o.isAllowed ?? ((ip: string) => isPublicAddress(ip));
   const lookup = guardedLookup(o, isAllowed);
 
   const guarded = async (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
-    if (typeof input !== "string" && !(input instanceof URL)) {
-      throw new Error("guarded fetch takes a URL, not a Request");
-    }
-    const url = new URL(input);
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new Error(`guarded fetch only fetches http(s) URLs (got ${url.protocol})`);
-    }
-    const method = (init.method ?? "GET").toUpperCase();
-    if (method !== "GET") throw new Error(`guarded fetch only sends GET (got ${method})`);
-    if (init.body !== undefined && init.body !== null) throw new Error("guarded fetch sends no body");
-    // Following a redirect here would connect to the next hop without the
-    // caller re-checking its scheme; the caller follows them by hand.
-    if (init.redirect !== "manual") throw new Error('guarded fetch needs redirect: "manual"');
-
-    // An IP-literal host never goes through `lookup` — Node connects to it
-    // directly — so it is checked here. `URL` keeps IPv6 brackets.
-    const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
-    if (isIP(host) !== 0 && !isAllowed(host, host)) throw refusal(host, "is");
-
-    const signal = init.signal ?? undefined;
-    signal?.throwIfAborted();
-
-    const headers: Record<string, string> = Object.fromEntries(new Headers(init.headers).entries());
-    // Node's http does not decompress, unlike `fetch`; asking for identity
-    // keeps the bytes the caller reads the bytes of the file.
-    headers["accept-encoding"] ??= "identity";
-
+    const { url, headers, signal } = parseAndValidateGuardedRequest(input, init, isAllowed);
     const request = url.protocol === "https:" ? httpsRequest : httpRequest;
     return new Promise<Response>((resolve, reject) => {
-      const req = request(
-        url,
-        {
-          method: "GET",
-          headers,
-          lookup,
-          signal,
-          // No pooled socket: a keep-alive socket from the shared agent was
-          // connected by whoever opened it, through no guard at all.
-          agent: false,
-        },
-        (res) => {
-          // A throw in this callback is outside the promise: it would crash
-          // the process and leave the caller waiting forever.
-          try {
-            const status = res.statusCode ?? 0;
-            // Node's parser accepts any three digits; `Response` throws a
-            // RangeError outside 200-599.
-            if (status < 200 || status > 599) throw new Error(`${url.host} answered an invalid status ${status}`);
-            const responseHeaders = toHeaders(res);
-            const init = { status, statusText: res.statusMessage, headers: responseHeaders };
-            if (NULL_BODY.has(status)) {
-              res.resume();
-              resolve(new Response(null, init));
-              return;
-            }
-            resolve(new Response(Readable.toWeb(res) as unknown as ReadableStream<Uint8Array>, init));
-          } catch (err) {
-            res.destroy();
-            reject(err);
-          }
-        },
-      );
+      const req = request(url, { method: "GET", headers, lookup, signal, agent: false }, (res) => {
+        try {
+          resolve(buildFetchResponse(res, url.host));
+        } catch (err) {
+          res.destroy();
+          reject(err);
+        }
+      });
       req.on("error", reject);
       if (o.timeoutMs !== undefined) {
         const ms = o.timeoutMs;

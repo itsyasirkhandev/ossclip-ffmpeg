@@ -157,13 +157,16 @@ export type ProductionSfx = z.infer<typeof ProductionSfxSchema>;
  * is decided by `ext`, never by `kind`, so a mislabelled entry cannot turn a
  * GIF still or feed a PNG to the GIF decoder.
  */
+export const OverlayKindSchema = z.enum(["logo", "image", "gif"]);
+export const OverlayLookSchema = z.enum(["overlay", "card"]);
+
 export const OverlayEntrySnapshotSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9-]*$/),
   name: z.string().min(1),
   names: z.array(z.string().min(1)).min(1),
-  kind: z.enum(["logo", "image", "gif"]),
+  kind: OverlayKindSchema,
   ext: z.enum(["png", "jpg", "webp", "svg", "gif"]),
-  look: z.enum(["overlay", "card"]).optional(),
+  look: OverlayLookSchema.optional(),
   /** An sfx sound id, or `null` for silent. Absent means the `pop` default. */
   sound: z.string().min(1).nullable().optional(),
 });
@@ -190,11 +193,13 @@ export type OverlayEntrySnapshot = z.infer<typeof OverlayEntrySnapshotSchema>;
  * because it is hand-editable user data (§35); the minimums keep a resize
  * from collapsing an image into an unclickable speck.
  */
+const overlayCoord = () => z.number().min(0).max(1);
+const overlaySpan = () => z.number().min(0.02).max(1);
 export const OverlayRectSchema = z.object({
-  x: z.number().min(0).max(1),
-  y: z.number().min(0).max(1),
-  w: z.number().min(0.02).max(1),
-  h: z.number().min(0.02).max(1),
+  x: overlayCoord(),
+  y: overlayCoord(),
+  w: overlaySpan(),
+  h: overlaySpan(),
 });
 export type OverlayRect = z.infer<typeof OverlayRectSchema>;
 
@@ -202,7 +207,7 @@ export const OverlayPlacementSchema = z.object({
   id: z.string().regex(/^[A-Za-z0-9_@-]+$/),
   entryId: z.string(),
   word: z.number().int().nonnegative(),
-  look: z.enum(["overlay", "card"]).optional(),
+  look: OverlayLookSchema.optional(),
   durationSec: z.number().min(0.5).max(6).optional(),
   sound: z.string().min(1).nullable().optional(),
   rect: OverlayRectSchema.optional(),

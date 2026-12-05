@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { defaultTheme } from "@ossclip/core/browser";
 import {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
   renderProductionFfmpeg,
 } from "../src/ffmpeg-renderer";
+
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
 describe("ffmpeg overlay compositing", () => {
   it("keeps the filter graph byte-identical when overlays are omitted", () => {
@@ -67,7 +69,7 @@ describe("ffmpeg overlay compositing", () => {
     expect(args).toContain("/tmp/anim.gif");
   });
 
-  it("renders a real video with a spoken-cue PNG logo overlay via FFmpeg", async () => {
+  it.skipIf(!hasFfmpeg)("renders a real video with a spoken-cue PNG logo overlay via FFmpeg", async () => {
     const dir = await mkdtemp(join(tmpdir(), "ossclip-ffmpeg-ov-"));
     try {
       const videoPath = join(dir, "video.mp4");

@@ -121,44 +121,33 @@ export function normalizeDomain(raw: string): string | undefined {
  * A bad domain does not drop the flag: the chip still appears, with the
  * paste box only.
  */
-export function validateLogoFlags(
-  raw: LogoFlags,
+function validateSingleFlag(
+  f: LogoFlags["names"][number],
   words: readonly FinderWord[],
   kept: (i: number) => boolean,
   covered: LogoFlagCover,
-): { flags: LogoFlag[]; dropped: LogoFlagDrop[] } {
-  const dropped: LogoFlagDrop[] = [];
-  const coveredNames = new Set(covered.names.map((n) => nameTokens(n).join(" ")).filter(Boolean));
-  const passed: (LogoFlag & { key: string })[] = [];
-  for (const f of raw.names) {
-    const name = f.name.trim();
-    if (name.length > MAX_NAME_LENGTH) {
-      dropped.push({ name, reason: "too-long" });
-      continue;
-    }
-    const tokens = nameTokens(name);
-    const span = mentionSpan(tokens, words, f.word, kept);
-    if (!span) {
-      dropped.push({ name, reason: "wrong-word" });
-      continue;
-    }
-    const key = tokens.join(" ");
-    let spanCovered = false;
-    for (let i = span[0]; i <= span[1]; i++) if (covered.words.has(i)) spanCovered = true;
-    if (spanCovered || coveredNames.has(key)) {
-      dropped.push({ name, reason: "in-library" });
-      continue;
-    }
-    const domain = f.domain === undefined ? undefined : normalizeDomain(f.domain);
-    passed.push({ id: suggestionIdFor(name), name, word: f.word, ...(domain ? { domain } : {}), key });
-  }
+  coveredNames: ReadonlySet<string>,
+): { flag: LogoFlag & { key: string } } | { drop: LogoFlagDrop } {
+  const name = f.name.trim();
+  if (name.length > MAX_NAME_LENGTH) return { drop: { name, reason: "too-long" } };
+  const tokens = nameTokens(name);
+  const span = mentionSpan(tokens, words, f.word, kept);
+  if (!span) return { drop: { name, reason: "wrong-word" } };
+  const key = tokens.join(" ");
+  const spanCovered = Array.from({ length: span[1] - span[0] + 1 }, (_, d) => span[0] + d).some((i) =>
+    covered.words.has(i),
+  );
+  if (spanCovered || coveredNames.has(key)) return { drop: { name, reason: "in-library" } };
+  const domain = f.domain === undefined ? undefined : normalizeDomain(f.domain);
+  return { flag: { id: suggestionIdFor(name), name, word: f.word, ...(domain ? { domain } : {}), key } };
+}
 
-  // Stable sort, so the earliest word wins a duplicate and the cap keeps the
-  // earliest mentions (spec: "keeping the earliest").
+function dedupeAndCapFlags(passed: (LogoFlag & { key: string })[]): { flags: LogoFlag[]; dropped: LogoFlagDrop[] } {
   passed.sort((a, b) => a.word - b.word);
   const seenKeys = new Set<string>();
   const seenIds = new Set<string>();
   const flags: LogoFlag[] = [];
+  const dropped: LogoFlagDrop[] = [];
   const overCap: LogoFlagDrop[] = [];
   for (const { key, ...flag } of passed) {
     if (seenKeys.has(key) || seenIds.has(flag.id)) {
@@ -171,6 +160,24 @@ export function validateLogoFlags(
     else flags.push(flag);
   }
   return { flags, dropped: [...dropped, ...overCap] };
+}
+
+export function validateLogoFlags(
+  raw: LogoFlags,
+  words: readonly FinderWord[],
+  kept: (i: number) => boolean,
+  covered: LogoFlagCover,
+): { flags: LogoFlag[]; dropped: LogoFlagDrop[] } {
+  const dropped: LogoFlagDrop[] = [];
+  const coveredNames = new Set(covered.names.map((n) => nameTokens(n).join(" ")).filter(Boolean));
+  const passed: (LogoFlag & { key: string })[] = [];
+  for (const f of raw.names) {
+    const res = validateSingleFlag(f, words, kept, covered, coveredNames);
+    if ("drop" in res) dropped.push(res.drop);
+    else passed.push(res.flag);
+  }
+  const deduped = dedupeAndCapFlags(passed);
+  return { flags: deduped.flags, dropped: [...dropped, ...deduped.dropped] };
 }
 
 export const LOGO_FINDER_SYSTEM = `You find the brand names a speaker mentions in a short video, so that their logos can be shown on screen.

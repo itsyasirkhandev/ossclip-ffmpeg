@@ -3871,25 +3871,82 @@ const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ props }) =>
   );
 };
 
+const OverlayTimingSection: React.FC<{
+  m: NonNullable<InspectorProps["overlayMarker"]>;
+  edits: InspectorProps["edits"];
+}> = ({ m, edits }) => {
+  const fallback = overlayDefaultDurationSec(m.look);
+  return (
+    <>
+      <div style={row}>
+        <span style={label}>Look</span>
+        <div style={{ display: "flex", gap: 12, fontSize: 13 }}>
+          {(["overlay", "card"] as const).map((look) => (
+            <label key={look} style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
+              <input
+                type="radio"
+                name={`overlay-look-${m.id}`}
+                data-testid={`overlay-look-${look}`}
+                checked={m.look === look}
+                onChange={() => edits.patchOverlay(m.id, { look })}
+              />
+              {look}
+            </label>
+          ))}
+        </div>
+      </div>
+      <div style={row}>
+        <label style={label} htmlFor={`overlay-duration-${m.id}`}>
+          duration{"  "}
+          <span style={{ color: "#EDEDF2" }}>
+            {m.durationSec !== undefined ? `${m.durationSec.toFixed(1)}s` : `default (${fallback.toFixed(1)}s)`}
+          </span>
+        </label>
+        <input
+          id={`overlay-duration-${m.id}`}
+          type="range"
+          data-testid="overlay-duration"
+          min={0.5}
+          max={6}
+          step={0.1}
+          value={m.durationSec ?? fallback}
+          onChange={(e) => edits.patchOverlay(m.id, { durationSec: Number(e.target.value) }, true)}
+        />
+        <button
+          type="button"
+          data-testid="overlay-duration-default"
+          style={button}
+          disabled={m.durationSec === undefined}
+          onClick={() => {
+            blurActive();
+            edits.resetOverlayDuration(m.id);
+          }}
+        >
+          default
+        </button>
+      </div>
+    </>
+  );
+};
+
 const OverlayInspectorView: React.FC<{
   overlayMarker: NonNullable<InspectorProps["overlayMarker"]>;
   props: InspectorProps;
 }> = ({ overlayMarker: m, props }) => {
   const { edits, frame, overlayNoRoom = false, onOpenOverlayTray } = props;
-  const fallback = overlayDefaultDurationSec(m.look);
+  const statusTag = m.removed ? " (removed)" : m.added ? " (added)" : "";
   return (
     <div>
-      <div style={section}>
+      <header style={section}>
         <span style={label}>Overlay</span>
-        <div style={{ fontSize: 15, fontWeight: 700 }}>
+        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
           {m.name}
-          {m.removed ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}> (removed)</span> : null}
-          {m.added ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}> (added)</span> : null}
-        </div>
-        <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+          {statusTag ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}>{statusTag}</span> : null}
+        </h3>
+        <p style={{ margin: 0, fontSize: 12, color: "#9A9AA3" }}>
           anchored to word {m.word} · drag the chip to retime
-        </div>
-      </div>
+        </p>
+      </header>
       <div style={section}>
         <div style={row}>
           <span style={label}>Image</span>
@@ -3907,121 +3964,53 @@ const OverlayInspectorView: React.FC<{
             Swap image...
           </button>
         </div>
-        <div style={row}>
-          <span style={label}>Look</span>
-          <div style={{ display: "flex", gap: 12, fontSize: 13 }}>
-            {(["overlay", "card"] as const).map((look) => (
-              <label key={look} style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
-                <input
-                  type="radio"
-                  name={`overlay-look-${m.id}`}
-                  data-testid={`overlay-look-${look}`}
-                  checked={m.look === look}
-                  onChange={() => edits.patchOverlay(m.id, { look })}
-                />
-                {look}
-              </label>
-            ))}
-          </div>
-        </div>
-        <div style={row}>
-          <label style={label} htmlFor={`overlay-duration-${m.id}`}>
-            duration{"  "}
-            <span style={{ color: "#EDEDF2" }}>
-              {m.durationSec !== undefined
-                ? `${m.durationSec.toFixed(1)}s`
-                : `default (${fallback.toFixed(1)}s)`}
-            </span>
-          </label>
-          <input
-            id={`overlay-duration-${m.id}`}
-            type="range"
-            data-testid="overlay-duration"
-            min={0.5}
-            max={6}
-            step={0.1}
-            value={m.durationSec ?? fallback}
-            onChange={(e) => edits.patchOverlay(m.id, { durationSec: Number(e.target.value) }, true)}
-          />
-          <button
-            type="button"
-            data-testid="overlay-duration-default"
-            style={button}
-            disabled={m.durationSec === undefined}
-            onClick={() => {
-              blurActive();
-              edits.resetOverlayDuration(m.id);
-            }}
-          >
-            default
-          </button>
-        </div>
+        <OverlayTimingSection m={m} edits={edits} />
         <div style={{ ...row, flexDirection: "row", alignItems: "center", gap: 8 }}>
           <button
             type="button"
             data-testid="overlay-reset-position"
             style={button}
             disabled={!m.placedByHand}
-            title="Back to the automatic spot above the captions"
             onClick={() => {
               blurActive();
               edits.resetOverlayRect(m.id);
             }}
+            title="Return this image to automatic placement above the captions"
           >
             Reset position
           </button>
-          <span style={{ fontSize: 12, color: "#9A9AA3" }}>
-            {m.placedByHand ? "placed by hand" : "drag it on the video to move or resize"}
+          <span style={{ fontSize: 11, color: "#9A9AA3" }}>
+            {m.placedByHand ? "drag or resize on the video" : "auto-placed · drag on the video to move"}
           </span>
         </div>
-        {overlayNoRoom && !m.placedByHand ? (
-          <div data-testid="overlay-no-room" style={{ ...row, flexDirection: "row", alignItems: "center", gap: 8 }}>
-            <span style={{ fontSize: 12, color: "#E8B04B" }}>
-              No room beside the captions here, so it won't render (and won't pop).
-            </span>
-            <button
-              type="button"
-              data-testid="overlay-place-by-hand"
-              style={button}
-              onClick={() => {
-                blurActive();
-                edits.patchOverlay(m.id, { rect: handPlacedStartRect(frame) });
-              }}
-            >
-              Place by hand
-            </button>
+        {overlayNoRoom ? (
+          <div data-testid="overlay-no-room" style={{ fontSize: 11, color: "#F0B429", lineHeight: 1.4 }}>
+            Not shown: no room beside the captions ({frame.width}×{frame.height}). Switch to Card or drag on the video to show it.
           </div>
         ) : null}
-        <label style={{ ...row, flexDirection: "row", alignItems: "center", gap: 8, cursor: "pointer" }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
           <input
             type="checkbox"
             data-testid="overlay-sound"
             checked={m.sound !== null}
             onChange={(e) => edits.patchOverlay(m.id, { sound: e.target.checked ? m.defaultSound : null })}
           />
-          <span style={label}>sound{m.sound !== null ? ` (${m.sound})` : ""}</span>
+          Pop sound
         </label>
-      </div>
-      <div style={section}>
-        {m.removed ? (
-          <React.Fragment key="restore">
+        <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          {m.removed ? (
             <button
               type="button"
               data-testid="overlay-restore"
-              style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
+              style={button}
               onClick={() => {
                 blurActive();
                 edits.restoreOverlay(m.id);
               }}
             >
-              Restore this overlay
+              Restore overlay
             </button>
-            <div style={{ fontSize: 12, color: "#9A9AA3", marginTop: 8 }}>
-              Removed: it stays matched and out of the render.
-            </div>
-          </React.Fragment>
-        ) : (
-          <React.Fragment key="delete">
+          ) : (
             <button
               type="button"
               data-testid="overlay-delete"
@@ -4031,15 +4020,10 @@ const OverlayInspectorView: React.FC<{
                 edits.removeOverlay(m.id);
               }}
             >
-              Delete this overlay
+              Remove overlay
             </button>
-            {m.added ? null : (
-              <div style={{ fontSize: 12, color: "#9A9AA3", marginTop: 8 }}>
-                It stays in the lane as a ghost you can restore.
-              </div>
-            )}
-          </React.Fragment>
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

@@ -488,20 +488,19 @@ const withSfx = (
  * to parse. The library's own ids are slugs today, but this invariant must
  * not depend on a promise made in another package.
  */
-export function mintSfxAddedId(
-  soundId: string,
-  word: number,
-  existing: readonly { id: string }[],
-): string {
-  const slug = soundId.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  const base = `${slug === "" ? "sfx" : slug}-${Math.max(0, Math.trunc(word))}`;
+function mintAddedId(rawId: string, word: number, existing: readonly { id: string }[], fallback: string): string {
+  const slug = rawId.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  const base = `${slug === "" ? fallback : slug}-${Math.max(0, Math.trunc(word))}`;
   const taken = new Set(existing.map((e) => e.id));
   if (!taken.has(base)) return base;
-  // Starts at 2 so the first collision reads as "the second `ding-4`".
   for (let n = 2; ; n++) {
     const candidate = `${base}-${n}`;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+export function mintSfxAddedId(soundId: string, word: number, existing: readonly { id: string }[]): string {
+  return mintAddedId(soundId, word, existing, "sfx");
 }
 
 type OverlaySlot = NonNullable<OverrideDoc["overlays"]>;
@@ -541,6 +540,12 @@ const withOverlays = (doc: OverrideDoc, slot: OverlaySlot): OverrideDoc => {
 
 /** Upsert snapshots by id, replacing in place — a re-pick re-snapshots
  * (new art, new ext), and `applyOverlayOverrides` reads one entry per id. */
+const replaceAddedOverlay = (
+  added: readonly OverlayPlacement[],
+  index: number,
+  patch: Partial<OverlayPlacement>,
+): OverlayPlacement[] => added.map((item, idx) => (idx === index ? { ...item, ...patch } : item));
+
 const upsertEntries = (
   entries: readonly OverlayEntrySnapshot[],
   incoming: readonly OverlayEntrySnapshot[],
@@ -562,19 +567,8 @@ const upsertEntries = (
  * with (`OverrideDocSchema.overlays.added`; produce throws on a doc that fails
  * to parse). Library ids are slugs today; the invariant does not lean on it.
  */
-export function mintOverlayAddedId(
-  entryId: string,
-  word: number,
-  existing: readonly { id: string }[],
-): string {
-  const slug = entryId.replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
-  const base = `${slug === "" ? "overlay" : slug}-${Math.max(0, Math.trunc(word))}`;
-  const taken = new Set(existing.map((e) => e.id));
-  if (!taken.has(base)) return base;
-  for (let n = 2; ; n++) {
-    const candidate = `${base}-${n}`;
-    if (!taken.has(candidate)) return candidate;
-  }
+export function mintOverlayAddedId(entryId: string, word: number, existing: readonly { id: string }[]): string {
+  return mintAddedId(entryId, word, existing, "overlay");
 }
 
 /**
@@ -1574,21 +1568,15 @@ export function editReducer(state: EditState, action: EditAction): EditState {
           JSON.stringify(a) === JSON.stringify(b));
       const unchanged = (prev: Partial<Record<keyof typeof sent, unknown>>): boolean =>
         fields.every((k) => same(prev[k], sent[k]));
-      const i = slot.added.findIndex((a) => a.id === action.id);
-      if (i !== -1) {
-        const prev = slot.added[i]!;
-        // The no-op guard (`patchSfxAdded`): a drag landing where it started.
-        if (unchanged(prev)) return state;
-        const added = slot.added.slice();
-        added[i] = { ...prev, ...sent };
-        return commit(withOverlays(state.doc, { ...slot, added }), coalesce);
+      const addedIdx = slot.added.findIndex((a) => a.id === action.id);
+      if (addedIdx !== -1) {
+        if (unchanged(slot.added[addedIdx]!)) return state;
+        return commit(withOverlays(state.doc, { ...slot, added: replaceAddedOverlay(slot.added, addedIdx, sent) }), coalesce);
       }
-      const prev = slot.edits[action.id];
-      if (prev !== undefined && unchanged(prev)) return state;
-      return commit(
-        withOverlays(state.doc, { ...slot, edits: { ...slot.edits, [action.id]: { ...prev, ...sent } } }),
-        coalesce,
-      );
+      const prevEdit = slot.edits[action.id];
+      if (prevEdit !== undefined && unchanged(prevEdit)) return state;
+      const editsMap = { ...slot.edits, [action.id]: { ...prevEdit, ...sent } };
+      return commit(withOverlays(state.doc, { ...slot, edits: editsMap }), coalesce);
     }
     case "resetOverlayDuration":
       return clearOverlayField(state, action.id, "durationSec", commit);
@@ -1685,21 +1673,19 @@ export function editReducer(state: EditState, action: EditAction): EditState {
       const sameEntries = JSON.stringify(entries) === JSON.stringify(slot.entries);
       // The `patchOverlay` door by id: an added record is rewritten, anything
       // else is a match whose edit carries the swap.
-      const i = slot.added.findIndex((a) => a.id === action.id);
-      if (i !== -1) {
-        const prev = slot.added[i]!;
-        if (prev.entryId === action.entry.id && sameEntries) return state;
-        const added = slot.added.slice();
-        added[i] = { ...prev, entryId: action.entry.id };
-        return commit(withOverlays(state.doc, { ...slot, added, entries }));
+      const addedIdx = slot.added.findIndex((a) => a.id === action.id);
+      if (addedIdx !== -1) {
+        if (slot.added[addedIdx]!.entryId === action.entry.id && sameEntries) return state;
+        const nextAdded = replaceAddedOverlay(slot.added, addedIdx, { entryId: action.entry.id });
+        return commit(withOverlays(state.doc, { ...slot, added: nextAdded, entries }));
       }
-      const prev = slot.edits[action.id];
-      if (prev?.entryId === action.entry.id && sameEntries) return state;
+      const currentEdit = slot.edits[action.id];
+      if (currentEdit?.entryId === action.entry.id && sameEntries) return state;
       return commit(
         withOverlays(state.doc, {
           ...slot,
-          edits: { ...slot.edits, [action.id]: { ...prev, entryId: action.entry.id } },
           entries,
+          edits: { ...slot.edits, [action.id]: { ...currentEdit, entryId: action.entry.id } },
         }),
       );
     }

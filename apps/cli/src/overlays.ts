@@ -92,6 +92,28 @@ export function snapshotEntry(e: LoadedLibraryEntry): OverlayEntrySnapshot {
  * `staged` holds the POSIX-literal served names (`overlayStagedFile`), the
  * exact strings the resolver's `exists` is asked about.
  */
+function ensureWorkdirOverlayCopy(
+  entry: OverlayEntrySnapshot,
+  rel: string,
+  workAbs: string,
+  fromLibrary: ReadonlyMap<string, LoadedLibraryEntry>,
+): string | null {
+  if (existsSync(workAbs)) return null;
+  const src = fromLibrary.get(entry.id);
+  if (!src || !existsSync(src.absPath)) {
+    return `"${entry.name}": ${rel} is not in the workdir and "${entry.id}" is not in the library`;
+  }
+  if (src.format !== entry.ext) {
+    return (
+      `"${entry.name}": the library's "${entry.id}" is now a ${src.format}, not the ${entry.ext} ` +
+      `this project placed — swap it in the editor to use the new file`
+    );
+  }
+  mkdirSync(dirname(workAbs), { recursive: true });
+  copyFileSync(src.absPath, workAbs);
+  return null;
+}
+
 export function stageOverlayFiles(
   entries: readonly OverlayEntrySnapshot[],
   library: readonly LoadedLibraryEntry[],
@@ -104,25 +126,12 @@ export function stageOverlayFiles(
   const mirror = resolve(publicDir) !== resolve(work);
   for (const entry of entries) {
     const rel = overlayStagedFile(entry);
-    // `join` on the filesystem side, `rel` stays a URL (the
-    // `sideImageDestRel` split).
     const workAbs = join(work, ...rel.split("/"));
     try {
-      if (!existsSync(workAbs)) {
-        const src = fromLibrary.get(entry.id);
-        if (!src || !existsSync(src.absPath)) {
-          issues.push(`"${entry.name}": ${rel} is not in the workdir and "${entry.id}" is not in the library`);
-          continue;
-        }
-        if (src.format !== entry.ext) {
-          issues.push(
-            `"${entry.name}": the library's "${entry.id}" is now a ${src.format}, not the ${entry.ext} ` +
-              `this project placed — swap it in the editor to use the new file`,
-          );
-          continue;
-        }
-        mkdirSync(dirname(workAbs), { recursive: true });
-        copyFileSync(src.absPath, workAbs);
+      const err = ensureWorkdirOverlayCopy(entry, rel, workAbs, fromLibrary);
+      if (err !== null) {
+        issues.push(err);
+        continue;
       }
       if (mirror) {
         const pubAbs = join(publicDir, ...rel.split("/"));

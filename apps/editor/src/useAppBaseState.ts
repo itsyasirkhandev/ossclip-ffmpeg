@@ -183,23 +183,14 @@ function useAppProjectData() {
   const [autoRedactions, setAutoRedactions] = useState<Redaction[]>([]);
   const [redactionSelection, setRedactionSelection] = useState<string | null>(null);
   const [redactionPreview, setRedactionPreview] = useState<RedactionPreview | null>(null);
-  const [overlayPlan, setOverlayPlan] = useState<{
-    overlays: OverlayPlan | null;
-    words: { text: string; start: number; end: number }[] | null;
-  }>({ overlays: null, words: null });
-  const [overlaySelection, setOverlaySelection] = useState<string | null>(null);
-  const [overlayTray, setOverlayTray] = useState<OverlayTrayRequest | null>(null);
-  const openOverlayTray = useCallback((req: OverlayTrayRequest) => setOverlayTray(req), []);
-  const [logoPopover, setLogoPopover] = useState<{ id: string; left: number; top: number } | null>(null);
-  const [overlayRectPreview, setOverlayRectPreview] = useState<OverlayRectPreview | null>(null);
-  const overlayImageBoxRef = useRef<OverlayImageBoxHandle>(null);
+
   /**
    * One range re-decode in flight at a time, client side (Phase A,
    * 2026-08-26). The server single-flights too (409), but a chip that fires
    * a doomed request is a request whose failure the user then reads about
    * for nothing — and a ref, not state, because nothing renders from it.
    */
-  return { renderProps, setRenderProps, runInfo, setRunInfo, cleanupCutlist, setCleanupCutlist, transcriptDoc, setTranscriptDoc, sfxPlan, setSfxPlan, sfxLibrary, setSfxLibrary, lutMenu, setLutMenu, sfxSelection, setSfxSelection, autoRedactions, setAutoRedactions, redactionSelection, setRedactionSelection, redactionPreview, setRedactionPreview, overlayPlan, setOverlayPlan, overlaySelection, setOverlaySelection, overlayTray, setOverlayTray, openOverlayTray, logoPopover, setLogoPopover, overlayRectPreview, setOverlayRectPreview, overlayImageBoxRef };
+  return { renderProps, setRenderProps, runInfo, setRunInfo, cleanupCutlist, setCleanupCutlist, transcriptDoc, setTranscriptDoc, sfxPlan, setSfxPlan, sfxLibrary, setSfxLibrary, lutMenu, setLutMenu, sfxSelection, setSfxSelection, autoRedactions, setAutoRedactions, redactionSelection, setRedactionSelection, redactionPreview, setRedactionPreview };
 }
 
 function useAppSelectionState(setSfxSelection: (k: string | null) => void, setRedactionSelection: (id: string | null) => void, setOverlaySelection: (id: string | null) => void) {
@@ -522,13 +513,28 @@ function useAppUiState(setSfxSelection: (k: string | null) => void, setRedaction
   return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals };
 }
 
+function useAppOverlayBaseState() {
+  const [overlayPlan, setOverlayPlan] = useState<{
+    overlays: OverlayPlan | null;
+    words: { text: string; start: number; end: number }[] | null;
+  }>({ overlays: null, words: null });
+  const [overlaySelection, setOverlaySelection] = useState<string | null>(null);
+  const [overlayTray, setOverlayTray] = useState<OverlayTrayRequest | null>(null);
+  const openOverlayTray = useCallback((req: OverlayTrayRequest) => setOverlayTray(req), []);
+  const [logoPopover, setLogoPopover] = useState<{ id: string; left: number; top: number } | null>(null);
+  const [overlayRectPreview, setOverlayRectPreview] = useState<OverlayRectPreview | null>(null);
+  const overlayImageBoxRef = useRef<OverlayImageBoxHandle>(null);
+  return { overlayPlan, setOverlayPlan, overlaySelection, setOverlaySelection, overlayTray, setOverlayTray, openOverlayTray, logoPopover, setLogoPopover, overlayRectPreview, setOverlayRectPreview, overlayImageBoxRef };
+}
+
 export function useAppBaseState() {
   const edits = useEdits();
   const notices = useAppNoticeFlags(edits);
   const dismissals = useAppDismissals();
   const proj = useAppProjectData();
-  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection, proj.setOverlaySelection);
-  return { edits, ...notices, ...dismissals, ...proj, ...ui };
+  const ov = useAppOverlayBaseState();
+  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection, ov.setOverlaySelection);
+  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui };
 }
 export type AppBaseState = ReturnType<typeof useAppBaseState>;
 

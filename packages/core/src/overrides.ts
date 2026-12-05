@@ -14,7 +14,6 @@ import {
 import {
   OverlayEntrySnapshotSchema,
   OverlayPlacementSchema,
-  OverlayRectSchema,
   RemovalReasonSchema,
   type OverlayEntrySnapshot,
   type OverlayPlacement,
@@ -926,13 +925,9 @@ export const OverrideDocSchema = z.object({
       edits: z
         .record(
           z.string(),
-          z.object({
+          OverlayPlacementSchema.pick({ look: true, durationSec: true, sound: true, rect: true }).extend({
             entryId: z.string().optional(),
             word: z.number().int().nonnegative().optional(),
-            look: z.enum(["overlay", "card"]).optional(),
-            durationSec: z.number().min(0.5).max(6).optional(),
-            sound: z.string().min(1).nullable().optional(),
-            rect: OverlayRectSchema.optional(),
             removed: z.boolean().optional(),
           }),
         )
@@ -2960,16 +2955,38 @@ export interface AppliedOverlayOverrides {
   dropped: { key: string; reason: "stale key" }[];
 }
 
-export function applyOverlayOverrides(
-  plan: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] } | undefined,
-  layer: OverrideDoc["overlays"],
-): AppliedOverlayOverrides {
-  const entries = [...(plan?.entries ?? [])];
-  for (const e of layer?.entries ?? []) {
+function mergeOverlayPlacementEdit(
+  p: OverlayPlacement,
+  edit: NonNullable<NonNullable<OverrideDoc["overlays"]>["edits"]>[string],
+): OverlayPlacement {
+  const out: OverlayPlacement = { ...p };
+  if (edit.entryId !== undefined) out.entryId = edit.entryId;
+  if (edit.word !== undefined) out.word = edit.word;
+  if (edit.look !== undefined) out.look = edit.look;
+  if (edit.durationSec !== undefined) out.durationSec = edit.durationSec;
+  if (edit.sound !== undefined) out.sound = edit.sound;
+  if (edit.rect !== undefined) out.rect = edit.rect;
+  return out;
+}
+
+function mergeOverlayEntries(
+  base: readonly OverlayEntrySnapshot[],
+  incoming: readonly OverlayEntrySnapshot[],
+): OverlayEntrySnapshot[] {
+  const entries = [...base];
+  for (const e of incoming) {
     const at = entries.findIndex((x) => x.id === e.id);
     if (at === -1) entries.push(e);
     else entries[at] = e;
   }
+  return entries;
+}
+
+export function applyOverlayOverrides(
+  plan: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] } | undefined,
+  layer: OverrideDoc["overlays"],
+): AppliedOverlayOverrides {
+  const entries = mergeOverlayEntries(plan?.entries ?? [], layer?.entries ?? []);
   const edits = layer?.edits ?? {};
   const used = new Set<string>();
   const placements: OverlayPlacement[] = [];
@@ -2980,21 +2997,26 @@ export function applyOverlayOverrides(
       continue;
     }
     used.add(p.id);
-    if (edit.removed === true) continue;
-    placements.push({
-      ...p,
-      ...(edit.entryId !== undefined ? { entryId: edit.entryId } : {}),
-      ...(edit.word !== undefined ? { word: edit.word } : {}),
-      ...(edit.look !== undefined ? { look: edit.look } : {}),
-      ...(edit.durationSec !== undefined ? { durationSec: edit.durationSec } : {}),
-      ...(edit.sound !== undefined ? { sound: edit.sound } : {}),
-      ...(edit.rect !== undefined ? { rect: edit.rect } : {}),
-    });
+    if (edit.removed !== true) placements.push(mergeOverlayPlacementEdit(p, edit));
   }
   const dropped: AppliedOverlayOverrides["dropped"] = Object.entries(edits)
     .filter(([key, edit]) => !used.has(key) && edit.removed !== true)
     .map(([key]) => ({ key, reason: "stale key" as const }));
   return { entries, placements, dropped };
+}
+
+function collectOccupiedStarts(
+  applied: AppliedOverlayOverrides,
+  words: readonly Word[],
+  map?: TimeMap,
+): number[] {
+  if (map) return resolveOverlayCues(applied, words, map, map.outputDuration).cues.map((c) => c.atSec);
+  const starts: number[] = [];
+  for (const p of applied.placements) {
+    const w = words[p.word];
+    if (w) starts.push(w.start);
+  }
+  return starts;
 }
 
 export function overlayRematchGuards(
@@ -3005,20 +3027,11 @@ export function overlayRematchGuards(
 ): { skipEntryIds: Set<string>; occupiedStarts: number[] } {
   const applied = applyOverlayOverrides(plan, layer);
   const skipEntryIds = new Set<string>();
-  for (const p of [...(plan?.placements ?? []), ...(layer?.added ?? [])]) skipEntryIds.add(p.entryId);
-  for (const p of applied.placements) skipEntryIds.add(p.entryId);
+  for (const p of [...(plan?.placements ?? []), ...(layer?.added ?? []), ...applied.placements]) {
+    skipEntryIds.add(p.entryId);
+  }
   for (const [key, edit] of Object.entries(layer?.edits ?? {})) {
     if (edit.removed === true && key.includes("@")) skipEntryIds.add(key.slice(0, key.lastIndexOf("@")));
   }
-
-  const occupiedStarts: number[] = [];
-  if (map) {
-    for (const c of resolveOverlayCues(applied, words, map, map.outputDuration).cues) occupiedStarts.push(c.atSec);
-  } else {
-    for (const p of applied.placements) {
-      const w = words[p.word];
-      if (w) occupiedStarts.push(w.start);
-    }
-  }
-  return { skipEntryIds, occupiedStarts };
+  return { skipEntryIds, occupiedStarts: collectOccupiedStarts(applied, words, map) };
 }

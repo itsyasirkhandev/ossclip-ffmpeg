@@ -104,6 +104,21 @@ export function nameTokens(name: string): string[] {
  * (final review Minor 3): this module must stay browser-safe, and the
  * finder imports node:crypto.
  */
+function collectKeptAfter(
+  words: readonly SuggestionWord[],
+  word: number,
+  limit: number,
+  kept: (i: number) => boolean,
+): { i: number; t: string }[] {
+  const after: { i: number; t: string }[] = [];
+  for (let i = word + 1; i < words.length && after.length < limit; i++) {
+    if (!kept(i)) continue;
+    const t = normalizeMatchToken(words[i]!.text).toLowerCase();
+    if (t) after.push({ i, t });
+  }
+  return after;
+}
+
 export function mentionSpan(
   tokens: readonly string[],
   words: readonly SuggestionWord[],
@@ -113,18 +128,10 @@ export function mentionSpan(
   if (word >= words.length || !kept(word)) return null;
   const at = normalizeMatchToken(words[word]!.text).toLowerCase();
   if (at === "") return null;
-  // The kept, non-punctuation words after `word`, as far as the longest
-  // possible walk (tokens.length - 1) could need.
-  const after: { i: number; t: string }[] = [];
-  for (let i = word + 1; i < words.length && after.length < tokens.length - 1; i++) {
-    if (!kept(i)) continue;
-    const t = normalizeMatchToken(words[i]!.text).toLowerCase();
-    if (t) after.push({ i, t });
-  }
+  const after = collectKeptAfter(words, word, tokens.length - 1, kept);
   for (let k = 0; k < tokens.length; k++) {
-    if (tokens[k] !== at) continue;
     const rest = tokens.length - 1 - k;
-    if (rest > after.length) continue;
+    if (tokens[k] !== at || rest > after.length) continue;
     if (after.slice(0, rest).every((w, n) => w.t === tokens[k + 1 + n])) {
       return [word, rest === 0 ? word : after[rest - 1]!.i];
     }

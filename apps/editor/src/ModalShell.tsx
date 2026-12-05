@@ -1,4 +1,5 @@
-import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
+import React, { useId, useRef } from "react";
+import { useNativeDialog } from "./useNativeDialog";
 
 export interface ModalShellProps {
   onClose: () => void;
@@ -57,85 +58,8 @@ export const ModalShell: React.FC<ModalShellProps> = ({
   panelStyle,
 }) => {
   const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const unmountingRef = useRef(false);
   const titleId = useId();
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    unmountingRef.current = false;
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      // jsdom does not implement HTMLDialogElement.prototype.showModal.
-      dialog.setAttribute("open", "");
-    }
-    return () => {
-      unmountingRef.current = true;
-      if (typeof dialog.close === "function" && dialog.open) {
-        dialog.close();
-      }
-    };
-  }, []);
-
-  // Wire native <dialog> `cancel` and `close` events directly (React 18 does
-  // not map `onCancel` as a synthetic event) and guard against stale async
-  // `close` events queued during React StrictMode's simulated unmount/remount.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleCancel = (e: Event) => {
-      e.preventDefault();
-      if (dismissable) onClose();
-    };
-    const handleClose = () => {
-      if (!unmountingRef.current && !dialog.open && dismissable) {
-        onClose();
-      }
-    };
-    dialog.addEventListener("cancel", handleCancel);
-    dialog.addEventListener("close", handleClose);
-    return () => {
-      dialog.removeEventListener("cancel", handleCancel);
-      dialog.removeEventListener("close", handleClose);
-    };
-  }, [dismissable, onClose]);
-
-  // Fallback for browsers without declarative <dialog closedby="any"> (e.g. Safari):
-  // require both pointerdown and pointerup outside the dialog box so a text-selection
-  // drag ending on the backdrop does not dismiss the modal.
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog || !dismissable) return;
-    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return (
-        e.clientX < r.left ||
-        e.clientX > r.right ||
-        e.clientY < r.top ||
-        e.clientY > r.bottom
-      );
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        pressedOutside = false;
-        onClose();
-      }
-    };
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, [dismissable, onClose]);
+  useNativeDialog(dialogRef, onClose, dismissable);
 
   const headerClose =
     close === "none" ? null : close === "chip" ? (

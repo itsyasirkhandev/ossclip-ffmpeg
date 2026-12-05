@@ -31,93 +31,124 @@ type StartTag = { name: string; attrs: Map<string, string>; inHeader: boolean };
 const RAW_TEXT = new Set(["script", "style", "textarea", "title"]);
 
 /** Every start tag in document order, each marked with whether a `<header>` or `<nav>` encloses it. */
-function startTags(html: string): StartTag[] {
-  const tags: StartTag[] = [];
-  const lower = html.toLowerCase();
-  let depth = 0;
-  let inSvg = 0;
-  let i = 0;
-  const n = html.length;
-  while (i < n) {
-    const lt = html.indexOf("<", i);
-    if (lt === -1) break;
-    if (html.startsWith("<!--", lt)) {
-      const end = html.indexOf("-->", lt + 4);
-      i = end === -1 ? n : end + 3;
-      continue;
-    }
-    const close = html[lt + 1] === "/";
-    const nameMatch = /^[a-zA-Z][a-zA-Z0-9:-]*/.exec(html.slice(lt + (close ? 2 : 1), lt + (close ? 2 : 1) + 64));
-    if (!nameMatch) {
-      // `<!doctype`, `<?xml`, or a stray `<` in text.
-      i = lt + 1;
-      continue;
-    }
-    const name = nameMatch[0].toLowerCase();
-    const { attrs, end, selfClosing } = readAttributes(html, lt + (close ? 2 : 1) + nameMatch[0].length);
-    i = end;
-    if (close) {
-      if ((name === "header" || name === "nav") && depth > 0) depth--;
-      if (name === "svg" && inSvg > 0) inSvg--;
-      continue;
-    }
-    if (name === "svg") {
-      if (!selfClosing) inSvg++;
-      continue;
-    }
-    if (inSvg > 0) continue;
-    tags.push({ name, attrs, inHeader: depth > 0 });
-    if ((name === "header" || name === "nav") && !selfClosing) depth++;
-    if (RAW_TEXT.has(name)) {
-      const endTag = lower.indexOf(`</${name}`, i);
-      i = endTag === -1 ? n : endTag;
-    }
-  }
-  return tags;
-}
+const isAttrSpace = (c: string | undefined): boolean =>
+  c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
 
-/**
- * Attributes from just after the tag name to the closing `>`. Quotes are
- * honoured, so `alt="a > b"` does not end the tag early.
- */
-function readAttributes(html: string, from: number): { attrs: Map<string, string>; end: number; selfClosing: boolean } {
-  const attrs = new Map<string, string>();
+function readAttrValue(html: string, from: number): { value: string; next: number } {
   const n = html.length;
   let i = from;
+  while (i < n && isAttrSpace(html[i])) i++;
+  const q = html[i];
+  if (q === '"' || q === "'") {
+    const endQ = html.indexOf(q, i + 1);
+    return { value: html.slice(i + 1, endQ === -1 ? n : endQ), next: endQ === -1 ? n : endQ + 1 };
+  }
+  const valueStart = i;
+  while (i < n && !isAttrSpace(html[i]) && html[i] !== ">") i++;
+  return { value: html.slice(valueStart, i), next: i };
+}
+
+function readOneAttribute(html: string, from: number): { attr: string; value: string; next: number } {
+  const n = html.length;
+  let i = from;
+  const nameStart = i;
+  while (i < n && !isAttrSpace(html[i]) && html[i] !== "=" && html[i] !== ">" && html[i] !== "/") i++;
+  const attr = html.slice(nameStart, i).toLowerCase();
+  while (i < n && isAttrSpace(html[i])) i++;
+  if (html[i] !== "=") return { attr, value: "", next: i };
+  const val = readAttrValue(html, i + 1);
+  return { attr, value: val.value, next: val.next };
+}
+
+function skipAttrSpaces(html: string, from: number): number {
+  let i = from;
+  while (i < html.length && isAttrSpace(html[i])) i++;
+  return i;
+}
+
+function readAttributes(html: string, from: number): { attrs: Map<string, string>; end: number; selfClosing: boolean } {
+  const attrs = new Map<string, string>();
+  let i = from;
   let selfClosing = false;
-  const isSpace = (c: string | undefined): boolean => c === " " || c === "\t" || c === "\n" || c === "\r" || c === "\f";
-  while (i < n) {
-    while (i < n && isSpace(html[i])) i++;
-    if (i >= n) break;
-    if (html[i] === ">") return { attrs, end: i + 1, selfClosing };
-    if (html[i] === "/") {
+  while (i < html.length) {
+    i = skipAttrSpaces(html, i);
+    const ch = html[i];
+    if (ch === undefined) break;
+    if (ch === ">") return { attrs, end: i + 1, selfClosing };
+    if (ch === "/") {
       selfClosing = html[i + 1] === ">";
       i++;
       continue;
     }
-    const nameStart = i;
-    while (i < n && !isSpace(html[i]) && html[i] !== "=" && html[i] !== ">" && html[i] !== "/") i++;
-    const attr = html.slice(nameStart, i).toLowerCase();
-    while (i < n && isSpace(html[i])) i++;
-    let value = "";
-    if (html[i] === "=") {
-      i++;
-      while (i < n && isSpace(html[i])) i++;
-      const q = html[i];
-      if (q === '"' || q === "'") {
-        const endQ = html.indexOf(q, i + 1);
-        value = html.slice(i + 1, endQ === -1 ? n : endQ);
-        i = endQ === -1 ? n : endQ + 1;
-      } else {
-        const valueStart = i;
-        while (i < n && !isSpace(html[i]) && html[i] !== ">") i++;
-        value = html.slice(valueStart, i);
-      }
-    }
-    if (attr !== "" && !attrs.has(attr)) attrs.set(attr, decodeEntities(value));
+    const parsed = readOneAttribute(html, i);
+    i = parsed.next;
+    if (parsed.attr !== "" && !attrs.has(parsed.attr)) attrs.set(parsed.attr, decodeEntities(parsed.value));
     selfClosing = false;
   }
-  return { attrs, end: n, selfClosing };
+  return { attrs, end: html.length, selfClosing };
+}
+
+interface ScanState {
+  depth: number;
+  inSvg: number;
+  tags: StartTag[];
+}
+
+const isHeaderTag = (name: string): boolean => name === "header" || name === "nav";
+
+function applyCloseTag(name: string, state: ScanState): void {
+  if (isHeaderTag(name) && state.depth > 0) state.depth--;
+  if (name === "svg" && state.inSvg > 0) state.inSvg--;
+}
+
+function applyOpenTag(
+  name: string,
+  attrs: Map<string, string>,
+  selfClosing: boolean,
+  lower: string,
+  end: number,
+  state: ScanState,
+): number {
+  if (name === "svg") {
+    if (!selfClosing) state.inSvg++;
+    return end;
+  }
+  if (state.inSvg > 0) return end;
+  state.tags.push({ name, attrs, inHeader: state.depth > 0 });
+  if (isHeaderTag(name) && !selfClosing) state.depth++;
+  if (!RAW_TEXT.has(name)) return end;
+  const endTag = lower.indexOf(`</${name}`, end);
+  return endTag === -1 ? lower.length : endTag;
+}
+
+function processScannedTag(html: string, lower: string, lt: number, state: ScanState): number {
+  if (html.startsWith("<!--", lt)) {
+    const end = html.indexOf("-->", lt + 4);
+    return end === -1 ? html.length : end + 3;
+  }
+  const close = html[lt + 1] === "/";
+  const start = lt + (close ? 2 : 1);
+  const nameMatch = /^[a-zA-Z][a-zA-Z0-9:-]*/.exec(html.slice(start, start + 64));
+  if (!nameMatch) return lt + 1;
+  const name = nameMatch[0].toLowerCase();
+  const { attrs, end, selfClosing } = readAttributes(html, start + nameMatch[0].length);
+  if (close) {
+    applyCloseTag(name, state);
+    return end;
+  }
+  return applyOpenTag(name, attrs, selfClosing, lower, end, state);
+}
+
+function startTags(html: string): StartTag[] {
+  const lower = html.toLowerCase();
+  const state: ScanState = { depth: 0, inSvg: 0, tags: [] };
+  let i = 0;
+  while (i < html.length) {
+    const lt = html.indexOf("<", i);
+    if (lt === -1) break;
+    i = processScannedTag(html, lower, lt, state);
+  }
+  return state.tags;
 }
 
 /** The entities that show up in real `href`/`src` values; anything else stays as written. */
@@ -192,33 +223,44 @@ const relTokens = (tag: StartTag): string[] => (tag.attrs.get("rel") ?? "").toLo
  *
  * Resolved against `pageUrl`, http(s) only, deduped by URL (first rank wins).
  */
+function headerLogoUrl(tag: StartTag, pageUrl: string, needle: string): string | undefined {
+  if (tag.name !== "img" || !tag.inHeader) return undefined;
+  const url = resolveHttp(tag.attrs.get("src"), pageUrl);
+  if (url === undefined) return undefined;
+  const said = ["class", "id", "alt", "aria-label", "src"]
+    .map((a) => (tag.attrs.get(a) ?? "").toLowerCase())
+    .some((v) => v.includes("logo") || (needle !== "" && v.includes(needle)));
+  return said ? url : undefined;
+}
+
+function iconCandidate(tag: StartTag, pageUrl: string): { url: string; rank: number } | undefined {
+  if (tag.name !== "link") return undefined;
+  const rel = relTokens(tag);
+  if (!rel.some((r) => r === "icon" || r.startsWith("apple-touch-icon"))) return undefined;
+  const url = resolveHttp(tag.attrs.get("href"), pageUrl);
+  if (url === undefined || isIco(url)) return undefined;
+  return { url, rank: iconRank(url, tag.attrs.get("sizes"), tag.attrs.get("type")) };
+}
+
+function ogImageUrl(tag: StartTag, pageUrl: string): string | undefined {
+  if (tag.name !== "meta") return undefined;
+  const key = (tag.attrs.get("property") ?? tag.attrs.get("name") ?? "").toLowerCase();
+  return key === "og:image" ? resolveHttp(tag.attrs.get("content"), pageUrl) : undefined;
+}
+
 export function extractLogoCandidates(html: string, pageUrl: string, name: string): CandidateUrl[] {
-  const tags = startTags(html);
   const needle = name.toLowerCase();
   const header: string[] = [];
   const icons: { url: string; rank: number }[] = [];
   const og: string[] = [];
 
-  for (const tag of tags) {
-    if (tag.name === "img" && tag.inHeader) {
-      const url = resolveHttp(tag.attrs.get("src"), pageUrl);
-      if (url === undefined) continue;
-      const said = ["class", "id", "alt", "aria-label", "src"]
-        .map((a) => (tag.attrs.get(a) ?? "").toLowerCase())
-        .some((v) => v.includes("logo") || (needle !== "" && v.includes(needle)));
-      if (said) header.push(url);
-    } else if (tag.name === "link") {
-      const rel = relTokens(tag);
-      if (!rel.some((r) => r === "icon" || r.startsWith("apple-touch-icon"))) continue;
-      const url = resolveHttp(tag.attrs.get("href"), pageUrl);
-      if (url === undefined || isIco(url)) continue;
-      icons.push({ url, rank: iconRank(url, tag.attrs.get("sizes"), tag.attrs.get("type")) });
-    } else if (tag.name === "meta") {
-      const key = (tag.attrs.get("property") ?? tag.attrs.get("name") ?? "").toLowerCase();
-      if (key !== "og:image") continue;
-      const url = resolveHttp(tag.attrs.get("content"), pageUrl);
-      if (url !== undefined) og.push(url);
-    }
+  for (const tag of startTags(html)) {
+    const h = headerLogoUrl(tag, pageUrl, needle);
+    if (h) header.push(h);
+    const ic = iconCandidate(tag, pageUrl);
+    if (ic) icons.push(ic);
+    const o = ogImageUrl(tag, pageUrl);
+    if (o) og.push(o);
   }
 
   return dedupe([

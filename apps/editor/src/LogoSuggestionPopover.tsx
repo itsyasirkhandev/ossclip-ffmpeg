@@ -1,9 +1,10 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import { logoCandidateUrl, type SuggestionChip } from "./overlayLane";
 import { addLibraryOverlay, stageOverlayEntry } from "./overlayTrayApi";
 import { parseAliases } from "./overlayTrayModel";
 import { formatMinSec } from "./publishPanelUtils";
+import { useMountedRef, useNativeDialog } from "./useNativeDialog";
 
 export interface LogoSuggestionPopoverProps {
   chip: SuggestionChip;
@@ -16,90 +17,79 @@ export interface LogoSuggestionPopoverProps {
 
 const WIDTH = 300;
 
-export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
-  chip,
-  anchor,
-  onPicked,
-  onSkip,
-  onPasteOwn,
-  onClose,
-}) => {
-  const [selected, setSelected] = useState(0);
-  const [name, setName] = useState(chip.name);
-  const [aliases, setAliases] = useState("");
+const CandidateGrid: React.FC<{
+  chip: SuggestionChip;
+  selected: number;
+  busy: boolean;
+  onSelect: (n: number) => void;
+}> = ({ chip, selected, busy, onSelect }) =>
+  chip.candidateCount === 0 ? (
+    <div data-testid="logo-suggestion-note" style={{ ...muted, marginTop: 10 }}>
+      {chip.note ?? "no logo found"}
+    </div>
+  ) : (
+    <div style={thumbs}>
+      {Array.from({ length: chip.candidateCount }, (_, n) => (
+        <button
+          key={n}
+          type="button"
+          data-testid={`logo-candidate-${n}`}
+          {...(n === selected ? { "data-selected": "true" } : {})}
+          style={{ ...thumb, borderColor: n === selected ? "#00E5A3" : "#2C2C38" }}
+          disabled={busy}
+          onClick={() => onSelect(n)}
+        >
+          <img src={logoCandidateUrl(chip.id, n)} alt="" width={56} height={56} draggable={false} style={thumbImg} />
+        </button>
+      ))}
+    </div>
+  );
+
+const SuggestionFormFields: React.FC<{
+  name: string;
+  aliases: string;
+  onNameChange: (v: string) => void;
+  onAliasesChange: (v: string) => void;
+  onSubmit: () => void;
+}> = ({ name, aliases, onNameChange, onAliasesChange, onSubmit }) => (
+  <div style={form}>
+    <label style={fieldLabel}>
+      Name
+      <input
+        data-testid="logo-name"
+        type="text"
+        value={name}
+        onChange={(e) => onNameChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") onSubmit();
+        }}
+        style={textInput}
+      />
+    </label>
+    <label style={fieldLabel}>
+      Aliases (comma-separated, optional)
+      <input
+        data-testid="logo-aliases"
+        type="text"
+        value={aliases}
+        onChange={(e) => onAliasesChange(e.target.value)}
+        style={textInput}
+      />
+    </label>
+  </div>
+);
+
+function useSuggestionSubmit(args: {
+  chip: SuggestionChip;
+  selected: number;
+  name: string;
+  aliases: string;
+  onPicked: (entry: OverlayEntrySnapshot) => void;
+}) {
+  const { chip, selected, name, aliases, onPicked } = args;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const dialogRef = useRef<HTMLDialogElement | null>(null);
-  const unmountingRef = useRef(false);
-  const mounted = useRef(true);
-
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-
-  useLayoutEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    unmountingRef.current = false;
-    if (typeof dialog.showModal === "function") {
-      if (!dialog.open) dialog.showModal();
-    } else {
-      dialog.setAttribute("open", "");
-    }
-    return () => {
-      unmountingRef.current = true;
-      if (typeof dialog.close === "function" && dialog.open) dialog.close();
-    };
-  }, []);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleCancel = (e: Event) => {
-      e.preventDefault();
-      onClose();
-    };
-    const handleClose = () => {
-      if (!unmountingRef.current && !dialog.open) onClose();
-    };
-    dialog.addEventListener("cancel", handleCancel);
-    dialog.addEventListener("close", handleClose);
-    return () => {
-      dialog.removeEventListener("cancel", handleCancel);
-      dialog.removeEventListener("close", handleClose);
-    };
-  }, [onClose]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
-      return;
-    }
-    const isOutside = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-    };
-    let pressedOutside = false;
-    const onPointerDown = (e: PointerEvent) => {
-      pressedOutside = isOutside(e);
-    };
-    const onPointerUp = (e: PointerEvent) => {
-      if (pressedOutside && isOutside(e)) {
-        pressedOutside = false;
-        onClose();
-      }
-    };
-    dialog.addEventListener("pointerdown", onPointerDown);
-    dialog.addEventListener("pointerup", onPointerUp);
-    return () => {
-      dialog.removeEventListener("pointerdown", onPointerDown);
-      dialog.removeEventListener("pointerup", onPointerUp);
-    };
-  }, [onClose]);
+  const mounted = useMountedRef();
 
   const handleUse = async () => {
     if (busy || chip.candidateCount === 0) return;
@@ -118,14 +108,52 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
         source: { candidate: { suggestion: chip.id, n: selected } },
       });
       const staged = await stageOverlayEntry(entry.id);
-      if (!mounted.current) return;
-      onPicked(staged);
+      if (mounted.current) onPicked(staged);
     } catch (e) {
       if (mounted.current) setError(e instanceof Error ? e.message : String(e));
     } finally {
       if (mounted.current) setBusy(false);
     }
   };
+  return { busy, error, handleUse };
+}
+
+const PopoverActionsRow: React.FC<{
+  hasCandidates: boolean;
+  busy: boolean;
+  onSkip: () => void;
+  onPasteOwn: () => void;
+  onUse: () => void;
+}> = ({ hasCandidates, busy, onSkip, onPasteOwn, onUse }) => (
+  <div style={actions}>
+    <button type="button" data-testid="logo-skip" style={secondaryBtn} disabled={busy} onClick={onSkip}>
+      Skip
+    </button>
+    <button type="button" data-testid="logo-paste-own" style={secondaryBtn} disabled={busy} onClick={onPasteOwn}>
+      Paste my own
+    </button>
+    {hasCandidates ? (
+      <button type="button" data-testid="logo-use" style={confirmBtn} disabled={busy} onClick={onUse}>
+        {busy ? "Adding…" : "Use this"}
+      </button>
+    ) : null}
+  </div>
+);
+
+export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
+  chip,
+  anchor,
+  onPicked,
+  onSkip,
+  onPasteOwn,
+  onClose,
+}) => {
+  const [selected, setSelected] = useState(0);
+  const [name, setName] = useState(chip.name);
+  const [aliases, setAliases] = useState("");
+  const dialogRef = useRef<HTMLDialogElement | null>(null);
+  useNativeDialog(dialogRef, onClose, true);
+  const { busy, error, handleUse } = useSuggestionSubmit({ chip, selected, name, aliases, onPicked });
 
   const left = Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8));
   const bottom = Math.max(8, window.innerHeight - anchor.top + 6);
@@ -150,100 +178,27 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
         <div style={title}>
           {chip.name} <span style={muted}>· {formatMinSec(chip.atSec)}</span>
         </div>
-        <button
-          type="button"
-          data-testid="logo-suggestion-close"
-          style={closeBtn}
-          onClick={onClose}
-          aria-label="Close"
-        >
+        <button type="button" data-testid="logo-suggestion-close" style={closeBtn} onClick={onClose} aria-label="Close">
           ✕
         </button>
       </div>
-
-      {chip.candidateCount === 0 ? (
-        <div data-testid="logo-suggestion-note" style={{ ...muted, marginTop: 10 }}>
-          {chip.note ?? "no logo found"}
-        </div>
-      ) : (
-        <div style={thumbs}>
-          {Array.from({ length: chip.candidateCount }, (_, n) => (
-            <button
-              key={n}
-              type="button"
-              data-testid={`logo-candidate-${n}`}
-              {...(n === selected ? { "data-selected": "true" } : {})}
-              style={{ ...thumb, borderColor: n === selected ? "#00E5A3" : "#2C2C38" }}
-              disabled={busy}
-              onClick={() => setSelected(n)}
-            >
-              <img
-                src={logoCandidateUrl(chip.id, n)}
-                alt=""
-                width={56}
-                height={56}
-                draggable={false}
-                style={thumbImg}
-              />
-            </button>
-          ))}
-        </div>
-      )}
-
-      {chip.candidateCount === 0 ? null : (
-        <div style={form}>
-          <label style={fieldLabel}>
-            Name
-            <input
-              data-testid="logo-name"
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") void handleUse();
-              }}
-              style={textInput}
-            />
-          </label>
-          <label style={fieldLabel}>
-            Aliases (comma-separated, optional)
-            <input
-              data-testid="logo-aliases"
-              type="text"
-              value={aliases}
-              onChange={(e) => setAliases(e.target.value)}
-              style={textInput}
-            />
-          </label>
-        </div>
-      )}
-
-      <div style={actions}>
-        <button type="button" data-testid="logo-skip" style={secondaryBtn} disabled={busy} onClick={onSkip}>
-          Skip
-        </button>
-        <button
-          type="button"
-          data-testid="logo-paste-own"
-          style={secondaryBtn}
-          disabled={busy}
-          onClick={() => onPasteOwn(name.trim() === "" ? chip.name : name.trim())}
-        >
-          Paste my own
-        </button>
-        {chip.candidateCount === 0 ? null : (
-          <button
-            type="button"
-            data-testid="logo-use"
-            style={confirmBtn}
-            disabled={busy}
-            onClick={() => void handleUse()}
-          >
-            {busy ? "Adding…" : "Use this"}
-          </button>
-        )}
-      </div>
-
+      <CandidateGrid chip={chip} selected={selected} busy={busy} onSelect={setSelected} />
+      {chip.candidateCount > 0 ? (
+        <SuggestionFormFields
+          name={name}
+          aliases={aliases}
+          onNameChange={setName}
+          onAliasesChange={setAliases}
+          onSubmit={() => void handleUse()}
+        />
+      ) : null}
+      <PopoverActionsRow
+        hasCandidates={chip.candidateCount > 0}
+        busy={busy}
+        onSkip={onSkip}
+        onPasteOwn={() => onPasteOwn(name.trim() === "" ? chip.name : name.trim())}
+        onUse={() => void handleUse()}
+      />
       {error !== null ? (
         <div data-testid="logo-suggestion-error" role="alert" style={errorStyle}>
           {error}
@@ -269,82 +224,16 @@ const panel: React.CSSProperties = {
 };
 
 const header: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center" };
-
 const title: React.CSSProperties = { fontSize: 14, fontWeight: 700 };
-
 const muted: React.CSSProperties = { fontSize: 12, fontWeight: 400, color: "#8B8B9E" };
-
-const closeBtn: React.CSSProperties = {
-  background: "transparent",
-  border: "none",
-  color: "#8B8B9E",
-  fontSize: 14,
-  cursor: "pointer",
-  padding: "2px 6px",
-};
-
+const closeBtn: React.CSSProperties = { background: "transparent", border: "none", color: "#8B8B9E", fontSize: 14, cursor: "pointer", padding: "2px 6px" };
 const thumbs: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 10 };
-
-const thumb: React.CSSProperties = {
-  background: "#1A1A24",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  padding: 4,
-  height: 56,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  cursor: "pointer",
-};
-
+const thumb: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: 4, height: 56, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
 const thumbImg: React.CSSProperties = { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" };
-
 const form: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, marginTop: 10 };
-
-const fieldLabel: React.CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: 3,
-  fontSize: 11,
-  color: "#A5A5B6",
-};
-
-const textInput: React.CSSProperties = {
-  background: "#1A1A24",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  padding: "6px 8px",
-  color: "#EDEDF2",
-  fontSize: 12,
-};
-
-const actions: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "flex-end",
-  gap: 6,
-  marginTop: 12,
-  flexWrap: "wrap",
-};
-
-const secondaryBtn: React.CSSProperties = {
-  background: "#1A1A24",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
-  color: "#C5C5D2",
-  fontSize: 12,
-  padding: "6px 9px",
-  cursor: "pointer",
-};
-
-const confirmBtn: React.CSSProperties = {
-  background: "#00E5A3",
-  border: "none",
-  borderRadius: 6,
-  color: "#0B0B10",
-  fontSize: 12,
-  fontWeight: 600,
-  padding: "6px 10px",
-  cursor: "pointer",
-};
-
+const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "#A5A5B6" };
+const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: "6px 8px", color: "#EDEDF2", fontSize: 12 };
+const actions: React.CSSProperties = { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 12, flexWrap: "wrap" };
+const secondaryBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, color: "#C5C5D2", fontSize: 12, padding: "6px 9px", cursor: "pointer" };
+const confirmBtn: React.CSSProperties = { background: "#00E5A3", border: "none", borderRadius: 6, color: "#0B0B10", fontSize: 12, fontWeight: 600, padding: "6px 10px", cursor: "pointer" };
 const errorStyle: React.CSSProperties = { marginTop: 8, fontSize: 12, color: "#FF6B6B" };
