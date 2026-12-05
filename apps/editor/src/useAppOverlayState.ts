@@ -20,11 +20,19 @@ import type { PlayerProductionProps } from "./appTypes";
 import type { AppBaseState } from "./useAppBaseState";
 import { safeSpansMap, type useAppLiveMemos } from "./useAppLiveMemos";
 
+interface OverlayMatchOutcome {
+  message: string;
+  skippedRemoved: number;
+}
+
 interface OverlayMatchResponse {
   error?: string;
   placements: OverlayPlacement[];
   entries: OverlayEntrySnapshot[];
+  restoredIds?: string[];
   skipped: number;
+  skippedPlaced?: number;
+  skippedRemoved?: number;
   dropped: { entryId: string; word: number; reason: string }[];
 }
 
@@ -35,11 +43,12 @@ function formatOverlayMatchFailure(status: number, errBody: { error?: string } |
 
 async function fetchOverlayMatchResult(
   overlays: OverrideDoc["overlays"],
+  includeRemoved: boolean,
 ): Promise<{ ok: true; body: OverlayMatchResponse } | { ok: false; message: string }> {
   const res = await fetchJsonResponse<OverlayMatchResponse>("/api/overlays/match", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ overlays }),
+    body: JSON.stringify({ overlays, ...(includeRemoved ? { includeRemoved: true } : {}) }),
   });
   if (!res.ok || !res.body) {
     return { ok: false, message: formatOverlayMatchFailure(res.status, res.body ?? null) };
@@ -198,16 +207,22 @@ function useAppOverlayActions(
     [setLogoPopover],
   );
   const closeLogoPopover = useCallback(() => setLogoPopover(null), [setLogoPopover]);
-  const findOverlayMatches = useCallback(async (): Promise<string> => {
-    try {
-      const result = await fetchOverlayMatchResult(edits.doc.overlays);
-      if (!result.ok) return result.message;
-      edits.addOverlayMatches(result.body.placements, result.body.entries);
-      return matchSummary(result.body);
-    } catch (e) {
-      return toOverlayMatchError(e);
-    }
-  }, [edits]);
+  const findOverlayMatches = useCallback(
+    async (opts?: { includeRemoved?: boolean }): Promise<OverlayMatchOutcome> => {
+      try {
+        const result = await fetchOverlayMatchResult(edits.doc.overlays, opts?.includeRemoved === true);
+        if (!result.ok) return { message: result.message, skippedRemoved: 0 };
+        edits.addOverlayMatches(result.body.placements, result.body.entries, result.body.restoredIds);
+        return {
+          message: matchSummary(result.body),
+          skippedRemoved: result.body.skippedRemoved ?? 0,
+        };
+      } catch (e) {
+        return { message: toOverlayMatchError(e), skippedRemoved: 0 };
+      }
+    },
+    [edits],
+  );
 
   return {
     selectSfxAndSeek,

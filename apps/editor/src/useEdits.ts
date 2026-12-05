@@ -209,8 +209,13 @@ export function useEdits() {
     ) => dispatch({ type: "addOverlay", entry, word, source, fromSuggestion }),
     skipSuggestion: (id: string) => dispatch({ type: "skipSuggestion", id }),
     unskipSuggestion: (id: string) => dispatch({ type: "unskipSuggestion", id }),
-    addOverlayMatches: (placements: OverlayPlacement[], entries: OverlayEntrySnapshot[]) =>
-      dispatch({ type: "addOverlayMatches", placements, entries }),
+    addOverlayMatches: (
+      placements: OverlayPlacement[],
+      entries: OverlayEntrySnapshot[],
+      restoredIds?: string[],
+    ) => dispatch({ type: "addOverlayMatches", placements, entries, ...(restoredIds?.length ? { restoredIds } : {}) }),
+    clearRemovedOverlayEntry: (entryId: string) =>
+      dispatch({ type: "clearRemovedOverlayEntry", entryId }),
     swapOverlay: (id: string, entry: OverlayEntrySnapshot) =>
       dispatch({ type: "swapOverlay", id, entry }),
     addRedaction: (redaction: Redaction) => dispatch({ type: "addRedaction", redaction }),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { matchLibrary } from "../src/overlay-match";
-import { applyOverlayOverrides, OverrideDocSchema, overlayRematchGuards } from "../src/overrides";
+import { applyOverlayOverrides, OverrideDocSchema, overlayRematchGuards, overlayRematchSplit } from "../src/overrides";
 import { ProductionSchema, type OverlayEntrySnapshot, type OverlayPlacement, type Segment } from "../src/schema";
 import { TimeMap } from "../src/timemap";
 
@@ -161,6 +161,18 @@ describe("overlayRematchGuards (ruling R17)", () => {
     // must come back for the swap to apply to it.
     const swap = layer({ edits: { "gde@3": { entryId: "fb" } } });
     expect(overlayRematchGuards(undefined, swap, words, keepAll).skipEntryIds).toEqual(new Set());
+  });
+
+  it("overlayRematchSplit separates placed vs removed and supports includeRemoved", () => {
+    const l = layer({ edits: { "gde@3": { removed: true }, "fb@12": { removed: true } } });
+    const def = overlayRematchSplit(plan, l, words);
+    expect(def.removedEntryIds).toEqual(new Set(["gde", "fb"]));
+    expect(def.restorablePlanIds).toEqual(["gde@3", "fb@12"]);
+    const inc = overlayRematchSplit(undefined, layer({ edits: { "gde@3": { removed: true } } }), words, undefined, {
+      includeRemoved: true,
+    });
+    expect(inc.skipEntryIds.has("gde")).toBe(false);
+    expect(inc.removedEntryIds).toEqual(new Set(["gde"]));
   });
 
   it("with a plan: placed, swapped-from and removed entries are all handled", () => {

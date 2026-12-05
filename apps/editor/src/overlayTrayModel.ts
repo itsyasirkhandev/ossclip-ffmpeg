@@ -135,12 +135,31 @@ export function parseAliases(text: string, name: string): string[] {
  * the Task 6 review's point was that "added N" must never quietly be fewer
  * than the matches found.
  */
+function formatSkippedBreakdown(
+  skipped: number,
+  skippedPlaced: number | undefined,
+  skippedRemoved: number | undefined,
+): string {
+  if (skipped === 0 || (skippedPlaced === undefined && skippedRemoved === undefined)) {
+    return `skipped ${skipped} already placed or removed`;
+  }
+  const parts: string[] = [];
+  if ((skippedPlaced ?? 0) > 0) parts.push(`${skippedPlaced} already placed`);
+  if ((skippedRemoved ?? 0) > 0) parts.push(`${skippedRemoved} removed`);
+  return parts.length > 0 ? `skipped ${skipped} (${parts.join(", ")})` : `skipped ${skipped} already placed or removed`;
+}
+
 export function matchSummary(res: {
   placements: readonly unknown[];
+  restoredIds?: readonly string[];
   skipped: number;
+  skippedPlaced?: number;
+  skippedRemoved?: number;
   dropped: readonly { entryId: string; reason: string }[];
 }): string {
-  const base = `added ${res.placements.length}, skipped ${res.skipped} already placed or removed`;
+  const addedCount = res.placements.length + (res.restoredIds?.length ?? 0);
+  const skipText = formatSkippedBreakdown(res.skipped, res.skippedPlaced, res.skippedRemoved);
+  const base = `added ${addedCount}, ${skipText}`;
   if (res.dropped.length === 0) return base;
   const why = res.dropped.map((d) => `${d.entryId}: ${d.reason}`).join("; ");
   return `${base}, ${res.dropped.length} not added (${why})`;

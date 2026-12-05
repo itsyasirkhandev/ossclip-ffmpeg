@@ -383,7 +383,13 @@ export type EditAction =
    * MINTED `@`-free ids, keeping `source: "match"` so a cut word still falls
    * forward to the next mention (ruling R5: `entry@word` ids only ever key
    * `edits`). */
-  | { type: "addOverlayMatches"; placements: OverlayPlacement[]; entries: OverlayEntrySnapshot[] }
+  | {
+      type: "addOverlayMatches";
+      placements: OverlayPlacement[];
+      entries: OverlayEntrySnapshot[];
+      restoredIds?: string[];
+    }
+  | { type: "clearRemovedOverlayEntry"; entryId: string }
   /** The tray's swap mode: point placement `id` at `entry` AND upsert its
    * snapshot, in ONE undo step. Not `patchOverlay({entryId})` alone — that
    * would leave an entry id no snapshot in the layer answers to, and a swap

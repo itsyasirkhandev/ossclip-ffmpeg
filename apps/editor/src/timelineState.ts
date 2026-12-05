@@ -168,7 +168,7 @@ export interface TimelineProps {
   onSelectOverlay?: (id: string | null) => void;
   overlaySounds?: readonly SfxPlaybackMarker[];
   onAddOverlayAt?: (sec: number) => void;
-  onFindOverlayMatches?: () => Promise<string>;
+  onFindOverlayMatches?: (opts?: { includeRemoved?: boolean }) => Promise<string | { message: string; skippedRemoved: number }>;
   suggestionChips?: readonly SuggestionChip[];
   onOpenSuggestion?: (id: string, anchor: { left: number; top: number }) => void;
 }
@@ -258,7 +258,8 @@ function useTimelineOverlayState() {
   const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
   const [overlayMatching, setOverlayMatching] = useState(false);
   const [overlayMatchStatus, setOverlayMatchStatus] = useState<string | null>(null);
-  return { overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef, overlayMenu, setOverlayMenu, overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus };
+  const [overlaySkippedRemoved, setOverlaySkippedRemoved] = useState(0);
+  return { overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef, overlayMenu, setOverlayMenu, overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus, overlaySkippedRemoved, setOverlaySkippedRemoved };
 }
 
 function useTimelineAuxState() {

@@ -70,8 +70,9 @@ function useManagerMutations(args: {
   setEditing: (d: EditDraft | null) => void;
   setConfirmDeleteId: (id: string | null) => void;
   setTab: (t: LibraryManagerTab) => void;
+  onItemUpdated?: (entryId: string) => void;
 }) {
-  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab } = args;
+  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab, onItemUpdated } = args;
   const [busy, setBusy] = useState(false);
   const mounted = useMountedRef();
 
@@ -107,6 +108,7 @@ function useManagerMutations(args: {
       if (!mounted.current) return;
       setEntries((prev) => (prev ?? []).map((e) => (e.id === updated.id ? updated : e)));
       setEditing(null);
+      onItemUpdated?.(updated.id);
     });
   };
 
@@ -148,6 +150,7 @@ function useManagerMutations(args: {
           : [...list, created];
       });
       onReset();
+      onItemUpdated?.(created.id);
       setTab("browse");
     });
   };
@@ -155,7 +158,7 @@ function useManagerMutations(args: {
   return { busy, commitEdit, commitDelete, commitCreate };
 }
 
-export function useLibraryManager(previewDelayMs: number) {
+export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entryId: string) => void) {
   const [tab, setTab] = useState<LibraryManagerTab>("browse");
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<LibraryKindFilter>("all");
@@ -166,7 +169,7 @@ export function useLibraryManager(previewDelayMs: number) {
   const { library: entries, setLibrary: setEntries } = useOverlayLibraryData(setError);
   const form = useOverlayTrayFormState(undefined);
   const derived = useOverlayTrayDerived(form, entries, query, previewDelayMs);
-  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab });
+  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab, onItemUpdated });
   const handlers = createOverlaySourceHandlers(form, setError);
 
   const filtered = useMemo(() => {

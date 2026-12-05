@@ -14,6 +14,7 @@ import {
 export interface LibraryManagerModalProps {
   onClose: () => void;
   previewDelayMs?: number;
+  onItemUpdated?: (entryId: string) => void;
 }
 
 const ManagerTabs: React.FC<{
@@ -301,8 +302,8 @@ const BrowseLibraryView: React.FC<{
   </div>
 );
 
-export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClose, previewDelayMs = 300 }) => {
-  const m = useLibraryManager(previewDelayMs);
+export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClose, previewDelayMs = 300, onItemUpdated }) => {
+  const m = useLibraryManager(previewDelayMs, onItemUpdated);
   return (
     <ModalShell
       testId="library-manager"

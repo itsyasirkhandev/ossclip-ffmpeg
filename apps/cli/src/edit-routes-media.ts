@@ -15,7 +15,7 @@ import {
   loadLutLibrary,
   mapFromKeptSpans,
   matchLibrary,
-  overlayRematchGuards,
+  overlayRematchSplit,
   overlayStagedFile,
   resolveColorGrade,
   sniffImageFormat,
@@ -285,9 +285,14 @@ async function mapWordsToKeptSpans(
   return { timed: words, kept: undefined, keptMap: undefined };
 }
 
+const OverlaysMatchBodySchema = z.object({
+  overlays: OverrideDocSchema.shape.overlays,
+  includeRemoved: z.boolean().optional(),
+});
+
 async function handleOverlaysMatch(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
   if (!ctx.workdir) return send(409, { error: "no workdir open" });
-  const data = await readValidatedJson(req, send, z.object({ overlays: OverrideDocSchema.shape.overlays }), 4 * 1024 * 1024);
+  const data = await readValidatedJson(req, send, OverlaysMatchBodySchema, 4 * 1024 * 1024);
   if (data === null) return;
   const production = (await readProductionJson(ctx.workdir)) ?? {};
   const words = ctx.repairedWords(production);
@@ -295,10 +300,19 @@ async function handleOverlaysMatch(ctx: EditContext, req: IncomingMessage, send:
   const planParse = ProductionOverlaysSchema.safeParse(production.overlays);
   const plan = planParse.success ? planParse.data : undefined;
   const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx.propsPath(), words);
-  const { skipEntryIds: handled, occupiedStarts } = overlayRematchGuards(plan, data.overlays, words, keptMap);
+  const includeRemoved = data.includeRemoved === true;
+  const guards = overlayRematchSplit(plan, data.overlays, words, keptMap, { includeRemoved });
   const library = ctx.overlayLibrary();
-  const matched = matchLibrary(timed, library, { kept, skipEntryIds: handled, occupiedStarts });
-  const skipped = matchLibrary(timed, library, { kept, minGapSec: 0 }).placements.filter((p) => handled.has(p.entryId)).length;
+  const matched = matchLibrary(timed, library, {
+    kept,
+    skipEntryIds: guards.skipEntryIds,
+    occupiedStarts: guards.occupiedStarts,
+  });
+  const allMatched = matchLibrary(timed, library, { kept, minGapSec: 0 }).placements;
+  const skippedPlaced = allMatched.filter((p) => guards.placedEntryIds.has(p.entryId)).length;
+  const skippedRemoved = includeRemoved
+    ? 0
+    : allMatched.filter((p) => !guards.placedEntryIds.has(p.entryId) && guards.removedEntryIds.has(p.entryId)).length;
   const used = new Set(matched.placements.map((p) => p.entryId));
   const entries = library.filter((e) => used.has(e.id)).map(snapshotEntry);
   const staged = stageOverlayFiles(entries, library, ctx.workdir, ctx.workdir);
@@ -319,7 +333,10 @@ async function handleOverlaysMatch(ctx: EditContext, req: IncomingMessage, send:
   send(200, {
     placements: matched.placements.filter((p) => stagedIds.has(p.entryId)),
     entries: entries.filter((e) => stagedIds.has(e.id)),
-    skipped,
+    restoredIds: includeRemoved ? guards.restorablePlanIds : [],
+    skipped: skippedPlaced + skippedRemoved,
+    skippedPlaced,
+    skippedRemoved,
     dropped,
   });
 }
