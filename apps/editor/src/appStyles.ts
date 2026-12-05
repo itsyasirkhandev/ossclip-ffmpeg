@@ -43,7 +43,9 @@ export const workdirLabel: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
   // was #6a6a75 (3.5:1 on modal-adjacent panels — below AA for 12px)
   color: "var(--text-faint)",
-  maxWidth: 260,
+  maxWidth: 180,
+  minWidth: 0,
+  flexShrink: 1,
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
@@ -61,7 +63,7 @@ export const ghostButton: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
   borderRadius: 6,
-  padding: "7px 12px",
+  padding: "6px 10px",
   cursor: "pointer",
 };
 
