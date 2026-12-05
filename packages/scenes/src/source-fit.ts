@@ -6,6 +6,7 @@ import {
   layoutSlots,
   safeAreaFor,
   type FrameSize,
+  type Rect,
 } from "./stage";
 
 /** Occupancy rect reported by the source-text scan (core's `TextRegion`). */
@@ -169,6 +170,123 @@ export interface SourceTextPlan {
   skipped: Array<{ id: string; reason: string }>;
 }
 
+function findClearCandidateLayout(
+  candidates: readonly Layout[],
+  active: readonly OccupiedRegion[],
+  frame: FrameSize,
+): Layout | null {
+  for (const layout of candidates) {
+    const slot = layoutSlots(layout, undefined, [], frame).graphic;
+    if (slot && overlapFraction(slot, active) <= MAX_GRAPHIC_OVERLAP) {
+      return layout;
+    }
+  }
+  return null;
+}
+
+function findOverlayFallback(
+  altLayouts: readonly Layout[],
+  active: readonly OccupiedRegion[],
+  frame: FrameSize,
+): { layout: Layout; rect: Rect } | null {
+  for (const alt of altLayouts) {
+    if (videoObstacleFor(alt, frame) !== null) continue;
+    const slot = layoutSlots(alt, undefined, [], frame).graphic;
+    if (!slot) continue;
+    const shifted = placeInFreeBand(slot, active, null, frame);
+    if (shifted) return { layout: alt, rect: shifted };
+  }
+  return null;
+}
+
+function candidateLayoutsFor(cue: SceneCue, meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY]): Layout[] {
+  return [
+    ...new Set<Layout>(
+      [cue.layout, meta?.defaultLayout, ...(meta?.altLayouts ?? [])].filter(Boolean) as Layout[],
+    ),
+  ];
+}
+
+function tryRelayoutCue(
+  cue: SceneCue,
+  meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY],
+  active: readonly OccupiedRegion[],
+  frame: FrameSize,
+  plan: SourceTextPlan,
+): boolean {
+  const placed = findClearCandidateLayout(candidateLayoutsFor(cue, meta), active, frame);
+  if (placed === null) return false;
+  if (placed !== cue.layout) plan.relayouts.push({ id: cue.id, from: cue.layout, to: placed });
+  plan.cues.push(placed === cue.layout ? cue : { ...cue, layout: placed });
+  return true;
+}
+
+function baseSlotFor(
+  cue: SceneCue,
+  meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY],
+  frame: FrameSize,
+): Rect | null {
+  return (
+    layoutSlots(cue.layout, undefined, [], frame).graphic ??
+    layoutSlots(meta.defaultLayout, undefined, [], frame).graphic
+  );
+}
+
+function tryShiftCue(
+  cue: SceneCue,
+  base: Rect | null,
+  active: readonly OccupiedRegion[],
+  frame: FrameSize,
+  plan: SourceTextPlan,
+): boolean {
+  if (!base) return false;
+  const shifted = placeInFreeBand(base, active, videoObstacleFor(cue.layout, frame), frame);
+  if (!shifted) return false;
+  plan.moved.push({ id: cue.id, y: shifted.y, h: shifted.h });
+  plan.cues.push({ ...cue, graphicRect: shifted });
+  return true;
+}
+
+function tryOverlayCue(
+  cue: SceneCue,
+  meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY],
+  active: readonly OccupiedRegion[],
+  frame: FrameSize,
+  plan: SourceTextPlan,
+): boolean {
+  const overlay = findOverlayFallback(meta.altLayouts ?? [], active, frame);
+  if (!overlay) return false;
+  plan.overlaid.push({ id: cue.id, from: cue.layout, to: overlay.layout });
+  plan.cues.push({ ...cue, layout: overlay.layout, graphicRect: overlay.rect });
+  return true;
+}
+
+function routeOneCue(
+  cue: SceneCue,
+  regions: readonly OccupiedRegion[],
+  frame: FrameSize,
+  plan: SourceTextPlan,
+): void {
+  const active = cue.component === undefined ? [] : regionsDuring(regions, cue.startSec, cue.endSec);
+  if (active.length === 0) {
+    plan.cues.push(cue);
+    return;
+  }
+  const meta = SCENE_REGISTRY[cue.component!];
+  if (tryRelayoutCue(cue, meta, active, frame, plan)) return;
+  const base = baseSlotFor(cue, meta, frame);
+  if (tryShiftCue(cue, base, active, frame, plan)) return;
+  if (tryOverlayCue(cue, meta, active, frame, plan)) return;
+
+  const clearOfTextAlone = base !== null && placeInFreeBand(base, active, null, frame) !== null;
+  plan.skipped.push({
+    id: cue.id,
+    reason: clearOfTextAlone
+      ? "no band clear of both the source's text and the video"
+      : "source already has on-screen text here",
+  });
+}
+
 /**
  * Re-place or drop each cue so no graphic lands on the source's own text.
  * Tries the cue's layout first, then the component's alternates; a component
@@ -187,125 +305,11 @@ export function routeAroundSourceText(
   if (regions.length === 0) {
     return { cues: [...cues], relayouts: [], moved: [], overlaid: [], skipped: [] };
   }
-  const out: SceneCue[] = [];
-  const relayouts: SourceTextPlan["relayouts"] = [];
-  const moved: SourceTextPlan["moved"] = [];
-  const overlaid: SourceTextPlan["overlaid"] = [];
-  const skipped: SourceTextPlan["skipped"] = [];
-
+  const plan: SourceTextPlan = { cues: [], relayouts: [], moved: [], overlaid: [], skipped: [] };
   for (const cue of cues) {
-    // A cue with no graphic (a plain take) has nothing to route.
-    if (cue.component === undefined) {
-      out.push(cue);
-      continue;
-    }
-    // Only the text actually up while this scene is on screen can conflict.
-    const active = regionsDuring(regions, cue.startSec, cue.endSec);
-    if (active.length === 0) {
-      out.push(cue);
-      continue;
-    }
-    const meta = SCENE_REGISTRY[cue.component];
-    // The cue's own layout first (§20's variety pass may have moved it off the
-    // default), then the default, then the alternates — every placement the
-    // component is known to render correctly in.
-    const candidates: Layout[] = [
-      ...new Set<Layout>([cue.layout, meta?.defaultLayout, ...(meta?.altLayouts ?? [])].filter(
-        Boolean,
-      ) as Layout[]),
-    ];
-    let placed: Layout | null = null;
-    for (const layout of candidates) {
-      const slot = layoutSlots(layout, undefined, [], frame).graphic;
-      if (!slot) continue;
-      if (overlapFraction(slot, active) <= MAX_GRAPHIC_OVERLAP) {
-        placed = layout;
-        break;
-      }
-    }
-    if (placed !== null) {
-      if (placed !== cue.layout) relayouts.push({ id: cue.id, from: cue.layout, to: placed });
-      out.push(placed === cue.layout ? cue : { ...cue, layout: placed });
-      continue;
-    }
-
-    // No layout is clear where it stands — so move the slot instead of losing
-    // the scene. "Route around them, or skip" is the rule, and routing comes
-    // first: the graphic keeps its size and slides into the largest free band.
-    //
-    // The SLOT may be borrowed — `full-bleed` has none, so the default layout
-    // donates its geometry — but the OBSTACLE must come from `cue.layout`, the
-    // layout that actually renders. This path only moves the rect; it never
-    // changes the layout, so asking the donor hands the placer a video band
-    // that is not on screen. A full-bleed cue would dodge pip-bubble's bubble
-    // and be skipped "because of the video" — in a layout §120's own rule
-    // classifies as intending the overlap, and for which the obstacle is null.
-    const baseLayout = layoutSlots(cue.layout, undefined, [], frame).graphic
-      ? cue.layout
-      : meta.defaultLayout;
-    const base = layoutSlots(baseLayout, undefined, [], frame).graphic;
-    const shifted = base
-      ? placeInFreeBand(base, active, videoObstacleFor(cue.layout, frame), frame)
-      : null;
-    if (shifted) {
-      moved.push({ id: cue.id, y: shifted.y, h: shifted.h });
-      out.push({ ...cue, graphicRect: shifted });
-      continue;
-    }
-
-    // Adding the video as an obstacle strictly shrinks the free space, so
-    // strictly more scenes would reach the skip below than before §120 — and
-    // R25 §118 shipped under-delivery accounting because missing graphics are
-    // a known pain. Before losing the scene, try the layouts this component
-    // ALREADY declares that intend a graphic over the picture.
-    //
-    // Note this is not the candidate loop again: there, an alternate had to be
-    // clear where it was authored. Here the graphic is free to slide within
-    // the alternate, because clause 3 means its video is not an obstacle —
-    // strictly more room, which is why it can succeed where the step above
-    // failed.
-    //
-    // Drawn from the registry's altLayouts rather than a global list of
-    // overlay layouts: seven systems are keyed to the closed component enum
-    // and four fail SILENTLY on an unknown value, so routing must not invent
-    // a placement the registry has not blessed.
-    let overlay: { layout: Layout; rect: { x: number; y: number; w: number; h: number } } | null =
-      null;
-    for (const alt of meta.altLayouts ?? []) {
-      if (videoObstacleFor(alt, frame) !== null) continue;
-      const slot = layoutSlots(alt, undefined, [], frame).graphic;
-      if (!slot) continue;
-      const moved2 = placeInFreeBand(slot, active, null, frame);
-      if (moved2) {
-        overlay = { layout: alt, rect: moved2 };
-        break;
-      }
-    }
-    if (overlay) {
-      overlaid.push({ id: cue.id, from: cue.layout, to: overlay.layout });
-      out.push({ ...cue, layout: overlay.layout, graphicRect: overlay.rect });
-      continue;
-    }
-
-    // Two different failures land here now, and naming the wrong one
-    // undercuts the §118 accounting this path exists to serve: the text may
-    // have covered everything, or it may have left a band that only the
-    // VIDEO made too small to use. Retrying without the obstacle is the
-    // cheapest way to ask which, and it runs only on the skip path.
-    // Same frame as the placement it is second-guessing. Portrait's safe
-    // window is a strict subset of landscape's, so a portrait-hardcoded
-    // diagnostic in a 16:9 run would find nothing free where the placement
-    // had looked wider — and wrongly blame the TEXT for a drop the video
-    // caused (R15).
-    const clearOfTextAlone = base ? placeInFreeBand(base, active, null, frame) !== null : false;
-    skipped.push({
-      id: cue.id,
-      reason: clearOfTextAlone
-        ? "no band clear of both the source's text and the video"
-        : "source already has on-screen text here",
-    });
+    routeOneCue(cue, regions, frame, plan);
   }
-  return { cues: out, relayouts, moved, overlaid, skipped };
+  return plan;
 }
 
 /**

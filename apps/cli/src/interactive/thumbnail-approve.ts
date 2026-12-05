@@ -8,7 +8,7 @@ import {
   type ThumbnailConceptApproved,
 } from "@ossclip/core";
 import { openInViewer } from "../open";
-import { select, text, unwrap } from "./prompts";
+import { clackUnwrappedPrompts, type UnwrappedPrompts } from "./prompts";
 
 /**
  * The pre-render concept approval and the post-generation retry loop
@@ -23,23 +23,9 @@ import { select, text, unwrap } from "./prompts";
  * ./prompts and inherits its cancel-exits-cleanly behavior (unwrap).
  */
 
-export interface ApprovePrompts {
-  /** Returns the chosen option's value — already unwrapped, never a cancel symbol. */
-  select(opts: {
-    message: string;
-    options: { value: string; label: string; hint?: string }[];
-  }): Promise<string>;
-  /** Returns the typed text — already unwrapped. */
-  text(opts: { message: string; initialValue?: string; placeholder?: string }): Promise<string>;
-}
+export type ApprovePrompts = UnwrappedPrompts;
 
-/** The live clack-backed prompts; tests inject a scripted replacement. */
-function clackApprovePrompts(): ApprovePrompts {
-  return {
-    select: async (opts) => unwrap(await select(opts)) as string,
-    text: async (opts) => unwrap(await text({ ...opts, defaultValue: "" })) as string,
-  };
-}
+const clackApprovePrompts = clackUnwrappedPrompts;
 
 /**
  * The concept as the three lines the approval prompt displays. Pure so the

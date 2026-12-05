@@ -1,4 +1,3 @@
-import { captionLineHeightFor } from "../src/caption-track-utils";
 import type React from "react";
 import { describe, expect, it } from "vitest";
 import type { CaptionLine, SceneCue } from "@ossclip/core/browser";
@@ -10,18 +9,19 @@ import {
   overlayFadeOut,
   overlayImageStyle,
   overlaySrc,
-} from "../src/overlay-track";
+} from "../src/overlay-track-utils";
 import { overlayRect } from "../src/overlay-rect";
 import {
   captionAnchorForLine,
   captionBlockBottom,
   captionBlockTop,
   captionBottomAtFor,
+  captionLineHeightFor,
   captionTopAtFor,
   DEFAULT_CAPTION_ANCHOR,
   estimateCaptionRows,
   hiddenAtFrame,
-} from "../src/CaptionTrack";
+} from "../src/caption-track-utils";
 import { captionAnchorAvoiding, regionsDuring } from "../src/source-fit";
 import { activeCueAt, layoutSlots, PORTRAIT_FRAME } from "../src/stage";
 
@@ -192,17 +192,15 @@ function priorAnchor(
   line: { start: number; end: number },
   verticalAnchor: number,
 ): number {
-  const active = cues.length > 0 ? activeCueAt(cues, line.start) : null;
-  return active?.captionY !== undefined
-    ? active.captionY
-    : cues.length > 0 || sourceTextRegions.length > 0
-      ? captionAnchorAvoiding(
-          active?.layout ?? "full-bleed",
-          regionsDuring(sourceTextRegions, line.start, line.end),
-          active?.graphicRect,
-          PORTRAIT_FRAME,
-        )
-      : verticalAnchor;
+  const active = activeCueAt(cues, line.start);
+  if (active?.captionY !== undefined) return active.captionY;
+  if (cues.length === 0 && sourceTextRegions.length === 0) return verticalAnchor;
+  return captionAnchorAvoiding(
+    active?.layout ?? "full-bleed",
+    regionsDuring(sourceTextRegions, line.start, line.end),
+    active?.graphicRect,
+    PORTRAIT_FRAME,
+  );
 }
 
 describe("captionAnchorForLine reproduces CaptionTrack's prior anchors", () => {

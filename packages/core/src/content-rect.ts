@@ -88,27 +88,7 @@ const MIN_CONTENT_FRAC = 0.25;
  * sample considered content, snapped per side so hairline bars don't trigger
  * a crop, and refused outright when the result is implausibly small.
  */
-export function stableContentRect(
-  rects: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
-  width: number,
-  height: number,
-): ContentRect {
-  const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
-  if (rects.length === 0 || width <= 0 || height <= 0) return whole;
-
-  // A measurement that does not FIT the frame was taken in a different
-  // coordinate space than the one we are reconciling it against, so nothing it
-  // says can be trusted (R27 §119). This is how a portrait take read as
-  // landscape used to produce a "letterbox": cropdetect measured the rotated
-  // 2160x3840 frame, the caller believed 3840x2160, and clamping the union of
-  // the two orientations yielded a 2160x2160 square that was never on screen.
-  // Refuse, exactly as MIN_CONTENT_FRAC refuses an implausibly small rect —
-  // cropping on bad evidence is far worse than leaving bars alone.
-  const fits = rects.every(
-    (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height,
-  );
-  if (!fits) return whole;
-
+function unionRectBounds(rects: ReadonlyArray<{ x: number; y: number; w: number; h: number }>) {
   let left = Infinity;
   let top = Infinity;
   let right = -Infinity;
@@ -119,30 +99,37 @@ export function stableContentRect(
     right = Math.max(right, r.x + r.w);
     bottom = Math.max(bottom, r.y + r.h);
   }
+  return { left, top, right, bottom };
+}
 
-  // Snap each side independently: a real top bar must survive even when the
-  // left and right edges are content to the pixel.
-  if (left / width < SNAP_FRAC) left = 0;
-  if (top / height < SNAP_FRAC) top = 0;
-  if ((width - right) / width < SNAP_FRAC) right = width;
-  if ((height - bottom) / height < SNAP_FRAC) bottom = height;
+function snapBoundsToFrame(
+  b: { left: number; top: number; right: number; bottom: number },
+  width: number,
+  height: number,
+) {
+  const left = b.left / width < SNAP_FRAC ? 0 : b.left;
+  const top = b.top / height < SNAP_FRAC ? 0 : b.top;
+  const right = (width - b.right) / width < SNAP_FRAC ? width : b.right;
+  const bottom = (height - b.bottom) / height < SNAP_FRAC ? height : b.bottom;
+  return { left, top, w: right - left, h: bottom - top };
+}
 
-  const w = right - left;
-  const h = bottom - top;
-  if (w <= 0 || h <= 0) return whole;
-  if ((w * h) / (width * height) < MIN_CONTENT_FRAC) return whole;
+export function stableContentRect(
+  rects: ReadonlyArray<{ x: number; y: number; w: number; h: number }>,
+  width: number,
+  height: number,
+): ContentRect {
+  const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
+  if (rects.length === 0 || width <= 0 || height <= 0) return whole;
+  const fits = rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height);
+  if (!fits) return whole;
+
+  const { left, top, w, h } = snapBoundsToFrame(unionRectBounds(rects), width, height);
+  if (w <= 0 || h <= 0 || (w * h) / (width * height) < MIN_CONTENT_FRAC) return whole;
   if (left === 0 && top === 0 && w === width && h === height) return whole;
-  // Even offsets/sizes keep yuv420 encoders happy; expand outward so the
-  // rounding never shaves a row of picture (a black hairline would).
   const x = left - (left % 2);
   const y = top - (top % 2);
-  return {
-    x,
-    y,
-    w: Math.min(width - x, w + (w % 2)),
-    h: Math.min(height - y, h + (h % 2)),
-    full: false,
-  };
+  return { x, y, w: Math.min(width - x, w + (w % 2)), h: Math.min(height - y, h + (h % 2)), full: false };
 }
 
 /** A stretch of source time over which the framing does not change. */
@@ -265,25 +252,19 @@ function sameFraming(a: ContentRect, b: ContentRect, width: number, height: numb
  * are absorbed. A source with uniform framing collapses to exactly one segment,
  * which is Task 7's behaviour unchanged.
  */
-export function contentRectTimeline(
-  samples: readonly CropSample[],
+interface SampleRun {
+  rect: ContentRect;
+  from: number;
+  to: number;
+  count: number;
+}
+
+function groupClassifiedSamples(
+  classified: ReadonlyArray<{ tSec: number; rect: ContentRect }>,
   width: number,
   height: number,
-  durationSec: number,
-): ContentRectSegment[] {
-  const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
-  const wholeTimeline = [{ startSec: 0, endSec: durationSec, rect: whole }];
-  if (samples.length === 0 || width <= 0 || height <= 0) return wholeTimeline;
-
-  const sorted = [...samples].sort((a, b) => a.tSec - b.tSec);
-  const classified = sorted.map((s) => ({
-    tSec: s.tSec,
-    rect: stableContentRect([s], width, height),
-  }));
-
-  // Group consecutive like-framed samples.
-  type Run = { rect: ContentRect; from: number; to: number; count: number };
-  const runs: Run[] = [];
+): SampleRun[] {
+  const runs: SampleRun[] = [];
   for (const c of classified) {
     const last = runs[runs.length - 1];
     if (last && sameFraming(last.rect, c.rect, width, height)) {
@@ -293,32 +274,32 @@ export function contentRectTimeline(
       runs.push({ rect: c.rect, from: c.tSec, to: c.tSec, count: 1 });
     }
   }
+  return runs;
+}
 
-  // Absorb runs too small to be a real framing change. Repeat until stable:
-  // dropping one run can make its neighbours adjacent and mergeable, and a
-  // single pass would leave those split.
-  let changed = true;
-  while (changed && runs.length > 1) {
-    changed = false;
-    for (let i = 0; i < runs.length; i++) {
-      const r = runs[i]!;
-      if (r.count >= MIN_RUN_SAMPLES && r.to - r.from >= MIN_RUN_SEC) continue;
-      // Absorb into the LONGER neighbour — the one more likely to be the truth.
-      const prev = runs[i - 1];
-      const next = runs[i + 1];
-      const into = !prev ? next : !next ? prev : prev.count >= next.count ? prev : next;
-      if (!into) continue;
-      into.from = Math.min(into.from, r.from);
-      into.to = Math.max(into.to, r.to);
-      into.count += r.count;
-      runs.splice(i, 1);
-      changed = true;
-      break;
-    }
-  }
+function pickLargerNeighbor<T>(items: readonly T[], i: number, weight: (x: T) => number): T | undefined {
+  const prev = items[i - 1];
+  const next = items[i + 1];
+  if (!prev) return next;
+  if (!next) return prev;
+  return weight(prev) >= weight(next) ? prev : next;
+}
 
-  // Merge any neighbours that now agree, then lay the runs onto the timeline.
-  const merged: Run[] = [];
+function absorbOneSmallRun(runs: SampleRun[]): boolean {
+  const i = runs.findIndex((r) => r.count < MIN_RUN_SAMPLES || r.to - r.from < MIN_RUN_SEC);
+  if (i === -1) return false;
+  const into = pickLargerNeighbor(runs, i, (x) => x.count);
+  if (!into) return false;
+  const r = runs[i]!;
+  into.from = Math.min(into.from, r.from);
+  into.to = Math.max(into.to, r.to);
+  into.count += r.count;
+  runs.splice(i, 1);
+  return true;
+}
+
+function mergeAgreeingRuns(runs: readonly SampleRun[], width: number, height: number): SampleRun[] {
+  const merged: SampleRun[] = [];
   for (const r of runs) {
     const last = merged[merged.length - 1];
     if (last && sameFraming(last.rect, r.rect, width, height)) {
@@ -328,11 +309,28 @@ export function contentRectTimeline(
       merged.push({ ...r });
     }
   }
+  return merged;
+}
 
+export function contentRectTimeline(
+  samples: readonly CropSample[],
+  width: number,
+  height: number,
+  durationSec: number,
+): ContentRectSegment[] {
+  const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
+  if (samples.length === 0 || width <= 0 || height <= 0) {
+    return [{ startSec: 0, endSec: durationSec, rect: whole }];
+  }
+  const classified = [...samples]
+    .sort((a, b) => a.tSec - b.tSec)
+    .map((s) => ({ tSec: s.tSec, rect: stableContentRect([s], width, height) }));
+  const runs = groupClassifiedSamples(classified, width, height);
+  while (runs.length > 1 && absorbOneSmallRun(runs)) {
+    // repeat until stable
+  }
+  const merged = mergeAgreeingRuns(runs, width, height);
   return merged.map((r, i) => ({
-    // The change happened somewhere between the last sample of one run and the
-    // first of the next; the midpoint is the least-wrong guess and keeps the
-    // boundary off any sampled frame.
     startSec: i === 0 ? 0 : (merged[i - 1]!.to + r.from) / 2,
     endSec: i === merged.length - 1 ? durationSec : (r.to + merged[i + 1]!.from) / 2,
     rect: r.rect,
@@ -387,89 +385,63 @@ export const MIN_FRAMING_CLASS_FRAC = 0.05;
  * Pure — applied on top of the cached raw timeline, so an already-measured
  * source re-classifies on replay without a cache version bump.
  */
+function isImmaterialRect(r: ContentRect, width: number, height: number): boolean {
+  if (r.full) return true;
+  const insets = [r.x / width, r.y / height, (width - (r.x + r.w)) / width, (height - (r.y + r.h)) / height];
+  if (insets.every((f) => f < MATERIAL_INSET_FRAC)) return true;
+  const frameAspect = width / height;
+  const areaFrac = (r.w * r.h) / (width * height);
+  const aspectDelta = Math.abs(r.w / r.h - frameAspect) / frameAspect;
+  return areaFrac >= MATERIAL_AREA_FRAC && aspectDelta < MATERIAL_ASPECT_TOL;
+}
+
+function framingClassTotals(list: readonly ContentRectSegment[], width: number, height: number): number[] {
+  const reps: ContentRect[] = [];
+  const totals: number[] = [];
+  const ids = list.map((s) => {
+    let id = reps.findIndex((r) => sameFraming(r, s.rect, width, height));
+    if (id === -1) {
+      id = reps.length;
+      reps.push(s.rect);
+      totals.push(0);
+    }
+    totals[id]! += s.endSec - s.startSec;
+    return id;
+  });
+  return ids.map((id) => totals[id]!);
+}
+
+function absorbOneMinorClass(segs: ContentRectSegment[], width: number, height: number, minDur: number): boolean {
+  const totals = framingClassTotals(segs, width, height);
+  const i = totals.findIndex((t) => t < minDur);
+  if (i === -1) return false;
+  const into = pickLargerNeighbor(segs, i, (x) => x.endSec - x.startSec);
+  if (!into) return false;
+  const r = segs[i]!;
+  into.startSec = Math.min(into.startSec, r.startSec);
+  into.endSec = Math.max(into.endSec, r.endSec);
+  segs.splice(i, 1);
+  return true;
+}
+
 export function materializeTimeline(
   timeline: readonly ContentRectSegment[],
   width: number,
   height: number,
   durationSec: number,
 ): ContentRectSegment[] {
-  if (timeline.length === 0 || width <= 0 || height <= 0) {
-    return timeline.map((s) => ({ ...s }));
-  }
+  if (timeline.length === 0 || width <= 0 || height <= 0) return timeline.map((s) => ({ ...s }));
   const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
-  const frameAspect = width / height;
-
-  const immaterial = (r: ContentRect): boolean => {
-    if (r.full) return true;
-    const insets = [
-      r.x / width,
-      r.y / height,
-      (width - (r.x + r.w)) / width,
-      (height - (r.y + r.h)) / height,
-    ];
-    if (insets.every((f) => f < MATERIAL_INSET_FRAC)) return true;
-    const areaFrac = (r.w * r.h) / (width * height);
-    const aspectDelta = Math.abs(r.w / r.h - frameAspect) / frameAspect;
-    return areaFrac >= MATERIAL_AREA_FRAC && aspectDelta < MATERIAL_ASPECT_TOL;
-  };
-
   const segs = timeline.map((s) => ({
     startSec: s.startSec,
     endSec: s.endSec,
-    rect: immaterial(s.rect) ? whole : s.rect,
+    rect: isImmaterialRect(s.rect, width, height) ? whole : s.rect,
   }));
-
-  // Duration of each segment's whole CLASS — the outlier that motivated this
-  // appeared as one contiguous run, but a strip flickering in and out would
-  // split into several, and each alone dodging the threshold must not let the
-  // class as a whole survive.
-  const classTotals = (list: typeof segs): number[] => {
-    const reps: ContentRect[] = [];
-    const totals: number[] = [];
-    const ids = list.map((s) => {
-      let id = reps.findIndex((r) => sameFraming(r, s.rect, width, height));
-      if (id === -1) {
-        id = reps.length;
-        reps.push(s.rect);
-        totals.push(0);
-      }
-      totals[id]! += s.endSec - s.startSec;
-      return id;
-    });
-    return ids.map((id) => totals[id]!);
-  };
-
-  // Absorb, then retry until stable: dropping one segment changes its
-  // neighbours' class totals and can make them adjacent and mergeable.
-  let changed = true;
-  while (changed && segs.length > 1) {
-    changed = false;
-    const totals = classTotals(segs);
-    for (let i = 0; i < segs.length; i++) {
-      if (totals[i]! >= MIN_FRAMING_CLASS_FRAC * durationSec) continue;
-      const r = segs[i]!;
-      // Absorb into the LONGER neighbour — the one more likely to be the truth.
-      const prev = segs[i - 1];
-      const next = segs[i + 1];
-      const into = !prev
-        ? next
-        : !next
-          ? prev
-          : prev.endSec - prev.startSec >= next.endSec - next.startSec
-            ? prev
-            : next;
-      if (!into) continue;
-      into.startSec = Math.min(into.startSec, r.startSec);
-      into.endSec = Math.max(into.endSec, r.endSec);
-      segs.splice(i, 1);
-      changed = true;
-      break;
-    }
+  const minDur = MIN_FRAMING_CLASS_FRAC * durationSec;
+  while (segs.length > 1 && absorbOneMinorClass(segs, width, height, minDur)) {
+    // repeat until stable
   }
-
-  // Merge neighbours that now agree, so a source whose every segment was
-  // reclassified collapses to the single-segment (uniform) shape callers test.
-  const merged: typeof segs = [];
+  const merged: ContentRectSegment[] = [];
   for (const s of segs) {
     const last = merged[merged.length - 1];
     if (last && sameFraming(last.rect, s.rect, width, height)) {

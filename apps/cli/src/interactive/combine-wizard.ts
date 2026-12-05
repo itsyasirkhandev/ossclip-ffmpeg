@@ -9,11 +9,108 @@ import {
   runAudioWorkflow,
 } from "./audio-workflow";
 import { livePickerDeps, pickPath, pickerAvailable } from "./picker";
-import { assertInteractive, intro, log, select, text, unwrap } from "./prompts";
+import { assertInteractive, intro, log, promptExistingFilePath, select, unwrap } from "./prompts";
 import { produceWizard } from "./produce-wizard";
 
 const BROWSE_FILE = "__browse_file__";
 const TYPE_PATH = "__type_path__";
+
+function produceWizardOpts(cfg: ReturnType<typeof loadConfig>, input: string) {
+  return {
+    speaker: cfg.speaker,
+    modelDir: cfg.modelDir,
+    input,
+    watermark: cfg.watermark,
+    audience: cfg.audience,
+    portrait: cfg.portrait,
+    thumbnailBrief: cfg.thumbnailBrief,
+    resolution: cfg.resolution,
+  };
+}
+
+async function resolveVideoChoice(
+  chosen: string,
+  pickerDeps: ReturnType<typeof livePickerDeps>,
+): Promise<string | undefined> {
+  if (chosen === BROWSE_FILE) {
+    const picked = await pickPath("file", pickerDeps);
+    return picked && existsSync(picked) ? resolve(picked) : undefined;
+  }
+  if (chosen === TYPE_PATH) return promptExistingFilePath("Path to video file", "E:\\Youtube\\recording.mp4");
+  return resolve(chosen);
+}
+
+async function selectCombineVideoPath(
+  initialVideo: string | undefined,
+  canBrowse: boolean,
+  pickerDeps: ReturnType<typeof livePickerDeps>,
+): Promise<string> {
+  let videoPath = initialVideo ? resolve(initialVideo) : undefined;
+  if (videoPath && existsSync(videoPath)) return videoPath;
+
+  const candidateDirs = [process.cwd(), "E:\\Youtube", resolve(process.cwd(), "..")];
+  const options = [
+    ...scanVideos(candidateDirs)
+      .slice(0, 15)
+      .map((v) => ({ value: v.path, label: v.label })),
+    ...(canBrowse ? [{ value: BROWSE_FILE, label: "Browse with file dialog…" }] : []),
+    { value: TYPE_PATH, label: "Type a path…" },
+  ];
+
+  while (!videoPath) {
+    const chosen = unwrap(
+      await select({
+        message: "Select video file (ScreenArc export or raw video)",
+        options,
+      }),
+    ) as string;
+    videoPath = await resolveVideoChoice(chosen, pickerDeps);
+  }
+  return videoPath;
+}
+
+async function runCombineAudioStep(
+  videoPath: string,
+  optsAudio: string | undefined,
+  ffmpeg: string,
+): Promise<{ finalInput: string; skipped: boolean }> {
+  const isSilentAlready = basename(videoPath, extname(videoPath)).toLowerCase().endsWith("_silent");
+  if (isSilentAlready) {
+    if (!optsAudio) return { finalInput: videoPath, skipped: false };
+    const finalInput = await runAudioWorkflow({
+      videoPath,
+      mode: "already",
+      deps: audioWorkflowLiveDeps(ffmpeg),
+      audio: optsAudio,
+    });
+    return { finalInput, skipped: false };
+  }
+
+  const { audio: extractedAudio } = audioWorkflowPaths(videoPath);
+  const audioAction = unwrap(
+    await select({
+      message: "Audio separation",
+      options: [
+        ...audioWorkflowOptions(!existsSync(extractedAudio)),
+        {
+          value: "skip" as const,
+          label: "Keep this video as-is (no external audio enhancement)",
+          hint: "proceed directly to produce wizard",
+        },
+      ],
+    }),
+  ) as "extract" | "already" | "skip";
+
+  if (audioAction === "skip") return { finalInput: videoPath, skipped: true };
+
+  const finalInput = await runAudioWorkflow({
+    videoPath,
+    mode: audioAction,
+    deps: audioWorkflowLiveDeps(ffmpeg),
+    audio: optsAudio,
+  });
+  return { finalInput, skipped: false };
+}
 
 export async function combineWizard(
   opts: { video?: string; audio?: string } = {},
@@ -24,116 +121,11 @@ export async function combineWizard(
   const cfg = loadConfig();
   const ffmpeg = cfg.ffmpegPath || "ffmpeg";
   const pickerDeps = livePickerDeps();
-  const canBrowse = pickerAvailable(pickerDeps);
+  const videoPath = await selectCombineVideoPath(opts.video, pickerAvailable(pickerDeps), pickerDeps);
+  const { finalInput, skipped } = await runCombineAudioStep(videoPath, opts.audio, ffmpeg);
 
-  // 1. Resolve video file
-  let videoPath = opts.video ? resolve(opts.video) : undefined;
-  if (!videoPath || !existsSync(videoPath)) {
-    const candidateDirs = [process.cwd(), "E:\\Youtube", resolve(process.cwd(), "..")];
-    const videos = scanVideos(candidateDirs);
-
-    const options = videos.slice(0, 15).map((v) => ({
-      value: v.path,
-      label: v.label,
-    }));
-
-    if (canBrowse) {
-      options.push({ value: BROWSE_FILE, label: "Browse with file dialog…" });
-    }
-    options.push({ value: TYPE_PATH, label: "Type a path…" });
-
-    while (!videoPath) {
-      const chosen = unwrap(
-        await select({
-          message: "Select video file (ScreenArc export or raw video)",
-          options,
-        }),
-      ) as string;
-
-      if (chosen === BROWSE_FILE) {
-        const picked = await pickPath("file", pickerDeps);
-        if (picked && existsSync(picked)) {
-          videoPath = resolve(picked);
-        }
-      } else if (chosen === TYPE_PATH) {
-        const typed = unwrap(
-          await text({
-            message: "Path to video file",
-            placeholder: "E:\\Youtube\\recording.mp4",
-            validate: (v) => (!v || !existsSync(v) ? "File does not exist" : undefined),
-          }),
-        ) as string;
-        if (typed) videoPath = resolve(typed);
-      } else {
-        videoPath = resolve(chosen);
-      }
-    }
+  if (!skipped) {
+    log.step("Proceeding to produce wizard for final cuts, captions, and graphics…");
   }
-
-  const videoExt = extname(videoPath);
-  const rawBaseName = basename(videoPath, videoExt);
-  const isSilentAlready = rawBaseName.toLowerCase().endsWith("_silent");
-
-  // 2. Audio extraction prompt (skip when already a _silent file)
-  let finalInput = videoPath;
-  if (!isSilentAlready) {
-    const { audio: extractedAudio } = audioWorkflowPaths(videoPath);
-    const firstExtract = !existsSync(extractedAudio);
-    const audioAction = unwrap(
-      await select({
-        message: "Audio separation",
-        options: [
-          ...audioWorkflowOptions(firstExtract),
-          {
-            value: "skip" as const,
-            label: "Keep this video as-is (no external audio enhancement)",
-            hint: "proceed directly to produce wizard",
-          },
-        ],
-      }),
-    ) as "extract" | "already" | "skip";
-
-    if (audioAction === "skip") {
-      return await produceWizard({
-        speaker: cfg.speaker,
-        modelDir: cfg.modelDir,
-        input: videoPath,
-        watermark: cfg.watermark,
-        audience: cfg.audience,
-        portrait: cfg.portrait,
-        thumbnailBrief: cfg.thumbnailBrief,
-        resolution: cfg.resolution,
-      });
-    }
-
-    const deps = audioWorkflowLiveDeps(ffmpeg);
-    finalInput = await runAudioWorkflow({
-      videoPath,
-      mode: audioAction,
-      deps,
-      audio: opts.audio,
-    });
-  } else if (opts.audio) {
-    // Silent source with a pre-supplied audio path: still combine.
-    const deps = audioWorkflowLiveDeps(ffmpeg);
-    finalInput = await runAudioWorkflow({
-      videoPath,
-      mode: "already",
-      deps,
-      audio: opts.audio,
-    });
-  }
-
-  // 3. Hand off to the produce wizard.
-  log.step("Proceeding to produce wizard for final cuts, captions, and graphics…");
-  return await produceWizard({
-    speaker: cfg.speaker,
-    modelDir: cfg.modelDir,
-    input: finalInput,
-    watermark: cfg.watermark,
-    audience: cfg.audience,
-    portrait: cfg.portrait,
-    thumbnailBrief: cfg.thumbnailBrief,
-    resolution: cfg.resolution,
-  });
+  return await produceWizard(produceWizardOpts(cfg, finalInput));
 }

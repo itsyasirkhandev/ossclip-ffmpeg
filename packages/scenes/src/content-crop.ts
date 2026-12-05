@@ -33,6 +33,28 @@ export interface CoverBox {
   top: number;
 }
 
+function clamp01(v: number): number {
+  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+}
+
+function projectContentBox(
+  source: { width: number; height: number },
+  rect: { x: number; y: number; w: number; h: number },
+  slot: { width: number; height: number },
+  mode: ContentCropMode,
+  posX: number,
+  posY: number,
+): CoverBox {
+  const sw = Math.max(1, source.width);
+  const sh = Math.max(1, source.height);
+  const cw = Math.max(1, rect.w);
+  const ch = Math.max(1, rect.h);
+  const k = mode === "fit" ? Math.min(slot.width / cw, slot.height / ch) : Math.max(slot.width / cw, slot.height / ch);
+  const left = -rect.x * k + (slot.width - cw * k) * clamp01(posX);
+  const top = -rect.y * k + (slot.height - ch * k) * clamp01(posY);
+  return { width: sw * k, height: sh * k, left, top };
+}
+
 /**
  * Size and offset the full source frame so `rect` covers `slot`.
  *
@@ -48,24 +70,7 @@ export function contentCoverBox(
   posX = 0.5,
   posY = 0.5,
 ): CoverBox {
-  const sw = Math.max(1, source.width);
-  const sh = Math.max(1, source.height);
-  const cw = Math.max(1, rect.w);
-  const ch = Math.max(1, rect.h);
-
-  // Cover the slot with the CONTENT rect, not the frame.
-  const k = Math.max(slot.width / cw, slot.height / ch);
-
-  // Park the rect's top-left at the slot's origin, then spend the overflow
-  // according to the bias.
-  const left = -rect.x * k + (slot.width - cw * k) * clamp01(posX);
-  const top = -rect.y * k + (slot.height - ch * k) * clamp01(posY);
-
-  return { width: sw * k, height: sh * k, left, top };
-}
-
-function clamp01(v: number): number {
-  return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5;
+  return projectContentBox(source, rect, slot, "cover", posX, posY);
 }
 
 /**
@@ -81,14 +86,7 @@ export function contentFitBox(
   rect: { x: number; y: number; w: number; h: number },
   slot: { width: number; height: number },
 ): CoverBox {
-  const sw = Math.max(1, source.width);
-  const sh = Math.max(1, source.height);
-  const cw = Math.max(1, rect.w);
-  const ch = Math.max(1, rect.h);
-  const k = Math.min(slot.width / cw, slot.height / ch);
-  const left = -rect.x * k + (slot.width - cw * k) / 2;
-  const top = -rect.y * k + (slot.height - ch * k) / 2;
-  return { width: sw * k, height: sh * k, left, top };
+  return projectContentBox(source, rect, slot, "fit", 0.5, 0.5);
 }
 
 export type ContentCropMode = "cover" | "fit";

@@ -145,55 +145,44 @@ const typePath = async (deps: AskInputDeps): Promise<string> => {
   return expandHome(typed);
 };
 
+async function resolveInputMenuChoice(
+  choice: string,
+  deps: AskInputDeps,
+): Promise<string | undefined> {
+  if (choice === TYPE_PATH) {
+    noteInputSource("typed");
+    return typePath(deps);
+  }
+  const isBrowse = choice === BROWSE_FILE || choice === BROWSE_FOLDER;
+  const candidate = isBrowse
+    ? await deps.pick(choice === BROWSE_FOLDER ? "folder" : "file")
+    : choice;
+  if (candidate === undefined) return undefined;
+
+  const problem = validateInputPath(candidate);
+  if (problem !== undefined) {
+    console.log(`▸ ${problem}`);
+    return undefined;
+  }
+  noteInputSource(isBrowse ? "picker" : "suggestion");
+  return candidate;
+}
+
 export async function askInput(deps: AskInputDeps = liveAskInputDeps()): Promise<string> {
   deps.assertInteractive();
   const canBrowse = deps.canBrowse;
   const suggestions = await deps.suggest();
 
-  // Nothing found and nowhere to browse: a one-row menu is pure noise, so go
-  // straight to the prompt this whole unit replaced.
   if (suggestions.length === 0 && !canBrowse) {
     noteInputSource("typed");
     return typePath(deps);
   }
 
-  // Loops rather than returns, because cancelling the OS dialog must land
-  // back on the menu — Escape in a Finder window means "not that one", not
-  // "abandon the run". Ctrl-C at the menu still exits via `unwrap`.
   for (;;) {
     const choice = unwrap(
       await deps.select({ message: "Which video?", options: inputChoices(suggestions, canBrowse) }),
     ) as string;
-
-    if (choice === TYPE_PATH) {
-      noteInputSource("typed");
-      return typePath(deps);
-    }
-
-    if (choice === BROWSE_FILE || choice === BROWSE_FOLDER) {
-      const picked = await deps.pick(choice === BROWSE_FOLDER ? "folder" : "file");
-      // An empty result conflates "cancelled" with "the backend failed
-      // silently" — no backend distinguishes them reliably (picker.ts), and
-      // `pickPath` has already printed the fallback notice in the failure
-      // case. Re-asking is the right next step either way.
-      if (picked === undefined) continue;
-      const problem = validateInputPath(picked);
-      if (problem !== undefined) {
-        console.log(`▸ ${problem}`);
-        continue;
-      }
-      noteInputSource("picker");
-      return picked;
-    }
-
-    // A suggestion. Still validated: the listing is a snapshot, and a file
-    // can be moved between the scan and the keypress.
-    const problem = validateInputPath(choice);
-    if (problem !== undefined) {
-      console.log(`▸ ${problem}`);
-      continue;
-    }
-    noteInputSource("suggestion");
-    return choice;
+    const resolved = await resolveInputMenuChoice(choice, deps);
+    if (resolved !== undefined) return resolved;
   }
 }

@@ -45,74 +45,41 @@ export interface AssembleResult {
  * de-overlapped and given a minimum on-screen duration. Gaps are implicit
  * full-bleed — the stage defaults to the talking head when no cue is active.
  */
-export function assembleScenes(
-  scenes: readonly Scene[],
+function resolveSingleScene(
+  scene: Scene,
   transcript: Transcript,
   map: TimeMap,
-): AssembleResult {
-  const dropped: AssembleResult["dropped"] = [];
-  const resolved: SceneCue[] = [];
-
-  for (const scene of scenes) {
-    const words = transcript.words.slice(scene.anchor.startWord, scene.anchor.endWord + 1);
-    if (words.length === 0) {
-      dropped.push({ id: scene.id, reason: "anchor out of transcript range" });
-      continue;
-    }
-    const mapped = words
-      .map((w) => map.mapWord(w))
-      .filter((m): m is { start: number; end: number } => m !== null);
-    if (mapped.length === 0) {
-      dropped.push({ id: scene.id, reason: "anchor words were entirely cut" });
-      continue;
-    }
-    const props = resolveSceneProps(scene.component, scene.props, scene.overrides);
-    if (props === null) {
-      dropped.push({ id: scene.id, reason: `invalid props for ${scene.component}` });
-      continue;
-    }
-    resolved.push({
-      id: scene.id,
-      // The cue remembers which words it was planned against, so edits keyed
-      // to it can survive a re-plan's id renumbering (handoff-edit-anchoring).
-      anchor: scene.anchor,
-      layout: scene.layout,
-      component: scene.component,
-      props,
-      startSec: Math.min(...mapped.map((m) => m.start)),
-      endSec: Math.max(...mapped.map((m) => m.end)),
-    });
+  dropped: AssembleResult["dropped"],
+): SceneCue | null {
+  const words = transcript.words.slice(scene.anchor.startWord, scene.anchor.endWord + 1);
+  if (words.length === 0) {
+    dropped.push({ id: scene.id, reason: "anchor out of transcript range" });
+    return null;
   }
-
-  resolved.sort((a, b) => a.startSec - b.startSec);
-
-  // Never let the floor eat the video: a 3s minimum is right on a 30s take and
-  // absurd on a 6s one, so it is also capped at a share of the runtime.
-  const minScene =
-    map.outputDuration < SHORT_TAKE_SEC
-      ? Math.max(MIN_SCENE_SEC, Math.min(SHORT_TAKE_MIN_SCENE_SEC, map.outputDuration * 0.15))
-      : MIN_SCENE_SEC;
-
-  // Scenes are exclusive — one stage state at a time.
-  const cues: SceneCue[] = [];
-  for (const cue of resolved) {
-    const prev = cues[cues.length - 1];
-    if (prev && cue.startSec < prev.endSec + SCENE_GAP_SEC) {
-      cue.startSec = prev.endSec + SCENE_GAP_SEC;
-    }
-    if (cue.endSec - cue.startSec < minScene) {
-      cue.endSec = cue.startSec + minScene;
-    }
-    cue.endSec = Math.min(cue.endSec, cue.startSec + MAX_SCENE_SEC, map.outputDuration);
-    if (cue.endSec - cue.startSec < DROP_BELOW_SEC) {
-      dropped.push({ id: cue.id, reason: "too short after clamping" });
-      continue;
-    }
-    cues.push(cue);
+  const mapped = words
+    .map((w) => map.mapWord(w))
+    .filter((m): m is { start: number; end: number } => m !== null);
+  if (mapped.length === 0) {
+    dropped.push({ id: scene.id, reason: "anchor words were entirely cut" });
+    return null;
   }
+  const props = resolveSceneProps(scene.component, scene.props, scene.overrides);
+  if (props === null) {
+    dropped.push({ id: scene.id, reason: `invalid props for ${scene.component}` });
+    return null;
+  }
+  return {
+    id: scene.id,
+    anchor: scene.anchor,
+    layout: scene.layout,
+    component: scene.component,
+    props,
+    startSec: Math.min(...mapped.map((m) => m.start)),
+    endSec: Math.max(...mapped.map((m) => m.end)),
+  };
+}
 
-  // The min-duration extension above can re-introduce overlap with the NEXT
-  // cue's start; walk once more and trim forward.
+function trimForwardCueOverlaps(cues: SceneCue[]): void {
   for (let i = 0; i < cues.length - 1; i++) {
     const cur = cues[i]!;
     const next = cues[i + 1]!;
@@ -120,8 +87,45 @@ export function assembleScenes(
       cur.endSec = Math.max(cur.startSec + DROP_BELOW_SEC, next.startSec - SCENE_GAP_SEC);
     }
   }
+}
 
-  return { cues, dropped };
+function packExclusiveCues(
+  resolved: readonly SceneCue[],
+  outputDuration: number,
+  dropped: AssembleResult["dropped"],
+): SceneCue[] {
+  const minScene =
+    outputDuration < SHORT_TAKE_SEC
+      ? Math.max(MIN_SCENE_SEC, Math.min(SHORT_TAKE_MIN_SCENE_SEC, outputDuration * 0.15))
+      : MIN_SCENE_SEC;
+  const cues: SceneCue[] = [];
+  for (const cue of resolved) {
+    const prev = cues[cues.length - 1];
+    if (prev) cue.startSec = Math.max(cue.startSec, prev.endSec + SCENE_GAP_SEC);
+    cue.endSec = Math.min(Math.max(cue.endSec, cue.startSec + minScene), cue.startSec + MAX_SCENE_SEC, outputDuration);
+    if (cue.endSec - cue.startSec < DROP_BELOW_SEC) {
+      dropped.push({ id: cue.id, reason: "too short after clamping" });
+      continue;
+    }
+    cues.push(cue);
+  }
+  trimForwardCueOverlaps(cues);
+  return cues;
+}
+
+export function assembleScenes(
+  scenes: readonly Scene[],
+  transcript: Transcript,
+  map: TimeMap,
+): AssembleResult {
+  const dropped: AssembleResult["dropped"] = [];
+  const resolved: SceneCue[] = [];
+  for (const scene of scenes) {
+    const cue = resolveSingleScene(scene, transcript, map, dropped);
+    if (cue) resolved.push(cue);
+  }
+  resolved.sort((a, b) => a.startSec - b.startSec);
+  return { cues: packExclusiveCues(resolved, map.outputDuration, dropped), dropped };
 }
 
 /**
@@ -227,6 +231,44 @@ export function sceneStartSeconds(
  * console and report.txt say why the effect moved (`SfxDropReasonSchema` owns
  * the distinction, and `DROP_REASONS` keeps it out of the casualty count).
  */
+function resolveSfxAnchorSec(
+  p: SfxPlacement,
+  i: number,
+  transcript: Transcript,
+  map: TimeMap,
+  sceneStarts: ReadonlyMap<string, number>,
+  dropped: SfxValidationIssue[],
+): number | null {
+  if (p.sceneId !== undefined) {
+    const sceneAt = sceneStarts.get(p.sceneId);
+    if (sceneAt !== undefined) return sceneAt;
+    dropped.push({
+      placement: i,
+      reason: "scene gone",
+      issue: `"${p.soundId}" scene ${p.sceneId} gone — using word anchor`,
+    });
+  }
+  const word = transcript.words[p.word];
+  if (!word) {
+    dropped.push({
+      placement: i,
+      reason: "outside transcript",
+      issue: `word ${p.word} is beyond this transcript (${transcript.words.length} words)`,
+    });
+    return null;
+  }
+  const mapped = map.mapWord(word);
+  if (mapped === null) {
+    dropped.push({
+      placement: i,
+      reason: "cut word",
+      issue: `"${p.soundId}" was anchored to word ${p.word} ("${word.text}"), which this cut removed`,
+    });
+    return null;
+  }
+  return mapped.start;
+}
+
 export function resolveSfxCues(
   placements: readonly SfxPlacement[],
   transcript: Transcript,
@@ -245,88 +287,23 @@ export function resolveSfxCues(
 
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i]!;
-    // Identity first, then position — `normalizeSfxPlan`'s pass order, so a
-    // placement naming a sound that no longer exists reads as an unknown
-    // sound whether it was dropped at planning or here.
     const sound = byId.get(p.soundId);
     if (!sound) {
-      dropped.push({
-        placement: i,
-        reason: "unknown sound",
-        issue: `"${p.soundId}" is not in the sound library any more`,
-      });
+      dropped.push({ placement: i, reason: "unknown sound", issue: `"${p.soundId}" is not in the sound library any more` });
       continue;
     }
     if (!exists(sound.absPath)) {
-      dropped.push({
-        placement: i,
-        reason: "missing file",
-        issue: `"${p.soundId}" points at ${sound.absPath}, which is gone`,
-      });
+      dropped.push({ placement: i, reason: "missing file", issue: `"${p.soundId}" points at ${sound.absPath}, which is gone` });
       continue;
     }
-    // The SCENE anchor outranks the word (field report, 2026-08-29): a sound
-    // placed "as the TitleCard enters" has to follow the card when the user
-    // moves or trims it, and the map already carries the scene's final start.
-    // The word passes below are SKIPPED when it resolves, deliberately — the
-    // graphic is on screen whether or not the speech that motivated it
-    // survived the cut, so a cut-word drop here would silence an effect that
-    // has a perfectly good instant to fire on.
-    let atSec = p.sceneId === undefined ? undefined : sceneStarts.get(p.sceneId);
-    if (atSec === undefined) {
-      if (p.sceneId !== undefined) {
-        // An ISSUE, not a drop: `word` is required precisely so a placement
-        // outlives the scene it was synced to (deleted, hidden or renumbered
-        // by a re-plan are all normal). Printed so report.txt says why the
-        // whoosh is back on the speech.
-        dropped.push({
-          placement: i,
-          reason: "scene gone",
-          issue: `"${p.soundId}" scene ${p.sceneId} gone — using word anchor`,
-        });
-      }
-      const word = transcript.words[p.word];
-      if (!word) {
-        dropped.push({
-          placement: i,
-          reason: "outside transcript",
-          issue: `word ${p.word} is beyond this transcript (${transcript.words.length} words)`,
-        });
-        continue;
-      }
-      // The cut check, `assembleScenes`' rule for a single anchor: a scene whose
-      // words were cut is dropped rather than slid to the nearest kept instant,
-      // and an effect is even less forgiving — it would fire over speech that
-      // never motivated it.
-      const mapped = map.mapWord(word);
-      if (mapped === null) {
-        dropped.push({
-          placement: i,
-          reason: "cut word",
-          issue: `"${p.soundId}" was anchored to word ${p.word} ("${word.text}"), which this cut removed`,
-        });
-        continue;
-      }
-      // The word's START: the effect fires as the word lands, which is what
-      // the model was asked to place ("the effect fires at that word").
-      atSec = mapped.start;
-    }
+    const atSec = resolveSfxAnchorSec(p, i, transcript, map, sceneStarts, dropped);
+    if (atSec === null) continue;
     cues.push({
       placement: i,
-      cue: {
-        soundFile: sfxStagedFile(sound),
-        atSec,
-        // ONE multiplication, here — the renderer receives a number and does no
-        // mixing arithmetic of its own, so what the editor shows as a gain and
-        // what the render plays can never disagree.
-        gain: sound.gain * (p.gain ?? 1),
-      },
+      cue: { soundFile: sfxStagedFile(sound), atSec, gain: sound.gain * (p.gain ?? 1) },
     });
   }
 
-  // Sorted by time: the plan is already word-sorted, but a cut can only ever
-  // preserve order, and a track the renderer walks in time order is one a
-  // human reading render-props.json can check against the video.
   cues.sort((a, b) => a.cue.atSec - b.cue.atSec);
   return { cues: cues.map((c) => c.cue), cuePlacements: cues.map((c) => c.placement), dropped };
 }

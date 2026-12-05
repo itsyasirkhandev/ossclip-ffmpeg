@@ -1,10 +1,9 @@
 import React from "react";
 import { z } from "zod/v4";
-import { ChatMockProps, type Theme } from "@ossclip/core/browser";
+import { ChatMockProps, withStableKeys, type Theme } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
 import { chatBubbles, chatMetrics } from "../fit";
-import { editStyle, type ElementEdits } from "../editable";
-import { withStableKeys } from "@ossclip/core/browser";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
 const Bubble: React.FC<{
   from: "user" | "agent";
@@ -45,16 +44,13 @@ const Bubble: React.FC<{
   );
 };
 
-
-
-
-export const ChatMock: React.FC<{
-  props: z.infer<typeof ChatMockProps>;
-  theme: Theme;
-  widthPx?: number;
-  heightPx?: number;
-  edits?: ElementEdits;
-}> = ({ props, theme, widthPx, heightPx, edits }) => {
+export const ChatMock: React.FC<FittedSceneProps<z.infer<typeof ChatMockProps>>> = ({
+  props,
+  theme,
+  widthPx,
+  heightPx,
+  edits,
+}) => {
   const bubbles = chatBubbles(props);
   // Self-fitting (R11 Task 3): the type solves against the REAL slot, both
   // axes — the stage no longer magnifies this component.

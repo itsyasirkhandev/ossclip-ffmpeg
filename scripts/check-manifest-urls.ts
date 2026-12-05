@@ -7,14 +7,6 @@
  * `ossclip setup` could not install ffmpeg on ANY platform it provisions for,
  * and the first anyone heard of it was a stranger's bug report.
  *
- * Two things failed to catch it, and this script is the answer to both:
- *
- *  - The unit suite asserts URL *shape* (`^https://github\.com/`), which a
- *    dead link satisfies perfectly. `pnpm test` must stay offline and
- *    deterministic, so the network check cannot live there — it lives here.
- *  - setup-e2e caches ~/.ossclip on the manifest hash, so its weekly cron
- *    restored the cache and never downloaded anything.
- *
  * The whole platform×arch matrix is probed, not just this machine's: the
  * point is that a macOS maintainer bumping a pin learns immediately that the
  * Windows asset 404s (§136).
@@ -36,32 +28,40 @@ interface Target {
   url: string;
 }
 
+interface ProbeResult extends Target {
+  ok: boolean;
+  status: number | string;
+}
+
+function addTarget(seen: Map<string, string>, label: string, url: string | undefined): void {
+  if (!url || seen.has(url)) return;
+  seen.set(url, label);
+}
+
+function collectMatrixTargets(seen: Map<string, string>): void {
+  for (const [platform, arch] of MATRIX) {
+    addTarget(seen, `ffmpeg ${platform}/${arch}`, ffmpegAsset(platform, arch)?.url);
+    addTarget(seen, `whisper ${platform}/${arch}`, whisperAsset(platform, arch)?.url);
+  }
+}
+
+function collectModelTargets(seen: Map<string, string>): void {
+  for (const name of Object.keys(MODELS)) {
+    addTarget(seen, `model ${name}`, modelUrl(name));
+  }
+}
+
 function targets(): Target[] {
   const seen = new Map<string, string>();
-  const add = (label: string, url: string) => {
-    // The same asset is reachable from several matrix cells (win32/arm64 takes
-    // the x64 whisper build); probe each URL once and label it with the first
-    // cell that asked for it.
-    if (!seen.has(url)) seen.set(url, label);
-  };
-
-  for (const [platform, arch] of MATRIX) {
-    add(`ffmpeg ${platform}/${arch}`, ffmpegAsset(platform, arch)?.url ?? "");
-    add(`whisper ${platform}/${arch}`, whisperAsset(platform, arch)?.url ?? "");
-  }
-  for (const name of Object.keys(MODELS)) {
-    add(`model ${name}`, modelUrl(name));
-  }
-  seen.delete("");
-
+  collectMatrixTargets(seen);
+  collectModelTargets(seen);
   return [...seen].map(([url, label]) => ({ label, url }));
 }
 
 /**
  * GitHub release assets answer HEAD with a redirect to a signed object store
  * URL, so redirects are followed. A HEAD that upstream rejects outright (405)
- * is retried as a ranged GET for the first byte rather than reported as rot —
- * the question is "does this asset exist", not "does this host like HEAD".
+ * is retried as a ranged GET for the first byte rather than reported as rot.
  */
 async function probe(url: string): Promise<{ ok: boolean; status: number | string }> {
   try {
@@ -72,7 +72,6 @@ async function probe(url: string): Promise<{ ok: boolean; status: number | strin
       headers: { Range: "bytes=0-0" },
       redirect: "follow",
     });
-    // Discard the body rather than leaving the socket hanging.
     await ranged.arrayBuffer().catch(() => undefined);
     return { ok: ranged.ok, status: ranged.status };
   } catch (err) {
@@ -80,24 +79,17 @@ async function probe(url: string): Promise<{ ok: boolean; status: number | strin
   }
 }
 
-async function main(): Promise<void> {
-  const list = targets();
-  console.log(`▸ probing ${list.length} pinned URLs from the setup manifest\n`);
-
-  const results = await Promise.all(
-    list.map(async (t) => ({ ...t, ...(await probe(t.url)) })),
-  );
-
+function logProbeResults(results: readonly ProbeResult[]): void {
   for (const r of results) {
     console.log(`${r.ok ? "✓" : "✗"} ${r.label.padEnd(24)} ${r.status}  ${r.url}`);
   }
+}
 
-  const dead = results.filter((r) => !r.ok);
+function reportDeadTargets(dead: readonly ProbeResult[], total: number): void {
   if (dead.length === 0) {
-    console.log(`\n✓ all ${results.length} pinned URLs resolve.`);
+    console.log(`\n✓ all ${total} pinned URLs resolve.`);
     return;
   }
-
   console.error(`\n✗ ${dead.length} pinned URL(s) are gone:`);
   for (const d of dead) console.error(`  ${d.label} → ${d.status}\n    ${d.url}`);
   console.error(
@@ -106,6 +98,16 @@ async function main(): Promise<void> {
       "autobuild of each month is kept indefinitely (§145).",
   );
   process.exitCode = 1;
+}
+
+async function main(): Promise<void> {
+  const list = targets();
+  console.log(`▸ probing ${list.length} pinned URLs from the setup manifest\n`);
+  const results = await Promise.all(
+    list.map(async (t) => ({ ...t, ...(await probe(t.url)) })),
+  );
+  logProbeResults(results);
+  reportDeadTargets(results.filter((r) => !r.ok), results.length);
 }
 
 main().catch((err) => {

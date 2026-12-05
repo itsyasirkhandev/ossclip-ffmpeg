@@ -54,6 +54,40 @@ function cleanStarts(starts: readonly number[] | undefined, duration: number): n
  * hidden ones already dropped) — feeding an already-filled list back in would
  * treat the previous fill's takes as occupied windows.
  */
+function collectCueGaps(sorted: readonly SceneCue[], duration: number): Array<{ start: number; end: number }> {
+  const gaps: Array<{ start: number; end: number }> = [];
+  let cursor = 0;
+  for (const cue of sorted) {
+    if (cue.startSec - cursor > 1e-9) gaps.push({ start: cursor, end: cue.startSec });
+    cursor = Math.max(cursor, cue.endSec);
+  }
+  if (duration - cursor > 1e-9) gaps.push({ start: cursor, end: duration });
+  return gaps;
+}
+
+function clipIndexAt(starts: readonly number[], t: number): number {
+  let clip = 0;
+  for (let c = 0; c < starts.length; c++) {
+    if (starts[c]! <= t + 1e-9) clip = c;
+  }
+  return clip;
+}
+
+function splitGapIntoPieces(
+  gap: { start: number; end: number },
+  starts: readonly number[],
+): Array<{ start: number; end: number; clip: number }> {
+  const inner = starts.filter((t) => t > gap.start + 1e-9 && t < gap.end - 1e-9);
+  const bounds = [gap.start, ...inner, gap.end];
+  const pieces: Array<{ start: number; end: number; clip: number }> = [];
+  for (let i = 0; i < bounds.length - 1; i++) {
+    const start = bounds[i]!;
+    const end = bounds[i + 1]!;
+    if (end - start >= MIN_PLAIN_SEC) pieces.push({ start, end, clip: clipIndexAt(starts, start) });
+  }
+  return pieces;
+}
+
 export function fillPlainCues(
   cues: readonly SceneCue[],
   opts: FillPlainOptions,
@@ -62,37 +96,8 @@ export function fillPlainCues(
   const sorted = [...cues].sort((a, b) => a.startSec - b.startSec);
   if (duration <= 0) return sorted;
   const starts = cleanStarts(opts.clipStarts, duration);
+  const pieces = collectCueGaps(sorted, duration).flatMap((g) => splitGapIntoPieces(g, starts));
 
-  // Gaps: before the first cue, between consecutive ones, after the last.
-  const gaps: Array<{ start: number; end: number }> = [];
-  let cursor = 0;
-  for (const cue of sorted) {
-    if (cue.startSec - cursor > 1e-9) gaps.push({ start: cursor, end: cue.startSec });
-    cursor = Math.max(cursor, cue.endSec);
-  }
-  if (duration - cursor > 1e-9) gaps.push({ start: cursor, end: duration });
-
-  // Split each gap at every cut strictly inside it, then drop slivers.
-  const pieces: Array<{ start: number; end: number; clip: number }> = [];
-  for (const gap of gaps) {
-    const inner = starts.filter((t) => t > gap.start + 1e-9 && t < gap.end - 1e-9);
-    const bounds = [gap.start, ...inner, gap.end];
-    for (let i = 0; i < bounds.length - 1; i++) {
-      const start = bounds[i]!;
-      const end = bounds[i + 1]!;
-      if (end - start < MIN_PLAIN_SEC) continue;
-      // The clip this piece belongs to: the last cut at or before its start.
-      let clip = 0;
-      for (let c = 0; c < starts.length; c++) {
-        if (starts[c]! <= start + 1e-9) clip = c;
-      }
-      pieces.push({ start, end, clip });
-    }
-  }
-
-  // Per-clip ordinals: the first piece of a clip keeps the bare name, so a
-  // merge (a graphic deleted) lands back on an id that may already carry an
-  // override.
   const perClip = new Map<number, number>();
   const plain: SceneCue[] = pieces.map((p) => {
     const k = perClip.get(p.clip) ?? 0;

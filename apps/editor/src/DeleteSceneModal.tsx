@@ -1,24 +1,10 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ModalShell } from "./ModalShell";
+import React from "react";
+import { DeleteTargetModal } from "./DeleteTargetModal";
 import type { DeletePlan, DeleteTarget } from "./deleteScene";
 
-/**
- * The Delete/Backspace confirmation (§139). Delete/Backspace used to drop the
- * graphic outright, which made one key silently do one of two very different
- * things depending on state the user could not see — and never offered the
- * other one at all. This asks, with the recoverable option preselected.
- *
- * The panel is a FORM whose Delete is the submit button. That is what makes
- * "Enter confirms the default" true from anywhere inside it — including from
- * a radio, where a hand-rolled Enter handler would have had to reimplement
- * what the browser already does — while Cancel stays `type="button"` so it
- * cannot be triggered the same way.
- */
 const COPY: Record<DeleteTarget, { label: string; detail: (plan: DeletePlan) => string }> = {
   graphic: {
     label: "just the graphic",
-    // Names the consequence, not the mechanism: what the user gets back is
-    // the take underneath, still playing, for the same stretch of time.
     detail: (plan) =>
       plan.isSplitHalf
         ? "this half only (the take underneath keeps playing)"
@@ -34,76 +20,27 @@ export const DeleteSceneModal: React.FC<{
   plan: DeletePlan;
   onConfirm: (target: DeleteTarget) => void;
   onCancel: () => void;
-}> = ({ plan, onConfirm, onCancel }) => {
-  const [target, setTarget] = useState<DeleteTarget>(plan.targets[0]!);
-  const confirmRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    confirmRef.current?.focus();
-  }, []);
-
-  return (
-    <ModalShell
-      onClose={onCancel}
-      asForm
-      onSubmit={(e) => {
-        e.preventDefault();
-        onConfirm(target);
-      }}
-      title={
-        <>
-          delete {plan.rootId}
-          {/* The `@<split id>` suffix is never shown: it is an opaque
-              minted id and reads like a timestamp (§137). "half" is the
-              fact the user actually needs. */}
-          {plan.isSplitHalf ? <span style={halfChip}>half</span> : null}?
-        </>
-      }
-      ariaLabel={`Delete ${plan.rootId}`}
-      subtitle="undoable with ⌘Z, like every other edit"
-      testId="delete-scene-modal"
-      close="chip"
-      closeLabel="esc cancel"
-      mono
-      width={420}
-      panelStyle={{ padding: "18px 22px 20px", maxHeight: "none" }}
-      footer={
-        <>
-          <button type="button" data-testid="delete-cancel" className="ossclip-btn ossclip-btn-ghost" onClick={onCancel}>
-            Cancel
-          </button>
-          <button
-            ref={confirmRef}
-            type="submit"
-            data-testid="delete-confirm"
-            className="ossclip-btn ossclip-btn-danger"
-          >
-            Delete
-          </button>
-        </>
-      }
-    >
-      <div style={{ marginTop: 16 }}>
-        {plan.targets.map((t) => (
-          <label key={t} style={row} data-testid={`delete-option-${t}`}>
-            <input
-              type="radio"
-              name="delete-target"
-              value={t}
-              checked={target === t}
-              onChange={() => setTarget(t)}
-              style={radio}
-            />
-            <span>
-              <span style={optionLabel}>{COPY[t].label}</span>
-              <span style={optionDetail}>{COPY[t].detail(plan)}</span>
-            </span>
-          </label>
-        ))}
-      </div>
-    </ModalShell>
-  );
-};
+}> = ({ plan, onConfirm, onCancel }) => (
+  <DeleteTargetModal
+    title={
+      <>
+        delete {plan.rootId}
+        {plan.isSplitHalf ? <span style={halfChip}>half</span> : null}?
+      </>
+    }
+    ariaLabel={`Delete ${plan.rootId}`}
+    testId="delete-scene-modal"
+    optionTestIdPrefix="delete-option"
+    radioName="delete-target"
+    cancelTestId="delete-cancel"
+    confirmTestId="delete-confirm"
+    targets={plan.targets}
+    describeTarget={(t) => ({ label: COPY[t].label, detail: COPY[t].detail(plan) })}
+    initialTarget={plan.targets[0]!}
+    onConfirm={onConfirm}
+    onCancel={onCancel}
+  />
+);
 
 const halfChip: React.CSSProperties = {
   fontSize: 11,
@@ -112,36 +49,6 @@ const halfChip: React.CSSProperties = {
   background: "#c5a3ff",
   borderRadius: 4,
   padding: "2px 6px",
-  // Left margin only: the "?" that follows must hug the chip, not float a
-  // space away from it.
   marginLeft: 6,
   verticalAlign: "middle",
-};
-
-const row: React.CSSProperties = {
-  display: "flex",
-  alignItems: "flex-start",
-  gap: 10,
-  padding: "8px 0",
-  cursor: "pointer",
-};
-
-const radio: React.CSSProperties = {
-  accentColor: "#8ab4f8",
-  marginTop: 2,
-  cursor: "pointer",
-};
-
-const optionLabel: React.CSSProperties = {
-  display: "block",
-  fontSize: 13,
-  fontWeight: 600,
-  color: "#EDEDF2",
-};
-
-const optionDetail: React.CSSProperties = {
-  display: "block",
-  fontSize: 12,
-  color: "#9A9AA3",
-  marginTop: 2,
 };

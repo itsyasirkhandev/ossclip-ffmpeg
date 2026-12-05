@@ -1,3 +1,7 @@
+import { basename } from "node:path";
+import { keptPauseLabel, keptPauses } from "./export-markers";
+import type { Production, Segment } from "./schema";
+
 /**
  * Shared xmeml plumbing (§142): the marker export (export-premiere-xml.ts)
  * and the pre-cut project export (export-premiere-project.ts) both emit the
@@ -36,4 +40,40 @@ export function esc(s: string): string {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
+}
+
+export interface XmemlSourceContext {
+  path: string;
+  probe: Production["source"]["probe"];
+  timebase: number;
+  ntsc: boolean;
+  toFrames: (sec: number) => number;
+  name: string;
+  rateXml: (indent: string) => string;
+}
+
+export function createXmemlSourceContext(source: Production["source"]): XmemlSourceContext {
+  const { path, probe } = source;
+  const { timebase, ntsc } = xmemlRate(probe.fps);
+  return {
+    path,
+    probe,
+    timebase,
+    ntsc,
+    toFrames: (sec: number) => Math.round(sec * probe.fps),
+    name: esc(basename(path)),
+    rateXml: (indent: string) => xmemlRateXml(indent, timebase, ntsc),
+  };
+}
+
+export function collectTimelineMarkers<T extends { start: number }>(
+  production: Production,
+  mapRemoval: (seg: Segment) => T,
+  mapKeptPause: (pause: { start: number; end: number }, label: string) => T,
+): T[] {
+  const removals = (production.cutlist ?? []).filter((s) => s.kind === "remove");
+  return [
+    ...removals.map(mapRemoval),
+    ...keptPauses(production).map((p) => mapKeptPause(p, keptPauseLabel(p))),
+  ].sort((a, b) => a.start - b.start);
 }

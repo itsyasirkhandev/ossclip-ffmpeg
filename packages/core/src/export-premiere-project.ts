@@ -1,7 +1,6 @@
-import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
 import { keptPauseLabel, keptPauses } from "./export-markers";
-import { esc, xmemlRate, xmemlRateXml } from "./export-xmeml-util";
+import { createXmemlSourceContext, esc, xmemlRateXml } from "./export-xmeml-util";
 import { mapFromKeptSpans, type KeptSpan } from "./timemap";
 import { zoomScaleAt, type ZoomSegment } from "./zoom";
 import type { Production } from "./schema";
@@ -68,15 +67,14 @@ export function punchScales(
   punchThresholdSec = 0.15,
   allowed?: readonly boolean[] | null,
 ): number[] {
-  const out: number[] = [];
   let punched = false;
-  for (let i = 0; i < spans.length; i++) {
-    const prev = spans[i - 1];
-    const gap = prev ? spans[i]!.srcIn - prev.srcOut : 0;
-    if (i > 0 && gap >= punchThresholdSec) punched = !punched;
-    out.push(punched && (!allowed || allowed[i] !== false) ? punchInScale : 1);
-  }
-  return out;
+  return spans.map((span, i) => {
+    if (i > 0 && span.srcIn - spans[i - 1]!.srcOut >= punchThresholdSec) {
+      punched = !punched;
+    }
+    const isAllowed = !allowed || allowed[i] !== false;
+    return punched && isAllowed ? punchInScale : 1;
+  });
 }
 
 /**
@@ -187,14 +185,11 @@ const fmt = (n: number): string => String(Number(n.toFixed(4)));
 
 export function buildPremiereProject(input: PremiereProjectInput): { xml: string; srt: string } {
   const { production, spans, captionLines, zoomPlan, staticCamera, punch, frame } = input;
-  const { path, probe } = production.source;
   // The whole document runs at the SOURCE rate (the marker exporter's
   // precedent): clip in/out and sequence start/end share one timebase, so no
   // frame position depends on Premiere's rate conform.
-  const { timebase, ntsc } = xmemlRate(probe.fps);
-  const toFrames = (sec: number) => Math.round(sec * probe.fps);
-  const name = esc(basename(path));
-  const rateXml = (indent: string) => xmemlRateXml(indent, timebase, ntsc);
+  const { path, probe, timebase, ntsc, toFrames, name, rateXml } =
+    createXmemlSourceContext(production.source);
   const outputEnd = spans.length > 0 ? spans[spans.length - 1]!.outOut : 0;
   const durFrames = toFrames(outputEnd);
 
@@ -310,49 +305,45 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
         `${indent}</file>`
       : `${indent}<file id="f-1"/>`;
 
+  const clipItemXml = (id: string, g: (typeof geo)[number], body: string): string =>
+    `          <clipitem id="${id}">\n` +
+    `            <name>${name}</name>\n` +
+    `            <duration>${toFrames(probe.duration)}</duration>\n` +
+    rateXml("            ") + "\n" +
+    `            <start>${g.start}</start>\n` +
+    `            <end>${g.end}</end>\n` +
+    `            <in>${g.in}</in>\n` +
+    `            <out>${g.out}</out>\n` +
+    body +
+    `          </clipitem>`;
+
   const videoClips = spans
-    .map((sp, i) => {
-      const g = geo[i]!;
-      return (
-        `          <clipitem id="ci-v${i}">\n` +
-        `            <name>${name}</name>\n` +
-        `            <duration>${toFrames(probe.duration)}</duration>\n` +
-        rateXml("            ") + "\n" +
-        `            <start>${g.start}</start>\n` +
-        `            <end>${g.end}</end>\n` +
-        `            <in>${g.in}</in>\n` +
-        `            <out>${g.out}</out>\n` +
+    .map((sp, i) =>
+      clipItemXml(
+        `ci-v${i}`,
+        geo[i]!,
         fileXml(i === 0, "            ") + "\n" +
-        basicMotion(sp, punches[i]!, "            ") + "\n" +
-        (probe.hasAudio ? links(i, "            ") + "\n" : "") +
-        `          </clipitem>`
-      );
-    })
+          basicMotion(sp, punches[i]!, "            ") + "\n" +
+          (probe.hasAudio ? links(i, "            ") + "\n" : ""),
+      ),
+    )
     .join("\n");
 
   const audioClips = !probe.hasAudio
     ? ""
     : spans
-        .map((_sp, i) => {
-          const g = geo[i]!;
-          return (
-            `          <clipitem id="ci-a${i}">\n` +
-            `            <name>${name}</name>\n` +
-            `            <duration>${toFrames(probe.duration)}</duration>\n` +
-            rateXml("            ") + "\n" +
-            `            <start>${g.start}</start>\n` +
-            `            <end>${g.end}</end>\n` +
-            `            <in>${g.in}</in>\n` +
-            `            <out>${g.out}</out>\n` +
+        .map((_sp, i) =>
+          clipItemXml(
+            `ci-a${i}`,
+            geo[i]!,
             `            <file id="f-1"/>\n` +
-            `            <sourcetrack>\n` +
-            `              <mediatype>audio</mediatype>\n` +
-            `              <trackindex>1</trackindex>\n` +
-            `            </sourcetrack>\n` +
-            links(i, "            ") + "\n" +
-            `          </clipitem>`
-          );
-        })
+              `            <sourcetrack>\n` +
+              `              <mediatype>audio</mediatype>\n` +
+              `              <trackindex>1</trackindex>\n` +
+              `            </sourcetrack>\n` +
+              links(i, "            ") + "\n",
+          ),
+        )
         .join("\n");
 
   // Kept pauses still ride the sequence (§142 round 2) — they are the

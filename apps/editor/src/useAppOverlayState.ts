@@ -4,7 +4,9 @@ import type {
   OverlayEntrySnapshot,
   OverlayPlacement,
   OverlayRect,
+  OverrideDoc,
 } from "@ossclip/core/browser";
+import { fetchJsonResponse } from "./editorApi";
 import { nearestSfxWord, sfxWordAnchors, type SfxMarker, type SfxWordAnchor } from "./sfxLane";
 import {
   overlayLaneMarkers,
@@ -24,6 +26,29 @@ interface OverlayMatchResponse {
   entries: OverlayEntrySnapshot[];
   skipped: number;
   dropped: { entryId: string; word: number; reason: string }[];
+}
+
+function formatOverlayMatchFailure(status: number, errBody: { error?: string } | null): string {
+  const detail = errBody && errBody.error ? errBody.error : `request failed (${status})`;
+  return `could not match: ${detail}`;
+}
+
+async function fetchOverlayMatchResult(
+  overlays: OverrideDoc["overlays"],
+): Promise<{ ok: true; body: OverlayMatchResponse } | { ok: false; message: string }> {
+  const res = await fetchJsonResponse<OverlayMatchResponse>("/api/overlays/match", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ overlays }),
+  });
+  if (!res.ok || !res.body) {
+    return { ok: false, message: formatOverlayMatchFailure(res.status, res.body ?? null) };
+  }
+  return { ok: true, body: res.body };
+}
+
+function toOverlayMatchError(err: unknown): string {
+  return `could not match: ${err instanceof Error ? err.message : String(err)}`;
 }
 
 function useAppOverlayData(b: AppBaseState, liveM: ReturnType<typeof useAppLiveMemos>) {
@@ -175,21 +200,12 @@ function useAppOverlayActions(
   const closeLogoPopover = useCallback(() => setLogoPopover(null), [setLogoPopover]);
   const findOverlayMatches = useCallback(async (): Promise<string> => {
     try {
-      const res = await fetch("/api/overlays/match", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ overlays: edits.doc.overlays }),
-      });
-      if (!res.ok) {
-        const errBody = (await res.json().catch(() => null)) as { error?: string } | null;
-        return `could not match: ${errBody?.error ?? `request failed (${res.status})`}`;
-      }
-      const body = (await res.json().catch(() => null)) as OverlayMatchResponse | null;
-      if (body === null) return `could not match: request failed (${res.status})`;
-      edits.addOverlayMatches(body.placements, body.entries);
-      return matchSummary(body);
+      const result = await fetchOverlayMatchResult(edits.doc.overlays);
+      if (!result.ok) return result.message;
+      edits.addOverlayMatches(result.body.placements, result.body.entries);
+      return matchSummary(result.body);
     } catch (e) {
-      return `could not match: ${e instanceof Error ? e.message : String(e)}`;
+      return toOverlayMatchError(e);
     }
   }, [edits]);
 

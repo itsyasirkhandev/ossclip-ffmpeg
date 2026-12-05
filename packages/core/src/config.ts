@@ -325,99 +325,34 @@ export function loadConfig(): OssclipConfig {
  * exists only in the type is invisible at runtime, and nothing could say so
  * while the mapping lived behind the filesystem.
  */
+function pickConfigString(envVal: string | undefined, fileVal: string | undefined, fallback: string): string;
+function pickConfigString(envVal: string | undefined, fileVal: string | undefined): string | undefined;
+function pickConfigString(envVal: string | undefined, fileVal: string | undefined, fallback?: string): string | undefined {
+  if (envVal !== undefined) return envVal;
+  if (fileVal !== undefined) return fileVal;
+  return fallback;
+}
+
 export function resolveConfig(
   fileCfg: Partial<OssclipConfig>,
   env: NodeJS.ProcessEnv,
 ): OssclipConfig {
   return {
-    ffmpegPath: env.OSSCLIP_FFMPEG ?? fileCfg.ffmpegPath ?? DEFAULTS.ffmpegPath,
-    ffprobePath: env.OSSCLIP_FFPROBE ?? fileCfg.ffprobePath ?? DEFAULTS.ffprobePath,
-    whisperPath: env.OSSCLIP_WHISPER ?? fileCfg.whisperPath ?? DEFAULTS.whisperPath,
-    modelDir: env.OSSCLIP_MODEL_DIR ?? fileCfg.modelDir ?? DEFAULTS.modelDir,
-    model: env.OSSCLIP_MODEL ?? fileCfg.model ?? DEFAULTS.model,
-    fastModel: env.OSSCLIP_FAST_MODEL ?? fileCfg.fastModel,
-    // File-only, the `dictionary` posture — and deliberately NO env spelling
-    // (flag + config are the whole interface): validated where it is USED
-    // (`resolveLlmEffort` in produce.ts), so a hand-edited `"max"` earns one
-    // warning there and agy's default, never a coerced effort.
-    llmEffort: fileCfg.llmEffort,
-    speaker: env.OSSCLIP_SPEAKER ?? fileCfg.speaker,
-    openEditorAfterProduce: (env.OSSCLIP_OPEN_EDITOR ?? fileCfg.openEditorAfterProduce) as
+    ...fileCfg,
+    ffmpegPath: pickConfigString(env.OSSCLIP_FFMPEG, fileCfg.ffmpegPath, DEFAULTS.ffmpegPath),
+    ffprobePath: pickConfigString(env.OSSCLIP_FFPROBE, fileCfg.ffprobePath, DEFAULTS.ffprobePath),
+    whisperPath: pickConfigString(env.OSSCLIP_WHISPER, fileCfg.whisperPath, DEFAULTS.whisperPath),
+    modelDir: pickConfigString(env.OSSCLIP_MODEL_DIR, fileCfg.modelDir, DEFAULTS.modelDir),
+    model: pickConfigString(env.OSSCLIP_MODEL, fileCfg.model, DEFAULTS.model),
+    fastModel: pickConfigString(env.OSSCLIP_FAST_MODEL, fileCfg.fastModel),
+    speaker: pickConfigString(env.OSSCLIP_SPEAKER, fileCfg.speaker),
+    openEditorAfterProduce: pickConfigString(env.OSSCLIP_OPEN_EDITOR, fileCfg.openEditorAfterProduce) as
       | OpenEditorPref
       | undefined,
-    browserExecutable: env.OSSCLIP_BROWSER ?? fileCfg.browserExecutable,
-    // File-only, like `pricing`: an env spelling would arrive as a string,
-    // and "false" is truthy — parse-don't-coerce says no such trap. The
-    // strict `=== true` check lives at the consumer (produce's
-    // resolveWatermark), so a hand-edited non-boolean stays OFF, the safe
-    // default for a credit.
-    watermark: fileCfg.watermark,
-    // File-only, `watermark`'s posture verbatim: the strict `=== true` lives
-    // at the consumer (produce's resolveCoverInVideo), so a hand-edited
-    // non-boolean stays OFF — the safe default for something that paints over
-    // the first frames of the hook.
-    coverInVideo: fileCfg.coverInVideo,
-    // File-only, `watermark`'s posture again: the strict `=== true` lives at
-    // the consumer (produce's `resolveSfx`) and the level is zod-parsed there
-    // (`resolveSfxLevel`), so a hand-edited non-boolean stays OFF and a
-    // misspelled level earns a warning and `normal`.
-    sfx: fileCfg.sfx,
-    sfxLevel: fileCfg.sfxLevel,
-    // File-only too, and NO env spelling for the `watermark` reason: "false"
-    // arrives truthy from an environment. The typeof check lives at the
-    // consumer (`resolveSfxBundledPack` in sfx-pack.ts), where an absent or
-    // malformed value keeps the bundled pack — the safe default, since the
-    // alternative is a library that may be empty.
-    sfxBundledPack: fileCfg.sfxBundledPack,
-    // File-only for the same reason as `watermark`: these are structured
-    // values a hand-editable JSON file supplies, and parse-don't-coerce says
-    // the strict checks live at the consumer — `validDictionary` /
-    // `configuredBaseTheme` in produce.ts — where a malformed value earns a
-    // warning naming the problem and the safe default, never a coercion.
-    dictionary: fileCfg.dictionary,
-    theme: fileCfg.theme,
-    // File-only, the `theme` posture, and NO env spelling (a grade is a
-    // structured object no env var can carry honestly): validated at the
-    // consumer (`resolveProductionColorGrade` in produce.ts via
-    // `resolveColorGrade`), where a malformed value earns one warning naming
-    // the source and an ungraded run — the postizUrl lesson says the mapping
-    // must still copy it, or the key is invisible at runtime.
-    colorGrade: fileCfg.colorGrade,
-    // File-only, the same posture: both are validated where they are USED —
-    // `validModelSources` / `resolveWhisperLanguage` — so a hand-edited
-    // non-record or non-string earns one warning there, never a coercion.
-    modelSources: fileCfg.modelSources,
-    language: fileCfg.language,
-    // File-only, the `watermark` posture again: `youtube` gets the strict
-    // `=== true` check at its consumer (produce's resolveYoutube), and
-    // `portrait`/`thumbnailModel` are validated where they are USED — a
-    // malformed value earns a loud skip there, never a coercion here.
-    youtube: fileCfg.youtube,
-    // File-only, the `dictionary` posture: a structured value from hand-edited
-    // JSON, validated where it is USED (`resolveRenderConcurrency`) — a
-    // malformed count earns one warning there and the cpus-2 default, never a
-    // coerced concurrency.
-    renderConcurrency: fileCfg.renderConcurrency,
-    portrait: fileCfg.portrait,
-    audience: fileCfg.audience,
-    thumbnailBrief: fileCfg.thumbnailBrief,
-    thumbnailModel: fileCfg.thumbnailModel,
-    pricing: fileCfg.pricing,
-    // File-only, non-secret by declaration (the field's own doc): the API key
-    // deliberately lives in the environment (publish.ts's
-    // `publishConfigured`), so this is only the instance URL.
-    postizUrl: fileCfg.postizUrl,
-    // Env spellings ON PURPOSE, unlike postizUrl: the Groq quickstart is
-    // "export two vars and run", and a user trying a free tier for the first
-    // time should not have to hand-edit config.json to do it. Env beats file
-    // so a one-off `OSSCLIP_WHISPER_URL=… ossclip produce` works against a
-    // machine whose config says otherwise. Both are strings straight through
-    // — validated at the consumer (`resolveWhisperBackend`), never coerced,
-    // and the postizUrl lesson above is why they are copied here at all.
-    whisperUrl: env.OSSCLIP_WHISPER_URL ?? fileCfg.whisperUrl,
-    whisperRemoteModel: env.OSSCLIP_WHISPER_REMOTE_MODEL ?? fileCfg.whisperRemoteModel,
-    resolution: fileCfg.resolution,
-    ffmpegPreset: env.OSSCLIP_FFMPEG_PRESET ?? fileCfg.ffmpegPreset,
+    browserExecutable: pickConfigString(env.OSSCLIP_BROWSER, fileCfg.browserExecutable),
+    whisperUrl: pickConfigString(env.OSSCLIP_WHISPER_URL, fileCfg.whisperUrl),
+    whisperRemoteModel: pickConfigString(env.OSSCLIP_WHISPER_REMOTE_MODEL, fileCfg.whisperRemoteModel),
+    ffmpegPreset: pickConfigString(env.OSSCLIP_FFMPEG_PRESET, fileCfg.ffmpegPreset),
     crf: env.OSSCLIP_FFMPEG_CRF ? Number(env.OSSCLIP_FFMPEG_CRF) : fileCfg.crf,
   };
 }

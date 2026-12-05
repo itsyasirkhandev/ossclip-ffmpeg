@@ -12,17 +12,12 @@ import {
   type OverlayCorner,
 } from "./overlayBox";
 
-/** A live, uncommitted overlay box — `GraphicPreview`'s lifecycle: App lays
- * it over the matching cue so the Player previews the drag, cleared on commit. */
 export interface OverlayRectPreview {
   id: string;
   rect: OverlayRect;
 }
 
 export interface OverlayImageBoxHandle {
-  /** Start a move drag on `id` from a press that already happened — the
-   * stage's hit-test found the picture under the pointer (Overlay.tsx), so
-   * one press both selects and grabs, the way a graphic element behaves. */
   beginMove: (id: string, clientX: number, clientY: number) => void;
 }
 
@@ -48,19 +43,6 @@ const CORNER_POS: Record<OverlayCorner, React.CSSProperties> = {
 
 const overlaySelector = (id: string): string => `[data-edit-overlay="${CSS.escape(id)}"]`;
 
-/**
- * The selection box for a library overlay on the stage (overlay-transform):
- * drag the body to move, a corner to resize with the picture's aspect kept.
- * The same gestures a graphic box has, minus edge handles (see
- * `resizeOverlayRect`). Measured off the rendered `data-edit-overlay`
- * element every frame, so it hides itself whenever the playhead is outside
- * the overlay's window — there is nothing on screen to move then.
- *
- * Kept out of Overlay.tsx on purpose: that layer is scene/element selection
- * with a dozen interacting gestures, and an overlay is neither. Its one
- * hook there is the hit-test that hands a press on the picture to
- * `beginMove`.
- */
 function computeDraggedOverlayRect(
   start: OverlayRect,
   mode: "move" | OverlayCorner,
@@ -181,6 +163,70 @@ function useOverlayBoxDrag(
   return { dragRect, guides, startDrag };
 }
 
+function resolveDragMode(target: EventTarget): "move" | OverlayCorner {
+  const corner = (target as HTMLElement).closest<HTMLElement>("[data-overlay-corner]")?.dataset
+    .overlayCorner as OverlayCorner | undefined;
+  return corner ?? "move";
+}
+
+function resolveVisibleOverlayBox(
+  selectedId: string | null,
+  dragRect: { left: number; top: number; width: number; height: number } | null,
+  pageRect: DOMRect | null,
+): { id: string; rect: { left: number; top: number; width: number; height: number } } | null {
+  if (selectedId === null) return null;
+  const rect = dragRect ?? pageRect;
+  return rect === null ? null : { id: selectedId, rect };
+}
+
+const OverlayBoxFrame: React.FC<{
+  shown: { left: number; top: number; width: number; height: number };
+  selectedId: string;
+  startDrag: (id: string, mode: "move" | OverlayCorner, clientX: number, clientY: number) => void;
+}> = ({ shown, selectedId, startDrag }) => (
+  <div
+    role="presentation"
+    data-overlay-box=""
+    data-testid="overlay-image-box"
+    onMouseDown={(e) => {
+      if (e.button !== 0 || e.altKey) return;
+      e.preventDefault();
+      startDrag(selectedId, resolveDragMode(e.target), e.clientX, e.clientY);
+    }}
+    style={{
+      position: "fixed",
+      left: shown.left,
+      top: shown.top,
+      width: shown.width,
+      height: shown.height,
+      border: `2px dashed ${ACCENT}`,
+      borderRadius: 4,
+      boxShadow: "0 0 0 1px rgba(0,0,0,0.35)",
+      boxSizing: "border-box",
+      cursor: "grab",
+      pointerEvents: "auto",
+      zIndex: 5,
+    }}
+  >
+    {(["nw", "ne", "se", "sw"] as const).map((c) => (
+      <div
+        key={c}
+        data-overlay-corner={c}
+        data-testid={`overlay-corner-${c}`}
+        style={{
+          position: "absolute",
+          width: HANDLE,
+          height: HANDLE,
+          background: ACCENT,
+          border: "1px solid #0B0B0E",
+          borderRadius: 2,
+          ...CORNER_POS[c],
+        }}
+      />
+    ))}
+  </div>
+);
+
 export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayImageBoxProps>(function OverlayImageBox(
   { stageRef, playerRef, settings, safeArea, selectedId, onPreview, onCommit },
   ref,
@@ -197,55 +243,12 @@ export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayIm
 
   useImperativeHandle(ref, () => ({ beginMove: (id, x, y) => startDrag(id, "move", x, y) }), [startDrag]);
 
-  const shown = dragRect ?? pageRect;
-  if (selectedId === null || shown === null) return null;
-  const canvas = guides.length > 0 ? canvasBox() : null;
+  const visible = resolveVisibleOverlayBox(selectedId, dragRect, pageRect);
+  if (!visible) return null;
   return (
     <>
-      <OverlaySnapGuides canvas={canvas} guides={guides} />
-      <div
-        role="presentation"
-        data-overlay-box=""
-        data-testid="overlay-image-box"
-        onMouseDown={(e) => {
-          if (e.button !== 0 || e.altKey) return;
-          e.preventDefault();
-          const corner = (e.target as HTMLElement).closest<HTMLElement>("[data-overlay-corner]")?.dataset
-            .overlayCorner as OverlayCorner | undefined;
-          startDrag(selectedId, corner ?? "move", e.clientX, e.clientY);
-        }}
-        style={{
-          position: "fixed",
-          left: shown.left,
-          top: shown.top,
-          width: shown.width,
-          height: shown.height,
-          border: `2px dashed ${ACCENT}`,
-          borderRadius: 4,
-          boxShadow: "0 0 0 1px rgba(0,0,0,0.35)",
-          boxSizing: "border-box",
-          cursor: "grab",
-          pointerEvents: "auto",
-          zIndex: 5,
-        }}
-      >
-        {(["nw", "ne", "se", "sw"] as const).map((c) => (
-          <div
-            key={c}
-            data-overlay-corner={c}
-            data-testid={`overlay-corner-${c}`}
-            style={{
-              position: "absolute",
-              width: HANDLE,
-              height: HANDLE,
-              background: ACCENT,
-              border: "1px solid #0B0B0E",
-              borderRadius: 2,
-              ...CORNER_POS[c],
-            }}
-          />
-        ))}
-      </div>
+      <OverlaySnapGuides canvas={guides.length > 0 ? canvasBox() : null} guides={guides} />
+      <OverlayBoxFrame shown={visible.rect} selectedId={visible.id} startDrag={startDrag} />
     </>
   );
 });

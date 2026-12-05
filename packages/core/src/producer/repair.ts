@@ -194,150 +194,156 @@ export interface ApplyRepairsOptions {
   dictionary?: readonly string[];
 }
 
+function buildVouchedWordSet(opts: ApplyRepairsOptions): Set<string> {
+  return new Set(
+    [
+      ...norm(opts.speaker ?? "").split(" "),
+      ...(opts.dictionary ?? []).flatMap((term) => norm(term).split(" ")),
+    ].filter(Boolean),
+  );
+}
+
+function isUserVouched(correction: string, vouchedWords: ReadonlySet<string>): boolean {
+  const tokens = norm(correction).split(" ").filter(Boolean);
+  return tokens.length > 0 && tokens.every((t) => vouchedWords.has(t));
+}
+
+function findSpanAtWidth(
+  transcript: Transcript,
+  anchorStart: number,
+  width: number,
+  maxIndex: number,
+  want: string,
+): { startWord: number; endWord: number } | null {
+  for (let delta = 0; delta <= INDEX_SEARCH_RADIUS; delta++) {
+    const starts = delta === 0 ? [anchorStart] : [anchorStart - delta, anchorStart + delta];
+    for (const start of starts) {
+      const end = start + width;
+      if (start >= 0 && end <= maxIndex && norm(spanText(transcript, start, end)) === want) {
+        return { startWord: start, endWord: end };
+      }
+    }
+  }
+  return null;
+}
+
+function locateRepairSpan(
+  transcript: Transcript,
+  repair: TranscriptRepair,
+  maxIndex: number,
+): { startWord: number; endWord: number } | null {
+  const want = norm(repair.heard);
+  if (want.length === 0) return null;
+  const widths = [...new Set([want.split(" ").length - 1, repair.endWord - repair.startWord])];
+  for (const width of widths) {
+    if (width < 0) continue;
+    const found = findSpanAtWidth(transcript, repair.startWord, width, maxIndex, want);
+    if (found) return found;
+  }
+  return null;
+}
+
+function isLengthChangeTooLarge(actual: string, correction: string): boolean {
+  const ratio = correction.length / Math.max(1, actual.length);
+  const absDelta = Math.abs(correction.length - actual.length);
+  return absDelta > MAX_LENGTH_DELTA && (ratio > MAX_LENGTH_RATIO || ratio < 1 / MAX_LENGTH_RATIO);
+}
+
+function checkRepairBoundsAndSimilarity(
+  actual: string,
+  correction: string,
+  tokens: string[],
+  originals: Transcript["words"],
+  vouchedWords: ReadonlySet<string>,
+  opts: ApplyRepairsOptions,
+): string | undefined {
+  if (isLengthChangeTooLarge(actual, correction)) {
+    return `"${correction}" is too different in length from "${actual}"`;
+  }
+  if (!soundsSimilar(actual, correction) && !isUserVouched(correction, vouchedWords)) {
+    return `"${correction}" does not sound like "${actual}" — rewrite, not a repair`;
+  }
+  if (tooShort(tokens, originals)) {
+    return "split would produce words too short to survive the time map";
+  }
+  if (opts.isCut?.(originals[0]!.start, originals[originals.length - 1]!.end)) {
+    return "span straddles a cut";
+  }
+  return undefined;
+}
+
+function validateRepairTokens(
+  repair: TranscriptRepair,
+  originals: Transcript["words"],
+  vouchedWords: ReadonlySet<string>,
+  opts: ApplyRepairsOptions,
+): { tokens: string[] } | { rejected: string } {
+  const actual = originals.map((w) => w.text).join(" ");
+  const tokens = repair.correction.split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return { rejected: "empty correction" };
+  if (norm(actual) === norm(repair.correction)) {
+    return { rejected: "correction is identical to what was heard" };
+  }
+  if (Math.abs(tokens.length - originals.length) > MAX_TOKEN_DELTA) {
+    return { rejected: `${originals.length} words → ${tokens.length} restructures the sentence` };
+  }
+  const rejected = checkRepairBoundsAndSimilarity(actual, repair.correction, tokens, originals, vouchedWords, opts);
+  return rejected === undefined ? { tokens } : { rejected };
+}
+
+function evaluateRepairProposal(
+  repair: TranscriptRepair,
+  transcript: Transcript,
+  maxIndex: number,
+  claimed: ReadonlyArray<[number, number]>,
+  vouchedWords: ReadonlySet<string>,
+  opts: ApplyRepairsOptions,
+): { located: { startWord: number; endWord: number } | null; tokens?: string[]; rejected?: string } {
+  if (repair.endWord < repair.startWord) return { located: null, rejected: "span ends before it starts" };
+  if (repair.endWord - repair.startWord + 1 > MAX_SPAN_WORDS) {
+    return {
+      located: null,
+      rejected: `span of ${repair.endWord - repair.startWord + 1} words is a rewrite, not a mishearing`,
+    };
+  }
+  const located = locateRepairSpan(transcript, repair, maxIndex);
+  if (located === null) {
+    return { located: null, rejected: `quoted "${repair.heard}" but no span near ${repair.startWord} matches it` };
+  }
+  if (claimed.some(([s, e]) => located.startWord <= e && located.endWord >= s)) {
+    return { located, rejected: "span overlaps an earlier repair" };
+  }
+  const originals = transcript.words.slice(located.startWord, located.endWord + 1);
+  return { located, ...validateRepairTokens(repair, originals, vouchedWords, opts) };
+}
+
 export function applyRepairs(
   transcript: Transcript,
   repairs: readonly TranscriptRepair[],
   opts: ApplyRepairsOptions = {},
 ): { transcript: Transcript; applied: AppliedRepair[] } {
   const maxIndex = transcript.words.length - 1;
-  /**
-   * Words the user vouched for — via `--speaker` and, since F4 (2026-08-16),
-   * via the dictionary. A recognizer that turned "Ahsan" into the initialism
-   * "SM" produces a correction no phonetic measure will accept — and refusing
-   * it leaves the wrong name in the captions, which is the failure the hint
-   * exists to prevent. So a correction built ENTIRELY from words the user
-   * supplied is exempt from that one gate. Every other guard still applies,
-   * and the exemption can only ever substitute text the user typed themselves.
-   */
-  const vouchedWords = new Set(
-    [
-      ...norm(opts.speaker ?? "").split(" "),
-      ...(opts.dictionary ?? []).flatMap((term) => norm(term).split(" ")),
-    ].filter(Boolean),
-  );
-  const userVouched = (correction: string): boolean => {
-    const tokens = norm(correction).split(" ").filter(Boolean);
-    return tokens.length > 0 && tokens.every((t) => vouchedWords.has(t));
-  };
+  const vouchedWords = buildVouchedWordSet(opts);
   const results: AppliedRepair[] = [];
   const accepted: Array<{ startWord: number; endWord: number; tokens: string[] }> = [];
   const claimed: Array<[number, number]> = [];
 
-  /**
-   * The model quoted `heard` by copying from the prompt, so it is reliable;
-   * what it gets wrong is index arithmetic over hundreds of `[i]word` tokens.
-   * So trust the text and re-derive the index: look for the quoted words near
-   * the claimed position and use where they actually are.
-   */
-  const locate = (r: TranscriptRepair): { startWord: number; endWord: number } | null => {
-    const want = norm(r.heard);
-    // A quote that normalizes to nothing is not an anchor: "" compares equal
-    // to the first span whose own normalisation is empty, so the search would
-    // "find" a span it never verified. That was live for every non-Latin
-    // transcript until norm() was fixed above; refuse it explicitly so it
-    // cannot come back through some other all-punctuation quote.
-    if (want.length === 0) return null;
-    // Widths to try, in order of trust. The QUOTED TEXT is the reliable part
-    // of a proposal, so its own token count leads; the claimed span is a
-    // fallback for a quote whose normalisation splits differently. Trusting
-    // only the claimed width used to reject correct repairs outright: a model
-    // proposed `"SM" → "Ahsan"` at 64-65, so the search only ever tested the
-    // two-word span "SM which" and never the one word it had quoted.
-    const widths = [...new Set([want.split(" ").length - 1, r.endWord - r.startWord])];
-    for (const width of widths) {
-      if (width < 0) continue;
-      for (let delta = 0; delta <= INDEX_SEARCH_RADIUS; delta++) {
-        const starts = delta === 0 ? [r.startWord] : [r.startWord - delta, r.startWord + delta];
-        for (const start of starts) {
-          const end = start + width;
-          if (start < 0 || end > maxIndex) continue;
-          if (norm(spanText(transcript, start, end)) === want) {
-            return { startWord: start, endWord: end };
-          }
-        }
-      }
-    }
-    return null;
-  };
-
   for (const r of repairs) {
-    let located: { startWord: number; endWord: number } | null = null;
-    const record = (rejected?: string): void => {
-      results.push({
-        startWord: located?.startWord ?? r.startWord,
-        endWord: located?.endWord ?? r.endWord,
-        heard: r.heard,
-        correction: r.correction,
-        applied: rejected === undefined,
-        ...(rejected === undefined ? {} : { rejected }),
-      });
-    };
-
-    if (r.endWord < r.startWord) {
-      record("span ends before it starts");
-      continue;
+    const verdict = evaluateRepairProposal(r, transcript, maxIndex, claimed, vouchedWords, opts);
+    results.push({
+      startWord: verdict.located?.startWord ?? r.startWord,
+      endWord: verdict.located?.endWord ?? r.endWord,
+      heard: r.heard,
+      correction: r.correction,
+      applied: verdict.rejected === undefined,
+      ...(verdict.rejected === undefined ? {} : { rejected: verdict.rejected }),
+    });
+    if (verdict.rejected === undefined && verdict.located && verdict.tokens) {
+      claimed.push([verdict.located.startWord, verdict.located.endWord]);
+      accepted.push({ ...verdict.located, tokens: verdict.tokens });
     }
-    if (r.endWord - r.startWord + 1 > MAX_SPAN_WORDS) {
-      record(`span of ${r.endWord - r.startWord + 1} words is a rewrite, not a mishearing`);
-      continue;
-    }
-    located = locate(r);
-    if (located === null) {
-      record(`quoted "${r.heard}" but no span near ${r.startWord} matches it`);
-      continue;
-    }
-    if (claimed.some(([s, e]) => located!.startWord <= e && located!.endWord >= s)) {
-      record("span overlaps an earlier repair");
-      continue;
-    }
-
-    const originals = transcript.words.slice(located.startWord, located.endWord + 1);
-    const actual = originals.map((w) => w.text).join(" ");
-    const tokens = r.correction.split(/\s+/).filter(Boolean);
-    if (tokens.length === 0) {
-      record("empty correction");
-      continue;
-    }
-    if (norm(actual) === norm(r.correction)) {
-      record("correction is identical to what was heard");
-      continue;
-    }
-    if (Math.abs(tokens.length - originals.length) > MAX_TOKEN_DELTA) {
-      record(`${originals.length} words → ${tokens.length} restructures the sentence`);
-      continue;
-    }
-    // A ratio is a poor measure at small magnitudes: "SM" → "Ahsan" is 2.5x
-    // by ratio but three characters, and an initialism the recognizer coined
-    // out of a real name is exactly the case the speaker hint exists to fix.
-    // So allow a small ABSOLUTE difference regardless of ratio — the phonetic
-    // gate below is what actually separates a repair from a rewrite.
-    const ratio = r.correction.length / Math.max(1, actual.length);
-    const absDelta = Math.abs(r.correction.length - actual.length);
-    if (absDelta > MAX_LENGTH_DELTA && (ratio > MAX_LENGTH_RATIO || ratio < 1 / MAX_LENGTH_RATIO)) {
-      record(`"${r.correction}" is too different in length from "${actual}"`);
-      continue;
-    }
-    if (!soundsSimilar(actual, r.correction) && !userVouched(r.correction)) {
-      // The gate that keeps this a repair pass and not a rewrite pass.
-      record(`"${r.correction}" does not sound like "${actual}" — rewrite, not a repair`);
-      continue;
-    }
-    if (tooShort(tokens, originals)) {
-      record("split would produce words too short to survive the time map");
-      continue;
-    }
-    if (opts.isCut?.(originals[0]!.start, originals[originals.length - 1]!.end)) {
-      record("span straddles a cut");
-      continue;
-    }
-
-    claimed.push([located.startWord, located.endWord]);
-    accepted.push({ ...located, tokens });
-    record();
   }
 
-  // Back to front: a repair may change the word count, and every span index
-  // ahead of the edit point must stay valid while the rest are applied.
   const words = [...transcript.words];
   for (const r of [...accepted].sort((a, b) => b.startWord - a.startWord)) {
     const originals = words.slice(r.startWord, r.endWord + 1);
@@ -456,6 +462,33 @@ const RECONCILE_FLOOR = 0.6;
  * Strictly a 1:1 word substitution: word count and all timings are untouched,
  * so scene anchors stay valid and this is safe to run after the producer.
  */
+function extractSceneCopyTokens(scene: Scene): string[] {
+  const fields = COPY_FIELDS[scene.component] ?? [];
+  const merged = { ...scene.props, ...scene.overrides };
+  return fields
+    .flatMap((f) => stringsOf(merged[f]))
+    .flatMap((s) => s.split(/\s+/))
+    .map((t) => t.replace(/[^A-Za-z]/g, ""))
+    .filter((t) => t.length >= 3);
+}
+
+function findReconcileCorrection(
+  spokenText: string,
+  key: string,
+  copyTokens: readonly string[],
+  spokenExactly: ReadonlySet<string>,
+): string | null {
+  for (const token of copyTokens) {
+    const candidate = norm(token);
+    if (candidate === key) return null;
+    if (spokenExactly.has(candidate) || isInflection(candidate, key)) continue;
+    if (soundsSimilar(spokenText, token, RECONCILE_FLOOR)) {
+      return matchCase(spokenText, token);
+    }
+  }
+  return null;
+}
+
 export function reconcileCopy(
   transcript: Transcript,
   scenes: readonly Scene[],
@@ -465,40 +498,16 @@ export function reconcileCopy(
   const spokenExactly = new Set(words.map((w) => norm(w.text)).filter(Boolean));
 
   for (const scene of scenes) {
-    const fields = COPY_FIELDS[scene.component] ?? [];
-    const merged = { ...scene.props, ...scene.overrides };
-    const copyTokens = fields
-      .flatMap((f) => stringsOf(merged[f]))
-      .flatMap((s) => s.split(/\s+/))
-      .map((t) => t.replace(/[^A-Za-z]/g, ""))
-      .filter((t) => t.length >= 3);
-
-    for (let i = scene.anchor.startWord; i <= Math.min(scene.anchor.endWord, words.length - 1); i++) {
+    const copyTokens = extractSceneCopyTokens(scene);
+    const lastIdx = Math.min(scene.anchor.endWord, words.length - 1);
+    for (let i = scene.anchor.startWord; i <= lastIdx; i++) {
       const spoken = words[i]!;
       const key = norm(spoken.text);
       if (!key || key.length < 3) continue;
-      for (const token of copyTokens) {
-        const candidate = norm(token);
-        if (candidate === key) break; // already agrees
-        // Only correct toward a word the take never says: if the copy's word
-        // appears verbatim elsewhere in the transcript, the speaker used both
-        // and this is not a mishearing.
-        if (spokenExactly.has(candidate)) continue;
-        // "SHIP" for "shipped" is the producer editing for the screen, not
-        // the recognizer erring — the caption keeps what was actually said.
-        if (isInflection(candidate, key)) continue;
-        if (!soundsSimilar(spoken.text, token, RECONCILE_FLOOR)) continue;
-        const correction = matchCase(spoken.text, token);
-        applied.push({
-          startWord: i,
-          endWord: i,
-          heard: spoken.text,
-          correction,
-          applied: true,
-        });
-        words[i] = { ...spoken, text: correction };
-        break;
-      }
+      const correction = findReconcileCorrection(spoken.text, key, copyTokens, spokenExactly);
+      if (!correction) continue;
+      applied.push({ startWord: i, endWord: i, heard: spoken.text, correction, applied: true });
+      words[i] = { ...spoken, text: correction };
     }
   }
 

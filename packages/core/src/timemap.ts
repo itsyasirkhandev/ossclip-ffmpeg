@@ -46,29 +46,27 @@ export class TimeMap {
   }
 
   /** Output time for a source instant, or null when the instant was cut. */
-  toOutput(tSrc: number): number | null {
-    // Exact containment first — a tolerance must never steal an instant that
-    // exactly belongs to another span (removed segments can be arbitrarily short).
-    for (const sp of this.spans) {
-      if (tSrc >= sp.srcIn && tSrc <= sp.srcOut) return sp.outIn + (tSrc - sp.srcIn);
-    }
-    // Then tolerate float-ulp overshoot at edges: clamp into the nearest span
-    // only when the instant is within EPS of it.
-    const EPS = 1e-9;
+  private nearestSpanWithinEps(tSrc: number, eps: number): KeptSpan | null {
     let best: KeptSpan | null = null;
-    let bestDist = Infinity;
+    let bestDist = eps;
     for (const sp of this.spans) {
       const dist = tSrc < sp.srcIn ? sp.srcIn - tSrc : tSrc - sp.srcOut;
-      if (dist < bestDist) {
+      if (dist <= bestDist) {
         bestDist = dist;
         best = sp;
       }
     }
-    if (best && bestDist <= EPS) {
-      const clamped = Math.min(Math.max(tSrc, best.srcIn), best.srcOut);
-      return best.outIn + (clamped - best.srcIn);
+    return best;
+  }
+
+  toOutput(tSrc: number): number | null {
+    for (const sp of this.spans) {
+      if (tSrc >= sp.srcIn && tSrc <= sp.srcOut) return sp.outIn + (tSrc - sp.srcIn);
     }
-    return null;
+    const best = this.nearestSpanWithinEps(tSrc, 1e-9);
+    if (!best) return null;
+    const clamped = Math.min(Math.max(tSrc, best.srcIn), best.srcOut);
+    return best.outIn + (clamped - best.srcIn);
   }
 
   /**

@@ -163,11 +163,10 @@ function toHeaders(res: IncomingMessage): Headers {
 // is not here: it is refused with every status outside 200-599.
 const NULL_BODY = new Set([204, 205, 304]);
 
-function parseAndValidateGuardedRequest(
+function parseGuardedUrl(
   input: string | URL | Request,
-  init: RequestInit,
   isAllowed: (ip: string, host: string) => boolean,
-): { url: URL; headers: Record<string, string>; signal: AbortSignal | undefined } {
+): URL {
   if (typeof input !== "string" && !(input instanceof URL)) {
     throw new Error("guarded fetch takes a URL, not a Request");
   }
@@ -175,16 +174,30 @@ function parseAndValidateGuardedRequest(
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new Error(`guarded fetch only fetches http(s) URLs (got ${url.protocol})`);
   }
+  const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
+  if (isIP(host) !== 0 && !isAllowed(host, host)) throw refusal(host, "is");
+  return url;
+}
+
+function validateGuardedInit(init: RequestInit): { headers: Record<string, string>; signal: AbortSignal | undefined } {
   const method = (init.method ?? "GET").toUpperCase();
   if (method !== "GET") throw new Error(`guarded fetch only sends GET (got ${method})`);
   if (init.body !== undefined && init.body !== null) throw new Error("guarded fetch sends no body");
   if (init.redirect !== "manual") throw new Error('guarded fetch needs redirect: "manual"');
-  const host = url.hostname.replace(/^\[(.*)\]$/, "$1");
-  if (isIP(host) !== 0 && !isAllowed(host, host)) throw refusal(host, "is");
   const signal = init.signal ?? undefined;
   signal?.throwIfAborted();
   const headers: Record<string, string> = Object.fromEntries(new Headers(init.headers).entries());
   headers["accept-encoding"] ??= "identity";
+  return { headers, signal };
+}
+
+function parseAndValidateGuardedRequest(
+  input: string | URL | Request,
+  init: RequestInit,
+  isAllowed: (ip: string, host: string) => boolean,
+): { url: URL; headers: Record<string, string>; signal: AbortSignal | undefined } {
+  const url = parseGuardedUrl(input, isAllowed);
+  const { headers, signal } = validateGuardedInit(init);
   return { url, headers, signal };
 }
 

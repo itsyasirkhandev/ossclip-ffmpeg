@@ -3,29 +3,8 @@ import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse } from "./editorApi";
 import { isScrollContinuable, nextRowIndex, splitRecentPath } from "./projectPickerUtils";
 
-/**
- * The project picker (R17 §83): what a bare `ossclip edit` opens onto, and
- * what the top bar's Open button raises to switch projects mid-session.
- * Two ways in, matching how people actually find their work: the recents
- * list (every produce run and every open records itself) and a plain folder
- * browser over `/api/fs`. Both resolve to the same `POST /api/workdir`.
- *
- * `required` is the bare-launch state — no project is open, so there is
- * nothing to go back to and the backdrop/Escape do NOT dismiss. As a
- * switcher the usual modal manners apply.
- */
 type FsEntry = { name: string; path: string; isWorkdir: boolean };
 type FsListing = { dir: string; parent: string | null; isWorkdir: boolean; entries: FsEntry[] };
-
-/**
- * Splits a recent project's path into the part worth reading big and the
- * prefix worth reading small (§138). Recents accumulate under one working
- * root, so every path shares a long identical head and differs only in its
- * TAIL — tail-ellipsising the single line (what this used to do) cut off the
- * only part that told two entries apart. Pure so the boundary is testable
- * without a DOM.
- */
-
 
 const resolvePickerTargetIndex = (key: string, current: number, count: number): number | null => {
   if (key === "Home") return 0;
@@ -182,12 +161,14 @@ async function loadFsListing(dir?: string, signal?: AbortSignal): Promise<FsList
   return res.body;
 }
 
-export const ProjectPicker: React.FC<{
-  recent: string[];
-  required: boolean;
-  onOpen: (path: string) => Promise<string | null>;
-  onClose: () => void;
-}> = ({ recent, required, onOpen, onClose }) => {
+function toPickerError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function useProjectPickerState(
+  recent: string[],
+  onOpen: (path: string) => Promise<string | null>,
+) {
   const [listing, setListing] = useState<FsListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -205,11 +186,9 @@ export const ProjectPicker: React.FC<{
 
   const browse = async (dir?: string, signal?: AbortSignal): Promise<void> => {
     try {
-      const body = await loadFsListing(dir, signal);
-      setListing(body);
+      setListing(await loadFsListing(dir, signal));
     } catch (err) {
-      if (signal?.aborted) return;
-      setError(err instanceof Error ? err.message : String(err));
+      if (!signal?.aborted) setError(toPickerError(err));
     }
   };
 
@@ -238,6 +217,29 @@ export const ProjectPicker: React.FC<{
     });
   };
 
+  return {
+    listing,
+    error,
+    busy,
+    listRef,
+    recentRef,
+    listOverflows,
+    recentOverflows,
+    recomputeListOverflow,
+    recomputeRecentOverflow,
+    browse,
+    open,
+  };
+}
+
+export const ProjectPicker: React.FC<{
+  recent: string[];
+  required: boolean;
+  onOpen: (path: string) => Promise<string | null>;
+  onClose: () => void;
+}> = ({ recent, required, onOpen, onClose }) => {
+  const state = useProjectPickerState(recent, onOpen);
+
   return (
     <ModalShell
       onClose={onClose}
@@ -262,87 +264,32 @@ export const ProjectPicker: React.FC<{
         overflow: "hidden",
       }}
     >
-      {error ? (
+      {state.error ? (
         <div data-testid="project-picker-error" style={errorLine}>
-          {error}
+          {state.error}
         </div>
       ) : null}
       {recent.length > 0 ? (
         <RecentProjectsSection
           recent={recent}
-          busy={busy}
-          recentRef={recentRef}
-          overflows={recentOverflows}
-          onScroll={recomputeRecentOverflow}
-          onOpen={open}
+          busy={state.busy}
+          recentRef={state.recentRef}
+          overflows={state.recentOverflows}
+          onScroll={state.recomputeRecentOverflow}
+          onOpen={state.open}
         />
       ) : null}
       <DirectoryBrowseSection
-        listing={listing}
-        busy={busy}
-        listRef={listRef}
-        overflows={listOverflows}
-        onScroll={recomputeListOverflow}
-        onBrowse={(dir) => void browse(dir)}
-        onOpen={open}
+        listing={state.listing}
+        busy={state.busy}
+        listRef={state.listRef}
+        overflows={state.listOverflows}
+        onScroll={state.recomputeListOverflow}
+        onBrowse={(dir) => void state.browse(dir)}
+        onOpen={state.open}
       />
     </ModalShell>
   );
-};
-const backdrop: React.CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 30,
-  background: "rgba(5,5,8,0.6)",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-};
-
-const panel: React.CSSProperties = {
-  width: 620,
-  maxWidth: "90vw",
-  maxHeight: "82vh",
-  // Without this the 26px padding and 1px border are ADDED to the 82vh cap
-  // (there is no global box-sizing reset), so the card measured 868px against
-  // an 820px budget and hung past the viewport on short windows (§138).
-  boxSizing: "border-box",
-  display: "flex",
-  flexDirection: "column",
-  background: "#12121A",
-  border: "1px solid #3A3A48",
-  borderRadius: 8,
-  padding: "20px 26px 26px",
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-};
-
-const header: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-};
-
-const title: React.CSSProperties = {
-  fontSize: 18,
-  fontWeight: 700,
-  color: "#EDEDF2",
-};
-
-const closeButton: React.CSSProperties = {
-  fontSize: 13,
-  fontWeight: 700,
-  color: "#0B0B0E",
-  background: "#a8c7fa",
-  border: "none",
-  borderRadius: 4,
-  padding: "3px 10px",
-  cursor: "pointer",
-};
-
-const subtitle: React.CSSProperties = {
-  fontSize: 13,
-  color: "#85858F",
-  marginTop: 4,
 };
 
 const errorLine: React.CSSProperties = {
@@ -385,9 +332,6 @@ const openHereButton: React.CSSProperties = {
   cursor: "pointer",
 };
 
-// The card is a flex column with no scroll of its own (see `panel`); this
-// section is the item that grows to fill it, so its child `entryList` has
-// somewhere to grow into rather than overflowing the card's maxHeight.
 const browseSection: React.CSSProperties = {
   marginTop: 16,
   display: "flex",
@@ -396,11 +340,7 @@ const browseSection: React.CSSProperties = {
   minHeight: 0,
 };
 
-// Its own capped scroll region (see the comment at the call site) — a long
-// recents list must not be able to starve the browse section below it.
 const recentList: React.CSSProperties = {
-  // Deliberately not a multiple of the 46px row: a half-height row peeking at
-  // the bottom edge is the cheapest honest "this scrolls" signal there is.
   maxHeight: 218,
   overflowY: "auto",
   overscrollBehavior: "contain",
@@ -414,30 +354,17 @@ const entryList: React.CSSProperties = {
   flex: 1,
   minHeight: 0,
   overflowY: "auto",
-  // Reaching the end of this list must not start scrolling the editor behind
-  // the modal — the card has no scroll of its own to hand the gesture to.
   overscrollBehavior: "contain",
   display: "flex",
   flexDirection: "column",
   gap: 2,
 };
 
-// Fades the last ~24px so a scrollable-but-not-at-end list reads as
-// continuable rather than clipped. Applied only while listOverflows.
 const bottomFade: React.CSSProperties = {
   maskImage: "linear-gradient(to bottom, black calc(100% - 24px), transparent 100%)",
   WebkitMaskImage: "linear-gradient(to bottom, black calc(100% - 24px), transparent 100%)",
 };
 
-/**
- * §138, the bug this shape exists to prevent: these rows are flex items in a
- * column list, and `overflow: hidden` gives a flex item an automatic minimum
- * size of ZERO. With the default `flex-shrink: 1` the rows therefore absorbed
- * the overflow themselves — crushing to 18px with the glyphs overlapping —
- * and the list's `overflow-y: auto` never fired, because scrollHeight never
- * exceeded clientHeight. `flexShrink: 0` plus a real minHeight is what makes
- * the content overflow so the container can scroll it. Do not remove either.
- */
 const entryButton: React.CSSProperties = {
   flexShrink: 0,
   minHeight: 34,
@@ -450,13 +377,7 @@ const entryButton: React.CSSProperties = {
   fontFamily: "inherit",
   fontSize: 13,
   lineHeight: 1.4,
-  // color/background/border deliberately live in `.ossclip-picker-row` in
-  // index.css instead of here: an inline declaration outranks any stylesheet
-  // rule short of !important, so a `background: transparent` here would make
-  // the :hover and :focus rules dead code.
   borderRadius: 6,
-  // Generous enough to be a click target rather than a line of text (the
-  // whole row is the hit area, which is why the padding lives on the button).
   padding: "6px 10px",
   cursor: "pointer",
   overflow: "hidden",
@@ -468,8 +389,6 @@ const entryName: React.CSSProperties = {
   whiteSpace: "nowrap",
 };
 
-// Two lines, so the tail can be read at full size while the shared prefix
-// stays available but quiet (see splitRecentPath).
 const recentRow: React.CSSProperties = {
   minHeight: 46,
   alignItems: "center",
@@ -491,12 +410,10 @@ const recentTail: React.CSSProperties = {
 const recentHead: React.CSSProperties = {
   fontSize: 11,
   color: "#85858F",
-  // The prefix is the throwaway part, so it is the part allowed to ellipsis.
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
 };
-
 
 const workdirBadge: React.CSSProperties = {
   marginLeft: 10,

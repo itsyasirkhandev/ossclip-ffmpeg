@@ -1,3 +1,5 @@
+import { z } from "zod/v4";
+
 /**
  * The `--sfx` sound track's props and frame math (core's `resolveSfxCues`
  * owns the word→output-time half and the gain product).
@@ -24,6 +26,15 @@ export interface SfxCueProps {
  */
 export const SFX_MAX_VOLUME = 1;
 
+const SfxCueSchema = z.object({
+  soundFile: z.string().min(1),
+  atSec: z.number().nonnegative(),
+  // An absent gain is 1 (play it as recorded); a mangled one is refused
+  // rather than defaulted, because a wrong LEVEL is audible and silent
+  // about being wrong.
+  gain: z.number().optional(),
+});
+
 /**
  * Whether a render-props `sfxCues` entry is a cue this renderer will mount —
  * `coverInVideoPropsFor`'s posture (parse, never coerce, CLAUDE.md):
@@ -38,18 +49,12 @@ export function sfxCuesFor(value: unknown): SfxCueProps[] {
   if (!Array.isArray(value)) return [];
   const cues: SfxCueProps[] = [];
   for (const entry of value) {
-    if (typeof entry !== "object" || entry === null) continue;
-    const v = entry as { soundFile?: unknown; atSec?: unknown; gain?: unknown };
-    if (typeof v.soundFile !== "string" || v.soundFile.length === 0) continue;
-    if (typeof v.atSec !== "number" || !Number.isFinite(v.atSec) || v.atSec < 0) continue;
-    // An absent gain is 1 (play it as recorded); a mangled one is refused
-    // rather than defaulted, because a wrong LEVEL is audible and silent
-    // about being wrong.
-    if (v.gain !== undefined && (typeof v.gain !== "number" || !Number.isFinite(v.gain))) continue;
+    const parsed = SfxCueSchema.safeParse(entry);
+    if (!parsed.success) continue;
     cues.push({
-      soundFile: v.soundFile,
-      atSec: v.atSec,
-      gain: Math.min(SFX_MAX_VOLUME, Math.max(0, v.gain ?? 1)),
+      soundFile: parsed.data.soundFile,
+      atSec: parsed.data.atSec,
+      gain: Math.min(SFX_MAX_VOLUME, Math.max(0, parsed.data.gain ?? 1)),
     });
   }
   return cues;

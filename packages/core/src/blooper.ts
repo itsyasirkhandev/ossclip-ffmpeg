@@ -159,6 +159,54 @@ function isPluralPair(a: string, b: string): boolean {
  *
  * Returns spans in transcript order, non-overlapping.
  */
+function walkBackToSentenceStart(
+  transcript: Transcript,
+  markerIndex: number,
+): { start: number; truncated: boolean } {
+  const words = transcript.words;
+  let start = markerIndex;
+  while (start > 0 && !isSentenceStart(transcript, start)) {
+    if (words[markerIndex]!.end - words[start - 1]!.start > MAX_WALKBACK_SEC) {
+      return { start, truncated: true };
+    }
+    start--;
+  }
+  return { start, truncated: false };
+}
+
+function extendThroughTrailingSilences(initialEnd: number, silences?: readonly Span[]): number {
+  if (!silences || silences.length === 0) return initialEnd;
+  let endSec = initialEnd;
+  let extended = true;
+  while (extended) {
+    extended = false;
+    for (const s of silences) {
+      if (s.start <= endSec + MAX_MARKER_BLEED_SEC && s.end > endSec) {
+        endSec = s.end;
+        extended = true;
+      }
+    }
+  }
+  return endSec;
+}
+
+function pushOrMergeBloopSpan(spans: BloopSpan[], next: BloopSpan): void {
+  const prev = spans[spans.length - 1];
+  if (prev && (next.startWord <= prev.endWord + 1 || next.startSec <= prev.endSec)) {
+    spans[spans.length - 1] = {
+      ...next,
+      startWord: prev.startWord,
+      startSec: prev.startSec,
+      endSec: Math.max(next.endSec, prev.endSec),
+      markers: prev.markers + next.markers,
+      matched: [...prev.matched, ...next.matched],
+      ...(next.truncated || prev.truncated ? { truncated: true } : {}),
+    };
+    return;
+  }
+  spans.push(next);
+}
+
 export function findBloopSpans(
   transcript: Transcript,
   marker: string,
@@ -167,78 +215,22 @@ export function findBloopSpans(
   const want = normalizeToken(marker);
   if (!want) return [];
   const words = transcript.words;
-  const matchAt = (i: number): MarkerMatch | null => {
-    const w = words[i];
-    return w ? matchMarker(w.text, want) : null;
-  };
-
   const spans: BloopSpan[] = [];
+
   for (let i = 0; i < words.length; i++) {
-    const match = matchAt(i);
+    const match = matchMarker(words[i]!.text, want);
     if (!match) continue;
+    let { start, truncated } = walkBackToSentenceStart(transcript, i);
+    let endSec = extendThroughTrailingSilences(words[i]!.end, silences);
 
-    // Walk back over the attempt this marker spoiled, to the start of its
-    // sentence. The marker's own text usually ENDS a sentence ("blooper."), so
-    // the scan starts at the word before it. Capped at MAX_WALKBACK_SEC of
-    // source time (rationale on the constant); a capped span is flagged so
-    // the report can shout about it.
-    let start = i;
-    let truncated = false;
-    while (start > 0 && !isSentenceStart(transcript, start)) {
-      if (words[i]!.end - words[start - 1]!.start > MAX_WALKBACK_SEC) {
-        truncated = true;
-        break;
-      }
-      start--;
-    }
-
-    // Extend the end through the marker's trailing dead air (2026-08-16
-    // incident, see MAX_MARKER_BLEED_SEC): repeatedly absorb any silence that
-    // starts within the bleed window and ends past the current end. The loop
-    // re-scans because absorbing one silence can bring the next within reach
-    // — the chained-silence shape.
-    let endSec = words[i]!.end;
-    if (silences && silences.length > 0) {
-      let extended = true;
-      while (extended) {
-        extended = false;
-        for (const s of silences) {
-          if (s.start <= endSec + MAX_MARKER_BLEED_SEC && s.end > endSec) {
-            endSec = s.end;
-            extended = true;
-          }
-        }
-      }
-    }
-
-    // Consecutive attempts: if everything between the previous span's end and
-    // this attempt's start is already being dropped, merge rather than leave a
-    // one-word island of a sentence nobody finished. The seconds arm exists
-    // because the previous span's EXTENDED end can reach past word stamps the
-    // index arm never sees — the incident's "And" debris sat between two
-    // attempts that were not word-index adjacent once the first end grew.
-    const prev = spans[spans.length - 1];
-    let markers = 1;
-    let matched = match.exact ? [] : [match.surface];
-    if (prev && (start <= prev.endWord + 1 || words[start]!.start <= prev.endSec)) {
-      spans.pop();
-      start = prev.startWord;
-      markers = prev.markers + 1;
-      matched = [...prev.matched, ...matched];
-      truncated = truncated || prev.truncated === true;
-      // A merged span must never shrink: the previous extension already
-      // proved that audio dead.
-      endSec = Math.max(endSec, prev.endSec);
-    }
-
-    spans.push({
+    pushOrMergeBloopSpan(spans, {
       startWord: start,
       endWord: i,
       startSec: words[start]!.start,
       endSec,
-      markers,
+      markers: 1,
       marker: want,
-      matched,
+      matched: match.exact ? [] : [match.surface],
       ...(truncated ? { truncated: true } : {}),
     });
   }

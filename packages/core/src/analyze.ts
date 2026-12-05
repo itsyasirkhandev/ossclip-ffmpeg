@@ -166,19 +166,18 @@ const MIN_CUTTABLE = 0.1;
 const DEAD_AIR_DROP = 25;
 
 /** Subtract `blockers` from `span`, returning the surviving pieces. */
+function splitSpanByBlocker(piece: Span, b: Span): Span[] {
+  if (b.end <= piece.start || b.start >= piece.end) return [piece];
+  const out: Span[] = [];
+  if (b.start > piece.start) out.push({ start: piece.start, end: b.start });
+  if (b.end < piece.end) out.push({ start: b.end, end: piece.end });
+  return out;
+}
+
 export function subtractSpans(span: Span, blockers: readonly Span[]): Span[] {
   let pieces: Span[] = [{ ...span }];
   for (const b of blockers) {
-    const next: Span[] = [];
-    for (const p of pieces) {
-      if (b.end <= p.start || b.start >= p.end) {
-        next.push(p);
-        continue;
-      }
-      if (b.start > p.start) next.push({ start: p.start, end: b.start });
-      if (b.end < p.end) next.push({ start: b.end, end: p.end });
-    }
-    pieces = next;
+    pieces = pieces.flatMap((piece) => splitSpanByBlocker(piece, b));
   }
   return pieces;
 }
@@ -204,6 +203,40 @@ export function subtractSpans(span: Span, blockers: readonly Span[]): Span[] {
  * often enough that trusting it there would cancel obvious lead-in trims,
  * while genuinely quiet speech still averages well above room tone.
  */
+function collectWordGaps(words: Transcript["words"], duration: number): Span[] {
+  if (words.length === 0) return [{ start: 0, end: duration }];
+  const gaps: Span[] = [];
+  if (words[0]!.start > 0) gaps.push({ start: 0, end: words[0]!.start });
+  for (let i = 0; i < words.length - 1; i++) {
+    const a = words[i]!;
+    const b = words[i + 1]!;
+    if (b.start > a.end) gaps.push({ start: a.end, end: b.start });
+  }
+  const last = words[words.length - 1]!;
+  if (duration > last.end) gaps.push({ start: last.end, end: duration });
+  return gaps;
+}
+
+function cuttablePiecesForSilence(
+  sil: Span,
+  words: Transcript["words"],
+  fillerIndices: ReadonlySet<number>,
+  levels?: Pick<LevelStats, "windowsDb" | "windowSec" | "speechDb">,
+): Span[] {
+  if (sil.end - sil.start < MIN_CUTTABLE) return [];
+  let conflicts = words.filter(
+    (w, i) => !fillerIndices.has(i) && w.start >= sil.start && w.end <= sil.end && w.end > w.start,
+  );
+  const isDeadAir =
+    conflicts.length > 0 &&
+    levels &&
+    levels.windowsDb.length > 0 &&
+    regionLevelDb(levels.windowsDb, levels.windowSec, sil.start, sil.end) <=
+      levels.speechDb - DEAD_AIR_DROP;
+  if (isDeadAir) conflicts = [];
+  return subtractSpans(sil, conflicts).filter((p) => p.end - p.start >= MIN_CUTTABLE);
+}
+
 export function analyze(
   transcript: Transcript,
   silences: Span[],
@@ -211,48 +244,17 @@ export function analyze(
   levels?: Pick<LevelStats, "windowsDb" | "windowSec" | "speechDb">,
 ): Analysis {
   const words = transcript.words;
-  const gaps: Span[] = [];
-  if (words.length > 0) {
-    const first = words[0]!;
-    const last = words[words.length - 1]!;
-    if (first.start > 0) gaps.push({ start: 0, end: first.start });
-    for (let i = 0; i < words.length - 1; i++) {
-      const a = words[i]!;
-      const b = words[i + 1]!;
-      if (b.start > a.end) gaps.push({ start: a.end, end: b.start });
-    }
-    if (duration > last.end) gaps.push({ start: last.end, end: duration });
-  } else {
-    gaps.push({ start: 0, end: duration });
-  }
-
+  const gaps = collectWordGaps(words, duration);
   const bounded = silences.map((s) => ({ start: s.start, end: Math.min(s.end, duration) }));
-
-  const fillers = words.flatMap((w, wordIndex) => {
-    const norm = normalizeToken(w.text);
-    return FILLER_WORDS.has(norm) ? [{ wordIndex, text: w.text, start: w.start, end: w.end }] : [];
-  });
+  const fillers = words.flatMap((w, wordIndex) =>
+    FILLER_WORDS.has(normalizeToken(w.text))
+      ? [{ wordIndex, text: w.text, start: w.start, end: w.end }]
+      : [],
+  );
   const fillerIndices = new Set(fillers.map((f) => f.wordIndex));
-
-  const cuttable: Span[] = [];
-  for (const sil of bounded) {
-    if (sil.end - sil.start < MIN_CUTTABLE) continue;
-    // Veto: a non-filler word wholly inside the silence means the two signals
-    // disagree about where speech is. Keep that word and cut around it…
-    let conflicts = words.filter(
-      (w, i) => !fillerIndices.has(i) && w.start >= sil.start && w.end <= sil.end && w.end > w.start,
-    );
-    // …unless the region is measurably dead air, in which case the transcript
-    // is the signal that's wrong.
-    if (conflicts.length > 0 && levels && levels.windowsDb.length > 0) {
-      const meanDb = regionLevelDb(levels.windowsDb, levels.windowSec, sil.start, sil.end);
-      if (meanDb <= levels.speechDb - DEAD_AIR_DROP) conflicts = [];
-    }
-    for (const piece of subtractSpans(sil, conflicts)) {
-      if (piece.end - piece.start >= MIN_CUTTABLE) cuttable.push(piece);
-    }
-  }
-  cuttable.sort((a, b) => a.start - b.start);
+  const cuttable = bounded
+    .flatMap((sil) => cuttablePiecesForSilence(sil, words, fillerIndices, levels))
+    .sort((a, b) => a.start - b.start);
 
   return { silences: bounded, gaps, cuttable, breaths: detectBreaths(levels, duration), fillers };
 }
@@ -285,15 +287,20 @@ export function detectBreaths(
   const threshold = levels.speechDb - BREATH_DROP;
   const breaths: Span[] = [];
   let runStart: number | null = null;
-  for (let i = 0; i <= levels.windowsDb.length; i++) {
-    const quiet = i < levels.windowsDb.length && levels.windowsDb[i]! <= threshold;
-    if (quiet && runStart === null) runStart = i;
-    if (!quiet && runStart !== null) {
-      const start = runStart * levels.windowSec;
-      const end = Math.min(i * levels.windowSec, duration);
-      if (end - start >= MIN_BREATH_SEC) breaths.push({ start, end });
-      runStart = null;
+  const flush = (endIdx: number) => {
+    if (runStart === null) return;
+    const start = runStart * levels.windowSec;
+    const end = Math.min(endIdx * levels.windowSec, duration);
+    if (end - start >= MIN_BREATH_SEC) breaths.push({ start, end });
+    runStart = null;
+  };
+  for (let i = 0; i < levels.windowsDb.length; i++) {
+    if (levels.windowsDb[i]! <= threshold) {
+      if (runStart === null) runStart = i;
+    } else {
+      flush(i);
     }
   }
+  flush(levels.windowsDb.length);
   return breaths;
 }

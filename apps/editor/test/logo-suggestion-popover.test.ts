@@ -2,6 +2,7 @@
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stubServer } from "./stubServer";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import { LogoSuggestionPopover } from "../src/LogoSuggestionPopover";
 import type { SuggestionChip } from "../src/overlayLane";
@@ -19,21 +20,6 @@ import type { SuggestionChip } from "../src/overlayLane";
 const CHIP: SuggestionChip = { id: "google-gemini", name: "Google Gemini", atSec: 12.4, word: 30, candidateCount: 3 };
 const SNAP: OverlayEntrySnapshot = { id: "gemini", name: "Gemini", names: ["Gemini"], kind: "logo", ext: "png" };
 
-type Call = { url: string; method: string; contentType: string | null; body: unknown };
-
-function stubServer(routes: Record<string, (body: unknown) => { status: number; json: unknown }>): Call[] {
-  const calls: Call[] = [];
-  global.fetch = vi.fn(async (url: string, init?: RequestInit) => {
-    const method = init?.method ?? "GET";
-    const headers = (init?.headers ?? {}) as Record<string, string>;
-    const body = typeof init?.body === "string" ? JSON.parse(init.body) : undefined;
-    calls.push({ url, method, contentType: headers["content-type"] ?? null, body });
-    const route = routes[`${method} ${url}`];
-    const res = route ? route(body) : { status: 404, json: { error: "no route" } };
-    return { ok: res.status < 400, status: res.status, json: async () => res.json } as Response;
-  }) as unknown as typeof fetch;
-  return calls;
-}
 
 describe("LogoSuggestionPopover", () => {
   let container: HTMLDivElement;

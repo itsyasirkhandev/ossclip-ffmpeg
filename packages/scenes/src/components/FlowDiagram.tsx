@@ -1,10 +1,9 @@
 import React from "react";
 import { z } from "zod/v4";
-import { FlowDiagramProps, type Theme } from "@ossclip/core/browser";
+import { FlowDiagramProps, withStableKeys, type Theme } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
 import { flowLayout } from "./flow-layout";
-import { withStableKeys } from "@ossclip/core/browser";
-import { editStyle, type ElementEdits } from "../editable";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
 const Chip: React.FC<{
   text: string;
@@ -75,16 +74,13 @@ const Arrow: React.FC<{ delay: number; fontSize: number; theme: Theme; down?: bo
  * corresponds to any slot. The old row/stack font caps are gone with it —
  * capping the type here is exactly what left the diagram an 8%-tall strip.
  */
-
-
-export const FlowDiagram: React.FC<{
-  props: z.infer<typeof FlowDiagramProps>;
-  theme: Theme;
-  /** The slot this component must fill — see flowMetrics (FINDINGS §23). */
-  widthPx?: number;
-  heightPx?: number;
-  edits?: ElementEdits;
-}> = ({ props, theme, widthPx, heightPx, edits }) => {
+export const FlowDiagram: React.FC<FittedSceneProps<z.infer<typeof FlowDiagramProps>>> = ({
+  props,
+  theme,
+  widthPx,
+  heightPx,
+  edits,
+}) => {
   // The stage hands down the budget; no measurement needed because the slot
   // geometry is known up front.
   const { mode, fontSize } = flowLayout(props.nodes, widthPx, heightPx);

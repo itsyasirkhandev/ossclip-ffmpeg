@@ -1,7 +1,5 @@
-import { basename } from "node:path";
 import { pathToFileURL } from "node:url";
-import { keptPauseLabel, keptPauses } from "./export-markers";
-import { esc, xmemlRate, xmemlRateXml } from "./export-xmeml-util";
+import { collectTimelineMarkers, createXmemlSourceContext, esc } from "./export-xmeml-util";
 import type { Production, Segment } from "./schema";
 
 /**
@@ -25,12 +23,8 @@ function label(seg: Segment): string {
 }
 
 export function buildPremiereXmlMarkers(production: Production): string {
-  const { path, probe } = production.source;
-  const { timebase, ntsc } = xmemlRate(probe.fps);
-  const toFrames = (sec: number) => Math.round(sec * probe.fps);
+  const { path, probe, ntsc, toFrames, name, rateXml } = createXmemlSourceContext(production.source);
   const durFrames = toFrames(probe.duration);
-  const name = esc(basename(path));
-  const rateXml = (indent: string) => xmemlRateXml(indent, timebase, ntsc);
   // Emitted at BOTH levels, deliberately (field feedback, first real editor,
   // §142). SEQUENCE markers sit at fixed timecode — the moment the editor
   // ripple-deletes their first blooper, every downstream one points at the
@@ -44,22 +38,21 @@ export function buildPremiereXmlMarkers(production: Production): string {
   // editor reversed it: she needs the cut's END ("the video resumes from
   // here") as much as its start, and a span's edges are both. Kept pauses
   // (export-markers.ts) join the same time-ordered list.
-  const markerItems = [
-    ...(production.cutlist ?? [])
-      .filter((s) => s.kind === "remove")
-      .map((s) => ({
-        start: s.srcIn,
-        end: s.srcOut,
-        label: label(s),
-        comment: "ossclip suggested cut — review before applying",
-      })),
-    ...keptPauses(production).map((p) => ({
+  const markerItems = collectTimelineMarkers(
+    production,
+    (s) => ({
+      start: s.srcIn,
+      end: s.srcOut,
+      label: label(s),
+      comment: "ossclip suggested cut — review before applying",
+    }),
+    (p, pauseLabel) => ({
       start: p.start,
       end: p.end,
-      label: keptPauseLabel(p),
+      label: pauseLabel,
       comment: "ossclip detected pause — kept, below the cut bar",
-    })),
-  ].sort((a, b) => a.start - b.start);
+    }),
+  );
   const markerXml = (indent: string) =>
     markerItems
       .map(

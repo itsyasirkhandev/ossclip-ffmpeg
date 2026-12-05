@@ -9,6 +9,7 @@ import {
   whisperAsset,
   whisperModelPath,
 } from "./manifest";
+import { detectLlmProvider } from "./probes";
 import { resolveWhisperBackend } from "../whisper-backend";
 
 /**
@@ -65,161 +66,142 @@ export const managedBinDir = (configDir: string): string => join(configDir, "bin
 const isManaged = (path: string, configDir: string): boolean =>
   !isAbsolute(path) || path.startsWith(managedBinDir(configDir));
 
+async function planFfmpegStep(
+  cfg: OssclipConfig,
+  p: SetupProbes,
+  opts: SetupOptions,
+  brewAvailable: boolean,
+): Promise<SetupStep> {
+  const ffmpegOk =
+    (await p.binRuns(cfg.ffmpegPath, "-version")) &&
+    (await p.binRuns(cfg.ffprobePath, "-version"));
+  if (ffmpegOk && !(opts.force && isManaged(cfg.ffmpegPath, opts.configDir))) {
+    return { kind: "ffmpeg", status: "satisfied", detail: cfg.ffmpegPath };
+  }
+  const asset = ffmpegAsset(p.platform, p.arch);
+  if (asset) {
+    return {
+      kind: "ffmpeg",
+      status: "download",
+      detail: `static ffmpeg + ffprobe ${asset.version} (${asset.license} build)`,
+      asset,
+      sizeMB: asset.sizeMB,
+    };
+  }
+  if (brewAvailable) {
+    return { kind: "ffmpeg", status: "brew", detail: "ffmpeg + ffprobe via Homebrew", hint: "ffmpeg" };
+  }
+  return {
+    kind: "ffmpeg",
+    status: "manual",
+    detail: "no automated path for this platform",
+    hint:
+      p.platform === "darwin"
+        ? "install Homebrew (https://brew.sh) then `brew install ffmpeg`, or set OSSCLIP_FFMPEG"
+        : "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG",
+  };
+}
+
+async function planWhisperStep(
+  cfg: OssclipConfig,
+  p: SetupProbes,
+  opts: SetupOptions,
+  brewAvailable: boolean,
+  remoteDetail: string | null,
+): Promise<SetupStep> {
+  const whisperOk = await p.binRuns(cfg.whisperPath, "--help");
+  if (whisperOk && !(opts.force && isManaged(cfg.whisperPath, opts.configDir))) {
+    return { kind: "whisper", status: "satisfied", detail: cfg.whisperPath };
+  }
+  if (remoteDetail !== null) {
+    return { kind: "whisper", status: "satisfied", detail: remoteDetail };
+  }
+  const asset = whisperAsset(p.platform, p.arch);
+  if (asset) {
+    return {
+      kind: "whisper",
+      status: "download",
+      detail: `prebuilt whisper.cpp ${asset.version} (whisper-cli)`,
+      asset,
+      sizeMB: asset.sizeMB,
+    };
+  }
+  if (brewAvailable) {
+    return { kind: "whisper", status: "brew", detail: "whisper.cpp via Homebrew", hint: "whisper-cpp" };
+  }
+  return {
+    kind: "whisper",
+    status: "manual",
+    detail: "no automated path for this platform",
+    hint:
+      p.platform === "darwin"
+        ? "install Homebrew (https://brew.sh) then `brew install whisper-cpp`, or set OSSCLIP_WHISPER"
+        : "see https://github.com/ggml-org/whisper.cpp — build from source, then set OSSCLIP_WHISPER",
+  };
+}
+
+function planModelStep(
+  cfg: OssclipConfig,
+  p: SetupProbes,
+  opts: SetupOptions,
+  remoteDetail: string | null,
+): SetupStep {
+  const model = opts.model;
+  const modelPath = whisperModelPath(model, cfg.modelDir);
+  if (p.exists(modelPath)) return { kind: "model", status: "satisfied", detail: modelPath };
+  if (remoteDetail !== null) return { kind: "model", status: "satisfied", detail: remoteDetail };
+  if (isAbsolute(model)) {
+    return {
+      kind: "model",
+      status: "manual",
+      detail: `configured model is an absolute path that doesn't exist: ${model}`,
+      hint: "put the file there, or set model to a name like small.en for setup to download",
+    };
+  }
+  return {
+    kind: "model",
+    status: "download",
+    detail: `${modelUrl(model, validModelSources(cfg.modelSources))} → ${modelPath}`,
+    sizeMB: MODELS[model]?.sizeMB,
+  };
+}
+
+async function planProviderStep(p: SetupProbes, opts: SetupOptions): Promise<SetupStep> {
+  const provider = await detectLlmProvider(p.binRuns, p.env);
+  if (opts.skipLlm) {
+    return {
+      kind: "provider",
+      status: "satisfied",
+      detail: provider ?? "skipped (--skip-llm) — needed for --produce only",
+    };
+  }
+  if (provider) return { kind: "provider", status: "satisfied", detail: provider };
+  return {
+    kind: "provider",
+    status: "prompt",
+    detail: "no LLM provider found — setup will ask (Enter skips; only --produce needs one)",
+  };
+}
+
 export async function planSetup(
   cfg: OssclipConfig,
   p: SetupProbes,
   opts: SetupOptions,
 ): Promise<SetupStep[]> {
-  const steps: SetupStep[] = [];
   const brewAvailable =
     p.platform === "darwin" ? await p.binRuns("brew", "--version") : false;
-
-  // ffmpeg + ffprobe travel together: one archive provides both, and a
-  // machine with one but not the other is a broken install either way.
-  const ffmpegOk =
-    (await p.binRuns(cfg.ffmpegPath, "-version")) &&
-    (await p.binRuns(cfg.ffprobePath, "-version"));
-  const ffmpegForceable = isManaged(cfg.ffmpegPath, opts.configDir);
-  if (ffmpegOk && !(opts.force && ffmpegForceable)) {
-    steps.push({ kind: "ffmpeg", status: "satisfied", detail: cfg.ffmpegPath });
-  } else {
-    const asset = ffmpegAsset(p.platform, p.arch);
-    if (asset) {
-      steps.push({
-        kind: "ffmpeg",
-        status: "download",
-        detail: `static ffmpeg + ffprobe ${asset.version} (${asset.license} build)`,
-        asset,
-        sizeMB: asset.sizeMB,
-      });
-    } else if (brewAvailable) {
-      steps.push({
-        kind: "ffmpeg",
-        status: "brew",
-        detail: "ffmpeg + ffprobe via Homebrew",
-        hint: "ffmpeg",
-      });
-    } else {
-      steps.push({
-        kind: "ffmpeg",
-        status: "manual",
-        detail: "no automated path for this platform",
-        hint:
-          p.platform === "darwin"
-            ? "install Homebrew (https://brew.sh) then `brew install ffmpeg`, or set OSSCLIP_FFMPEG"
-            : "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG",
-      });
-    }
-  }
-
-  // Remote transcription (2026-09-01 weak-CPU field report) makes whisper.cpp
-  // and the model OPTIONAL: on the machine the report came from, downloading
-  // a 1.5 GB model to run an engine that is too slow to use is exactly the
-  // cliff remote exists to remove. Reported as `satisfied` with the reason,
-  // never as a silent skip — and a local install that ALREADY works still
-  // reports itself (ground rule one: setup never uninstalls, and a user who
-  // has both keeps the `--whisper-backend local` escape hatch working).
   const remote = resolveWhisperBackend(undefined, cfg, p.env);
   const remoteDetail =
     remote.ok && remote.backend.kind === "remote"
       ? `remote transcription configured (${remote.backend.baseUrl}) — local whisper not needed`
       : null;
 
-  const whisperOk = await p.binRuns(cfg.whisperPath, "--help");
-  const whisperForceable = isManaged(cfg.whisperPath, opts.configDir);
-  if (whisperOk && !(opts.force && whisperForceable)) {
-    steps.push({ kind: "whisper", status: "satisfied", detail: cfg.whisperPath });
-  } else if (remoteDetail !== null) {
-    steps.push({ kind: "whisper", status: "satisfied", detail: remoteDetail });
-  } else {
-    const asset = whisperAsset(p.platform, p.arch);
-    if (asset) {
-      steps.push({
-        kind: "whisper",
-        status: "download",
-        detail: `prebuilt whisper.cpp ${asset.version} (whisper-cli)`,
-        asset,
-        sizeMB: asset.sizeMB,
-      });
-    } else if (brewAvailable) {
-      steps.push({
-        kind: "whisper",
-        status: "brew",
-        detail: "whisper.cpp via Homebrew",
-        hint: "whisper-cpp",
-      });
-    } else {
-      steps.push({
-        kind: "whisper",
-        status: "manual",
-        detail: "no automated path for this platform",
-        hint:
-          p.platform === "darwin"
-            ? "install Homebrew (https://brew.sh) then `brew install whisper-cpp`, or set OSSCLIP_WHISPER"
-            : "see https://github.com/ggml-org/whisper.cpp — build from source, then set OSSCLIP_WHISPER",
-      });
-    }
-  }
-
-  // The model: same resolution produce and doctor use (whisperModelPath).
-  // `--force` never re-downloads a present model; a corrupt one is deleted
-  // by hand.
-  const model = opts.model;
-  const modelPath = whisperModelPath(model, cfg.modelDir);
-  const known = MODELS[model];
-  if (p.exists(modelPath)) {
-    steps.push({ kind: "model", status: "satisfied", detail: modelPath });
-  } else if (remoteDetail !== null) {
-    steps.push({ kind: "model", status: "satisfied", detail: remoteDetail });
-  } else if (isAbsolute(model)) {
-    steps.push({
-      kind: "model",
-      status: "manual",
-      detail: `configured model is an absolute path that doesn't exist: ${model}`,
-      hint: "put the file there, or set model to a name like small.en for setup to download",
-    });
-  } else {
-    steps.push({
-      kind: "model",
-      status: "download",
-      // The config's modelSources beats the curated/default hosts here for
-      // the same reason it does at download time — the plan must name the
-      // URL setup will actually fetch.
-      detail: `${modelUrl(model, validModelSources(cfg.modelSources))} → ${modelPath}`,
-      sizeMB: known?.sizeMB,
-    });
-  }
-
-  // Provider, in doctor's detection order (agy → claude CLI → gemini key →
-  // anthropic key; subscription CLIs beat ambient keys — FINDINGS §132,
-  // antigravity provider). Setup can save a key, but only ever
-  // interactively — never invented, never required (--skip-llm).
-  const provider = (await p.binRuns(p.env.OSSCLIP_AGY_BIN ?? "agy", "--version"))
-    ? "antigravity (agy CLI on PATH)"
-    : (await p.binRuns(p.env.OSSCLIP_CLAUDE_BIN ?? "claude", "--version"))
-      ? "claude-cli (logged-in Claude Code)"
-      : p.env.GEMINI_API_KEY
-        ? "gemini (GEMINI_API_KEY is set)"
-        : p.env.ANTHROPIC_API_KEY
-          ? "claude (ANTHROPIC_API_KEY is set)"
-          : null;
-  if (opts.skipLlm) {
-    steps.push({
-      kind: "provider",
-      status: "satisfied",
-      detail: provider ?? "skipped (--skip-llm) — needed for --produce only",
-    });
-  } else if (provider) {
-    steps.push({ kind: "provider", status: "satisfied", detail: provider });
-  } else {
-    steps.push({
-      kind: "provider",
-      status: "prompt",
-      detail: "no LLM provider found — setup will ask (Enter skips; only --produce needs one)",
-    });
-  }
-
-  return steps;
+  return [
+    await planFfmpegStep(cfg, p, opts, brewAvailable),
+    await planWhisperStep(cfg, p, opts, brewAvailable, remoteDetail),
+    planModelStep(cfg, p, opts, remoteDetail),
+    await planProviderStep(p, opts),
+  ];
 }
 
 export function formatPlan(steps: SetupStep[]): string {

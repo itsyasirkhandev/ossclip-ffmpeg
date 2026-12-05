@@ -9,6 +9,39 @@ export interface RenderModalProps {
   onOutPathChange?: (outPath: string) => void;
 }
 
+function isComposingKey(e: KeyboardEvent): boolean {
+  return e.isComposing || e.keyCode === 229;
+}
+
+function isTargetInRenderModal(target: EventTarget | null): boolean {
+  const el = target as HTMLElement | null;
+  return el?.closest?.('[data-testid="render-modal"]') != null;
+}
+
+function shouldConfirmOnEnter(e: KeyboardEvent, isPicking: boolean): boolean {
+  if (e.key !== "Enter" || isPicking) return false;
+  if (isComposingKey(e)) return false;
+  return isTargetInRenderModal(e.target);
+}
+
+function extractPickedPath(res: { ok: boolean; body?: { path: string | null } }): string | null {
+  if (!res.ok || !res.body) return null;
+  return res.body.path;
+}
+
+async function requestSavePath(defaultPath: string | undefined): Promise<string | null> {
+  try {
+    const res = await fetchJsonResponse<{ path: string | null }>("/api/pick-save-path", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ defaultPath }),
+    });
+    return extractPickedPath(res);
+  } catch {
+    return null;
+  }
+}
+
 export const RenderModal: React.FC<RenderModalProps> = ({
   defaultOutPath,
   onCancel,
@@ -16,9 +49,6 @@ export const RenderModal: React.FC<RenderModalProps> = ({
   onOutPathChange,
 }) => {
   const [outPath, setOutPath] = useState(defaultOutPath ?? "");
-  // Default OFF: a render from the editor reproduces the plan on screen.
-  // Ticking this asks the LLM for a fresh one, which renumbers scenes and
-  // can orphan edits anchored to the old numbering (renderReplayArgs).
   const [replan, setReplan] = React.useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const pickingRef = useRef(false);
@@ -33,39 +63,24 @@ export const RenderModal: React.FC<RenderModalProps> = ({
     onOutPathChange?.(val);
   };
 
-  // Enter confirms, but only while focus is inside this dialog's own
-  // fields — a capture-phase Enter that fired from the page behind would
-  // start a render the user did not ask for. Escape is ModalShell's.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Enter" && !isPicking) {
-        if (e.isComposing || e.keyCode === 229) return;
-        const t = e.target as HTMLElement | null;
-        const inDialog = t?.closest?.('[data-testid="render-modal"]') != null;
-        if (!inDialog) return;
-        e.preventDefault();
-        onConfirm(outPath.trim() ? outPath.trim() : undefined, replan);
-      }
+      if (!shouldConfirmOnEnter(e, isPicking)) return;
+      e.preventDefault();
+      onConfirm(outPath.trim() ? outPath.trim() : undefined, replan);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [onConfirm, outPath, isPicking, replan]);
 
+  const initialBrowsePath = outPath || defaultOutPath;
   const handleBrowse = async () => {
     if (pickingRef.current || isPicking) return;
     pickingRef.current = true;
     setIsPicking(true);
     try {
-      const res = await fetchJsonResponse<{ path: string | null }>("/api/pick-save-path", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ defaultPath: outPath || defaultOutPath }),
-      });
-      if (res.ok && res.body?.path) {
-        handlePathChange(res.body.path);
-      }
-    } catch {
-      // ignore
+      const picked = await requestSavePath(initialBrowsePath);
+      if (picked) handlePathChange(picked);
     } finally {
       pickingRef.current = false;
       setIsPicking(false);

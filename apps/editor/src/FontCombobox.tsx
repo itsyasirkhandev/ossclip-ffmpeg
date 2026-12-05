@@ -1,8 +1,5 @@
 import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useCombobox } from "downshift";
-
-/** One family the picker offers: the name the list shows, and the CSS stack
- *  the `fontDisplay` token stores when it is picked. */
 import { FONT_OPTIONS, fontLabelFor, type FontOption, optionFor } from "./fontComboboxUtils";
 
 const field: React.CSSProperties = {
@@ -18,13 +15,7 @@ const fieldLabel: React.CSSProperties = {
   textTransform: "uppercase",
   color: "#9A9AA3",
 };
-/** The popover anchors to the INPUT, not to the whole field, so flipping it
- *  upward flips it above the box rather than above the label. */
 const inputWrap: React.CSSProperties = { position: "relative", display: "flex" };
-/** Inspector's `textInput`, plus the right padding the caret sits in. That
- *  one is module-local there, and exporting it just for here would close an
- *  import cycle (Inspector renders this), so the shape is mirrored instead.
- *  The UA gives inputs border-box, so width:100% is the box's true width. */
 const input: React.CSSProperties = {
   fontFamily: "var(--font-sans)",
   fontSize: 13,
@@ -35,8 +26,6 @@ const input: React.CSSProperties = {
   padding: "6px 26px 6px 8px",
   width: "100%",
 };
-/** A select's caret, in the input's right padding. pointer-events: none
- *  makes a click on it a click on the input, which is what opens the menu. */
 const caret: React.CSSProperties = {
   position: "absolute",
   right: 9,
@@ -66,11 +55,6 @@ const list: React.CSSProperties = {
   maxHeight: MENU_MAX_HEIGHT,
   overflowY: "auto",
 };
-/** Layout only — colour, hover and cursor come from `.ossclip-menu-item`,
- *  and an INLINE background here would outrank that class's :hover rule.
- *  That is why only the active row carries one: the pointer's hover and the
- *  keyboard's cursor paint the same colour, so both read as "the row a
- *  selection would land on". */
 const itemRow: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -89,43 +73,40 @@ const noMatch: React.CSSProperties = {
   padding: "8px 10px",
 };
 
-/**
- * `fontDisplay` as a searchable combobox, replacing the free-text field that
- * used to sit in the Theme section.
- *
- * The rules the whole control hangs from:
- *  1. The COMMITTED font (the family name for a curated stack, the raw stack
- *     for anything else) is what the box shows while nothing is being
- *     searched. It never survives into an open menu: a click or an arrow key
- *     empties the box so typing is a search rather than an edit of a CSS
- *     stack, and a keystroke that opens the menu replaces it with its own
- *     text. Which makes selection the only commit — a query the user backed
- *     out of never reaches the token.
- *  2. The handlers composed onto the input run BEFORE downshift's own, so
- *     every close path (Escape, Enter, a second click, blur) restores the
- *     label in the same batched render that closes the menu — no frame
- *     where the field shows a half-typed query.
- *  3. `items` filters on `query`, not on the text in the box: downshift
- *     computes the opening highlight against the `items` prop it captured
- *     at dispatch time, so a list derived from the not-yet-cleared text
- *     would open pointing at a row from the wrong list.
- *
- * It stays a real `<input>` on purpose: Overlay's `isTypingContext` and the
- * e2e guard in `interactions.spec.ts` both read INPUT as text entry, which
- * is what keeps SPACE typing a space instead of toggling playback.
- */
+function isArrowOpenKey(isOpen: boolean, key: string): boolean {
+  if (isOpen) return false;
+  return key === "ArrowDown" || key === "ArrowUp";
+}
+
+function isImeComposing(e: React.KeyboardEvent): boolean {
+  return e.nativeEvent.isComposing || e.keyCode === 229;
+}
+
+function isUnselectedOpenEnter(
+  e: React.KeyboardEvent,
+  isOpen: boolean,
+  highlightedIndex: number,
+): boolean {
+  if (e.key !== "Enter" || isImeComposing(e)) return false;
+  return isOpen && highlightedIndex < 0;
+}
+
+function shouldRestoreDisplayOnKey(
+  e: React.KeyboardEvent,
+  isOpen: boolean,
+  highlightedIndex: number,
+): boolean {
+  if (e.key === "Escape") return true;
+  return isUnselectedOpenEnter(e, isOpen, highlightedIndex);
+}
+
 export const FontCombobox: React.FC<{
-  /** The field's visible label — the token's name, like every Theme field. */
   label: string;
-  /** The committed `fontDisplay` stack. */
   value: string;
-  /** Writes the stack (through `patchTheme`). Only a pick ever calls it. */
   onCommit: (stack: string) => void;
   testId: string;
 }> = ({ label, value, onCommit, testId }) => {
   const display = fontLabelFor(value);
-  /** The entry the committed value maps to. A stack outside the curated
-   *  list becomes an option of its own so it can still show as current. */
   const current = useMemo<FontOption>(
     () => optionFor(value) ?? { name: value, stack: value },
     [value],
@@ -155,10 +136,6 @@ export const FontCombobox: React.FC<{
     itemToString: (item) => (item ? item.name : ""),
     defaultInputValue: display,
     stateReducer: (state, { type, changes }) => {
-      // downshift's Escape on a CLOSED menu clears the text and the
-      // selection; here Escape on a closed field does nothing at all
-      // (Overlay blurs it for the shortcut, which is the same gesture the
-      // other inspector fields make).
       if (type === useCombobox.stateChangeTypes.InputKeyDownEscape && !state.isOpen) return state;
       return { ...state, ...changes };
     },
@@ -166,19 +143,10 @@ export const FontCombobox: React.FC<{
       if (selectedItem) onCommit(selectedItem.stack);
     },
     onStateChange: (changes) => {
-      // Close is the only moment `query` has to be dropped, and every close
-      // path batches one of the handlers below into the same render as this
-      // callback — so reset here and rule 3's invariant holds in one place:
-      // a closed menu carries no query, hence no stale filter for the next
-      // open. (Resetting on OPEN instead would wipe the very query the
-      // keystroke that opened the menu just typed.)
       if (changes.isOpen === false) setQuery("");
     },
   });
 
-  /** Measured at open, not per render: which side of the input has room for
-   *  the menu. jsdom reports an all-zero rect, so tests always see the
-   *  downward menu — the branch is layout, not behavior. */
   useLayoutEffect(() => {
     if (!isOpen) return;
     const rect = wrapRef.current?.getBoundingClientRect();
@@ -195,35 +163,13 @@ export const FontCombobox: React.FC<{
           {...getInputProps({
             style: input,
             placeholder: "Search fonts…",
-            // User handlers run BEFORE downshift's own, and React batches
-            // both updates into one render — so `query` and downshift's
-            // inputValue are never a frame out of step. It filters
-            // UNCONDITIONALLY because downshift OPENS the menu on every
-            // keystroke (InputChange sets isOpen), including the first one
-            // typed after a Tab-focus: skipping that case would show the
-            // box's own text beside an unfiltered list (rule 3).
             onChange: (e) => {
-              // Narrowed, not cast: downshift's option type gives `target`
-              // as a plain EventTarget, and this is an input by construction.
               if (e.target instanceof HTMLInputElement) setQuery(e.target.value);
             },
             onClick: () => setInputValue(isOpen ? display : ""),
             onKeyDown: (e) => {
-              if (!isOpen && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
-                setInputValue(""); // the keyboard's open, same as a click's
-              }
-              if (
-                e.key === "Escape" ||
-                (e.key === "Enter" &&
-                  !e.nativeEvent.isComposing &&
-                  e.keyCode !== 229 &&
-                  isOpen &&
-                  highlightedIndex < 0)
-              ) {
-                // Menu open with nothing to pick: downshift just closes it,
-                // so the search text has to come back to rule 1 here.
-                setInputValue(display);
-              }
+              if (isArrowOpenKey(isOpen, e.key)) setInputValue("");
+              if (shouldRestoreDisplayOnKey(e, isOpen, highlightedIndex)) setInputValue(display);
             },
             onBlur: () => setInputValue(display),
           })}
@@ -232,10 +178,6 @@ export const FontCombobox: React.FC<{
         <span style={caret} aria-hidden="true">
           ▾
         </span>
-        {/* The sidebar is a scroll container (App's `sidebar`), so a menu
-            that would hang past its bottom edge flips upward instead: the
-            alternative is a dropdown reachable only by scrolling the panel
-            while it is open. */}
         <div
           style={{
             ...popover,
@@ -255,8 +197,6 @@ export const FontCombobox: React.FC<{
                       ...(highlightedIndex === index ? itemActive : null),
                     }}
                   >
-                    {/* The row renders in its own face: a font picker that
-                        cannot show the font is a list of names. */}
                     <span style={{ fontFamily: item.stack }}>{item.name}</span>
                     {item === current ? (
                       <span style={check} aria-hidden="true">
@@ -268,7 +208,7 @@ export const FontCombobox: React.FC<{
               : null}
           </ul>
           {isOpen && items.length === 0 ? (
-            <div style={noMatch}>No match for "{inputValue}". Try fewer letters.</div>
+            <div style={noMatch}>No match for &quot;{inputValue}&quot;. Try fewer letters.</div>
           ) : null}
         </div>
       </div>

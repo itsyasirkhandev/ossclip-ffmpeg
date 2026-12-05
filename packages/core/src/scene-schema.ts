@@ -58,6 +58,37 @@ export const SceneSchema = z.object({
 export type Scene = z.infer<typeof SceneSchema>;
 
 /** A resolved, output-timed scene — what the composition actually renders. */
+export const ElementTransformSchema = z.object({
+  dx: z.number().optional(),
+  dy: z.number().optional(),
+  scale: z.number().positive().optional(),
+  hidden: z.boolean().optional(),
+});
+export type ElementTransform = z.infer<typeof ElementTransformSchema>;
+
+export const SceneVideoOverrideSchema = z.object({
+  scale: z.number().positive().max(4).optional(),
+  dy: z.number().optional(),
+  dx: z.number().optional(),
+  /** `false` switches the automatic idle-zoom layer off for this scene. */
+  autoZoom: z.boolean().optional(),
+  /** Audio gain for this window, 1 = as recorded. */
+  volume: z.number().min(0).max(4).optional(),
+});
+
+export const ScenePipOverrideSchema = z.object({
+  cornerRadius: z.number().min(0).max(1).optional(),
+  x: z.number().min(0).max(1).optional(),
+  y: z.number().min(0).max(1).optional(),
+});
+
+export const sceneVisualOverrideFields = {
+  video: SceneVideoOverrideSchema.optional(),
+  pip: ScenePipOverrideSchema.optional(),
+  captionY: z.number().min(0).max(1).optional(),
+  captionScale: z.number().min(0.2).max(3).optional(),
+};
+
 export const SceneCueSchema = z
   .object({
   id: z.string(),
@@ -128,52 +159,8 @@ export const SceneCueSchema = z
    * already do: `applyOverrides` copies the override's `elements` onto the
    * cue verbatim, so a hand-set flag reaches here unchanged.
    */
-  elements: z.record(z.string(), z.object({
-    dx: z.number().optional(),
-    dy: z.number().optional(),
-    scale: z.number().positive().optional(),
-    hidden: z.boolean().optional(),
-  })).optional(),
-  /**
-   * How the video sits in this scene's slot, when the automatic face-aware
-   * crop needs a hand (see `SceneOverrideSchema.video`). `scale` under 1 zooms
-   * OUT — more of the source, backdrop showing where it no longer covers.
-   */
-  video: z
-    .object({
-      scale: z.number().positive().max(4).optional(),
-      dy: z.number().optional(),
-      dx: z.number().optional(),
-      /** `false` switches the automatic idle-zoom layer off for this scene. */
-      autoZoom: z.boolean().optional(),
-      /** Audio gain for this window, 1 = as recorded — mirror of
-       * `SceneOverrideSchema.video.volume`, which owns the argument. */
-      volume: z.number().min(0).max(4).optional(),
-    })
-    .optional(),
-  /**
-   * The pip bubble, reshaped per scene (R14 §52): mask roundness (0 = square
-   * card, 1 = the default circle) and the slot's top-left placement, frame
-   * fractions. Only consulted when the cue's resolved layout is `pip-bubble` —
-   * it is a property of the bubble, not of the video in general.
-   */
-  pip: z
-    .object({
-      cornerRadius: z.number().min(0).max(1).optional(),
-      x: z.number().min(0).max(1).optional(),
-      y: z.number().min(0).max(1).optional(),
-    })
-    .optional(),
-  /**
-   * Vertical centre for this scene's captions, frame fraction (R15 §56) —
-   * a hand-set anchor that wins over the layout's `captionAnchor` and the
-   * automatic avoidance. Set from the editor; travels on the cue so the
-   * renderer and the preview agree.
-   */
-  captionY: z.number().min(0).max(1).optional(),
-  /** Caption size multiplier for this scene (R16 §64) — scales the track's
-   * base font size, same convention as every other scale control. */
-  captionScale: z.number().min(0.2).max(3).optional(),
+  elements: z.record(z.string(), ElementTransformSchema).optional(),
+  ...sceneVisualOverrideFields,
   /** True when the user set an absolute time, detaching this cue from its words. */
   pinned: z.boolean().optional(),
   })

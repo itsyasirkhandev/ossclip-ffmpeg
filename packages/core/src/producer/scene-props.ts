@@ -123,6 +123,69 @@ async function generateScenePropsBatch(
  * moment's onScreenCopy. Bounded retries, accepted residuals — the Opus-log
  * policy.
  */
+function resolveMomentLayout(
+  component: SceneComponentId,
+  moment: Moment,
+  seen: Map<SceneComponentId, number>,
+  transcript: Transcript,
+  framing: FramingContext | undefined,
+): Layout {
+  const meta = SCENE_REGISTRY[component];
+  const n = seen.get(component) ?? 0;
+  seen.set(component, n + 1);
+  if (moment.layout) return moment.layout;
+  const rotation =
+    n === 0 || meta.altLayouts.length === 0
+      ? [meta.defaultLayout, ...meta.altLayouts]
+      : [meta.altLayouts[(n - 1) % meta.altLayouts.length]!, meta.defaultLayout, ...meta.altLayouts];
+  if (!framing) return rotation[0]!;
+  const window = momentSourceWindow(transcript, moment.startWord, moment.endWord);
+  const faceFrac = window ? worstFaceFrac(framing.windows, window.startSec, window.endSec) : 0;
+  return rotation.find((l) => layoutFeasible(framing, l, faceFrac)) ?? rotation[0]!;
+}
+
+async function fetchPropsWithRetry(
+  provider: LlmProvider,
+  moment: Moment,
+  component: SceneComponentId,
+  transcript: Transcript,
+): Promise<{ props: Record<string, unknown> | null; lastError: string }> {
+  const schema = SCENE_REGISTRY[component].propsSchema as z.ZodType<Record<string, unknown>>;
+  const basePrompt = buildPropsPrompt(moment, transcript);
+  let lastError = "";
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const user =
+      attempt === 0
+        ? basePrompt
+        : `${basePrompt}\n\nYour previous attempt failed validation:\n${lastError}\nFix it.`;
+    try {
+      const props = await provider.complete({
+        system: PROPS_SYSTEM,
+        user,
+        schema,
+        schemaName: `${component}_props`,
+        tier: "mechanical",
+      });
+      return { props, lastError };
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+  return { props: null, lastError };
+}
+
+function buildFallbackScene(index: number, moment: Moment, component: SceneComponentId, lastError: string): Scene {
+  return {
+    id: momentSceneId(index),
+    anchor: { startWord: moment.startWord, endWord: moment.endWord },
+    layout: SCENE_REGISTRY.TitleCard.defaultLayout,
+    component: "TitleCard",
+    props: { title: moment.onScreenCopy.slice(0, 48) || "—" },
+    overrides: {},
+    rationale: `fallback after ${component} props failed: ${lastError.slice(0, 120)}`,
+  };
+}
+
 export async function generateScenes(
   provider: LlmProvider,
   moments: readonly Moment[],
@@ -131,41 +194,7 @@ export async function generateScenes(
 ): Promise<{ scenes: Scene[]; failures: ScenePropsFailure[] }> {
   const scenes: Scene[] = [];
   const failures: ScenePropsFailure[] = [];
-  /**
-   * Layout resolution, in priority order (PLAN Task B):
-   *
-   *   1. The PRODUCER's explicit choice — that is the point of Task B, and it
-   *      arrives already checked by `repairMomentLayouts`.
-   *   2. The §20 variety rotation: repeats of a component get an alternate
-   *      layout, because two identical card treatments read as a template.
-   *   3. Feasibility outranks variety (Task B4): a rotation candidate that
-   *      would crop the head at this moment's framing is skipped for the
-   *      next feasible candidate — variety picks among what is left, and
-   *      with nothing left the least-bad candidate stands (the same verdict
-   *      `repairMomentLayouts` would reach).
-   */
   const seen = new Map<SceneComponentId, number>();
-  const layoutFor = (component: SceneComponentId, moment: Moment): Layout => {
-    const meta = SCENE_REGISTRY[component];
-    const n = seen.get(component) ?? 0;
-    seen.set(component, n + 1);
-    if (moment.layout) return moment.layout;
-    const rotation =
-      n === 0 || meta.altLayouts.length === 0
-        ? [meta.defaultLayout, ...meta.altLayouts]
-        : [
-            meta.altLayouts[(n - 1) % meta.altLayouts.length]!,
-            meta.defaultLayout,
-            ...meta.altLayouts,
-          ];
-    const framing = opts.framing;
-    if (!framing) return rotation[0]!;
-    const window = momentSourceWindow(transcript, moment.startWord, moment.endWord);
-    const faceFrac = window
-      ? worstFaceFrac(framing.windows, window.startSec, window.endSec)
-      : 0;
-    return rotation.find((l) => layoutFeasible(framing, l, faceFrac)) ?? rotation[0]!;
-  };
 
   const graphicIndices = moments.flatMap((m, i) => (m.sceneKind === "none" ? [] : [i]));
   const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript);
@@ -174,47 +203,18 @@ export async function generateScenes(
     const moment = moments[i]!;
     if (moment.sceneKind === "none") continue;
     const component = moment.sceneKind;
-    const meta = SCENE_REGISTRY[component];
-    const schema = meta.propsSchema as z.ZodType<Record<string, unknown>>;
-    const layout = layoutFor(component, moment);
+    const layout = resolveMomentLayout(component, moment, seen, transcript, opts.framing);
 
     let props: Record<string, unknown> | null = batched.get(i) ?? null;
     let lastError = "";
-    const basePrompt = buildPropsPrompt(moment, transcript);
-    for (let attempt = 0; attempt < 2 && props === null; attempt++) {
-      const user =
-        attempt === 0
-          ? basePrompt
-          : `${basePrompt}\n\nYour previous attempt failed validation:\n${lastError}\nFix it.`;
-      try {
-        props = await provider.complete({
-          system: PROPS_SYSTEM,
-          user,
-          schema,
-          schemaName: `${component}_props`,
-          tier: "mechanical",
-        });
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
-      }
-    }
-
     if (props === null) {
-      // Degrade, don't fail the render (PHASE1 acceptance #4).
-      const fallbackTitle = moment.onScreenCopy.slice(0, 48) || "—";
+      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript));
+    }
+    if (props === null) {
       failures.push({ momentIndex: i, component, error: lastError, fellBackTo: "TitleCard" });
-      scenes.push({
-        id: momentSceneId(i),
-        anchor: { startWord: moment.startWord, endWord: moment.endWord },
-        layout: SCENE_REGISTRY.TitleCard.defaultLayout,
-        component: "TitleCard",
-        props: { title: fallbackTitle },
-        overrides: {},
-        rationale: `fallback after ${component} props failed: ${lastError.slice(0, 120)}`,
-      });
+      scenes.push(buildFallbackScene(i, moment, component, lastError));
       continue;
     }
-
     scenes.push({
       id: momentSceneId(i),
       anchor: { startWord: moment.startWord, endWord: moment.endWord },

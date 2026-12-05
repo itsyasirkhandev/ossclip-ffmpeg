@@ -278,6 +278,16 @@ const ORDINAL_ADJECTIVES = [
  * speaker who says "number two" twice doesn't inflate the target, and
  * requires at least two so a passing "first of all" isn't read as a list.
  */
+const COUNTING_NOUNS = new Set(["number", "step", "point", "tip"]);
+
+function parseFollowingOrdinal(next: string | undefined): number | null {
+  if (!next) return null;
+  const spelled = ORDINAL_WORDS.indexOf(next);
+  if (spelled !== -1) return spelled + 1;
+  const digit = Number.parseInt(next, 10);
+  return Number.isInteger(digit) && digit >= 1 && digit <= 10 ? digit : null;
+}
+
 export function countEnumeratedBeats(transcript: Transcript): number {
   const words = transcript.words.map((w) =>
     w.text.toLowerCase().replace(/[^a-z0-9]/g, ""),
@@ -290,18 +300,9 @@ export function countEnumeratedBeats(transcript: Transcript): number {
       seen.add(adj + 1);
       continue;
     }
-    // "number one" / "step 2" / "point three" — the ordinal must FOLLOW a
-    // counting noun, or every stray "one" in the take counts as a beat.
-    if (w !== "number" && w !== "step" && w !== "point" && w !== "tip") continue;
-    const next = words[i + 1];
-    if (!next) continue;
-    const spelled = ORDINAL_WORDS.indexOf(next);
-    if (spelled !== -1) {
-      seen.add(spelled + 1);
-      continue;
-    }
-    const digit = Number.parseInt(next, 10);
-    if (Number.isInteger(digit) && digit >= 1 && digit <= 10) seen.add(digit);
+    if (!COUNTING_NOUNS.has(w)) continue;
+    const ordinal = parseFollowingOrdinal(words[i + 1]);
+    if (ordinal !== null) seen.add(ordinal);
   }
   return seen.size >= 2 ? seen.size : 0;
 }
@@ -380,17 +381,14 @@ function momentMidpoint(m: Moment, transcript: Transcript): number {
  * two passes reporting the same shortfall would say it twice). Omitted, the
  * ask is derived from the transcript's own span.
  */
-export function normalizeBeatSheet(
-  sheet: BeatSheet,
-  transcript: Transcript,
-  askedGraphics?: number | null,
-): { sheet: BeatSheet; issues: BeatsValidationIssue[] } {
-  const wordCount = transcript.words.length;
-  const issues: BeatsValidationIssue[] = [];
+function sanitizeBeatMoments(
+  rawMoments: readonly Moment[],
+  maxIndex: number,
+  issues: BeatsValidationIssue[],
+): Moment[] {
   const moments: Moment[] = [];
-  const maxIndex = Math.max(0, wordCount - 1);
-  for (let i = 0; i < sheet.moments.length; i++) {
-    const m = { ...sheet.moments[i]! };
+  for (let i = 0; i < rawMoments.length; i++) {
+    const m = { ...rawMoments[i]! };
     if (m.startWord > maxIndex) {
       issues.push({ moment: i, issue: `startWord ${m.startWord} beyond transcript (${maxIndex})` });
       continue;
@@ -412,120 +410,119 @@ export function normalizeBeatSheet(
     }
     moments.push(m);
   }
+  return moments;
+}
 
-  // ---- Graphics scheduling (FINDINGS §7/§8/§9) -----------------------------
-  // One coverage budget in SECONDS instead of a moment-count cap, so the
-  // per-scene time cap and the demotion can't stack multiplicatively (§7).
-  // Demotion order is by clustering + same-kind adjacency, so survivors stay
-  // spread across the timeline (§8) and varied (§9); hook and payoff are
-  // always spared.
-  const surviving = () => moments.flatMap((m, i) => (m.sceneKind !== "none" ? [i] : []));
-  const estShow = (i: number) =>
-    Math.min(momentDuration(moments[i]!, transcript), MAX_SCENE_SEC);
-  const runtime =
-    transcript.words.length > 0
-      ? transcript.words[transcript.words.length - 1]!.end - transcript.words[0]!.start
-      : 0;
+function graphicMomentIndices(moments: readonly Moment[]): number[] {
+  return moments.flatMap((m, i) => (m.sceneKind !== "none" ? [i] : []));
+}
+
+function demoteMoment(moments: Moment[], issues: BeatsValidationIssue[], index: number, why: string): void {
+  issues.push({ moment: index, issue: `demoted ${moments[index]!.sceneKind} to "none" (${why})` });
+  moments[index] = { ...moments[index]!, sceneKind: "none" };
+}
+
+function pickDemotionCandidate(
+  graphics: readonly number[],
+  moments: readonly Moment[],
+  transcript: Transcript,
+): number {
+  const candidates = graphics.slice(1, -1);
+  let pick = candidates[0]!;
+  let pickCost = Infinity;
+  for (let pos = 1; pos < graphics.length - 1; pos++) {
+    const i = graphics[pos]!;
+    const prev = moments[graphics[pos - 1]!]!;
+    const next = moments[graphics[pos + 1]!]!;
+    const openedGap = momentMidpoint(next, transcript) - momentMidpoint(prev, transcript);
+    const sameKind = prev.sceneKind === moments[i]!.sceneKind || next.sceneKind === moments[i]!.sceneKind;
+    const cost = openedGap - (sameKind ? 1e6 : 0);
+    if (cost < pickCost) {
+      pickCost = cost;
+      pick = i;
+    }
+  }
+  return pick;
+}
+
+function enforceCoverageBudget(
+  moments: Moment[],
+  transcript: Transcript,
+  minGraphics: number,
+  runtime: number,
+  issues: BeatsValidationIssue[],
+): void {
   const budget = GRAPHICS_COVERAGE_TARGET * runtime;
-
-  const demote = (i: number, why: string) => {
-    issues.push({ moment: i, issue: `demoted ${moments[i]!.sceneKind} to "none" (${why})` });
-    moments[i] = { ...moments[i]!, sceneKind: "none" };
-  };
-
-  // On a short take the count floor outranks the percentage — never demote
-  // below it, whatever the coverage budget says (§29).
-  //
-  // §118 decided NOT to extend this floor above 45s, and the reason matters:
-  // a floor that outranks the ceiling at every length would fight §114's
-  // full-span pricing — more graphics × whole moments blows past 45%, the
-  // loop below starts removing what the floor just required, and the two
-  // rules oscillate. It would also be treating the wrong failure. When the
-  // producer UNDER-plans, this loop never runs at all, so no floor here
-  // could have helped; the fix is the target in the prompt. What this layer
-  // owes the user instead is to SAY so — see the shortfall issue below.
-  const minGraphics = runtime < SHORT_TAKE_SEC ? SHORT_TAKE_MIN_GRAPHICS : 0;
-
+  const pct = (GRAPHICS_COVERAGE_TARGET * 100).toFixed(0);
   for (;;) {
-    const graphics = surviving();
-    const shown = graphics.reduce((acc, i) => acc + estShow(i), 0);
+    const graphics = graphicMomentIndices(moments);
+    const shown = graphics.reduce(
+      (acc, i) => acc + Math.min(momentDuration(moments[i]!, transcript), MAX_SCENE_SEC),
+      0,
+    );
     if (shown <= budget + 1e-6) break;
     if (graphics.length <= minGraphics) {
       issues.push({
         moment: 0,
-        issue:
-          `short take (${runtime.toFixed(0)}s): keeping ${graphics.length} graphics ` +
-          `over the ${(GRAPHICS_COVERAGE_TARGET * 100).toFixed(0)}% budget`,
+        issue: `short take (${runtime.toFixed(0)}s): keeping ${graphics.length} graphics over the ${pct}% budget`,
       });
       break;
     }
-    // Hook and payoff stay. Among the rest, demote whichever removal opens
-    // the SMALLEST gap between its surviving neighbours — the survivors stay
-    // spread instead of the tail (or middle) getting hollowed out (§8).
-    // Same-kind neighbours make a candidate maximally demotable (§9).
-    const candidates = graphics.slice(1, -1);
-    if (candidates.length === 0) break;
-    let pick = candidates[0]!;
-    let pickCost = Infinity;
-    for (const i of candidates) {
-      const pos = graphics.indexOf(i);
-      const prev = moments[graphics[pos - 1]!]!;
-      const next = moments[graphics[pos + 1]!]!;
-      const openedGap =
-        momentMidpoint(next, transcript) - momentMidpoint(prev, transcript);
-      const sameKind =
-        prev.sceneKind === moments[i]!.sceneKind || next.sceneKind === moments[i]!.sceneKind;
-      const cost = openedGap - (sameKind ? 1e6 : 0);
-      if (cost < pickCost) {
-        pickCost = cost;
-        pick = i;
-      }
-    }
-    demote(pick, `coverage ${(GRAPHICS_COVERAGE_TARGET * 100).toFixed(0)}%`);
+    if (graphics.length <= 2) break;
+    demoteMoment(moments, issues, pickDemotionCandidate(graphics, moments, transcript), `coverage ${pct}%`);
   }
+}
 
-  // Variety pass independent of budget (§9): adjacent survivors must differ in
-  // kind — demote the later of a same-kind pair (the earlier if the later is
-  // the payoff; never the hook).
+function enforceSceneVariety(
+  moments: Moment[],
+  minGraphics: number,
+  issues: BeatsValidationIssue[],
+): void {
   for (;;) {
-    const graphics = surviving();
-    if (graphics.length <= minGraphics) break; // §29 floor outranks variety too
+    const graphics = graphicMomentIndices(moments);
+    if (graphics.length <= minGraphics) break;
     const pair = graphics.findIndex(
       (idx, p) => p > 0 && moments[idx]!.sceneKind === moments[graphics[p - 1]!]!.sceneKind,
     );
     if (pair === -1) break;
-    const later = graphics[pair]!;
-    const earlier = graphics[pair - 1]!;
     const isPayoff = pair === graphics.length - 1;
-    const target = isPayoff ? (pair - 1 === 0 ? -1 : earlier) : later;
-    if (target === -1) break; // both hook and payoff — leave the repeat alone
-    demote(target, `duplicate adjacent ${moments[target]!.sceneKind}`);
+    const target = isPayoff ? (pair - 1 === 0 ? -1 : graphics[pair - 1]!) : graphics[pair]!;
+    if (target === -1) break;
+    demoteMoment(moments, issues, target, `duplicate adjacent ${moments[target]!.sceneKind}`);
   }
+}
 
-  // The cover banner (FINDINGS §35). Two things went wrong at once: this
-  // function used to drop `coverText` on the floor, so the CLI fell back to
-  // the full hook — and nothing enforced the nine-word cap the prompt asks
-  // for. Both are fixed here, where every path to a beat sheet passes.
+export function normalizeBeatSheet(
+  sheet: BeatSheet,
+  transcript: Transcript,
+  askedGraphics?: number | null,
+): { sheet: BeatSheet; issues: BeatsValidationIssue[] } {
+  const issues: BeatsValidationIssue[] = [];
+  const maxIndex = Math.max(0, transcript.words.length - 1);
+  const moments = sanitizeBeatMoments(sheet.moments, maxIndex, issues);
+
+  const runtime =
+    transcript.words.length > 0
+      ? transcript.words[transcript.words.length - 1]!.end - transcript.words[0]!.start
+      : 0;
+  const minGraphics = runtime < SHORT_TAKE_SEC ? SHORT_TAKE_MIN_GRAPHICS : 0;
+
+  enforceCoverageBudget(moments, transcript, minGraphics, runtime, issues);
+  enforceSceneVariety(moments, minGraphics, issues);
+
   const requested = sheet.coverText?.trim() || sheet.hook;
   const coverText = coverHeadline(requested);
   if (coverText !== requested) {
     issues.push({ moment: -1, issue: `coverText shortened to "${coverText}"` });
   }
 
-  // §118b: a run that under-delivers must say so. The producer was asked for
-  // a specific number of graphics; if fewer survive, that is a fact about
-  // this render the report should carry, exactly as every cut is justified.
-  // Silence is what let three graphics on a five-point take look normal.
-  const delivered = surviving().length;
+  const delivered = graphicMomentIndices(moments).length;
   const asked =
     askedGraphics === undefined
       ? graphicsTarget(runtime, countEnumeratedBeats(transcript))
       : askedGraphics;
   if (asked !== null && delivered < asked) {
-    issues.push({
-      moment: -1,
-      issue: formatGraphicsAccounting(delivered, asked, transcript),
-    });
+    issues.push({ moment: -1, issue: formatGraphicsAccounting(delivered, asked, transcript) });
   }
 
   return { sheet: { hook: sheet.hook, coverText, moments }, issues };

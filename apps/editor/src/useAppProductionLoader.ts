@@ -1,5 +1,6 @@
 import type React from "react";
 import { useCallback, useEffect, useRef } from "react";
+import type { PlayerRef } from "@remotion/player";
 import type { OverrideDoc, Redaction, Segment } from "@ossclip/core/browser";
 import type { useEdits } from "./useEdits";
 import { fetchJsonResponse } from "./editorApi";
@@ -12,6 +13,7 @@ import {
   renderCompleteReload,
   resumedRenderStateApplies,
   resumeRenderState,
+  type RenderState,
 } from "./renderStatus";
 import {
   migrateLoadedDoc,
@@ -25,17 +27,57 @@ import {
 } from "./appTypes";
 import type { AppBaseState } from "./useAppBaseState";
 
+interface RawTranscriptBody {
+  language?: string;
+  words?: { text: string; start: number; end: number }[];
+}
+
+function normalizeTranscriptBody(
+  t: RawTranscriptBody | null | undefined,
+): { language: string; words: { text: string; start: number; end: number }[] } | null {
+  if (!t || !Array.isArray(t.words)) return null;
+  return { language: typeof t.language === "string" ? t.language : "en", words: t.words };
+}
+
 async function fetchNormalizedTranscript(): Promise<{
   language: string;
   words: { text: string; start: number; end: number }[];
 } | null> {
-  const fresh = await fetchJsonResponse<{
-    transcript?: { language?: string; words?: { text: string; start: number; end: number }[] } | null;
-  }>("/api/transcript");
+  const fresh = await fetchJsonResponse<{ transcript?: RawTranscriptBody | null }>(
+    "/api/transcript",
+  );
   if (!fresh.ok) return null;
-  const t = fresh.body.transcript;
-  if (!t || !Array.isArray(t.words)) return null;
-  return { language: typeof t.language === "string" ? t.language : "en", words: t.words };
+  return normalizeTranscriptBody(fresh.body.transcript);
+}
+
+function formatLoaderError(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function extractMappingFromBody(
+  body: { ok?: boolean; mapping?: { fromMs: number; toMs: number }[] } | undefined,
+): { fromMs: number; toMs: number }[] | null {
+  if (!body || !body.ok) return null;
+  return body.mapping ?? [];
+}
+
+function extractRetranscribeMapping(res: {
+  ok: boolean;
+  body?: { ok?: boolean; mapping?: { fromMs: number; toMs: number }[] };
+}): { fromMs: number; toMs: number }[] | null {
+  if (!res.ok) return null;
+  return extractMappingFromBody(res.body);
+}
+
+async function postRetranscribeRange(
+  srcIn: number,
+  srcOut: number,
+): Promise<{ fromMs: number; toMs: number }[] | null> {
+  const res = await fetchJsonResponse<{ ok?: boolean; mapping?: { fromMs: number; toMs: number }[] }>(
+    "/api/retranscribe-range",
+    { method: "POST", body: JSON.stringify({ srcIn, srcOut }) },
+  );
+  return extractRetranscribeMapping(res);
 }
 
 async function runRetranscribeRange(
@@ -45,16 +87,13 @@ async function runRetranscribeRange(
   setTranscriptDoc: AppBaseState["setTranscriptDoc"],
 ): Promise<void> {
   try {
-    const res = await fetchJsonResponse<{ ok?: boolean; mapping?: { fromMs: number; toMs: number }[] }>(
-      "/api/retranscribe-range",
-      { method: "POST", body: JSON.stringify({ srcIn, srcOut }) },
-    );
-    if (!res.ok || !res.body?.ok) return;
-    edits.rekeyCaptionKeys(res.body.mapping ?? []);
+    const mapping = await postRetranscribeRange(srcIn, srcOut);
+    if (mapping === null) return;
+    edits.rekeyCaptionKeys(mapping);
     const next = await fetchNormalizedTranscript();
     if (next) setTranscriptDoc(next);
   } catch (err) {
-    console.warn(`re-transcribe failed: ${err instanceof Error ? err.message : String(err)}`);
+    console.warn(`re-transcribe failed: ${formatLoaderError(err)}`);
   }
 }
 
@@ -122,17 +161,35 @@ function clearPollInterval(pollRef: React.MutableRefObject<number | null>): void
   pollRef.current = null;
 }
 
+function isRenderStillActive(body: RenderStatusResponse): boolean {
+  return body.running || body.exitCode === null;
+}
+
+function updateInProgressRender(b: AppBaseState, body: RenderStatusResponse): void {
+  const lines = body.lines ?? [];
+  b.setRender((prev) => ({
+    running: body.running,
+    lines,
+    startedAt: body.startedAt ?? prev?.startedAt,
+  }));
+}
+
+function setFailedRenderState(b: AppBaseState, body: RenderStatusResponse): void {
+  b.setRender({
+    running: false,
+    lines: body.lines ?? [],
+    failed: body.exitCode ?? undefined,
+    cancelled: body.cancelled,
+  });
+}
+
 async function applyRenderPollBody(
   b: AppBaseState,
   pollRef: React.MutableRefObject<number | null>,
   body: RenderStatusResponse,
 ): Promise<void> {
-  if (body.running || body.exitCode === null) {
-    b.setRender((prev) => ({
-      running: body.running,
-      lines: body.lines ?? [],
-      startedAt: body.startedAt ?? prev?.startedAt,
-    }));
+  if (isRenderStillActive(body)) {
+    updateInProgressRender(b, body);
     return;
   }
   clearPollInterval(pollRef);
@@ -140,7 +197,7 @@ async function applyRenderPollBody(
     await handleRenderPollSucceeded(b, body);
     return;
   }
-  b.setRender({ running: false, lines: body.lines ?? [], failed: body.exitCode, cancelled: body.cancelled });
+  setFailedRenderState(b, body);
 }
 
 async function runRenderPollTick(
@@ -167,6 +224,16 @@ function loadAuxiliaryProjectEndpoints(b: AppBaseState): void {
   void fetch("/api/luts").then(async (r) => b.setLutMenu(r.ok ? ((await r.json()) as LutMenu) : EMPTY_LUT_MENU)).catch(() => b.setLutMenu(EMPTY_LUT_MENU));
 }
 
+function applyResumedRenderState(
+  b: AppBaseState,
+  resumed: RenderState,
+  beginRenderPoll: () => void,
+): void {
+  b.setRender(resumed);
+  if (resumed.running) beginRenderPoll();
+  else b.setLogsOpen(false);
+}
+
 async function resumeProjectRenderStatus(
   b: AppBaseState,
   prevWorkdir: string | null,
@@ -175,35 +242,36 @@ async function resumeProjectRenderStatus(
 ): Promise<void> {
   const s = await fetch("/api/render/status");
   if (!s.ok) return;
-  const status = (await s.json()) as RenderStatusResponse;
-  const resumed = resumedRenderStateApplies(prevWorkdir, nextWorkdir) ? resumeRenderState(status) : null;
-  if (!resumed) return;
-  b.setRender(resumed);
-  if (resumed.running) beginRenderPoll();
-  else b.setLogsOpen(false);
+  if (!resumedRenderStateApplies(prevWorkdir, nextWorkdir)) return;
+  const resumed = resumeRenderState((await s.json()) as RenderStatusResponse);
+  if (resumed) applyResumedRenderState(b, resumed, beginRenderPoll);
 }
 
-async function runLoadProduction(b: AppBaseState, beginRenderPoll: () => void): Promise<void> {
-  const res = await fetch("/api/production");
-  if (!res.ok) throw new Error(`GET /api/production failed: ${res.status}`);
-  const body = (await res.json()) as {
-    renderProps?: RawRenderProps;
-    overrides?: OverrideDoc;
-    autoRedactions?: Redaction[];
-    canRender?: boolean;
-    defaultOutPath?: string;
-    workdir?: string;
-    noWorkdir?: boolean;
-    recent?: string[];
-  };
-  if (body.defaultOutPath) b.setDefaultOutPath(body.defaultOutPath);
-  b.setRecentProjects(body.recent ?? []);
-  if (body.noWorkdir) {
-    b.setCaptionMigrationLoss([]);
-    b.setRenderCaptionLoss([]);
-    b.setShowPicker(true);
-    return;
-  }
+interface ProductionResponseBody {
+  renderProps?: RawRenderProps;
+  overrides?: OverrideDoc;
+  autoRedactions?: Redaction[];
+  canRender?: boolean;
+  defaultOutPath?: string;
+  workdir?: string;
+  noWorkdir?: boolean;
+  recent?: string[];
+}
+
+function clearTransientOverlaySelections(b: AppBaseState): void {
+  b.setSfxSelection(null);
+  b.setRedactionSelection(null);
+  b.setRedactionPreview(null);
+  b.setOverlaySelection(null);
+  b.setOverlayTray(null);
+  b.setLogoPopover(null);
+  b.setOverlayRectPreview(null);
+}
+
+function applyLoadedProjectBody(
+  b: AppBaseState,
+  body: ProductionResponseBody,
+): { prevWorkdir: string | null; nextWorkdir: string | null } {
   const props = anchored(body.renderProps!);
   b.setRenderProps(props);
   b.setAutoRedactions(body.autoRedactions ?? []);
@@ -218,35 +286,68 @@ async function runLoadProduction(b: AppBaseState, beginRenderPoll: () => void): 
   b.setCaptionMigrationLoss(migrated.unresolved);
   b.setRenderCaptionLoss([]);
   loadAuxiliaryProjectEndpoints(b);
-  b.setSfxSelection(null);
-  b.setRedactionSelection(null);
-  b.setRedactionPreview(null);
-  b.setOverlaySelection(null);
-  b.setOverlayTray(null);
-  b.setLogoPopover(null);
-  b.setOverlayRectPreview(null);
+  clearTransientOverlaySelections(b);
+  return { prevWorkdir, nextWorkdir };
+}
+
+function applyProductionHeaderMeta(b: AppBaseState, body: ProductionResponseBody): void {
+  if (body.defaultOutPath) b.setDefaultOutPath(body.defaultOutPath);
+  b.setRecentProjects(body.recent ?? []);
+}
+
+async function runLoadProduction(b: AppBaseState, beginRenderPoll: () => void): Promise<void> {
+  const res = await fetch("/api/production");
+  if (!res.ok) throw new Error(`GET /api/production failed: ${res.status}`);
+  const body = (await res.json()) as ProductionResponseBody;
+  applyProductionHeaderMeta(b, body);
+  if (body.noWorkdir) {
+    b.setCaptionMigrationLoss([]);
+    b.setRenderCaptionLoss([]);
+    b.setShowPicker(true);
+    return;
+  }
+  const { prevWorkdir, nextWorkdir } = applyLoadedProjectBody(b, body);
   await resumeProjectRenderStatus(b, prevWorkdir, nextWorkdir, beginRenderPoll);
 }
 
+function syncPlayerPlayback(player: PlayerRef, nextPlaying: boolean, wasPlaying: boolean): void {
+  if (nextPlaying === wasPlaying) return;
+  if (nextPlaying) player.play();
+  else player.pause();
+}
+
+function shouldAbortDirtyProjectSwitch(dirty: boolean): boolean {
+  if (!dirty) return false;
+  return !window.confirm("Unsaved edits will be lost. Switch projects anyway?");
+}
+
+async function postSwitchWorkdir(path: string): Promise<string | null> {
+  const res = await fetchJsonResponse<{ error?: string }>("/api/workdir", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+  if (res.ok) return null;
+  return res.body?.error ?? `open failed: ${res.status}`;
+}
+
+function resetStateForProjectSwitch(b: AppBaseState): void {
+  b.setSelection(null);
+  clearTransientOverlaySelections(b);
+  b.setAutoRedactions([]);
+  b.setVideoPreview(null);
+  b.setGraphicPreview(null);
+  b.setRender(null);
+  b.setViewZoom(1);
+  b.setRenderProps(null);
+  b.setShowPicker(false);
+}
+
 export function useAppProductionLoader(b: AppBaseState) {
-  const { edits, editsDirtyRef, setDirtyDiscardedNotice, setCaptionMigrationLoss, setRenderCaptionLoss, captionsRef, setRenderProps, setRunInfo, setCleanupCutlist, setTranscriptDoc, setSfxPlan, setSfxLibrary, setLutMenu, setAutoRedactions, setRedactionPreview, setError, setSelection, setSfxSelection, setRedactionSelection, setOverlaySelection, setOverlayTray, setLogoPopover, setOverlayRectPreview, setPlaying, setRate, playing, rate, setVideoPreview, setShowPicker, setRecentProjects, setWorkdirPath, loadedWorkdirRef, setCanRender, setRender, setDefaultOutPath, setGraphicPreview, playerRef, stageAreaEl, setViewZoom, setLogsOpen, setRenderRefusedNotice } = b;
+  const { edits, setTranscriptDoc, setError, setPlaying, setRate, playing, rate, playerRef, stageAreaEl } = b;
   const retranscribeBusy = useRef(false);
   const renderPollRef = useRef<number | null>(null);
-  /**
-   * Re-decode the source range a keep/dismissal just revived, and move the
-   * caption records onto the corrected stamps.
-   *
-   * FIRE-AND-FORGET on purpose: the veto is already committed and the
-   * preview already plays the revived material — the re-stamp is an
-   * improvement that lands when it lands. Every failure path is a
-   * `console.warn` and nothing else: the editor keeps working on the old
-   * stamps, which is exactly what it did before this endpoint existed.
-   *
-   * The re-key is dispatched BEFORE the transcript refetch, and both are
-   * needed: the mapping moves the user's caption EDITS onto the new anchors,
-   * and the refetched transcript is what the live caption memo re-derives
-   * the line windows from (`rebuildCaptionTrack`).
-   */
+
   const retranscribeRange = useCallback(
     (srcIn: number, srcOut: number): void => {
       if (retranscribeBusy.current) return;
@@ -262,18 +363,11 @@ export function useAppProductionLoader(b: AppBaseState) {
       const next = transportReduce({ rate, playing }, key);
       setRate(next.rate);
       const player = playerRef.current;
-      if (!player) return;
-      if (next.playing && !playing) player.play();
-      if (!next.playing && playing) player.pause();
+      if (player) syncPlayerPlayback(player, next.playing, playing);
     },
     [rate, playing, setRate, playerRef],
   );
 
-  // Mirror the Player's transport state onto the stage as `data-playing`.
-  // This is the PLAYER's intent, straight from its own play/pause events —
-  // the honest observable for "did that click/keystroke toggle playback",
-  // independent of whether the environment's browser can even decode the
-  // preview media (the e2e's headless Chromium ships no H.264).
   useEffect(() => {
     const player = playerRef.current;
     if (!player) return;
@@ -285,12 +379,12 @@ export function useAppProductionLoader(b: AppBaseState) {
       player.removeEventListener("play", onPlay);
       player.removeEventListener("pause", onPause);
     };
-    // Re-attach once the Player has mounted/unmounted with the stage container
-    // (playerRef fills on the first render that renders stageAreaEl).
   }, [stageAreaEl, playerRef, setPlaying]);
 
   const baseRef = useRef(b);
-  useEffect(() => { baseRef.current = b; });
+  useEffect(() => {
+    baseRef.current = b;
+  });
 
   const beginRenderPoll = useCallback(() => {
     if (renderPollRef.current !== null) return;
@@ -312,63 +406,24 @@ export function useAppProductionLoader(b: AppBaseState) {
   }, [beginRenderPoll]);
 
   useEffect(() => {
-    void loadProduction().catch((err) =>
-      setError(err instanceof Error ? err.message : String(err)),
-    );
+    void loadProduction().catch((err) => setError(formatLoaderError(err)));
   }, [loadProduction, setError]);
 
-  // Switch/open a project (R17 §83): POST the path, then reset everything
-  // that belonged to the OLD project and load the new one. Returns an error
-  // string for the picker to show, or null on success.
   const openProject = useCallback(
     async (path: string): Promise<string | null> => {
-      // Switching abandons unsaved edits — the new overrides replace the doc
-      // wholesale, so say so while there is still a way back.
-      if (
-        edits.dirty &&
-        !window.confirm("Unsaved edits will be lost. Switch projects anyway?")
-      ) {
-        return null;
-      }
+      if (shouldAbortDirtyProjectSwitch(edits.dirty)) return null;
       try {
-        const res = await fetch("/api/workdir", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ path }),
-        });
-        if (!res.ok) {
-          const body = (await res.json().catch(() => ({}))) as { error?: string };
-          return body.error ?? `open failed: ${res.status}`;
-        }
-        setSelection(null);
-        setSfxSelection(null);
-        setRedactionSelection(null);
-        setRedactionPreview(null);
-        setOverlaySelection(null);
-        setOverlayTray(null);
-        setLogoPopover(null);
-        setOverlayRectPreview(null);
-        setAutoRedactions([]);
-        setVideoPreview(null);
-        setGraphicPreview(null);
-        setRender(null);
-        setViewZoom(1);
-        setRenderProps(null);
-        setShowPicker(false);
+        const err = await postSwitchWorkdir(path);
+        if (err !== null) return err;
+        resetStateForProjectSwitch(baseRef.current);
         await loadProduction();
         return null;
       } catch (err) {
-        return err instanceof Error ? err.message : String(err);
+        return formatLoaderError(err);
       }
     },
-    [edits.dirty, loadProduction, setAutoRedactions, setGraphicPreview, setRedactionPreview, setRedactionSelection, setOverlaySelection, setOverlayTray, setLogoPopover, setOverlayRectPreview, setRender, setRenderProps, setSelection, setSfxSelection, setShowPicker, setVideoPreview, setViewZoom],
+    [edits.dirty, loadProduction],
   );
 
-  // The retyped caption words, applied once (§137). Hoisted out of the `live`
-  // memo below because `dropped` has to LEAVE this function: the old code
-  // called `applyCaptionEdits(...).lines` inline and discarded the report,
-  // which is precisely why an edit that could not be anchored just reverted
-  // in front of the user with nothing said.
   return { retranscribeRange, onTransport, beginRenderPoll, loadProduction, openProject };
 }
-

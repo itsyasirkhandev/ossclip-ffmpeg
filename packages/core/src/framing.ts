@@ -123,36 +123,38 @@ function shotLabel(ctx: FramingContext, faceFrac: number): "CLOSE" | "MEDIUM" | 
  * signal and produce no line; a source with no measured window at all returns
  * "" and the prompt is unchanged.
  */
+function wordRangeInWindow(
+  words: Transcript["words"],
+  startSec: number,
+  endSec: number,
+): { from: number; to: number } | null {
+  let from = -1;
+  let to = -1;
+  for (let i = 0; i < words.length; i++) {
+    const mid = (words[i]!.start + words[i]!.end) / 2;
+    if (mid >= startSec && mid < endSec) {
+      if (from === -1) from = i;
+      to = i;
+    }
+  }
+  return from === -1 ? null : { from, to };
+}
+
 export function buildFramingBrief(ctx: FramingContext, transcript: Transcript): string {
   if (transcript.words.length === 0) return "";
-
-  // Word range per window: a word belongs to the window containing its middle.
-  const mid = (i: number): number => {
-    const w = transcript.words[i]!;
-    return (w.start + w.end) / 2;
-  };
   type Line = { fromWord: number; toWord: number; faceFrac: number; avoid: Layout[] };
   const lines: Line[] = [];
   for (const win of ctx.windows) {
     if (win.faceFracOfCanvas <= 0) continue;
-    let from = -1;
-    let to = -1;
-    for (let i = 0; i < transcript.words.length; i++) {
-      if (mid(i) >= win.startSec && mid(i) < win.endSec) {
-        if (from === -1) from = i;
-        to = i;
-      }
-    }
-    if (from === -1) continue;
+    const range = wordRangeInWindow(transcript.words, win.startSec, win.endSec);
+    if (!range) continue;
     const avoid = infeasibleLayouts(ctx, win.faceFracOfCanvas);
     const prev = lines[lines.length - 1];
-    if (prev && prev.toWord === from - 1 && sameAvoid(prev.avoid, avoid)) {
-      // Same constraint, contiguous words: one line. The face fraction kept is
-      // the WORST, consistent with how spans are judged everywhere else.
-      prev.toWord = to;
+    if (prev && prev.toWord === range.from - 1 && sameAvoid(prev.avoid, avoid)) {
+      prev.toWord = range.to;
       prev.faceFrac = Math.max(prev.faceFrac, win.faceFracOfCanvas);
     } else {
-      lines.push({ fromWord: from, toWord: to, faceFrac: win.faceFracOfCanvas, avoid });
+      lines.push({ fromWord: range.from, toWord: range.to, faceFrac: win.faceFracOfCanvas, avoid });
     }
   }
   if (lines.length === 0) return "";
