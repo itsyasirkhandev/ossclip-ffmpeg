@@ -305,8 +305,16 @@ export function captionAnchorAt(
     : layoutSlots("full-bleed", DEFAULT_FACE, [], frame).captionAnchor;
 }
 
+const BACKDROP_LAYOUTS: ReadonlySet<Layout> = new Set<Layout>([
+  "split-left",
+  "split-right",
+  "video-top",
+  "pip-bubble",
+  "graphic-only",
+]);
+
 function backdropTarget(layout: Layout): number {
-  return layout === "pip-bubble" || layout === "graphic-only" ? 1 : 0;
+  return BACKDROP_LAYOUTS.has(layout) ? 1 : 0;
 }
 
 /** Opacity of the solid stage backdrop (theme.bg) behind the demoted video slot. */
