@@ -13,7 +13,7 @@
 // this feature exists for — renders bare rather than wrapped in quotes.
 const SAFE = /^[A-Za-z0-9._\-/\\:=@+,]+$/;
 
-export function quoteArg(arg: string, platform: NodeJS.Platform = process.platform): string {
+function quoteArg(arg: string, platform: NodeJS.Platform = process.platform): string {
   if (SAFE.test(arg)) return arg;
   if (platform === "win32") {
     // cmd doubles an embedded quote. Backslashes are left alone — escaping

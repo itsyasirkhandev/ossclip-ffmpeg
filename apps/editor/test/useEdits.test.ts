@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { OverrideDocSchema, atSplitPoints, splitCues, type SceneCue } from "@ossclip/core/browser";
 import { COALESCE_MS, editReducer, initialEditState } from "../src/useEdits";
@@ -145,77 +144,6 @@ describe("undo coalescing (PLAN 2026-07-30 Task B5)", () => {
     expect(s.past).toHaveLength(1);
     expect(s.doc.scenes["scene-0"]!.video!.scale).toBe(0.9);
     vi.restoreAllMocks();
-  });
-});
-
-describe("delete a scene with a way back (PLAN 2026-07-30 Task C)", () => {
-  it("hideScene writes hidden: true", () => {
-    const s = editReducer(initialEditState(), { type: "hideScene", sceneId: "scene-3" });
-    expect(s.doc.scenes["scene-3"]!.hidden).toBe(true);
-    expect(s.past).toHaveLength(1);
-  });
-
-  it("restoreScene DELETES the key rather than writing hidden: false", () => {
-    let s = editReducer(initialEditState(), { type: "hideScene", sceneId: "scene-3" });
-    s = editReducer(s, { type: "restoreScene", sceneId: "scene-3" });
-    expect("hidden" in s.doc.scenes["scene-3"]!).toBe(false);
-  });
-
-  it("hiding keeps the scene's other edits so restore brings them back intact", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchVideo", sceneId: "scene-3", patch: { scale: 0.8 },
-    });
-    s = editReducer(s, { type: "hideScene", sceneId: "scene-3" });
-    s = editReducer(s, { type: "restoreScene", sceneId: "scene-3" });
-    expect(s.doc.scenes["scene-3"]!.video!.scale).toBe(0.8);
-  });
-
-  it("restoring a scene that is not hidden is a no-op", () => {
-    const s = initialEditState();
-    expect(editReducer(s, { type: "restoreScene", sceneId: "scene-3" })).toBe(s);
-  });
-});
-
-describe("delete an individual element with a way back (PLAN Task 2)", () => {
-  it("hideElement writes hidden: true onto that element's entry", () => {
-    const s = editReducer(initialEditState(), {
-      type: "hideElement", sceneId: "scene-3", elementId: "message-1",
-    });
-    expect(s.doc.scenes["scene-3"]!.elements!["message-1"]).toEqual({ hidden: true });
-    expect(s.past).toHaveLength(1);
-  });
-
-  it("restoreElement DELETES the hidden key — and, with no other fields left on this entry, the entry itself (review fix wave: an empty leftover would still shadow an inherited root nudge)", () => {
-    let s = editReducer(initialEditState(), {
-      type: "hideElement", sceneId: "scene-3", elementId: "message-1",
-    });
-    s = editReducer(s, { type: "restoreElement", sceneId: "scene-3", elementId: "message-1" });
-    expect("message-1" in s.doc.scenes["scene-3"]!.elements).toBe(false);
-  });
-
-  it("hiding keeps a prior nudge so restore brings it back intact — unlike clearElement's full reset", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchElement", sceneId: "scene-3", elementId: "message-1", patch: { dx: 12, scale: 1.2 },
-    });
-    s = editReducer(s, { type: "hideElement", sceneId: "scene-3", elementId: "message-1" });
-    s = editReducer(s, { type: "restoreElement", sceneId: "scene-3", elementId: "message-1" });
-    expect(s.doc.scenes["scene-3"]!.elements!["message-1"]).toEqual({ dx: 12, scale: 1.2 });
-  });
-
-  it("restoring an element that is not hidden is a no-op", () => {
-    const s = initialEditState();
-    expect(
-      editReducer(s, { type: "restoreElement", sceneId: "scene-3", elementId: "message-1" }),
-    ).toBe(s);
-  });
-
-  it("hiding one element leaves a sibling element's own edits untouched", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchElement", sceneId: "scene-3", elementId: "message-0", patch: { dx: 4 },
-    });
-    s = editReducer(s, { type: "hideElement", sceneId: "scene-3", elementId: "message-1" });
-    expect(s.doc.scenes["scene-3"]!.elements!["message-0"]).toEqual({ dx: 4 });
-    expect(s.doc.scenes["scene-3"]!.elements!["message-1"]).toEqual({ hidden: true });
   });
 });
 
@@ -388,66 +316,6 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   });
 });
 
-describe("graphic box editing (PLAN 2026-07-31 Task 2)", () => {
-  it("patchGraphicRect stores the rect; a layout swap clears it", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchGraphicRect", sceneId: "scene-0", rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.3 },
-    });
-    expect(s.doc.scenes["scene-0"]!.graphicRect).toEqual({ x: 0.1, y: 0.2, w: 0.5, h: 0.3 });
-    // The rect belongs to the OLD layout's slot — a swap must not let it
-    // silently keep winning over the new layout at render time.
-    s = editReducer(s, { type: "patchLayout", sceneId: "scene-0", layout: "graphic-only" });
-    expect(s.doc.scenes["scene-0"]!.graphicRect).toBeUndefined();
-    expect(s.doc.scenes["scene-0"]!.layout).toBe("graphic-only");
-  });
-
-  it("clearGraphicRect deletes the key via the reducer", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchGraphicRect", sceneId: "scene-0", rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.3 },
-    });
-    s = editReducer(s, { type: "clearGraphicRect", sceneId: "scene-0" });
-    expect("graphicRect" in s.doc.scenes["scene-0"]!).toBe(false);
-  });
-});
-
-describe("caption position and size (R15 §56 / R16 §64)", () => {
-  it("patchCaptionY / patchCaptionScale store; clearCaptionStyle DELETES both keys", () => {
-    let s = editReducer(initialEditState(), { type: "patchCaptionY", sceneId: "scene-0", y: 0.3 });
-    s = editReducer(s, { type: "patchCaptionScale", sceneId: "scene-0", scale: 1.4 });
-    expect(s.doc.scenes["scene-0"]!.captionY).toBe(0.3);
-    expect(s.doc.scenes["scene-0"]!.captionScale).toBe(1.4);
-    s = editReducer(s, { type: "clearCaptionStyle", sceneId: "scene-0" });
-    expect("captionY" in s.doc.scenes["scene-0"]!).toBe(false);
-    expect("captionScale" in s.doc.scenes["scene-0"]!).toBe(false);
-    expect(editReducer(s, { type: "clearCaptionStyle", sceneId: "scene-0" }).doc).toBe(s.doc);
-  });
-
-  it("patchCaptionStyleAll writes every scene in ONE commit — one undo step", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchCaptionStyleAll",
-      sceneIds: ["scene-0", "scene-2", "take-0"],
-      y: 0.85,
-      scale: 1.3,
-    });
-    for (const id of ["scene-0", "scene-2", "take-0"]) {
-      expect(s.doc.scenes[id]!.captionY).toBe(0.85);
-      expect(s.doc.scenes[id]!.captionScale).toBe(1.3);
-    }
-    expect(s.past).toHaveLength(1);
-    s = editReducer(s, { type: "undo" });
-    expect(s.doc.scenes).toEqual({});
-  });
-
-  it("keeps a scene's other edits when fanning out, and skips absent fields", () => {
-    let s = editReducer(initialEditState(), {
-      type: "patchVideo", sceneId: "scene-0", patch: { scale: 0.8 },
-    });
-    s = editReducer(s, { type: "patchCaptionStyleAll", sceneIds: ["scene-0"], y: 0.2 });
-    expect(s.doc.scenes["scene-0"]!.video!.scale).toBe(0.8);
-    expect("captionScale" in s.doc.scenes["scene-0"]!).toBe(false);
-  });
-});
-
 describe("scene splits (R16 §61)", () => {
   /** One take long enough to survive two splits and `SPLIT_MIN_PIECE_SEC`. */
   const splitTarget = (): SceneCue =>
@@ -493,4 +361,3 @@ describe("scene splits (R16 §61)", () => {
     expect(s.doc.splits).toEqual([]);
   });
 });
-

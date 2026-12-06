@@ -40,7 +40,7 @@ export interface PublishGroup {
  * resolves providers from the live instance, so an unknown one must still
  * appear rather than vanish into a bucket.
  */
-export function networkOf(provider: string): string {
+function networkOf(provider: string): string {
   return provider === "linkedin-page" ? "linkedin" : provider;
 }
 

@@ -154,7 +154,6 @@ export const CUSTOM_MODEL = "__custom__";
 
 // Moved to the setup manifest (its language/URL tables need the same
 // stripping); re-exported so this module's callers and tests keep one home.
-export { bareWhisperModelName };
 
 /** The three names `ossclip setup` knows how to download, with their hints. */
 const CANONICAL_MODELS = [

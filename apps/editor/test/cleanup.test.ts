@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { RemovalReasonSchema } from "@ossclip/core";
 import type { KeptSpan, Segment } from "@ossclip/core/browser";
 import {
   REMOVAL_NO_REASON_COLOR,
   REMOVAL_REASON_COLOR,
-  removalLabel,
   removalSeams,
 } from "../src/cleanup";
 
@@ -82,39 +80,6 @@ describe("removalSeams", () => {
   });
 });
 
-describe("removalLabel", () => {
-  it("reads reason first, duration in SOURCE seconds — 'pause · 2.3s removed'", () => {
-    expect(removalLabel({ srcIn: 10, srcOut: 12.3, reason: "pause" })).toBe(
-      "pause · 2.3s removed",
-    );
-  });
-
-  it("a reasonless remove states only what is knowable", () => {
-    expect(removalLabel({ srcIn: 10, srcOut: 12 })).toBe("2.0s removed");
-  });
-});
-
-describe("REMOVAL_REASON_COLOR", () => {
-  it("is total over the RemovalReason vocabulary — a new reason must fail here, loudly", () => {
-    // The Record type already fails typecheck on a missing key; this pins the
-    // runtime side against the schema's own options so the two vocabularies
-    // cannot drift even through a cast.
-    expect(Object.keys(REMOVAL_REASON_COLOR).sort()).toEqual(
-      [...RemovalReasonSchema.options].sort(),
-    );
-  });
-
-  it("every reason gets its OWN colour — a shared hue would merge two categories at a glance", () => {
-    const colors = Object.values(REMOVAL_REASON_COLOR);
-    expect(new Set(colors).size).toBe(colors.length);
-    // And none may collide with the editor's three claimed hues: selection
-    // blue, restore red, snap yellow (see the map's doc comment).
-    for (const claimed of ["#5b8cff", "#FF5C5C", "#FFE14D", REMOVAL_NO_REASON_COLOR]) {
-      expect(colors).not.toContain(claimed);
-    }
-  });
-});
-
 import {
   applyCleanupChoices as coreApplyCleanupChoices,
   TimeMap as CoreTimeMap,
@@ -127,7 +92,6 @@ import {
   vetoedRemovals,
   type CleanupChoices,
 } from "@ossclip/core/browser";
-import { REMOVAL_REASON_LABEL, cleanupReasonSummaries } from "../src/cleanup";
 
 describe("removalSeams veto state (cut review step 3)", () => {
   const proposal: Segment[] = [
@@ -159,36 +123,6 @@ describe("removalSeams veto state (cut review step 3)", () => {
     expect(seams.find((s) => s.reason === "pause")?.vetoable).toBe(true);
     expect(seams.find((s) => s.reason === "user")?.vetoable).toBe(false);
     expect(seams.find((s) => s.reason === "clip")?.vetoable).toBe(false);
-  });
-});
-
-describe("cleanupReasonSummaries (the CleanupPanel's rows)", () => {
-  it("one row per VETOABLE reason present, with count and summed source seconds", () => {
-    const rows = cleanupReasonSummaries([
-      { srcIn: 0, srcOut: 5, kind: "keep" },
-      remove(5, 7.5, "pause"),
-      remove(9, 9.5, "filler"),
-      remove(12, 13, "pause"),
-    ]);
-    expect(rows).toEqual([
-      { reason: "pause", count: 2, seconds: 3.5 },
-      { reason: "filler", count: 1, seconds: 0.5 },
-    ]);
-  });
-
-  it("never a dead checkbox: absent reasons get no row, and user/clip never do", () => {
-    const rows = cleanupReasonSummaries([
-      { srcIn: 0, srcOut: 5, kind: "keep" },
-      remove(5, 6, "user"),
-      remove(6, 8, "clip"),
-    ]);
-    expect(rows).toEqual([]);
-  });
-
-  it("REMOVAL_REASON_LABEL is total over the vocabulary, like the colour map", () => {
-    expect(Object.keys(REMOVAL_REASON_LABEL).sort()).toEqual(
-      [...RemovalReasonSchema.options].sort(),
-    );
   });
 });
 

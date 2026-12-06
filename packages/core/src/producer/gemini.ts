@@ -59,7 +59,7 @@ function copyGeminiContainerFields(s: Record<string, unknown>, out: Record<strin
   }
 }
 
-export function toGeminiSchema(schema: unknown): Record<string, unknown> {
+function toGeminiSchema(schema: unknown): Record<string, unknown> {
   if (typeof schema !== "object" || schema === null) {
     throw new Error("not a schema object");
   }

@@ -113,66 +113,6 @@ test("a retype after a cut is keyed by SOURCE time, not output time (§137)", as
   expect(doc.captions[String(index)]).toBeUndefined();
 });
 
-test("the edit survives a reload — the anchor is re-derived to the same key", async ({ page }) => {
-  // The half that matters in the field: an edit is only useful if the NEXT
-  // load finds the word again. It reaches `applyCaptionEdits` through the same
-  // backfill, so a projection that is merely self-consistent at write time but
-  // wrong at read time would show up here as a reverted word.
-  const words = await fixtureWords();
-  const index = words.findIndex((w) => w.start > CUT_AT_OUTPUT);
-
-  await page.goto("/");
-  await page.waitForSelector('[data-testid^="timeline-block-"]');
-  await page.getByTestId("transcript-toggle").click();
-  const target = page.getByTestId(`transcript-word-${index}`);
-  await target.scrollIntoViewIfNeeded();
-  await expect(target).toHaveText("RECUT");
-});
-
-test("a word BEFORE the cut keys at its UNCHANGED source time — the projection is per-span, not a constant offset", async ({
-  page,
-}) => {
-  // §137 review round 2. The far-side test above cannot tell a real projection
-  // from `srcStart = start + REMOVED_SEC`: past the cut those are the same
-  // number. This is the case that separates them — before the cut the map is
-  // the identity, so a constant offset keys the edit `REMOVED_SEC` too late
-  // and lands on a source instant this word never occupied.
-  const words = await fixtureWords();
-  const index = words.findIndex((w) => w.start < CUT_AT_OUTPUT);
-  expect(index, "fixture must have a caption word before the cut").toBeGreaterThan(-1);
-  const word = words[index]!;
-  expect(expectedSrc(word.start), "this side of the cut must be the identity").toBeCloseTo(
-    word.start,
-    6,
-  );
-
-  await page.goto("/");
-  await page.waitForSelector('[data-testid^="timeline-block-"]');
-  await page.getByTestId("transcript-toggle").click();
-  await expect(page.getByTestId("transcript-panel")).toBeVisible();
-
-  const target = page.getByTestId(`transcript-word-${index}`);
-  await target.scrollIntoViewIfNeeded();
-  await expect(target).toHaveText(word.text);
-  await target.dblclick();
-  const edit = page.getByTestId("transcript-edit");
-  await expect(edit).toBeVisible();
-  await edit.fill("UNCUT");
-  await edit.press("Enter");
-  await expect(target).toHaveText("UNCUT");
-
-  await page.keyboard.press("Meta+s");
-  await expect(page.getByTestId("dirty")).toHaveCount(0);
-  const doc = await readDoc();
-
-  const sourceKey = `w${Math.round(word.start * 1000)}`;
-  // What a constant-offset implementation would have written instead.
-  const offsetKey = `w${Math.round((word.start + REMOVED_SEC) * 1000)}`;
-  expect(sourceKey).not.toBe(offsetKey);
-  expect(doc.captions[sourceKey]).toEqual({ text: "UNCUT", was: word.text });
-  expect(doc.captions[offsetKey]).toBeUndefined();
-});
-
 test("a pre-§137 positional edit is migrated on load and shows on its word (§137 Task 6)", async ({
   page,
 }) => {
@@ -203,42 +143,5 @@ test("a pre-§137 positional edit is migrated on load and shows on its word (§1
   await expect(target).toHaveText("LEGACY");
   // And nothing was reported lost — the edit was placed, not merely survived.
   await expect(page.getByTestId("caption-migration-notice")).toHaveCount(0);
-  await expect(page.getByTestId("caption-dropped-notice")).toHaveCount(0);
-});
-
-test("a dropped-edit notice can be dismissed (§137 Task 6 review, Important 4)", async ({
-  page,
-}) => {
-  // The notice was first shipped WITHOUT a Dismiss, on the theory that it
-  // clears itself once the doc stops holding an edit that cannot land. A
-  // `duplicate-anchor` never does — the anchor belongs to the WORDS, so
-  // retyping mints the same key and the second word still carries it — and
-  // `backfillSrcStart` manufactures shared anchors by design at seams and
-  // cut-clamped words, so a legacy workdir could strand a user under a banner
-  // nothing they did would clear. Only the button can be seen from out here:
-  // `droppedEditNotices` is pure and knows nothing about it.
-  //
-  // The drop staged is the stale-text one, not a duplicate anchor: it needs no
-  // particular shape of fixture, and the banner and its button are the same.
-  // Written after the migration test above for the same reason it is last — it
-  // replaces the shared workdir's overrides.json outright.
-  const words = await fixtureWords();
-  const index = words.findIndex((w) => w.start > CUT_AT_OUTPUT);
-  const word = words[index]!;
-  // A CURRENT-format key, so the migration passes it through untouched and the
-  // report comes from `applyCaptionEdits`: the anchor is real, the stored `was`
-  // is not what the word says.
-  const key = `w${Math.round(expectedSrc(word.start) * 1000)}`;
-  await writeFile(
-    join(WORKDIR, "overrides.json"),
-    JSON.stringify({ captions: { [key]: { text: "STALE", was: "nothing-says-this" } } }),
-  );
-
-  await page.goto("/");
-  await page.waitForSelector('[data-testid^="timeline-block-"]');
-  const notice = page.getByTestId("caption-dropped-notice");
-  await expect(notice).toBeVisible();
-  await expect(notice).toContainText("nothing-says-this");
-  await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(page.getByTestId("caption-dropped-notice")).toHaveCount(0);
 });

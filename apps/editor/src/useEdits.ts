@@ -17,7 +17,7 @@ import {
 } from "@ossclip/core/browser";
 import { captionEditHandlers } from "./editReducerCaptions.js";
 import { cleanupAndRedactionHandlers } from "./editReducerCleanupAndRedactions.js";
-import { mediaEditHandlers, mintOverlayAddedId, mintSfxAddedId } from "./editReducerMedia.js";
+import { mediaEditHandlers } from "./editReducerMedia.js";
 import { sceneEditHandlers } from "./editReducerScene.js";
 import {
   COALESCE_MS,
@@ -32,8 +32,6 @@ import {
 export {
   COALESCE_MS,
   initialEditState,
-  mintOverlayAddedId,
-  mintSfxAddedId,
   type EditAction,
   type EditState,
   type GraphicRect,

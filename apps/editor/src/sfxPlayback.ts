@@ -34,7 +34,7 @@ export type SfxPlaybackMarker = Pick<SfxMarker, "key" | "atSec" | "soundId" | "g
  * frame or two at 30fps, plus a slow re-render) and far below any deliberate
  * scrub worth calling a seek.
  */
-export const SFX_SEEK_JUMP_SEC = 0.75;
+const SFX_SEEK_JUMP_SEC = 0.75;
 
 /**
  * The placements crossed since the last sample.

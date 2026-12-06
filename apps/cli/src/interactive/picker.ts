@@ -160,7 +160,7 @@ function kdialogPickerCommand(mode: PickMode, startDir?: string): { bin: string;
   return { bin: "kdialog", args: [flag, startDir ?? ".", `Video files(${globs()})`] };
 }
 
-export function pickerCommand(
+function pickerCommand(
   d: PickerDeps,
   mode: PickMode,
   startDir?: string,
@@ -185,7 +185,7 @@ export function pickerCommand(
  * (stderr is prose that varies by version and locale), and the caller's
  * fallback is the typed-path prompt, which is the right next step either way.
  */
-export function parsePickerResult(stdout: string): string | undefined {
+function parsePickerResult(stdout: string): string | undefined {
   const picked = stdout.trim();
   return picked === "" ? undefined : picked;
 }
@@ -243,7 +243,7 @@ const BENIGN_STDERR_PREFIXES = ["Gtk-Message:", "Gdk-", "qt.", "kf."];
  *
  * Pure so the wording is pinned without a dialog, which blocks on a human.
  */
-export function pickerFailureNotice(
+function pickerFailureNotice(
   bin: string,
   stdout: string,
   stderr: string,

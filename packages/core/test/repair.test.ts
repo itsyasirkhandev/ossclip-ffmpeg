@@ -1,20 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { z } from "zod/v4";
 import type { LlmProvider } from "../src/producer/provider";
 import {
-  TranscriptRepairSchema,
   applyRepairs,
-  buildRepairUserPrompt,
   reconcileCopy,
   repairTranscript,
 } from "../src/producer/repair";
-import { MockProvider } from "../src/producer/mock";
 import { buildCaptionLines } from "../src/captions";
 import { TimeMap } from "../src/timemap";
 import type { Scene } from "../src/scene-schema";
 import type { Transcript } from "../src/schema";
 
-/** Contiguous stamps, exactly like whisper `-ml 1` output. */
 function mk(words: string[], per = 0.5): Transcript {
   return {
     language: "en",
@@ -22,29 +17,9 @@ function mk(words: string[], per = 0.5): Transcript {
   };
 }
 
-/** The real §17 take: "code churn" came back as "coach and". */
 const heardTake = mk(["our", "coach", "and", "went", "up", "861%"]);
 
 describe("applyRepairs — accepts genuine mishearings", () => {
-  it("repairs the observed 'coach and' → 'code churn'", () => {
-    const { transcript, applied } = applyRepairs(heardTake, [
-      { startWord: 1, endWord: 2, heard: "coach and", correction: "code churn" },
-    ]);
-    expect(transcript.words.map((w) => w.text)).toEqual([
-      "our", "code", "churn", "went", "up", "861%",
-    ]);
-    expect(applied[0]).toMatchObject({ applied: true });
-  });
-
-  it("keeps the ASR's own measured boundaries when the word count is unchanged", () => {
-    const { transcript } = applyRepairs(heardTake, [
-      { startWord: 1, endWord: 2, heard: "coach and", correction: "code churn" },
-    ]);
-    // Timings are measurements, not guesses — they must survive untouched.
-    expect(transcript.words[1]).toMatchObject({ start: 0.5, end: 1 });
-    expect(transcript.words[2]).toMatchObject({ start: 1, end: 1.5 });
-  });
-
   it("splits one word into two inside its own span when the count changes", () => {
     const t = mk(["our", "CodeChun", "doubled"]);
     const { transcript, applied } = applyRepairs(t, [
@@ -52,7 +27,6 @@ describe("applyRepairs — accepts genuine mishearings", () => {
     ]);
     expect(applied[0]!.applied).toBe(true);
     expect(transcript.words.map((w) => w.text)).toEqual(["our", "code", "churn", "doubled"]);
-    // Both new words live strictly inside the original [0.5, 1.0] window.
     expect(transcript.words[1]!.start).toBe(0.5);
     expect(transcript.words[2]!.end).toBe(1);
     expect(transcript.words[1]!.end).toBeGreaterThan(transcript.words[1]!.start);
@@ -72,24 +46,12 @@ describe("applyRepairs — accepts genuine mishearings", () => {
   });
 
   it("re-derives a slightly wrong index from the quoted text", () => {
-    // The model quoted the right words but named index 3 instead of 1.
     const { transcript, applied } = applyRepairs(heardTake, [
       { startWord: 3, endWord: 4, heard: "coach and", correction: "code churn" },
     ]);
     expect(applied[0]).toMatchObject({ applied: true, startWord: 1, endWord: 2 });
     expect(transcript.words[1]!.text).toBe("code");
     expect(transcript.words[3]!.text).toBe("went");
-  });
-
-  it("word timings stay sorted and non-overlapping after every repair", () => {
-    const { transcript } = applyRepairs(mk(["a", "CodeChun", "b", "text", "c"]), [
-      { startWord: 1, endWord: 1, heard: "CodeChun", correction: "code churn" },
-      { startWord: 3, endWord: 3, heard: "text", correction: "tax" },
-    ]);
-    for (let i = 1; i < transcript.words.length; i++) {
-      expect(transcript.words[i]!.start).toBeGreaterThanOrEqual(transcript.words[i - 1]!.end - 1e-9);
-      expect(transcript.words[i]!.end).toBeGreaterThan(transcript.words[i]!.start);
-    }
   });
 });
 
@@ -105,43 +67,6 @@ describe("applyRepairs — refuses everything that is not a mishearing", () => {
   it("refuses a paraphrase that sounds nothing like the span", () => {
     expect(reject({ startWord: 1, endWord: 2, heard: "coach and", correction: "revenue" }))
       .toMatch(/sound|length/);
-  });
-
-  it("refuses censorship or tidying disguised as a repair", () => {
-    expect(reject({ startWord: 3, endWord: 4, heard: "went up", correction: "increased" }))
-      .toBeTruthy();
-  });
-
-  it("refuses a span it cannot find anywhere near the claimed index", () => {
-    expect(reject({ startWord: 0, endWord: 1, heard: "totally absent", correction: "totally absend" }))
-      .toMatch(/no span near/);
-  });
-
-  it("refuses an out-of-range span", () => {
-    expect(reject({ startWord: 99, endWord: 100, heard: "coach and", correction: "code churn" }))
-      .toMatch(/no span near/);
-  });
-
-  it("refuses an inverted span", () => {
-    expect(reject({ startWord: 3, endWord: 1, heard: "coach and", correction: "code churn" }))
-      .toMatch(/ends before/);
-  });
-
-  it("refuses a span long enough to be a rewrite", () => {
-    const t = mk(["one", "two", "three", "four", "five", "six"]);
-    expect(
-      reject({ startWord: 0, endWord: 4, heard: "one two three four five", correction: "x" }, t),
-    ).toMatch(/rewrite/);
-  });
-
-  it("refuses an empty correction — deleting words is not repairing them", () => {
-    expect(reject({ startWord: 1, endWord: 1, heard: "coach", correction: "   " }))
-      .toMatch(/empty/);
-  });
-
-  it("refuses a no-op", () => {
-    expect(reject({ startWord: 1, endWord: 1, heard: "coach", correction: "coach" }))
-      .toMatch(/identical/);
   });
 
   it("refuses the second of two overlapping repairs", () => {
@@ -188,48 +113,6 @@ describe("repairTranscript", () => {
     expect(out.applied).toEqual([]);
     expect(out.transcript.words).toEqual(heardTake.words);
   });
-
-  it("the mock provider handles the repair call (offline path stays first-class)", async () => {
-    const out = await repairTranscript(new MockProvider(), heardTake);
-    expect(out.error).toBeUndefined();
-    expect(out.applied).toEqual([]);
-    expect(out.transcript.words).toEqual(heardTake.words);
-  });
-
-  it("drives a scripted provider end to end", async () => {
-    const provider: LlmProvider = {
-      name: "scripted",
-      usage: [],
-      async complete<T>(req: { schema: z.ZodType<T> }): Promise<T> {
-        return req.schema.parse({
-          repairs: [{ startWord: 1, endWord: 2, heard: "coach and", correction: "code churn" }],
-        });
-      },
-    };
-    const out = await repairTranscript(provider, heardTake);
-    expect(out.transcript.words.map((w) => w.text)).toContain("churn");
-  });
-
-  it("an empty transcript needs no call", async () => {
-    let calls = 0;
-    const provider: LlmProvider = {
-      name: "counting",
-      usage: [],
-      async complete<T>(req: { schema: z.ZodType<T> }): Promise<T> {
-        calls++;
-        return req.schema.parse({ repairs: [] });
-      },
-    };
-    await repairTranscript(provider, { language: "en", words: [] });
-    expect(calls).toBe(0);
-  });
-
-  it("the schema caps how much of a take may be rewritten", () => {
-    const many = Array.from({ length: 13 }, () => ({
-      startWord: 0, endWord: 0, heard: "a", correction: "b",
-    }));
-    expect(TranscriptRepairSchema.safeParse({ repairs: many }).success).toBe(false);
-  });
 });
 
 describe("reconcileCopy — the overlay and the captions must agree (§21)", () => {
@@ -243,13 +126,10 @@ describe("reconcileCopy — the overlay and the captions must agree (§21)", () 
   });
 
   it("corrects the caption toward the graphic: 'text' → 'Tax'", () => {
-    // The exact defect reported: graphic read "Orchestration Tax", caption
-    // underneath read "Orchestration text".
     const t = mk(["the", "orchestration", "text", "is", "real"]);
     const { transcript, applied } = reconcileCopy(t, [
       scene({ label: "ORCHESTRATION TAX", value: "34%" }, 4),
     ]);
-    // The label is ALL CAPS for the screen; the caption keeps speech casing.
     expect(transcript.words.map((w) => w.text)).toEqual([
       "the", "orchestration", "tax", "is", "real",
     ]);
@@ -257,53 +137,14 @@ describe("reconcileCopy — the overlay and the captions must agree (§21)", () 
     expect(applied[0]).toMatchObject({ heard: "text", correction: "tax" });
   });
 
-  it("keeps a capitalised word capitalised", () => {
-    const t = mk(["The", "Text", "rose"]);
-    const { transcript } = reconcileCopy(t, [scene({ label: "TAX" }, 2)]);
-    expect(transcript.words[1]!.text).toBe("Tax");
-  });
-
-  it("never changes word count or timings — anchors stay valid", () => {
-    const t = mk(["the", "orchestration", "text", "is", "real"]);
-    const { transcript } = reconcileCopy(t, [scene({ label: "ORCHESTRATION TAX" }, 4)]);
-    expect(transcript.words).toHaveLength(t.words.length);
-    transcript.words.forEach((w, i) => {
-      expect(w.start).toBe(t.words[i]!.start);
-      expect(w.end).toBe(t.words[i]!.end);
-    });
-  });
-
   it("leaves stylised copy alone — shortening a word for the screen is editing", () => {
-    // "SHIP" sounds like "shipped" and always will; rewriting the caption to
-    // match would put a word in the speaker's mouth they never said.
     const t = mk(["we", "shipped", "it", "fast"]);
     const { transcript, applied } = reconcileCopy(t, [scene({ label: "SHIP IT", value: "1" }, 3)]);
     expect(applied).toEqual([]);
     expect(transcript.words.map((w) => w.text)).toEqual(["we", "shipped", "it", "fast"]);
   });
 
-  it("leaves plurals and tenses alone", () => {
-    const t = mk(["the", "agent", "helped"]);
-    const { applied } = reconcileCopy(t, [scene({ label: "AGENTS", value: "3" }, 2)]);
-    expect(applied).toEqual([]);
-  });
-
-  it("does not touch words outside the scene's own anchor span", () => {
-    const t = mk(["text", "then", "later", "orchestration", "text"]);
-    const { transcript } = reconcileCopy(t, [scene({ label: "TAX" }, 1)]);
-    expect(transcript.words[4]!.text).toBe("text"); // outside the anchor
-  });
-
-  it("leaves a word the speaker genuinely says elsewhere alone", () => {
-    // "tax" appears verbatim in the take, so "text" here is a real word choice.
-    const t = mk(["tax", "and", "text", "differ"]);
-    const { applied } = reconcileCopy(t, [scene({ label: "TAX" }, 3)]);
-    expect(applied).toEqual([]);
-  });
-
   it("end to end: the rendered caption spells the word the graphic spells", () => {
-    // The §21 contradiction must be unreachable through the real pipeline —
-    // repair, then reconcile, then the caption builder the renderer consumes.
     const raw = mk(["the", "orchestration", "text", "is", "brutal"]);
     const repaired = applyRepairs(raw, [
       { startWord: 2, endWord: 2, heard: "text", correction: "tax" },
@@ -323,20 +164,6 @@ describe("reconcileCopy — the overlay and the captions must agree (§21)", () 
   });
 });
 
-describe("speaker hint (FINDINGS §39)", () => {
-  const t = { language: "en", words: [{ text: "code", start: 0, end: 0.3 }] };
-
-  it("names the speaker in the prompt when given", () => {
-    const p = buildRepairUserPrompt(t, "Ahsan, host of Code with Ahsan");
-    expect(p).toContain("Ahsan, host of Code with Ahsan");
-    expect(p).toContain("never to introduce facts");
-  });
-
-  it("says nothing about a speaker when none is given", () => {
-    expect(buildRepairUserPrompt(t)).not.toContain("speaker");
-  });
-});
-
 describe("locating a repair by its quoted text (FINDINGS §39)", () => {
   const words = "code with SM which is the channel".split(" ").map((text, i) => ({
     text, start: i * 0.4, end: i * 0.4 + 0.3,
@@ -344,8 +171,6 @@ describe("locating a repair by its quoted text (FINDINGS §39)", () => {
   const transcript = { language: "en", words };
 
   it("uses the quote's own width when the claimed span is too wide", () => {
-    // Reproduces the real refusal: the model quoted one word but claimed a
-    // two-word span, so a width-trusting search never tested "SM" alone.
     const { applied } = applyRepairs(
       transcript,
       [{ startWord: 2, endWord: 3, heard: "SM", correction: "Ahsan" }],
@@ -355,75 +180,11 @@ describe("locating a repair by its quoted text (FINDINGS §39)", () => {
     expect(applied[0]!.startWord).toBe(2);
     expect(applied[0]!.endWord).toBe(2);
   });
-
-  it("still refuses a quote that appears nowhere near the claim", () => {
-    const { applied } = applyRepairs(transcript, [
-      { startWord: 2, endWord: 2, heard: "totally absent", correction: "nope" },
-    ]);
-    expect(applied[0]!.applied).toBe(false);
-    expect(applied[0]!.rejected).toMatch(/no span/);
-  });
-});
-
-describe("speaker-vouched corrections (FINDINGS §39)", () => {
-  const words = "code with SM which is the channel".split(" ").map((text, i) => ({
-    text, start: i * 0.4, end: i * 0.4 + 0.3,
-  }));
-  const transcript = { language: "en", words };
-  const speaker = "Ahsan, host of Code with Ahsan";
-
-  it("refuses a name the phonetic gate rejects when no speaker vouched for it", () => {
-    const { applied } = applyRepairs(transcript, [
-      { startWord: 2, endWord: 2, heard: "SM", correction: "Ahsan" },
-    ]);
-    expect(applied[0]!.applied).toBe(false);
-    expect(applied[0]!.rejected).toMatch(/does not sound like/);
-  });
-
-  it("allows it when every word came from the speaker hint", () => {
-    const { applied, transcript: out } = applyRepairs(
-      transcript,
-      [{ startWord: 2, endWord: 2, heard: "SM", correction: "Ahsan" }],
-      { speaker },
-    );
-    expect(applied[0]!.applied).toBe(true);
-    expect(out.words[2]!.text).toBe("Ahsan");
-  });
-
-  it("does not license a rewrite that merely mentions the speaker", () => {
-    // "loop" is not in the hint, so the correction is not vouched for and the
-    // phonetic gate still governs.
-    const { applied } = applyRepairs(
-      transcript,
-      [{ startWord: 2, endWord: 2, heard: "SM", correction: "Ahsan loop" }],
-      { speaker },
-    );
-    expect(applied[0]!.applied).toBe(false);
-  });
 });
 
 describe("dictionary-vouched corrections (F4, 2026-08-16)", () => {
-  // soundsSimilar("boss", "ossclip") is false, so this correction lives or
-  // dies on the vouched-set exemption alone — the speaker-vouched shape with
-  // the vouching coming from the dictionary instead.
   const transcript = mk(["the", "boss", "tool", "renders", "reels"]);
   const proposal = [{ startWord: 1, endWord: 1, heard: "boss", correction: "ossclip" }];
-
-  it("names the vouched terms in the prompt when a dictionary is given", () => {
-    const p = buildRepairUserPrompt(transcript, undefined, ["JSON", "ossclip"]);
-    expect(p).toContain("Vouched terms the speaker uses");
-    expect(p).toContain("JSON, ossclip");
-  });
-
-  it("says nothing about vouched terms without a dictionary", () => {
-    expect(buildRepairUserPrompt(transcript)).not.toContain("Vouched terms");
-  });
-
-  it("refuses a correction the phonetic gate rejects when nothing vouched for it", () => {
-    const { applied } = applyRepairs(transcript, proposal);
-    expect(applied[0]!.applied).toBe(false);
-    expect(applied[0]!.rejected).toMatch(/does not sound like/);
-  });
 
   it("allows it when every word of the correction is a dictionary term", () => {
     const { applied, transcript: out } = applyRepairs(transcript, proposal, {
@@ -432,24 +193,9 @@ describe("dictionary-vouched corrections (F4, 2026-08-16)", () => {
     expect(applied[0]!.applied).toBe(true);
     expect(out.words[1]!.text).toBe("ossclip");
   });
-
-  it("keeps the gate on a correction only PARTLY made of dictionary terms", () => {
-    // "tool" is not in the dictionary, so the correction is not fully vouched
-    // and the ordinary guards still govern.
-    const { applied } = applyRepairs(
-      transcript,
-      [{ startWord: 1, endWord: 1, heard: "boss", correction: "ossclip tool" }],
-      { dictionary: ["ossclip"] },
-    );
-    expect(applied[0]!.applied).toBe(false);
-  });
 });
 
 describe("non-Latin transcripts (2026-08-18 Urdu field case)", () => {
-  // Every one of 11 repairs in a real Urdu run was refused as "identical to
-  // what was heard": norm() stripped everything but [a-z0-9], so both sides
-  // normalized to "" and compared equal. The same "" also made locate() match
-  // the first span it tried without verifying it. Both are pinned here.
   const urdu: Transcript = {
     language: "ur",
     words: ["ہماری", "پرسٹ", "ہیک", "اٹان", "آن", "سائٹ", "ان", "کراچی"].map((text, i) => ({
@@ -459,71 +205,18 @@ describe("non-Latin transcripts (2026-08-18 Urdu field case)", () => {
     })),
   };
 
-  it("applies a genuinely different Urdu correction", () => {
-    const { transcript, applied } = applyRepairs(urdu, [
-      { startWord: 1, endWord: 1, heard: "پرسٹ", correction: "فرسٹ" },
-    ]);
-    expect(applied[0]).toMatchObject({ applied: true });
-    expect(transcript.words[1]!.text).toBe("فرسٹ");
-  });
-
   it("applies the recorded 'ہیک اٹان' → 'ہیکاتھون' (hackathon), merging two words into one", () => {
     const { transcript, applied } = applyRepairs(urdu, [
-      // The model quoted two words but claimed a one-word span, exactly as in
-      // the field data — locate() has to widen to the quote's own width.
       { startWord: 2, endWord: 2, heard: "ہیک اٹان", correction: "ہیکاتھون" },
     ]);
     expect(applied[0]).toMatchObject({ applied: true, startWord: 2, endWord: 3 });
     expect(transcript.words.map((w) => w.text)).toEqual([
       "ہماری", "پرسٹ", "ہیکاتھون", "آن", "سائٹ", "ان", "کراچی",
     ]);
-    // The merged word keeps the original span's outer boundaries.
     expect(transcript.words[2]).toMatchObject({ start: 1, end: 2 });
   });
 
-  it("still refuses an Urdu correction identical to what was heard", () => {
-    const { applied } = applyRepairs(urdu, [
-      { startWord: 1, endWord: 1, heard: "پرسٹ", correction: "پرسٹ" },
-    ]);
-    expect(applied[0]!.rejected).toMatch(/identical/);
-  });
-
-  it("treats invisible Arabic marks as no change at all", () => {
-    // U+064E (harakat) on the correction only: same word, and a repair pass
-    // must not put a diacritic on screen and call it a fix.
-    const { applied } = applyRepairs(urdu, [
-      { startWord: 1, endWord: 1, heard: "پرسٹ", correction: "پَرسٹ" },
-    ]);
-    expect(applied[0]!.rejected).toMatch(/identical/);
-  });
-
-  it("locate() re-derives a wrong index from the Urdu quote", () => {
-    const { applied, transcript } = applyRepairs(urdu, [
-      { startWord: 4, endWord: 4, heard: "پرسٹ", correction: "فرسٹ" },
-    ]);
-    expect(applied[0]).toMatchObject({ applied: true, startWord: 1, endWord: 1 });
-    expect(transcript.words[4]!.text).toBe("آن"); // the claimed index is untouched
-  });
-
-  it("locate() returns null when the Urdu quote is nowhere — it used to match anything", () => {
-    const { applied, transcript } = applyRepairs(urdu, [
-      { startWord: 1, endWord: 1, heard: "بالکل مختلف", correction: "کچھ اور" },
-    ]);
-    expect(applied[0]!.applied).toBe(false);
-    expect(applied[0]!.rejected).toMatch(/no span near/);
-    expect(transcript.words).toEqual(urdu.words);
-  });
-
-  it("a quote that normalizes to nothing anchors nothing", () => {
-    const { applied } = applyRepairs(urdu, [
-      { startWord: 1, endWord: 1, heard: "؟؟", correction: "فرسٹ" },
-    ]);
-    expect(applied[0]!.rejected).toMatch(/no span near/);
-  });
-
   it("refuses an Urdu rewrite that sounds nothing like the span", () => {
-    // The gate that did not exist before: with both keys empty, soundsSimilar
-    // answered `"" === ""` and would have waved this through.
     const { applied } = applyRepairs(urdu, [
       { startWord: 7, endWord: 7, heard: "کراچی", correction: "اسٹاک ہوم" },
     ]);

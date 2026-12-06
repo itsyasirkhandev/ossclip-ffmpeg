@@ -164,7 +164,7 @@ export function scheduleIso(local: string): string | null {
  * string — `toISOString()` here would silently shift the user's slot by their
  * UTC offset. Built from the local getters for that reason.
  */
-export function toLocalInputValue(d: Date): string {
+function toLocalInputValue(d: Date): string {
   const pad = (n: number): string => String(n).padStart(2, "0");
   return (
     `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` +

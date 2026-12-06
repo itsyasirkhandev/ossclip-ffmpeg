@@ -36,14 +36,14 @@ const VIDEO_EXT_SET = new Set<string>(VIDEO_EXTENSIONS);
  * check has already committed to the current one, so a 999.7 MB screen
  * recording printed "1000 MB" next to a sibling's "1.1 GB".
  */
-export function humanSize(bytes: number): string {
+function humanSize(bytes: number): string {
   if (bytes < 1_000) return `${bytes} B`;
   if (bytes < 999_500) return `${Math.round(bytes / 1_000)} kB`;
   if (bytes < 999_500_000) return `${Math.round(bytes / 1_000_000)} MB`;
   return `${(bytes / 1_000_000_000).toFixed(1)} GB`;
 }
 
-export function relativeAge(msInput: number): string {
+function relativeAge(msInput: number): string {
   // A file copied off a camera with an unset clock carries an mtime years
   // ahead, which reaches here as a NEGATIVE age. Clamped rather than special
   // cased: "just now" is the honest label for "not older than now". Such
@@ -67,7 +67,7 @@ export function relativeAge(msInput: number): string {
  * ones. The remainder is sliced off the ORIGINAL string, so it keeps whatever
  * separators the platform actually uses.
  */
-export function tildeify(path: string, home: string): string {
+function tildeify(path: string, home: string): string {
   const fold = (s: string): string => s.replaceAll("\\", "/");
   if (!fold(path).startsWith(`${fold(home)}/`)) return path;
   // Folding swaps separators in place, so `path` and `home` have the same
@@ -76,7 +76,7 @@ export function tildeify(path: string, home: string): string {
   return `~${path.slice(home.length)}`;
 }
 
-export function likelyDirs(d: {
+function likelyDirs(d: {
   platform: NodeJS.Platform;
   cwd: string;
   home: string;

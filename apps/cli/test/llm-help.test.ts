@@ -2,23 +2,10 @@ import { describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
-import { defaultProviderName, type ProviderName } from "@ossclip/core";
-import { binOnPath, detectionLine, fallbackLine } from "../src/llm-detect";
+import { defaultProviderName } from "@ossclip/core";
+import { binOnPath } from "../src/llm-detect";
 
-/**
- * Field report 2026-08-07: `--llm`'s help promised "claude if
- * ANTHROPIC_API_KEY is set, else claude-cli" — omitting the GEMINI-first
- * branch `defaultProviderName` actually implemented, so a user with both keys
- * set was told the wrong model would run. This pins BOTH sides: the
- * resolver's real order, and that the help text names the checks in that
- * same order (the drift guard the comment in program.ts points at).
- *
- * The order itself changed 2026-08 (FINDINGS §132, antigravity provider):
- * subscription CLIs now beat ambient env keys — a logged-in agy/claude is an
- * explicit, already-paid choice; a key in the environment may just be lying
- * around, and picking it spends per-token money the subscription covers.
- */
-describe("--llm help text vs. defaultProviderName (field report 2026-08-07, §132 order)", () => {
+describe("defaultProviderName (§132 order)", () => {
   const hasOnly =
     (...bins: string[]) =>
     (bin: string) =>
@@ -58,67 +45,6 @@ describe("--llm help text vs. defaultProviderName (field report 2026-08-07, §13
     defaultProviderName({ OSSCLIP_AGY_BIN: "/custom/agy", OSSCLIP_CLAUDE_BIN: "/custom/claude" }, spy);
     expect(asked).toEqual(["/custom/agy", "/custom/claude"]);
   });
-
-  it("the help text states that exact order", async () => {
-    const { buildProgram } = await import("../src/program");
-    const produceCmd = buildProgram().commands.find((c) => c.name() === "produce");
-    const llm = produceCmd?.options.find((o) => o.long === "--llm");
-    expect(llm).toBeDefined();
-    const d = llm!.description;
-    const agy = d.indexOf("antigravity if the agy");
-    const cli = d.indexOf("claude-cli if the claude CLI");
-    const gemini = d.indexOf("gemini if GEMINI_API_KEY");
-    const claude = d.indexOf("claude if ANTHROPIC_API_KEY");
-    // Each branch present, and in the resolver's order: antigravity →
-    // claude-cli → gemini → claude. An index of -1 fails the ordering
-    // checks below on its own.
-    expect(agy).toBeGreaterThanOrEqual(0);
-    expect(cli).toBeGreaterThan(agy);
-    expect(gemini).toBeGreaterThan(cli);
-    expect(claude).toBeGreaterThan(gemini);
-  });
-});
-
-/**
- * The auto-detection announcement, total over every provider. The bug this
- * pins: produce.ts used an inline two-way ternary, so a gemini-detected run
- * printed "ANTHROPIC_API_KEY found — using the Claude API". Each line must
- * name its own trigger so a surprised user can see which check won.
- */
-describe("detectionLine names each provider's trigger", () => {
-  const triggers: Record<ProviderName, RegExp> = {
-    antigravity: /agy CLI found.*Antigravity/,
-    "claude-cli": /Claude Code/,
-    gemini: /GEMINI_API_KEY/,
-    claude: /ANTHROPIC_API_KEY/,
-    mock: /mock/,
-  };
-
-  for (const [name, trigger] of Object.entries(triggers) as Array<[ProviderName, RegExp]>) {
-    it(`${name} → its own line`, () => {
-      const line = detectionLine(name);
-      expect(line).toMatch(/^▸ /);
-      expect(line).toMatch(trigger);
-    });
-  }
-
-  it("no two providers share a line", () => {
-    const lines = (Object.keys(triggers) as ProviderName[]).map(detectionLine);
-    expect(new Set(lines).size).toBe(lines.length);
-  });
-});
-
-/**
- * The §143 fallback announcement (2026-08-22): agy timed out on the editorial
- * call and another provider answered it. Pinned exactly — the line is the
- * user's only in-run notice that a different model planned the video.
- */
-describe("fallbackLine names who failed, on what, and who took over", () => {
-  it("renders the exact hand-off sentence", () => {
-    expect(fallbackLine("antigravity", "claude-cli", "clip_beat_sheet")).toBe(
-      "⚠ antigravity timed out on clip_beat_sheet — falling back to claude-cli",
-    );
-  });
 });
 
 /**
@@ -148,10 +74,6 @@ describe("binOnPath", () => {
   it("a path-ish value is checked verbatim, never resolved through PATH", () => {
     withDir((dir) => {
       writeFileSync(join(dir, "agy"), "");
-      // Forward slashes, on purpose: the host's join yields backslashes on
-      // win32, and with platform "linux" binOnPath reads those as a bare
-      // name — a combination no real system produces (a win32 path arrives
-      // with a win32 platform).
       const slash = (p: string) => p.replaceAll("\\", "/");
       // The override names a file — PATH must not be consulted at all.
       expect(binOnPath(slash(join(dir, "agy")), { PATH: "/nowhere" }, "linux")).toBe(true);

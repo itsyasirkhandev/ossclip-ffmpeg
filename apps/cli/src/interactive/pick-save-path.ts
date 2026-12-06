@@ -18,13 +18,13 @@ import { clackUnwrappedPrompts, type UnwrappedPrompts } from "./prompts";
  * injectable prompts/fs seam shaped like thumbnail-approve's ApprovePrompts.
  */
 
-export const SAVE_DEFAULT = "__save_default__";
-export const SAVE_HERE = "__save_here__";
-export const SAVE_UP = "__save_up__";
-export const SAVE_TYPE_PATH = "__save_type_path__";
+const SAVE_DEFAULT = "__save_default__";
+const SAVE_HERE = "__save_here__";
+const SAVE_UP = "__save_up__";
+const SAVE_TYPE_PATH = "__save_type_path__";
 
 /** ~20 folders on screen; past that the escape hatch is typing the path. */
-export const FOLDER_CAP = 20;
+const FOLDER_CAP = 20;
 
 /** One readdir row, reduced to what the shaping rules need. */
 export interface DirEntry {
@@ -42,7 +42,7 @@ export interface DirEntry {
  * sentinel. An absolute path never starts with `__`, so the dunder idiom
  * (ask-input's BROWSE_FILE et al) stays collision-free.
  */
-export function savePathOptions(
+function savePathOptions(
   entries: DirEntry[],
   opts: { dir: string; atRoot: boolean; defaultName?: string },
 ): { value: string; label: string; hint?: string }[] {
@@ -84,7 +84,7 @@ export function savePathOptions(
  * the user's — "fixing" it is the exact coercion --source-fit's zod parse
  * exists to prevent.
  */
-export function normalizeOutName(
+function normalizeOutName(
   raw: string | undefined,
 ): { ok: true; name: string } | { ok: false; problem: string } {
   const name = (raw ?? "").trim();

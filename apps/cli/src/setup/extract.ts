@@ -19,7 +19,7 @@ import { join, win32 } from "node:path";
  */
 
 /** Extractors to try, in order. Pure, so the ordering is unit-testable. */
-export function tarCandidates(
+function tarCandidates(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): string[] {

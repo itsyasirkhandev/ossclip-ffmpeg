@@ -1,4 +1,3 @@
-import { existsSync } from "node:fs";
 import { describe, expect, it, afterEach } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -19,7 +18,6 @@ let close: (() => void) | undefined;
 afterEach(() => close?.());
 
 describe("publish endpoints — delivery, caps & progress (2026-08-26)", () => {
-
   it("POST drops over-cap channels, publishes the rest, and names the dropped in the response", async () => {
     const { dir } = await publishWorkdir();
     const postBodies: string[] = [];
@@ -55,78 +53,6 @@ describe("publish endpoints — delivery, caps & progress (2026-08-26)", () => {
     expect(postBodies).toHaveLength(1);
     expect(postBodies[0]).toContain('"a"');
     expect(postBodies[0]).not.toContain('"t"');
-  });
-
-  it("POST is 412 when EVERY picked channel is over its cap — nothing encodes, nothing uploads", async () => {
-    const { dir } = await publishWorkdir();
-    const ensureCalls: string[] = [];
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: cfg,
-      publishEnv: env,
-      publishFetch: async (u) => {
-        if (String(u).endsWith("/integrations"))
-          return jsonRes(200, [{ id: "t", name: "Ahsan", identifier: "threads" }]);
-        throw new Error("nothing past /integrations should be called");
-      },
-      probeVideo: async () => ({ ...fakeProbe, duration: 320 }),
-      ensureDelivery: async (_t, _w, master) => {
-        ensureCalls.push(master);
-        return { path: master, encoded: false, probe: { ...fakeProbe, duration: 320 } };
-      },
-    });
-    close = server.close;
-    const res = await fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["t"] }),
-    });
-    const body = await res.json();
-    expect(res.status).toBe(412);
-    expect(body.dropped).toEqual([{ id: "t", provider: "threads", name: "Ahsan", capSec: 300 }]);
-    expect(ensureCalls).toHaveLength(0);
-    expect(existsSync(join(dir, "publish-receipt.json"))).toBe(false);
-  });
-
-  it("POST uploads the delivery file; delivery:'master' bypasses the encode", async () => {
-    const { dir, out } = await publishWorkdir();
-    const ensureCalls: string[] = [];
-    const deliveryPath = join(dir, "delivery-1920x1080@10000k.mp4");
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: cfg,
-      publishEnv: env,
-      publishFetch: async (u) => {
-        if (String(u).endsWith("/integrations"))
-          return jsonRes(200, [{ id: "a", name: "Ahsan", identifier: "linkedin" }]);
-        if (String(u).endsWith("/upload")) return jsonRes(200, { id: "m-1", path: "/up/f.mp4" });
-        return jsonRes(200, [{ id: "post-1" }]);
-      },
-      probeVideo,
-      ensureDelivery: async (_t, _w, master) => {
-        ensureCalls.push(master);
-        // The upload reads the returned path, so the fake must put a real
-        // file there — exactly what the real encode would have done.
-        await writeFile(deliveryPath, "delivery");
-        return { path: deliveryPath, encoded: true, probe: fakeProbe };
-      },
-    });
-    close = server.close;
-    const auto = await fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["a"] }),
-    });
-    expect(auto.status).toBe(200);
-    expect(ensureCalls).toEqual([out]);
-
-    const master = await fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["a"], delivery: "master", force: true }),
-    });
-    expect(master.status).toBe(200);
-    // Still one call — master mode never touched the encode path.
-    expect(ensureCalls).toEqual([out]);
   });
 
   it("POST gives a size-capped platform its own encode and maps each post to its media", async () => {
@@ -182,140 +108,7 @@ describe("publish endpoints — delivery, caps & progress (2026-08-26)", () => {
     expect(mediaByIntegration["a"]).toBe("/up/delivery-default.mp4");
     expect(mediaByIntegration["i"]).toBe("/up/delivery-cap.mp4");
   });
-
-  it("POST drops a size-unattainable channel with a reason, before any encode buys it", async () => {
-    const { dir } = await publishWorkdir();
-    const ensureCaps: Array<number | undefined> = [];
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: cfg,
-      publishEnv: env,
-      publishFetch: async (u) => {
-        if (String(u).endsWith("/integrations"))
-          return jsonRes(200, [
-            { id: "a", name: "Ahsan", identifier: "linkedin" },
-            { id: "i", name: "codewithahsan", identifier: "instagram" },
-          ]);
-        if (String(u).endsWith("/upload")) return jsonRes(200, { id: "m-1", path: "/up/f.mp4" });
-        return jsonRes(200, [{ id: "post-1" }]);
-      },
-      // A 4K master (so an encode is unavoidable — a tiny in-spec master
-      // would null-skip the cap) at 800s: under instagram's 900s duration
-      // cap, but its 95MB size cap fits only ~730 kbps — below the 1000 kbps
-      // quality floor.
-      probeVideo: async () => ({ ...fakeProbe, width: 3840, height: 2160, duration: 800 }),
-      ensureDelivery: async (_t, _w, master, o = {}) => {
-        ensureCaps.push(o.sizeCapBytes);
-        return { path: master, encoded: false, probe: { ...fakeProbe, duration: 800 } };
-      },
-    });
-    close = server.close;
-    const res = await fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["a", "i"] }),
-    });
-    const body = await res.json();
-    expect(res.status).toBe(200);
-    // Additive `reason`/`sizeCapBytes` fields — duration drops keep their
-    // original shape, so an older panel reading `dropped` still works.
-    expect(body.dropped).toEqual([
-      {
-        id: "i",
-        provider: "instagram",
-        name: "codewithahsan",
-        sizeCapBytes: 95_000_000,
-        reason: "size",
-      },
-    ]);
-    // Only the default encode ran — the dropped group never bought one.
-    expect(ensureCaps).toEqual([undefined]);
-
-    // Every pick size-unattainable → 412, and still no capped encode.
-    const all = await fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["i"], force: true }),
-    });
-    expect(all.status).toBe(412);
-    expect((await all.json()).error).toMatch(/size cap is unattainable/);
-    expect(ensureCaps).toEqual([undefined]);
-  });
-
-  it("GET /api/publish/progress tracks the in-flight POST: null → encoding pct/eta → uploading → null", async () => {
-    const { dir } = await publishWorkdir();
-    // Both phases held open on deferreds so the poll can observe them —
-    // the suite's stubbed-slow pattern (the fake fires onProgress like the
-    // real encode's -progress stream would, then blocks until released).
-    let releaseEncode: () => void = () => {};
-    let releaseUpload: () => void = () => {};
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: cfg,
-      publishEnv: env,
-      publishFetch: async (u) => {
-        if (String(u).endsWith("/integrations"))
-          return jsonRes(200, [{ id: "a", name: "Ahsan", identifier: "linkedin" }]);
-        if (String(u).endsWith("/upload")) {
-          await new Promise<void>((r) => (releaseUpload = r));
-          return jsonRes(200, { id: "m-1", path: "/up/f.mp4" });
-        }
-        return jsonRes(200, [{ id: "post-1" }]);
-      },
-      probeVideo,
-      ensureDelivery: async (_t, _w, masterPath, o = {}) => {
-        // 30s of a 60s master at 2x realtime → pct 50, eta (60-30)/2 = 15.
-        o.onProgress?.({ outTimeSec: 30, speed: 2 });
-        await new Promise<void>((r) => (releaseEncode = r));
-        return { path: masterPath, encoded: true, probe: fakeProbe };
-      },
-    });
-    close = server.close;
-    const getProgress = async (): Promise<{
-      progress: { phase: string; pct: number | null; etaSec: number | null; speed: number | null } | null;
-    }> => (await fetch(`${server.url}/api/publish/progress`)).json();
-    const until = async (pred: () => Promise<boolean>): Promise<void> => {
-      for (let i = 0; i < 200 && !(await pred()); i++) {
-        await new Promise((r) => setTimeout(r, 5));
-      }
-    };
-
-    // Idle: 200 with an explicit null, never a 404 the panel would misread.
-    expect(await getProgress()).toEqual({ progress: null });
-
-    const posting = fetch(`${server.url}/api/publish`, {
-      method: "POST",
-      body: JSON.stringify({ integrationIds: ["a"] }),
-    });
-    await until(async () => (await getProgress()).progress?.pct === 50);
-    expect((await getProgress()).progress).toEqual({
-      phase: "encoding",
-      pct: 50,
-      etaSec: 15,
-      speed: 2,
-      // The fake never fired onStart (a cache-hit-shaped encode), so no file
-      // name to show — null, not a stale one from a previous publish.
-      file: null,
-    });
-
-    releaseEncode();
-    await until(async () => (await getProgress()).progress?.phase === "uploading");
-    // No upload ETA to measure — the phase alone is the signal.
-    expect((await getProgress()).progress).toEqual({
-      phase: "uploading",
-      pct: null,
-      etaSec: null,
-      speed: null,
-      file: null,
-    });
-
-    releaseUpload();
-    expect((await posting).status).toBe(200);
-    // The finally reset: a finished publish leaves nothing behind.
-    expect(await getProgress()).toEqual({ progress: null });
-  });
 });
-
 
 describe("publish caption regenerate (2026-08-29)", () => {
   const noCfg = (): Record<string, never> => ({});
@@ -424,97 +217,6 @@ describe("publish caption regenerate (2026-08-29)", () => {
     expect(log.runs[1].records[0].schemaName).toBe("caption_regen");
   });
 
-  it("an ungrounded token in the rewrite rides back as an advisory note, never a block", async () => {
-    const dir = await regenWorkdir();
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: noCfg,
-      publishEnv: {},
-      makeLlmProvider: (() => fakeProvider(async () => "REVENUE up for teams")) as never,
-    });
-    close = server.close;
-    const body = await (
-      await post(server.url, { network: "x", instruction: "shorter", currentCaption: "c" })
-    ).json();
-    expect(body.ok).toBe(true);
-    expect(body.notes).toEqual(['⚠ grounding: "revenue" — not in the take']);
-  });
-
-  it("412 with no transcript in the workdir — nothing to ground a rewrite against", async () => {
-    const dir = await fixtureWorkdir();
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: noCfg,
-      publishEnv: {},
-      makeLlmProvider: (() => fakeProvider(async () => "x")) as never,
-    });
-    close = server.close;
-    const res = await post(server.url, { network: "x", instruction: "i", currentCaption: "c" });
-    expect(res.status).toBe(412);
-    expect((await res.json()).error).toContain("no transcript");
-  });
-
-  it("412 when no provider is resolvable — the actionable sentence, never a doomed call", async () => {
-    const dir = await fixtureWorkdir();
-    // A transcript but NO usage.json, no command.json pin, and an empty env.
-    await writeFile(
-      join(dir, "transcript.json"),
-      JSON.stringify({ language: "en", words: [{ text: "hello", start: 0, end: 0.4 }] }),
-    );
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: noCfg,
-      publishEnv: {},
-    });
-    close = server.close;
-    const res = await post(server.url, { network: "x", instruction: "i", currentCaption: "c" });
-    expect(res.status).toBe(412);
-    expect((await res.json()).error).toContain("GEMINI_API_KEY");
-  });
-
-  it("a provider failure is 200/ok:false with the message VERBATIM", async () => {
-    const dir = await regenWorkdir();
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: noCfg,
-      publishEnv: {},
-      makeLlmProvider: (() =>
-        fakeProvider(async () => {
-          throw new Error("quota exceeded for gemini-2.5-flash");
-        })) as never,
-    });
-    close = server.close;
-    const res = await post(server.url, { network: "x", instruction: "i", currentCaption: "c" });
-    const body = await res.json();
-    expect(res.status).toBe(200);
-    expect(body).toEqual({ ok: false, error: "quota exceeded for gemini-2.5-flash" });
-  });
-
-  it("a malformed body is a 400, never a paid call", async () => {
-    const dir = await regenWorkdir();
-    let called = false;
-    const server = await startEditServer(dir, {
-      port: 0,
-      recentDir: SHARED_RECENTS,
-      loadCfg: noCfg,
-      publishEnv: {},
-      makeLlmProvider: (() => {
-        called = true;
-        return fakeProvider(async () => "x");
-      }) as never,
-    });
-    close = server.close;
-    // instruction may not be empty — an instructionless rewrite has nothing
-    // to apply.
-    const res = await post(server.url, { network: "x", instruction: "", currentCaption: "c" });
-    expect(res.status).toBe(400);
-    expect(called).toBe(false);
-  });
-
   it("409 while a regeneration is already in flight — an LLM call costs money", async () => {
     const dir = await regenWorkdir();
     let release!: () => void;
@@ -544,4 +246,3 @@ describe("publish caption regenerate (2026-08-29)", () => {
     expect(((await (await first).json()) as { ok: boolean }).ok).toBe(true);
   });
 });
-

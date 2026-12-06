@@ -139,7 +139,7 @@ export interface SpanLike {
  * between spans (inside a removed gap, which the output never shows) resolve to
  * the nearest span edge rather than to nothing.
  */
-export function sourceTimeAt(spans: readonly SpanLike[], outSec: number): number {
+function sourceTimeAt(spans: readonly SpanLike[], outSec: number): number {
   if (spans.length === 0) return outSec;
   for (const sp of spans) {
     if (outSec >= sp.outIn && outSec < sp.outOut) return sp.srcIn + (outSec - sp.outIn);
@@ -169,7 +169,7 @@ export function contentBox(
 }
 
 /** The content rect to render at an OUTPUT time. */
-export function contentRectAtOutput(
+function contentRectAtOutput(
   timeline: readonly ContentRectSegment[],
   spans: readonly SpanLike[],
   outSec: number,
@@ -193,7 +193,7 @@ export function contentRectAtOutput(
  * cannot flash the unframed picture back for one frame. Null only when there
  * is no plan at all, which is the legacy passthrough.
  */
-export function framingWindowAtOutput(
+function framingWindowAtOutput(
   timeline: readonly FramingSegment[],
   spans: readonly SpanLike[],
   outSec: number,

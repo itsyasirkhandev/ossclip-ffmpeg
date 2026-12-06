@@ -34,7 +34,7 @@ export function lastFlagValue(
  * The last of an on/off flag pair in a recorded argv, or `undefined` when
  * neither appears (the config decides). Last wins, as above.
  */
-export function lastBoolFlag(
+function lastBoolFlag(
   args: readonly string[],
   on: string,
   off: string,

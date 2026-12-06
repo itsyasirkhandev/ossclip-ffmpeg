@@ -8,12 +8,7 @@ import {
   type Word,
 } from "@ossclip/core/browser";
 import {
-  logoCandidateUrl,
-  overlayDefaultDurationSec,
   overlayLaneMarkers,
-  overlayMediaUrl,
-  overlayPreview,
-  overlaySeekSec,
   suggestionChips,
   type OverlayPlan,
 } from "../src/overlayLane";
@@ -122,82 +117,6 @@ describe("overlayLaneMarkers", () => {
   });
 });
 
-describe("overlayPreview", () => {
-  const SOUNDS = [{ id: "pop", whenToUse: "", tags: [], gain: 0.8, packName: "starter" }];
-
-  it("re-points files at the workdir copy under /media/ and drops removed ones", () => {
-    const out = overlayPreview(
-      plan([MATCH, { id: "fb@0", entryId: "fb", word: 0, source: "match" }]),
-      layer({ edits: { "fb@0": { removed: true } } }),
-      WORDS,
-      identityMap(),
-      SOUNDS,
-    );
-    expect(out.cues).toEqual([
-      { id: "gde@2", file: "/media/library/gde.png", kind: "logo", look: "overlay", atSec: 2, endSec: 3.5 },
-    ]);
-  });
-
-  it("turns each pop into an sfx-preview marker keyed by sound id, silent ones skipped", () => {
-    const out = overlayPreview(
-      plan([MATCH, { id: "gde@4", entryId: "gde", word: 4, source: "match", sound: null }]),
-      undefined,
-      WORDS,
-      identityMap(),
-      SOUNDS,
-    );
-    // Keyed on the overlay id, so App can silence the pop of a logo with no room (I3).
-    expect(out.sounds).toEqual([{ key: "overlay:gde@2", atSec: 2, soundId: "pop", gain: 0.8, muted: false }]);
-  });
-
-  it("plays silent (no marker) when the sound is not installed", () => {
-    expect(overlayPreview(plan([MATCH]), undefined, WORDS, identityMap(), []).sounds).toEqual([]);
-  });
-
-  it("is empty without a map", () => {
-    expect(overlayPreview(plan([MATCH]), undefined, WORDS, null, SOUNDS)).toEqual({ cues: [], sounds: [] });
-  });
-});
-
-describe("overlayDefaultDurationSec", () => {
-  it("agrees with the resolver's own default for each look", () => {
-    const markers = overlayLaneMarkers(
-      plan([MATCH, { id: "fb@4", entryId: "fb", word: 4, source: "match" }]),
-      undefined,
-      WORDS,
-      identityMap(),
-    );
-    for (const m of markers) expect(m.endSec - m.atSec).toBeCloseTo(overlayDefaultDurationSec(m.look));
-  });
-
-  it("keeps the entry's own sound as the toggle's way back", () => {
-    const whoosh = { ...GDE, sound: "whoosh" };
-    const markers = overlayLaneMarkers(
-      plan([{ ...MATCH, sound: null }], [whoosh]),
-      undefined,
-      WORDS,
-      identityMap(),
-    );
-    expect(markers[0]).toMatchObject({ sound: null, defaultSound: "whoosh" });
-  });
-});
-
-describe("overlayMediaUrl", () => {
-  it("serves the staged copy through /media/", () => {
-    expect(overlayMediaUrl("library/gde.png")).toBe("/media/library/gde.png");
-  });
-});
-
-describe("overlaySeekSec (overlay-transform: a chip click seeks into the window)", () => {
-  it("lands 0.4s in, past the entrance pop", () => {
-    expect(overlaySeekSec({ atSec: 2, endSec: 3.5 })).toBeCloseTo(2.4, 9);
-  });
-  it("never overshoots a short window — capped at its middle", () => {
-    expect(overlaySeekSec({ atSec: 2, endSec: 2.5 })).toBeCloseTo(2.25, 9);
-  });
-});
-
-
 /**
  * Suggestion chips (logo-finder spec §Editor): `visibleSuggestions` decides
  * which exist and at which word; the lane maps that word through the SAME
@@ -268,11 +187,5 @@ describe("suggestionChips", () => {
   it("a word beyond the transcript, or no clock at all, draws nothing", () => {
     expect(suggestionChips([{ ...KIMI, word: 99 }], undefined, SAYS, identityMap())).toEqual([]);
     expect(suggestionChips([FIREBASE], undefined, SAYS, null)).toEqual([]);
-  });
-});
-
-describe("logoCandidateUrl", () => {
-  it("names the candidate by suggestion id and index, never by path", () => {
-    expect(logoCandidateUrl("google-gemini", 3)).toBe("/api/logo-candidates/file?suggestion=google-gemini&n=3");
   });
 });

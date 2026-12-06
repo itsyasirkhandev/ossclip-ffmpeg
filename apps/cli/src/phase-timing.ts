@@ -76,7 +76,7 @@ export class PhaseTimer {
  * zero-padded seconds under an hour ("1m03s", so it can't be misread as
  * 1m30s), minutes only above it.
  */
-export function formatPhaseDuration(ms: number): string {
+function formatPhaseDuration(ms: number): string {
   const sec = ms / 1000;
   if (sec < 60) return `${sec.toFixed(1)}s`;
   if (sec < 3600) {
@@ -112,7 +112,7 @@ export function formatPhaseLine(timings: PhaseTimings, totalMs: number): string 
  * in seconds: an llm plan at 8s and a render at 40 minutes both being ">1m"
  * would erase the very comparison §140 exists to make.
  */
-export function phaseDurationBucket(
+function phaseDurationBucket(
   seconds: number,
 ): "<10s" | "10-60s" | "1-5m" | "5-15m" | ">15m" {
   if (seconds < 10) return "<10s";

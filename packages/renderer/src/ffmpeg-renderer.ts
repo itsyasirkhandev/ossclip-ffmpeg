@@ -30,7 +30,6 @@ import {
   type FfmpegOverlaySpec,
   type FfmpegSfxSpec,
   type FfmpegStageLayoutSpec,
-  type FrameGraphSpec,
 } from "./ffmpeg-filtergraph";
 import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
@@ -43,12 +42,12 @@ import {
 import { rasterizeSvgOverlays } from "./ffmpeg-svg";
 import { ensureFrameAssets } from "./frame-assets";
 import type { RenderJobOptions } from "./render-options";
+import type { FrameGraphSpec } from "./ffmpeg-filtergraph";
 
 export {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
   generateFfconcatScript,
-  type FrameGraphSpec,
 } from "./ffmpeg-filtergraph";
 export { generateAssSubtitles, generateCoverAss } from "./ffmpeg-subtitles";
 

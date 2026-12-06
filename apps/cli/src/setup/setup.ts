@@ -51,7 +51,7 @@ export interface SetupCliOptions {
  * point is that a Windows or Linux user is never the one who finds out the
  * command was wrong (§136).
  */
-export function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
+function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
   if (kind === "model") return "download it by hand — `ossclip doctor` prints the exact curl";
   if (kind === "provider") return "set an API key, or install the agy or claude CLI";
   const pkg = kind === "ffmpeg" ? "ffmpeg" : "whisper-cpp";

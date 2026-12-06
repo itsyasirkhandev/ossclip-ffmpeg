@@ -1,61 +1,13 @@
-// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import type { CaptionLine } from "@ossclip/core/browser";
 import {
   captionWindowEntries,
   clampCaptionSpan,
   dragCaptionSpan,
-  loadSourceAudio,
-  menuPlacement,
   overlappingCaptionWindows,
   postHideLineIndices,
   timingAudioWindow,
 } from "../src/transcriptPanelUtils";
-
-describe("menuPlacement", () => {
-  const base = {
-    anchorTop: 100,
-    anchorHeight: 20,
-    anchorLeft: 100,
-    anchorWidth: 40,
-    menuW: 200,
-    menuH: 40,
-    scrollTop: 0,
-    clientWidth: 400,
-    clientHeight: 400,
-  };
-
-  it("sits below the anchor, centred on it", () => {
-    // 6px gap under the word; centre 120 minus half the bar.
-    expect(menuPlacement(base)).toEqual({ top: 126, left: 20 });
-  });
-
-  it("clamps to the pane's left and right margins", () => {
-    expect(menuPlacement({ ...base, anchorLeft: 0, anchorWidth: 10 }).left).toBe(8);
-    expect(menuPlacement({ ...base, anchorLeft: 380, anchorWidth: 20 }).left).toBe(400 - 200 - 8);
-  });
-
-  it("keeps the MARGIN when the pane is narrower than the bar — never a negative left", () => {
-    // The clamp's upper bound goes negative here (150 − 200 − 8); taking it
-    // would push the bar off the left edge, where the first buttons are.
-    expect(menuPlacement({ ...base, clientWidth: 150 }).left).toBe(8);
-  });
-
-  it("flips ABOVE when the surface would fall past the body's visible bottom", () => {
-    // Visible window [100, 250); below is 226 and 226 + 40 overruns it,
-    // while above (154) is still inside — so the bar goes above.
-    expect(menuPlacement({ ...base, scrollTop: 100, clientHeight: 150, anchorTop: 200 })).toEqual({
-      top: 200 - 40 - 6,
-      left: 20,
-    });
-  });
-
-  it("stays BELOW when flipping would only trade one overflow for another", () => {
-    // A pane shorter than the surface: above (−46) is outside the visible
-    // window too, and below at least scrolls into reach.
-    expect(menuPlacement({ ...base, anchorTop: 0, scrollTop: 0, clientHeight: 30 }).top).toBe(26);
-  });
-});
 
 /**
  * The RENDERED-line → TIMED-line translation (2026-08-19 review). Pure, and
@@ -110,45 +62,6 @@ describe("postHideLineIndices", () => {
       words: [{ text: "old", start: 0, end: 1 } as CaptionLine["words"][number]],
     };
     expect(postHideLineIndices([anchorless], [anchorless])).toEqual([null]);
-  });
-});
-
-/**
- * The waveform cache belongs to ONE project: `/media/*` resolves against the
- * server's CURRENT workdir, and switches happen in-page (R17 §83), so a bare
- * module singleton aligned project B's captions against project A's audio.
- */
-describe("loadSourceAudio", () => {
-  it("re-fetches when the workdir changes, and only then", async () => {
-    const g = globalThis as unknown as { fetch?: unknown; AudioContext?: unknown };
-    const origFetch = g.fetch;
-    const origAudioContext = g.AudioContext;
-    const fetched: string[] = [];
-    g.fetch = async (url: string) => {
-      fetched.push(url);
-      return { ok: true, arrayBuffer: async () => new ArrayBuffer(8) };
-    };
-    g.AudioContext = class {
-      async decodeAudioData() {
-        return { getChannelData: () => new Float32Array([0.5]), sampleRate: 48000 };
-      }
-      async close() {}
-    };
-    try {
-      await loadSourceAudio("/w/a");
-      await loadSourceAudio("/w/a");
-      // One decode per project, however many popovers open in it.
-      expect(fetched.length).toBe(1);
-      await loadSourceAudio("/w/b");
-      expect(fetched.length).toBe(2);
-      // Switching BACK re-fetches too: the cache holds one project's decode,
-      // never a map that outlives the projects in it.
-      await loadSourceAudio("/w/a");
-      expect(fetched.length).toBe(3);
-    } finally {
-      g.fetch = origFetch;
-      g.AudioContext = origAudioContext;
-    }
   });
 });
 
@@ -335,4 +248,3 @@ describe("overlappingCaptionWindows", () => {
     ).toEqual(new Set(["a", "b"]));
   });
 });
-

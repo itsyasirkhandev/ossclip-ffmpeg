@@ -21,79 +21,39 @@ import { reconcileCaptionEdits } from "./caption-report";
 import { editHint } from "./interactive/edit-hint";
 import { isInteractive } from "./interactive/tty";
 import { overridesWriteLine, writeOverrideDoc } from "./overrides-write";
-import { artifactPath } from "./paths";
 import { formatPhaseLine } from "./phase-timing";
 import {
-  actualProvider,
   beatCacheKeyCandidates,
   beatSheetCacheKey,
   clipWindowCacheKey,
-  existingProducerStamp,
   priorSfxPlan,
-  sfxCacheKey,
   transcriptCacheReusable,
 } from "./produce/cache-keys";
 import {
-  cleanupChoicesLine,
-  configuredBaseTheme,
-  coverKeepFraction,
   dictionaryFlag,
-  faceSubject,
-  inferredRetakesEnabled,
   jumpCutsFlag,
-  resolveCaptionsHidden,
-  resolveJumpCuts,
-  resolveLlmEffort,
-  resolveWhisperLanguage,
-  retakeCutsFor,
   reviewFlag,
-  shouldRepairTranscript,
-  validDictionary,
 } from "./produce/editorial-resolvers";
 import {
-  COVER_IN_VIDEO_SUBDIR,
-  colorGradeFlagValue,
   compileRedactPattern,
-  coverInVideoCandidates,
-  coverInVideoFileName,
-  formatRedactionStatus,
   frameWallpaperSource,
   redactStyleFlag,
-  resolveAudioEnhance,
-  resolveCoverInVideo,
-  resolveProductionColorGrade,
-  resolveResolution,
-  resolveSfx,
-  resolveSfxLevel,
-  resolveWatermark,
-  resolveYoutube,
   sfxFlag,
 } from "./produce/flag-resolvers";
 import {
   defaultOutPath,
   isRemoteScreenshotSrc,
   isSafeScreenshotSrc,
-  layoutSlotAspects,
   orphanEditLine,
   planRenderPublicDir,
   planRenderSourceName,
   planScreenshotSrcCopy,
-  replayWorkdirWarning,
   sideImageDestRel,
 } from "./produce/fs-helpers";
 import {
-  AGY_SLOW_NOTICE_MS,
-  FACE_PUNCH_SCALE,
-  framingSubjectAt,
-  punchPlanFor,
   renderCancellation,
   renderSignalAction,
   renderSignalPhaseOf,
-  resolveRenderConcurrency,
-  spanFaceCacheKey,
-  spanFaceMask,
-  spanFaceMaskFromFaces,
-  spanFaceWindows,
 } from "./produce/render-signals";
 import { runAnalyzeStage } from "./produce/stage-analyze";
 import {
@@ -118,23 +78,17 @@ import {
 import type { JumpCutsMode, ProduceOptions, ProduceResult } from "./produce/types";
 
 export {
-  AGY_SLOW_NOTICE_MS, COVER_IN_VIDEO_SUBDIR, FACE_PUNCH_SCALE, actualProvider,
-  artifactPath, beatCacheKeyCandidates, beatSheetCacheKey, captionPackingFor,
-  cleanupChoicesLine, clipWindowCacheKey, colorGradeFlagValue, compileRedactPattern,
-  configuredBaseTheme, coverInVideoCandidates, coverInVideoFileName, coverKeepFraction,
-  defaultOutPath, dictionaryFlag, existingProducerStamp, faceSubject,
-  formatRedactionStatus, frameWallpaperSource, framingSubjectAt, inferredRetakesEnabled,
-  isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag, layoutSlotAspects,
-  mergeRedactions, orphanEditLine, planRenderPublicDir, planRenderSourceName,
-  planScreenshotSrcCopy, priorSfxPlan, punchPlanFor, readApprovedYoutubePack,
+  beatCacheKeyCandidates, beatSheetCacheKey,
+  clipWindowCacheKey, compileRedactPattern,
+  defaultOutPath, dictionaryFlag, 
+  frameWallpaperSource, 
+  isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
+  mergeRedactions, planRenderPublicDir, planRenderSourceName,
+  planScreenshotSrcCopy, priorSfxPlan, readApprovedYoutubePack,
   redactStyleFlag, renderCancellation, renderSignalAction, renderSignalPhaseOf,
-  replayWorkdirWarning, resolveAudioEnhance, resolveCaptionsHidden, resolveCoverInVideo,
-  resolveJumpCuts, resolveLlmEffort, resolveProductionColorGrade, resolveRenderConcurrency,
-  resolveResolution, resolveSfx, resolveSfxLevel, resolveWatermark,
-  resolveWhisperLanguage, resolveYoutube, retakeCutsFor, reviewFlag,
-  sfxCacheKey, sfxFlag, shouldRepairTranscript, sideImageDestRel,
-  spanFaceCacheKey, spanFaceMask, spanFaceMaskFromFaces, spanFaceWindows,
-  thumbnailStep, transcriptCacheReusable, validDictionary, type JumpCutsMode,
+  reviewFlag,
+  sfxFlag, sideImageDestRel,
+  thumbnailStep, transcriptCacheReusable, type JumpCutsMode,
   type ProduceOptions, type ProduceResult, type ThumbnailStepArgs,
 };
 

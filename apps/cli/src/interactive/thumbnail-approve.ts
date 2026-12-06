@@ -32,7 +32,7 @@ const clackApprovePrompts = clackUnwrappedPrompts;
  * formatting (overlay first — it is the one thing the viewer will read) is
  * pinned without a TTY.
  */
-export function formatConceptLines(concept: ThumbnailConcept): string[] {
+function formatConceptLines(concept: ThumbnailConcept): string[] {
   return [
     `  overlay: ${concept.overlayText}`,
     `  scene:   ${concept.scene}`,
@@ -50,7 +50,7 @@ export function formatConceptLines(concept: ThumbnailConcept): string[] {
  * treatment, shared so the image cache key never sees two spellings of one
  * concept.
  */
-export function editedConcept(fields: {
+function editedConcept(fields: {
   scene: string;
   overlayText: string;
   styleNotes: string;

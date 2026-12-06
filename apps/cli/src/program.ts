@@ -5,7 +5,6 @@ import { phaseBucketProps } from "./phase-timing";
 import { produce } from "./produce";
 import { inputSourceUsed, resetInputSource } from "./interactive/ask-input";
 import {
-  concurrencyFlag,
   reenterProgramArgv,
   runProduceWizardAndReenter,
 } from "./program-helpers";
@@ -18,7 +17,6 @@ import {
   saveState,
 } from "./telemetry";
 
-export { concurrencyFlag };
 
 const envFiles = loadEnvFiles();
 

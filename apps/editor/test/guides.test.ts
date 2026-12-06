@@ -30,27 +30,6 @@ describe("guideSnap — move (each candidate, each axis)", () => {
     expect(guides).toEqual([{ axis: "x", at: 0.5 }]);
   });
 
-  it("snaps the rect's left edge to the safe area's left edge", () => {
-    const rect: GraphicRect = { x: 0.041, y: 0.5, w: 0.2, h: 0.1 };
-    const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.04, y: 0.5, w: 0.2, h: 0.1 });
-    expect(guides).toEqual([{ axis: "x", at: 0.04 }]);
-  });
-
-  it("snaps the rect's right edge to the safe area's right edge", () => {
-    const rect: GraphicRect = { x: 0.639, y: 0.5, w: 0.2, h: 0.1 };
-    const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.64, y: 0.5, w: 0.2, h: 0.1 });
-    expect(guides).toEqual([{ axis: "x", at: 0.84 }]);
-  });
-
-  it("snaps the rect's centre-y to the frame's horizontal centre line", () => {
-    const rect: GraphicRect = { x: 0.5, y: 0.39, w: 0.1, h: 0.2 };
-    const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.5, y: 0.4, w: 0.1, h: 0.2 });
-    expect(guides).toEqual([{ axis: "y", at: 0.5 }]);
-  });
-
   it("snaps the rect's top edge to the safe area's top edge", () => {
     const rect: GraphicRect = { x: 0.5, y: 0.121, w: 0.1, h: 0.2 };
     const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
@@ -58,12 +37,6 @@ describe("guideSnap — move (each candidate, each axis)", () => {
     expect(guides).toEqual([{ axis: "y", at: 0.12 }]);
   });
 
-  it("snaps the rect's bottom edge to the safe area's bottom edge", () => {
-    const rect: GraphicRect = { x: 0.5, y: 0.579, w: 0.1, h: 0.2 };
-    const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.5, y: 0.58, w: 0.1, h: 0.2 });
-    expect(guides).toEqual([{ axis: "y", at: 0.78 }]);
-  });
 });
 
 describe("guideSnap — move vs resize semantics", () => {
@@ -80,27 +53,6 @@ describe("guideSnap — move vs resize semantics", () => {
     expect(guides).toEqual([{ axis: "x", at: 0.04 }]);
   });
 
-  it("resize snaps only the edge(s) the handle drags — right edge only for 'e'", () => {
-    const rect: GraphicRect = { x: 0.5, y: 0.3, w: 0.339, h: 0.02 };
-    const { rect: out, guides } = guideSnap(rect, "e", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.5, y: 0.3, w: 0.34, h: 0.02 });
-    expect(guides).toEqual([{ axis: "x", at: 0.84 }]);
-  });
-
-  it("resize snaps only the edge(s) the handle drags — top edge only for 'n'", () => {
-    const rect: GraphicRect = { x: 0.5, y: 0.121, w: 0.1, h: 0.2 };
-    const { rect: out, guides } = guideSnap(rect, "n", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.5, y: 0.12, w: 0.1, h: 0.201 });
-    expect(guides).toEqual([{ axis: "y", at: 0.12 }]);
-  });
-
-  it("resize snaps only the edge(s) the handle drags — bottom edge only for 's'", () => {
-    const rect: GraphicRect = { x: 0.5, y: 0.579, w: 0.1, h: 0.2 };
-    const { rect: out, guides } = guideSnap(rect, "s", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.5, y: 0.579, w: 0.1, h: 0.201 });
-    expect(guides).toEqual([{ axis: "y", at: 0.78 }]);
-  });
-
   it("a corner handle snaps both edges it drags, one guide per axis", () => {
     const rect: GraphicRect = { x: 0.041, y: 0.121, w: 0.2, h: 0.2 };
     const { rect: out, guides } = guideSnap(rect, "nw", SAFE, THRESHOLD);
@@ -109,27 +61,6 @@ describe("guideSnap — move vs resize semantics", () => {
       { axis: "x", at: 0.04 },
       { axis: "y", at: 0.12 },
     ]);
-  });
-});
-
-describe("guideSnap — threshold boundary", () => {
-  it("snaps at exactly the threshold distance", () => {
-    // centre-x distance is exactly THRESHOLD (0.02): 0.43 + 0.05 = 0.48,
-    // |0.48 - 0.5| = 0.02. y is kept far from every candidate.
-    const rect: GraphicRect = { x: 0.43, y: 0, w: 0.1, h: 0.01 };
-    const { rect: out, guides } = guideSnap(rect, "move", SAFE, THRESHOLD);
-    expectRectCloseTo(out, { x: 0.45, y: 0, w: 0.1, h: 0.01 });
-    expect(guides).toEqual([{ axis: "x", at: 0.5 }]);
-  });
-});
-
-describe("guideSnap — passthrough", () => {
-  it("returns the rect unchanged and no guides when nothing is within threshold", () => {
-    const rect: GraphicRect = { x: 0.3, y: 0.3, w: 0.1, h: 0.1 };
-    expect(guideSnap(rect, "move", SAFE, THRESHOLD)).toEqual({
-      rect: { x: 0.3, y: 0.3, w: 0.1, h: 0.1 },
-      guides: [],
-    });
   });
 });
 

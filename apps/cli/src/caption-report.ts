@@ -30,7 +30,7 @@ import type {
  */
 
 /** One drop, as a console line. Three cases, and the caller must not merge them. */
-export function captionDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
+function captionDropLine(drop: AppliedCaptionEdits["dropped"][number]): string {
   // `found: null` used to be interpolated straight into the sentence, so a
   // word the cut removed reported `the transcript now has "null"` — the one
   // case §137 exists for, described as a JSON literal. The three cases carry
@@ -179,7 +179,7 @@ function captionTimingDropLine(drop: AppliedCaptionEdits["dropped"][number]): st
  * keys get a reason-less drop), so this counts for those layers too — hence
  * the record's value type is unconstrained: only the KEYS are read.
  */
-export function appliedCaptionEditCount(
+function appliedCaptionEditCount(
   edits: Readonly<Record<string, unknown>>,
   dropped: AppliedCaptionEdits["dropped"],
 ): number {
@@ -194,7 +194,7 @@ export function appliedCaptionEditCount(
  * leave the word sitting right there in the transcript, and a single message
  * blaming the cut would send the user hunting for it.
  */
-export function captionMigrationLine(u: CaptionKeyMigration["unresolved"][number]): string {
+function captionMigrationLine(u: CaptionKeyMigration["unresolved"][number]): string {
   const head = `  ⚠ caption edit "${u.was}" (${u.key}) could not be re-anchored`;
   switch (u.reason) {
     case "out-of-range":
@@ -232,7 +232,7 @@ export function captionMigrationLine(u: CaptionKeyMigration["unresolved"][number
  * touched. A number the user can check against their own file has to be true
  * for the same reason the drop lines do.
  */
-export function reanchoredKeyCount(
+function reanchoredKeyCount(
   before: Record<string, CaptionEdit>,
   migration: CaptionKeyMigration,
 ): number {

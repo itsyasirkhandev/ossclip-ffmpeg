@@ -63,7 +63,7 @@ export function inputChoices(
 let lastInputSource: InputSource | "argv" = "argv";
 
 /** Which branch produced the input, for the produce_completed event (§136). */
-export function noteInputSource(s: InputSource): void {
+function noteInputSource(s: InputSource): void {
   lastInputSource = s;
 }
 

@@ -120,7 +120,7 @@ export function hiddenAtFrame(
 const CAPTION_CHAR_EM = 0.66;
 const CAPTION_WORD_GAP_EM = 0.28;
 
-export function estimateCaptionRows(
+function estimateCaptionRows(
   words: readonly string[],
   fontSizePx: number,
   availableWidthPx: number,
@@ -166,11 +166,11 @@ function captionBlockExtent(line: CaptionLine, opts: CaptionGeometryOpts): { top
   return { top: anchor - half, bottom: anchor + half };
 }
 
-export function captionBlockTop(line: CaptionLine, opts: CaptionGeometryOpts): number {
+function captionBlockTop(line: CaptionLine, opts: CaptionGeometryOpts): number {
   return captionBlockExtent(line, opts).top;
 }
 
-export function captionBlockBottom(line: CaptionLine, opts: CaptionGeometryOpts): number {
+function captionBlockBottom(line: CaptionLine, opts: CaptionGeometryOpts): number {
   return captionBlockExtent(line, opts).bottom;
 }
 

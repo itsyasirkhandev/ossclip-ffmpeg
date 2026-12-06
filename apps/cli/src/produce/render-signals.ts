@@ -155,7 +155,7 @@ export function renderSignalAction(
 
 export const AGY_SLOW_NOTICE_MS = 30_000;
 
-export const FACE_PUNCH_SCALE = 1.015;
+const FACE_PUNCH_SCALE = 1.015;
 
 /**
  * The framing subject at a SOURCE time — which of the plan's segments owns
@@ -167,7 +167,7 @@ export const FACE_PUNCH_SCALE = 1.015;
  * a face, and the guard's failure mode (sliding a screen share) is the
  * worse of the two. Pure so the lookup is testable against a fixture.
  */
-export function framingSubjectAt(
+function framingSubjectAt(
   timeline: readonly FramingSegment[],
   srcSec: number,
 ): "face" | "screen" {

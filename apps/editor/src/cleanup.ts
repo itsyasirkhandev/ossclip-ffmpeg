@@ -82,7 +82,7 @@ export const REMOVAL_NO_REASON_COLOR = "#8a8a95";
 /** "pause · 2.3s removed" — reason first (the fact the colour encodes),
  * duration in SOURCE seconds (output duration of a removal is zero by
  * definition, so source is the only duration that means anything). */
-export function removalLabel(seg: Pick<Segment, "srcIn" | "srcOut" | "reason">): string {
+function removalLabel(seg: Pick<Segment, "srcIn" | "srcOut" | "reason">): string {
   const dur = `${(seg.srcOut - seg.srcIn).toFixed(1)}s removed`;
   return seg.reason ? `${seg.reason} · ${dur}` : dur;
 }

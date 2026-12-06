@@ -25,7 +25,7 @@ const MAX_AGY_PROMPT_BYTES = 700_000;
 const AGY_AUTH_PATTERN = /authentication|not logged in|login/i;
 const AGY_MODEL_PATTERN = /unknown model|invalid model/i;
 
-export function stripAbsorbableCaps(schema: unknown): unknown {
+function stripAbsorbableCaps(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(stripAbsorbableCaps);
   if (schema && typeof schema === "object") {
     return Object.fromEntries(
@@ -39,7 +39,7 @@ export function stripAbsorbableCaps(schema: unknown): unknown {
 
 export type LlmEffort = "low" | "medium" | "high";
 
-export function buildAgyArgs(
+function buildAgyArgs(
   prompt: string | undefined,
   opts: { model?: string; effort?: LlmEffort; schemaJson: string },
 ): string[] {
@@ -96,7 +96,7 @@ function parseAgyUsage(usage: Record<string, unknown>): Pick<
   };
 }
 
-export function parseAgyEnvelope(stdout: string): {
+function parseAgyEnvelope(stdout: string): {
   status?: string;
   response?: string;
   error?: string;
@@ -116,11 +116,11 @@ export function parseAgyEnvelope(stdout: string): {
   };
 }
 
-export function isNonRetryableAgyFailure(message: string): boolean {
+function isNonRetryableAgyFailure(message: string): boolean {
   return AGY_AUTH_PATTERN.test(message) || AGY_MODEL_PATTERN.test(message);
 }
 
-export function agyErrorText(stdout: string, stderr: string): string {
+function agyErrorText(stdout: string, stderr: string): string {
   const env = parseAgyEnvelope(stdout);
   if (env.error?.trim()) return env.error.trim();
   if (stderr.trim()) return stderr.trim().slice(-2000);
@@ -131,11 +131,11 @@ export function agyErrorText(stdout: string, stderr: string): string {
 
 export type AgyFailureClass = CliFailureClass;
 
-export function classifyAgyFailure(message: string): AgyFailureClass {
+function classifyAgyFailure(message: string): AgyFailureClass {
   return classifyCliFailure(message, { auth: AGY_AUTH_PATTERN, model: AGY_MODEL_PATTERN });
 }
 
-export function agyFailureMessage(parts: {
+function agyFailureMessage(parts: {
   bin: string;
   schemaName: string;
   lastError: string;
