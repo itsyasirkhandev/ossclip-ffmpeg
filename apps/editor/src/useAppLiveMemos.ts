@@ -195,7 +195,7 @@ function isCaptionsHidden(renderProps: RawRenderProps, doc: OverrideDoc): boolea
   return renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true;
 }
 
-function buildBaseLiveProduction(args: {
+export function buildBaseLiveProduction(args: {
   renderProps: RawRenderProps;
   doc: OverrideDoc;
   oldClockMap: TimeMap | null;
@@ -205,8 +205,12 @@ function buildBaseLiveProduction(args: {
 }): PlayerProductionProps {
   const { renderProps, doc, oldClockMap, videoPreview, graphicPreview, appliedCaptionLines } = args;
   const cues = buildMergedBaseCues(renderProps, doc, oldClockMap);
+  // Editor SFX preview is driven by useSfxPreview (/api/sfx/audio); omit baked
+  // sfxCues so Remotion <Player> does not mount 404ing <Html5Audio> tags or
+  // exceed its 5-tag shared audio limit and crash the preview.
+  const { sfxCues: _bakedSfx, ...baseProps } = renderProps;
   return {
-    ...renderProps,
+    ...baseProps,
     sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview),
     captionLines: appliedCaptionLines,
     theme: resolveTheme(resolveBaseTheme(renderProps), doc),
