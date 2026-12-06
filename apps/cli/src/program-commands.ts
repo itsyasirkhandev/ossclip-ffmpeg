@@ -9,6 +9,7 @@ import { ExportFormatSchema, runAnalyze } from "./analyze";
 import { expandHome } from "./paths";
 import { phaseBucketProps } from "./phase-timing";
 import { produce } from "./produce";
+import { registerAgentCommands } from "./program-agent-commands";
 import { accountsFlag, atFlag, deliveryFlag, platformsFlag, youtubePrivacyFlag } from "./publish";
 import {
   addWhisperOptions,
@@ -559,4 +560,6 @@ export function registerSecondaryCommands(
       console.log(`anonymous id: ${state.anonymousId}`);
     });
 
+
+  registerAgentCommands(program);
 }

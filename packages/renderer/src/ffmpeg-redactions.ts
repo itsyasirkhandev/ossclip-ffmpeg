@@ -27,7 +27,7 @@ function appendStyledRedactionStream(
   );
   const fullLabel = indices.length === 1 ? `[${prefix}_s0]` : `[${prefix}_full]`;
   filterParts.push(
-    `[${prefix}_sm][${prefix}_ref]scale2ref=w=rw:h=rh:flags=${upscaleFlags}${fullLabel}[${prefix}_drop]`,
+    `[${prefix}_sm][${prefix}_ref]scale2ref=w=iw:h=ih:flags=${upscaleFlags}${fullLabel}[${prefix}_drop]`,
   );
   filterParts.push(`[${prefix}_drop]nullsink`);
   if (indices.length === 1) {

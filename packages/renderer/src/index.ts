@@ -123,3 +123,5 @@ export async function renderCover(
     browserExecutable: opts.browserExecutable,
   });
 }
+export { appendRedactionFilters } from "./ffmpeg-redactions";
+export { appendScreenFocusFilters } from "./ffmpeg-screen-focus";
