@@ -10,6 +10,7 @@ import {
 } from "./schema";
 import { RedactionSchema } from "./redactions";
 import { ScreenFocusCueSchema } from "./screen-focus";
+import { CustomGraphicSchema } from "./custom-graphics";
 import { AddedSceneSchema } from "./added-scenes";
 import { normalizeTakeLooks } from "./take-looks";
 import {
@@ -421,6 +422,7 @@ export const OverrideDocSchema = z.object({
   hiddenRedactions: z.array(z.string()).optional(),
   screenFocus: z.array(ScreenFocusCueSchema).optional(),
   hiddenScreenFocus: z.array(z.string()).optional(),
+  customGraphics: z.array(CustomGraphicSchema).optional(),
   overlays: z
     .object({
       edits: z

@@ -231,3 +231,5 @@ export { withStableKeys } from "./stable-keys";
 
 export * from "./screen-focus";
 export * from "./agent-plan";
+export * from "./custom-graphics";
+export * from "./agent-catalog";

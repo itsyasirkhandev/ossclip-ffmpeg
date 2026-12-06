@@ -1,18 +1,21 @@
 import { existsSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { z } from "zod/v4";
 import {
   applyAgentEditPlan,
   emptyOverrideDoc,
+  getAgentCatalog,
   hasZoom,
   loadConfig,
   OverrideDocSchema,
   probe,
+  resolveCustomGraphics,
   resolveRedactions,
   resolveScreenFocus,
   run,
   TimeMap,
+  type AgentCatalogSection,
   type AgentEditPlanInput,
   type CleanupLevel,
   type OverrideDoc,
@@ -26,6 +29,7 @@ import {
   appendRedactionFilters,
   appendScreenFocusFilters,
   buildFfmpegFilterGraph,
+  rasterizeSvgOverlays,
 } from "@ossclip/renderer";
 import { writeOverrideDoc } from "./overrides-write";
 import { ensureParentDir, expandHome } from "./paths";
@@ -166,6 +170,13 @@ export async function resolveAgentTarget(
   return { videoPath: resolvedTarget, workdir, workRoot, aspect, probe: probed };
 }
 
+export function runAgentCatalog(opts: {
+  section?: AgentCatalogSection;
+  template?: string;
+} = {}): Record<string, unknown> {
+  return getAgentCatalog(opts);
+}
+
 export interface AgentInspectResult {
   workdir: string;
   videoPath: string;
@@ -174,13 +185,17 @@ export interface AgentInspectResult {
   overridesPath: string;
   hasTranscript: boolean;
   transcriptWordCount: number;
-  transcriptPreview: string;
   currentPlan: {
     focusCues: NonNullable<OverrideDoc["screenFocus"]>;
     redactions: OverrideDoc["redactions"];
+    scenes: NonNullable<OverrideDoc["addedScenes"]>;
+    graphics: NonNullable<OverrideDoc["customGraphics"]>;
     cuts: OverrideDoc["cuts"];
+    captionEditCount: number;
     captionsHidden: boolean;
     captionTheme?: OverrideDoc["captionTheme"];
+    hasColorGrade: boolean;
+    hasFrameStyle: boolean;
   };
 }
 
@@ -193,22 +208,15 @@ export async function runAgentInspect(
 
   let hasTranscript = false;
   let transcriptWordCount = 0;
-  let transcriptPreview = "";
   const prodPath = join(ctx.workdir, "production.json");
   if (existsSync(prodPath)) {
     try {
       const prod = JSON.parse(await readFile(prodPath, "utf8")) as {
         transcript?: { words?: Array<{ text?: string }> };
       };
-      const words = prod.transcript?.words;
-      if (Array.isArray(words) && words.length > 0) {
+      if (Array.isArray(prod.transcript?.words) && prod.transcript.words.length > 0) {
         hasTranscript = true;
-        transcriptWordCount = words.length;
-        transcriptPreview = words
-          .slice(0, 40)
-          .map((w) => w.text ?? "")
-          .join(" ")
-          .trim();
+        transcriptWordCount = prod.transcript.words.length;
       }
     } catch {
       // Ignore malformed production.json during inspect.
@@ -223,14 +231,143 @@ export async function runAgentInspect(
     overridesPath: join(ctx.workdir, "overrides.json"),
     hasTranscript,
     transcriptWordCount,
-    transcriptPreview,
     currentPlan: {
       focusCues: overrides.screenFocus ?? [],
       redactions: overrides.redactions,
+      scenes: overrides.addedScenes ?? [],
+      graphics: overrides.customGraphics ?? [],
       cuts: overrides.cuts,
+      captionEditCount:
+        Object.keys(overrides.captions).length + Object.keys(overrides.captionWordsHidden).length,
       captionsHidden: overrides.captionsHidden === true,
       ...(overrides.captionTheme ? { captionTheme: overrides.captionTheme } : {}),
+      hasColorGrade: overrides.colorGrade !== undefined && overrides.colorGrade !== false,
+      hasFrameStyle: overrides.frameStyle !== undefined,
     },
+  };
+}
+
+interface RawTranscriptWord {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export interface CompactTranscriptSegment {
+  start: number;
+  end: number;
+  text: string;
+}
+
+function groupWordsIntoCompactSegments(words: readonly RawTranscriptWord[]): CompactTranscriptSegment[] {
+  const segments: CompactTranscriptSegment[] = [];
+  let buf: RawTranscriptWord[] = [];
+
+  const flush = () => {
+    if (buf.length === 0) return;
+    segments.push({
+      start: Number(buf[0]!.start.toFixed(2)),
+      end: Number(buf[buf.length - 1]!.end.toFixed(2)),
+      text: buf.map((w) => w.text.trim()).filter(Boolean).join(" "),
+    });
+    buf = [];
+  };
+
+  for (const w of words) {
+    const prev = buf[buf.length - 1];
+    const gap = prev ? w.start - prev.end : 0;
+    const span = buf.length > 0 ? w.end - buf[0]!.start : 0;
+    if (buf.length > 0 && (gap > 0.65 || span > 6.5 || buf.length >= 18)) {
+      flush();
+    }
+    buf.push(w);
+    if (/[.!?]$/.test(w.text.trim()) && buf.length >= 4) {
+      flush();
+    }
+  }
+  flush();
+  return segments;
+}
+
+export interface AgentTranscribeResult {
+  workdir: string;
+  wordCount: number;
+  segments?: CompactTranscriptSegment[];
+  words?: Array<{ srcStart: number; srcEnd: number; text: string }>;
+}
+
+export async function runAgentTranscribe(
+  target: string,
+  opts: {
+    workdir?: string;
+    aspect?: AgentAspect;
+    transcript?: string;
+    words?: boolean;
+    fromSec?: number;
+    toSec?: number;
+    quietStdout?: boolean;
+  } = {},
+): Promise<AgentTranscribeResult> {
+  const ctx = await resolveAgentTarget(target, opts);
+  const prodPath = join(ctx.workdir, "production.json");
+
+  const readWords = async (): Promise<RawTranscriptWord[] | null> => {
+    if (!existsSync(prodPath)) return null;
+    try {
+      const prod = JSON.parse(await readFile(prodPath, "utf8")) as {
+        transcript?: { words?: RawTranscriptWord[] };
+      };
+      return Array.isArray(prod.transcript?.words) ? prod.transcript.words : null;
+    } catch {
+      return null;
+    }
+  };
+
+  let rawWords = opts.transcript ? null : await readWords();
+  if (!rawWords) {
+    const origLog = console.log;
+    if (opts.quietStdout) {
+      console.log = (...args: unknown[]) => console.error(...args);
+    }
+    try {
+      await produce(ctx.videoPath, {
+        workdir: ctx.workRoot,
+        aspect: ctx.aspect,
+        produce: false,
+        render: false,
+        mezzanine: false,
+        cleanup: "exact",
+        captions: true,
+        transcript: opts.transcript,
+        zoom: false,
+        jumpCuts: false,
+      });
+    } finally {
+      if (opts.quietStdout) console.log = origLog;
+    }
+    rawWords = (await readWords()) ?? [];
+  }
+
+  const from = opts.fromSec ?? 0;
+  const to = opts.toSec ?? Infinity;
+  const filtered = rawWords.filter((w) => w.end >= from && w.start <= to);
+
+  if (opts.words) {
+    return {
+      workdir: ctx.workdir,
+      wordCount: filtered.length,
+      words: filtered.map((w) => ({
+        srcStart: Number(w.start.toFixed(3)),
+        srcEnd: Number(w.end.toFixed(3)),
+        text: w.text,
+      })),
+    };
+  }
+
+  return {
+    workdir: ctx.workdir,
+    wordCount: filtered.length,
+    segments: groupWordsIntoCompactSegments(filtered),
   };
 }
 
@@ -352,11 +489,16 @@ export interface AgentPlanApplyResult {
   overridesPath: string;
   addedFocusIds: string[];
   addedRedactionIds: string[];
+  addedSceneIds: string[];
+  addedGraphicIds: string[];
   addedCutCount: number;
+  appliedCaptionEditCount: number;
   warnings: string[];
   totals: {
     focusCues: number;
     redactions: number;
+    scenes: number;
+    graphics: number;
     cuts: number;
   };
 }
@@ -377,11 +519,16 @@ export async function runAgentPlan(
     overridesPath,
     addedFocusIds: applied.addedFocusIds,
     addedRedactionIds: applied.addedRedactionIds,
+    addedSceneIds: applied.addedSceneIds,
+    addedGraphicIds: applied.addedGraphicIds,
     addedCutCount: applied.addedCutCount,
+    appliedCaptionEditCount: applied.appliedCaptionEditCount,
     warnings: applied.warnings,
     totals: {
       focusCues: applied.doc.screenFocus?.length ?? 0,
       redactions: applied.doc.redactions.length,
+      scenes: applied.doc.addedScenes?.length ?? 0,
+      graphics: applied.doc.customGraphics?.length ?? 0,
       cuts: applied.doc.cuts.length,
     },
   };
@@ -391,7 +538,11 @@ export async function runAgentPlanClear(
   target: string,
   opts: { workdir?: string; aspect?: AgentAspect } = {},
 ): Promise<AgentPlanApplyResult> {
-  return runAgentPlan(target, { mode: "replace", focusCues: [], redactions: [], cuts: [] }, opts);
+  return runAgentPlan(
+    target,
+    { mode: "replace", focusCues: [], redactions: [], scenes: [], graphics: [], cuts: [] },
+    opts,
+  );
 }
 
 function effectiveZoomScaleAt(cue: ScreenFocusCue, tSec: number): number {
@@ -408,6 +559,7 @@ export interface AgentPreviewItem {
   path: string;
   activeFocusIds: string[];
   activeRedactionIds: string[];
+  activeGraphicIds: string[];
 }
 
 export interface AgentPreviewResult {
@@ -418,12 +570,9 @@ export interface AgentPreviewResult {
 
 function defaultPreviewTimestamps(overrides: OverrideDoc, durationSec: number): number[] {
   const pts: number[] = [];
-  for (const c of overrides.screenFocus ?? []) {
-    pts.push((c.srcStart + c.srcEnd) / 2);
-  }
-  for (const r of overrides.redactions) {
-    pts.push((r.srcStart + r.srcEnd) / 2);
-  }
+  for (const c of overrides.screenFocus ?? []) pts.push((c.srcStart + c.srcEnd) / 2);
+  for (const r of overrides.redactions) pts.push((r.srcStart + r.srcEnd) / 2);
+  for (const g of overrides.customGraphics ?? []) pts.push((g.srcStart + g.srcEnd) / 2);
   if (pts.length === 0) {
     return [Number((Math.max(0, durationSec - 0.05) / 2).toFixed(3))];
   }
@@ -438,6 +587,11 @@ function defaultPreviewTimestamps(overrides: OverrideDoc, durationSec: number): 
     }
   }
   return deduped.slice(0, 24);
+}
+
+function resolveGraphicFilePath(filePath: string, workdir: string): string {
+  const expanded = expandHome(filePath);
+  return isAbsolute(expanded) ? expanded : resolve(workdir, expanded);
 }
 
 export async function runAgentPreview(
@@ -485,6 +639,27 @@ export async function runAgentPreview(
         ...(c.reason ? { reason: c.reason } : {}),
       }));
 
+    const activeGraphicsRaw = (overrides.customGraphics ?? [])
+      .filter((g) => tSec >= g.srcStart && tSec <= g.srcEnd)
+      .map((g) => ({
+        id: g.id,
+        filePath: resolveGraphicFilePath(g.filePath, ctx.workdir),
+        atSec: 0,
+        endSec: 1,
+        look: g.look,
+        align: g.align,
+        x: Math.round(g.rect.x * ctx.probe.width),
+        y: Math.round(g.rect.y * ctx.probe.height),
+        w: Math.max(2, Math.round(g.rect.w * ctx.probe.width)),
+        h: Math.max(2, Math.round(g.rect.h * ctx.probe.height)),
+      }))
+      .filter((g) => existsSync(g.filePath));
+
+    const rasterizedGraphics =
+      activeGraphicsRaw.length > 0
+        ? await rasterizeSvgOverlays(activeGraphicsRaw, ctx.workdir)
+        : [];
+
     const filterParts: string[] = [];
     let label = "[0:v]";
     if (activeRedactions.length > 0) {
@@ -497,6 +672,27 @@ export async function runAgentPreview(
       });
     }
 
+    const extraInputArgs: string[] = [];
+    for (let i = 0; i < rasterizedGraphics.length; i++) {
+      const g = rasterizedGraphics[i]!;
+      const inIdx = i + 1;
+      extraInputArgs.push("-i", g.filePath);
+      if (g.look === "card") {
+        const cardLabel = `[pcard${i}]`;
+        filterParts.push(`${label}drawbox=x=0:y=0:w=iw:h=ih:color=black@0.92:t=fill${cardLabel}`);
+        label = cardLabel;
+      }
+      const scaledLabel = `[pgfx${i}]`;
+      filterParts.push(
+        `[${inIdx}:v]scale=${g.w}:${g.h}:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba${scaledLabel}`,
+      );
+      const nextLabel = `[pgov${i}]`;
+      const ox = `${g.x}+(${g.w}-w)/2`;
+      const oy = g.align === "bottom" ? `${g.y}+${g.h}-h` : `${g.y}+(${g.h}-h)/2`;
+      filterParts.push(`${label}${scaledLabel}overlay=x='${ox}':y='${oy}'${nextLabel}`);
+      label = nextLabel;
+    }
+
     const tag = tSec.toFixed(2).replace(".", "_");
     const outPath = join(outDir, `preview-${tag}s.png`);
     const args = [
@@ -505,6 +701,7 @@ export async function runAgentPreview(
       tSec.toFixed(3),
       "-i",
       ctx.videoPath,
+      ...extraInputArgs,
       "-frames:v",
       "1",
       ...(filterParts.length > 0 ? ["-filter_complex", filterParts.join(";"), "-map", label] : []),
@@ -517,6 +714,7 @@ export async function runAgentPreview(
       path: outPath,
       activeFocusIds: activeFocus.map((f) => f.id),
       activeRedactionIds: activeRedactions.map((r) => r.id),
+      activeGraphicIds: activeGraphicsRaw.map((g) => g.id),
     });
   }
 
@@ -583,6 +781,8 @@ export interface AgentRenderResult {
   outputDurationSec: number;
   focusCueCount: number;
   redactionCount: number;
+  sceneCount: number;
+  graphicCount: number;
   cutCount: number;
 }
 
@@ -596,22 +796,49 @@ async function renderDirectFfmpeg(
   const map = new TimeMap(segs);
   const resolvedRedactions = resolveRedactions(overrides.redactions, map);
   const resolvedScreenFocus = resolveScreenFocus(overrides.screenFocus ?? [], map);
+  const resolvedGraphics = resolveCustomGraphics(overrides.customGraphics ?? [], map);
   const outSize = resolveDirectOutputSize(ctx.aspect, ctx.probe);
+  const fps = Math.round(ctx.probe.fps) || 30;
   const hasCuts = overrides.cuts.length > 0 && map.spans.length > 0;
+
+  const rawOverlaySpecs = resolvedGraphics
+    .map((g) => ({
+      filePath: resolveGraphicFilePath(g.filePath, ctx.workdir),
+      atSec: g.outStart,
+      endSec: g.outEnd,
+      look: g.look,
+      align: g.align,
+      x: Math.round(g.rect.x * outSize.width),
+      y: Math.round(g.rect.y * outSize.height),
+      w: Math.max(2, Math.round(g.rect.w * outSize.width)),
+      h: Math.max(2, Math.round(g.rect.h * outSize.height)),
+    }))
+    .filter((o) => existsSync(o.filePath));
+  const overlaySpecs =
+    rawOverlaySpecs.length > 0 ? await rasterizeSvgOverlays(rawOverlaySpecs, ctx.workdir) : [];
 
   ensureParentDir(outPath);
   const graph = buildFfmpegFilterGraph({
     width: outSize.width,
     height: outSize.height,
-    fps: Math.round(ctx.probe.fps) || 30,
+    fps,
     sourceSize: { width: ctx.probe.width, height: ctx.probe.height },
     spans: hasCuts ? map.spans : undefined,
     redactions: resolvedRedactions,
     screenFocus: resolvedScreenFocus,
+    overlays: overlaySpecs,
   });
 
   const filterPath = join(ctx.workdir, "agent-render-filter.txt");
   await writeFile(filterPath, graph.filterComplex, "utf8");
+
+  const overlayInputArgs = graph.overlayInputs.flatMap((item) =>
+    item.isGif
+      ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
+      : item.isVideo
+        ? ["-i", resolve(item.filePath)]
+        : ["-framerate", String(fps), "-i", resolve(item.filePath)],
+  );
 
   const preset = process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
   const crf = process.env.OSSCLIP_FFMPEG_CRF ?? "20";
@@ -625,6 +852,7 @@ async function renderDirectFfmpeg(
     "-y",
     "-i",
     ctx.videoPath,
+    ...overlayInputArgs,
     "-filter_complex_script",
     filterPath,
     "-map",
@@ -651,6 +879,8 @@ async function renderDirectFfmpeg(
     outputDurationSec: map.outputDuration,
     focusCueCount: resolvedScreenFocus.length,
     redactionCount: resolvedRedactions.length,
+    sceneCount: 0,
+    graphicCount: overlaySpecs.length,
     cutCount: overrides.cuts.length,
   };
 }
@@ -672,11 +902,19 @@ export async function runAgentRender(
   const overrides = await readOverrideDocIfExists(ctx.workdir);
   const outPath = opts.out ? resolve(expandHome(opts.out)) : resolve(defaultOutPath(ctx.videoPath));
 
+  const hasProduceOnlyOverrides =
+    (overrides.addedScenes?.length ?? 0) > 0 ||
+    overrides.frameStyle !== undefined ||
+    (overrides.colorGrade !== undefined && overrides.colorGrade !== false) ||
+    Object.keys(overrides.captions).length > 0 ||
+    Object.keys(overrides.captionWordsHidden).length > 0;
+
   const needsFullProduce =
     opts.captions === true ||
     (opts.cleanup !== undefined && opts.cleanup !== "exact") ||
     opts.transcript !== undefined ||
-    opts.redact === true;
+    opts.redact === true ||
+    hasProduceOnlyOverrides;
 
   if (!needsFullProduce) {
     return renderDirectFfmpeg(ctx, overrides, outPath);
@@ -715,6 +953,8 @@ export async function runAgentRender(
       outputDurationSec: result.sourceDurationSec,
       focusCueCount: overrides.screenFocus?.length ?? 0,
       redactionCount: overrides.redactions.length,
+      sceneCount: overrides.addedScenes?.length ?? 0,
+      graphicCount: overrides.customGraphics?.length ?? 0,
       cutCount: overrides.cuts.length,
     };
   } finally {

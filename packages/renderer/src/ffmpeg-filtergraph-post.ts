@@ -155,20 +155,22 @@ export function appendOverlayFilters(
   overlays?: readonly FfmpegOverlaySpec[],
   finalLabel = "[vout]",
   fps?: number,
-): { videoOutLabel: string; overlayInputs: Array<{ filePath: string; isGif: boolean }> } {
+): { videoOutLabel: string; overlayInputs: Array<{ filePath: string; isGif: boolean; isVideo?: boolean }> } {
   const valid = (overlays ?? []).filter(isValidFfmpegOverlay);
   if (valid.length === 0) {
     return { videoOutLabel: inputLabel, overlayInputs: [] };
   }
   const resolvedFps = resolvePositiveFps(fps);
-  const overlayInputs: Array<{ filePath: string; isGif: boolean }> = [];
+  const overlayInputs: Array<{ filePath: string; isGif: boolean; isVideo?: boolean }> = [];
   let curLabel = inputLabel;
   for (let i = 0; i < valid.length; i++) {
     const ov = valid[i]!;
     const idx = firstInputIndex + i;
-    const isGif = ov.filePath.toLowerCase().endsWith(".gif");
-    overlayInputs.push({ filePath: ov.filePath, isGif });
-    const step = overlayFilterChain(ov, idx, i, isGif, resolvedFps);
+    const lower = ov.filePath.toLowerCase();
+    const isGif = lower.endsWith(".gif");
+    const isVideo = /\.(webm|mp4|mov|mkv)$/.test(lower);
+    overlayInputs.push({ filePath: ov.filePath, isGif, ...(isVideo ? { isVideo: true } : {}) });
+    const step = overlayFilterChain(ov, idx, i, isGif || isVideo, resolvedFps);
     if (ov.look === "card") {
       const cardLabel = `[ovcard${i}]`;
       filterParts.push(

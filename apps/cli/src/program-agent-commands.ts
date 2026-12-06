@@ -1,17 +1,26 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Command } from "commander";
-import { CleanupLevelSchema, type AgentEditPlanInput } from "@ossclip/core";
+import { z } from "zod/v4";
+import {
+  AGENT_CATALOG_SECTIONS,
+  CleanupLevelSchema,
+  type AgentEditPlanInput,
+} from "@ossclip/core";
 import {
   AgentAspectSchema,
+  runAgentCatalog,
   runAgentFrames,
   runAgentInspect,
   runAgentPlan,
   runAgentPlanClear,
   runAgentPreview,
   runAgentRender,
+  runAgentTranscribe,
 } from "./agent-workflow";
 import { expandHome } from "./paths";
+
+const CatalogSectionSchema = z.enum(AGENT_CATALOG_SECTIONS);
 
 function parseTimestampList(raw: string | undefined): number[] | undefined {
   if (!raw) return undefined;
@@ -46,8 +55,20 @@ export function registerAgentCommands(program: Command): void {
     .command("agent")
     .description(
       "deterministic, JSON-first video editing tools for multimodal agents (Antigravity, etc.): " +
-        "inspect → frames → plan → preview → render",
+        "inspect → catalog/transcribe/frames → plan → preview → render",
     );
+
+  agent
+    .command("catalog")
+    .description(
+      "print a compact, on-demand reference of scene templates, custom graphics, caption themes, color grades, frame styles, and CLI tools",
+    )
+    .option("--section <name>", `scenes | graphics | captions | grades | frames | focus | cli`)
+    .option("--template <name>", "inspect exact props for one scene template (e.g. TitleCard, FlowDiagram)")
+    .action((opts: { section?: string; template?: string }) => {
+      const section = opts.section !== undefined ? CatalogSectionSchema.parse(opts.section) : undefined;
+      console.log(JSON.stringify(runAgentCatalog({ section, template: opts.template }), null, 2));
+    });
 
   agent
     .command("inspect")
@@ -62,6 +83,41 @@ export function registerAgentCommands(program: Command): void {
       });
       console.log(JSON.stringify(result, null, 2));
     });
+
+  agent
+    .command("transcribe")
+    .description("run/read whisper transcript in compact phrase segments (use --words + --from/--to for word-level caption edits)")
+    .argument("<target>", "video file path or existing ossclip workdir")
+    .option("--words", "return word-level timestamps instead of compact segments", false)
+    .option("--from <sec>", "filter transcript from this source second", parseFloat)
+    .option("--to <sec>", "filter transcript up to this source second", parseFloat)
+    .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
+    .option("--workdir <dir>", "root work directory")
+    .option("--aspect <aspect>", "original | 16:9 | 9:16")
+    .action(
+      async (
+        target: string,
+        opts: {
+          words?: boolean;
+          from?: number;
+          to?: number;
+          transcript?: string;
+          workdir?: string;
+          aspect?: string;
+        },
+      ) => {
+        const result = await runAgentTranscribe(target, {
+          workdir: opts.workdir,
+          aspect: parseAspectOpt(opts.aspect),
+          transcript: opts.transcript,
+          words: opts.words === true,
+          fromSec: opts.from,
+          toSec: opts.to,
+          quietStdout: true,
+        });
+        console.log(JSON.stringify(result, null, 2));
+      },
+    );
 
   agent
     .command("frames")
@@ -107,13 +163,13 @@ export function registerAgentCommands(program: Command): void {
   agent
     .command("plan")
     .description(
-      "validate and apply a JSON edit plan (focusCues for zoom/highlight, redactions for credential blur, cuts) to overrides.json",
+      "validate and apply a JSON edit plan (focusCues, redactions, scenes, custom graphics/animations, cuts, captions, styling) to overrides.json",
     )
     .argument("<target>", "video file path or existing ossclip workdir")
     .option("--file <path>", "path to JSON plan file")
     .option("--stdin", "read JSON plan from stdin", false)
     .option("--show", "print current overrides plan without modifying it", false)
-    .option("--clear", "clear all manual focusCues, redactions, and cuts", false)
+    .option("--clear", "clear all manual focusCues, redactions, scenes, graphics, and cuts", false)
     .option("--workdir <dir>", "root work directory")
     .option("--aspect <aspect>", "original | 16:9 | 9:16")
     .action(
@@ -156,7 +212,7 @@ export function registerAgentCommands(program: Command): void {
   agent
     .command("preview")
     .description(
-      "render deterministic FFmpeg preview PNGs with planned redactions + highlights + zooms applied so the agent can visually verify coordinates",
+      "render deterministic FFmpeg preview PNGs with planned redactions + highlights + zooms + custom graphics applied so the agent can visually verify coordinates",
     )
     .argument("<target>", "video file path or existing ossclip workdir")
     .option("--at <seconds>", "comma-separated timestamps in seconds (default: midpoint of every planned cue)")
@@ -173,7 +229,7 @@ export function registerAgentCommands(program: Command): void {
 
   agent
     .command("render")
-    .description("deterministically render the final video with all planned highlights, zooms, redactions, and cuts")
+    .description("deterministically render the final video with all planned highlights, zooms, redactions, graphics, captions, and cuts")
     .argument("<target>", "video file path or existing ossclip workdir")
     .option("-o, --out <path>", "output MP4 path (default: <input>.ossclip.mp4)")
     .option("--workdir <dir>", "root work directory")

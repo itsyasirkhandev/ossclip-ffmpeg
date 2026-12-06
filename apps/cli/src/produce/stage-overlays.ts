@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import {
   LOGO_FINDER_PROMPT_VERSION,
   LogoFlagsSchema,
@@ -16,6 +16,7 @@ import {
   matchLibrary,
   overlayRematchGuards,
   overlayStagedFile,
+  resolveCustomGraphics,
   resolveOverlayCues,
   resolveSfxCues,
   sceneStartSeconds,
@@ -489,6 +490,23 @@ export async function runOverlaysAndSfxStage(args: {
   const finalSfx = finalizeSfxCuesAndStage({
     sfxPlan, sfxCues, sfxPlanned, sfxAllIssues, overlaySoundCues, sfxSounds, overlaySounds, renderPublicDirPath, work,
   });
+
+  if (overrideDoc.customGraphics && overrideDoc.customGraphics.length > 0) {
+    const resolvedCustom = resolveCustomGraphics(overrideDoc.customGraphics, map);
+    for (const g of resolvedCustom) {
+      const absPath = isAbsolute(g.filePath) ? g.filePath : resolve(work, g.filePath);
+      overlayCues.push({
+        id: g.id,
+        file: absPath,
+        kind: absPath.toLowerCase().endsWith(".gif") ? "gif" : "image",
+        atSec: g.outStart,
+        endSec: g.outEnd,
+        look: g.look,
+        rect: g.rect,
+      });
+    }
+    overlayCues.sort((a, b) => a.atSec - b.atSec || a.endSec - b.endSec);
+  }
 
   return {
     sfxCues: finalSfx.sfxCues,

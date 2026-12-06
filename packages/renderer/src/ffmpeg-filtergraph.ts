@@ -27,6 +27,7 @@ export type {
 export interface FfmpegOverlayInput {
   filePath: string;
   isGif: boolean;
+  isVideo?: boolean;
 }
 
 export interface FfmpegTimedImageInput {
@@ -548,7 +549,9 @@ function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): str
   const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
     item.isGif
       ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
+      : item.isVideo
+        ? ["-i", resolve(item.filePath)]
+        : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
   );
   const watermarkArgs = params.watermarkInput ? ["-framerate", fpsStr, "-i", resolve(params.watermarkInput)] : [];
   const coverArgs = params.coverInput ? ["-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
