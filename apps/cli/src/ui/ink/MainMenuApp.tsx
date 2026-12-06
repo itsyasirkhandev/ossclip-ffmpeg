@@ -81,13 +81,15 @@ function handleMenuInput(args: {
 function MenuRow({ item, active }: { item: MenuItem; active: boolean }) {
   return (
     <Box flexDirection="row">
-      <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted} bold={active}>
-        {active ? "▸ " : "  "}
-      </Text>
-      <Text color={active ? TUI_COLORS.highlight : TUI_COLORS.muted}>[{item.key}] </Text>
-      <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
-        {item.label}
-      </Text>
+      <Box flexShrink={0}>
+        <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted} bold={active}>
+          {active ? "▸ " : "  "}
+        </Text>
+        <Text color={active ? TUI_COLORS.highlight : TUI_COLORS.muted}>[{item.key}] </Text>
+        <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
+          {item.label}
+        </Text>
+      </Box>
       <Text color={TUI_COLORS.muted}>  {item.hint}</Text>
     </Box>
   );

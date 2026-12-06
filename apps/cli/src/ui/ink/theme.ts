@@ -78,6 +78,19 @@ export function progressCounts(progress: number, width: number): { filled: numbe
   return { filled, empty: safeWidth - filled };
 }
 
+/**
+ * Restore stdin after Ink's async useInput cleanup runs stdin.unref() so
+ * downstream readline/@clack/prompts calls keep the event loop alive.
+ */
+function restoreStdinAfterInk(): void {
+  if (typeof process.stdin.ref === "function") {
+    process.stdin.ref();
+  }
+  if (typeof process.stdin.pause === "function") {
+    process.stdin.pause();
+  }
+}
+
 /** Run a modal Ink component and resolve once it completes or cancels. */
 export function runInkPrompt<T>(
   buildElement: (handlers: { onDone: (value: T) => void; onCancel: () => void }) => ReactElement,
@@ -89,7 +102,12 @@ export function runInkPrompt<T>(
       settled = true;
       instance.clear();
       instance.unmount();
-      resolve(value);
+      // Wait one turn so React's passive useEffect cleanup (useInput -> setRawMode(false) -> stdin.unref())
+      // finishes before we re-ref stdin for any downstream @clack/prompts prompt.
+      setImmediate(() => {
+        restoreStdinAfterInk();
+        resolve(value);
+      });
     };
     const instance = render(
       buildElement({
