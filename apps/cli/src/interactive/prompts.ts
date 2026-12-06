@@ -8,7 +8,7 @@ import { select, text } from "@clack/prompts";
 import { unwrap } from "./tty";
 
 export { confirm, intro, log, multiselect, select, text } from "@clack/prompts";
-export { assertInteractive, isInteractive, unwrap } from "./tty";
+export { assertInteractive, exitOnCancel, isInteractive, unwrap } from "./tty";
 
 export interface UnwrappedPrompts {
   select(opts: {

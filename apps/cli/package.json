@@ -43,6 +43,8 @@
     "@ossclip/renderer": "workspace:*",
     "@ossclip/scenes": "workspace:*",
     "commander": "^12.1.0",
+    "ink": "^5.2.1",
+    "react": "^18.3.1",
     "tsx": "^4.19.0",
     "zod": "^3.25.76"
   },
@@ -50,5 +52,9 @@
   "bugs": {
     "url": "https://github.com/AhsanAyaz/ossclip/issues"
   },
-  "author": "Muhammad Ahsan Ayaz"
+  "author": "Muhammad Ahsan Ayaz",
+  "devDependencies": {
+    "@types/react": "^18.3.31",
+    "ink-testing-library": "^4.0.0"
+  }
 }
