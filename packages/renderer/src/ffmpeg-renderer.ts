@@ -383,6 +383,7 @@ export async function renderProductionFfmpeg(
     cropVf: props.cropVf,
     width: dims.width,
     height: dims.height,
+    fps: dims.fps,
     assPath: prepared.assRes.assPath,
     assFontsDir: prepared.assRes.assFontsDir,
     useConcatDemuxer: dims.spans.length > 0,
