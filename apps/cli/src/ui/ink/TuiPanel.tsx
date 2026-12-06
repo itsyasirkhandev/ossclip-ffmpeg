@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 import { Box, Text, type Key } from "ink";
 import { TUI_COLORS } from "./theme";
 
