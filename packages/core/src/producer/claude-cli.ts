@@ -99,13 +99,13 @@ export class ClaudeCliProvider implements LlmProvider {
   }
 }
 
-export type ClaudeCliFailureClass = CliFailureClass;
+type ClaudeCliFailureClass = CliFailureClass;
 
-export function classifyClaudeCliFailure(message: string): ClaudeCliFailureClass {
+function classifyClaudeCliFailure(message: string): ClaudeCliFailureClass {
   return classifyCliFailure(message, { auth: CLAUDE_AUTH_PATTERN, model: CLAUDE_MODEL_PATTERN });
 }
 
-export function claudeCliFailureMessage(parts: {
+function claudeCliFailureMessage(parts: {
   bin: string;
   schemaName: string;
   lastError: string;
@@ -135,7 +135,7 @@ export function claudeCliFailureMessage(parts: {
   return lines.join("\n");
 }
 
-export function parseCliEnvelope(stdout: string): {
+function parseCliEnvelope(stdout: string): {
   result?: string;
   model?: string;
   inputTokens?: number;
@@ -160,7 +160,7 @@ export function parseCliEnvelope(stdout: string): {
   };
 }
 
-export function unwrapCliEnvelope(stdout: string): string {
+function unwrapCliEnvelope(stdout: string): string {
   const trimmed = stdout.trim();
   try {
     const envelope = JSON.parse(trimmed) as { result?: unknown; is_error?: boolean };

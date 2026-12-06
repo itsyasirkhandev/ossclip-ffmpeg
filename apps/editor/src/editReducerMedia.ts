@@ -40,7 +40,7 @@ function mintAddedId(
   return `${base}-${suffix}`;
 }
 
-export function mintSfxAddedId(
+function mintSfxAddedId(
   soundId: string,
   word: number,
   existing: readonly { id: string }[],
@@ -48,7 +48,7 @@ export function mintSfxAddedId(
   return mintAddedId(soundId, word, existing, "sfx");
 }
 
-export function mintOverlayAddedId(
+function mintOverlayAddedId(
   entryId: string,
   word: number,
   existing: readonly { id: string }[],

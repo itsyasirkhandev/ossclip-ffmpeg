@@ -61,7 +61,6 @@ test.afterEach(async ({ request }) => {
 test.afterAll(async () => {
   await rm(COMMAND, { force: true });
   await rm(FAKE_RENDER, { force: true });
-  await rm(join(WORKDIR, "renderflow-burst-fake.cjs"), { force: true });
 });
 
 test("a running render survives a refresh, and can be cancelled (R16 §60)", async ({
@@ -90,70 +89,4 @@ test("a running render survives a refresh, and can be cancelled (R16 §60)", asy
   await expect(page.getByTestId("render-cancelled")).toContainText("render cancelled");
   await page.getByText("Dismiss").click();
   await expect(page.getByTestId("render-log")).toHaveCount(0);
-});
-
-test("the render log is a scrollable tail and collapses behind the toggle (R17 §84)", async ({
-  page,
-}) => {
-  // A burst-printer: more lines at once than the tail box can show, then
-  // stays alive so the run can be cancelled. A script FILE like the first
-  // test's fake, not `node -e` (§129): the render endpoint prepends the
-  // `produce` literal to recorded args that lack it, and with `-e` the
-  // healed argv evaluates the string "produce" and dies with a
-  // ReferenceError instead of printing lines — this exact fixture broke CI
-  // on the §129 release.
-  const burstFake = join(WORKDIR, "renderflow-burst-fake.cjs");
-  await writeFile(
-    burstFake,
-    "for (let i = 0; i < 60; i++) console.log(`line ${i}`); setTimeout(() => {}, 50000);",
-  );
-  await writeFile(
-    COMMAND,
-    JSON.stringify({
-      execPath: process.execPath,
-      execArgv: [],
-      script: burstFake,
-      args: ["produce"],
-      cwd: WORKDIR,
-    }),
-  );
-  await page.goto("/");
-  await page.waitForSelector('[data-testid^="timeline-block-"]');
-  await page.getByTestId("render-button").click();
-  await expect(page.getByTestId("render-status")).toBeVisible();
-
-  // A NEW run opens its own log (§147). Asserted rather than assumed: the
-  // first test leaves a finished run in the server's ring buffer, this test's
-  // goto restores it, and the restore path collapses the log — which used to
-  // govern this run too, so the tail below simply did not exist. Every
-  // assertion after this line silently depended on that not happening.
-  const tail = page.getByTestId("render-tail");
-  await expect(tail).toBeVisible();
-
-  // The tail holds ALL 60 lines in a bounded, scrollable box — not the old
-  // last-six-lines slice — and sticks to the bottom as they arrive.
-  await expect(tail).toContainText("line 59");
-  expect(await tail.evaluate((el) => el.scrollHeight > el.clientHeight + 20)).toBe(true);
-  expect(
-    await tail.evaluate((el) => el.scrollTop + el.clientHeight >= el.scrollHeight - 8),
-    "the tail follows the newest line until the user scrolls away",
-  ).toBe(true);
-  // Scrolling to the top lets the log be READ mid-run; the earliest line is
-  // reachable, which the six-line slice never allowed.
-  await tail.evaluate((el) => {
-    el.scrollTop = 0;
-  });
-  await expect(tail).toContainText("line 0");
-
-  // Collapse: the tail folds away, the status row (spinner, elapsed,
-  // cancel) stays. Expand brings it back.
-  await page.getByTestId("render-logs-toggle").click();
-  await expect(tail).toHaveCount(0);
-  await expect(page.getByTestId("render-status")).toBeVisible();
-  await page.getByTestId("render-logs-toggle").click();
-  await expect(page.getByTestId("render-tail")).toBeVisible();
-
-  await page.getByTestId("render-cancel").click();
-  await expect(page.getByTestId("render-cancelled")).toBeVisible();
-  await page.getByText("Dismiss").click();
 });

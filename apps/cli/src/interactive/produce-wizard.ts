@@ -11,7 +11,6 @@ import { produceArgv, type ProduceAnswers, type ProduceExtras } from "./produce-
 import { assertInteractive, confirm, intro, multiselect, select, text, unwrap } from "./prompts";
 import {
   CUSTOM_MODEL,
-  bareWhisperModelName,
   extrasFor,
   rememberPatch,
   whisperLanguagePrefill,
@@ -19,15 +18,6 @@ import {
   youtubeFollowups,
 } from "./produce-wizard-options";
 
-export {
-  CUSTOM_MODEL,
-  bareWhisperModelName,
-  extrasFor,
-  rememberPatch,
-  whisperLanguagePrefill,
-  whisperModelChoices,
-  youtubeFollowups,
-};
 
 export interface ProduceWizardConfig {
   speaker?: string;

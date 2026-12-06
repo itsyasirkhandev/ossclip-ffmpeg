@@ -15,7 +15,7 @@
  */
 
 /** `600_000 → "10m0s"`, `1_500 → "1.5s"` — an at-a-glance wall time. */
-export function formatElapsed(ms: number): string {
+function formatElapsed(ms: number): string {
   if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`;
   // Floored, not rounded: 1m59.6s must not print as "1m60s".
   return `${Math.floor(ms / 60_000)}m${Math.floor((ms % 60_000) / 1000)}s`;

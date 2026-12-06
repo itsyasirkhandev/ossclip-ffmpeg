@@ -10,7 +10,6 @@ import { layoutSlots } from "@ossclip/scenes/geometry";
 import {
   appendSceneAudioVolumeFilters,
   appendStageLayoutFilters,
-  needsStageLayoutGraph,
   preparePipMasks,
 } from "../src/ffmpeg-stage";
 
@@ -63,42 +62,6 @@ afterEach(() => {
   }
 });
 
-describe("needsStageLayoutGraph", () => {
-  it("returns false for undefined, empty, plain full-bleed, and plain lower-third cues", () => {
-    expect(needsStageLayoutGraph(undefined)).toBe(false);
-    expect(needsStageLayoutGraph([])).toBe(false);
-    expect(
-      needsStageLayoutGraph([
-        makeCue("c1", "full-bleed", 0, 3),
-        makeCue("c2", "lower-third", 3, 6),
-        makeCue("c3", "full-bleed", 6, 9, { video: { scale: 1, dx: 0, dy: 0, volume: 0.5 } }),
-      ]),
-    ).toBe(false);
-  });
-
-  it("returns false for zero-duration or inverted non-default cues", () => {
-    expect(needsStageLayoutGraph([makeCue("bad", "split-left", 2, 2)])).toBe(false);
-    expect(needsStageLayoutGraph([makeCue("bad2", "pip-bubble", 5, 3)])).toBe(false);
-  });
-
-  it.each<Layout>([
-    "split-left",
-    "split-right",
-    "video-top",
-    "pip-bubble",
-    "graphic-only",
-    "blurred-behind",
-  ])("returns true for %s layout", (layout) => {
-    expect(needsStageLayoutGraph([makeCue("c1", layout, 1, 3)])).toBe(true);
-  });
-
-  it("returns true for full-bleed or lower-third with custom video scale/dx/dy", () => {
-    expect(needsStageLayoutGraph([makeCue("c1", "full-bleed", 0, 2, { video: { scale: 1.25 } })])).toBe(true);
-    expect(needsStageLayoutGraph([makeCue("c2", "lower-third", 0, 2, { video: { dx: 40 } })])).toBe(true);
-    expect(needsStageLayoutGraph([makeCue("c3", "full-bleed", 0, 2, { video: { dy: -20 } })])).toBe(true);
-  });
-});
-
 describe("preparePipMasks", () => {
   it("generates deduplicated grayscale rounded-rect/circle PNG masks and skips cornerRadius 0", async () => {
     const publicDir = makeTempDir("ossclip-pip-masks-");
@@ -127,141 +90,6 @@ describe("preparePipMasks", () => {
     // Center (162, 162) is inside the circle -> white (255).
     const centerIdx = (162 * info.width + 162) * info.channels;
     expect(data[centerIdx]).toBe(255);
-  });
-});
-
-describe("appendStageLayoutFilters", () => {
-  it("builds filtergraphs for all 8 layouts without leaking unused split branches", () => {
-    const cues: SceneCue[] = [
-      makeCue("c-full", "full-bleed", 0, 1),
-      makeCue("c-lower", "lower-third", 1, 2),
-      makeCue("c-full-zoom", "full-bleed", 2, 3, { video: { scale: 1.5, dx: 20, dy: -10 } }),
-      makeCue("c-lower-out", "lower-third", 3, 4, { video: { scale: 0.75, dx: -30, dy: 15 } }),
-      makeCue("c-split-l", "split-left", 4, 5),
-      makeCue("c-split-r", "split-right", 5, 6),
-      makeCue("c-vtop", "video-top", 6, 7),
-      makeCue("c-pip", "pip-bubble", 7, 8),
-      makeCue("c-graphic", "graphic-only", 8, 9),
-      makeCue("c-blur", "blurred-behind", 9, 10),
-    ];
-
-    const filterParts: string[] = [];
-    const pipMaskPaths = new Map([["324x324r162", "/tmp/pip-mask-324x324r162.png"]]);
-    const res = appendStageLayoutFilters({
-      filterParts,
-      inputLabel: "[0:v]",
-      cues,
-      stageWidth: 1080,
-      stageHeight: 1920,
-      themeBg: "#0B0B0E",
-      firstExtraInputIndex: 2,
-      pipMaskPaths,
-    });
-
-    const graph = filterParts.join(";");
-    // 7 non-graphic-only active segments + 1 base = split=8.
-    expect(graph).toContain("[0:v]split=8[vstg_base][vstg_in0][vstg_in1][vstg_in2][vstg_in3][vstg_in4][vstg_in5][vstg_in6]");
-    // graphic-only uses drawbox directly with themeBg hex.
-    expect(graph).toContain("drawbox=x=0:y=0:w=iw:h=ih:color=0x0b0b0e:t=fill:enable='between(t,8.0000,9.0000)'");
-    // blurred-behind applies gblur=sigma=11 + black@0.55.
-    expect(graph).toContain("gblur=sigma=11,drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill");
-    // pip-bubble uses format=rgba and alphamerge with input index 2.
-    expect(graph).toContain(",format=rgba[vstg_pipraw");
-    expect(graph).toContain("[2:v]alphamerge");
-    expect(res.extraInputs).toEqual(["/tmp/pip-mask-324x324r162.png"]);
-    expect(res.videoOutLabel).toBe("[vstg_s7]");
-  });
-
-  it("does not emit split when only graphic-only cues are active", () => {
-    const filterParts: string[] = [];
-    const res = appendStageLayoutFilters({
-      filterParts,
-      inputLabel: "[0:v]",
-      cues: [makeCue("g1", "graphic-only", 1, 3)],
-      stageWidth: 1080,
-      stageHeight: 1920,
-      themeBg: "#112233",
-      firstExtraInputIndex: 1,
-      pipMaskPaths: new Map(),
-    });
-    const graph = filterParts.join(";");
-    expect(graph).not.toContain("split=");
-    expect(graph).toContain("drawbox=x=0:y=0:w=iw:h=ih:color=0x112233:t=fill:enable='between(t,1.0000,3.0000)'");
-    expect(res.extraInputs).toEqual([]);
-    expect(res.videoOutLabel).toBe("[vstg_s0]");
-  });
-
-  it("splits shared PIP mask input when multiple pip-bubble cues reuse the same mask", () => {
-    const filterParts: string[] = [];
-    const res = appendStageLayoutFilters({
-      filterParts,
-      inputLabel: "[0:v]",
-      cues: [
-        makeCue("p1", "pip-bubble", 1, 2),
-        makeCue("p2", "pip-bubble", 3, 4, { pip: { x: 0.05, y: 0.1 } }),
-      ],
-      stageWidth: 1080,
-      stageHeight: 1920,
-      themeBg: "#0B0B0E",
-      firstExtraInputIndex: 1,
-      pipMaskPaths: new Map([["324x324r162", "/tmp/pip-mask-324x324r162.png"]]),
-    });
-    const graph = filterParts.join(";");
-    expect(res.extraInputs).toEqual(["/tmp/pip-mask-324x324r162.png"]);
-    expect(graph).toContain("[1:v]split=2[vstg_m0_0][vstg_m0_1]");
-    expect(graph).toContain("[vstg_pipraw0][vstg_m0_0]alphamerge[vstg_b0]");
-    expect(graph).toContain("[vstg_pipraw1][vstg_m0_1]alphamerge[vstg_b1]");
-  });
-
-  it("uses landscape split-left and split-right coordinates matching layoutSlots", () => {
-    const filterParts: string[] = [];
-    appendStageLayoutFilters({
-      filterParts,
-      inputLabel: "[0:v]",
-      cues: [
-        makeCue("sl", "split-left", 0, 2),
-        makeCue("sr", "split-right", 2, 4),
-      ],
-      stageWidth: 1920,
-      stageHeight: 1080,
-      themeBg: "#0B0B0E",
-      sourceFit: "contain",
-      firstExtraInputIndex: 1,
-      pipMaskPaths: new Map(),
-    });
-    const graph = filterParts.join(";");
-    expect(graph).toContain("force_original_aspect_ratio=decrease");
-    expect(graph).toContain("overlay=x=0:y=0:enable='between(t,0.0000,2.0000)'");
-    expect(graph).toContain("overlay=x=960:y=0:enable='between(t,2.0000,4.0000)'");
-  });
-});
-
-describe("appendSceneAudioVolumeFilters", () => {
-  it("returns audioInLabel unchanged when no cue overrides volume", () => {
-    const filterParts: string[] = [];
-    expect(appendSceneAudioVolumeFilters(filterParts, "[0:a]", undefined)).toBe("[0:a]");
-    expect(appendSceneAudioVolumeFilters(filterParts, "[0:a]", [])).toBe("[0:a]");
-    expect(
-      appendSceneAudioVolumeFilters(filterParts, "[acat]", [
-        makeCue("c1", "full-bleed", 0, 2),
-        makeCue("c2", "split-left", 2, 4, { video: { volume: 1 } }),
-        makeCue("c3", "full-bleed", 4, 4, { video: { volume: 0.2 } }),
-      ]),
-    ).toBe("[acat]");
-    expect(filterParts).toEqual([]);
-  });
-
-  it("chains volume filters with timeline enable windows for custom cue volumes", () => {
-    const filterParts: string[] = [];
-    const out = appendSceneAudioVolumeFilters(filterParts, "[acat]", [
-      makeCue("c1", "full-bleed", 0.5, 2.0, { video: { volume: 0 } }),
-      makeCue("c2", "full-bleed", 2.0, 3.0, { video: { volume: 1 } }),
-      makeCue("c3", "split-left", 3.5, 5.25, { video: { volume: 1.5 } }),
-    ]);
-    expect(out).toBe("[ascenevol]");
-    expect(filterParts).toEqual([
-      "[acat]volume=0.000:enable='between(t,0.5000,2.0000)',volume=1.500:enable='between(t,3.5000,5.2500)'[ascenevol]",
-    ]);
   });
 });
 

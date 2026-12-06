@@ -50,7 +50,7 @@ export function isFetchHostilePort(port: number): boolean {
  * milliseconds inside one test file — good enough for a suite, not something
  * production should ever do.
  */
-export async function bindableBlock(from: number, span: number): Promise<boolean> {
+async function bindableBlock(from: number, span: number): Promise<boolean> {
   for (let port = from; port < from + span; port++) {
     if (!(await waitOutBusyPort(port))) return false;
   }

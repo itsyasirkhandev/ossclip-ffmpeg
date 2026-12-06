@@ -21,7 +21,7 @@ export interface TransportState {
 }
 
 /** The speed ladder L climbs and J mirrors. Top step holds. */
-export const RATE_LADDER = [1, 1.5, 2, 4];
+const RATE_LADDER = [1, 1.5, 2, 4];
 
 export type TransportKey = "J" | "K" | "L";
 

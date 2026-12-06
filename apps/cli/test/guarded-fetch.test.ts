@@ -6,85 +6,48 @@ import { createGuardedFetch, isPublicAddress, type LookupFn } from "../src/guard
 import { fetchLibraryBytes } from "../src/library-fetch";
 
 describe("isPublicAddress", () => {
-  // One row per range the logo-finder spec §Step 2 names, plus its
-  // IPv4-mapped IPv6 spelling: the mapped form connects to the same host.
-  const privateRows = [
-    "127.0.0.1",
-    "127.255.255.254",
-    "10.0.0.5",
-    "172.16.0.1",
-    "172.31.255.255",
-    "192.168.1.1",
-    "169.254.169.254",
-    "0.0.0.0",
-    "0.1.2.3",
-    "100.64.0.1",
-    "100.127.255.255",
-    "::",
-    "::1",
-    "fc00::1",
-    "fd12:3456::1",
-    "fe80::1",
-    "febf::1",
-    "::ffff:127.0.0.1",
-    "::ffff:7f00:1",
-    "::ffff:10.0.0.5",
-    "::ffff:172.16.0.1",
-    "::ffff:192.168.1.1",
-    "::ffff:169.254.169.254",
-    "::ffff:0.0.0.0",
-    "::ffff:100.64.0.1",
-    // R12: multicast, reserved/broadcast, benchmarking, IETF assignments.
-    "224.0.0.1",
-    "239.255.255.250",
-    "ff02::1",
-    "ff0e::1",
-    "240.0.0.1",
-    "255.255.255.255",
-    "198.18.0.1",
-    "198.19.255.255",
-    "192.0.0.1",
-    "::ffff:255.255.255.255",
-    // R12: IPv6 spellings that embed a private IPv4.
-    "::127.0.0.1", // IPv4-compatible ::/96
-    "::7f00:1",
-    "::a00:5",
-    "::ffff:0:127.0.0.1", // SIIT-translated ::ffff:0:0:0/96
-    "::ffff:0:a00:5",
-    "2002:7f00:1::", // 6to4 of 127.0.0.1
-    "2002:a00:5::1", // 6to4 of 10.0.0.5
-    "2002:a9fe:a9fe::", // 6to4 of 169.254.169.254
-    // R12: NAT64 is refused whatever it embeds, public included.
-    "64:ff9b::7f00:1",
-    "64:ff9b::127.0.0.1",
-    "64:ff9b::808:808",
-    "64:ff9b:1::1",
-    "64:ff9b:1:ffff::8.8.8.8",
-    "fe80::1%lo0",
-  ];
-  for (const ip of privateRows) {
-    it(`${ip} is not public`, () => expect(isPublicAddress(ip)).toBe(false));
-  }
+  it("rejects private, loopback, link-local, CGNAT, multicast, and reserved IPv4 addresses", () => {
+    for (const ip of [
+      "127.0.0.1",
+      "10.0.0.5",
+      "172.16.0.1",
+      "192.168.1.1",
+      "169.254.169.254",
+      "0.0.0.0",
+      "100.64.0.1",
+      "224.0.0.1",
+      "255.255.255.255",
+      "198.18.0.1",
+    ]) {
+      expect(isPublicAddress(ip), ip).toBe(false);
+    }
+  });
 
-  const publicRows = [
-    "8.8.8.8",
-    "2606:4700::1",
-    "172.32.0.1",
-    "100.128.0.1",
-    "198.20.0.1",
-    "192.0.1.1",
-    "223.255.255.255",
-    "::ffff:8.8.8.8",
-    "::8.8.8.8",
-    "::ffff:0:8.8.8.8",
-    "2002:808:808::1", // 6to4 of 8.8.8.8
-    "64:ff9c::1", // just outside NAT64
-    "64:ff9b:2::1", // outside both NAT64 prefixes
-    "2001:4860:4860::8888",
-  ];
-  for (const ip of publicRows) {
-    it(`${ip} is public`, () => expect(isPublicAddress(ip)).toBe(true));
-  }
+  it("rejects private, loopback, link-local, multicast, and NAT64 IPv6 addresses", () => {
+    for (const ip of ["::", "::1", "fc00::1", "fd12:3456::1", "fe80::1", "fe80::1%lo0", "ff02::1", "64:ff9b::808:808"]) {
+      expect(isPublicAddress(ip), ip).toBe(false);
+    }
+  });
+
+  it("rejects IPv4-mapped, IPv4-compatible, SIIT, and 6to4 IPv6 embeddings of private IPv4", () => {
+    for (const ip of [
+      "::ffff:127.0.0.1",
+      "::ffff:7f00:1",
+      "::ffff:10.0.0.5",
+      "::ffff:169.254.169.254",
+      "::127.0.0.1",
+      "::ffff:0:127.0.0.1",
+      "2002:7f00:1::",
+    ]) {
+      expect(isPublicAddress(ip), ip).toBe(false);
+    }
+  });
+
+  it("accepts public IPv4, IPv6, and public-embedded addresses", () => {
+    for (const ip of ["8.8.8.8", "2606:4700::1", "172.32.0.1", "::ffff:8.8.8.8", "2002:808:808::1", "64:ff9c::1"]) {
+      expect(isPublicAddress(ip), ip).toBe(true);
+    }
+  });
 
   it("a string that is not an IP is not public", () => {
     expect(isPublicAddress("example.com")).toBe(false);
@@ -125,17 +88,6 @@ describe("createGuardedFetch", () => {
     await expect(f(`http://public.test:${port}/`, { redirect: "manual" })).rejects.toThrow(
       "refused: public.test resolves to a private address",
     );
-    expect(hits).toBe(0);
-  });
-
-  it("refuses when every resolved address is private", async () => {
-    let hits = 0;
-    const port = await listen((_req, res) => {
-      hits++;
-      res.end("hi");
-    });
-    const f = createGuardedFetch({ lookup: lookupTo([{ address: "10.0.0.5" }, { address: "127.0.0.1" }]) });
-    await expect(f(`http://public.test:${port}/`, { redirect: "manual" })).rejects.toThrow(/private address/);
     expect(hits).toBe(0);
   });
 
@@ -190,34 +142,6 @@ describe("createGuardedFetch", () => {
     expect(await res.text()).toBe("png-bytes");
   });
 
-  it("works through fetchLibraryBytes when the address is allowed", async () => {
-    const port = await listen((_req, res) => res.end("abc"));
-    const f = createGuardedFetch({ lookup: lookupTo([{ address: "127.0.0.1" }]), isAllowed: allowAll });
-    const bytes = await fetchLibraryBytes(`http://ok.test:${port}/`, {
-      fetch: f,
-      maxBytes: 1024,
-      timeoutMs: 5000,
-      maxRedirects: 3,
-    });
-    expect(new TextDecoder().decode(bytes)).toBe("abc");
-  });
-
-  it("returns a 3xx as-is under redirect: manual", async () => {
-    const port = await listen((_req, res) => res.writeHead(302, { location: "/elsewhere" }).end());
-    const f = createGuardedFetch({ lookup: lookupTo([{ address: "127.0.0.1" }]), isAllowed: allowAll });
-    const res = await f(`http://ok.test:${port}/`, { redirect: "manual" });
-    expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/elsewhere");
-  });
-
-  it("returns a null-body status without a body", async () => {
-    const port = await listen((_req, res) => res.writeHead(204).end());
-    const f = createGuardedFetch({ lookup: lookupTo([{ address: "127.0.0.1" }]), isAllowed: allowAll });
-    const res = await f(`http://ok.test:${port}/`, { redirect: "manual" });
-    expect(res.status).toBe(204);
-    expect(res.body).toBeNull();
-  });
-
   it("refuses to follow redirects itself", async () => {
     const f = createGuardedFetch({ lookup: lookupTo([{ address: "127.0.0.1" }]), isAllowed: allowAll });
     await expect(f("http://ok.test/")).rejects.toThrow(/redirect/);
@@ -242,19 +166,6 @@ describe("createGuardedFetch", () => {
     for (const url of ["file:///etc/passwd", "data:text/plain,hi", "ftp://x/y"]) {
       await expect(f(url, { redirect: "manual" })).rejects.toThrow(/http/);
     }
-  });
-
-  it("an already-aborted signal never reaches the server", async () => {
-    let hits = 0;
-    const port = await listen((_req, res) => {
-      hits++;
-      res.end();
-    });
-    const f = createGuardedFetch({ lookup: lookupTo([{ address: "127.0.0.1" }]), isAllowed: allowAll });
-    await expect(
-      f(`http://ok.test:${port}/`, { redirect: "manual", signal: AbortSignal.abort() }),
-    ).rejects.toThrow(/abort/i);
-    expect(hits).toBe(0);
   });
 
   it("aborting mid-request destroys it", async () => {

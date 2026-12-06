@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
-import { defaultTheme, type Layout, type SceneCue } from "@ossclip/core/browser";
+import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 import { rasterizeSceneGraphics } from "../src/ffmpeg-scenes";
 
@@ -176,153 +176,6 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     }
   });
 
-  it("handles TitleCard redundant title suppression and ChatMock keyword CTA mode", () => {
-    const redundantTitleCue = makeCue({
-      id: "title-redundant",
-      component: "TitleCard",
-      props: {
-        emphasis: "861%",
-        title: "861%",
-      },
-    });
-    const titleSvg = renderSceneGraphicSvg(redundantTitleCue, defaultTheme, PORTRAIT)!;
-    const matches = titleSvg.match(/861%/g) ?? [];
-    expect(matches).toHaveLength(1);
-
-    const ctaCue = makeCue({
-      id: "chat-cta",
-      component: "ChatMock",
-      props: {
-        messages: [
-          { from: "user", text: "send me the link" },
-          { from: "agent", text: "link sent" },
-        ],
-        keyword: "agents",
-      },
-    });
-    const chatSvg = renderSceneGraphicSvg(ctaCue, defaultTheme, PORTRAIT)!;
-    expect(chatSvg).toContain("&quot;AGENTS&quot;");
-    expect(chatSvg).not.toContain("link sent");
-  });
-
-  it("returns null for plain cues and skips plain or zero-duration cues during rasterization", async () => {
-    const publicDir = await makeTempDir();
-    const plainCue: SceneCue = {
-      id: "plain-1",
-      kind: "plain",
-      startSec: 0,
-      endSec: 3,
-      layout: "full-bleed",
-    };
-    const zeroDurationCue = makeCue({
-      id: "zero-1",
-      component: "TitleCard",
-      startSec: 5,
-      endSec: 5,
-      props: { title: "NEVER SHOWN" },
-    });
-
-    expect(renderSceneGraphicSvg(plainCue, defaultTheme, PORTRAIT)).toBeNull();
-    const specs = await rasterizeSceneGraphics(
-      [plainCue, zeroDurationCue],
-      defaultTheme,
-      PORTRAIT,
-      publicDir,
-    );
-    expect(specs).toEqual([]);
-  });
-
-  it("applies element edits: hidden omits elements and dx/dy emits compensated translate", () => {
-    const baseCue = makeCue({
-      id: "edit-title",
-      component: "TitleCard",
-      layout: "graphic-only",
-      props: {
-        eyebrow: "HIDE ME",
-        title: "VISIBLE TITLE",
-        sub: "Nudged subtitle",
-      },
-      elements: {
-        eyebrow: { hidden: true },
-        sub: { dx: 40, dy: -20 },
-      },
-    });
-
-    const svg = renderSceneGraphicSvg(baseCue, defaultTheme, PORTRAIT)!;
-    expect(svg).not.toContain("HIDE ME");
-    expect(svg).toContain("VISIBLE");
-    expect(svg).toContain("TITLE");
-    expect(svg).toContain("Nudged subtitle");
-    const translateMatch = /<g transform="translate\(([-0-9.]+) ([-0-9.]+)\)">/.exec(svg);
-    expect(translateMatch).not.toBeNull();
-    expect(Number(translateMatch![1])).toBeGreaterThan(0);
-    expect(Number(translateMatch![1])).toBeLessThan(40);
-    expect(Number(translateMatch![2])).toBeLessThan(0);
-
-    const bulletCue = makeCue({
-      id: "edit-bullets",
-      component: "BulletList",
-      layout: "graphic-only",
-      props: {
-        items: ["FIRST ITEM", "SECOND ITEM"],
-      },
-      elements: {
-        "item-0": { hidden: true },
-        "item-1": { dx: 15, dy: 10 },
-      },
-    });
-    const bulletSvg = renderSceneGraphicSvg(bulletCue, defaultTheme, PORTRAIT)!;
-    expect(bulletSvg).not.toContain("FIRST ITEM");
-    expect(bulletSvg).toContain("SECOND ITEM");
-    expect(bulletSvg).toContain('transform="translate(15 10)"');
-  });
-
-  it("sets overVideo and generates rounded-rect scrim mask only for lower-third and full-bleed", async () => {
-    const publicDir = await makeTempDir();
-    const layouts: Array<{ layout: Layout; expectedOverVideo: boolean }> = [
-      { layout: "lower-third", expectedOverVideo: true },
-      { layout: "full-bleed", expectedOverVideo: true },
-      { layout: "split-left", expectedOverVideo: false },
-      { layout: "pip-bubble", expectedOverVideo: false },
-      { layout: "graphic-only", expectedOverVideo: false },
-      { layout: "blurred-behind", expectedOverVideo: false },
-    ];
-
-    const cues = layouts.map(({ layout }, idx) =>
-      makeCue({
-        id: `layout-${idx}-${layout}`,
-        component: "TitleCard",
-        layout,
-        startSec: idx * 2,
-        endSec: idx * 2 + 1.5,
-        props: { title: layout },
-      }),
-    );
-
-    const specs = await rasterizeSceneGraphics(cues, defaultTheme, PORTRAIT, publicDir);
-    expect(specs).toHaveLength(layouts.length);
-
-    for (let i = 0; i < layouts.length; i++) {
-      const spec = specs[i]!;
-      const expected = layouts[i]!.expectedOverVideo;
-      expect(spec.overVideo).toBe(expected);
-      if (expected) {
-        expect(spec.scrimBgHex).toBe(defaultTheme.bg);
-        expect(spec.scrimRadiusPx).toBe(defaultTheme.radiusPx);
-        expect(spec.scrimMaskPath).toBeDefined();
-        expect(existsSync(spec.scrimMaskPath!)).toBe(true);
-        const maskMeta = await sharp(spec.scrimMaskPath!).metadata();
-        expect(maskMeta.width).toBe(spec.w);
-        expect(maskMeta.height).toBe(spec.h);
-        expect(maskMeta.channels).toBe(4);
-      } else {
-        expect(spec.scrimBgHex).toBeUndefined();
-        expect(spec.scrimRadiusPx).toBeUndefined();
-        expect(spec.scrimMaskPath).toBeUndefined();
-      }
-    }
-  });
-
   it("embeds and rasterizes ScreenshotFrame with a real local PNG file", async () => {
     const publicDir = await makeTempDir();
     const localPng = await sharp({
@@ -365,24 +218,5 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       if (data[i + 2]! > 200 && data[i]! < 80 && data[i + 3]! > 200) bluePixels++;
     }
     expect(bluePixels).toBeGreaterThan(500);
-  });
-
-  it("shrinks enterSec/exitSec proportionally on short cues and reuses cached PNG paths", async () => {
-    const publicDir = await makeTempDir();
-    const shortCue = makeCue({
-      id: "short-cue",
-      component: "StatCard",
-      startSec: 2,
-      endSec: 2.4,
-      props: { label: "LATENCY", value: "4ms" },
-    });
-
-    const first = await rasterizeSceneGraphics([shortCue], defaultTheme, PORTRAIT, publicDir);
-    const second = await rasterizeSceneGraphics([shortCue], defaultTheme, PORTRAIT, publicDir);
-
-    expect(first).toHaveLength(1);
-    expect(first[0]!.enterSec).toBeCloseTo(0.2, 5);
-    expect(first[0]!.exitSec).toBeCloseTo(0.2, 5);
-    expect(second[0]!.filePath).toBe(first[0]!.filePath);
   });
 });

@@ -46,7 +46,7 @@ const ansi = {
 /**
  * Format SMPTE timecode (HH:MM:SS:FF) from seconds and fps.
  */
-export function formatTimecode(seconds: number, fps = 30): string {
+function formatTimecode(seconds: number, fps = 30): string {
   const totalFrames = Math.max(0, Math.floor(seconds * fps));
   const ff = totalFrames % fps;
   const totalSecs = Math.floor(totalFrames / fps);
@@ -103,7 +103,7 @@ function renderSynthWave(frame: number, width = 16): string {
 /**
  * Generate a dynamic gradient progress bar with customizable character resolution.
  */
-export function renderProgressBar(
+function renderProgressBar(
   progress: number,
   width = 32,
   options: {

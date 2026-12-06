@@ -80,7 +80,7 @@ export function resolveCoverInVideo(
  * on the case-preserving filesystems the LUT dir lives on. Validation is NOT
  * here — the shape goes through `resolveColorGrade` like every other layer.
  */
-export function colorGradeFlagValue(value: string): { preset?: string; lut?: string } {
+function colorGradeFlagValue(value: string): { preset?: string; lut?: string } {
   return value.toLowerCase().endsWith(".cube") ? { lut: value } : { preset: value };
 }
 
@@ -222,7 +222,7 @@ export function coverInVideoCandidates(p: {
  * else writes into this subfolder, so a collision is impossible by
  * construction either way.
  */
-export const COVER_IN_VIDEO_SUBDIR = "cover-in-video";
+const COVER_IN_VIDEO_SUBDIR = "cover-in-video";
 
 /**
  * The staged overlay's SERVED name, from the cover image being copied. Keeps

@@ -35,14 +35,14 @@ import { CONFIG_DIR } from "@ossclip/core";
 export const POSTHOG_PLACEHOLDER = "phc_REPLACE_ME";
 const POSTHOG_KEY: string =
   process.env.POSTHOG_API_KEY ?? "phc_B8y7hMMmHYVEmkUfiLfuBcWoWM5GjbnaT9oBZLZnyPB3";
-export const POSTHOG_HOST: string = process.env.POSTHOG_HOST ?? "https://eu.i.posthog.com";
+const POSTHOG_HOST: string = process.env.POSTHOG_HOST ?? "https://eu.i.posthog.com";
 
 /**
  * The whole latency budget telemetry is allowed to cost a run: one POST,
  * aborted at this cap, no retries (§134). A metrics request must never be
  * the slowest part of somebody's render.
  */
-export const FLUSH_TIMEOUT_MS = 2500;
+const FLUSH_TIMEOUT_MS = 2500;
 
 // ---------------------------------------------------------------------------
 // Pure
@@ -115,7 +115,7 @@ export function telemetryDisabled(
  * loudly in the unit tests instead of quietly shipping user data. "text" and
  * "hook" cover the producer's copy fields; "key" covers credentials.
  */
-export const FORBIDDEN_PROP_KEYS = [
+const FORBIDDEN_PROP_KEYS = [
   "path",
   "file",
   "dir",
@@ -153,7 +153,7 @@ export interface EventContext {
 }
 
 /** The PostHog capture body — https://posthog.com/docs/api/capture */
-export interface CaptureEvent {
+interface CaptureEvent {
   api_key: string;
   event: string;
   distinct_id: string;
@@ -161,7 +161,7 @@ export interface CaptureEvent {
   properties: Record<string, unknown>;
 }
 
-export function buildEvent(
+function buildEvent(
   name: string,
   props: Record<string, unknown>,
   ctx: EventContext,
@@ -203,7 +203,7 @@ export function durationBucket(seconds: number): "<1m" | "1-5m" | "5-15m" | ">15
  * has an opinion worth having), never again after an answer, and never more
  * than twice — two Enter-skips is an answer too.
  */
-export function shouldAskRating(state: TelemetryState): boolean {
+function shouldAskRating(state: TelemetryState): boolean {
   return !state.ratingDone && state.ratingAsked < 2 && state.produceCount >= 3;
 }
 
@@ -217,7 +217,7 @@ const RatingSchema = z
   .regex(/^[1-5]$/)
   .transform(Number);
 
-export function parseRating(line: string): number | null {
+function parseRating(line: string): number | null {
   const parsed = RatingSchema.safeParse(line);
   return parsed.success ? parsed.data : null;
 }
@@ -227,7 +227,7 @@ export function parseRating(line: string): number | null {
  * honest if the opt-out is impossible to miss — and it states the privacy
  * floor in the same breath.
  */
-export const NOTICE = [
+const NOTICE = [
   "▸ ossclip collects anonymous usage events — command counts, durations, the LLM",
   "  provider name. It NEVER sends your footage, transcripts, file names, paths,",
   "  or prompts. Turn it off any time: `ossclip telemetry off` or OSSCLIP_TELEMETRY=0.",
@@ -384,7 +384,7 @@ export class Telemetry {
 }
 
 /** Prints the first-run notice once and persists the flag. */
-export function maybeShowNotice(
+function maybeShowNotice(
   state: TelemetryState,
   out: (s: string) => void,
   configDir: string = CONFIG_DIR,

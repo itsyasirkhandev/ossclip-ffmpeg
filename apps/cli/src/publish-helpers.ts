@@ -23,7 +23,7 @@ import {
 } from "@ossclip/core";
 
 /** The double-post guard's file — holds the last `PublishReceipt`. */
-export const PUBLISH_RECEIPT_BASENAME = "publish-receipt.json";
+const PUBLISH_RECEIPT_BASENAME = "publish-receipt.json";
 
 function publishReceiptPath(workdir: string): string {
   return join(workdir, PUBLISH_RECEIPT_BASENAME);
@@ -195,7 +195,7 @@ export function durationCapMessages(violations: DurationViolation[], durationSec
   );
 }
 
-export function sizeCapGroups(targets: PublishTarget[]): Map<number, PublishTarget[]> {
+function sizeCapGroups(targets: PublishTarget[]): Map<number, PublishTarget[]> {
   const groups = new Map<number, PublishTarget[]>();
   for (const t of targets) {
     const capBytes = PLATFORM_SIZE_CAP_BYTES[t.provider];

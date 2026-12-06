@@ -17,7 +17,7 @@ import { assertInteractive, isInteractive, select, unwrap } from "./interactive/
  */
 
 /** How many ports past the requested one an automatic bump will try. */
-export const PORT_BUMP_ATTEMPTS = 20;
+const PORT_BUMP_ATTEMPTS = 20;
 
 /** Who is holding the port, as far as `/api/health` would say. */
 export interface PortHolder {
@@ -126,7 +126,7 @@ export function resolvePortConflict(input: {
 
 /** The give-up sentence when a whole block of ports is occupied — pure so the
  * number in it can never drift from `PORT_BUMP_ATTEMPTS`. */
-export function portsExhaustedMessage(from: number, attempts: number): string {
+function portsExhaustedMessage(from: number, attempts: number): string {
   return (
     `ports ${from}-${from + attempts - 1} are all taken — free one, or pass ` +
     "`--port <n>` to pick another."
@@ -135,7 +135,7 @@ export function portsExhaustedMessage(from: number, attempts: number): string {
 
 /** Node's "already bound" as a predicate, so no call site has to cast an
  * unknown catch value into an ErrnoException. */
-export function isAddrInUse(err: unknown): boolean {
+function isAddrInUse(err: unknown): boolean {
   return (
     typeof err === "object" &&
     err !== null &&
@@ -152,7 +152,7 @@ export function isAddrInUse(err: unknown): boolean {
  * opening, and a process that has a socket bound but never answers must cost a
  * blink, not a hang.
  */
-export async function probeEditHealth(
+async function probeEditHealth(
   port: number,
   opts: { fetchImpl?: typeof fetch; timeoutMs?: number } = {},
 ): Promise<EditHealth | null> {

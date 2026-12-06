@@ -11,7 +11,7 @@ import { dirname } from "node:path";
  * Failure here is not an error: a headless box or WSL without a browser is
  * a normal place to run `ossclip edit` — print the URL and move on.
  */
-export function openCommand(
+function openCommand(
   target: string,
   platform: NodeJS.Platform,
 ): { bin: string; args: string[] } {
@@ -61,7 +61,7 @@ export function openInViewer(path: string, platform: NodeJS.Platform = process.p
  * - else: no cross-file-manager "select" verb exists on Linux, so open the
  *   CONTAINING directory via xdg-open — the file is at least on screen.
  */
-export function revealCommand(
+function revealCommand(
   file: string,
   platform: NodeJS.Platform,
 ): { bin: string; args: string[] } {

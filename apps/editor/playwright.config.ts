@@ -79,29 +79,18 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   // A stray `test.only` would otherwise green-light a PR having run one test.
   forbidOnly: Boolean(process.env.CI),
-  // The landscape spec REWRITES the shared workdir's render-props.json to a
-  // 16:9 frame for its own tests (the server reads the file per request, so
-  // no second server is needed) — but that swap must never race the portrait
-  // specs running in a parallel worker. A dependent project serializes it:
-  // `landscape` starts only after `main` has fully finished.
   projects: [
-    { name: "main", testIgnore: /(landscape|renderflow|recut|sliver-cut|overlays|logo-finder)\.spec\.ts/ },
-    { name: "landscape", testMatch: /landscape\.spec\.ts/, dependencies: ["main"] },
-    // Writes a command.json into the shared workdir (the main project's
-    // R11 test asserts its ABSENCE), so it runs last, serialized.
-    { name: "renderflow", testMatch: /renderflow\.spec\.ts/, dependencies: ["landscape"] },
+    { name: "main", testIgnore: /(renderflow|recut|sliver-cut)\.spec\.ts/ },
+    // Writes a command.json into the shared workdir, so it runs serialized after main.
+    { name: "renderflow", testMatch: /renderflow\.spec\.ts/, dependencies: ["main"] },
     // Rewrites the shared render-props.json's `spans` to a real cut (§137), so
     // source time and output time disagree — the identity-span fixture cannot
-    // tell a source-keyed edit from an output-keyed one. Serialized behind
-    // everything else for the same reason `landscape` is, and last because its
-    // rewrite is the one that changes what other specs would MEASURE.
+    // tell a source-keyed edit from an output-keyed one.
     { name: "recut", testMatch: /recut\.spec\.ts/, dependencies: ["renderflow"] },
     // Rewrites the shared overrides.json with a sliver-producing saved cut
     // (the 2026-08-31 ADK crash) and restores it after — serialized behind
     // everything for the same reason the other rewriters are.
     { name: "sliver-cut", testMatch: /sliver-cut\.spec\.ts/, dependencies: ["recut"] },
-    { name: "overlays", testMatch: /overlays\.spec\.ts/, dependencies: ["sliver-cut"] },
-    { name: "logo-finder", testMatch: /logo-finder\.spec\.ts/, dependencies: ["overlays"] },
   ],
   use: {
     baseURL: `http://127.0.0.1:${VITE_PORT}`,

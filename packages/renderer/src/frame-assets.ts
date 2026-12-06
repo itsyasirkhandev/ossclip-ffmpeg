@@ -174,7 +174,7 @@ function lerpChannel(t: string, from: number, to: number): string {
  * normalised position along the gradient LINE, so the rasteriser and CSS draw
  * the same line (both take it from `gradientGeometry`).
  */
-export function gradientGeqExprs(
+function gradientGeqExprs(
   style: FrameStyle,
   w: number,
   h: number,

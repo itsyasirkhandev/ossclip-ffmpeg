@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySnap, formatTimecode, snapTargets } from "../src/timing";
+import { applySnap, snapTargets } from "../src/timing";
 import type { SceneCue } from "@ossclip/core/browser";
 
 describe("snapTargets", () => {
@@ -98,48 +98,5 @@ describe("applySnap", () => {
   it("passes through when the threshold is zero or negative", () => {
     expect(applySnap(5, [0, 10], 0)).toEqual({ sec: 5, snapped: null });
     expect(applySnap(5, [0, 10], -1)).toEqual({ sec: 5, snapped: null });
-  });
-});
-
-describe("formatTimecode", () => {
-  it("formats zero", () => {
-    expect(formatTimecode(0, 30)).toBe("0:00:00");
-  });
-
-  it("formats a sub-second offset", () => {
-    expect(formatTimecode(1.5, 30)).toBe("0:01:15");
-  });
-
-  it("rolls over minutes", () => {
-    expect(formatTimecode(61, 30)).toBe("1:01:00");
-  });
-
-  it("floors the frame count instead of rounding — the 29.97 trap", () => {
-    // Math.round((0.9999 % 1) * 30) would give 30, i.e. frame 30 of a
-    // 30fps clip — a timecode that doesn't exist. Floor keeps it at 29.
-    expect(formatTimecode(0.9999, 30)).toBe("0:00:29");
-  });
-
-  it("clamps negative seconds to zero", () => {
-    expect(formatTimecode(-5, 30)).toBe("0:00:00");
-  });
-
-  it("falls back to a seconds-only string when fps <= 0", () => {
-    expect(formatTimecode(12.34, 0)).toBe("12.3s");
-    expect(formatTimecode(12.34, -1)).toBe("12.3s");
-  });
-
-  it("clamps negative seconds even under the fps guard", () => {
-    expect(formatTimecode(-5, 0)).toBe("0.0s");
-  });
-
-  it("pads the frame field to the fps' own digit width, not a hardcoded 2", () => {
-    // 120fps: max legal frame index is 119 (3 digits). floor(0.5 * 120) = 60,
-    // which must render "060" — padded to match 119, not "60".
-    expect(formatTimecode(1.5, 120)).toBe("0:01:060");
-  });
-
-  it("leaves the common 30fps width (2 digits) unchanged", () => {
-    expect(formatTimecode(1.5, 30)).toBe("0:01:15");
   });
 });

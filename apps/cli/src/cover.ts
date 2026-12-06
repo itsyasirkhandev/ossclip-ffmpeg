@@ -50,7 +50,6 @@ export {
   buildCoverRender,
   coverBannerText,
   coverDestination,
-  coverExportNote,
   coverFrameSource,
   coverTextHold,
   parseCoverFlags,
@@ -58,7 +57,6 @@ export {
   readRecordedCommand,
   recordedArtifactPath,
   recordedOutPath,
-  resolveCoverText,
   type CoverFrom,
   type RecordedCommand,
 };
