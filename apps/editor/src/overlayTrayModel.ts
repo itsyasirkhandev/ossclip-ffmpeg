@@ -135,18 +135,25 @@ export function parseAliases(text: string, name: string): string[] {
  * the Task 6 review's point was that "added N" must never quietly be fewer
  * than the matches found.
  */
+function skippedParts(
+  skippedPlaced: number | undefined,
+  skippedRemoved: number | undefined,
+): string[] {
+  const parts: string[] = [];
+  if (skippedPlaced && skippedPlaced > 0) parts.push(`${skippedPlaced} already placed`);
+  if (skippedRemoved && skippedRemoved > 0) parts.push(`${skippedRemoved} removed`);
+  return parts;
+}
+
 function formatSkippedBreakdown(
   skipped: number,
   skippedPlaced: number | undefined,
   skippedRemoved: number | undefined,
 ): string {
-  if (skipped === 0 || (skippedPlaced === undefined && skippedRemoved === undefined)) {
-    return `skipped ${skipped} already placed or removed`;
-  }
-  const parts: string[] = [];
-  if ((skippedPlaced ?? 0) > 0) parts.push(`${skippedPlaced} already placed`);
-  if ((skippedRemoved ?? 0) > 0) parts.push(`${skippedRemoved} removed`);
-  return parts.length > 0 ? `skipped ${skipped} (${parts.join(", ")})` : `skipped ${skipped} already placed or removed`;
+  const parts = skipped > 0 ? skippedParts(skippedPlaced, skippedRemoved) : [];
+  return parts.length > 0
+    ? `skipped ${skipped} (${parts.join(", ")})`
+    : `skipped ${skipped} already placed or removed`;
 }
 
 export function matchSummary(res: {

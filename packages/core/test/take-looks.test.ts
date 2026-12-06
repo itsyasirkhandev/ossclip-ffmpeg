@@ -252,68 +252,95 @@ function expectInvariants(looks: readonly TakeLookEntry[]): void {
   expect(normalizeTakeLooks([...looks])).toEqual(looks);
 }
 
+function randomRanges(rand: () => number): { ranges: SrcRange[]; lo: number; hi: number } {
+  const sec = () => Math.round(rand() * 100_000) / 1000;
+  const ranges: SrcRange[] = [];
+  for (let n = 1 + Math.floor(rand() * 2); n > 0; n--) {
+    const a = sec();
+    const b = Math.min(100, a + 0.001 + rand() * 15);
+    ranges.push({ srcIn: a, srcOut: Math.round(b * 1000) / 1000 });
+  }
+  const lo = Math.min(...ranges.map((r) => r.srcIn));
+  const hi = Math.max(...ranges.map((r) => r.srcOut));
+  return { ranges, lo, hi };
+}
+
+function assertPatchMatches(got: TakeLook, patch: TakeLook): void {
+  for (const k of Object.keys(patch) as (keyof TakeLook)[]) {
+    if (k === "video" || k === "pip") expect(got[k]).toMatchObject(patch[k]!);
+    else expect(got[k]).toEqual(patch[k]);
+  }
+}
+
+function runSetStep(
+  before: TakeLookEntry[],
+  ranges: SrcRange[],
+  lo: number,
+  hi: number,
+  probes: number[],
+  pick: <T>(xs: readonly T[]) => T,
+): TakeLookEntry[] {
+  const patch: TakeLook = pick<TakeLook>([
+    { video: { scale: pick([1.2, 2, 2.2]) } },
+    { video: { dx: pick([-5, 0, 8]), dy: pick([1, 2]) } },
+    { video: { volume: pick([0, 0.5, 1]) } },
+    { video: { autoZoom: false } },
+    { pip: { x: pick([0.1, 0.4]), y: pick([0.2, 0.6]) } },
+    { pip: { cornerRadius: pick([0, 1]) } },
+    { layout: pick(["full-bleed", "video-top", "pip-bubble"] as const) },
+    { captionY: pick([0.2, 0.8]) },
+    { captionScale: pick([0.5, 1.5]), captionY: 0.5 },
+  ]);
+  const looks = setTakeLook(before, ranges, patch);
+  expectInvariants(looks);
+  for (const t of probes) {
+    const got = lookAtPoint(looks, t);
+    if (t >= lo && t < hi) assertPatchMatches(got, patch);
+    else expect(got).toEqual(lookAtPoint(before, t));
+  }
+  return looks;
+}
+
+function runClearStep(
+  before: TakeLookEntry[],
+  ranges: SrcRange[],
+  lo: number,
+  hi: number,
+  probes: number[],
+  pick: <T>(xs: readonly T[]) => T,
+): TakeLookEntry[] {
+  const fields = pick<(keyof TakeLook)[]>([
+    ["video"],
+    ["pip"],
+    ["layout"],
+    ["captionY", "captionScale"],
+    ["video", "pip", "layout", "captionY", "captionScale"],
+  ]);
+  const looks = clearTakeLookFields(before, ranges, fields);
+  expectInvariants(looks);
+  for (const t of probes) {
+    const got = lookAtPoint(looks, t);
+    if (t >= lo && t < hi) {
+      for (const f of fields) expect(got[f]).toBeUndefined();
+    } else {
+      expect(got).toEqual(lookAtPoint(before, t));
+    }
+  }
+  return looks;
+}
+
 describe("a fixed-seed run of 200 writes", () => {
   it("keeps the invariants, sets what it writes, clears what it clears, and touches nothing outside the hull", () => {
     const rand = rng(20261123);
     const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
-    const sec = () => Math.round(rand() * 100_000) / 1000;
     let looks: TakeLookEntry[] = [];
     for (let step = 0; step < 200; step++) {
-      const ranges: SrcRange[] = [];
-      for (let n = 1 + Math.floor(rand() * 2); n > 0; n--) {
-        const a = sec();
-        const b = Math.min(100, a + 0.001 + rand() * 15);
-        ranges.push({ srcIn: a, srcOut: Math.round(b * 1000) / 1000 });
-      }
-      const lo = Math.min(...ranges.map((r) => r.srcIn));
-      const hi = Math.max(...ranges.map((r) => r.srcOut));
-      const before = looks;
+      const { ranges, lo, hi } = randomRanges(rand);
       const probes = Array.from({ length: 12 }, () => rand() * 100);
-      if (rand() < 0.7) {
-        const patch: TakeLook = pick<TakeLook>([
-          { video: { scale: pick([1.2, 2, 2.2]) } },
-          { video: { dx: pick([-5, 0, 8]), dy: pick([1, 2]) } },
-          { video: { volume: pick([0, 0.5, 1]) } },
-          { video: { autoZoom: false } },
-          { pip: { x: pick([0.1, 0.4]), y: pick([0.2, 0.6]) } },
-          { pip: { cornerRadius: pick([0, 1]) } },
-          { layout: pick(["full-bleed", "video-top", "pip-bubble"] as const) },
-          { captionY: pick([0.2, 0.8]) },
-          { captionScale: pick([0.5, 1.5]), captionY: 0.5 },
-        ]);
-        looks = setTakeLook(looks, ranges, patch);
-        expectInvariants(looks);
-        for (const t of probes) {
-          const got = lookAtPoint(looks, t);
-          if (t >= lo && t < hi) {
-            // Every named field holds the patch's value inside the hull.
-            for (const k of Object.keys(patch) as (keyof TakeLook)[]) {
-              if (k === "video" || k === "pip") expect(got[k]).toMatchObject(patch[k]!);
-              else expect(got[k]).toEqual(patch[k]);
-            }
-          } else {
-            expect(got).toEqual(lookAtPoint(before, t));
-          }
-        }
-      } else {
-        const fields = pick<(keyof TakeLook)[]>([
-          ["video"],
-          ["pip"],
-          ["layout"],
-          ["captionY", "captionScale"],
-          ["video", "pip", "layout", "captionY", "captionScale"],
-        ]);
-        looks = clearTakeLookFields(looks, ranges, fields);
-        expectInvariants(looks);
-        for (const t of probes) {
-          const got = lookAtPoint(looks, t);
-          if (t >= lo && t < hi) {
-            for (const f of fields) expect(got[f]).toBeUndefined();
-          } else {
-            expect(got).toEqual(lookAtPoint(before, t));
-          }
-        }
-      }
+      looks =
+        rand() < 0.7
+          ? runSetStep(looks, ranges, lo, hi, probes, pick)
+          : runClearStep(looks, ranges, lo, hi, probes, pick);
     }
     // The run did real work: it ends with a non-trivial list.
     expect(looks.length).toBeGreaterThan(3);

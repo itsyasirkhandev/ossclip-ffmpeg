@@ -242,34 +242,44 @@ function buildScreenTasteSystemPrompt(instructions?: string): string {
 }
 
 
+function groundSingleFocusProposal(
+  item: ScreenTasteOutput["focusCues"][number],
+  index: number,
+  color: string,
+  args: PlanScreenTasteArgs,
+): ScreenFocusCue | null {
+  const srcStart = Math.max(0, Math.min(args.sourceDurationSec, item.srcStart));
+  const srcEnd = Math.max(0, Math.min(args.sourceDurationSec, item.srcEnd));
+  if (srcEnd - srcStart < 0.4) return null;
+  const fromText = item.targetText
+    ? locateTargetTextRect(args.frames, item.targetText, srcStart, srcEnd)
+    : null;
+  const groundedRect = fromText ?? (item.rect ? clampRedactionRect(item.rect) : null);
+  if (!groundedRect) return null;
+  return {
+    id: `focus-auto-${index + 1}`,
+    srcStart,
+    srcEnd,
+    rect: groundedRect,
+    kind: item.kind,
+    zoomScale: item.zoomScale ?? DEFAULT_SCREEN_ZOOM_SCALE,
+    highlightStyle: item.highlightStyle,
+    color,
+    easeSec: DEFAULT_SCREEN_EASE_SEC,
+    reason: item.reason,
+    source: "auto",
+  };
+}
+
 function groundFocusProposals(
   proposals: ScreenTasteOutput["focusCues"],
   args: PlanScreenTasteArgs,
 ): ScreenFocusCue[] {
-  const out: ScreenFocusCue[] = [];
   const color = args.highlightColor ?? DEFAULT_HIGHLIGHT_COLOR;
+  const out: ScreenFocusCue[] = [];
   for (let i = 0; i < proposals.length; i++) {
-    const item = proposals[i]!;
-    const srcStart = Math.max(0, Math.min(args.sourceDurationSec, item.srcStart));
-    const srcEnd = Math.max(0, Math.min(args.sourceDurationSec, item.srcEnd));
-    if (srcEnd - srcStart < 0.4) continue;
-    const groundedRect =
-      (item.targetText ? locateTargetTextRect(args.frames, item.targetText, srcStart, srcEnd) : null) ??
-      (item.rect ? clampRedactionRect(item.rect) : null);
-    if (!groundedRect) continue;
-    out.push({
-      id: `focus-auto-${i + 1}`,
-      srcStart,
-      srcEnd,
-      rect: groundedRect,
-      kind: item.kind,
-      zoomScale: item.zoomScale ?? DEFAULT_SCREEN_ZOOM_SCALE,
-      highlightStyle: item.highlightStyle,
-      color,
-      easeSec: DEFAULT_SCREEN_EASE_SEC,
-      reason: item.reason,
-      source: "auto",
-    });
+    const cue = groundSingleFocusProposal(proposals[i]!, i, color, args);
+    if (cue) out.push(cue);
   }
   return out;
 }

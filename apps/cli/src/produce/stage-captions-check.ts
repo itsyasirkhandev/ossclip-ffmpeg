@@ -109,6 +109,17 @@ export function applyPass2SplitsAndTakeLooks(args: {
 
 export { pass1SplitPoints };
 
+function canRunCaptionRetime(
+  opts: ProduceOptions,
+  whisperPath: string,
+  backendKind: string,
+  retimeModelPath: string,
+  audioPath: string,
+): boolean {
+  if (opts.captionRetime === false || opts.transcript || backendKind === "remote") return false;
+  return existsSync(whisperPath) && existsSync(retimeModelPath) && existsSync(audioPath);
+}
+
 async function maybeRetimeCaptions(
   args: Omit<
     Parameters<typeof runCaptionsRetimeAndCutCheck>[0],
@@ -122,14 +133,7 @@ async function maybeRetimeCaptions(
 }> {
   const { opts, cfg, tools, work, audioPath, requestedKey, backendKind, dictionary, map, cutlist, transcript, analysis, sourceDuration, phases } = args;
   const retimeModelPath = whisperModelPath(requestedKey.model, cfg.modelDir);
-  const canRetime =
-    opts.captionRetime !== false &&
-    !opts.transcript &&
-    backendKind !== "remote" &&
-    existsSync(cfg.whisperPath) &&
-    existsSync(retimeModelPath) &&
-    existsSync(audioPath);
-  if (!canRetime) {
+  if (!canRunCaptionRetime(opts, cfg.whisperPath, backendKind, retimeModelPath, audioPath)) {
     return { displayTimes: null, hiddenWords: null, addedWords: null, disagreement: null };
   }
   const prompt = whisperPromptFor(dictionary);

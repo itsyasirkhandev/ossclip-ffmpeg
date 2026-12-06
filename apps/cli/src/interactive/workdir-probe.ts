@@ -50,6 +50,7 @@ export async function probeWorkdir(target: string): Promise<{ dir: string; probe
   const nest = join(dir, ".ossclip");
   let failure: ProbeFailure | undefined;
   try {
+    const validPaths: string[] = [];
     for (const entry of await readdir(nest, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const path = join(nest, entry.name);
@@ -57,8 +58,12 @@ export async function probeWorkdir(target: string): Promise<{ dir: string; probe
       // into" — the same definition edit.ts uses. A run killed mid-flight
       // leaves a directory with no props, and offering it would 404 the page.
       if (!existsSync(join(path, "render-props.json"))) continue;
-      candidates.push({ path, mtimeMs: (await stat(path)).mtimeMs });
+      validPaths.push(path);
     }
+    const resolved = await Promise.all(
+      validPaths.map(async (path) => ({ path, mtimeMs: (await stat(path)).mtimeMs })),
+    );
+    candidates.push(...resolved);
   } catch (err) {
     // ENOENT is the ordinary "no .ossclip here" — an empty candidate list,
     // not an error. A directory that exists and cannot be read is NOT that,

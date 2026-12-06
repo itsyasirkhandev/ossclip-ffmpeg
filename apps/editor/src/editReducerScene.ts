@@ -143,6 +143,38 @@ function toggleHiddenFlag<K extends "captionsHidden" | "graphicsHidden">(
   return commit(rest as EditState["doc"]);
 }
 
+function buildCaptionStylePatch(y: number | undefined, scale: number | undefined): TakeLook {
+  return {
+    ...(y !== undefined ? { captionY: y } : {}),
+    ...(scale !== undefined ? { captionScale: scale } : {}),
+  };
+}
+
+function shouldOwnLegacySplitFraming(doc: OverrideDoc, targetId: string | undefined): boolean {
+  return doc.takeLooks === undefined && targetId !== undefined && isPlainTakeKey(targetId);
+}
+
+function buildSplitEntry(
+  id: string,
+  at: number | undefined,
+  src: number | undefined,
+  ownsFraming: boolean,
+): OverrideDoc["splits"][number] {
+  return {
+    ...(at !== undefined ? { at } : {}),
+    ...(src !== undefined ? { src } : {}),
+    id,
+    ...(ownsFraming ? { ownFraming: true } : {}),
+  };
+}
+
+function compareSplitAnchor(
+  a: OverrideDoc["splits"][number],
+  b: OverrideDoc["splits"][number],
+): number {
+  return (a.at ?? a.src ?? 0) - (b.at ?? b.src ?? 0);
+}
+
 export const sceneEditHandlers: EditHandlerMap<
   | "load"
   | "patchProps"
@@ -279,10 +311,7 @@ export const sceneEditHandlers: EditHandlerMap<
 
   patchCaptionStyleAll: (state, action, commit) => {
     const looks = state.doc.takeLooks;
-    const patch: TakeLook = {
-      ...(action.y !== undefined ? { captionY: action.y } : {}),
-      ...(action.scale !== undefined ? { captionScale: action.scale } : {}),
-    };
+    const patch = buildCaptionStylePatch(action.y, action.scale);
     const ids = looks !== undefined ? action.sceneIds.filter((id) => !isLookPieceKey(id)) : action.sceneIds;
     const scenes = applyCaptionStyleToScenes(state.doc.scenes, ids, patch);
     if (looks === undefined) return commit({ ...state.doc, scenes });
@@ -312,21 +341,13 @@ export const sceneEditHandlers: EditHandlerMap<
     if (action.at === undefined && action.src === undefined) return state;
     if (isDuplicateSplit(state.doc.splits, action)) return state;
     const id = mintSplitId(action.src ?? action.at!, state.doc.splits);
-    const ownsFraming =
-      state.doc.takeLooks === undefined && action.targetId !== undefined && isPlainTakeKey(action.targetId);
+    const ownsFraming = shouldOwnLegacySplitFraming(state.doc, action.targetId);
     const scenes = ownsFraming ? copyLegacySplitFraming(state.doc, action.targetId!, id) : state.doc.scenes;
+    const entry = buildSplitEntry(id, action.at, action.src, ownsFraming);
     return commit({
       ...state.doc,
       scenes,
-      splits: [
-        ...state.doc.splits,
-        {
-          ...(action.at !== undefined ? { at: action.at } : {}),
-          ...(action.src !== undefined ? { src: action.src } : {}),
-          id,
-          ...(ownsFraming ? { ownFraming: true } : {}),
-        },
-      ].sort((a, b) => (a.at ?? a.src ?? 0) - (b.at ?? b.src ?? 0)),
+      splits: [...state.doc.splits, entry].sort(compareSplitAnchor),
     });
   },
 

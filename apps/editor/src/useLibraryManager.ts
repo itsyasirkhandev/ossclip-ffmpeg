@@ -99,26 +99,29 @@ function useManagerMutations(args: {
     if (errMsg !== null && mounted.current) setError(errMsg);
   };
 
+  const buildUpdateRequest = (draft: EditDraft, trimmed: string) => ({
+    id: draft.id,
+    name: trimmed,
+    aliases: parseAliases(draft.aliases, trimmed),
+    kind: draft.kind,
+    look: draft.look === "card" ? ("card" as const) : null,
+    sound: draft.muted ? null : undefined,
+    ...(draft.format === "svg" && draft.bg !== undefined ? { bg: draft.bg } : {}),
+    ...(draft.format === "svg" && draft.tint !== undefined ? { color: draft.tint } : {}),
+  });
+
   const commitEdit = (draft: EditDraft) => {
     const trimmed = draft.name.trim();
     if (trimmed === "") {
       setError("Give it a name (it is what the transcript is matched against)");
       return;
     }
+    const visualChanged = draft.bg !== undefined || draft.tint !== undefined;
     void runWork(async () => {
-      const updated = await updateLibraryOverlay({
-        id: draft.id,
-        name: trimmed,
-        aliases: parseAliases(draft.aliases, trimmed),
-        kind: draft.kind,
-        look: draft.look === "card" ? "card" : null,
-        sound: draft.muted ? null : undefined,
-        ...(draft.format === "svg" && draft.bg !== undefined ? { bg: draft.bg } : {}),
-        ...(draft.format === "svg" && draft.tint !== undefined ? { color: draft.tint } : {}),
-      });
+      const updated = await updateLibraryOverlay(buildUpdateRequest(draft, trimmed));
       if (!mounted.current) return;
       setEntries((prev) => (prev ?? []).map((e) => (e.id === updated.id ? updated : e)));
-      if (draft.bg !== undefined || draft.tint !== undefined) bumpImageVersion();
+      if (visualChanged) bumpImageVersion();
       setEditing(null);
       onItemUpdated?.(updated.id);
     });

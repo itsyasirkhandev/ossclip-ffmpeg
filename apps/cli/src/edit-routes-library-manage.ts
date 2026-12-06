@@ -52,16 +52,32 @@ export async function handleIconifySearch(ctx: EditContext, url: URL, send: Send
   }
 }
 
+function parseOptionalHexParam(
+  url: URL,
+  param: string,
+  errorMessage: string,
+): { ok: true; value?: string } | { ok: false; error: string } {
+  const raw = (url.searchParams.get(param) ?? "").trim();
+  if (raw === "") return { ok: true };
+  if (!isValidHexColor(raw)) return { ok: false, error: errorMessage };
+  return { ok: true, value: raw };
+}
+
 function parseIconifySvgParams(
   url: URL,
 ): { ok: true; id: string; color?: string; bg?: string } | { ok: false; error: string } {
   const id = (url.searchParams.get("id") ?? "").trim();
   if (!parseIconifyId(id)) return { ok: false, error: "invalid Iconify icon id" };
-  const color = (url.searchParams.get("color") ?? "").trim();
-  if (color !== "" && !isValidHexColor(color)) return { ok: false, error: "invalid hex color" };
-  const bg = (url.searchParams.get("bg") ?? "").trim();
-  if (bg !== "" && !isValidHexColor(bg)) return { ok: false, error: "invalid background hex color" };
-  return { ok: true, id, ...(color ? { color } : {}), ...(bg ? { bg } : {}) };
+  const color = parseOptionalHexParam(url, "color", "invalid hex color");
+  if (!color.ok) return color;
+  const bg = parseOptionalHexParam(url, "bg", "invalid background hex color");
+  if (!bg.ok) return bg;
+  return {
+    ok: true,
+    id,
+    ...(color.value ? { color: color.value } : {}),
+    ...(bg.value ? { bg: bg.value } : {}),
+  };
 }
 
 export async function handleIconifySvg(

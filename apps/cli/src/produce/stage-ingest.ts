@@ -47,24 +47,29 @@ import type { MediaTools, ProduceOptions } from "./types";
 
 type FolderListing = Awaited<ReturnType<typeof listFolderVideos>>;
 
+function validateUnpinnedClipFlags(opts: ProduceOptions): void {
+  if (opts.scenes) {
+    throw new Error(
+      "--clip cannot be combined with hand-authored --scenes — the window is the producer's call.",
+    );
+  }
+  if (!opts.produce) {
+    throw new Error(
+      "--clip needs the producer's editorial judgement: add --produce. " +
+        "There is no heuristic fallback for picking the window.",
+    );
+  }
+}
+
 function validateClipFlags(opts: ProduceOptions): void {
   if (opts.clip !== undefined && opts.clipWindow === undefined) {
-    if (opts.scenes) {
-      throw new Error(
-        "--clip cannot be combined with hand-authored --scenes — the window is the producer's call.",
-      );
-    }
-    if (!opts.produce) {
-      throw new Error(
-        "--clip needs the producer's editorial judgement: add --produce. " +
-          "There is no heuristic fallback for picking the window.",
-      );
-    }
+    validateUnpinnedClipFlags(opts);
   }
-  if (opts.clipWindow !== undefined && opts.clip === undefined) {
+  if (opts.clipWindow === undefined) return;
+  if (opts.clip === undefined) {
     throw new Error("--clip-window is recorded by --clip runs for replay — pass --clip too.");
   }
-  if (opts.clipWindow !== undefined && !opts.produce && !opts.scenes) {
+  if (!opts.produce && !opts.scenes) {
     throw new Error("--clip-window replays a --clip run's plan — pass --produce or --scenes too.");
   }
 }
@@ -105,13 +110,13 @@ async function probeFolderDimensions(
   input: string,
   entries: FolderListing["entries"],
 ): Promise<{ width: number; height: number } | null> {
+  const settled = await Promise.allSettled(
+    entries.map((entry) => probe(tools, join(input, entry.name))),
+  );
   const sizes: Array<{ width: number; height: number }> = [];
-  for (const entry of entries) {
-    try {
-      const p = await probe(tools, join(input, entry.name));
-      sizes.push({ width: p.width, height: p.height });
-    } catch {
-      // Unprobeable clips are handled by concatFolder.
+  for (const result of settled) {
+    if (result.status === "fulfilled") {
+      sizes.push({ width: result.value.width, height: result.value.height });
     }
   }
   return smallestSource(sizes);

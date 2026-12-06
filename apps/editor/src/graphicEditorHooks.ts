@@ -286,17 +286,8 @@ function useWordPickActions(args: {
     setSaid("Pick the word the graphic starts on. Arrow keys move, Enter picks.");
   };
 
-  const handleWordClick = (wordIdx: number): void => {
-    if (!placeable || words === null || liveMap === null) return;
-    const word = words[wordIdx];
-    if (!word) return;
-    if (!pickingStart) {
-      const t = wordOutputStart(word, liveMap);
-      if (t !== null) playerRef.current?.seekTo(Math.round(t * fps));
-      setFocusWord(wordIdx);
-      return;
-    }
-    if (now === null || cueWindow === null) return;
+  const commitPickedStartWord = (word: Word, wordIdx: number): void => {
+    if (now === null || cueWindow === null || liveMap === null) return;
     const res = resolveStartPin({ word, liveMap, prevGraphicEndSec, cueEndSec: cueWindow.endSec });
     if ("error" in res) {
       setSaid(res.error);
@@ -308,6 +299,19 @@ function useWordPickActions(args: {
     setFocusWord(null);
     queueFocus('[data-testid="graphic-editor-start"]');
     setSaid(`Graphic starts on ${word.text}`);
+  };
+
+  const handleWordClick = (wordIdx: number): void => {
+    if (!placeable || words === null || liveMap === null) return;
+    const word = words[wordIdx];
+    if (!word) return;
+    if (!pickingStart) {
+      const t = wordOutputStart(word, liveMap);
+      if (t !== null) playerRef.current?.seekTo(Math.round(t * fps));
+      setFocusWord(wordIdx);
+      return;
+    }
+    commitPickedStartWord(word, wordIdx);
   };
 
   return { togglePickStart, handleWordClick };

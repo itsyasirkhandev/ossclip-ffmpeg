@@ -274,6 +274,24 @@ function maybeRebuildLiveCaptions(
   });
 }
 
+function shouldRebuildCaptions(
+  transcriptDoc: AppBaseState["transcriptDoc"],
+  carvedRanges: readonly KeptRange[],
+  liveRecut: { oldMap: TimeMap; newMap: TimeMap } | null,
+): boolean {
+  return transcriptDoc !== null && (carvedRanges.length > 0 || liveRecut !== null);
+}
+
+function needsClockFinalize(
+  clockMap: TimeMap | null,
+  carvedRanges: readonly KeptRange[],
+  postCarveSplits: OverrideDoc["splits"],
+  rebuildCaptions: boolean,
+): clockMap is TimeMap {
+  if (clockMap === null) return false;
+  return carvedRanges.length > 0 || postCarveSplits.length > 0 || rebuildCaptions;
+}
+
 function finishLiveProductionOnClock(args: {
   props: PlayerProductionProps;
   priorReports: string[];
@@ -305,14 +323,14 @@ function finishLiveProductionOnClock(args: {
     previewBase, addedSkipped, renderProps, doc, videoPreview, graphicPreview,
     transcriptDoc, liveRecut, mergedRedactions, redactionPreview,
   } = args;
-  const rebuildCaptions = transcriptDoc !== null && (carvedRanges.length > 0 || liveRecut !== null);
+  const rebuildCaptions = shouldRebuildCaptions(transcriptDoc, carvedRanges, liveRecut);
   const resolvedRedactions = resolveRedactionsForClock(
     mergedRedactions,
     redactionPreview,
     clockMap,
     renderProps.outputDurationSec,
   );
-  if (clockMap === null || (carvedRanges.length === 0 && postCarveSplits.length === 0 && !rebuildCaptions)) {
+  if (!needsClockFinalize(clockMap, carvedRanges, postCarveSplits, rebuildCaptions)) {
     return {
       props: attachResolvedRedactions(props, resolvedRedactions),
       reports: priorReports,

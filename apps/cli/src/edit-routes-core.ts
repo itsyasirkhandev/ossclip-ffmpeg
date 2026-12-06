@@ -331,14 +331,18 @@ async function listOssclipWorkdirs(dir: string): Promise<Array<{ name: string; p
 async function collectDirEntries(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
   const names = await readdir(dir, { withFileTypes: true });
   const entries: Array<{ name: string; path: string; isWorkdir: boolean }> = [];
+  let hasOssclipDir = false;
   for (const d of names) {
     if (!d.isDirectory()) continue;
     if (d.name === ".ossclip") {
-      entries.push(...(await listOssclipWorkdirs(dir)));
+      hasOssclipDir = true;
     } else if (!d.name.startsWith(".")) {
       const path = join(dir, d.name);
       entries.push({ name: d.name, path, isWorkdir: isWorkdir(path) });
     }
+  }
+  if (hasOssclipDir) {
+    entries.push(...(await listOssclipWorkdirs(dir)));
   }
   return entries.sort((a, b) =>
     a.isWorkdir !== b.isWorkdir ? (a.isWorkdir ? -1 : 1) : a.name.localeCompare(b.name),

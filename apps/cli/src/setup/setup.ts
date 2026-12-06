@@ -51,23 +51,22 @@ export interface SetupCliOptions {
  * point is that a Windows or Linux user is never the one who finds out the
  * command was wrong (§136).
  */
+const FFMPEG_MANUAL_BY_PLATFORM: Partial<Record<NodeJS.Platform, string>> = {
+  darwin: "brew install ffmpeg",
+  linux: "sudo apt install ffmpeg",
+  win32: "winget install ffmpeg — then point OSSCLIP_FFMPEG/OSSCLIP_FFPROBE (or config.json) at the binaries",
+};
+
 function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
   if (kind === "model") return "download it by hand — `ossclip doctor` prints the exact curl";
   if (kind === "provider") return "set an API key, or install the agy or claude CLI";
-  const pkg = kind === "ffmpeg" ? "ffmpeg" : "whisper-cpp";
-  if (platform === "darwin") return `brew install ${pkg}`;
-  if (platform === "linux") {
-    // apt has no whisper.cpp package; building it is the documented path.
-    return kind === "ffmpeg" ? "sudo apt install ffmpeg" : WHISPER_BUILD_HINT;
+  if (kind === "ffmpeg") {
+    return (
+      FFMPEG_MANUAL_BY_PLATFORM[platform] ??
+      "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG"
+    );
   }
-  if (platform === "win32") {
-    return kind === "ffmpeg"
-      ? "winget install ffmpeg — then point OSSCLIP_FFMPEG/OSSCLIP_FFPROBE (or config.json) at the binaries"
-      : WHISPER_BUILD_HINT;
-  }
-  return kind === "ffmpeg"
-    ? "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG"
-    : WHISPER_BUILD_HINT;
+  return platform === "darwin" ? "brew install whisper-cpp" : WHISPER_BUILD_HINT;
 }
 
 interface StepContext {
@@ -200,7 +199,9 @@ async function runAllSteps(
   platform: NodeJS.Platform,
 ): Promise<string[]> {
   const failures: string[] = [];
-  for (const step of steps) {
+  const runAt = async (index: number): Promise<void> => {
+    if (index >= steps.length) return;
+    const step = steps[index]!;
     try {
       await executeStep(step, ctx);
     } catch (err) {
@@ -208,7 +209,9 @@ async function runAllSteps(
       failures.push(`${step.kind}: ${detail}`);
       console.error(`✗ ${step.kind} failed: ${detail}`);
     }
-  }
+    await runAt(index + 1);
+  };
+  await runAt(0);
   return failures;
 }
 
@@ -254,8 +257,10 @@ export async function setup(
 
   // Setup's exit criterion is doctor's: all green, or the exact fix per line.
   console.log("");
-  const { runDoctor, formatDoctor, realProbes } = await import("../doctor");
-  const { resolveEditorPageDir } = await import("../edit");
+  const [{ runDoctor, formatDoctor, realProbes }, { resolveEditorPageDir }] = await Promise.all([
+    import("../doctor"),
+    import("../edit"),
+  ]);
   const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
   console.log(formatDoctor(checks));
   if (failures.length > 0) process.exitCode = 1;

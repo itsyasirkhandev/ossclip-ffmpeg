@@ -14,9 +14,12 @@ export function concurrencyFlag(v: string): number {
 }
 
 export async function resolveWorkdirArgument(typed: string, command: string): Promise<string> {
-  const { probeWorkdir } = await import("./interactive/workdir-probe");
-  const { resolveWorkdir, candidateListMessage } = await import("./interactive/resolve-workdir");
-  const { isInteractive } = await import("./interactive/tty");
+  const [{ probeWorkdir }, { resolveWorkdir, candidateListMessage }, { isInteractive }] =
+    await Promise.all([
+      import("./interactive/workdir-probe"),
+      import("./interactive/resolve-workdir"),
+      import("./interactive/tty"),
+    ]);
   const { dir, probe } = await probeWorkdir(typed);
   const resolution = resolveWorkdir(dir, probe);
   if (resolution.kind === "none") throw new Error(resolution.message);
@@ -77,8 +80,10 @@ export async function reenterProgramArgv(program: Command, argv: string[]): Prom
 }
 
 export async function runProduceWizardAndReenter(program: Command, input?: string): Promise<void> {
-  const { produceWizard } = await import("./interactive/produce-wizard");
-  const { loadConfig } = await import("@ossclip/core");
+  const [{ produceWizard }, { loadConfig }] = await Promise.all([
+    import("./interactive/produce-wizard"),
+    import("@ossclip/core"),
+  ]);
   const cfg = loadConfig();
   const argv = await produceWizard({
     speaker: cfg.speaker,

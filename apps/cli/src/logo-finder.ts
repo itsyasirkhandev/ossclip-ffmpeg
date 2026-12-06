@@ -286,11 +286,13 @@ async function visitSite(
   const urls = await mergeManifestCandidates(extractLogoCandidates(html, pageUrl, f.name), html, pageUrl, io);
   const kept: Kept[] = [];
   const seen = new Set<string>();
-  for (const c of urls) {
-    if (kept.length >= MAX_CANDIDATES) break;
-    const item = await fetchOneCandidate(c, seen, io);
+  const collectNext = async (index: number): Promise<void> => {
+    if (index >= urls.length || kept.length >= MAX_CANDIDATES) return;
+    const item = await fetchOneCandidate(urls[index]!, seen, io);
     if (item) kept.push(item);
-  }
+    await collectNext(index + 1);
+  };
+  await collectNext(0);
   return kept.length > 0 ? { kept } : { note: "no logo found", kept };
 }
 

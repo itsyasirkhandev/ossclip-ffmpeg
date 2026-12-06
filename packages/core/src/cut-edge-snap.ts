@@ -214,6 +214,19 @@ function pickBestGap(
   return best;
 }
 
+function smoothHopDb(db: (hop: number) => number, h: number): number {
+  const vals = [db(h - 1), db(h), db(h + 1)].filter((v) => Number.isFinite(v));
+  if (vals.length === 0) return Number.NaN;
+  const power = vals.reduce((acc, v) => acc + 10 ** (v / 10), 0) / vals.length;
+  return 10 * Math.log10(power);
+}
+
+function isHopInWindow(h: number, totalHops: number, floorSec: number, ceilSec: number): boolean {
+  if (h < 0 || h >= totalHops) return false;
+  const at = (h + 0.5) * SNAP_HOP_SEC;
+  return at >= floorSec && at <= ceilSec;
+}
+
 function fallbackQuietestEdge(
   db: (hop: number) => number,
   totalHops: number,
@@ -221,22 +234,15 @@ function fallbackQuietestEdge(
   floorSec: number,
   ceilSec: number,
 ): number {
-  const smooth = (h: number): number => {
-    const vals = [db(h - 1), db(h), db(h + 1)].filter((v) => Number.isFinite(v));
-    if (vals.length === 0) return Number.NaN;
-    const power = vals.reduce((acc, v) => acc + 10 ** (v / 10), 0) / vals.length;
-    return 10 * Math.log10(power);
-  };
   const edgeHop = Math.min(totalHops - 1, Math.max(0, Math.round(edgeSec / SNAP_HOP_SEC)));
-  const here = smooth(edgeHop);
+  const here = smoothHopDb(db, edgeHop);
   if (!Number.isFinite(here)) return edgeSec;
   const reachHops = Math.round(FALLBACK_REACH_SEC / SNAP_HOP_SEC);
   let quietest = edgeHop;
   let quietestDb = here;
   for (let h = edgeHop - reachHops; h <= edgeHop + reachHops; h++) {
-    const at = (h + 0.5) * SNAP_HOP_SEC;
-    if (h < 0 || h >= totalHops || at < floorSec || at > ceilSec) continue;
-    const v = smooth(h);
+    if (!isHopInWindow(h, totalHops, floorSec, ceilSec)) continue;
+    const v = smoothHopDb(db, h);
     if (Number.isFinite(v) && v < quietestDb) {
       quietest = h;
       quietestDb = v;

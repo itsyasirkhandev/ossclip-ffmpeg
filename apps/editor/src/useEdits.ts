@@ -58,20 +58,20 @@ const EDIT_HANDLERS: EditHandlerMap = {
   ...mediaEditHandlers,
 };
 
+const ID_KEYED_LOOK_ACTIONS = new Set<EditAction["type"]>([
+  "patchVideo",
+  "clearVideo",
+  "patchPip",
+  "clearPip",
+  "patchLayout",
+  "patchCaptionY",
+  "patchCaptionScale",
+  "clearCaptionStyle",
+]);
+
 function idKeyedLookTarget(action: EditAction): string | null {
-  switch (action.type) {
-    case "patchVideo":
-    case "clearVideo":
-    case "patchPip":
-    case "clearPip":
-    case "patchLayout":
-    case "patchCaptionY":
-    case "patchCaptionScale":
-    case "clearCaptionStyle":
-      return action.sceneId;
-    default:
-      return null;
-  }
+  if (!ID_KEYED_LOOK_ACTIONS.has(action.type)) return null;
+  return "sceneId" in action && typeof action.sceneId === "string" ? action.sceneId : null;
 }
 
 export function editReducer(state: EditState, action: EditAction): EditState {

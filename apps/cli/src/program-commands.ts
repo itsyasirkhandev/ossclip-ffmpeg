@@ -52,9 +52,12 @@ async function runSeparateCommand(
   video: string | undefined,
   opts: { silentOut?: string; audioOut?: string },
 ): Promise<void> {
-  const { loadConfig, run } = await import("@ossclip/core");
-  const { separateArgs, defaultSeparatePaths } = await import("./media");
-  const { renderCommand } = await import("./interactive/render");
+  const [{ loadConfig, run }, { separateArgs, defaultSeparatePaths }, { renderCommand }] =
+    await Promise.all([
+      import("@ossclip/core"),
+      import("./media"),
+      import("./interactive/render"),
+    ]);
   const ffmpeg = loadConfig().ffmpegPath || "ffmpeg";
   const videoPath = await resolveSeparateVideoPath(video);
   const defaults = defaultSeparatePaths(videoPath);
@@ -214,9 +217,12 @@ export function registerSecondaryCommands(
     .argument("[audio]", "path to enhanced audio file")
     .option("-o, --out <path>", "output video path (default: <base>_combined.<ext>)")
     .action(async (video?: string, audio?: string, opts: { out?: string } = {}) => {
-      const { isInteractive } = await import("./interactive/tty");
-      const { loadConfig, run } = await import("@ossclip/core");
-      const { combineArgs, defaultCombinePath } = await import("./media");
+      const [{ isInteractive }, { loadConfig, run }, { combineArgs, defaultCombinePath }] =
+        await Promise.all([
+          import("./interactive/tty"),
+          import("@ossclip/core"),
+          import("./media"),
+        ]);
 
       // Both paths supplied → pure mux, print the result, exit. Works with
       // or without a TTY; the wizard handoff is only for the interactive
@@ -246,7 +252,6 @@ export function registerSecondaryCommands(
         );
       }
       const { combineWizard } = await import("./interactive/combine-wizard");
-      const { renderCommand } = await import("./interactive/render");
       const argv = await combineWizard({ video, audio });
       await reenterProgramArgv(program, argv);
     });
@@ -447,8 +452,10 @@ export function registerSecondaryCommands(
       "auto",
     )
     .action(async (workdir: string | undefined, opts) => {
-      const { runPublish } = await import("./publish");
-      const target = await resolveWorkdirArgument(workdir ?? ".", "publish");
+      const [{ runPublish }, target] = await Promise.all([
+        import("./publish"),
+        resolveWorkdirArgument(workdir ?? ".", "publish"),
+      ]);
       await runPublish(target, {
         at: opts.at,
         platforms: opts.platforms,
@@ -498,9 +505,12 @@ export function registerSecondaryCommands(
       // Env files are loaded at module top (R16 §77) — BEFORE this runs — so a
       // provider key living in a `.env` is visible here, not a false negative.
       if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
-      const { runDoctor, formatDoctor, realProbes } = await import("./doctor");
-      const { resolveEditorPageDir } = await import("./edit");
-      const { loadConfig } = await import("@ossclip/core");
+      const [{ runDoctor, formatDoctor, realProbes }, { resolveEditorPageDir }, { loadConfig }] =
+        await Promise.all([
+          import("./doctor"),
+          import("./edit"),
+          import("@ossclip/core"),
+        ]);
       const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
       console.log(formatDoctor(checks));
       const passedCount = checks.filter((c) => c.ok).length;

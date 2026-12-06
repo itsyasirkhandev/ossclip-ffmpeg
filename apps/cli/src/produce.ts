@@ -314,7 +314,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
   overrideDoc = pass2.overrideDoc;
   const { sceneCues, hiddenHalves, rawOrphans, splitHalvesChanged, splitsReconciled, takeLooksMigrated } = pass2;
-  const orphans = rawOrphans.filter((id) => !hiddenIds.includes(id));
+  const hiddenIdSet = new Set(hiddenIds);
+  const orphans = rawOrphans.filter((id) => !hiddenIdSet.has(id));
   const graphicCues = sceneCues.filter((c) => c.kind !== "plain");
   logSceneEditSummary({
     hiddenIds,

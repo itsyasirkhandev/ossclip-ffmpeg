@@ -130,8 +130,10 @@ async function readCutlistProposal(dir: string): Promise<Segment[]> {
 export async function heardMapForWorkdir(dir: string): Promise<TimeMap | null> {
   const spans = await readKeptSpans(dir);
   if (spans === null) return null;
-  const proposal = await readCutlistProposal(dir);
-  const rawOverrides = await readJsonSafe(join(dir, "overrides.json"));
+  const [proposal, rawOverrides] = await Promise.all([
+    readCutlistProposal(dir),
+    readJsonSafe(join(dir, "overrides.json")),
+  ]);
   if (rawOverrides !== null) {
     const doc = OverrideDocSchema.safeParse(rawOverrides);
     if (doc.success) {

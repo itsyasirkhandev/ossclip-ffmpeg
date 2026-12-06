@@ -133,6 +133,26 @@ function parkTakeContenders(
   return changed;
 }
 
+function findSplitCandidates(input: Record<string, SceneOverride>, sid: string): string[] {
+  return Object.keys(input)
+    .filter((k) => isPlainTakeKey(k) && k.includes("@") && k.slice(k.indexOf("@") + 1) === sid)
+    .sort(byTakeOrder);
+}
+
+function moveTakeOverride(
+  scenes: Record<string, SceneOverride>,
+  mover: string | undefined,
+  target: string,
+  rootId: string,
+  notes: string[],
+): boolean {
+  if (mover === undefined) return false;
+  scenes[target] = scenes[mover]!;
+  delete scenes[mover];
+  notes.push(`edit for ${mover} re-keyed to ${target} — its split now falls in ${rootId}`);
+  return true;
+}
+
 function processSingleTakeSplit(
   doc: OverrideDoc,
   scenes: Record<string, SceneOverride>,
@@ -145,25 +165,18 @@ function processSingleTakeSplit(
   const idx = splits.findIndex((s) => s.id === sid);
   if (idx === -1) return false;
   const input = doc.scenes;
-  const candidates = Object.keys(input)
-    .filter((k) => isPlainTakeKey(k) && k.includes("@") && k.slice(k.indexOf("@") + 1) === sid)
-    .sort(byTakeOrder);
+  const candidates = findSplitCandidates(input, sid);
   const target = `${rootId}@${sid}`;
   const incumbent = candidates.includes(target) ? target : undefined;
   const mover = incumbent === undefined ? candidates[0] : undefined;
   const others = candidates.filter((k) => k !== incumbent && k !== mover);
 
-  let changed = false;
-  if (doc.takeLooks === undefined) {
-    changed = materializeLegacySplit(input, scenes, splits, idx, sid, target, candidates, notes) || changed;
-  }
-  if (mover !== undefined) {
-    scenes[target] = scenes[mover]!;
-    delete scenes[mover];
-    notes.push(`edit for ${mover} re-keyed to ${target} — its split now falls in ${rootId}`);
-    changed = true;
-  }
-  return parkTakeContenders(input, scenes, others, target, notes) || changed;
+  const legacyChanged =
+    doc.takeLooks === undefined &&
+    materializeLegacySplit(input, scenes, splits, idx, sid, target, candidates, notes);
+  const moved = moveTakeOverride(scenes, mover, target, rootId, notes);
+  const parked = parkTakeContenders(input, scenes, others, target, notes);
+  return legacyChanged || moved || parked;
 }
 
 export function rekeyTakeHalves(doc: OverrideDoc, landed: ReadonlyMap<string, string>): TakeRekeyResult {
@@ -229,23 +242,24 @@ export function reconcileSplitAnchors(
 ): SplitReconcileResult {
   const notes: string[] = [];
   let changed = false;
-  const splits = doc.splits.map((s): Split => {
-    if (s.at === undefined || s.src === undefined) return s;
-    let next: Split | undefined;
+  const pass2PointById = new Map(pass2Points.map((p) => [p.id, p]));
+  const reconcilePass2 = (s: Split, at: number): Split | undefined => {
+    if (!pass2Landed.has(s.id)) return undefined;
+    const point = pass2PointById.get(s.id);
+    if (!point || Math.abs(point.at - at) <= RECONCILE_EPS_SEC) return undefined;
+    if (inAnyWindow(at, graphicWindows) || inAnyWindow(point.at, graphicWindows)) return undefined;
+    return { ...s, at: roundMs(point.at) };
+  };
+  const reconcileOne = (s: Split): Split | undefined => {
+    if (s.at === undefined || s.src === undefined) return undefined;
     if (pass1Surviving.has(s.id)) {
       const exact = map.toSource(s.at);
-      if (Math.abs(exact - s.src) > RECONCILE_EPS_SEC) next = { ...s, src: roundMs(exact) };
-    } else if (pass2Landed.has(s.id)) {
-      const point = pass2Points.find((p) => p.id === s.id);
-      if (
-        point !== undefined &&
-        Math.abs(point.at - s.at) > RECONCILE_EPS_SEC &&
-        !inAnyWindow(s.at, graphicWindows) &&
-        !inAnyWindow(point.at, graphicWindows)
-      ) {
-        next = { ...s, at: roundMs(point.at) };
-      }
+      return Math.abs(exact - s.src) > RECONCILE_EPS_SEC ? { ...s, src: roundMs(exact) } : undefined;
     }
+    return reconcilePass2(s, s.at);
+  };
+  const splits = doc.splits.map((s): Split => {
+    const next = reconcileOne(s);
     if (next === undefined) return s;
     notes.push(`split ${s.id} anchors reconciled (at ${next.at!.toFixed(3)}s, source ${next.src!.toFixed(3)}s)`);
     changed = true;

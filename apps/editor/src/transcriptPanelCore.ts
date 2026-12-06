@@ -66,6 +66,20 @@ function computeDeleteAllPlan(args: {
   return plan === null ? null : { plan, others: found.length };
 }
 
+function isBodySelectionLocked(
+  editing: unknown,
+  rangeEditing: unknown,
+  timing: unknown,
+  addGraphicOpen: boolean,
+): boolean {
+  return editing !== null || rangeEditing !== null || timing !== null || addGraphicOpen;
+}
+
+function clearExpandedDomSelection(): void {
+  const selection = document.getSelection?.();
+  if (selection && !selection.isCollapsed) selection.removeAllRanges?.();
+}
+
 function deriveTranscriptSelectionState(args: {
   sel: { anchor: number; focus: number } | null;
   words: ReturnType<typeof useTranscriptWordData>["words"];
@@ -111,10 +125,9 @@ function deriveTranscriptSelectionState(args: {
     .find((e) => e !== undefined);
 
   const onBodyMouseUp = (e: React.MouseEvent<HTMLDivElement>): void => {
-    if (editing !== null || rangeEditing !== null || timing !== null || addGraphicOpen) return;
+    if (isBodySelectionLocked(editing, rangeEditing, timing, addGraphicOpen)) return;
     if (e.shiftKey) {
-      const selection = document.getSelection?.();
-      if (selection && !selection.isCollapsed) selection.removeAllRanges?.();
+      clearExpandedDomSelection();
       return;
     }
     const resolved = resolveMouseSelectionRange(bodyRef.current, e.detail);

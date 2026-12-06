@@ -65,8 +65,10 @@ async function resolveCurrentThumbnailConcept(ctx: EditContext): Promise<{
 
 async function handleGetThumbnail(ctx: EditContext, send: SendFn): Promise<void> {
   if (!ctx.workdir) return send(409, { error: "no workdir open" });
-  const { approvedSkip, concept } = await resolveCurrentThumbnailConcept(ctx);
-  const image = await ctx.currentThumbnailImage();
+  const [{ approvedSkip, concept }, image] = await Promise.all([
+    resolveCurrentThumbnailConcept(ctx),
+    ctx.currentThumbnailImage(),
+  ]);
   const { state } = await ctx.computeThumbnailState({
     approvedSkip,
     hasConcept: concept !== null,
@@ -198,7 +200,7 @@ async function runThumbnailGenerate(
   }
   const cache = join(
     ctx.workdir!,
-    thumbnailImageCacheName(model, concept, createHash("sha1").update(portraitBytes).digest("hex")),
+    thumbnailImageCacheName(model, concept, createHash("sha256").update(portraitBytes).digest("hex")),
   );
   await writeFile(cache, bytes);
   const dest = await ctx.thumbnailDestPath();

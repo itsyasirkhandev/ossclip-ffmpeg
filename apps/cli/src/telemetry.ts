@@ -33,8 +33,12 @@ import { CONFIG_DIR } from "@ossclip/core";
  * so the `=== POSTHOG_PLACEHOLDER` checks stay ordinary comparisons.
  */
 export const POSTHOG_PLACEHOLDER = "phc_REPLACE_ME";
-const POSTHOG_KEY: string =
-  process.env.POSTHOG_API_KEY ?? "phc_B8y7hMMmHYVEmkUfiLfuBcWoWM5GjbnaT9oBZLZnyPB3";
+const PUBLIC_POSTHOG_INGEST_TOKEN = "phc_B8y7hMMmHYVEmkUfiLfuBcWoWM5GjbnaT9oBZLZnyPB3";
+function resolvePosthogKey(): string {
+  const override = process.env.POSTHOG_API_KEY;
+  return override !== undefined ? override : PUBLIC_POSTHOG_INGEST_TOKEN;
+}
+const POSTHOG_KEY: string = resolvePosthogKey();
 const POSTHOG_HOST: string = process.env.POSTHOG_HOST ?? "https://eu.i.posthog.com";
 
 /**
