@@ -540,19 +540,17 @@ function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): 
   return [...inputArgs, ...frameArgs, ...stageArgs];
 }
 
+export function buildOverlayInputArgs(items: readonly FfmpegOverlayInput[], fpsStr: string): string[] {
+  return items.flatMap((i) => i.isGif ? ["-ignore_loop", "0", "-i", resolve(i.filePath)] : i.isVideo ? ["-i", resolve(i.filePath)] : ["-framerate", fpsStr, "-i", resolve(i.filePath)]);
+}
+
 function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
   const sceneGraphicArgs = (params.sceneGraphicInputs ?? []).flatMap((item) =>
     item.loop
       ? ["-loop", "1", "-framerate", fpsStr, "-i", resolve(item.filePath)]
       : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
   );
-  const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
-    item.isGif
-      ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : item.isVideo
-        ? ["-i", resolve(item.filePath)]
-        : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
-  );
+  const overlayArgs = buildOverlayInputArgs(params.overlayInputs ?? [], fpsStr);
   const watermarkArgs = params.watermarkInput ? ["-framerate", fpsStr, "-i", resolve(params.watermarkInput)] : [];
   const coverArgs = params.coverInput ? ["-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
   const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
@@ -584,19 +582,14 @@ export function buildFfmpegRenderArgs(params: {
   const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
 
   return [
-    "-v", "error",
-    "-y",
+    "-v", "error", "-y",
     ...collectPrimaryInputArgs(params, fpsStr),
     ...collectPostInputArgs(params, fpsStr),
     "-filter_complex_script", resolve(params.filterScriptPath),
     "-map", "[vout]",
     "-map", params.audioOutLabel,
-    "-c:v", "libx264",
-    "-preset", preset,
-    "-crf", crf,
-    "-pix_fmt", "yuv420p",
-    "-c:a", "aac",
-    "-b:a", "192k",
+    "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k",
     "-progress", "pipe:1",
     resolve(params.outPath),
   ];

@@ -2,11 +2,7 @@ import { z } from "zod/v4";
 import { nextAddedId, type AddedScene } from "./added-scenes";
 import { captionKeyFor, CaptionThemeIdSchema } from "./captions";
 import { ColorGradeSchema } from "./color-grade";
-import {
-  CustomGraphicAlignSchema,
-  CustomGraphicLookSchema,
-  type CustomGraphic,
-} from "./custom-graphics";
+import { CustomGraphicBaseSchema, type CustomGraphic } from "./custom-graphics";
 import { FrameStyleSchema } from "./frame-style";
 import { OverrideDocSchema, type OverrideDoc } from "./overrides-doc-schema";
 import {
@@ -18,17 +14,7 @@ import {
 } from "./redactions-schema";
 import { SCENE_REGISTRY } from "./scene-registry";
 import { ThemeSchema, type SceneComponentId } from "./scene-schema";
-import {
-  DEFAULT_HIGHLIGHT_COLOR,
-  DEFAULT_SCREEN_EASE_SEC,
-  DEFAULT_SCREEN_ZOOM_SCALE,
-  hasZoom,
-  HighlightStyleSchema,
-  ScreenFocusKindSchema,
-  type ScreenFocusCue,
-} from "./screen-focus";
-
-const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+import { hasZoom, ScreenFocusCueBaseSchema, type ScreenFocusCue } from "./screen-focus";
 
 const AGENT_SCENE_COMPONENTS = [
   "TitleCard",
@@ -43,84 +29,50 @@ const AGENT_SCENE_COMPONENTS = [
 
 export const AgentSceneComponentSchema = z.enum(AGENT_SCENE_COMPONENTS);
 
-export const AgentFocusCueInputSchema = z
-  .object({
-    id: z.string().min(1).optional(),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-    rect: RedactionRectSchema,
-    kind: ScreenFocusKindSchema.default("zoom+highlight"),
-    zoomScale: z.number().finite().min(1).max(3).default(DEFAULT_SCREEN_ZOOM_SCALE),
-    highlightStyle: HighlightStyleSchema.default("spotlight"),
-    color: z
-      .string()
-      .regex(HEX_COLOR_RE, "color must be a 6-digit hex string like #FACC15")
-      .default(DEFAULT_HIGHLIGHT_COLOR),
-    easeSec: z.number().finite().min(0).max(1.5).default(DEFAULT_SCREEN_EASE_SEC),
-    reason: z.string().max(160).optional(),
-  })
-  .refine((c) => c.srcEnd > c.srcStart, {
-    message: "focusCue srcEnd must be greater than srcStart",
+const TimedRangeBase = z.object({
+  srcStart: z.number().finite().nonnegative(),
+  srcEnd: z.number().finite().nonnegative(),
+});
+
+function requireOrderedRange<T extends z.ZodType<{ srcStart: number; srcEnd: number }>>(
+  schema: T,
+  label: string,
+) {
+  return schema.refine((v) => v.srcEnd > v.srcStart, {
+    message: `${label} srcEnd must be greater than srcStart`,
   });
+}
 
-export type AgentFocusCueInput = z.infer<typeof AgentFocusCueInputSchema>;
+export const AgentFocusCueInputSchema = requireOrderedRange(
+  ScreenFocusCueBaseSchema.omit({ source: true }).extend({ id: z.string().min(1).optional() }),
+  "focusCue",
+);
 
-export const AgentRedactionInputSchema = z
-  .object({
+export const AgentRedactionInputSchema = requireOrderedRange(
+  TimedRangeBase.extend({
     id: z.string().min(1).optional(),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
     rect: RedactionRectSchema,
     style: RedactionStyleSchema.default("blur"),
     label: z.string().max(80).optional(),
-  })
-  .refine((r) => r.srcEnd > r.srcStart, {
-    message: "redaction srcEnd must be greater than srcStart",
-  });
+  }),
+  "redaction",
+);
 
-export type AgentRedactionInput = z.infer<typeof AgentRedactionInputSchema>;
-
-export const AgentSceneInputSchema = z
-  .object({
+export const AgentSceneInputSchema = requireOrderedRange(
+  TimedRangeBase.extend({
     id: z.string().min(1).optional(),
     component: AgentSceneComponentSchema,
     props: z.record(z.string(), z.unknown()),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-  })
-  .refine((s) => s.srcEnd > s.srcStart, {
-    message: "scene srcEnd must be greater than srcStart",
-  });
+  }),
+  "scene",
+);
 
-export type AgentSceneInput = z.infer<typeof AgentSceneInputSchema>;
+export const AgentGraphicInputSchema = requireOrderedRange(
+  CustomGraphicBaseSchema.extend({ id: z.string().min(1).optional() }),
+  "graphic",
+);
 
-export const AgentGraphicInputSchema = z
-  .object({
-    id: z.string().min(1).optional(),
-    filePath: z.string().min(1),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-    rect: RedactionRectSchema,
-    look: CustomGraphicLookSchema.default("overlay"),
-    align: CustomGraphicAlignSchema.default("center"),
-    label: z.string().max(120).optional(),
-  })
-  .refine((g) => g.srcEnd > g.srcStart, {
-    message: "graphic srcEnd must be greater than srcStart",
-  });
-
-export type AgentGraphicInput = z.infer<typeof AgentGraphicInputSchema>;
-
-export const AgentCutInputSchema = z
-  .object({
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-  })
-  .refine((c) => c.srcEnd > c.srcStart, {
-    message: "cut srcEnd must be greater than srcStart",
-  });
-
-export type AgentCutInput = z.infer<typeof AgentCutInputSchema>;
+export const AgentCutInputSchema = requireOrderedRange(TimedRangeBase, "cut");
 
 export const AgentCaptionEditInputSchema = z.object({
   srcStart: z.number().finite().nonnegative(),
@@ -134,13 +86,7 @@ export const AgentHideCaptionWordInputSchema = z.object({
 });
 
 export const AgentEditPlanModeSchema = z.enum(["merge", "replace"]);
-export type AgentEditPlanMode = z.infer<typeof AgentEditPlanModeSchema>;
 
-/**
- * Structured edit plan authored by a multimodal agent (e.g. Antigravity)
- * after watching the source video, then applied deterministically onto
- * `overrides.json` for ossclip's FFmpeg renderer.
- */
 export const AgentEditPlanSchema = z.object({
   mode: AgentEditPlanModeSchema.default("merge"),
   focusCues: z.array(AgentFocusCueInputSchema).default([]),
@@ -166,7 +112,6 @@ export type AgentEditPlan = z.infer<typeof AgentEditPlanSchema>;
 export type AgentEditPlanInput = z.input<typeof AgentEditPlanSchema>;
 
 export interface ApplyAgentPlanOptions {
-  /** Clamp cue timestamps to [0, sourceDurationSec] when known. */
   sourceDurationSec?: number;
 }
 
@@ -212,7 +157,44 @@ function nextUniqueId(prefix: string, used: Set<string>): string {
   return id;
 }
 
-function mergeById<T extends { id: string }>(
+function seedUsedIds(
+  existing: ReadonlyArray<{ id: string }>,
+  incoming: ReadonlyArray<{ id?: string }>,
+  replace: boolean,
+): Set<string> {
+  const used = new Set<string>(replace ? [] : existing.map((e) => e.id));
+  for (const item of incoming) {
+    if (item.id) used.add(item.id);
+  }
+  return used;
+}
+
+function clampItemBounds(
+  kindLabel: string,
+  id: string,
+  srcStart: number,
+  srcEnd: number,
+  rect: RedactionRect | undefined,
+  durationSec: number | undefined,
+  warnings: string[],
+): { srcStart: number; srcEnd: number; rect?: RedactionRect } | null {
+  const range = clampTimeRange(srcStart, srcEnd, durationSec);
+  if (!range) {
+    warnings.push(`skipped ${kindLabel} "${id}": time range falls outside source duration`);
+    return null;
+  }
+  if (range.clamped) {
+    warnings.push(`clamped ${kindLabel} "${id}" to source duration (${range.srcStart.toFixed(2)}-${range.srcEnd.toFixed(2)}s)`);
+  }
+  if (!rect) return { srcStart: range.srcStart, srcEnd: range.srcEnd };
+  const clampedRect = clampRedactionRect(rect);
+  if (!rectsEqual(clampedRect, rect)) {
+    warnings.push(`clamped ${kindLabel} "${id}" rect inside [0..1] bounds`);
+  }
+  return { srcStart: range.srcStart, srcEnd: range.srcEnd, rect: clampedRect };
+}
+
+function mergeSortedById<T extends { id: string; srcStart: number; srcEnd: number }>(
   existing: readonly T[],
   incoming: readonly T[],
   removeIds: ReadonlySet<string>,
@@ -222,13 +204,11 @@ function mergeById<T extends { id: string }>(
   const byId = new Map<string, T>();
   for (const item of base) byId.set(item.id, item);
   for (const item of incoming) byId.set(item.id, item);
-  return [...byId.values()];
+  return [...byId.values()].sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
 }
 
 function warnZoomOverlaps(cues: readonly ScreenFocusCue[], warnings: string[]): void {
-  const zoomCues = cues
-    .filter((c) => hasZoom(c.kind) && c.zoomScale > 1.001)
-    .sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
+  const zoomCues = cues.filter((c) => hasZoom(c.kind) && c.zoomScale > 1.001);
   for (let i = 1; i < zoomCues.length; i++) {
     const prev = zoomCues[i - 1]!;
     const curr = zoomCues[i]!;
@@ -242,6 +222,102 @@ function warnZoomOverlaps(cues: readonly ScreenFocusCue[], warnings: string[]): 
   }
 }
 
+function collectBoundedItems<
+  TIn extends { id?: string; srcStart: number; srcEnd: number; rect?: RedactionRect },
+  TOut extends { id: string },
+>(args: {
+  kindLabel: string;
+  existing: readonly TOut[];
+  items: readonly TIn[];
+  replace: boolean;
+  durationSec: number | undefined;
+  warnings: string[];
+  mintId: (used: Set<string>) => string;
+  build: (item: TIn, id: string, bounds: { srcStart: number; srcEnd: number; rect?: RedactionRect }) => TOut;
+}): { incoming: TOut[]; addedIds: string[] } {
+  const used = seedUsedIds(args.existing, args.items, args.replace);
+  const incoming: TOut[] = [];
+  const addedIds: string[] = [];
+  for (const item of args.items) {
+    const id = item.id ?? args.mintId(used);
+    used.add(id);
+    const bounds = clampItemBounds(
+      args.kindLabel,
+      id,
+      item.srcStart,
+      item.srcEnd,
+      item.rect,
+      args.durationSec,
+      args.warnings,
+    );
+    if (!bounds) continue;
+    incoming.push(args.build(item, id, bounds));
+    addedIds.push(id);
+  }
+  return { incoming, addedIds };
+}
+
+function collectCuts(
+  existing: OverrideDoc["cuts"],
+  items: AgentEditPlan["cuts"],
+  replace: boolean,
+  durationSec: number | undefined,
+  warnings: string[],
+): { merged: OverrideDoc["cuts"]; addedCount: number } {
+  const incoming: OverrideDoc["cuts"] = [];
+  for (const c of items) {
+    const range = clampTimeRange(c.srcStart, c.srcEnd, durationSec);
+    if (!range) {
+      warnings.push(`skipped cut (${c.srcStart.toFixed(2)}-${c.srcEnd.toFixed(2)}s): outside source duration`);
+      continue;
+    }
+    incoming.push({
+      startSec: range.srcStart,
+      endSec: range.srcEnd,
+      src: { startSec: range.srcStart, endSec: range.srcEnd },
+    });
+  }
+  return { merged: replace ? incoming : [...existing, ...incoming], addedCount: incoming.length };
+}
+
+function updateHiddenSet(
+  existing: readonly string[] | undefined,
+  removed: ReadonlySet<string>,
+  added: readonly string[],
+): string[] | undefined {
+  const set = new Set(existing ?? []);
+  for (const id of removed) set.add(id);
+  for (const id of added) set.delete(id);
+  return set.size > 0 ? [...set] : undefined;
+}
+
+function applyCaptionOverrides(
+  existingDoc: OverrideDoc,
+  plan: AgentEditPlan,
+  replace: boolean,
+): { captions: OverrideDoc["captions"]; captionWordsHidden: OverrideDoc["captionWordsHidden"] } {
+  const captions = replace ? {} : { ...existingDoc.captions };
+  for (const edit of plan.captionEdits) {
+    captions[captionKeyFor(edit.srcStart)] = { text: edit.text, was: edit.was };
+  }
+  const captionWordsHidden = replace ? {} : { ...existingDoc.captionWordsHidden };
+  for (const hide of plan.hideCaptionWords) {
+    captionWordsHidden[captionKeyFor(hide.srcStart)] = { was: hide.was };
+  }
+  return { captions, captionWordsHidden };
+}
+
+function pickStyleOverrides(existingDoc: OverrideDoc, plan: AgentEditPlan): Partial<OverrideDoc> {
+  return {
+    theme: plan.theme ? { ...existingDoc.theme, ...plan.theme } : existingDoc.theme,
+    ...(plan.captionsHidden !== undefined ? { captionsHidden: plan.captionsHidden ? true : undefined } : {}),
+    ...(plan.captionTheme !== undefined ? { captionTheme: plan.captionTheme } : {}),
+    ...(plan.graphicsHidden !== undefined ? { graphicsHidden: plan.graphicsHidden ? true : undefined } : {}),
+    ...(plan.colorGrade !== undefined ? { colorGrade: plan.colorGrade } : {}),
+    ...(plan.frameStyle !== undefined ? { frameStyle: plan.frameStyle } : {}),
+  };
+}
+
 export function applyAgentEditPlan(
   existingDoc: OverrideDoc,
   rawPlan: AgentEditPlanInput,
@@ -250,38 +326,21 @@ export function applyAgentEditPlan(
   const plan = AgentEditPlanSchema.parse(rawPlan);
   const replace = plan.mode === "replace";
   const warnings: string[] = [];
+  const durationSec = opts.sourceDurationSec;
 
-  const existingFocus = existingDoc.screenFocus ?? [];
-  const existingRedactions = existingDoc.redactions ?? [];
-  const existingScenes = existingDoc.addedScenes ?? [];
-  const existingGraphics = existingDoc.customGraphics ?? [];
-
-  // 1. Focus cues (zoom / spotlight / box)
-  const usedFocusIds = new Set<string>(replace ? [] : existingFocus.map((c) => c.id));
-  for (const item of plan.focusCues) {
-    if (item.id) usedFocusIds.add(item.id);
-  }
-  const incomingFocus: ScreenFocusCue[] = [];
-  const addedFocusIds: string[] = [];
-  for (const item of plan.focusCues) {
-    const id = item.id ?? nextUniqueId("focus-agent", usedFocusIds);
-    const range = clampTimeRange(item.srcStart, item.srcEnd, opts.sourceDurationSec);
-    if (!range) {
-      warnings.push(`skipped focus cue "${id}": time range falls outside source duration`);
-      continue;
-    }
-    if (range.clamped) {
-      warnings.push(`clamped focus cue "${id}" to source duration (${range.srcStart.toFixed(2)}-${range.srcEnd.toFixed(2)}s)`);
-    }
-    const rect = clampRedactionRect(item.rect);
-    if (!rectsEqual(rect, item.rect)) {
-      warnings.push(`clamped focus cue "${id}" rect inside [0..1] bounds`);
-    }
-    incomingFocus.push({
+  const focus = collectBoundedItems<AgentEditPlan["focusCues"][number], ScreenFocusCue>({
+    kindLabel: "focus cue",
+    existing: existingDoc.screenFocus ?? [],
+    items: plan.focusCues,
+    replace,
+    durationSec,
+    warnings,
+    mintId: (u) => nextUniqueId("focus-agent", u),
+    build: (item, id, b) => ({
       id,
-      srcStart: range.srcStart,
-      srcEnd: range.srcEnd,
-      rect,
+      srcStart: b.srcStart,
+      srcEnd: b.srcEnd,
+      rect: b.rect!,
       kind: item.kind,
       zoomScale: hasZoom(item.kind) ? item.zoomScale : 1,
       highlightStyle: item.highlightStyle,
@@ -289,192 +348,94 @@ export function applyAgentEditPlan(
       easeSec: item.easeSec,
       ...(item.reason ? { reason: item.reason } : {}),
       source: "manual",
-    });
-    addedFocusIds.push(id);
-  }
+    }),
+  });
 
-  // 2. Redactions (credential / PII blur, pixelate, solid)
-  const usedRedactionIds = new Set<string>(replace ? [] : existingRedactions.map((r) => r.id));
-  for (const item of plan.redactions) {
-    if (item.id) usedRedactionIds.add(item.id);
-  }
-  const incomingRedactions: Redaction[] = [];
-  const addedRedactionIds: string[] = [];
-  for (const item of plan.redactions) {
-    const id = item.id ?? nextUniqueId("redact-agent", usedRedactionIds);
-    const range = clampTimeRange(item.srcStart, item.srcEnd, opts.sourceDurationSec);
-    if (!range) {
-      warnings.push(`skipped redaction "${id}": time range falls outside source duration`);
-      continue;
-    }
-    if (range.clamped) {
-      warnings.push(`clamped redaction "${id}" to source duration (${range.srcStart.toFixed(2)}-${range.srcEnd.toFixed(2)}s)`);
-    }
-    const rect = clampRedactionRect(item.rect);
-    if (!rectsEqual(rect, item.rect)) {
-      warnings.push(`clamped redaction "${id}" rect inside [0..1] bounds`);
-    }
-    incomingRedactions.push({
+  const redacts = collectBoundedItems<AgentEditPlan["redactions"][number], Redaction>({
+    kindLabel: "redaction",
+    existing: existingDoc.redactions ?? [],
+    items: plan.redactions,
+    replace,
+    durationSec,
+    warnings,
+    mintId: (u) => nextUniqueId("redact-agent", u),
+    build: (item, id, b) => ({
       id,
-      srcStart: range.srcStart,
-      srcEnd: range.srcEnd,
-      rect,
+      srcStart: b.srcStart,
+      srcEnd: b.srcEnd,
+      rect: b.rect!,
       style: item.style,
       ...(item.label ? { label: item.label } : {}),
       source: "manual",
-    });
-    addedRedactionIds.push(id);
-  }
+    }),
+  });
 
-  // 3. Built-in animated text graphics / template scenes (addedScenes)
-  const usedSceneIds = new Set<string>(replace ? [] : existingScenes.map((s) => s.id));
-  for (const item of plan.scenes) {
-    if (item.id) usedSceneIds.add(item.id);
-  }
-  const incomingScenes: AddedScene[] = [];
-  const addedSceneIds: string[] = [];
-  for (const item of plan.scenes) {
-    const id = item.id ?? nextAddedId(usedSceneIds);
-    usedSceneIds.add(id);
-    const range = clampTimeRange(item.srcStart, item.srcEnd, opts.sourceDurationSec);
-    if (!range) {
-      warnings.push(`skipped scene "${id}": time range falls outside source duration`);
-      continue;
-    }
-    if (range.clamped) {
-      warnings.push(`clamped scene "${id}" to source duration (${range.srcStart.toFixed(2)}-${range.srcEnd.toFixed(2)}s)`);
-    }
-    // Validate template props strictly against SCENE_REGISTRY so errors surface at plan time.
-    const spec = SCENE_REGISTRY[item.component];
-    const validatedProps = spec.propsSchema.parse(item.props) as Record<string, unknown>;
-    incomingScenes.push({
+  const scenes = collectBoundedItems<AgentEditPlan["scenes"][number], AddedScene>({
+    kindLabel: "scene",
+    existing: existingDoc.addedScenes ?? [],
+    items: plan.scenes,
+    replace,
+    durationSec,
+    warnings,
+    mintId: nextAddedId,
+    build: (item, id, b) => ({
       id,
       component: item.component,
-      props: validatedProps,
-      srcStart: range.srcStart,
-      srcEnd: range.srcEnd,
-    });
-    addedSceneIds.push(id);
-  }
+      props: SCENE_REGISTRY[item.component].propsSchema.parse(item.props) as Record<string, unknown>,
+      srcStart: b.srcStart,
+      srcEnd: b.srcEnd,
+    }),
+  });
 
-  // 4. Custom graphics & animations (SVG, PNG, GIF, WebM/MOV/MP4)
-  const usedGraphicIds = new Set<string>(replace ? [] : existingGraphics.map((g) => g.id));
-  for (const item of plan.graphics) {
-    if (item.id) usedGraphicIds.add(item.id);
-  }
-  const incomingGraphics: CustomGraphic[] = [];
-  const addedGraphicIds: string[] = [];
-  for (const item of plan.graphics) {
-    const id = item.id ?? nextUniqueId("gfx-agent", usedGraphicIds);
-    const range = clampTimeRange(item.srcStart, item.srcEnd, opts.sourceDurationSec);
-    if (!range) {
-      warnings.push(`skipped graphic "${id}": time range falls outside source duration`);
-      continue;
-    }
-    if (range.clamped) {
-      warnings.push(`clamped graphic "${id}" to source duration (${range.srcStart.toFixed(2)}-${range.srcEnd.toFixed(2)}s)`);
-    }
-    const rect = clampRedactionRect(item.rect);
-    if (!rectsEqual(rect, item.rect)) {
-      warnings.push(`clamped graphic "${id}" rect inside [0..1] bounds`);
-    }
-    incomingGraphics.push({
+  const graphics = collectBoundedItems<AgentEditPlan["graphics"][number], CustomGraphic>({
+    kindLabel: "graphic",
+    existing: existingDoc.customGraphics ?? [],
+    items: plan.graphics,
+    replace,
+    durationSec,
+    warnings,
+    mintId: (u) => nextUniqueId("gfx-agent", u),
+    build: (item, id, b) => ({
       id,
       filePath: item.filePath,
-      srcStart: range.srcStart,
-      srcEnd: range.srcEnd,
-      rect,
+      srcStart: b.srcStart,
+      srcEnd: b.srcEnd,
+      rect: b.rect!,
       look: item.look,
       align: item.align,
       ...(item.label ? { label: item.label } : {}),
-    });
-    addedGraphicIds.push(id);
-  }
+    }),
+  });
 
-  const removeFocusSet = new Set(plan.removeFocusIds);
-  const removeRedactionSet = new Set(plan.removeRedactionIds);
-  const removeSceneSet = new Set(plan.removeSceneIds);
-  const removeGraphicSet = new Set(plan.removeGraphicIds);
-
-  const mergedFocus = mergeById(existingFocus, incomingFocus, removeFocusSet, replace);
-  mergedFocus.sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
+  const cuts = collectCuts(existingDoc.cuts, plan.cuts, replace, durationSec, warnings);
+  const removeFocus = new Set(plan.removeFocusIds);
+  const removeRedactions = new Set(plan.removeRedactionIds);
+  const mergedFocus = mergeSortedById(existingDoc.screenFocus ?? [], focus.incoming, removeFocus, replace);
   warnZoomOverlaps(mergedFocus, warnings);
+  const mergedRedactions = mergeSortedById(existingDoc.redactions ?? [], redacts.incoming, removeRedactions, replace);
+  const mergedScenes = mergeSortedById(existingDoc.addedScenes ?? [], scenes.incoming, new Set(plan.removeSceneIds), replace);
+  const mergedGraphics = mergeSortedById(existingDoc.customGraphics ?? [], graphics.incoming, new Set(plan.removeGraphicIds), replace);
 
-  const mergedRedactions = mergeById(existingRedactions, incomingRedactions, removeRedactionSet, replace);
-  mergedRedactions.sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
-
-  const mergedScenes = mergeById(existingScenes, incomingScenes, removeSceneSet, replace);
-  mergedScenes.sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
-
-  const mergedGraphics = mergeById(existingGraphics, incomingGraphics, removeGraphicSet, replace);
-  mergedGraphics.sort((a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd);
-
-  // 5. Cuts
-  const incomingCuts: OverrideDoc["cuts"] = [];
-  for (const c of plan.cuts) {
-    const range = clampTimeRange(c.srcStart, c.srcEnd, opts.sourceDurationSec);
-    if (!range) {
-      warnings.push(`skipped cut (${c.srcStart.toFixed(2)}-${c.srcEnd.toFixed(2)}s): outside source duration`);
-      continue;
-    }
-    incomingCuts.push({
-      startSec: range.srcStart,
-      endSec: range.srcEnd,
-      src: { startSec: range.srcStart, endSec: range.srcEnd },
-    });
-  }
-  const mergedCuts = replace ? incomingCuts : [...existingDoc.cuts, ...incomingCuts];
-
-  // 6. Caption word edits & hides
-  const nextCaptions = replace ? {} : { ...existingDoc.captions };
-  for (const edit of plan.captionEdits) {
-    nextCaptions[captionKeyFor(edit.srcStart)] = { text: edit.text, was: edit.was };
-  }
-  const nextCaptionWordsHidden = replace ? {} : { ...existingDoc.captionWordsHidden };
-  for (const hide of plan.hideCaptionWords) {
-    nextCaptionWordsHidden[captionKeyFor(hide.srcStart)] = { was: hide.was };
-  }
-
-  const hiddenScreenFocus = new Set(existingDoc.hiddenScreenFocus ?? []);
-  for (const id of removeFocusSet) hiddenScreenFocus.add(id);
-  for (const id of addedFocusIds) hiddenScreenFocus.delete(id);
-
-  const hiddenRedactions = new Set(existingDoc.hiddenRedactions ?? []);
-  for (const id of removeRedactionSet) hiddenRedactions.add(id);
-  for (const id of addedRedactionIds) hiddenRedactions.delete(id);
-
-  const nextTheme = plan.theme ? { ...existingDoc.theme, ...plan.theme } : existingDoc.theme;
-
-  const nextDoc: OverrideDoc = OverrideDocSchema.parse({
+  const doc: OverrideDoc = OverrideDocSchema.parse({
     ...existingDoc,
-    theme: nextTheme,
+    ...pickStyleOverrides(existingDoc, plan),
+    ...applyCaptionOverrides(existingDoc, plan, replace),
     screenFocus: mergedFocus.length > 0 ? mergedFocus : undefined,
-    hiddenScreenFocus: hiddenScreenFocus.size > 0 ? [...hiddenScreenFocus] : undefined,
+    hiddenScreenFocus: updateHiddenSet(existingDoc.hiddenScreenFocus, removeFocus, focus.addedIds),
     redactions: mergedRedactions,
-    hiddenRedactions: hiddenRedactions.size > 0 ? [...hiddenRedactions] : undefined,
+    hiddenRedactions: updateHiddenSet(existingDoc.hiddenRedactions, removeRedactions, redacts.addedIds),
     addedScenes: mergedScenes.length > 0 ? mergedScenes : undefined,
     customGraphics: mergedGraphics.length > 0 ? mergedGraphics : undefined,
-    cuts: mergedCuts,
-    captions: nextCaptions,
-    captionWordsHidden: nextCaptionWordsHidden,
-    ...(plan.captionsHidden !== undefined
-      ? { captionsHidden: plan.captionsHidden ? true : undefined }
-      : {}),
-    ...(plan.captionTheme !== undefined ? { captionTheme: plan.captionTheme } : {}),
-    ...(plan.graphicsHidden !== undefined
-      ? { graphicsHidden: plan.graphicsHidden ? true : undefined }
-      : {}),
-    ...(plan.colorGrade !== undefined ? { colorGrade: plan.colorGrade } : {}),
-    ...(plan.frameStyle !== undefined ? { frameStyle: plan.frameStyle } : {}),
+    cuts: cuts.merged,
   });
 
   return {
-    doc: nextDoc,
-    addedFocusIds,
-    addedRedactionIds,
-    addedSceneIds,
-    addedGraphicIds,
-    addedCutCount: incomingCuts.length,
+    doc,
+    addedFocusIds: focus.addedIds,
+    addedRedactionIds: redacts.addedIds,
+    addedSceneIds: scenes.addedIds,
+    addedGraphicIds: graphics.addedIds,
+    addedCutCount: cuts.addedCount,
     appliedCaptionEditCount: plan.captionEdits.length + plan.hideCaptionWords.length,
     warnings,
   };

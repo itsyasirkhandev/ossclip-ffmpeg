@@ -16,20 +16,20 @@ export const CUSTOM_GRAPHIC_ALIGNS = ["center", "bottom"] as const;
 export const CustomGraphicAlignSchema = z.enum(CUSTOM_GRAPHIC_ALIGNS);
 export type CustomGraphicAlign = z.infer<typeof CustomGraphicAlignSchema>;
 
-export const CustomGraphicSchema = z
-  .object({
-    id: z.string().min(1),
-    filePath: z.string().min(1),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-    rect: RedactionRectSchema,
-    look: CustomGraphicLookSchema.default("overlay"),
-    align: CustomGraphicAlignSchema.default("center"),
-    label: z.string().max(120).optional(),
-  })
-  .refine((g) => g.srcEnd > g.srcStart, {
-    message: "customGraphic srcEnd must be greater than srcStart",
-  });
+export const CustomGraphicBaseSchema = z.object({
+  id: z.string().min(1),
+  filePath: z.string().min(1),
+  srcStart: z.number().finite().nonnegative(),
+  srcEnd: z.number().finite().nonnegative(),
+  rect: RedactionRectSchema,
+  look: CustomGraphicLookSchema.default("overlay"),
+  align: CustomGraphicAlignSchema.default("center"),
+  label: z.string().max(120).optional(),
+});
+
+export const CustomGraphicSchema = CustomGraphicBaseSchema.refine((g) => g.srcEnd > g.srcStart, {
+  message: "customGraphic srcEnd must be greater than srcStart",
+});
 
 export type CustomGraphic = z.infer<typeof CustomGraphicSchema>;
 export type CustomGraphicInput = z.input<typeof CustomGraphicSchema>;
@@ -47,32 +47,32 @@ export interface ResolvedCustomGraphic {
 
 const OVERLAP_EPS = 1e-9;
 
+function projectGraphicOntoSpans(
+  raw: CustomGraphic | CustomGraphicInput,
+  timeMap: TimeMap,
+): ResolvedCustomGraphic[] {
+  if (!(raw.srcEnd > raw.srcStart)) return [];
+  const base = {
+    id: raw.id,
+    filePath: raw.filePath,
+    rect: clampRedactionRect(raw.rect),
+    look: raw.look ?? "overlay",
+    align: raw.align ?? "center",
+    ...(raw.label ? { label: raw.label } : {}),
+  };
+  return timeMap.spans.flatMap((sp) => {
+    const start = Math.max(raw.srcStart, sp.srcIn);
+    const end = Math.min(raw.srcEnd, sp.srcOut);
+    if (end - start <= OVERLAP_EPS) return [];
+    return [{ ...base, outStart: sp.outIn + (start - sp.srcIn), outEnd: sp.outIn + (end - sp.srcIn) }];
+  });
+}
+
 export function resolveCustomGraphics(
   graphics: readonly (CustomGraphic | CustomGraphicInput)[],
   timeMap: TimeMap,
 ): ResolvedCustomGraphic[] {
-  const out: ResolvedCustomGraphic[] = [];
-  for (const raw of graphics) {
-    if (!(raw.srcEnd > raw.srcStart)) continue;
-    const rect = clampRedactionRect(raw.rect);
-    const look = raw.look ?? "overlay";
-    const align = raw.align ?? "center";
-    for (const sp of timeMap.spans) {
-      const overlapStart = Math.max(raw.srcStart, sp.srcIn);
-      const overlapEnd = Math.min(raw.srcEnd, sp.srcOut);
-      if (overlapEnd - overlapStart <= OVERLAP_EPS) continue;
-      out.push({
-        id: raw.id,
-        filePath: raw.filePath,
-        outStart: sp.outIn + (overlapStart - sp.srcIn),
-        outEnd: sp.outIn + (overlapEnd - sp.srcIn),
-        rect,
-        look,
-        align,
-        ...(raw.label ? { label: raw.label } : {}),
-      });
-    }
-  }
-  out.sort((a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd);
-  return out;
+  return graphics
+    .flatMap((raw) => projectGraphicOntoSpans(raw, timeMap))
+    .sort((a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd);
 }

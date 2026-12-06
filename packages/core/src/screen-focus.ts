@@ -28,26 +28,26 @@ export const DEFAULT_HIGHLIGHT_COLOR = "#FACC15";
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
-export const ScreenFocusCueSchema = z
-  .object({
-    id: z.string().min(1),
-    srcStart: z.number().finite().nonnegative(),
-    srcEnd: z.number().finite().nonnegative(),
-    rect: RedactionRectSchema,
-    kind: ScreenFocusKindSchema.default("zoom+highlight"),
-    zoomScale: z.number().finite().min(1).max(3).default(DEFAULT_SCREEN_ZOOM_SCALE),
-    highlightStyle: HighlightStyleSchema.default("spotlight"),
-    color: z
-      .string()
-      .regex(HEX_COLOR_RE, "color must be a 6-digit hex string like #FACC15")
-      .default(DEFAULT_HIGHLIGHT_COLOR),
-    easeSec: z.number().finite().min(0).max(1.5).default(DEFAULT_SCREEN_EASE_SEC),
-    reason: z.string().max(160).optional(),
-    source: ScreenFocusSourceSchema.optional(),
-  })
-  .refine((c) => c.srcEnd > c.srcStart, {
-    message: "srcEnd must be greater than srcStart",
-  });
+export const ScreenFocusCueBaseSchema = z.object({
+  id: z.string().min(1),
+  srcStart: z.number().finite().nonnegative(),
+  srcEnd: z.number().finite().nonnegative(),
+  rect: RedactionRectSchema,
+  kind: ScreenFocusKindSchema.default("zoom+highlight"),
+  zoomScale: z.number().finite().min(1).max(3).default(DEFAULT_SCREEN_ZOOM_SCALE),
+  highlightStyle: HighlightStyleSchema.default("spotlight"),
+  color: z
+    .string()
+    .regex(HEX_COLOR_RE, "color must be a 6-digit hex string like #FACC15")
+    .default(DEFAULT_HIGHLIGHT_COLOR),
+  easeSec: z.number().finite().min(0).max(1.5).default(DEFAULT_SCREEN_EASE_SEC),
+  reason: z.string().max(160).optional(),
+  source: ScreenFocusSourceSchema.optional(),
+});
+
+export const ScreenFocusCueSchema = ScreenFocusCueBaseSchema.refine((c) => c.srcEnd > c.srcStart, {
+  message: "srcEnd must be greater than srcStart",
+});
 
 export type ScreenFocusCue = z.infer<typeof ScreenFocusCueSchema>;
 export type ScreenFocusCueInput = z.input<typeof ScreenFocusCueSchema>;

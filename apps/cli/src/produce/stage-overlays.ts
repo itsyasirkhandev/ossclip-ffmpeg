@@ -414,6 +414,28 @@ function logOverlayDrops(
   }
 }
 
+function appendCustomGraphicsToOverlays(
+  overlayCues: OverlayCue[],
+  customGraphics: OverrideDoc["customGraphics"],
+  map: TimeMap,
+  work: string,
+): void {
+  if (!customGraphics?.length) return;
+  for (const g of resolveCustomGraphics(customGraphics, map)) {
+    const absPath = isAbsolute(g.filePath) ? g.filePath : resolve(work, g.filePath);
+    overlayCues.push({
+      id: g.id,
+      file: absPath,
+      kind: absPath.toLowerCase().endsWith(".gif") ? "gif" : "image",
+      atSec: g.outStart,
+      endSec: g.outEnd,
+      look: g.look,
+      rect: g.rect,
+    });
+  }
+  overlayCues.sort((a, b) => a.atSec - b.atSec || a.endSec - b.endSec);
+}
+
 export async function runOverlaysAndSfxStage(args: {
   opts: ProduceOptions;
   work: string;
@@ -491,22 +513,7 @@ export async function runOverlaysAndSfxStage(args: {
     sfxPlan, sfxCues, sfxPlanned, sfxAllIssues, overlaySoundCues, sfxSounds, overlaySounds, renderPublicDirPath, work,
   });
 
-  if (overrideDoc.customGraphics && overrideDoc.customGraphics.length > 0) {
-    const resolvedCustom = resolveCustomGraphics(overrideDoc.customGraphics, map);
-    for (const g of resolvedCustom) {
-      const absPath = isAbsolute(g.filePath) ? g.filePath : resolve(work, g.filePath);
-      overlayCues.push({
-        id: g.id,
-        file: absPath,
-        kind: absPath.toLowerCase().endsWith(".gif") ? "gif" : "image",
-        atSec: g.outStart,
-        endSec: g.outEnd,
-        look: g.look,
-        rect: g.rect,
-      });
-    }
-    overlayCues.sort((a, b) => a.atSec - b.atSec || a.endSec - b.endSec);
-  }
+  appendCustomGraphicsToOverlays(overlayCues, overrideDoc.customGraphics, map, work);
 
   return {
     sfxCues: finalSfx.sfxCues,

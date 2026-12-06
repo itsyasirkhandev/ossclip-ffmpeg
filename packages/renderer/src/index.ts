@@ -126,3 +126,4 @@ export async function renderCover(
 export { appendRedactionFilters } from "./ffmpeg-redactions";
 export { appendScreenFocusFilters } from "./ffmpeg-screen-focus";
 export { rasterizeSvgOverlays } from "./ffmpeg-svg";
+export { buildOverlayInputArgs } from "./ffmpeg-filtergraph";
