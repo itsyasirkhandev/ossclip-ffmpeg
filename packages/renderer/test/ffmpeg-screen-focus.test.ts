@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { ResolvedRedaction, ResolvedScreenFocus } from "@ossclip/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
 import { appendScreenFocusFilters } from "../src/ffmpeg-screen-focus";
+
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
 describe("ffmpeg-screen-focus", () => {
   const spotlightZoom: ResolvedScreenFocus = {
@@ -52,7 +54,7 @@ describe("ffmpeg-screen-focus", () => {
     expect(zoomIdx).toBeGreaterThan(hlIdx);
   });
 
-  it("renders a real synthetic video with redaction + spotlight + smooth region zoom via ffmpeg", () => {
+  it.skipIf(!hasFfmpeg)("renders a real synthetic video with redaction + spotlight + smooth region zoom via ffmpeg", () => {
     const tmp = mkdtempSync(join(tmpdir(), "ossclip-focus-test-"));
     try {
       const srcMp4 = join(tmp, "src.mp4");
