@@ -121,6 +121,53 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
     expect(graph.filterComplex).toContain("[vhead]scale=1080:1920");
     expect(graph.filterComplex).not.toContain("concat=n=");
   });
+  it("decodes static graphics/overlays/cover once before looping and gates scrim filters with enable", () => {
+    const graph = buildFfmpegFilterGraph({
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      sceneGraphics: [
+        {
+          id: "g1",
+          filePath: "/pub/scenes/g1.png",
+          startSec: 10,
+          endSec: 15,
+          enterSec: 0.3,
+          exitSec: 0.3,
+          x: 96,
+          y: 756,
+          w: 1190,
+          h: 194,
+          overVideo: true,
+          scrimBgHex: "#0B0B0E",
+          scrimMaskPath: "/pub/scenes/mask.png",
+        },
+      ],
+      overlays: [
+        { filePath: "/pub/logo.png", atSec: 4, endSec: 6, look: "overlay", x: 100, y: 100, w: 200, h: 200 },
+        { filePath: "/pub/anim.gif", atSec: 7, endSec: 9, look: "overlay", x: 100, y: 100, w: 200, h: 200 },
+      ],
+      coverInVideo: { filePath: "/pub/cover.png", durationSec: 0.4, fadeStartSec: 0.2, fadeDurSec: 0.2 },
+    });
+
+    expect(graph.sceneGraphicInputs.every((i) => !i.loop)).toBe(true);
+    expect(graph.filterComplex).toContain("loop=loop=-1:size=1:start=0,setpts=N/(30*TB)");
+    expect(graph.filterComplex).toContain("gblur=sigma=7:enable='between(t,10.000,15.000)'");
+    expect(graph.filterComplex).toContain("alphamerge=enable='between(t,10.000,15.000)'");
+
+    const args = buildFfmpegRenderArgs({
+      inputVideo: "/pub/video.mp4",
+      filterScriptPath: "/pub/filter_complex.txt",
+      audioOutLabel: graph.audioOutLabel,
+      outPath: "/pub/out.mp4",
+      sceneGraphicInputs: graph.sceneGraphicInputs,
+      overlayInputs: graph.overlayInputs,
+      coverInput: graph.coverInput,
+      fps: 30,
+    });
+    expect(args).not.toContain("-loop");
+    expect(args).toContain("-ignore_loop");
+  });
 });
 
 describe("generateCoverAss (native cover banner)", () => {

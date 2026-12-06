@@ -58,6 +58,7 @@ export interface FrameGraphSpec {
 interface SharedFinalizeParams {
   width: number;
   height: number;
+  fps?: number;
   cropVf?: string;
   assPath?: string | null;
   assFontsDir?: string | null;
@@ -276,6 +277,7 @@ function finalizeWithPostStage(
     firstInputIndex: 1 + frameInputs.length + stageExtraInputs.length,
     width: params.width,
     height: params.height,
+    fps: params.fps,
     assPath: params.assPath,
     assFontsDir: params.assFontsDir,
     sceneGraphics: validSceneGraphics,
@@ -331,6 +333,8 @@ function finalizeSimpleFramedGraph(
     "[vpreov]",
     1 + graph.frameInputs.length + graph.stageExtraInputs.length,
     validOverlays,
+    "[vout]",
+    params.fps,
   );
   return {
     filterComplex: filterParts.join(";"),
@@ -391,7 +395,7 @@ function finalizeSimplePlainGraph(
   if (params.assPath) {
     filterParts.push(`[vfitout]${assFilterExpr(params.assPath, params.assFontsDir)}${tailLabel}`);
   }
-  const ov = appendOverlayFilters(filterParts, "[vpreov]", 1, validOverlays);
+  const ov = appendOverlayFilters(filterParts, "[vpreov]", 1, validOverlays, "[vout]", params.fps);
   return {
     filterComplex: filterParts.join(";"),
     videoOutLabel: hasOverlays ? ov.videoOutLabel : "[vout]",
@@ -477,6 +481,7 @@ export function buildFfmpegFilterGraph(params: {
   cropVf?: string;
   width: number;
   height: number;
+  fps?: number;
   assPath?: string | null;
   assFontsDir?: string | null;
   useConcatDemuxer?: boolean;
@@ -539,10 +544,10 @@ function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): str
   const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
     item.isGif
       ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : ["-loop", "1", "-framerate", fpsStr, "-i", resolve(item.filePath)],
+      : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
   );
   const watermarkArgs = params.watermarkInput ? ["-framerate", fpsStr, "-i", resolve(params.watermarkInput)] : [];
-  const coverArgs = params.coverInput ? ["-loop", "1", "-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
+  const coverArgs = params.coverInput ? ["-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
   const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
   return [...sceneGraphicArgs, ...overlayArgs, ...watermarkArgs, ...coverArgs, ...sfxArgs];
 }

@@ -68,6 +68,14 @@ function toFfmpegHexColor(cssColor: string | undefined): string {
   return `0x${hex(parsed.r)}${hex(parsed.g)}${hex(parsed.b)}`;
 }
 
+function resolvePositiveFps(fps: number | undefined): number {
+  return fps !== undefined && Number.isFinite(fps) && fps > 0 ? fps : 30;
+}
+
+function staticImageLoopPrefix(fps: number, durSec: number): string {
+  return `loop=loop=-1:size=1:start=0,setpts=N/(${fps}*TB),trim=duration=${durSec.toFixed(3)}`;
+}
+
 export function assFilterExpr(assPath: string, assFontsDir?: string | null): string {
   const base = `ass='${escapeFilterPath(assPath)}'`;
   return assFontsDir ? `${base}:fontsdir='${escapeFilterPath(assFontsDir)}'` : base;
@@ -102,7 +110,13 @@ export function appendSfxFilters(
   return { audioOutLabel: "[amixed]", sfxInputs };
 }
 
-function overlayFilterChain(ov: FfmpegOverlaySpec, idx: number, i: number): {
+function overlayFilterChain(
+  ov: FfmpegOverlaySpec,
+  idx: number,
+  i: number,
+  isGif: boolean,
+  fps: number,
+): {
   scaledLabel: string;
   scaleFilter: string;
   ox: string;
@@ -119,9 +133,12 @@ function overlayFilterChain(ov: FfmpegOverlaySpec, idx: number, i: number): {
   const exitDur = Math.min(0.25, dur * 0.4);
   const fadeOutStart = Math.max(0, dur - exitDur);
   const scaledLabel = `[ovimg${i}]`;
+  const timingExpr = isGif
+    ? `trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS`
+    : staticImageLoopPrefix(fps, dur);
   const scaleFilter =
     `[${idx}:v]scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:flags=lanczos,` +
-    `format=rgba,trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS,` +
+    `format=rgba,${timingExpr},` +
     `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
     `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
     `setpts=PTS+${ov.atSec.toFixed(3)}/TB${scaledLabel}`;
@@ -137,18 +154,21 @@ export function appendOverlayFilters(
   firstInputIndex: number,
   overlays?: readonly FfmpegOverlaySpec[],
   finalLabel = "[vout]",
+  fps?: number,
 ): { videoOutLabel: string; overlayInputs: Array<{ filePath: string; isGif: boolean }> } {
   const valid = (overlays ?? []).filter(isValidFfmpegOverlay);
   if (valid.length === 0) {
     return { videoOutLabel: inputLabel, overlayInputs: [] };
   }
+  const resolvedFps = resolvePositiveFps(fps);
   const overlayInputs: Array<{ filePath: string; isGif: boolean }> = [];
   let curLabel = inputLabel;
   for (let i = 0; i < valid.length; i++) {
     const ov = valid[i]!;
     const idx = firstInputIndex + i;
-    overlayInputs.push({ filePath: ov.filePath, isGif: ov.filePath.toLowerCase().endsWith(".gif") });
-    const step = overlayFilterChain(ov, idx, i);
+    const isGif = ov.filePath.toLowerCase().endsWith(".gif");
+    overlayInputs.push({ filePath: ov.filePath, isGif });
+    const step = overlayFilterChain(ov, idx, i, isGif, resolvedFps);
     if (ov.look === "card") {
       const cardLabel = `[ovcard${i}]`;
       filterParts.push(
@@ -182,8 +202,23 @@ function appendSceneGraphicScrim(
   const srcSplit = `[sgsc_s${i}]`;
   const blurLabel = `[sgsc_b${i}]`;
   filterParts.push(`${curLabel}split=2${mainSplit}${srcSplit}`);
+  const isEvenBox = (box.x & 1) === 0 && (box.y & 1) === 0 && (box.w & 1) === 0 && (box.h & 1) === 0;
+  let cropAndRgba: string;
+  if (isEvenBox) {
+    cropAndRgba = `crop=${box.w}:${box.h}:${box.x}:${box.y},format=rgba`;
+  } else {
+    const yuvX = box.x - (box.x & 1);
+    const yuvY = box.y - (box.y & 1);
+    const offX = box.x - yuvX;
+    const offY = box.y - yuvY;
+    const yuvW = box.w + offX + ((box.w + offX) & 1);
+    const yuvH = box.h + offY + ((box.h + offY) & 1);
+    cropAndRgba = `crop=w='min(iw-${yuvX},${yuvW})':h='min(ih-${yuvY},${yuvH})':x=${yuvX}:y=${yuvY},format=rgba,crop=${box.w}:${box.h}:${offX}:${offY}`;
+  }
   filterParts.push(
-    `${srcSplit}format=rgba,crop=${box.w}:${box.h}:${box.x}:${box.y},gblur=sigma=7,drawbox=x=0:y=0:w=iw:h=ih:color=${scrimHex}@0.55:t=fill${blurLabel}`,
+    `${srcSplit}${cropAndRgba},` +
+      `gblur=sigma=7:enable='${enable}',` +
+      `drawbox=x=0:y=0:w=iw:h=ih:color=${scrimHex}@0.55:t=fill:enable='${enable}'${blurLabel}`,
   );
   let scrimReady = blurLabel;
   let updatedIdx = nextIdx;
@@ -191,7 +226,7 @@ function appendSceneGraphicScrim(
     const maskIdx = updatedIdx++;
     sceneGraphicInputs.push({ filePath: g.scrimMaskPath, loop: false });
     const maskedLabel = `[sgsc_k${i}]`;
-    filterParts.push(`${blurLabel}[${maskIdx}:v]alphamerge${maskedLabel}`);
+    filterParts.push(`${blurLabel}[${maskIdx}:v]alphamerge=enable='${enable}'${maskedLabel}`);
     scrimReady = maskedLabel;
   }
   const afterScrim = `[sgsc_out${i}]`;
@@ -208,6 +243,7 @@ function appendSingleSceneGraphic(
   nextIdx: number,
   i: number,
   g: FfmpegSceneGraphicSpec,
+  fps: number,
 ): { videoOutLabel: string; nextIdx: number } {
   const enable = `between(t,${g.startSec.toFixed(3)},${g.endSec.toFixed(3)})`;
   const dur = Math.max(0.05, g.endSec - g.startSec);
@@ -230,10 +266,11 @@ function appendSingleSceneGraphic(
   }
 
   const graphicIdx = idx++;
-  sceneGraphicInputs.push({ filePath: g.filePath, loop: true });
+  // Decode and scale static scene PNG once, then loop in memory for fade timing.
+  sceneGraphicInputs.push({ filePath: g.filePath, loop: false });
   const gLabel = `[sgimg${i}]`;
   filterParts.push(
-    `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,trim=duration=${dur.toFixed(3)},setpts=PTS-STARTPTS,` +
+    `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${staticImageLoopPrefix(fps, dur)},` +
       `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
       `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
       `setpts=PTS+${g.startSec.toFixed(3)}/TB${gLabel}`,
@@ -252,6 +289,7 @@ function appendSceneGraphicFilters(
   filterParts: string[],
   inputLabel: string,
   firstInputIndex: number,
+  fps: number,
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[],
 ): { videoOutLabel: string; sceneGraphicInputs: Array<{ filePath: string; loop: boolean }> } {
   const valid = (sceneGraphics ?? []).filter(isValidSceneGraphic);
@@ -263,7 +301,7 @@ function appendSceneGraphicFilters(
   let curLabel = inputLabel;
 
   for (let i = 0; i < valid.length; i++) {
-    const res = appendSingleSceneGraphic(filterParts, sceneGraphicInputs, curLabel, nextIdx, i, valid[i]!);
+    const res = appendSingleSceneGraphic(filterParts, sceneGraphicInputs, curLabel, nextIdx, i, valid[i]!, fps);
     curLabel = res.videoOutLabel;
     nextIdx = res.nextIdx;
   }
@@ -276,6 +314,7 @@ function appendCoverInVideoFilter(
   idx: number,
   width: number,
   height: number,
+  fps: number,
   c: FfmpegCoverSpec,
 ): string {
   const covScaled = "[vcovimg]";
@@ -285,7 +324,7 @@ function appendCoverInVideoFilter(
       : "";
   filterParts.push(
     `[${idx}:v]scale=${width}:${height}:force_original_aspect_ratio=increase:flags=lanczos,` +
-      `crop=${width}:${height},setsar=1,format=rgba,trim=duration=${c.durationSec.toFixed(3)},setpts=PTS-STARTPTS${fadeExpr}${covScaled}`,
+      `crop=${width}:${height},setsar=1,format=rgba,${staticImageLoopPrefix(fps, c.durationSec)}${fadeExpr}${covScaled}`,
   );
   const covOut = "[vcov]";
   filterParts.push(
@@ -300,6 +339,7 @@ function appendWatermarkAndCoverFilters(params: {
   firstInputIndex: number;
   width: number;
   height: number;
+  fps: number;
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
 }): { videoOutLabel: string; watermarkInput?: string; coverInput?: string } {
@@ -327,6 +367,7 @@ function appendWatermarkAndCoverFilters(params: {
       idx,
       params.width,
       params.height,
+      params.fps,
       params.coverInVideo,
     );
   }
@@ -344,6 +385,7 @@ export function appendPostStagePipeline(params: {
   firstInputIndex: number;
   width: number;
   height: number;
+  fps?: number;
   assPath?: string | null;
   assFontsDir?: string | null;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
@@ -357,10 +399,11 @@ export function appendPostStagePipeline(params: {
   watermarkInput?: string;
   coverInput?: string;
 } {
+  const fps = resolvePositiveFps(params.fps);
   let curLabel = params.stageOutLabel;
   let nextIdx = params.firstInputIndex;
 
-  const sg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, params.sceneGraphics);
+  const sg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, params.sceneGraphics);
   curLabel = sg.videoOutLabel;
   nextIdx += sg.sceneGraphicInputs.length;
 
@@ -380,6 +423,7 @@ export function appendPostStagePipeline(params: {
     nextIdx,
     validOverlays,
     hasTail ? "[vpostov]" : "[vout]",
+    fps,
   );
   curLabel = ov.videoOutLabel;
   nextIdx += ov.overlayInputs.length;
@@ -390,6 +434,7 @@ export function appendPostStagePipeline(params: {
     firstInputIndex: nextIdx,
     width: params.width,
     height: params.height,
+    fps,
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
   });

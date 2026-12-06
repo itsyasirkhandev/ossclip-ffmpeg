@@ -224,3 +224,55 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
     expect(graphG).toBeLessThan(80);
   });
 });
+
+describe("appendStageLayoutFilters performance structure", () => {
+  it("applies blurred-behind (no custom transform) and graphic-only inline without extra split/scale", () => {
+    const filterParts: string[] = [];
+    const cues: SceneCue[] = [
+      makeCue("b1", "blurred-behind", 0.2, 4.5),
+      makeCue("b2", "blurred-behind", 29.1, 42.0),
+      makeCue("g1", "graphic-only", 50.0, 55.0),
+    ];
+    appendStageLayoutFilters({
+      filterParts,
+      inputLabel: "[0:v]",
+      cues,
+      stageWidth: 1920,
+      stageHeight: 1080,
+      themeBg: "#0B0B0E",
+      sourceFit: "contain",
+      firstExtraInputIndex: 1,
+      pipMaskPaths: new Map(),
+    });
+    const graph = filterParts.join(";");
+    expect(graph).not.toContain("split=");
+    expect(graph.match(/scale=/g)).toHaveLength(1);
+    expect(graph).toContain("gblur=sigma=11:enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'");
+    expect(graph).toContain("drawbox=x=0:y=0:w=iw:h=ih:color=0x0b0b0e:t=fill:enable='between(t,50.0000,55.0000)'");
+  });
+
+  it("deduplicates identical split-left/split-right slot scales into one split branch", () => {
+    const filterParts: string[] = [];
+    const cues: SceneCue[] = [
+      makeCue("s1", "split-left", 15.8, 19.3),
+      makeCue("s2", "split-right", 55.7, 60.5),
+      makeCue("s3", "split-left", 77.7, 84.5),
+    ];
+    appendStageLayoutFilters({
+      filterParts,
+      inputLabel: "[0:v]",
+      cues,
+      stageWidth: 1920,
+      stageHeight: 1080,
+      themeBg: "#0B0B0E",
+      sourceFit: "contain",
+      firstExtraInputIndex: 1,
+      pipMaskPaths: new Map(),
+    });
+    const graph = filterParts.join(";");
+    // Base full-bleed + 1 shared 960x1080 slot branch -> split=2 and 2 total scale filters (not 4).
+    expect(graph).toContain("split=2");
+    expect(graph.match(/scale=/g)).toHaveLength(2);
+    expect(graph).toContain("overlay=x='if(between(t,55.7000,60.5000),960,0)':y=0");
+  });
+});
