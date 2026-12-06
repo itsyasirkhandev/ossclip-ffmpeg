@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import type { FaceCrop, ResolvedRedaction, SceneCue } from "@ossclip/core/browser";
+import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue } from "@ossclip/core/browser";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import {
   appendOverlayFilters,
@@ -13,6 +13,7 @@ import {
   type FfmpegWatermarkSpec,
 } from "./ffmpeg-filtergraph-post";
 import { appendRedactionFilters } from "./ffmpeg-redactions";
+import { appendScreenFocusFilters } from "./ffmpeg-screen-focus";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
 import { appendSceneAudioVolumeFilters, appendStageLayoutFilters } from "./ffmpeg-stage";
 import { escapeFilterPath } from "./ffmpeg-subtitles";
@@ -487,6 +488,8 @@ export function buildFfmpegFilterGraph(params: {
   useConcatDemuxer?: boolean;
   frame?: FrameGraphSpec;
   redactions?: readonly ResolvedRedaction[];
+  screenFocus?: readonly ResolvedScreenFocus[];
+  sourceSize?: { width: number; height: number };
   colorGradeLutPath?: string | null;
   stageLayout?: FfmpegStageLayoutSpec;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
@@ -500,6 +503,7 @@ export function buildFfmpegFilterGraph(params: {
   const filterParts: string[] = [];
   const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
   let videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions);
+  videoOutLabel = appendScreenFocusFilters(filterParts, videoOutLabel, params.screenFocus, params.sourceSize ?? { width: params.width, height: params.height });
 
   if (params.colorGradeLutPath) {
     filterParts.push(`${videoOutLabel}lut3d='${escapeFilterPath(params.colorGradeLutPath)}'[vgraded]`);

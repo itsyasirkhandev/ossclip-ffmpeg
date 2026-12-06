@@ -9,6 +9,7 @@ import {
   RemovalReasonSchema,
 } from "./schema";
 import { RedactionSchema } from "./redactions";
+import { ScreenFocusCueSchema } from "./screen-focus";
 import { AddedSceneSchema } from "./added-scenes";
 import { normalizeTakeLooks } from "./take-looks";
 import {
@@ -418,6 +419,8 @@ export const OverrideDocSchema = z.object({
    * stay byte-identical when unused.
    */
   hiddenRedactions: z.array(z.string()).optional(),
+  screenFocus: z.array(ScreenFocusCueSchema).optional(),
+  hiddenScreenFocus: z.array(z.string()).optional(),
   overlays: z
     .object({
       edits: z

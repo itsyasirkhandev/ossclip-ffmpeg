@@ -16,6 +16,7 @@ import {
   type OverlayCue,
   type ProviderName,
   type ResolvedRedaction,
+  type ResolvedScreenFocus,
   type SfxCue,
   type SfxLevel,
   type SvgGradeFilterSpec,
@@ -76,6 +77,7 @@ function buildOptionalMediaFeatureProps(args: {
   colorGradeSpec?: SvgGradeFilterSpec;
   frameStyle?: OverrideDoc["frameStyle"];
   resolvedRedactions: ResolvedRedaction[];
+  resolvedScreenFocus?: ResolvedScreenFocus[];
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args.sfxCues.length > 0) out.sfxCues = args.sfxCues;
@@ -83,6 +85,7 @@ function buildOptionalMediaFeatureProps(args: {
   if (args.colorGradeSpec) out.colorGrade = args.colorGradeSpec;
   if (args.frameStyle) out.frameStyle = args.frameStyle;
   if (args.resolvedRedactions.length > 0) out.redactions = args.resolvedRedactions;
+  if (args.resolvedScreenFocus && args.resolvedScreenFocus.length > 0) out.screenFocus = args.resolvedScreenFocus;
   return out;
 }
 
@@ -98,6 +101,7 @@ export function buildOptionalFeatureProps(args: {
   colorGradeSpec?: SvgGradeFilterSpec;
   frameStyle?: OverrideDoc["frameStyle"];
   resolvedRedactions: ResolvedRedaction[];
+  resolvedScreenFocus?: ResolvedScreenFocus[];
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
   captionChoreography?: CaptionChoreography;

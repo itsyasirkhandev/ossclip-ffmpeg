@@ -41,6 +41,12 @@ export interface ProduceExtras {
   /** Automatic credential OCR redaction: default OFF, so the wizard only
    * ever turns it ON (`true` → `--redact`). */
   redact?: boolean;
+  /** Automatic PII OCR redaction (emails, phones, IPs, cards, usernames). */
+  redactPii?: boolean;
+  /** AI Screen Taste Director (zoom, spotlight highlights, contextual PII blur). */
+  screenTaste?: boolean;
+  /** Optional Markdown taste instructions file path (`--instructions`). */
+  instructions?: string;
   /** Sound effects, the watermark's polarity with a level attached: PRESENT
    * means on (the wizard only ever turns it ON — off is the default, there is
    * no `--no-sfx` spelling to mirror, and a config-on user who wants silence
@@ -118,6 +124,9 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
   pushIf(argv, e.jumpCuts === false, "--no-jump-cuts");
   pushIf(argv, e.subjectTracking === true, "--subject-tracking");
   pushIf(argv, e.redact === true, "--redact");
+  pushIf(argv, e.redactPii === true, "--redact-pii");
+  pushIf(argv, e.screenTaste === true, "--screen-taste");
+  pushVal(argv, "--instructions", e.instructions);
   if (e.sfx === "normal") argv.push("--sfx");
   else if (e.sfx !== undefined) argv.push("--sfx-level", e.sfx);
   pushIf(argv, e.youtube === true, "--youtube");

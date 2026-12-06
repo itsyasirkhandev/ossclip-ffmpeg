@@ -413,6 +413,18 @@ export function registerProduceOptions(cmd: Command): Command {
       "scan frames with OCR to blur/redact exposed API keys and credentials (default: off)",
     )
     .option(
+      "--redact-pii",
+      "also redact personal identifiable data (emails, phone numbers, IPs, credit cards, home usernames); implies --redact",
+    )
+    .option(
+      "--screen-taste",
+      "run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlight highlights, and contextual PII blur",
+    )
+    .option(
+      "--instructions <path>",
+      "path to a Markdown taste/editing guide (e.g. INSTRUCTIONS.md) for the Screen Taste Director",
+    )
+    .option(
       "--no-redact",
       "disable automatic credential OCR detection (default; manual overrides still apply)",
     )
@@ -538,7 +550,10 @@ export function parseProduceCommandOpts(
     resolution: opts.resolution,
     preset: opts.preset,
     crf: opts.crf,
-    redact: opts.redact,
+    redact: opts.redact ?? (opts.redactPii === true ? true : undefined),
+    redactPii: opts.redactPii === true ? true : undefined,
+    screenTaste: opts.screenTaste === true ? true : undefined,
+    instructions: typeof opts.instructions === "string" ? resolve(expandHome(opts.instructions)) : undefined,
     redactStyle: opts.redactStyle,
     redactText: opts.redactText,
     redactPattern: opts.redactPattern,

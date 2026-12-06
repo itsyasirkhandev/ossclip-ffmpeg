@@ -135,6 +135,8 @@ const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => vo
   ["jumpCutsOff", (e) => { e.jumpCuts = false; }],
   ["subjectTracking", (e) => { e.subjectTracking = true; }],
   ["redact", (e) => { e.redact = true; }],
+  ["redactPii", (e) => { e.redactPii = true; }],
+  ["screenTaste", (e) => { e.screenTaste = true; }],
   ["watermark", (e) => { e.watermark = true; }],
 ];
 
@@ -161,6 +163,12 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
 }
 
 async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras): Promise<void> {
+  if (chosen.has("screenTaste")) {
+    extras.instructions = await promptTrimmedOptional(
+      "Optional Markdown taste guide path (empty = built-in defaults)",
+      "./INSTRUCTIONS.md",
+    );
+  }
   if (chosen.has("sfx")) {
     extras.sfx = unwrap(
       await select({

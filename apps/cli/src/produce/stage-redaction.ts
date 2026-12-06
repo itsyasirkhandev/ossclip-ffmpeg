@@ -15,7 +15,13 @@ import {
   loadConfig,
   measureFaceInWindows,
   mergeRedactions,
+  mergeScreenFocus,
+  planScreenTaste,
   resolveRedactions,
+  resolveScreenFocus,
+  SCREEN_TASTE_PROMPT_VERSION,
+  type OcrFrameObservation,
+  type ScreenFocusCue,
   type Analysis,
   type AppliedRepair,
   type BeatsValidationIssue,
@@ -92,28 +98,113 @@ async function scanOcrRedactions(args: {
   sourceProbe: Parameters<typeof detectRedactions>[2];
   redactStyle: RedactionStyle;
   compiledRedactPatterns: RegExp[];
-}): Promise<Redaction[]> {
+  includeDefaults: boolean;
+}): Promise<{ redactions: Redaction[]; frames: OcrFrameObservation[] }> {
   const redactAnim = isInteractive()
-    ? new StageAnimator("CREDENTIAL SCAN", "Scanning source frames for exposed API keys & credentials...", "render").start()
+    ? new StageAnimator("CREDENTIAL SCAN", "Scanning source frames for credentials, PII & screen layout...", "render").start()
     : null;
+  const keepRedactions = args.includeDefaults || args.opts.redactPii === true;
   try {
     const detectResult = await detectRedactions(args.tools, args.input, args.sourceProbe, {
       cacheDir: args.work,
       texts: args.opts.redactText,
       patterns: args.compiledRedactPatterns,
+      includeDefaults: args.includeDefaults,
+      includePii: args.opts.redactPii === true,
       style: args.redactStyle,
-      ...(args.opts.createOcrWorker ? { createOcrWorker: args.opts.createOcrWorker } : {}),
+      createOcrWorker: args.opts.createOcrWorker,
     });
     if (detectResult.warning) console.log(`  ⚠ redactions: ${detectResult.warning}`);
-    return detectResult.redactions;
+    return {
+      redactions: keepRedactions ? detectResult.redactions : [],
+      frames: detectResult.frames ?? [],
+    };
   } catch (err) {
-    console.log(
-      `  ⚠ redactions: OCR scan skipped (${err instanceof Error ? err.message : String(err)})`,
-    );
-    return [];
+    console.log(`  ⚠ redactions: OCR scan skipped (${String(err instanceof Error ? err.message : err)})`);
+    return { redactions: [], frames: [] };
   } finally {
     redactAnim?.stop();
   }
+}
+
+async function readTasteInstructions(path: string | undefined): Promise<string | undefined> {
+  if (!path) return undefined;
+  if (existsSync(path)) return readFile(path, "utf8");
+  console.log(`  ⚠ screen-taste: instructions file not found: ${path}`);
+  return undefined;
+}
+
+async function readTasteCache(
+  cachePath: string,
+  cacheSig: string,
+): Promise<{ focusCues: ScreenFocusCue[]; piiRedactions: Redaction[] } | null> {
+  if (!existsSync(cachePath)) return null;
+  try {
+    const cached = JSON.parse(await readFile(cachePath, "utf8")) as {
+      sig?: string;
+      focusCues?: ScreenFocusCue[];
+      piiRedactions?: Redaction[];
+    };
+    if (cached.sig !== cacheSig || !Array.isArray(cached.focusCues) || !Array.isArray(cached.piiRedactions)) {
+      return null;
+    }
+    console.log(
+      `▸ screen-taste (cached): ${cached.focusCues.length} focus cue(s), ${cached.piiRedactions.length} contextual PII blur(s)`,
+    );
+    return { focusCues: cached.focusCues, piiRedactions: cached.piiRedactions };
+  } catch {
+    return null;
+  }
+}
+
+async function runScreenTastePass(args: {
+  opts: ProduceOptions;
+  work: string;
+  provider: LlmProvider | null;
+  transcript: Transcript;
+  frames: readonly OcrFrameObservation[];
+  sourceDuration: number;
+  redactStyle: RedactionStyle;
+}): Promise<{ focusCues: ScreenFocusCue[]; piiRedactions: Redaction[] }> {
+  const empty = { focusCues: [], piiRedactions: [] };
+  if (args.opts.screenTaste !== true) return empty;
+  if (!args.provider) {
+    console.log("  ⚠ screen-taste: skipped (needs an LLM provider — pass --produce or configure an LLM)");
+    return empty;
+  }
+  if (args.frames.length === 0) {
+    console.log("  ⚠ screen-taste: skipped (no OCR frames available)");
+    return empty;
+  }
+  const instructions = await readTasteInstructions(args.opts.instructions);
+  const cachePath = join(args.work, "screen-taste.json");
+  const cacheSig = JSON.stringify({
+    v: SCREEN_TASTE_PROMPT_VERSION,
+    frames: args.frames.length,
+    intent: args.opts.intent ?? "",
+    instructions: instructions ?? "",
+    style: args.redactStyle,
+  });
+  const hit = await readTasteCache(cachePath, cacheSig);
+  if (hit) return hit;
+
+  const res = await planScreenTaste({
+    transcript: args.transcript,
+    frames: args.frames,
+    sourceDurationSec: args.sourceDuration,
+    provider: args.provider,
+    instructions,
+    intent: args.opts.intent,
+    redactionStyle: args.redactStyle,
+  });
+  await writeFile(
+    cachePath,
+    JSON.stringify({ sig: cacheSig, focusCues: res.focusCues, piiRedactions: res.piiRedactions }, null, 2),
+  );
+  console.log(
+    `▸ screen-taste: ${res.focusCues.length} focus cue(s), ${res.piiRedactions.length} contextual PII blur(s) from ${res.digestFrames} keyframe(s)`,
+  );
+  return { focusCues: res.focusCues, piiRedactions: res.piiRedactions };
 }
 
 async function runRedactionDetection(args: {
@@ -127,21 +218,43 @@ async function runRedactionDetection(args: {
   compiledRedactPatterns: RegExp[];
   overrideDoc: OverrideDoc;
   map: TimeMap;
+  provider: LlmProvider | null;
+  transcript: Transcript;
+  sourceDuration: number;
 }) {
-  const autoRedactions = args.redactEnabled ? await scanOcrRedactions(args) : [];
+  const needsOcr = args.redactEnabled || args.opts.redactPii === true || args.opts.screenTaste === true;
+  const scanned = needsOcr
+    ? await scanOcrRedactions({ ...args, includeDefaults: args.redactEnabled })
+    : { redactions: [], frames: [] };
+  const taste = await runScreenTastePass({
+    opts: args.opts,
+    work: args.work,
+    provider: args.provider,
+    transcript: args.transcript,
+    frames: scanned.frames,
+    sourceDuration: args.sourceDuration,
+    redactStyle: args.redactStyle,
+  });
+  const autoRedactions = [...scanned.redactions, ...taste.piiRedactions];
   const mergedRedactions = mergeRedactions(
     autoRedactions,
     args.overrideDoc.redactions,
     args.overrideDoc.hiddenRedactions,
   );
   const resolvedRedactions = resolveRedactions(mergedRedactions, args.map, args.redactStyle);
+  const mergedFocus = mergeScreenFocus(
+    taste.focusCues,
+    args.overrideDoc.screenFocus ?? [],
+    args.overrideDoc.hiddenScreenFocus ?? [],
+  );
+  const resolvedScreenFocus = resolveScreenFocus(mergedFocus, args.map);
   const redactionsLine = formatRedactionStatus({
-    enabled: args.redactEnabled,
+    enabled: args.redactEnabled || args.opts.redactPii === true || taste.piiRedactions.length > 0,
     autoCount: autoRedactions.length,
     resolved: resolvedRedactions,
   });
   console.log(redactionsLine);
-  return { autoRedactions, resolvedRedactions, redactionsLine };
+  return { autoRedactions, resolvedRedactions, resolvedScreenFocus, redactionsLine };
 }
 
 function buildRepairsReportSection(
@@ -323,10 +436,11 @@ export async function runRedactionReportAndMotionStage(
   },
 ) {
   const { opts, tools, work, map, framingPlan, faceBox } = args;
-  const { autoRedactions, resolvedRedactions, redactionsLine } = await runRedactionDetection({
+  const { autoRedactions, resolvedRedactions, resolvedScreenFocus, redactionsLine } = await runRedactionDetection({
     opts, tools, input: args.input, work, sourceProbe: args.sourceProbe,
     redactEnabled: args.redactEnabled, redactStyle: args.redactStyle,
     compiledRedactPatterns: args.compiledRedactPatterns, overrideDoc: args.overrideDoc, map,
+    provider: args.provider, transcript: args.transcript, sourceDuration: args.sourceDuration,
   });
 
   const production: Production = {
@@ -398,7 +512,7 @@ export async function runRedactionReportAndMotionStage(
   );
 
   return {
-    resolvedRedactions, production, acceptedFramingPlan, framingTimeline,
+    resolvedRedactions, resolvedScreenFocus, production, acceptedFramingPlan, framingTimeline,
     jumpCutsMode, globalSubject, punch, zoomOff, zoom,
   };
 }

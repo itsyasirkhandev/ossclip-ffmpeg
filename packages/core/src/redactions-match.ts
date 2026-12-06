@@ -1,4 +1,5 @@
 import { MIN_REDACTION_RECT_SIZE, type RedactionRect } from "./redactions-schema";
+import { collectPiiCardSpans, DEFAULT_PII_PATTERNS } from "./redactions-pii";
 
 export const DEFAULT_SECRET_PATTERNS: readonly RegExp[] = [
   /\bsk-ant-[A-Za-z0-9_-]{16,}\b/,
@@ -30,11 +31,12 @@ export interface MatchSecretTokensOptions {
   texts?: readonly string[];
   patterns?: readonly RegExp[];
   includeDefaults?: boolean;
+  includePii?: boolean;
   padFrac?: number;
 }
 
 export const DEFAULT_MATCH_PAD_FRAC = 0.01;
-export const REDACTION_MATCHER_VERSION = 5;
+export const REDACTION_MATCHER_VERSION = 6;
 
 const REJECTED_SHAPE_PATTERNS = [
   /^(?:https?|htips|ftp):?\/\//i,
@@ -424,6 +426,7 @@ function collectLineHits(
   lineWords: readonly OcrWord[],
   rawPatterns: readonly RegExp[],
   includeDefaults: boolean,
+  includePii: boolean,
   texts: readonly string[],
   padFrac: number,
 ): RedactionRect[] {
@@ -431,6 +434,7 @@ function collectLineHits(
   const spans = [
     ...collectPatternSpans(lineText, rawPatterns),
     ...(includeDefaults ? collectHighEntropySpans(positioned) : []),
+    ...(includePii ? collectPiiCardSpans(lineText) : []),
     ...collectLiteralSpans(lineText, texts),
   ];
   const hits: RedactionRect[] = [];
@@ -446,14 +450,16 @@ export function matchSecretTokens(
   opts: MatchSecretTokensOptions = {},
 ): RedactionRect[] {
   const includeDefaults = opts.includeDefaults ?? true;
+  const includePii = opts.includePii ?? false;
   const padFrac = opts.padFrac ?? DEFAULT_MATCH_PAD_FRAC;
   const rawPatterns = [
     ...(includeDefaults ? DEFAULT_SECRET_PATTERNS : []),
+    ...(includePii ? DEFAULT_PII_PATTERNS : []),
     ...(opts.patterns ?? []),
   ];
   const texts = (opts.texts ?? []).filter((t) => t.length > 0);
   const rawHits = groupWordsIntoLines(words).flatMap((line) =>
-    collectLineHits(line, rawPatterns, includeDefaults, texts, padFrac),
+    collectLineHits(line, rawPatterns, includeDefaults, includePii, texts, padFrac),
   );
   return mergeAdjacentRects(rawHits);
 }

@@ -480,6 +480,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     sfxCues: overlays.sfxCues,
     overlayCues: overlays.overlayCues,
     resolvedRedactions: motion.resolvedRedactions,
+    resolvedScreenFocus: motion.resolvedScreenFocus,
     addedSceneIssues,
     captionTheme: captionThemeRes.theme,
     baseCaptionTheme: captionThemeRes.baseTheme,
