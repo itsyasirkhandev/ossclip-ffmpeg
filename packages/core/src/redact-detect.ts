@@ -67,6 +67,7 @@ export interface DetectRedactionsOptions {
   texts?: readonly string[];
   patterns?: readonly RegExp[];
   includeDefaults?: boolean;
+  includePii?: boolean;
   style?: RedactionStyle;
   padFrac?: number;
   gapSec?: number;
@@ -77,17 +78,21 @@ export interface DetectRedactionsOptions {
   createOcrWorker?: () => Promise<OcrWorkerLike>;
 }
 
+export interface OcrFrameObservation {
+  tSec: number;
+  words: OcrWord[];
+}
+
 export interface DetectRedactionsResult {
   redactions: Redaction[];
   framesSampled: number;
   cached: boolean;
+  frames?: OcrFrameObservation[];
   warning?: string;
 }
 
-interface FrameObservation {
-  tSec: number;
-  words: OcrWord[];
-}
+type FrameObservation = OcrFrameObservation;
+
 
 interface FrameSignature {
   mode?: "diff" | "fixed";
@@ -104,6 +109,7 @@ interface OptionsSignature {
   texts: string[];
   patterns: string[];
   includeDefaults: boolean;
+  includePii: boolean;
   style: RedactionStyle;
   padFrac: number | null;
   gapSec: number;
@@ -175,17 +181,28 @@ function buildOptionsSignature(
   gapSec: number,
   edgePadSec: number,
 ): OptionsSignature {
+  const {
+    texts = [],
+    patterns = [],
+    includeDefaults = true,
+    includePii = false,
+    style = "blur",
+    padFrac = null,
+    iouThreshold = null,
+    minConfidence = 0,
+  } = opts;
   return {
     matcherVersion: REDACTION_MATCHER_VERSION,
-    texts: [...(opts.texts ?? [])],
-    patterns: (opts.patterns ?? []).map((p) => `/${p.source}/${p.flags}`),
-    includeDefaults: opts.includeDefaults ?? true,
-    style: opts.style ?? "blur",
-    padFrac: opts.padFrac ?? null,
+    texts: [...texts],
+    patterns: patterns.map((p) => `/${p.source}/${p.flags}`),
+    includeDefaults,
+    includePii,
+    style,
+    padFrac,
     gapSec,
     edgePadSec,
-    iouThreshold: opts.iouThreshold ?? null,
-    minConfidence: opts.minConfidence ?? 0,
+    iouThreshold,
+    minConfidence,
   };
 }
 
@@ -229,6 +246,7 @@ function buildRedactionsFromFrames(
       texts: opts.texts,
       patterns: opts.patterns,
       includeDefaults: opts.includeDefaults,
+      includePii: opts.includePii,
       padFrac: opts.padFrac,
     }),
     style,
@@ -256,6 +274,7 @@ function readExactCachedHit(
     redactions: cached.redactions,
     framesSampled: cached.framesSampled ?? cached.frames?.length ?? 0,
     cached: true,
+    ...(Array.isArray(cached.frames) ? { frames: cached.frames } : {}),
   };
 }
 
@@ -285,7 +304,7 @@ async function rematchCachedFrames(
     frames: cached.frames,
     redactions,
   });
-  return { redactions, framesSampled: cached.frames.length, cached: true };
+  return { redactions, framesSampled: cached.frames.length, cached: true, frames: cached.frames };
 }
 
 async function tryReadCachedRedactions(
@@ -530,6 +549,7 @@ export async function detectRedactions(
       redactions,
       framesSampled: ocr.rawFrames.length,
       cached: false,
+      frames: ocr.rawFrames,
       ...(ocr.failedFrames > 0
         ? {
             warning: `OCR failed on ${ocr.failedFrames}/${sampled.frameFiles.length} frame(s): ${ocr.lastError}`,

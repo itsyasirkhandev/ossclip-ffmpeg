@@ -13,6 +13,7 @@ import {
   type KeptSpan,
   type RenderSettings,
   type ResolvedRedaction,
+  type ResolvedScreenFocus,
   type SceneCue,
   type Theme,
   type ZoomSegment,
@@ -180,6 +181,8 @@ export interface ProductionCompProps {
    * through `redactionsPropsFor` below (parse, never coerce).
    */
   redactions?: ResolvedRedaction[];
+  /** Screen-recording focus zoom and spotlight/box highlight cues in output time. */
+  screenFocus?: ResolvedScreenFocus[];
   /** Library logos, images and GIFs on cue, resolved to output seconds. */
   overlayCues?: OverlayCueProps[];
   /** Visual caption theme preset (--caption-theme). Absent or "default" = historical styling. */

@@ -346,6 +346,12 @@ export interface ProduceOptions {
    * when this is false/unset.
    */
   redact?: boolean;
+  /** Include PII patterns (emails, phones, IPs, credit cards, OS usernames) in OCR redaction. */
+  redactPii?: boolean;
+  /** Run the Screen Taste Director (LLM + OCR) to plan screen zooms, highlights, and contextual PII blur. */
+  screenTaste?: boolean;
+  /** Optional path to a Markdown taste/editing guide (e.g. INSTRUCTIONS.md) for the Screen Taste Director. */
+  instructions?: string;
   /** Visual style applied to auto-detected credential regions (default `"blur"`). */
   redactStyle?: RedactionStyle;
   /** Repeatable literal secret strings to redact (`--redact-text`). */

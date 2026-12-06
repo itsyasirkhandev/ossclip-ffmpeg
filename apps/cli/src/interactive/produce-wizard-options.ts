@@ -28,6 +28,16 @@ const EXTRAS = [
     label: "Blur exposed API keys & tokens (OCR scan)",
     hint: "--redact",
   },
+  {
+    value: "redactPii",
+    label: "Blur personal identifiable data (emails, phones, IPs, cards, usernames)",
+    hint: "--redact-pii",
+  },
+  {
+    value: "screenTaste",
+    label: "AI screen director: zoom, spotlight highlights & contextual PII blur",
+    hint: "--screen-taste",
+  },
   // Watermark/youtube polarity: OFF is the default and the entry only ever
   // turns it ON — `--no-sfx` does not exist (program.ts declares `--sfx`
   // alone so the config's `sfx` key can still supply it), so there is no OFF
@@ -77,7 +87,7 @@ export function extrasFor(
 ): { value: (typeof EXTRAS)[number]["value"]; label: string; hint: string }[] {
   const list = graphics
     ? [...EXTRAS]
-    : EXTRAS.filter((e) => e.value !== "graphicsClip" && e.value !== "sfx");
+    : EXTRAS.filter((e) => e.value !== "graphicsClip" && e.value !== "sfx" && e.value !== "screenTaste");
   if (opts.watermarkFromConfig !== true) return [...list];
   return list.map((e) =>
     e.value === "watermark"

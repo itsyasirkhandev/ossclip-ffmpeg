@@ -413,6 +413,8 @@ export async function renderProductionFfmpeg(
     useConcatDemuxer: dims.spans.length > 0,
     frame: prepared.frame,
     redactions: prepared.redactions,
+    screenFocus: props.screenFocus,
+    sourceSize: props.sourceSize,
     colorGradeLutPath: prepared.colorGradeLutPath,
     stageLayout: prepared.stageLayout,
     sceneGraphics: prepared.sceneGraphics,

@@ -42,6 +42,7 @@ import {
   type Production,
   type ProviderName,
   type ResolvedRedaction,
+  type ResolvedScreenFocus,
   type SfxCue,
   type SfxLevel,
   type SvgGradeFilterSpec,
@@ -419,6 +420,7 @@ export async function runVisualsAndPropsStage(args: {
   sfxCues: SfxCue[];
   overlayCues: OverlayCue[];
   resolvedRedactions: ResolvedRedaction[];
+  resolvedScreenFocus?: ResolvedScreenFocus[];
   addedSceneIssues: { id: string; reason: string }[];
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
@@ -494,6 +496,7 @@ export async function runVisualsAndPropsStage(args: {
       colorGradeSpec,
       frameStyle,
       resolvedRedactions: args.resolvedRedactions,
+      resolvedScreenFocus: args.resolvedScreenFocus,
       captionTheme: args.captionTheme,
       baseCaptionTheme: args.baseCaptionTheme,
       captionChoreography: args.captionChoreography,

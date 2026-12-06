@@ -34,3 +34,10 @@ export {
   type DetectedFrameRedaction,
   type MergeDetectionFramesOptions,
 } from "./redactions-coalesce";
+
+export {
+  DEFAULT_PII_PATTERNS,
+  collectPiiCardSpans,
+  looksLikeCreditCard,
+  passesLuhnCheck,
+} from "./redactions-pii";
