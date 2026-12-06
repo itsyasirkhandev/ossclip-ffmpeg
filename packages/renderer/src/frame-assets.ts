@@ -1,6 +1,9 @@
 import { spawn } from "node:child_process";
-import { mkdir } from "node:fs/promises";
-import { dirname, isAbsolute, join } from "node:path";
+import { existsSync } from "node:fs";
+import { mkdir, readFile } from "node:fs/promises";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 import {
   gradientGeometry,
   parseCssColor,
@@ -61,6 +64,11 @@ export interface FrameAssetPlan {
 
 export const FRAME_ASSET_DIR = "frame";
 
+const BUNDLED_EDITOR_PUBLIC_DIR = resolve(
+  dirname(fileURLToPath(import.meta.url)),
+  "../../../apps/editor/public",
+);
+
 /** ffmpeg numbers: integers without a trailing `.0`, floats trimmed. */
 function n(v: number): string {
   if (Number.isInteger(v)) return String(v);
@@ -68,8 +76,37 @@ function n(v: number): string {
 }
 
 function hex2(c: { r: number; g: number; b: number }): string {
-  const p = (v: number) => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0");
+  const p = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
   return `0x${p(c.r)}${p(c.g)}${p(c.b)}`;
+}
+
+function compositeOver(
+  fg: { r: number; g: number; b: number; a: number },
+  bg: { r: number; g: number; b: number },
+): { r: number; g: number; b: number } {
+  const a = Math.max(0, Math.min(1, fg.a));
+  if (a >= 1) return { r: fg.r, g: fg.g, b: fg.b };
+  return {
+    r: Math.round(fg.r * a + bg.r * (1 - a)),
+    g: Math.round(fg.g * a + bg.g * (1 - a)),
+    b: Math.round(fg.b * a + bg.b * (1 - a)),
+  };
+}
+
+function isSvgFile(file: string): boolean {
+  return file.toLowerCase().endsWith(".svg");
+}
+
+function resolveEffectiveRequest(req: FrameAssetRequest, publicDir: string): FrameAssetRequest {
+  const bg = req.style.background;
+  if (bg.type !== "wallpaper" || isAbsolute(bg.file)) return req;
+  if (existsSync(join(publicDir, bg.file))) return req;
+  const bundled = join(BUNDLED_EDITOR_PUBLIC_DIR, bg.file);
+  if (!existsSync(bundled)) return req;
+  return {
+    ...req,
+    style: { ...req.style, background: { ...bg, file: bundled } },
+  };
 }
 
 /**
@@ -173,6 +210,50 @@ function writePngCommand(out: string, input: string, extraFilter?: string): { ou
   return { out, args: ["-v", "error", "-y", "-f", "lavfi", "-i", chain, "-frames:v", "1", out] };
 }
 
+function buildColorBackgroundCommand(
+  color: string,
+  themeBg: string,
+  g: FrameGeometry,
+  bgOut: string,
+): { out: string; args: string[] } {
+  const c = parseCssColor(color);
+  const base = parseCssColor(themeBg) ?? { r: 0, g: 0, b: 0, a: 1 };
+  const resolved = c ? compositeOver(c, base) : { r: 0, g: 0, b: 0 };
+  return writePngCommand(bgOut, colorSource(hex2(resolved), g.width, g.height));
+}
+
+function buildGradientBackgroundCommand(
+  style: FrameStyle,
+  g: FrameGeometry,
+  bgOut: string,
+): { out: string; args: string[] } {
+  const e = gradientGeqExprs(style, g.width, g.height);
+  return writePngCommand(
+    bgOut,
+    colorSource("0x000000", g.width, g.height),
+    e ? `geq=r='${e.r}':g='${e.g}':b='${e.b}':a='255'` : undefined,
+  );
+}
+
+function buildImageBackgroundCommand(
+  file: string,
+  publicDir: string,
+  g: FrameGeometry,
+  bgOut: string,
+): { out: string; args: string[] } {
+  return {
+    out: bgOut,
+    args: [
+      "-v", "error", "-y",
+      "-i", isAbsolute(file) ? file : join(publicDir, file),
+      "-vf",
+      `scale=${g.width}:${g.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${g.width}:${g.height}`,
+      "-frames:v", "1",
+      bgOut,
+    ],
+  };
+}
+
 /**
  * What to build and how. Pure — the caller does the spawning — so the whole
  * plan is assertable without an ffmpeg on the box.
@@ -188,32 +269,17 @@ function buildBackgroundCommand(
 ): { out: string; args: string[] } {
   const { style, geometry: g } = req;
   const bg = style.background;
-  if (bg.type === "color") {
-    const c = parseCssColor(bg.color);
-    return writePngCommand(bgOut, colorSource(c ? hex2(c) : "0x000000", g.width, g.height));
+  switch (bg.type) {
+    case "color":
+      return buildColorBackgroundCommand(bg.color, req.themeBg, g, bgOut);
+    case "gradient":
+      return buildGradientBackgroundCommand(style, g, bgOut);
+    case "image":
+    case "wallpaper":
+      return buildImageBackgroundCommand(bg.file, publicDir, g, bgOut);
+    default:
+      return writePngCommand(bgOut, colorSource(req.themeBg, g.width, g.height));
   }
-  if (bg.type === "gradient") {
-    const e = gradientGeqExprs(style, g.width, g.height);
-    return writePngCommand(
-      bgOut,
-      colorSource("0x000000", g.width, g.height),
-      e ? `geq=r='${e.r}':g='${e.g}':b='${e.b}':a='255'` : undefined,
-    );
-  }
-  if (bg.type === "image" || bg.type === "wallpaper") {
-    return {
-      out: bgOut,
-      args: [
-        "-v", "error", "-y",
-        "-i", isAbsolute(bg.file) ? bg.file : join(publicDir, bg.file),
-        "-vf",
-        `scale=${g.width}:${g.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${g.width}:${g.height}`,
-        "-frames:v", "1",
-        bgOut,
-      ],
-    };
-  }
-  return writePngCommand(bgOut, colorSource(req.themeBg, g.width, g.height));
 }
 
 function buildMaskCommand(g: FrameAssetRequest["geometry"], out: string): { out: string; args: string[] } {
@@ -238,7 +304,7 @@ function buildShadowCommand(
   const sigma = style.shadowBlur / 2;
   return writePngCommand(
     out,
-    `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='0':g='0':b='0':a='${shadowArgs(g, style, color.a)}'`,
+    `color=c=${hex2(color)}:s=${g.width}x${g.height},format=rgba,geq=r='${color.r}':g='${color.g}':b='${color.b}':a='${shadowArgs(g, style, color.a)}'`,
     `gblur=sigma=${n(sigma)}`,
   );
 }
@@ -291,8 +357,22 @@ export async function ensureFrameAssets(
   publicDir: string,
   ffmpegBin: string,
 ): Promise<FrameAssetPlan> {
-  const plan = buildFrameAssetPlan(req, publicDir);
+  const effectiveReq = resolveEffectiveRequest(req, publicDir);
+  const plan = buildFrameAssetPlan(effectiveReq, publicDir);
+  const bgOut = join(publicDir, plan.background);
+  const bg = effectiveReq.style.background;
+  const skipBgCommand = (bg.type === "image" || bg.type === "wallpaper") && isSvgFile(bg.file);
+  if (skipBgCommand) {
+    const svgPath = isAbsolute(bg.file) ? bg.file : join(publicDir, bg.file);
+    await mkdir(dirname(bgOut), { recursive: true });
+    const svgBytes = await readFile(svgPath);
+    await sharp(svgBytes, { density: 300 })
+      .resize(effectiveReq.geometry.width, effectiveReq.geometry.height, { fit: "cover" })
+      .png()
+      .toFile(bgOut);
+  }
   for (const cmd of plan.commands) {
+    if (skipBgCommand && cmd.out === bgOut) continue;
     await mkdir(dirname(cmd.out), { recursive: true });
     await new Promise<void>((resolvePromise, rejectPromise) => {
       const child = spawn(ffmpegBin, cmd.args, { stdio: ["ignore", "ignore", "pipe"] });

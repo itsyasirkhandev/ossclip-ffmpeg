@@ -3,27 +3,43 @@ import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { loadConfig, parseFfmpegProgress } from "@ossclip/core";
-import { frameGeometry } from "@ossclip/core/browser";
+import { defaultTheme, frameGeometry } from "@ossclip/core/browser";
 import {
   cardRect,
+  colorGradePropsFor,
   overlayBoxForCue,
   overlayCuesFor,
   overlayFits,
   overlayGeometryFor,
   redactionsPropsFor,
   sfxCuesFor,
+  showCaptions,
+  showWatermark,
 } from "@ossclip/scenes";
 import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
+import {
+  renderWatermarkPng,
+  resolveCoverInVideoSpec,
+  writeColorGradeLut,
+} from "./ffmpeg-effects";
 import {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
   generateFfconcatScript,
   type FfmpegOverlaySpec,
   type FfmpegSfxSpec,
+  type FfmpegStageLayoutSpec,
   type FrameGraphSpec,
 } from "./ffmpeg-filtergraph";
-import { escapeFilterPath, generateAssSubtitles, generateCoverAss } from "./ffmpeg-subtitles";
+import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
+import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
+import {
+  escapeFilterPath,
+  generateAssSubtitles,
+  generateCoverAss,
+  resolveCaptionFontsDir,
+} from "./ffmpeg-subtitles";
 import { rasterizeSvgOverlays } from "./ffmpeg-svg";
 import { ensureFrameAssets } from "./frame-assets";
 import type { RenderJobOptions } from "./render-options";
@@ -160,11 +176,22 @@ async function prepareAssFile(
   publicDir: string,
   width: number,
   height: number,
-): Promise<string | null> {
-  if (props.captionsHidden || !props.captionLines || props.captionLines.length === 0) return null;
+  cardWindows: ReadonlyArray<{ start: number; end: number }>,
+): Promise<{ assPath: string | null; assFontsDir?: string }> {
+  if (!showCaptions(props.captionsHidden) || !props.captionLines || props.captionLines.length === 0) {
+    return { assPath: null };
+  }
   const assPath = join(publicDir, "subtitles.ass");
-  await writeFile(assPath, generateAssSubtitles(props.captionLines, width, height, props.theme), "utf8");
-  return assPath;
+  const assContent = generateAssSubtitles(props.captionLines, width, height, props.theme, {
+    cues: props.sceneCues,
+    ctaKeyword: props.ctaKeyword,
+    ctaWindow: props.ctaWindow,
+    sourceTextRegions: props.sourceTextRegions,
+    hideDuring: cardWindows.length > 0 ? cardWindows : undefined,
+  });
+  await writeFile(assPath, assContent, "utf8");
+  const assFontsDir = resolveCaptionFontsDir(publicDir, props.captionLines);
+  return { assPath, assFontsDir };
 }
 
 async function prepareConcatScript(
@@ -201,6 +228,38 @@ async function prepareFrameSpec(
   };
 }
 
+async function prepareStageLayoutSpec(
+  props: ProductionCompProps,
+  publicDir: string,
+  stageWidth: number,
+  stageHeight: number,
+): Promise<FfmpegStageLayoutSpec | undefined> {
+  const cues = props.sceneCues ?? [];
+  if (!needsStageLayoutGraph(cues)) return undefined;
+  const pipMaskPaths = await preparePipMasks(cues, { width: stageWidth, height: stageHeight }, publicDir);
+  return {
+    cues,
+    themeBg: props.theme?.bg ?? defaultTheme.bg,
+    face: props.face,
+    sourceFit: props.sourceFit,
+    pipMaskPaths,
+  };
+}
+
+function attachProgressReader(
+  child: ReturnType<typeof spawn>,
+  totalDurationSec?: number,
+  onProgress?: (pct: number) => void,
+): void {
+  if (!onProgress || totalDurationSec === undefined) return;
+  let carry = "";
+  child.stdout?.on("data", (chunk: Buffer) => {
+    const res = parseFfmpegRenderProgress(carry, chunk.toString(), totalDurationSec);
+    carry = res.carry;
+    if (res.progress !== undefined) onProgress(res.progress);
+  });
+}
+
 function spawnFfmpegProcess(
   ffmpegBin: string,
   ffmpegArgs: string[],
@@ -229,22 +288,11 @@ function spawnFfmpegProcess(
     child.stderr?.on("data", (chunk: Buffer) => {
       stderrOutput += chunk.toString();
     });
-
-    let carry = "";
-    if (opts.onProgress && opts.totalDurationSec !== undefined) {
-      const duration = opts.totalDurationSec;
-      const onProgress = opts.onProgress;
-      child.stdout?.on("data", (chunk: Buffer) => {
-        const res = parseFfmpegRenderProgress(carry, chunk.toString(), duration);
-        carry = res.carry;
-        if (res.progress !== undefined) onProgress(res.progress);
-      });
-    }
+    attachProgressReader(child, opts.totalDurationSec, opts.onProgress);
 
     child.on("error", (err) => {
       rejectPromise(new Error(`ffmpeg spawn failed: ${err.message}`));
     });
-
     child.on("close", (code) => {
       if (code === 0) {
         opts.onProgress?.(1.0);
@@ -256,39 +304,99 @@ function spawnFfmpegProcess(
   });
 }
 
+function scaledEvenDimension(base: number | undefined, fallback: number, scale: number): number {
+  return Math.max(2, 2 * Math.round(((base || fallback) * scale) / 2));
+}
+
+function resolveRenderDimensions(props: ProductionCompProps, opts: RenderJobOptions) {
+  const scale = opts.scale ?? 1;
+  const settings = props.settings;
+  return {
+    width: scaledEvenDimension(settings?.width, 1920, scale),
+    height: scaledEvenDimension(settings?.height, 1080, scale),
+    fps: settings?.fps ?? 30,
+    spans: props.spans ?? [],
+    ffmpegBin: resolveFfmpegBin(opts.ffmpegPath),
+    theme: props.theme ?? defaultTheme,
+  };
+}
+
+function nonEmptyOrUndefined<T>(items: T[]): T[] | undefined {
+  return items.length > 0 ? items : undefined;
+}
+
+async function prepareRenderInputs(
+  props: ProductionCompProps,
+  opts: RenderJobOptions,
+  dims: ReturnType<typeof resolveRenderDimensions>,
+  inputVideo: string,
+) {
+  const { width, height, fps, spans, ffmpegBin, theme } = dims;
+  const rawOverlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
+  const cardWindows = rawOverlaySpecs
+    .filter((o) => o.look === "card")
+    .map((o) => ({ start: o.atSec, end: o.endSec }));
+  const validGrade = colorGradePropsFor(props.colorGrade);
+
+  const [assRes, concatScriptPath, frame, overlaySpecs, sceneGraphics, colorGradeLutPath, watermark] =
+    await Promise.all([
+      prepareAssFile(props, opts.publicDir, width, height, cardWindows),
+      prepareConcatScript(inputVideo, spans, opts.publicDir),
+      prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
+      rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
+      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir),
+      validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null),
+      showWatermark(props.watermark)
+        ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
+        : Promise.resolve(undefined),
+    ]);
+
+  const stageW = frame ? frame.geometry.content.width : width;
+  const stageH = frame ? frame.geometry.content.height : height;
+  const stageLayout = await prepareStageLayoutSpec(props, opts.publicDir, stageW, stageH);
+
+  return {
+    assRes,
+    concatScriptPath,
+    frame,
+    overlaySpecs: nonEmptyOrUndefined(overlaySpecs),
+    sceneGraphics: nonEmptyOrUndefined(sceneGraphics),
+    colorGradeLutPath,
+    watermark,
+    stageLayout,
+    redactions: props.redactions ? redactionsPropsFor(props.redactions) : undefined,
+    sfxSpecs: nonEmptyOrUndefined(resolveFfmpegSfxSpecs(props, opts.publicDir)),
+    coverInVideo: resolveCoverInVideoSpec(props.coverInVideo, opts.publicDir, fps) ?? undefined,
+  };
+}
+
 export async function renderProductionFfmpeg(
   props: ProductionCompProps,
   opts: RenderJobOptions,
 ): Promise<void> {
   opts.onPhase?.("rendering");
   const inputVideo = resolveInputVideo(props.videoFileName, opts.publicDir);
-  const scale = opts.scale ?? 1;
-  const width = Math.max(2, 2 * Math.round(((props.settings?.width || 1920) * scale) / 2));
-  const height = Math.max(2, 2 * Math.round(((props.settings?.height || 1080) * scale) / 2));
-  const spans = props.spans ?? [];
-  const ffmpegBin = resolveFfmpegBin(opts.ffmpegPath);
-
-  const [assPath, concatScriptPath, frame] = await Promise.all([
-    prepareAssFile(props, opts.publicDir, width, height),
-    prepareConcatScript(inputVideo, spans, opts.publicDir),
-    prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
-  ]);
-  const redactions = props.redactions ? redactionsPropsFor(props.redactions) : undefined;
-  const rawOverlaySpecs = resolveFfmpegOverlaySpecs(props, opts.publicDir, width, height);
-  const overlaySpecs = await rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir);
-  const sfxSpecs = resolveFfmpegSfxSpecs(props, opts.publicDir);
+  const dims = resolveRenderDimensions(props, opts);
+  const prepared = await prepareRenderInputs(props, opts, dims, inputVideo);
 
   const graph = buildFfmpegFilterGraph({
-    spans,
+    spans: dims.spans,
     cropVf: props.cropVf,
-    width,
-    height,
-    assPath,
-    useConcatDemuxer: spans.length > 0,
-    frame,
-    redactions,
-    overlays: overlaySpecs.length > 0 ? overlaySpecs : undefined,
-    sfx: sfxSpecs.length > 0 ? sfxSpecs : undefined,
+    width: dims.width,
+    height: dims.height,
+    assPath: prepared.assRes.assPath,
+    assFontsDir: prepared.assRes.assFontsDir,
+    useConcatDemuxer: dims.spans.length > 0,
+    frame: prepared.frame,
+    redactions: prepared.redactions,
+    colorGradeLutPath: prepared.colorGradeLutPath,
+    stageLayout: prepared.stageLayout,
+    sceneGraphics: prepared.sceneGraphics,
+    overlays: prepared.overlaySpecs,
+    watermark: prepared.watermark,
+    coverInVideo: prepared.coverInVideo,
+    sceneAudioCues: props.sceneCues,
+    sfx: prepared.sfxSpecs,
   });
 
   const filterScriptPath = join(opts.publicDir, "filter_complex.txt");
@@ -296,19 +404,23 @@ export async function renderProductionFfmpeg(
 
   const ffmpegArgs = buildFfmpegRenderArgs({
     inputVideo,
-    concatScriptPath,
+    concatScriptPath: prepared.concatScriptPath,
     filterScriptPath,
     audioOutLabel: graph.audioOutLabel,
     outPath: opts.outPath,
     preset: opts.preset,
     crf: opts.crf,
     frameInputs: graph.frameInputs,
+    stageExtraInputs: graph.stageExtraInputs,
+    sceneGraphicInputs: graph.sceneGraphicInputs,
     overlayInputs: graph.overlayInputs,
+    watermarkInput: graph.watermarkInput,
+    coverInput: graph.coverInput,
     sfxInputs: graph.sfxInputs,
-    fps: props.settings?.fps,
+    fps: dims.fps,
   });
 
-  return spawnFfmpegProcess(ffmpegBin, ffmpegArgs, {
+  return spawnFfmpegProcess(dims.ffmpegBin, ffmpegArgs, {
     errorPrefix: "ffmpeg render failed",
     totalDurationSec: props.outputDurationSec || 1,
     onProgress: opts.onProgress,
