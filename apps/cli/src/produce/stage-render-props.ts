@@ -60,7 +60,9 @@ export function buildOptionalFeatureProps(args: {
   watermark: boolean;
   coverInVideo?: { fileName: string; durationSec: number };
   captionsHidden: boolean;
+  graphicsHidden: boolean;
   captionsFlagOff: boolean;
+  addedSceneIssues: { id: string; reason: string }[];
   sfxCues: SfxCue[];
   overlayCues: OverlayCue[];
   colorGradeSpec?: SvgGradeFilterSpec;
@@ -71,7 +73,9 @@ export function buildOptionalFeatureProps(args: {
   if (args.watermark) out.watermark = true;
   if (args.coverInVideo) out.coverInVideo = args.coverInVideo;
   if (args.captionsHidden) out.captionsHidden = true;
+  if (args.graphicsHidden) out.graphicsHidden = true;
   if (args.captionsFlagOff) out.captionsHiddenByFlag = true;
+  if (args.addedSceneIssues.length > 0) out.addedSceneIssues = args.addedSceneIssues;
   return {
     ...out,
     ...buildOptionalMediaFeatureProps(args),

@@ -108,6 +108,16 @@ function lcsPairs(a: readonly string[], b: readonly string[]): Array<[number, nu
 }
 
 /**
+ * The pairing `alignRestamp` matches on, as `[oldIndex, newIndex]`.
+ */
+export function alignPairs(oldWords: readonly Word[], newWords: readonly Word[]): Array<[number, number]> {
+  return lcsPairs(
+    oldWords.map((w) => normalizeAlignToken(w.text)),
+    newWords.map((w) => normalizeAlignToken(w.text)),
+  );
+}
+
+/**
  * Re-stamp `oldWords` from a fresh decode of the same audio span.
  *
  * `newWords` carry CLIP-RELATIVE stamps (whisper decodes the sliced wav and
@@ -193,10 +203,7 @@ export function alignRestamp(
   const reports: string[] = [];
   if (oldWords.length === 0) return { words: [], mapping: [], reports };
 
-  const pairs = lcsPairs(
-    oldWords.map((w) => normalizeAlignToken(w.text)),
-    newWords.map((w) => normalizeAlignToken(w.text)),
-  );
+  const pairs = alignPairs(oldWords, newWords);
   if (pairs.length === 0) {
     reports.push(
       `re-transcription of ${spanStart.toFixed(3)}s matched none of the ${oldWords.length} ` +
@@ -225,6 +232,73 @@ export function alignRestamp(
     if (fromMs !== toMs) mapping.push({ fromMs, toMs });
   }
   return { words, mapping, reports };
+}
+
+export const MAX_HEARD_RUN = 12;
+
+export interface HeardWordsResult {
+  words: Word[];
+  reports: string[];
+}
+
+function runEchoesSide(timedWords: readonly Word[], j0: number, j1: number, n: number): boolean {
+  const token = (j: number): string => normalizeAlignToken(timedWords[j]?.text ?? "");
+  const echoes = (from: number): boolean => {
+    for (let m = 0; m < n; m++) if (token(j0 + 1 + m) === "" || token(from + m) !== token(j0 + 1 + m)) return false;
+    return true;
+  };
+  return (j0 + 1 - n >= 0 && echoes(j0 + 1 - n)) || (j1 + n <= timedWords.length && echoes(j1));
+}
+
+function runFitsClock(run: readonly Word[], lo: number, hi: number): boolean {
+  return !run.some((w, m) => w.start < lo || w.end > hi || w.end < w.start || (m > 0 && w.start < run[m - 1]!.start));
+}
+
+function evaluateHeardGap(
+  joined: readonly Word[],
+  timedWords: readonly Word[],
+  i0: number,
+  i1: number,
+  j0: number,
+  j1: number,
+  reports: string[],
+): Word[] | null {
+  const n = j1 - j0 - 1;
+  if (n <= 0 || i1 !== i0 + 1) return null;
+  const run = timedWords.slice(j0 + 1, j1);
+  if (run.every((w) => normalizeAlignToken(w.text) === "")) return null;
+  const said = run.map((w) => w.text).join(" ");
+  const where = `after "${joined[i0]!.text}"`;
+  if (n > MAX_HEARD_RUN) {
+    reports.push(`second listen heard ${n} more words ${where} — too many to add unchecked: "${said}"`);
+    return null;
+  }
+  if (runEchoesSide(timedWords, j0, j1, n) || !runFitsClock(run, joined[i0]!.start, joined[i1]!.end)) return null;
+  reports.push(`second listen added "${said}" ${where}`);
+  return run.map((w) => ({ ...w }));
+}
+
+export function addHeardWords(
+  joined: readonly Word[],
+  textWords: readonly Word[],
+  timedWords: readonly Word[],
+): HeardWordsResult {
+  const pairs = alignPairs(textWords, timedWords);
+  const reports: string[] = [];
+  const after = new Map<number, Word[]>();
+  for (let k = 0; k + 1 < pairs.length; k++) {
+    const [i0, j0] = pairs[k]!;
+    const [i1, j1] = pairs[k + 1]!;
+    const added = evaluateHeardGap(joined, timedWords, i0, i1, j0, j1, reports);
+    if (added !== null) after.set(i0, added);
+  }
+  if (after.size === 0) return { words: [...joined], reports };
+  const words: Word[] = [];
+  joined.forEach((w, i) => {
+    words.push(w);
+    for (const extra of after.get(i) ?? []) words.push(extra);
+  });
+  return { words, reports };
 }
 
 export interface RekeyResult {

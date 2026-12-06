@@ -13,7 +13,7 @@ import {
   imageSize,
   loadConfig,
   loadLutLibrary,
-  mapFromKeptSpans,
+  type TimeMap,
   matchLibrary,
   overlayRematchSplit,
   overlayStagedFile,
@@ -262,27 +262,20 @@ async function handleOverlaysStage(ctx: EditContext, req: IncomingMessage, send:
 }
 
 async function mapWordsToKeptSpans(
-  propsPath: string,
+  ctx: EditContext,
+  workdir: string,
   words: Word[],
 ): Promise<{
   timed: Word[];
   kept: ((i: number) => boolean) | undefined;
-  keptMap: ReturnType<typeof mapFromKeptSpans> | undefined;
+  keptMap: TimeMap | undefined;
 }> {
-  try {
-    const spans = z
-      .array(z.object({ srcIn: z.number(), srcOut: z.number(), outIn: z.number(), outOut: z.number() }))
-      .safeParse((JSON.parse(await readFile(propsPath, "utf8")) as { spans?: unknown }).spans);
-    if (spans.success && spans.data.length > 0) {
-      const keptMap = mapFromKeptSpans(spans.data);
-      const mapped = words.map((w) => keptMap.mapWord(w));
-      const timed = words.map((w, i) => (mapped[i] ? { ...w, start: mapped[i]!.start, end: mapped[i]!.end } : w));
-      return { timed, kept: (i: number) => mapped[i] !== null, keptMap };
-    }
-  } catch {
-    // fallback to source time
-  }
-  return { timed: words, kept: undefined, keptMap: undefined };
+  const keptMap = (await ctx.heardMap(workdir)) ?? undefined;
+  const mapped = keptMap ? words.map((w) => keptMap.mapWord(w)) : undefined;
+  const timed = mapped
+    ? words.map((w, i) => (mapped[i] ? { ...w, start: mapped[i]!.start, end: mapped[i]!.end } : w))
+    : words;
+  return { timed, kept: mapped ? (i: number) => mapped[i] !== null : undefined, keptMap };
 }
 
 const OverlaysMatchBodySchema = z.object({
@@ -299,7 +292,7 @@ async function handleOverlaysMatch(ctx: EditContext, req: IncomingMessage, send:
   if (words === null) return send(400, { error: "this project has no transcript to match against — re-run produce" });
   const planParse = ProductionOverlaysSchema.safeParse(production.overlays);
   const plan = planParse.success ? planParse.data : undefined;
-  const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx.propsPath(), words);
+  const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx, ctx.workdir, words);
   const includeRemoved = data.includeRemoved === true;
   const guards = overlayRematchSplit(plan, data.overlays, words, keptMap, { includeRemoved });
   const library = ctx.overlayLibrary();

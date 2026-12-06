@@ -23,6 +23,7 @@ const POLICIES: Record<Exclude<CleanupLevel, "exact">, LevelPolicy> = {
   light: { pauseMin: 1.2, tightenTo: 0.3, removeFillers: false, leadKeep: 0.35, tailKeep: 0.45 },
   standard: { pauseMin: 0.7, tightenTo: 0.22, removeFillers: true, leadKeep: 0.25, tailKeep: 0.35 },
   aggressive: { pauseMin: 0.5, tightenTo: 0.18, removeFillers: true, leadKeep: 0.12, tailKeep: 0.15 },
+  tight: { pauseMin: 0.3, tightenTo: 0.18, removeFillers: true, leadKeep: 0.12, tailKeep: 0.15 },
 };
 
 /** Dead air kept before the first word / after the last word. Exported for
@@ -40,6 +41,18 @@ const FILLER_NEIGHBOR_PAD = 0.02;
  */
 const SILENCE_PAD_IN = 0.06;
 const SILENCE_PAD_OUT = 0.1;
+
+/**
+ * The quiet a cut leaves on each side of a join at this level: after the last
+ * word before it (`padInSec`) and before the first word after it (`padOutSec`).
+ */
+export function joinPads(level: CleanupLevel): { padInSec: number; padOutSec: number } {
+  const tightenTo = level === "exact" ? 0 : POLICIES[level].tightenTo;
+  return {
+    padInSec: Math.max(tightenTo * 0.4, SILENCE_PAD_IN),
+    padOutSec: Math.max(tightenTo * 0.6, SILENCE_PAD_OUT),
+  };
+}
 /** Kept fragments shorter than this (holding no word) are folded into the cut. */
 const MIN_KEEP = 0.25;
 /**
@@ -54,17 +67,16 @@ const MIN_KEEP = 0.25;
  * worded gaps stay protected exactly as §124's follow-up demands.
  */
 const MIN_KEEP_AFTER_RETAKE = 0.35;
+/** Wordless audio up to 1 s wedged between a take cut and another cut is folded into the cut. */
+const MAX_WORDLESS_AFTER_TAKE_CUT = 1.0;
 
 interface Removal {
   start: number;
   end: number;
   reason: RemovalReason;
   confidence: number;
-  /**
-   * Acoustic removals sit inside verified silence, so their boundaries may land
-   * inside a (stretched) word stamp; transcript-derived ones must not.
-   */
   source: "acoustic" | "transcript";
+  takeCut?: boolean;
 }
 
 export interface BuildCutlistArgs {
@@ -131,13 +143,15 @@ function removalForPause(
   first: Transcript["words"][number] | undefined,
   last: Transcript["words"][number] | undefined,
   policy: LevelPolicy,
+  level: CleanupLevel,
 ): Removal | null {
   if (pause.start <= 1e-6) return leadPauseRemoval(pause, first, policy.leadKeep);
   if (pause.end >= duration - 1e-6) return tailPauseRemoval(pause, last, policy.tailKeep);
   const pauseDur = pause.end - pause.start;
   if (pauseDur <= policy.pauseMin) return null;
-  const start = pause.start + Math.max(policy.tightenTo * 0.4, SILENCE_PAD_IN);
-  const end = pause.end - Math.max(policy.tightenTo * 0.6, SILENCE_PAD_OUT);
+  const pads = joinPads(level);
+  const start = pause.start + pads.padInSec;
+  const end = pause.end - pads.padOutSec;
   if (end - start < MIN_REMOVAL) return null;
   return { start, end, reason: pauseDur > 1.0 ? "silence" : "pause", confidence: 0.9, source: "acoustic" };
 }
@@ -189,7 +203,16 @@ function shouldMergeRemoval(
     const mid = (w.start + w.end) / 2;
     return mid > prev.end && mid < r.start;
   });
-  return !hasWord && gap <= Math.max(MIN_KEEP, pauseMin);
+  if (hasWord) return false;
+  if (gap <= Math.max(MIN_KEEP, pauseMin)) return true;
+  return gap <= MAX_WORDLESS_AFTER_TAKE_CUT && (prev.takeCut === true || r.takeCut === true);
+}
+
+function absorbRemovalInto(prev: Removal, r: Removal): void {
+  if (r.end - r.start > prev.end - prev.start) prev.reason = r.reason;
+  prev.end = Math.max(prev.end, r.end);
+  if (r.takeCut) prev.takeCut = true;
+  prev.confidence = Math.min(prev.confidence, r.confidence);
 }
 
 function mergeRemovals(
@@ -201,13 +224,8 @@ function mergeRemovals(
   for (const r of removals) {
     if (r.end - r.start < 0.05) continue;
     const prev = merged[merged.length - 1];
-    if (prev && shouldMergeRemoval(prev, r, protectedWords, pauseMin)) {
-      if (r.end - r.start > prev.end - prev.start) prev.reason = r.reason;
-      prev.end = Math.max(prev.end, r.end);
-      prev.confidence = Math.min(prev.confidence, r.confidence);
-    } else {
-      merged.push({ ...r });
-    }
+    if (prev && shouldMergeRemoval(prev, r, protectedWords, pauseMin)) absorbRemovalInto(prev, r);
+    else merged.push({ ...r });
   }
   return merged.filter((r) => r.end - r.start >= 0.05);
 }
@@ -245,6 +263,7 @@ export function buildCutlist({
       reason: "retake" as const,
       confidence: 1,
       source: "acoustic" as const,
+      takeCut: true,
     })),
     ...(retakes ?? []).map((r) => ({
       start: r.startSec,
@@ -252,11 +271,12 @@ export function buildCutlist({
       reason: "retake" as const,
       confidence: r.confidence ?? 0.9,
       source: "acoustic" as const,
+      takeCut: true,
     })),
   ];
 
   for (const pause of analysis.cuttable) {
-    const rem = removalForPause(pause, duration, words[0], words[words.length - 1], policy);
+    const rem = removalForPause(pause, duration, words[0], words[words.length - 1], policy, level);
     if (rem) removals.push(rem);
   }
   if (policy.removeFillers) removals.push(...collectFillerRemovals(analysis.fillers, words));
@@ -420,6 +440,24 @@ export function applyCleanupChoices(
       continue;
     }
     out.push(next.kind === "keep" ? { srcIn: next.srcIn, srcOut: next.srcOut, kind: "keep" } : next);
+  }
+  return out;
+}
+
+/**
+ * Indices of the words the viewer never hears: those whose midpoint falls
+ * inside a `remove` segment (1c8ec37).
+ */
+export function cutWordIndices(
+  words: readonly { start: number; end: number }[],
+  cutlist: readonly Segment[],
+): Set<number> {
+  const removes = cutlist.filter((s) => s.kind === "remove");
+  const out = new Set<number>();
+  if (removes.length === 0) return out;
+  for (let i = 0; i < words.length; i++) {
+    const mid = (words[i]!.start + words[i]!.end) / 2;
+    if (removes.some((s) => mid >= s.srcIn && mid < s.srcOut)) out.add(i);
   }
   return out;
 }

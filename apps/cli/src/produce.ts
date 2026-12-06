@@ -2,19 +2,16 @@ import { join } from "node:path";
 import {
   applyOverrides,
   assembleScenes,
-  buildCaptionLines,
-  captionPackingFor,
   carveKeptTakes,
-  dropHiddenCues,
   fillPlainCues,
+  isAddedKey,
+  keptClipStarts,
   mergeRedactions,
   pruneHidesInsideCuts,
   reclampPinnedTiming,
   remapSceneOverrides,
-  resolveSplitPoints,
   resolveSrcTimingPins,
   resolveTheme,
-  splitCues,
   splitThenDropHidden,
 } from "@ossclip/core";
 import { reconcileCaptionEdits } from "./caption-report";
@@ -56,6 +53,11 @@ import {
   renderSignalPhaseOf,
 } from "./produce/render-signals";
 import { runAnalyzeStage } from "./produce/stage-analyze";
+import {
+  applyPass2SplitsAndTakeLooks,
+  pass1SplitPoints,
+  runCaptionsRetimeAndCutCheck,
+} from "./produce/stage-captions-check";
 import {
   loadOverridesAndApplyCuts,
   measureFaceAndRouteText,
@@ -112,14 +114,9 @@ function fillAndCarvePlainTakes(
     ...cleanupVetoed.map((seg) => ({ srcIn: seg.srcIn, srcOut: seg.srcOut })),
     ...cleanupDismissed.map((seg) => ({ srcIn: seg.srcIn, srcOut: seg.srcOut, dismissed: true })),
   ];
-  const keptEdgeStarts = keptRanges.flatMap((r) => {
-    const a = map.toOutput(r.srcIn);
-    const b = map.toOutput(r.srcOut);
-    return [...(a !== null ? [a] : []), ...(b !== null ? [b] : [])];
-  });
   const filled0 = fillPlainCues(reclamped, {
     outputDurationSec: map.outputDuration,
-    clipStarts: [...map.spans.map((sp) => sp.outIn), ...keptEdgeStarts],
+    clipStarts: keptClipStarts(map, keptRanges),
   });
   const { cues, reports } = carveKeptTakes(filled0, keptRanges, map);
   logAll(reports.map((r) => `  ⚠ ${r}`));
@@ -188,12 +185,13 @@ function logSceneEditSummary(args: {
 
 export async function produce(inputArg: string, opts: ProduceOptions): Promise<ProduceResult> {
   const ingest = await runIngestStage(inputArg, opts);
-  const { transcript: initialTranscript } = await runTranscribeStage({
+  const { transcript: initialTranscript, requestedKey, backend } = await runTranscribeStage({
     opts,
     cfg: ingest.cfg,
     tools: ingest.tools,
     work: ingest.work,
     audioPath: ingest.audioPath,
+    folderClipDurations: ingest.folderClipDurations,
     dictionary: ingest.dictionary,
     phases: ingest.phases,
   });
@@ -239,6 +237,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     silences: analyzed.silences,
     levels: analyzed.levels,
     sourceDuration: ingest.sourceProbe.duration,
+    takeWav: analyzed.takeWav,
     dictionary: ingest.dictionary,
     phases: ingest.phases,
   });
@@ -247,6 +246,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     work: ingest.work,
     cutlist: produced.cutlist,
     map: produced.map,
+    initialOverrideDoc: produced.initialOverrideDoc,
   });
   let { overrideDoc } = cutState;
   const { overridesPath, cutlistProposed, cleanupVetoed, cleanupDismissed, cutResult, splitSrcResolved, cutlist, map } =
@@ -259,6 +259,12 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
 
   const { cues: assembled, dropped } = assembleScenes(produced.scenes, produced.transcript, map);
   logAll(dropped.map((d) => `  ⚠ scene ${d.id} dropped: ${d.reason}`));
+  const addedSceneIssues = [...produced.addedSceneIssues];
+  for (const d of dropped) {
+    if (!isAddedKey(d.id)) continue;
+    addedSceneIssues.push({ id: d.id, reason: d.reason });
+    console.log(`  ⚠ added graphic ${d.id} not shown: ${d.reason}`);
+  }
 
   const sceneRemap = remapSceneOverrides(overrideDoc, assembled);
   overrideDoc = sceneRemap.doc;
@@ -284,17 +290,26 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   const pinnedDoc = resolveSrcTimingPins(overrideDoc, map);
   logAll(pinnedDoc.reports.map((r) => `  ⚠ ${r}`));
   const { cues: editedCues } = applyOverrides(routed.cues, pinnedDoc.doc);
-  const { cues: visibleCues, hidden: hiddenIds } = splitThenDropHidden(editedCues, overrideDoc);
+  const {
+    cues: visibleCues,
+    hidden: hiddenIds,
+    landedHost: pass1LandedHost,
+  } = splitThenDropHidden(editedCues, overrideDoc, pass1SplitPoints(overrideDoc.splits, map));
   const theme = resolveTheme(ingest.configBaseTheme, overrideDoc);
   const { cues: reclamped, adjusted } = reclampPinnedTiming(visibleCues);
 
   const filled = fillAndCarvePlainTakes(reclamped, cleanupVetoed, cleanupDismissed, map);
 
-  const resolvedSplits = resolveSplitPoints(overrideDoc.splits, map);
-  logAll(resolvedSplits.reports.map((r) => `  ⚠ ${r}`));
-  const split = splitCues(filled, resolvedSplits.points);
-  const { cues: mergedCues, orphans: rawOrphans } = applyOverrides(split, pinnedDoc.doc);
-  const { cues: sceneCues, hidden: hiddenHalves } = dropHiddenCues(mergedCues, overrideDoc);
+  const pass2 = applyPass2SplitsAndTakeLooks({
+    overrideDoc,
+    editedCues,
+    visibleCues,
+    pass1LandedHost,
+    filled,
+    map,
+  });
+  overrideDoc = pass2.overrideDoc;
+  const { sceneCues, hiddenHalves, rawOrphans, splitHalvesChanged, splitsReconciled, takeLooksMigrated } = pass2;
   const orphans = rawOrphans.filter((id) => !hiddenIds.includes(id));
   const graphicCues = sceneCues.filter((c) => c.kind !== "plain");
   logSceneEditSummary({
@@ -321,9 +336,24 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     mezzanineWillBuild: routedState.mezzanineWillBuild,
   });
 
-  const baseCaptionLines = buildCaptionLines(produced.transcript, map, {
-    breakpoints: graphicCues.flatMap((c) => [c.startSec, c.endSec]),
-    ...captionPackingFor(ingest.landscape),
+  const { baseCaptionLines, cutCheckLines } = await runCaptionsRetimeAndCutCheck({
+    opts,
+    cfg: ingest.cfg,
+    tools: ingest.tools,
+    work: ingest.work,
+    audioPath: ingest.audioPath,
+    requestedKey,
+    backendKind: backend.kind,
+    dictionary: ingest.dictionary,
+    map,
+    cutlist,
+    transcript: produced.transcript,
+    analysis: produced.analysis,
+    thresholdDb: analyzed.levels.thresholdDb,
+    sourceDuration: ingest.sourceProbe.duration,
+    landscape: ingest.landscape,
+    graphicCues,
+    phases: ingest.phases,
   });
   const captionWork = reconcileCaptionEdits(overrideDoc, baseCaptionLines, map);
   overrideDoc = captionWork.doc;
@@ -368,6 +398,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     compiledRedactPatterns: ingest.compiledRedactPatterns,
     overrideDoc,
     map,
+    transcript: produced.transcript,
     rawTranscript: produced.rawTranscript,
     repairs: produced.repairs,
     analysis: produced.analysis,
@@ -392,6 +423,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     overlayLine: overlays.overlayLine,
     overlayWarnings: overlays.overlayWarnings,
     logoFinderLine: overlays.logoFinderLine,
+    cutCheckLines,
     provider: analyzed.provider,
     framingPlan: analyzed.framingPlan,
   });
@@ -432,11 +464,32 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     sfxCues: overlays.sfxCues,
     overlayCues: overlays.overlayCues,
     resolvedRedactions: motion.resolvedRedactions,
+    addedSceneIssues,
   });
 
-  if (cutResult.changed || captionKeysReanchored || hidesPruned || sceneKeysRemapped || splitSrcResolved) {
+  if (
+    cutResult.changed ||
+    captionKeysReanchored ||
+    hidesPruned ||
+    sceneKeysRemapped ||
+    splitSrcResolved ||
+    splitHalvesChanged ||
+    takeLooksMigrated ||
+    splitsReconciled
+  ) {
     await writeOverrideDoc(overridesPath, overrideDoc, { refreshBackup: cutResult.changed });
-    console.log(overridesWriteLine(cutResult.changed));
+    console.log(
+      overridesWriteLine({
+        cutChanged: cutResult.changed,
+        captionKeysReanchored,
+        hidesPruned,
+        sceneKeysRemapped,
+        splitSrcResolved,
+        splitHalvesChanged,
+        takeLooksMigrated,
+        splitsReconciled,
+      }),
+    );
   }
 
   const meta = await recordCommandAndResolveMeta({

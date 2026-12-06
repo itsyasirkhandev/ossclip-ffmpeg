@@ -278,28 +278,18 @@ async function handlePostPublish(ctx: EditContext, req: IncomingMessage, send: S
 }
 
 async function readTranscriptForCaptionRegen(
+  ctx: EditContext,
   workdir: string,
-): Promise<{ language: string; words: Array<{ text: string }> } | null> {
-  try {
-    const raw = JSON.parse(await readFile(join(workdir, "transcript.json"), "utf8")) as {
-      language?: unknown;
-      words?: unknown;
-    };
-    if (!Array.isArray(raw.words)) return null;
-    const words = raw.words.filter(
-      (w): w is { text: string } => typeof (w as { text?: unknown } | null)?.text === "string",
-    );
-    return words.length > 0 ? { language: typeof raw.language === "string" ? raw.language : "en", words } : null;
-  } catch {
-    return null;
-  }
+): Promise<{ words: Array<{ text: string }> } | null> {
+  const heard = await ctx.heardWords(workdir);
+  return heard.length > 0 ? { words: heard } : null;
 }
 
 async function runCaptionRegeneration(
   ctx: EditContext,
   llm: Extract<LlmRegenResolution, { ok: true }>,
   data: { network: string; instruction: string; currentCaption: string },
-  transcript: { language: string; words: Array<{ text: string }> },
+  transcript: { words: Array<{ text: string }> },
   speaker: string | undefined,
   send: SendFn,
 ): Promise<void> {
@@ -326,7 +316,7 @@ async function handleRegenerateCaption(ctx: EditContext, req: IncomingMessage, s
     .object({ network: z.string().min(1), instruction: z.string().min(1), currentCaption: z.string() })
     .safeParse(await readRequestJson(req));
   if (!parsed.success) return send(400, { error: parsed.error.message });
-  const transcript = await readTranscriptForCaptionRegen(ctx.workdir);
+  const transcript = await readTranscriptForCaptionRegen(ctx, ctx.workdir);
   if (transcript === null) {
     return send(412, {
       error: "no transcript in this workdir — the rewrite would have nothing to ground against; re-run `ossclip produce`.",

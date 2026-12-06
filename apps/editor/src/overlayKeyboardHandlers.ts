@@ -1,5 +1,6 @@
 import type React from "react";
-import { SPLIT_MIN_PIECE_SEC, type Redaction, type SceneCue } from "@ossclip/core/browser";
+import { SPLIT_MIN_PIECE_SEC, type TimeMap } from "@ossclip/core/browser";
+import { pieceSelection, walkPiece } from "./takeLookTarget";
 import { deletePlanFor } from "./deleteScene";
 import type { CaptionEditState, OverlayProps, Selection } from "./overlayTypes";
 
@@ -24,6 +25,8 @@ export interface KeyDownCtx {
   onSelectRedaction: OverlayProps["onSelectRedaction"];
   selectionRef: React.MutableRefObject<Selection | null>;
   redactionSelectionRef: React.MutableRefObject<string | null>;
+  lookMode: boolean;
+  cueClock: TimeMap | null;
 }
 
 function isTypingContext(): boolean {
@@ -65,7 +68,7 @@ function commitSplitAt(ctx: KeyDownCtx, t: number): void {
     ctx.onClockRefused("Can't split here: this moment isn't anchorable yet. Render once and try again.");
     return;
   }
-  ctx.edits.addSplit({ at, src });
+  ctx.edits.addSplit({ at, src, targetId: target.id });
 }
 
 function handleSplitKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
@@ -87,7 +90,7 @@ function handleModArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   const target = ctx.cues[(idx === -1 ? 0 : idx) + (e.key === "ArrowRight" ? 1 : -1)];
   if (!target) return;
   player.seekTo(Math.round(target.startSec * ctx.settings.fps));
-  ctx.select({ sceneId: target.id, elementId: null });
+  ctx.select(ctx.lookMode ? pieceSelection(target, ctx.cueClock) : { sceneId: target.id, elementId: null });
 }
 
 function handleModifierShortcut(ctx: KeyDownCtx, e: KeyboardEvent): boolean {
@@ -130,17 +133,40 @@ function handleSpaceKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   ctx.playerRef.current?.toggle();
 }
 
+function resolveLookModeAltTarget(
+  ctx: KeyDownCtx,
+  sel: Selection | null,
+  step: 1 | -1,
+): Selection | null {
+  if (sel) return walkPiece(ctx.cues, sel, step, ctx.cueClock);
+  const start = ctx.cues[step === 1 ? 0 : ctx.cues.length - 1];
+  return start ? pieceSelection(start, ctx.cueClock) : null;
+}
+
+function resolveLegacyAltTarget(
+  cues: KeyDownCtx["cues"],
+  sel: Selection | null,
+  step: 1 | -1,
+): Selection | null {
+  if (!sel) {
+    const edge = cues[step === 1 ? 0 : cues.length - 1];
+    return edge ? { sceneId: edge.id, elementId: null } : null;
+  }
+  const idx = cues.findIndex((c) => c.id === sel.sceneId);
+  const next = idx === -1 ? undefined : cues[idx + step];
+  return next ? { sceneId: next.id, elementId: null } : null;
+}
+
 function handleAltArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   if (isTextEntry()) return;
   const sel = ctx.selectionRef.current;
-  const step = e.key === "ArrowRight" ? 1 : -1;
-  const idx = sel ? ctx.cues.findIndex((c) => c.id === sel.sceneId) : -1;
-  const next = sel
-    ? (idx === -1 ? undefined : ctx.cues[idx + step])
-    : ctx.cues[e.key === "ArrowRight" ? 0 : ctx.cues.length - 1];
-  if (!next) return;
+  const step: 1 | -1 = e.key === "ArrowRight" ? 1 : -1;
+  const target = ctx.lookMode
+    ? resolveLookModeAltTarget(ctx, sel, step)
+    : resolveLegacyAltTarget(ctx.cues, sel, step);
+  if (!target) return;
   e.preventDefault();
-  ctx.select({ sceneId: next.id, elementId: null });
+  ctx.select(target);
 }
 
 function tryDeleteSelectedRedaction(ctx: KeyDownCtx, e: KeyboardEvent): boolean {

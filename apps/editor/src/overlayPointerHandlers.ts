@@ -1,5 +1,14 @@
 import type React from "react";
-import type { Redaction, RedactionRect, SceneCue } from "@ossclip/core/browser";
+import { lookAt, type Redaction, type SceneCue, type SrcRange, type TimeMap } from "@ossclip/core/browser";
+import {
+  LOOK_NEEDS_CLOCK,
+  hullOf,
+  lookCoalesceKey,
+  pieceRanges,
+  pieceSelection,
+  stagePressTarget,
+  type StagePressTarget,
+} from "./takeLookTarget";
 import { clampGraphicRect, layoutSlots, safeAreaFor } from "@ossclip/renderer/composition";
 import { attachWindowDragListeners } from "./editorApi";
 import { guideSnap, THRESHOLD_FRAC, type Guide } from "./guides";
@@ -51,6 +60,10 @@ export interface MouseDownCtx {
   settings: OverlayProps["settings"];
   activeRedactions: readonly Redaction[];
   onSelectRedaction: OverlayProps["onSelectRedaction"];
+  lookMode: boolean;
+  cueClock: TimeMap | null;
+  playerRef: OverlayProps["playerRef"];
+  onClockRefused: (message: string) => void;
 }
 
 function isActiveTypingTarget(target: EventTarget | null): boolean {
@@ -159,11 +172,18 @@ function tryStartSelectedRedactionDrag(ctx: MouseDownCtx, stage: HTMLElement, e:
   return false;
 }
 
+function resolveStagePress(ctx: MouseDownCtx, id: string): StagePressTarget {
+  if (!ctx.lookMode) return { kind: "id" };
+  const frame = ctx.playerRef.current?.getCurrentFrame();
+  return stagePressTarget(ctx.cues, id, frame === undefined ? null : frame / ctx.settings.fps, ctx.cueClock);
+}
+
 function startPipBubbleDrag(
   ctx: MouseDownCtx,
   videoSceneId: string,
   pip: SceneCue["pip"],
   e: MouseEvent,
+  ranges?: SrcRange[],
 ): void {
   const slot = layoutSlots("pip-bubble", undefined, [], ctx.settings).video.rect;
   ctx.pipDragRef.current = {
@@ -172,11 +192,17 @@ function startPipBubbleDrag(
     y: e.clientY,
     base: { x: pip?.x ?? slot.x, y: pip?.y ?? slot.y },
     slot: { w: slot.w, h: slot.h },
+    ...(ranges !== undefined ? { ranges } : {}),
   };
 }
 
-function startVideoPanDrag(ctx: MouseDownCtx, videoSceneId: string, e: MouseEvent): void {
-  const prior = ctx.edits.doc.scenes[videoSceneId]?.video;
+function startVideoPanDrag(
+  ctx: MouseDownCtx,
+  videoSceneId: string,
+  e: MouseEvent,
+  prior: { dx?: number; dy?: number } | undefined,
+  ranges?: SrcRange[],
+): void {
   ctx.videoDragRef.current = {
     sceneId: videoSceneId,
     x: e.clientX,
@@ -185,17 +211,38 @@ function startVideoPanDrag(ctx: MouseDownCtx, videoSceneId: string, e: MouseEven
     dy: 0,
     baseDx: prior?.dx ?? 0,
     baseDy: prior?.dy ?? 0,
+    ...(ranges !== undefined ? { ranges } : {}),
   };
 }
 
+function startLookPieceDrag(ctx: MouseDownCtx, piece: SceneCue, e: MouseEvent): void {
+  ctx.select(pieceSelection(piece, ctx.cueClock));
+  const ranges = pieceRanges(piece, ctx.cueClock);
+  if (piece.layout === "pip-bubble" && !e.shiftKey && !e.altKey) {
+    startPipBubbleDrag(ctx, piece.id, piece.pip, e, ranges);
+    return;
+  }
+  const prior = lookAt(ctx.edits.doc.takeLooks ?? [], ranges).video;
+  startVideoPanDrag(ctx, piece.id, e, prior, ranges);
+}
+
 function startVideoOrPipDrag(ctx: MouseDownCtx, videoSceneId: string, e: MouseEvent): void {
+  const target = resolveStagePress(ctx, videoSceneId);
+  if (target.kind === "unresolved") {
+    ctx.onClockRefused(LOOK_NEEDS_CLOCK);
+    return;
+  }
+  if (target.kind === "piece") {
+    startLookPieceDrag(ctx, target.piece, e);
+    return;
+  }
   ctx.select({ sceneId: videoSceneId, elementId: null });
   const pipCue = ctx.cues.find((c) => c.id === videoSceneId);
   if (pipCue?.layout === "pip-bubble" && !e.altKey) {
     startPipBubbleDrag(ctx, videoSceneId, pipCue.pip, e);
     return;
   }
-  startVideoPanDrag(ctx, videoSceneId, e);
+  startVideoPanDrag(ctx, videoSceneId, e, ctx.edits.doc.scenes[videoSceneId]?.video);
 }
 
 function handleNonEditableStageClick(
@@ -212,7 +259,13 @@ function handleNonEditableStageClick(
   }
   const scene = el?.closest<HTMLElement>("[data-edit-scene]");
   if (scene) {
-    ctx.select({ sceneId: scene.dataset.editScene!, elementId: null });
+    const id = scene.dataset.editScene!;
+    const target = resolveStagePress(ctx, id);
+    if (target.kind === "unresolved") {
+      ctx.onClockRefused(LOOK_NEEDS_CLOCK);
+      return;
+    }
+    ctx.select(target.kind === "piece" ? pieceSelection(target.piece, ctx.cueClock) : { sceneId: id, elementId: null });
     return;
   }
   const videoSceneId = findVideoFrom(el);
@@ -389,14 +442,15 @@ function movePipDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
       if (!drag || !canvas) return;
       const fx = (e.clientX - drag.x) / canvas.w;
       const fy = (e.clientY - drag.y) / canvas.h;
-      ctx.edits.patchPip(
-        drag.sceneId,
-        {
-          x: round4(Math.min(Math.max(drag.base.x + fx, 0), 1 - drag.slot.w)),
-          y: round4(Math.min(Math.max(drag.base.y + fy, 0), 1 - drag.slot.h)),
-        },
-        `pip:${drag.sceneId}:drag`,
-      );
+      const pos = {
+        x: round4(Math.min(Math.max(drag.base.x + fx, 0), 1 - drag.slot.w)),
+        y: round4(Math.min(Math.max(drag.base.y + fy, 0), 1 - drag.slot.h)),
+      };
+      if (drag.ranges !== undefined) {
+        ctx.edits.patchTakeLook(drag.ranges, { pip: pos }, lookCoalesceKey(drag.ranges, "pipPos"));
+      } else {
+        ctx.edits.patchPip(drag.sceneId, pos, `pip:${drag.sceneId}:drag`);
+      }
     });
   }
   return true;
@@ -413,9 +467,11 @@ function moveVideoDrag(ctx: DragListenersCtx, pageToComposition: () => number, e
       const drag = ctx.videoDragRef.current;
       if (!drag) return;
       const scale = pageToComposition();
+      const extent = drag.ranges !== undefined ? hullOf(drag.ranges) : null;
       ctx.onVideoPreview({
         sceneId: drag.sceneId,
         patch: { dx: drag.baseDx + drag.dx * scale, dy: drag.baseDy + drag.dy * scale },
+        ...(extent !== null ? { pieceExtent: extent } : {}),
       });
     });
   }
@@ -480,10 +536,12 @@ function finishPipOrVideoUp(ctx: DragListenersCtx, pageToComposition: () => numb
   cancelRafSlot(ctx.videoRafRef);
   if (videoDrag.dx !== 0 || videoDrag.dy !== 0) {
     const scale = pageToComposition();
-    ctx.edits.patchVideo(videoDrag.sceneId, {
+    const pan = {
       dx: round1(videoDrag.baseDx + videoDrag.dx * scale),
       dy: round1(videoDrag.baseDy + videoDrag.dy * scale),
-    });
+    };
+    if (videoDrag.ranges !== undefined) ctx.edits.patchTakeLook(videoDrag.ranges, { video: pan });
+    else ctx.edits.patchVideo(videoDrag.sceneId, pan);
   }
   ctx.onVideoPreview(null);
   return true;

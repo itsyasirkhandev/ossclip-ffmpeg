@@ -561,3 +561,96 @@ describe("retake confidence plumbing (exact-prefix restart, 2026-08-16)", () => 
   });
 });
 
+
+describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", () => {
+  function unstampedAfterRetake(debrisEnd: number, extra: Word[] = []) {
+    const words: Word[] = [
+      { text: "keep", start: 0, end: 0.4 },
+      { text: "Wrong", start: 1.0, end: 1.4 },
+      { text: "take.", start: 1.4, end: 1.8 },
+      ...extra,
+      { text: "good", start: 7.0, end: 7.4 },
+      { text: "after.", start: 7.4, end: 7.8 },
+    ];
+    const transcript: Transcript = { language: "en", words };
+    const duration = 7.8;
+    const silences: Span[] = [{ start: debrisEnd, end: 6.9 }];
+    const analysis = analyze(transcript, silences, duration);
+    const retakes = [{ startWord: 1, endWord: 2, startSec: 1.0, endSec: 4.0 }];
+    return { transcript, analysis, duration, retakes };
+  }
+  const removed = (cutlist: Segment[]) => cutlist.filter((s) => s.kind === "remove");
+
+  it("tight closes the hesitations aggressive leaves in", () => {
+    const { transcript, analysis, duration } = setup([
+      ["which", 0.3, 0.4],
+      ["is", 0.3, 0],
+    ]);
+    const agg = buildCutlist({ transcript, analysis, duration, level: "aggressive" });
+    const tight = buildCutlist({ transcript, analysis, duration, level: "tight" });
+    expect(agg.filter((s) => s.kind === "remove")).toHaveLength(0);
+    const rem = tight.filter((s) => s.kind === "remove");
+    expect(rem).toHaveLength(1);
+    expect(rem[0]!.reason).toBe("pause");
+    expect(new TimeMap(tight).outputDuration).toBeCloseTo(duration - (0.4 - 0.18), 6);
+  });
+
+  it("folds 0.39 s of unstamped audio between a retake cut and a pause cut, at every level that cuts", () => {
+    for (const level of ["light", "standard", "aggressive", "tight"] as const) {
+      const { transcript, analysis, duration, retakes } = unstampedAfterRetake(4.3);
+      const cutlist = buildCutlist({ transcript, analysis, duration, level, retakes });
+      expect(removed(cutlist), level).toHaveLength(1);
+      expect(removed(cutlist)[0]!.srcIn, level).toBeCloseTo(1.0, 6);
+      expect(removed(cutlist)[0]!.srcOut, level).toBeGreaterThan(6);
+    }
+  });
+
+  it("folds for a spoken-marker cut exactly as for an inferred retake", () => {
+    const { transcript, analysis, duration, retakes } = unstampedAfterRetake(4.3);
+    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", bloops: retakes });
+    expect(removed(cutlist)).toHaveLength(1);
+  });
+
+  it("still folds after the take cut merged with a LONGER silence and reads `silence`", () => {
+    const words: Word[] = [
+      { text: "keep", start: 0, end: 0.4 },
+      { text: "Wrong", start: 9.0, end: 9.4 },
+      { text: "take.", start: 9.4, end: 9.8 },
+      { text: "good", start: 13.0, end: 13.4 },
+    ];
+    const transcript: Transcript = { language: "en", words };
+    const duration = 13.4;
+    const silences: Span[] = [{ start: 0.4, end: 9.0 }, { start: 10.6, end: 12.9 }];
+    const analysis = analyze(transcript, silences, duration);
+    const retakes = [{ startWord: 1, endWord: 2, startSec: 9.0, endSec: 10.2 }];
+    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", retakes });
+    expect(removed(cutlist)).toHaveLength(1);
+    expect(removed(cutlist)[0]!.reason).toBe("silence");
+  });
+
+  it("keeps wordless audio longer than a second: that is not a dropped marker", () => {
+    const { transcript, analysis, duration, retakes } = unstampedAfterRetake(5.3);
+    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", retakes });
+    expect(removed(cutlist)).toHaveLength(2);
+  });
+
+  it("keeps the gap when the transcript has a word in it", () => {
+    const said: Word = { text: "Honestly", start: 4.0, end: 4.6 };
+    const { transcript, analysis, duration, retakes } = unstampedAfterRetake(4.6, [said]);
+    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", retakes });
+    expect(new TimeMap(cutlist).mapWord(said)).not.toBeNull();
+  });
+
+  it("PIN: the same wordless gap between two SILENCE cuts is kept — a breath, a laugh", () => {
+    const words: Word[] = [
+      { text: "keep", start: 0, end: 0.4 },
+      { text: "good", start: 7.0, end: 7.4 },
+    ];
+    const transcript: Transcript = { language: "en", words };
+    const duration = 7.4;
+    const silences: Span[] = [{ start: 0.4, end: 4.0 }, { start: 4.5, end: 6.9 }];
+    const analysis = analyze(transcript, silences, duration);
+    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight" });
+    expect(removed(cutlist)).toHaveLength(2);
+  });
+});

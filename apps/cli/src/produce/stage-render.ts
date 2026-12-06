@@ -61,9 +61,10 @@ async function maybeApproveThumbnailPreRender(args: {
   audience: string | undefined;
   thumbnailBrief: string | undefined;
   transcript: Transcript;
+  map: TimeMap;
   phases: PhaseTimer;
 }): Promise<void> {
-  const { interactive, youtube, portrait, geminiKey, provider, providerName, work, opts, beatSheet, audience, thumbnailBrief, transcript, phases } = args;
+  const { interactive, youtube, portrait, geminiKey, provider, providerName, work, opts, beatSheet, audience, thumbnailBrief, transcript, map, phases } = args;
   if (!shouldPromptThumbnailApproval(interactive, youtube, portrait, geminiKey, provider)) return;
 
   const approvedConceptPath = join(work, THUMBNAIL_APPROVED_BASENAME);
@@ -71,6 +72,7 @@ async function maybeApproveThumbnailPreRender(args: {
     console.log(`▸ thumbnail: concept already decided (${THUMBNAIL_APPROVED_BASENAME} — delete it to revisit)`);
     return;
   }
+  const heardTexts = transcript.words.filter((w) => map.mapWord(w) !== null).map((w) => w.text);
   const conceptCache = join(
     work,
     thumbnailConceptCacheName({
@@ -80,7 +82,7 @@ async function maybeApproveThumbnailPreRender(args: {
       hook: beatSheet?.hook,
       audience,
       brief: thumbnailBrief,
-      transcriptWords: transcript.words.map((w) => w.text),
+      transcriptWords: heardTexts,
     }),
   );
   const initial = existsSync(conceptCache)
@@ -97,7 +99,7 @@ async function maybeApproveThumbnailPreRender(args: {
             audience,
             brief: thumbnailBrief,
             note,
-            transcriptText: transcript.words.map((w) => w.text).join(" "),
+            transcriptText: heardTexts.join(" "),
           }),
         );
         return { ...fresh, overlayText: approvedOverlayText(fresh.overlayText) };
@@ -266,6 +268,7 @@ export async function runRenderAndMasterStage(args: {
     audience: args.audience,
     thumbnailBrief: args.thumbnailBrief,
     transcript: args.transcript,
+    map: args.map,
     phases,
   });
 

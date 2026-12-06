@@ -48,7 +48,7 @@ import type { MediaTools, ProduceOptions } from "./types";
 type FolderListing = Awaited<ReturnType<typeof listFolderVideos>>;
 
 function validateClipFlags(opts: ProduceOptions): void {
-  if (opts.clip !== undefined) {
+  if (opts.clip !== undefined && opts.clipWindow === undefined) {
     if (opts.scenes) {
       throw new Error(
         "--clip cannot be combined with hand-authored --scenes — the window is the producer's call.",
@@ -63,6 +63,9 @@ function validateClipFlags(opts: ProduceOptions): void {
   }
   if (opts.clipWindow !== undefined && opts.clip === undefined) {
     throw new Error("--clip-window is recorded by --clip runs for replay — pass --clip too.");
+  }
+  if (opts.clipWindow !== undefined && !opts.produce && !opts.scenes) {
+    throw new Error("--clip-window replays a --clip run's plan — pass --produce or --scenes too.");
   }
 }
 
@@ -198,7 +201,7 @@ async function maybeConcatFolderInput(args: {
   sort: "name" | "mtime";
   output: { width: number; height: number };
   phases: PhaseTimer;
-}): Promise<string> {
+}): Promise<{ path: string; clipDurations: number[] }> {
   const result = await args.phases.time("ffmpeg", () =>
     concatFolder(args.tools, args.input, args.folderListing, args.work, args.sort, {
       w: args.output.width,
@@ -223,7 +226,7 @@ async function maybeConcatFolderInput(args: {
   result.clips.forEach((c, i) => {
     console.log(`  ${i + 1}. ${c.name} (${c.durationSec.toFixed(2)}s)`);
   });
-  return result.path;
+  return { path: result.path, clipDurations: result.clips.map((c) => c.durationSec) };
 }
 
 async function extractAudioIfMissing(tools: MediaTools, input: string, work: string): Promise<string> {
@@ -320,11 +323,14 @@ async function prepareWorkdirAndSource(args: {
   console.log(`▸ workdir ${work}`);
   const replayWarning = replayWorkdirWarning(process.env.OSSCLIP_REPLAY_WORKDIR, work);
   if (replayWarning !== null) console.log(replayWarning);
+  let folderClipDurations: number[] | null = null;
   if (folderListing) {
     logStrandedFolderOverrides(work, input, hash);
-    input = await maybeConcatFolderInput({ tools, input, folderListing, work, sort, output, phases });
+    const concat = await maybeConcatFolderInput({ tools, input, folderListing, work, sort, output, phases });
+    input = concat.path;
+    folderClipDurations = concat.clipDurations;
   }
-  return { input, hash, work };
+  return { input, hash, work, folderClipDurations };
 }
 
 function resolveEffectiveClipTarget(clip: number | undefined, duration: number): number | undefined {
@@ -358,7 +364,7 @@ export async function runIngestStage(inputArg: string, opts: ProduceOptions) {
   const { frame, landscape, resolution, output, folderListing: initialListing } =
     await resolveFrameAndOutput(opts, cfg, tools, originalInput, isFolder);
   const { dictionary, llmEffort, configBaseTheme } = resolveRunConfig(opts, cfg);
-  const { input, hash, work } = await prepareWorkdirAndSource({
+  const { input, hash, work, folderClipDurations } = await prepareWorkdirAndSource({
     opts, tools, input: originalInput, isFolder, initialListing, landscape, output, phases,
   });
 
@@ -373,6 +379,6 @@ export async function runIngestStage(inputArg: string, opts: ProduceOptions) {
   return {
     phases, cfg, originalInput, input, isFolder, redactEnabled, redactStyle, compiledRedactPatterns,
     outPath, tools, frame, landscape, resolution, output, dictionary, llmEffort, configBaseTheme,
-    hash, work, sourceProbe, clipTargetSec, ...media,
+    hash, work, folderClipDurations, sourceProbe, clipTargetSec, ...media,
   };
 }

@@ -42,9 +42,14 @@ GROUNDING — hard rules:
 - Every label, noun and claim must be supported by the transcript slice. NEVER introduce an entity, metric name or brand the slice does not contain — a number gets the noun the speaker attached to it, not a plausible-sounding one. If the slice offers no supporting noun, use the number alone or fall back to the suggested copy verbatim.
 - The transcript is automatic speech recognition output and may contain mishearings. An unfamiliar proper noun is more likely a mistranscription of a common phrase than a real company or product — prefer the common-sense reading ("code churn", not "CodeChun") and never promote a suspected mishearing into a name or label.`;
 
-function buildPropsPrompt(moment: Moment, transcript: Transcript): string {
+function buildPropsPrompt(
+  moment: Moment,
+  transcript: Transcript,
+  cut?: ReadonlySet<number>,
+): string {
   const slice = transcript.words
     .slice(moment.startWord, moment.endWord + 1)
+    .filter((_, k) => !cut?.has(moment.startWord + k))
     .map((w) => w.text)
     .join(" ");
   return (
@@ -73,6 +78,7 @@ async function generateScenePropsBatch(
   moments: readonly Moment[],
   indices: readonly number[],
   transcript: Transcript,
+  cut?: ReadonlySet<number>,
 ): Promise<Map<number, Record<string, unknown>>> {
   const out = new Map<number, Record<string, unknown>>();
   if (indices.length < 2) return out; // nothing to amortise
@@ -84,7 +90,7 @@ async function generateScenePropsBatch(
     const meta = SCENE_REGISTRY[moment.sceneKind as SceneComponentId];
     return (
       `--- moment ${i} ---\n` +
-      `${buildPropsPrompt(moment, transcript)}\n` +
+      `${buildPropsPrompt(moment, transcript, cut)}\n` +
       `Props schema: ${JSON.stringify(z.toJSONSchema(meta.propsSchema as z.ZodType))}`
     );
   });
@@ -149,9 +155,10 @@ async function fetchPropsWithRetry(
   moment: Moment,
   component: SceneComponentId,
   transcript: Transcript,
+  cut?: ReadonlySet<number>,
 ): Promise<{ props: Record<string, unknown> | null; lastError: string }> {
   const schema = SCENE_REGISTRY[component].propsSchema as z.ZodType<Record<string, unknown>>;
-  const basePrompt = buildPropsPrompt(moment, transcript);
+  const basePrompt = buildPropsPrompt(moment, transcript, cut);
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const user =
@@ -190,14 +197,18 @@ export async function generateScenes(
   provider: LlmProvider,
   moments: readonly Moment[],
   transcript: Transcript,
-  opts: { framing?: FramingContext } = {},
+  opts: {
+    framing?: FramingContext;
+    /** Word indices the cutlist removes (`cutWordIndices`), in `transcript`'s space. */
+    cut?: ReadonlySet<number>;
+  } = {},
 ): Promise<{ scenes: Scene[]; failures: ScenePropsFailure[] }> {
   const scenes: Scene[] = [];
   const failures: ScenePropsFailure[] = [];
   const seen = new Map<SceneComponentId, number>();
 
   const graphicIndices = moments.flatMap((m, i) => (m.sceneKind === "none" ? [] : [i]));
-  const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript);
+  const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript, opts.cut);
 
   for (let i = 0; i < moments.length; i++) {
     const moment = moments[i]!;
@@ -208,7 +219,7 @@ export async function generateScenes(
     let props: Record<string, unknown> | null = batched.get(i) ?? null;
     let lastError = "";
     if (props === null) {
-      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript));
+      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript, opts.cut));
     }
     if (props === null) {
       failures.push({ momentIndex: i, component, error: lastError, fellBackTo: "TitleCard" });

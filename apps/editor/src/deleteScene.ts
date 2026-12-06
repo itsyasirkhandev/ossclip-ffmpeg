@@ -1,4 +1,4 @@
-import { splitRootId, type OverrideDoc, type SceneCue } from "@ossclip/core/browser";
+import { isAddedKey, splitRootId, type OverrideDoc, type SceneCue } from "@ossclip/core/browser";
 
 /**
  * The two things "delete this scene" can mean, and they are genuinely
@@ -72,4 +72,19 @@ export function deletePlanFor(cue: SceneCue | undefined | null, doc: OverrideDoc
     endSec: cue.endSec,
     targets,
   };
+}
+
+/** What "just the graphic" dispatches for one cue id. */
+export type GraphicDelete = { kind: "removeAdded"; id: string } | { kind: "hide"; sceneId: string };
+
+/**
+ * Routes graphic deletion for a cue id: an added graphic's root is removed
+ * outright (`removeAddedScene`), while a split half or planned scene is hidden
+ * (`hideScene`).
+ */
+export function graphicDeleteFor(sceneId: string): GraphicDelete {
+  if (isAddedKey(sceneId) && splitRootId(sceneId) === sceneId) {
+    return { kind: "removeAdded", id: sceneId };
+  }
+  return { kind: "hide", sceneId };
 }

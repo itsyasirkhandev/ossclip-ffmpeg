@@ -191,7 +191,7 @@ describe("produce's §137 caption wiring (source-text guard)", () => {
     // `splitSrcResolved` joined with the cut-review rework — a backfilled
     // source anchor is a doc change none of the others see, same shape again.
     expect(src).toMatch(
-      /if\s*\(\s*(cutResult\.changed\s*\|\|\s*captionKeysReanchored|captionKeysReanchored\s*\|\|\s*cutResult\.changed)\s*\|\|\s*hidesPruned\s*\|\|\s*sceneKeysRemapped\s*\|\|\s*splitSrcResolved\s*\)/,
+      /if\s*\(\s*(cutResult\.changed\s*\|\|\s*captionKeysReanchored|captionKeysReanchored\s*\|\|\s*cutResult\.changed)\s*\|\|\s*hidesPruned\s*\|\|\s*sceneKeysRemapped\s*\|\|\s*splitSrcResolved\s*\|\|\s*splitHalvesChanged\s*\|\|\s*takeLooksMigrated\s*\|\|\s*splitsReconciled\s*\)/,
     );
   });
 

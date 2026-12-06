@@ -1,4 +1,5 @@
 import type React from "react";
+import type { Layout } from "@ossclip/core/browser";
 import type { SuggestionChip } from "./overlayLane";
 import type { SfxPlaybackMarker } from "./sfxPlayback";
 
@@ -8,6 +9,15 @@ export function clampPct(value: number, durationSec: number): number {
 }
 
 const EDGE_HIT = 10;
+
+export const V2_BOX = { top: 3, height: 28 } as const satisfies { top: number; height: number };
+export const V1_BOX = { top: 38, height: 36 } as const satisfies { top: number; height: number };
+const LANE_DIVIDER_TOP = 34;
+const TRACK_HEIGHT = 77;
+
+export function pictureHidden(layout: Layout | undefined): boolean {
+  return layout === "graphic-only";
+}
 
 /** Travel before a block press commits to being a move drag. */
 export const MOVE_THRESHOLD_PX = 4;
@@ -125,7 +135,7 @@ export const rulerLabel: React.CSSProperties = {
 
 export const track: React.CSSProperties = {
   position: "relative",
-  height: 44,
+  height: TRACK_HEIGHT,
   background: "#0F0F14",
   border: "1px solid #2A2A33",
   borderRadius: 6,
@@ -135,11 +145,8 @@ export const track: React.CSSProperties = {
 
 export const block: React.CSSProperties = {
   position: "absolute",
-  top: 3,
-  bottom: 3,
   borderRadius: 4,
   boxSizing: "border-box",
-  cursor: "pointer",
   display: "flex",
   alignItems: "center",
   overflow: "hidden",
@@ -196,13 +203,116 @@ export const cutOverlay: React.CSSProperties = {
 /** The literal "struck through" line — a hatch alone reads as "selected" or
  * "dragging" at a glance; a horizontal line through the middle is the same
  * mark the ghost ROW already uses on its own label text. */
-export const cutStrike: React.CSSProperties = {
+const cutStrikeBase: React.CSSProperties = {
   position: "absolute",
   left: 0,
   right: 0,
-  top: "50%",
   height: 2,
   background: "rgba(255,92,92,0.8)",
+};
+export const cutStrikeV2: React.CSSProperties = {
+  ...cutStrikeBase,
+  top: V2_BOX.top + V2_BOX.height / 2 - 3 - 1 - 1,
+};
+export const cutStrikeV1: React.CSSProperties = {
+  ...cutStrikeBase,
+  top: V1_BOX.top + V1_BOX.height / 2 - 3 - 1 - 1,
+};
+
+export const laneDivider: React.CSSProperties = {
+  position: "absolute",
+  left: 0,
+  right: 0,
+  top: LANE_DIVIDER_TOP,
+  height: 1,
+  background: "#22222a",
+  zIndex: 0,
+  pointerEvents: "none",
+};
+
+export const footageStrip: React.CSSProperties = {
+  position: "absolute",
+  left: 0,
+  right: 0,
+  ...V1_BOX,
+  boxSizing: "border-box",
+  background: "#1a1a21",
+  border: "1px solid #2e2e38",
+  borderRadius: 4,
+  zIndex: 0,
+  pointerEvents: "none",
+};
+
+export const hatch: React.CSSProperties = {
+  position: "absolute",
+  display: "flex",
+  alignItems: "center",
+  overflow: "hidden",
+  boxSizing: "border-box",
+  borderRadius: 4,
+  border: "1px solid #26262e",
+  backgroundImage: "repeating-linear-gradient(45deg, #15151b 0 5px, #2a2a33 5px 10px)",
+  containerType: "inline-size",
+  zIndex: 2,
+  pointerEvents: "none",
+};
+
+export const hatchLabel: React.CSSProperties = {
+  ...blockLabel,
+  color: "#9A9AA3",
+  fontWeight: 400,
+  textTransform: "none",
+  background: "#15151bcc",
+  borderRadius: 2,
+  marginLeft: 4,
+  padding: "0 4px",
+};
+
+export const grip: React.CSSProperties = {
+  position: "absolute",
+  top: 5,
+  bottom: 5,
+  width: 3,
+  borderRadius: 2,
+  pointerEvents: "none",
+};
+
+export const seamGrip: React.CSSProperties = {
+  position: "absolute",
+  top: "50%",
+  transform: "translateY(-50%)",
+  width: 9,
+  height: 18,
+  zIndex: 5,
+  cursor: "ew-resize",
+  pointerEvents: "auto",
+  background: "#FF5C5C",
+  color: "#fff",
+  fontSize: 11,
+  lineHeight: "17px",
+  textAlign: "center",
+  userSelect: "none",
+};
+
+export const seamTrimBand: React.CSSProperties = {
+  position: "absolute",
+  top: 0,
+  bottom: 0,
+  zIndex: 3,
+  border: "1px solid",
+  pointerEvents: "none",
+};
+
+export const seamTrimLabel: React.CSSProperties = {
+  position: "absolute",
+  top: -16,
+  left: 0,
+  fontSize: 10,
+  whiteSpace: "nowrap",
+  color: "#fff",
+  background: "#000a",
+  padding: "0 3px",
+  borderRadius: 2,
 };
 
 /** Seam marker's clickable hit zone — ALREADY-APPLIED mode only. Wider than

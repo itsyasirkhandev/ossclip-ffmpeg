@@ -19,27 +19,13 @@ import { atomicWriteJson, readRequestJson, type SendFn } from "./edit-http";
 import { type EditContext, type LlmRegenResolution } from "./edit-context";
 
 async function readTranscriptWordsForPack(
+  ctx: EditContext,
   workdir: string,
 ): Promise<{ words: Array<{ text: string }>; lastWordEnd: number | null }> {
-  let words: Array<{ text: string }> = [];
+  const words = await ctx.heardWords(workdir);
   let lastWordEnd: number | null = null;
-  try {
-    const raw = JSON.parse(await readFile(join(workdir, "transcript.json"), "utf8")) as {
-      words?: unknown;
-    };
-    if (Array.isArray(raw.words)) {
-      words = raw.words.filter(
-        (w): w is { text: string } => typeof (w as { text?: unknown } | null)?.text === "string",
-      );
-      for (const w of raw.words) {
-        const end = (w as { end?: unknown } | null)?.end;
-        if (typeof end === "number" && Number.isFinite(end)) {
-          lastWordEnd = Math.max(lastWordEnd ?? 0, end);
-        }
-      }
-    }
-  } catch {
-    // absent/corrupt
+  for (const w of words) {
+    if (w.end !== undefined) lastWordEnd = Math.max(lastWordEnd ?? 0, w.end);
   }
   return { words, lastWordEnd };
 }
@@ -121,7 +107,7 @@ async function resolvePackGenInputs(
   ctx: EditContext,
   cmdArgs: readonly string[],
 ): Promise<{ ok: false; error: string } | { ok: true; input: PackGenContext }> {
-  const { words, lastWordEnd } = await readTranscriptWordsForPack(ctx.workdir!);
+  const { words, lastWordEnd } = await readTranscriptWordsForPack(ctx, ctx.workdir!);
   if (words.length === 0) {
     return { ok: false, error: "no transcript in this workdir — the pack would have nothing to ground against; re-run `ossclip produce`." };
   }

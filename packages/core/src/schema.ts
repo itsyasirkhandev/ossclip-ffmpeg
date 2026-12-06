@@ -15,7 +15,7 @@ export const TranscriptSchema = z.object({
 });
 export type Transcript = z.infer<typeof TranscriptSchema>;
 
-export const CleanupLevelSchema = z.enum(["exact", "light", "standard", "aggressive"]);
+export const CleanupLevelSchema = z.enum(["exact", "light", "standard", "aggressive", "tight"]);
 export type CleanupLevel = z.infer<typeof CleanupLevelSchema>;
 
 export const AUDIO_ENHANCE_PRESETS = ["off", "clean", "studio"] as const;
@@ -91,6 +91,9 @@ export const ProbeSchema = z.object({
    * predate it and must still parse.
    */
   rotation: z.number().int().optional(),
+  /** The first audio stream's sample rate in Hz. Optional: older
+   * production.json files predate it, and a silent source has none. */
+  audioSampleRate: z.number().int().positive().optional(),
 });
 export type Probe = z.infer<typeof ProbeSchema>;
 
@@ -339,6 +342,13 @@ export const ProductionSchema = z.object({
       }),
     )
     .optional(),
+  /**
+   * The exact words the captions were built from — `transcript` after the
+   * repairs, the on-screen-copy reconcile and dictionary casing, in the same
+   * (clip-sliced) index space `sfx`/`overlays` placements count. SOURCE
+   * seconds. Absent when no word changed, and on projects written before it.
+   */
+  captionWords: z.array(WordSchema).optional(),
   analysis: AnalysisSchema.optional(),
   /**
    * What this run ACTUALLY cut — post cleanup-choices, post user cuts. Every

@@ -76,7 +76,7 @@ export interface ProduceAnswers {
   input: string;
   aspect: "9:16" | "16:9" | "original";
   resolution?: "720" | "1080";
-  cleanup: "exact" | "light" | "standard" | "aggressive";
+  cleanup: "exact" | "light" | "standard" | "aggressive" | "tight";
   graphics: boolean;
   intent?: string;
   out?: string;

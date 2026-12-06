@@ -1,5 +1,5 @@
 import React from "react";
-import type { ResolvedRedaction, Theme } from "@ossclip/core/browser";
+import { addedSkippedHeading, type AddedSkippedRow } from "./addedGraphics";
 import {
   EMPTY_LUT_MENU,
   GRADE_PRESET_IDS,
@@ -8,18 +8,13 @@ import {
   gradeForSource,
   gradeSliderState,
   gradeSourceValue,
-  type LutMenu,
 } from "./colorPanel";
-import { overlayDefaultDurationSec } from "./overlayLane";
-import { handPlacedStartRect } from "./overlayBox";
 import { FontCombobox } from "./FontCombobox";
 import {
   button,
   label,
   numberInput,
-  row,
   section,
-  textInput,
   type InspectorProps,
 } from "./inspectorTypes";
 import {
@@ -37,82 +32,101 @@ import {
 } from "./InspectorFields";
 import { BackgroundFrameSection } from "./InspectorBackgroundFrame";
 
+const ProjectAddedSkippedSection: React.FC<{
+  addedSkipped: readonly AddedSkippedRow[];
+  edits: InspectorProps["edits"];
+}> = ({ addedSkipped, edits }) => {
+  if (addedSkipped.length === 0) return null;
+  return (
+    <div style={section} data-testid="added-skipped">
+      <span style={{ ...label, color: "#FFE14D" }}>{addedSkippedHeading(addedSkipped.length)}</span>
+      {addedSkipped.map((r) => (
+        <div
+          key={r.id}
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+        >
+          <span style={{ fontSize: 12, color: "#C9C9D4" }}>
+            {r.id} · {r.component} · {r.reason}
+          </span>
+          <button
+            type="button"
+            data-testid={`added-skipped-remove-${r.id}`}
+            style={{ ...button, padding: "4px 8px" }}
+            onClick={() => {
+              blurActive();
+              edits.removeAddedScene(r.id);
+            }}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const ProjectColorGradeSection: React.FC<{
   edits: InspectorProps["edits"];
   lutMenu: NonNullable<InspectorProps["lutMenu"]>;
 }> = ({ edits, lutMenu }) => (
   <>
-      {(() => {
-        // Color grade — doc-global like the Captions switch above (one look
-        // for the whole video, `OverrideDocSchema.colorGrade`), so it lives
-        // on the no-selection panel. The dropdown maps the key's three
-        // states EXACTLY (colorPanel.ts owns the mapping): "Default" deletes
-        // the key, "Off" stores `false`, a look stores an object.
-        const docGrade = edits.doc.colorGrade;
-        const eff = effectiveGrade(docGrade, lutMenu.configGrade);
-        // A slider write is the whole effective grade with one field changed
-        // — on an inherited default this PROMOTES it to an editor override,
-        // which is the only layer produce lets outlive the next run.
-        const slide = (field: string, v: number): void => {
-          if (eff === null) return;
-          edits.setColorGrade({ ...eff, [field]: v }, `colorGrade:${field}`);
-        };
+    {(() => {
+      const docGrade = edits.doc.colorGrade;
+      const eff = effectiveGrade(docGrade, lutMenu.configGrade);
+      const slide = (field: string, v: number): void => {
+        if (eff === null) return;
+        edits.setColorGrade({ ...eff, [field]: v }, `colorGrade:${field}`);
+      };
 
-        const sliders = eff === null ? null : gradeSliderState(eff);
-        return (
-          <div style={section} data-testid="color-section">
-            <span style={label}>Color</span>
-            <select
-              aria-label="Color grade"
-              data-testid="grade-source"
-              style={numberInput}
-              value={gradeSourceValue(docGrade, lutMenu.configGrade)}
-              onChange={(e) => edits.setColorGrade(gradeForSource(e.target.value, docGrade))}
-            >
-              <option value="off">Off</option>
-              {lutMenu.configGrade !== null ? (
-                <option value="default">Default ({configGradeName(lutMenu.configGrade)})</option>
-              ) : null}
-              {GRADE_PRESET_IDS.map((id) => (
-                <option key={id} value={`preset:${id}`}>
-                  {id}
-                </option>
-              ))}
-              {lutMenu.items.map((l) => (
-                <option key={l.file} value={`lut:${l.file}`}>
-                  {l.title} (.cube)
-                </option>
-              ))}
-            </select>
-            {eff !== null && eff.lut !== undefined ? (
-              // A .cube bakes into the mezzanine at render time — there is no
-              // browser-side 3D LUT to preview with, and faking one would
-              // show a grade no render produces (colorPanel.ts's
-              // `liveGradeSpec` is where the preview declines).
-              <div data-testid="grade-lut-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
-                LUT grades apply on the next render; the preview stays ungraded.
-              </div>
+      const sliders = eff === null ? null : gradeSliderState(eff);
+      return (
+        <div style={section} data-testid="color-section">
+          <span style={label}>Color</span>
+          <select
+            aria-label="Color grade"
+            data-testid="grade-source"
+            style={numberInput}
+            value={gradeSourceValue(docGrade, lutMenu.configGrade)}
+            onChange={(e) => edits.setColorGrade(gradeForSource(e.target.value, docGrade))}
+          >
+            <option value="off">Off</option>
+            {lutMenu.configGrade !== null ? (
+              <option value="default">Default ({configGradeName(lutMenu.configGrade)})</option>
             ) : null}
-            {sliders !== null ? (
-              <>
-                <GradeSlider id="intensity" value={sliders.intensity} min={0} max={1} step={0.01} onCommit={(v) => slide("intensity", v)} />
-                <GradeSlider id="exposure" value={sliders.exposure} min={-2} max={2} step={0.05} onCommit={(v) => slide("exposure", v)} />
-                <GradeSlider id="temperature" value={sliders.temperature} min={-100} max={100} step={1} onCommit={(v) => slide("temperature", v)} />
-                <GradeSlider id="saturation" value={sliders.saturation} min={0} max={2} step={0.01} onCommit={(v) => slide("saturation", v)} />
-                <GradeSlider id="contrast" value={sliders.contrast} min={0} max={2} step={0.01} onCommit={(v) => slide("contrast", v)} />
-              </>
-            ) : null}
-            {lutMenu.issues.length > 0 ? (
-              // A ~/.ossclip/luts author's only surface — the sfx panel's
-              // show-don't-swallow rule for pack issues, applied to LUTs.
-              <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
-                {lutMenu.issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
-              </div>
-            ) : null}
-          </div>
-        );
-      })()}
-      <BackgroundFrameSection edits={edits} />
+            {GRADE_PRESET_IDS.map((id) => (
+              <option key={id} value={`preset:${id}`}>
+                {id}
+              </option>
+            ))}
+            {lutMenu.items.map((l) => (
+              <option key={l.file} value={`lut:${l.file}`}>
+                {l.title} (.cube)
+              </option>
+            ))}
+          </select>
+          {eff !== null && eff.lut !== undefined ? (
+            <div data-testid="grade-lut-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
+              LUT grades apply on the next render; the preview stays ungraded.
+            </div>
+          ) : null}
+          {sliders !== null ? (
+            <>
+              <GradeSlider id="intensity" value={sliders.intensity} min={0} max={1} step={0.01} onCommit={(v) => slide("intensity", v)} />
+              <GradeSlider id="exposure" value={sliders.exposure} min={-2} max={2} step={0.05} onCommit={(v) => slide("exposure", v)} />
+              <GradeSlider id="temperature" value={sliders.temperature} min={-100} max={100} step={1} onCommit={(v) => slide("temperature", v)} />
+              <GradeSlider id="saturation" value={sliders.saturation} min={0} max={2} step={0.01} onCommit={(v) => slide("saturation", v)} />
+              <GradeSlider id="contrast" value={sliders.contrast} min={0} max={2} step={0.01} onCommit={(v) => slide("contrast", v)} />
+            </>
+          ) : null}
+          {lutMenu.issues.length > 0 ? (
+            <div data-testid="grade-lut-issues" style={{ fontSize: 12, color: "#FFE14D" }}>
+              {lutMenu.issues.map((i) => `${i.file}: ${i.message}`).join(" · ")}
+            </div>
+          ) : null}
+        </div>
+      );
+    })()}
+    <BackgroundFrameSection edits={edits} />
   </>
 );
 
@@ -137,92 +151,91 @@ const ProjectRedactionsSection: React.FC<{
   onAddBlur,
   onSeekSec,
 }) => (
-      <div style={section} data-testid="redactions-section">
-        <span style={label}>Blur & Redactions</span>
-        {onAddBlur ? (
-          <button
-            data-testid="add-blur-button"
-            style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
-            onClick={() => {
-              blurActive();
-              onAddBlur();
+  <div style={section} data-testid="redactions-section">
+    <span style={label}>Blur & Redactions</span>
+    {onAddBlur ? (
+      <button
+        data-testid="add-blur-button"
+        style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
+        onClick={() => {
+          blurActive();
+          onAddBlur();
+        }}
+      >
+        + Add blur at playhead
+      </button>
+    ) : null}
+    {redactions.length > 0 ? (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        {redactions.map((r) => {
+          const span = resolvedRedactions.find((x) => x.id === r.id);
+          const isAuto = autoRedactionIds?.has(r.id) ?? false;
+          const selected = redactionSelection === r.id;
+          return (
+            <button
+              key={r.id}
+              data-testid={`redaction-item-${r.id}`}
+              style={{
+                ...button,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                textAlign: "left",
+                borderColor: selected ? "#5b8cff" : "var(--border-default)",
+              }}
+              onClick={() => {
+                blurActive();
+                onSelectRedaction?.(r.id);
+                if (span && onSeekSec) onSeekSec(span.outStart);
+              }}
+            >
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {r.label || r.id}
+              </span>
+              <span style={{ fontSize: 11, color: "#9A9AA3", marginLeft: 8, flexShrink: 0 }}>
+                {r.style} · {isAuto ? "auto" : "manual"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    ) : (
+      <div style={{ fontSize: 12, color: "#9A9AA3" }}>
+        No blurs yet. Click above or + Blur in the toolbar to mask part of the video.
+      </div>
+    )}
+    {hiddenAutoRedactions.length > 0 ? (
+      <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
+        <span style={label}>Hidden auto-detected</span>
+        {hiddenAutoRedactions.map((r) => (
+          <div
+            key={r.id}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 8,
+              fontSize: 12,
+              color: "#9A9AA3",
             }}
           >
-            + Add blur at playhead
-          </button>
-        ) : null}
-        {redactions.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {redactions.map((r) => {
-              const span = resolvedRedactions.find((x) => x.id === r.id);
-              const isAuto = autoRedactionIds?.has(r.id) ?? false;
-              const selected = redactionSelection === r.id;
-              return (
-                <button
-                  key={r.id}
-                  data-testid={`redaction-item-${r.id}`}
-                  style={{
-                    ...button,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    textAlign: "left",
-                    borderColor: selected ? "#5b8cff" : "var(--border-default)",
-                  }}
-                  onClick={() => {
-                    blurActive();
-                    onSelectRedaction?.(r.id);
-                    if (span && onSeekSec) onSeekSec(span.outStart);
-                  }}
-                >
-                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {r.label || r.id}
-                  </span>
-                  <span style={{ fontSize: 11, color: "#9A9AA3", marginLeft: 8, flexShrink: 0 }}>
-                    {r.style} · {isAuto ? "auto" : "manual"}
-                  </span>
-                </button>
-              );
-            })}
+            <span>{r.label || r.id}</span>
+            <button
+              data-testid={`restore-redaction-${r.id}`}
+              style={{ ...button, padding: "4px 8px", fontSize: 11 }}
+              onClick={() => {
+                blurActive();
+                edits.restoreRedaction(r.id);
+              }}
+            >
+              Restore
+            </button>
           </div>
-        ) : (
-          <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-            No blurs yet. Click above or + Blur in the toolbar to mask part of the video.
-          </div>
-        )}
-        {hiddenAutoRedactions.length > 0 ? (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
-            <span style={label}>Hidden auto-detected</span>
-            {hiddenAutoRedactions.map((r) => (
-              <div
-                key={r.id}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 8,
-                  fontSize: 12,
-                  color: "#9A9AA3",
-                }}
-              >
-                <span>{r.label || r.id}</span>
-                <button
-                  data-testid={`restore-redaction-${r.id}`}
-                  style={{ ...button, padding: "4px 8px", fontSize: 11 }}
-                  onClick={() => {
-                    blurActive();
-                    edits.restoreRedaction(r.id);
-                  }}
-                >
-                  Restore
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        ))}
       </div>
+    ) : null}
+  </div>
 );
-
 
 const ProjectRunInfoSection: React.FC<{
   runInfo: InspectorProps["runInfo"];
@@ -254,7 +267,6 @@ const ProjectRunInfoSection: React.FC<{
     </div>
   );
 };
-
 
 const ProjectCaptionsSwitchNote: React.FC<{
   captionsHiddenByFlag: InspectorProps["captionsHiddenByFlag"];
@@ -335,7 +347,6 @@ const ProjectCaptionsAndThemeSection: React.FC<{
   );
 };
 
-
 export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ props }) => {
   const {
     edits,
@@ -345,9 +356,8 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     sfxEnabled = false,
     sfxLibrary = [],
     lutMenu = EMPTY_LUT_MENU,
-    deletedScenes = [],
+    addedSkipped = [],
     sfxWordAtPlayhead = (): number | null => null,
-    playheadSec,
     redactions = [],
     resolvedRedactions = [],
     redactionSelection = null,
@@ -363,6 +373,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
   const captionsEnabled = captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true;
   return (
     <div>
+      <ProjectAddedSkippedSection addedSkipped={addedSkipped} edits={edits} />
       <ProjectCaptionsAndThemeSection
         edits={edits}
         resolvedTheme={resolvedTheme}
@@ -371,6 +382,22 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
         theme={theme}
         patch={patch}
       />
+      <div style={section} data-testid="graphics-section">
+        <span style={label}>Graphics</span>
+        <InspectorToggleRow
+          labelText="Show graphics"
+          switchTestId="graphics-enable-switch"
+          inputTestId="graphics-visible-toggle"
+          checked={edits.doc.graphicsHidden !== true}
+          onChange={(checked) => edits.setGraphicsHidden(!checked)}
+        />
+        {edits.doc.graphicsHidden === true ? (
+          <div data-testid="graphics-hidden-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
+            Hidden in the preview and the render: storyboard shots, cards, and image overlays. Your
+            graphics and their edits are kept; toggle back on to bring them back.
+          </div>
+        ) : null}
+      </div>
       <ProjectColorGradeSection edits={edits} lutMenu={lutMenu} />
       <ProjectRedactionsSection
         edits={edits}
@@ -384,18 +411,11 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
         onSeekSec={onSeekSec}
       />
       {sfxEnabled ? (
-        // The palette lives on the no-selection panel beside the global
-        // Captions switch, because "add a sound" is a decision about the whole
-        // video rather than about the selected scene — and it is the one
-        // surface `sfx.added` placements come from. Gated on the production
-        // actually having a plan (the prop's own doc).
         <SfxAddSection edits={edits} library={sfxLibrary} wordAtPlayhead={sfxWordAtPlayhead} />
       ) : null}
       {props.onAddOverlayAtPlayhead ? <OverlayAddSection onAddAtPlayhead={props.onAddOverlayAtPlayhead} /> : null}
       <ProjectRunInfoSection runInfo={runInfo} producer={producer} totals={totals} clip={clip} mmss={mmss} />
       <div style={section}>
-        {/* R21 §105 — the standard honesty line. It stays even on a no-LLM
-            run: the cut and captions are machine-derived from ASR either way. */}
         <div data-testid="ai-disclaimer" style={{ fontSize: 12, color: "#9A9AA3" }}>
           AI can make mistakes. The cut, captions, and graphics are generated, so review them
           before publishing.
@@ -404,4 +424,3 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     </div>
   );
 };
-

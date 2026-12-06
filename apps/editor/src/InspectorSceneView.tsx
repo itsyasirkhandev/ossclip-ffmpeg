@@ -1,29 +1,29 @@
 import React from "react";
 import {
+  ADDED_OFFERED,
   LayoutSchema,
   scalarPropControls,
   SceneComponentIdSchema,
+  sceneKeyRoot,
   type SceneCue,
 } from "@ossclip/core/browser";
+import { graphicDeleteFor } from "./deleteScene";
 import {
   button,
-  dangerButton,
   label,
   numberInput,
-  pairGrid,
   row,
   section,
-  textInput,
   type InspectorProps,
 } from "./inspectorTypes";
 import {
   blurActive,
   collectHiddenElements,
   commitSceneChunkCut,
+  createSceneLookWriters,
   findRestorableScenes,
   resolveClockCallbacks,
 } from "./inspectorHelpers";
-import { NumberField, OverlayAddSection, SfxAddSection } from "./InspectorFields";
 import { SceneVideoAudioSection } from "./InspectorSceneSections";
 
 const SceneHiddenElementsSection: React.FC<{
@@ -70,7 +70,7 @@ const SceneTimingActionsSection: React.FC<{
   onClockRefused: (message: string) => void;
 }> = (p) => {
   const { selection, cue, isPlain, hiddenElements } = p;
-  const { edits, anchorText } = p.props;
+  const { edits, anchorText, onSelect } = p.props;
   const timingStatus = isPlain
     ? "Derived from the cut (not movable)"
     : cue.pinned
@@ -112,7 +112,13 @@ const SceneTimingActionsSection: React.FC<{
             style={button}
             onClick={() => {
               blurActive();
-              edits.hideScene(selection.sceneId);
+              const del = graphicDeleteFor(selection.sceneId);
+              if (del.kind === "removeAdded") {
+                edits.removeAddedScene(del.id);
+                if (sceneKeyRoot(selection.sceneId) === del.id) onSelect(null);
+              } else {
+                edits.hideScene(del.sceneId);
+              }
             }}
           >
             Delete scene
@@ -130,7 +136,14 @@ const SceneTimingActionsSection: React.FC<{
           style={button}
           onClick={() => {
             blurActive();
-            commitSceneChunkCut({ cue, edits, fromLive: p.fromLive, hasOldClockPreimage: p.hasOldClockPreimage, toSourceSec: p.toSourceSec, onClockRefused: p.onClockRefused });
+            commitSceneChunkCut({
+              cue,
+              edits,
+              fromLive: p.fromLive,
+              hasOldClockPreimage: p.hasOldClockPreimage,
+              toSourceSec: p.toSourceSec,
+              onClockRefused: p.onClockRefused,
+            });
           }}
         >
           Delete this chunk
@@ -139,7 +152,6 @@ const SceneTimingActionsSection: React.FC<{
     </>
   );
 };
-
 
 const SceneMarkedCutView: React.FC<{
   sceneId: string;
@@ -173,7 +185,6 @@ const SceneMarkedCutView: React.FC<{
     </div>
   </div>
 );
-
 
 const SceneHeaderSection: React.FC<{
   sceneId: string;
@@ -278,168 +289,142 @@ const SceneScalarPropControlRow: React.FC<{
   );
 };
 
+function canShowEditGraphicButton(
+  props: InspectorProps,
+  isPlain: boolean,
+  cue: SceneCue,
+  sceneId: string,
+): boolean {
+  if (props.onEditGraphic === undefined || isPlain || cue.component === undefined) return false;
+  if (props.canEditGraphic !== undefined) return props.canEditGraphic(sceneId);
+  return (ADDED_OFFERED as readonly string[]).includes(cue.component);
+}
 
 export const SceneInspectorView: React.FC<{
   selection: NonNullable<InspectorProps["selection"]>;
   cue: NonNullable<InspectorProps["cue"]>;
   props: InspectorProps;
 }> = ({ selection, cue, props }) => {
-  const { edits, onSelect, deletedScenes = [], playheadSec, toSourceSec = null } = props;
+  const { edits, deletedScenes = [], playheadSec, toSourceSec = null, onEditGraphic } = props;
   const { fromLive, hasOldClockPreimage, onClockRefused } = resolveClockCallbacks(props);
-    const isPlain = cue.kind === "plain";
-    // Deleted scenes whose window this cue covers (field report 2026-08-31,
-    // second round): a hidden scene is not selectable anywhere any more —
-    // App remaps such a selection to the take `fillPlainCues` minted, which
-    // is the cue the player actually reads, so the framing/caption controls
-    // WORK (edits keyed to the deleted id landed nowhere). Restore rides
-    // this take's panel as a chip per covered scene.
-    const restorableScenes = findRestorableScenes(isPlain, deletedScenes, cue);
-    // A cut chunk, NOT YET APPLIED (PLAN 2026-08-04 Task 4c; keyed to
-    // `src`-LESS cuts only per the review fix wave's finding 1): matched by
-    // exact window equality against `cue`'s OWN startSec/endSec. Safe as
-    // exact equality (not a tolerance) because both numbers trace back to
-    // the SAME value with no arithmetic in between — `cutChunk` writes the
-    // cue's window verbatim, and `live` (App.tsx) never reads `doc.cuts`, so
-    // the cue's own window cannot have drifted out from under the match
-    // within a session. Restore is the ONLY offer here, same reasoning as
-    // the hidden-scene branch above: this UI exposes no way to edit a cut's
-    // range, so there is nothing else this view needs to show.
-    //
-    // `c.src === undefined` is load-bearing, not incidental, and the
-    // cut-review rework only widened what it excludes: once ANY writer
-    // resolves `src` — a past produce, or "Delete this chunk" itself now —
-    // `startSec`/`endSec` are a HISTORICAL record only (schema comment on
-    // `OverrideDocSchema.cuts`, packages/core/src/overrides.ts) and the
-    // material at that window is GONE from the output the user is watching
-    // (produce removed it, or the live preview subtracted it). A live cue's
-    // window landing on the same numbers by coincidence (a re-plan, a later
-    // independent cut) is unrelated content, not "this block is still marked
-    // for removal". So this branch — and the "marked for removal" copy under
-    // it — now serves LEGACY src-less entries only; every applied cut's
-    // Restore lives on its Timeline seam marker (`Timeline.tsx`'s
-    // `cutSeamHit`), which this must never shadow.
-    //
-    // `findIndex`, not `find` (fix round 2, re-review): `restoreChunk` is
-    // keyed by INDEX, not a window match, precisely because a src-anchored
-    // and a src-less entry can share this exact window (the seam-
-    // coincidence case `cutChunk`'s own comment in useEdits.ts documents) —
-    // a window-filter restore would delete BOTH, including one this branch
-    // never even matched. The index found here identifies exactly the
-    // src-less entry this view is offering Restore for.
-    const activeCutIndex = edits.doc.cuts.findIndex(
-      (c) => c.src === undefined && c.startSec === cue.startSec && c.endSec === cue.endSec,
-    );
-    if (activeCutIndex !== -1) {
-      return (
-        <SceneMarkedCutView
-          sceneId={selection.sceneId}
-          isPlain={isPlain}
-          startSec={cue.startSec}
-          endSec={cue.endSec}
-          onRestore={() => edits.restoreChunk(activeCutIndex)}
-        />
-      );
-    }
-    // Elements this scene's user hid one at a time (PLAN Task 2) — plain
-    // takes have no `cue.elements` at all (no component, nothing to key an
-    // id against), so this is naturally empty for them. Hidden elements are
-    // unselectable on stage by construction (`display:none` drops them out
-    // of `elementFromPoint`'s hit chain), so this list — mirroring the
-    // scene-level ghost/Restore pattern above — is the ONLY way back to one
-    // short of hand-editing overrides.json. Computed here, past both early
-    // returns above — dead weight in either of those views, which never
-    // render it (review fix wave, PLAN Task 2).
-    const hiddenElements = collectHiddenElements(cue.elements, selection.sceneId, edits.doc.scenes);
+  const isPlain = cue.kind === "plain";
+  const writers = createSceneLookWriters({
+    selection,
+    cue,
+    edits,
+    cueClock: props.cueClock ?? null,
+    allSceneIds: props.allSceneIds,
+    sceneCues: props.sceneCues ?? [],
+    allTakeRanges: props.allTakeRanges ?? [],
+    onVideoPreview: props.onVideoPreview,
+    onClockRefused,
+  });
+  const restorableScenes = findRestorableScenes(isPlain, deletedScenes, cue);
+  const activeCutIndex = edits.doc.cuts.findIndex(
+    (c) => c.src === undefined && c.startSec === cue.startSec && c.endSec === cue.endSec,
+  );
+  if (activeCutIndex !== -1) {
     return (
-      <div>
-        <SceneHeaderSection
-          sceneId={selection.sceneId}
-          isPlain={isPlain}
-          cue={cue}
-          playheadSec={playheadSec}
-        />
-        <SceneRestorableList restorableScenes={restorableScenes} edits={edits} />
-        <div style={section}>
-          {!isPlain && cue.component ? (
-            <div style={row}>
-              <span style={label}>Component</span>
-              {/* Swapping the component re-resolves props against the NEW
-                  component's defaults (see `applyOverrides`) — the producer's
-                  old props were shaped for a different schema and don't carry
-                  over, so the swap renders something coherent instead of an
-                  invalid scene. */}
-              <select
-                aria-label="Scene component"
-                style={numberInput}
-                value={cue.component}
-                onChange={(e) =>
-                  edits.patchComponent(
-                    selection.sceneId,
-                    e.target.value as NonNullable<SceneCue["component"]>,
-                  )
-                }
-              >
-                {SceneComponentIdSchema.options.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : null}
-          {/* Props the Text field cannot reach (§153): it renders only for
-              string props, so a component's booleans had no control anywhere
-              in the UI and were reachable only by hand-editing overrides.json.
-              Derived from the component's own schema rather than listed here,
-              so a component that gains one gets a control the day it lands —
-              hand-wiring is what let ScreenshotFrame ship an edit id naming no
-              prop at all. */}
-          {!isPlain && cue.component
-            ? scalarPropControls(cue.component).map((control) => (
-                <SceneScalarPropControlRow
-                  key={control.key}
-                  sceneId={selection.sceneId}
-                  control={control}
-                  rawValue={cue.props?.[control.key]}
-                  edits={edits}
-                />
-              ))
-            : null}
+      <SceneMarkedCutView
+        sceneId={selection.sceneId}
+        isPlain={isPlain}
+        startSec={cue.startSec}
+        endSec={cue.endSec}
+        onRestore={() => edits.restoreChunk(activeCutIndex)}
+      />
+    );
+  }
+  const hiddenElements = collectHiddenElements(cue.elements, selection.sceneId, edits.doc.scenes);
+  const showEditGraphic = canShowEditGraphicButton(props, isPlain, cue, selection.sceneId);
+  return (
+    <div>
+      <SceneHeaderSection
+        sceneId={selection.sceneId}
+        isPlain={isPlain}
+        cue={cue}
+        playheadSec={playheadSec}
+      />
+      <SceneRestorableList restorableScenes={restorableScenes} edits={edits} />
+      <div style={section}>
+        {showEditGraphic && onEditGraphic !== undefined ? (
+          <button
+            type="button"
+            data-testid="edit-graphic"
+            style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33" }}
+            title="Edit this graphic's text and start timing"
+            onClick={() => onEditGraphic(selection.sceneId)}
+          >
+            Edit graphic…
+          </button>
+        ) : null}
+        {!isPlain && cue.component ? (
           <div style={row}>
-            <span style={label}>Layout</span>
+            <span style={label}>Component</span>
             <select
+              aria-label="Scene component"
               style={numberInput}
-              aria-label="Scene layout"
-              data-testid="layout-select"
-              value={cue.layout}
-              onChange={(e) => edits.patchLayout(selection.sceneId, e.target.value as SceneCue["layout"])}
+              value={cue.component}
+              onChange={(e) =>
+                edits.patchComponent(
+                  selection.sceneId,
+                  e.target.value as NonNullable<SceneCue["component"]>,
+                )
+              }
             >
-              {LayoutSchema.options.map((id) => (
+              {SceneComponentIdSchema.options.map((id) => (
                 <option key={id} value={id}>
                   {id}
                 </option>
               ))}
             </select>
           </div>
+        ) : null}
+        {!isPlain && cue.component
+          ? scalarPropControls(cue.component).map((control) => (
+              <SceneScalarPropControlRow
+                key={control.key}
+                sceneId={selection.sceneId}
+                control={control}
+                rawValue={cue.props?.[control.key]}
+                edits={edits}
+              />
+            ))
+          : null}
+        <div style={row}>
+          <span style={label}>Layout</span>
+          <select
+            style={numberInput}
+            aria-label="Scene layout"
+            data-testid="layout-select"
+            value={cue.layout}
+            onChange={(e) => writers.writeLayout(e.target.value as SceneCue["layout"])}
+          >
+            {LayoutSchema.options.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
         </div>
-        <SceneVideoAudioSection
-          selection={selection}
-          cue={cue}
-          props={props}
-          isPlain={isPlain}
-        />
-        <SceneTimingActionsSection
-          selection={selection}
-          cue={cue}
-          props={props}
-          isPlain={isPlain}
-          hiddenElements={hiddenElements}
-          fromLive={fromLive}
-          hasOldClockPreimage={hasOldClockPreimage}
-          toSourceSec={toSourceSec}
-          onClockRefused={onClockRefused}
-        />
       </div>
-    );
+      <SceneVideoAudioSection
+        selection={selection}
+        cue={cue}
+        props={props}
+        isPlain={isPlain}
+        writers={writers}
+      />
+      <SceneTimingActionsSection
+        selection={selection}
+        cue={cue}
+        props={props}
+        isPlain={isPlain}
+        hiddenElements={hiddenElements}
+        fromLive={fromLive}
+        hasOldClockPreimage={hasOldClockPreimage}
+        toSourceSec={toSourceSec}
+        onClockRefused={onClockRefused}
+      />
+    </div>
+  );
 };
-

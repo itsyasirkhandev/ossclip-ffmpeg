@@ -48,6 +48,13 @@ describe("loadEnvFiles (R16 §77)", () => {
     expect(process.env.OSSCLIP_TEST_A).toBe("from-shell");
   });
 
+  it("an EMPTY environment variable does not block the file", () => {
+    process.env.OSSCLIP_TEST_A = "";
+    const dir = dirWithEnv("OSSCLIP_TEST_A=from-file\n");
+    loadEnvFiles(dir);
+    expect(process.env.OSSCLIP_TEST_A).toBe("from-file");
+  });
+
   it("skips comments and blanks, strips `export` and quotes", () => {
     delete process.env.OSSCLIP_TEST_A;
     delete process.env.OSSCLIP_TEST_B;

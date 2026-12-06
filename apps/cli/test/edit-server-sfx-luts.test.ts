@@ -467,7 +467,7 @@ describe("GET /api/sfx/plan", () => {
     await writeProduction(dir, {
       transcript: { language: "en", words: RAW_WORDS },
       repairs: [
-        { startWord: 2, endWord: 3, heard: "code chun", correction: "banana split pie", applied: true },
+        { startWord: 2, endWord: 3, heard: "code chin", correction: "codechurn", applied: true },
       ],
       sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
     });
@@ -478,6 +478,41 @@ describe("GET /api/sfx/plan", () => {
     // The plan still rides back — it parsed. The editor hides the lane on the
     // missing word space, which is the honest half to withhold.
     expect(body.sfx).not.toBeNull();
+  });
+
+  it("replays a repair the gates would refuse — the user confirmed it at the CLI (2026-11-08)", async () => {
+    const dir = await fixtureWorkdir();
+    await writeProduction(dir, {
+      transcript: { language: "en", words: RAW_WORDS },
+      repairs: [
+        { startWord: 3, endWord: 3, heard: "chun", correction: "n8n", applied: true, byUser: true },
+      ],
+      sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
+    });
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
+    expect(body.words.map((w: { text: string }) => w.text)).toEqual(["we", "shipped", "code", "n8n", "today"]);
+  });
+
+  it("prefers production.json's recorded captionWords over any replay", async () => {
+    const dir = await fixtureWorkdir();
+    const caption = [
+      { text: "we", start: 0, end: 0.3 },
+      { text: "SHIPPED", start: 0.3, end: 0.7 },
+      { text: "codechurn", start: 0.7, end: 1.4 },
+      { text: "today", start: 1.4, end: 1.8 },
+    ];
+    await writeProduction(dir, {
+      transcript: { language: "en", words: RAW_WORDS },
+      repairs: [{ startWord: 2, endWord: 3, heard: "nope", correction: "codechurn", applied: true }],
+      captionWords: caption,
+      sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
+    });
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
+    expect(body.words).toEqual(caption);
   });
 
   it("degrades to nulls on a missing or corrupt production.json, never a 500", async () => {

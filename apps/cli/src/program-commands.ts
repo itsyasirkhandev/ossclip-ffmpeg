@@ -77,7 +77,7 @@ export function registerSecondaryCommands(
     .command("transcribe")
     .description("run the pipeline up to the transcript and cut report, no render")
     .argument("<input>", "input video file")
-    .option("--cleanup <level>", "exact | light | standard | aggressive", "standard")
+    .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--noise-db <db>", "override the measured silence threshold, e.g. -30", parseFloat)
     .option("--workdir <dir>", "cache/work directory");
@@ -86,6 +86,7 @@ export function registerSecondaryCommands(
     .action(async (input: string, opts) => {
       const cleanup = CleanupLevelSchema.parse(opts.cleanup);
       const result = await produce(input, {
+        captionRetime: opts.captionRetime,
         cleanup,
         transcript: opts.transcript,
         render: false,
@@ -119,11 +120,12 @@ export function registerSecondaryCommands(
       "--format <format>",
       "export format: fcpxml (Final Cut Pro) | premiere-xml (Premiere markers) | " +
         "premiere-project (Premiere, cuts applied + camera keyframes + .srt captions sidecar) | " +
-        "resolve-edl (Resolve coloured timeline markers — its fcpxml import drops markers)",
+        "resolve-edl (Resolve coloured timeline markers — its fcpxml import drops markers) | " +
+        "cut-clip (the cut as an .mp4 at source resolution + a .words.json of caption word times on its clock; single input file only)",
       "fcpxml",
     )
     .option("--out <path>", "export file path (default: <input>.<format>)")
-    .option("--cleanup <level>", "exact | light | standard | aggressive", "standard")
+    .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--noise-db <db>", "override the measured silence threshold, e.g. -30", parseFloat)
     .option("--workdir <dir>", "cache/work directory")

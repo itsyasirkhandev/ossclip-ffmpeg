@@ -31,7 +31,7 @@ export const MAX_SCENE_SEC = 15;
  * so published consumers of the old name keep compiling. */
 export const MAX_OVERLAY_SCENE_SEC = MAX_SCENE_SEC;
 /** Breathing room enforced between consecutive scenes. */
-const SCENE_GAP_SEC = 0.05;
+export const SCENE_GAP_SEC = 0.05;
 
 export interface AssembleResult {
   cues: SceneCue[];

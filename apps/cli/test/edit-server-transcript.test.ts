@@ -28,6 +28,117 @@ describe("GET /api/transcript (captions over revived material)", () => {
     expect(corrupt.transcript).toBeNull();
   });
 
+  const TRANSCRIPT = [
+    { text: "using", start: 0, end: 0.3 },
+    { text: "Cloud", start: 0.3, end: 0.7 },
+    { text: "or", start: 0.7, end: 0.9 },
+    { text: "Etan", start: 0.9, end: 1.3 },
+  ];
+  const repairs = (offset: number) => [
+    { startWord: 1 - offset, endWord: 1 - offset, heard: "Cloud", correction: "Claude", applied: true, byUser: true },
+    { startWord: 3 - offset, endWord: 3 - offset, heard: "Etan", correction: "n8n", applied: true, byUser: true },
+    { startWord: 2 - offset, endWord: 2 - offset, heard: "or", correction: "and", applied: false },
+  ];
+
+  it("serves transcript.json with produce's applied repairs laid back on", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: repairs(0) }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+    expect(body.transcript.words[1]).toMatchObject({ start: 0.3, end: 0.7 });
+  });
+
+  it("maps a --clip run's sliced repair indices back onto the full transcript", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT.slice(1) }, repairs: repairs(1) }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+  });
+
+  it("serves production.json's captionWords — the render's own words, casing included", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    const caption = [
+      { text: "using", start: 0, end: 0.3 },
+      { text: "Claude", start: 0.3, end: 0.7 },
+      { text: "OR", start: 0.7, end: 0.9 },
+      { text: "n8n", start: 0.9, end: 1.3 },
+    ];
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: repairs(0), captionWords: caption }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(body.transcript.words).toEqual(caption);
+  });
+
+  it("splices a --clip run's captionWords into the full transcript at the window", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({
+        transcript: { language: "en", words: TRANSCRIPT.slice(2) },
+        captionWords: [
+          { text: "OR", start: 0.7, end: 0.9 },
+          { text: "n8n", start: 0.9, end: 1.3 },
+        ],
+      }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Cloud", "OR", "n8n"]);
+  });
+
+  it("after a re-transcribe moved the stamps, falls back to replaying repairs onto the NEW stamps", async () => {
+    const dir = await fixtureWorkdir();
+    const restamped = TRANSCRIPT.map((w) => ({ ...w, start: w.start + 0.05 }));
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: restamped }));
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({
+        transcript: { language: "en", words: TRANSCRIPT },
+        repairs: repairs(0),
+        captionWords: [{ text: "stale", start: 0, end: 0.3 }],
+      }),
+    );
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const body = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+    expect(body.transcript.words[1].start).toBeCloseTo(0.35);
+  });
+
+  it("serves the raw words when production.json is missing or its repairs are malformed", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    close = server.close;
+    const none = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(none.transcript.words).toEqual(TRANSCRIPT);
+    await writeFile(
+      join(dir, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: [{ startWord: "1" }] }),
+    );
+    const bad = await (await fetch(`${server.url}/api/transcript`)).json();
+    expect(bad.transcript.words).toEqual(TRANSCRIPT);
+  });
+
   it("409 with no workdir open, like every workdir endpoint", async () => {
     const server = await startEditServer(undefined, { port: 0, recentDir: SHARED_RECENTS });
     close = server.close;

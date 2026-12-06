@@ -61,6 +61,11 @@ export interface BloopSpan {
    * and the report must say so out loud (`formatBloopSpan`).
    */
   truncated?: boolean;
+  /**
+   * True when the start was set by where the NEXT take restarts
+   * (`restartAnchor`) instead of by the marker's own sentence start.
+   */
+  restartAnchored?: boolean;
 }
 
 /**
@@ -159,6 +164,82 @@ function isPluralPair(a: string, b: string): boolean {
  *
  * Returns spans in transcript order, non-overlapping.
  */
+const RESTART_PROBE_WORDS = 8;
+const RESTART_MIN_WORDS = 3;
+const RESTART_MIN_WORDS_AT_CLAUSE = 2;
+
+function restartSearchFloor(transcript: Transcript, sentenceStart: number, markerIndex: number): number {
+  const words = transcript.words;
+  let floor = sentenceStart;
+  if (floor > 0) {
+    floor--;
+    while (floor > 0 && !isSentenceStart(transcript, floor)) {
+      if (words[markerIndex]!.end - words[floor - 1]!.start > MAX_WALKBACK_SEC) break;
+      floor--;
+    }
+  }
+  return floor;
+}
+
+function restartMatchLen(
+  words: Transcript["words"],
+  p: number,
+  markerIndex: number,
+  restart: readonly string[],
+): number {
+  let n = 0;
+  while (n < restart.length && p + n < markerIndex && restart[n] !== "" && normalizeToken(words[p + n]!.text) === restart[n]) {
+    n++;
+  }
+  return n;
+}
+
+function isStrongRestartMatch(
+  transcript: Transcript,
+  p: number,
+  sentenceStart: number,
+  n: number,
+): boolean {
+  const atSentence = isSentenceStart(transcript, p);
+  if (p < sentenceStart) return atSentence && n >= RESTART_MIN_WORDS;
+  const atClause = atSentence || /[,;:]$/.test(transcript.words[p - 1]?.text ?? "");
+  return n >= RESTART_MIN_WORDS || (n >= RESTART_MIN_WORDS_AT_CLAUSE && atClause);
+}
+
+function restartAnchor(
+  transcript: Transcript,
+  sentenceStart: number,
+  markerIndex: number,
+  isMarker: (i: number) => boolean,
+): number | null {
+  const words = transcript.words;
+  const restart: string[] = [];
+  for (let k = markerIndex + 1; k < words.length && restart.length < RESTART_PROBE_WORDS; k++) {
+    if (isMarker(k)) break;
+    restart.push(normalizeToken(words[k]!.text));
+  }
+  if (restart.length < RESTART_MIN_WORDS_AT_CLAUSE) return null;
+  const floor = restartSearchFloor(transcript, sentenceStart, markerIndex);
+  let best: number | null = null;
+  let bestLen = 0;
+  for (let p = floor; p < markerIndex; p++) {
+    const n = restartMatchLen(words, p, markerIndex, restart);
+    if (n > bestLen && isStrongRestartMatch(transcript, p, sentenceStart, n)) {
+      best = p;
+      bestLen = n;
+    }
+  }
+  return best;
+}
+
+/**
+ * Whether `text` is the marker as `findBloopSpans` would take it, exact or misheard.
+ */
+export function isBloopMarker(text: string, marker: string): boolean {
+  const want = normalizeToken(marker);
+  return want !== "" && matchMarker(text, want) !== null;
+}
+
 function walkBackToSentenceStart(
   transcript: Transcript,
   markerIndex: number,
@@ -193,18 +274,53 @@ function extendThroughTrailingSilences(initialEnd: number, silences?: readonly S
 function pushOrMergeBloopSpan(spans: BloopSpan[], next: BloopSpan): void {
   const prev = spans[spans.length - 1];
   if (prev && (next.startWord <= prev.endWord + 1 || next.startSec <= prev.endSec)) {
-    spans[spans.length - 1] = {
+    const merged: BloopSpan = {
       ...next,
       startWord: prev.startWord,
       startSec: prev.startSec,
       endSec: Math.max(next.endSec, prev.endSec),
       markers: prev.markers + next.markers,
       matched: [...prev.matched, ...next.matched],
-      ...(next.truncated || prev.truncated ? { truncated: true } : {}),
     };
+    if (next.truncated || prev.truncated) merged.truncated = true;
+    else delete merged.truncated;
+    if (next.restartAnchored || prev.restartAnchored) merged.restartAnchored = true;
+    else delete merged.restartAnchored;
+    spans[spans.length - 1] = merged;
     return;
   }
   spans.push(next);
+}
+
+function buildBloopSpan(
+  transcript: Transcript,
+  markerIndex: number,
+  want: string,
+  match: MarkerMatch,
+  silences: readonly Span[] | undefined,
+  prev: BloopSpan | undefined,
+  isMarkerAt: (k: number) => boolean,
+): BloopSpan {
+  const words = transcript.words;
+  const walked = walkBackToSentenceStart(transcript, markerIndex);
+  const anchor = restartAnchor(transcript, walked.start, markerIndex, isMarkerAt);
+  const moved = anchor !== null && anchor !== walked.start;
+  const start = moved ? anchor : walked.start;
+  const truncated = moved ? false : walked.truncated;
+  const joinsPrev = (at: number): boolean =>
+    prev !== undefined && (at <= prev.endWord + 1 || words[at]!.start <= prev.endSec);
+  const restartAnchored = moved && !(joinsPrev(start) && joinsPrev(walked.start));
+  return {
+    startWord: start,
+    endWord: markerIndex,
+    startSec: words[start]!.start,
+    endSec: extendThroughTrailingSilences(words[markerIndex]!.end, silences),
+    markers: 1,
+    marker: want,
+    matched: match.exact ? [] : [match.surface],
+    ...(truncated ? { truncated: true } : {}),
+    ...(restartAnchored ? { restartAnchored: true } : {}),
+  };
 }
 
 export function findBloopSpans(
@@ -217,22 +333,14 @@ export function findBloopSpans(
   const words = transcript.words;
   const spans: BloopSpan[] = [];
 
+  const isMarkerAt = (k: number): boolean => matchMarker(words[k]!.text, want) !== null;
   for (let i = 0; i < words.length; i++) {
     const match = matchMarker(words[i]!.text, want);
     if (!match) continue;
-    let { start, truncated } = walkBackToSentenceStart(transcript, i);
-    let endSec = extendThroughTrailingSilences(words[i]!.end, silences);
-
-    pushOrMergeBloopSpan(spans, {
-      startWord: start,
-      endWord: i,
-      startSec: words[start]!.start,
-      endSec,
-      markers: 1,
-      marker: want,
-      matched: match.exact ? [] : [match.surface],
-      ...(truncated ? { truncated: true } : {}),
-    });
+    pushOrMergeBloopSpan(
+      spans,
+      buildBloopSpan(transcript, i, want, match, silences, spans[spans.length - 1], isMarkerAt),
+    );
   }
   return spans;
 }
@@ -262,5 +370,6 @@ export function formatBloopSpan(transcript: Transcript, span: BloopSpan): string
   const capped = span.truncated
     ? " (walk-back capped at 30s — unpunctuated stretch; check this cut)"
     : "";
-  return `"${said}"${attempts}${fuzzy}${capped}`;
+  const anchored = span.restartAnchored ? " (starts where the retake picks up)" : "";
+  return `"${said}"${attempts}${fuzzy}${capped}${anchored}`;
 }

@@ -11,6 +11,7 @@ import {
   checkGrounding,
   dismissedRemovals,
   emptyOverrideDoc,
+  isAddedKey,
   landscapeLayout,
   mapFromKeptSpans,
   measureFace,
@@ -69,42 +70,55 @@ function backfillSplitSources(
   return { overrideDoc: { ...overrideDoc, splits: withSrc }, splitSrcResolved: true };
 }
 
+export async function loadOverrideDoc(
+  overridesPath: string,
+  initialOverrideDoc?: OverrideDoc,
+): Promise<OverrideDoc> {
+  if (initialOverrideDoc) return initialOverrideDoc;
+  if (!existsSync(overridesPath)) return emptyOverrideDoc();
+  const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
+  if (!parsed.success) throw new Error(`${overridesPath} is not valid: ${parsed.error.message}`);
+  return parsed.data;
+}
+
+function applyLoggedCleanupChoices(
+  cutlist: Segment[],
+  map: TimeMap,
+  cleanup: OverrideDoc["cleanup"],
+) {
+  const cleanupVetoed = vetoedRemovals(cutlist, cleanup);
+  const cleanupDismissed = dismissedRemovals(cutlist, cleanup);
+  if (cleanupVetoed.length === 0 && cleanupDismissed.length === 0) {
+    return { cutlist, map, cleanupVetoed, cleanupDismissed };
+  }
+  const nextCutlist = applyCleanupChoices(cutlist, cleanup);
+  const nextMap = new TimeMap(nextCutlist);
+  if (cleanupVetoed.length > 0) console.log(cleanupChoicesLine(cleanupVetoed, nextMap.outputDuration));
+  if (cleanupDismissed.length > 0) {
+    const sec = cleanupDismissed.reduce((sum, seg) => sum + (seg.srcOut - seg.srcIn), 0);
+    console.log(`▸ dismissed ${cleanupDismissed.length} marker(s) — ${sec.toFixed(1)}s kept as footage`);
+  }
+  return { cutlist: nextCutlist, map: nextMap, cleanupVetoed, cleanupDismissed };
+}
+
 export async function loadOverridesAndApplyCuts(args: {
   work: string;
   cutlist: Segment[];
   map: TimeMap;
+  initialOverrideDoc?: OverrideDoc;
 }) {
   const { work } = args;
-  let { cutlist, map } = args;
   const overridesPath = join(work, "overrides.json");
-  let overrideDoc: OverrideDoc = emptyOverrideDoc();
-  if (existsSync(overridesPath)) {
-    const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
-    if (!parsed.success) throw new Error(`${overridesPath} is not valid: ${parsed.error.message}`);
-    overrideDoc = parsed.data;
-  }
+  let overrideDoc = await loadOverrideDoc(overridesPath, args.initialOverrideDoc);
 
-  const cutlistProposed = cutlist;
-  const cleanupVetoed = vetoedRemovals(cutlist, overrideDoc.cleanup);
-  const cleanupDismissed = dismissedRemovals(cutlist, overrideDoc.cleanup);
-  if (cleanupVetoed.length > 0 || cleanupDismissed.length > 0) {
-    cutlist = applyCleanupChoices(cutlist, overrideDoc.cleanup);
-    map = new TimeMap(cutlist);
-    if (cleanupVetoed.length > 0) console.log(cleanupChoicesLine(cleanupVetoed, map.outputDuration));
-    if (cleanupDismissed.length > 0) {
-      const sec = cleanupDismissed.reduce((sum, seg) => sum + (seg.srcOut - seg.srcIn), 0);
-      console.log(`▸ dismissed ${cleanupDismissed.length} marker(s) — ${sec.toFixed(1)}s kept as footage`);
-    }
-  }
-
+  const cutlistProposed = args.cutlist;
+  const cleaned = applyLoggedCleanupChoices(args.cutlist, args.map, overrideDoc.cleanup);
   const priorMap = await readPriorTimeMap(work);
-  const cutResult = applyUserCuts(overrideDoc, cutlist, map, priorMap);
-  cutlist = cutResult.cutlist;
-  map = cutResult.map;
-  overrideDoc = cutResult.doc;
-
-  const backfilled = backfillSplitSources(overrideDoc, map, priorMap);
+  const cutResult = applyUserCuts(overrideDoc, cleaned.cutlist, cleaned.map, priorMap);
+  const { cutlist, map } = cutResult;
+  const backfilled = backfillSplitSources(cutResult.doc, map, priorMap);
   overrideDoc = backfilled.overrideDoc;
+
   if (overrideDoc.cuts.length > 0) {
     console.log(
       `▸ ${overrideDoc.cuts.length} user cut(s) removed ${cutResult.removedSec.toFixed(1)}s ` +
@@ -114,8 +128,15 @@ export async function loadOverridesAndApplyCuts(args: {
   for (const r of cutResult.reports) console.log(`  ⚠ ${r}`);
 
   return {
-    overridesPath, overrideDoc, cutlistProposed, cleanupVetoed, cleanupDismissed,
-    cutResult, splitSrcResolved: backfilled.splitSrcResolved, cutlist, map,
+    overridesPath,
+    overrideDoc,
+    cutlistProposed,
+    cleanupVetoed: cleaned.cleanupVetoed,
+    cleanupDismissed: cleaned.cleanupDismissed,
+    cutResult,
+    splitSrcResolved: backfilled.splitSrcResolved,
+    cutlist,
+    map,
   };
 }
 
@@ -293,7 +314,7 @@ export function validateSceneCopyAndAssets(args: {
   mezzanineWillBuild: boolean;
 }) {
   const { scenes, graphicCues, overrideDoc, transcript, speaker, isFolder, work, originalInput, input, mezzanineWillBuild } = args;
-  const scenesAsRendered = scenes.map((sc) => {
+  const scenesAsRendered = scenes.filter((sc) => !isAddedKey(sc.id)).map((sc) => {
     const edit = overrideDoc.scenes[sc.id]?.props;
     return edit && Object.keys(edit).length > 0 ? { ...sc, overrides: { ...sc.overrides, ...edit } } : sc;
   });

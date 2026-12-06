@@ -1,5 +1,9 @@
 import type { Segment, Word } from "./schema";
 
+/** How far outside a kept span an instant may fall and still map into it:
+ * float-ulp overshoot at an edge, never a real cut. */
+const EDGE_EPS = 1e-9;
+
 export interface KeptSpan {
   srcIn: number;
   srcOut: number;
@@ -45,28 +49,35 @@ export class TimeMap {
     this.outputDuration = out;
   }
 
-  /** Output time for a source instant, or null when the instant was cut. */
-  private nearestSpanWithinEps(tSrc: number, eps: number): KeptSpan | null {
+  /**
+   * The kept span a source instant belongs to, in `toOutput`'s order:
+   * exact containment first; then nearest within `EDGE_EPS`; then the next kept span.
+   */
+  spanOf(tSrc: number): KeptSpan | null {
+    for (const sp of this.spans) {
+      if (tSrc >= sp.srcIn && tSrc <= sp.srcOut) return sp;
+    }
     let best: KeptSpan | null = null;
-    let bestDist = eps;
+    let bestDist = Infinity;
     for (const sp of this.spans) {
       const dist = tSrc < sp.srcIn ? sp.srcIn - tSrc : tSrc - sp.srcOut;
-      if (dist <= bestDist) {
+      if (dist < bestDist) {
         bestDist = dist;
         best = sp;
       }
     }
-    return best;
+    if (best && bestDist <= EDGE_EPS) return best;
+    return this.spans.find((sp) => sp.srcIn > tSrc) ?? null;
   }
 
+  /** Output time for a source instant, or null when the instant was cut. */
   toOutput(tSrc: number): number | null {
-    for (const sp of this.spans) {
-      if (tSrc >= sp.srcIn && tSrc <= sp.srcOut) return sp.outIn + (tSrc - sp.srcIn);
-    }
-    const best = this.nearestSpanWithinEps(tSrc, 1e-9);
-    if (!best) return null;
-    const clamped = Math.min(Math.max(tSrc, best.srcIn), best.srcOut);
-    return best.outIn + (clamped - best.srcIn);
+    const sp = this.spanOf(tSrc);
+    if (sp === null) return null;
+    const dist = tSrc < sp.srcIn ? sp.srcIn - tSrc : tSrc > sp.srcOut ? tSrc - sp.srcOut : 0;
+    if (dist > EDGE_EPS) return null;
+    const clamped = Math.min(Math.max(tSrc, sp.srcIn), sp.srcOut);
+    return sp.outIn + (clamped - sp.srcIn);
   }
 
   /**

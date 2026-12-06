@@ -1,26 +1,11 @@
 import { z } from "zod/v4";
 import { SCENE_REGISTRY } from "./scene-registry";
 import type { SceneComponentId } from "./scene-schema";
+import type { AddedOffered } from "./added-scenes";
 
 /**
  * The Inspector's controls for a scene's non-text props, derived from the
  * component's own schema (§153).
- *
- * Every string prop already has an editor: select the element and type in the
- * Text field. Nothing else did. `inverted`, `kenBurns`, `emphasizeLast` and
- * `fanOut` were reachable only by hand-editing overrides.json, because
- * `elementTextOf` returns null for anything that is not a string and the Text
- * field never renders.
- *
- * Derived rather than hand-listed on purpose. Hand-wiring per component is
- * exactly how ScreenshotFrame shipped a `data-edit-id` naming no prop at all —
- * the UI and the schema drifted and nothing connected them. Reading the schema
- * means a component that gains a boolean gets a control the day it lands.
- *
- * Lives in core, not the editor, and ships through the `browser` entry: zod
- * is already in that module graph (scene-schema + scene-registry), so the
- * editor gets the derivation without pulling a schema library into its own
- * bundle — the same reason `browser.ts` exists at all.
  */
 export type PropControl = {
   key: string;
@@ -44,20 +29,163 @@ export function scalarPropControls(component: SceneComponentId): PropControl[] {
   };
   const controls: PropControl[] = [];
   for (const [key, prop] of Object.entries(schema.properties ?? {})) {
-    // Enums first: a string prop with an enum is a CHOICE, not free text, and
-    // the Text field would let you type a value the component cannot render.
     if (Array.isArray(prop.enum) && prop.enum.every((v) => typeof v === "string")) {
       controls.push({ key, kind: "enum", options: prop.enum as string[] });
       continue;
     }
     if (prop.type === "boolean") {
-      // The default matters: kenBurns is true when unset, so a checkbox that
-      // assumed false would describe the scene wrongly before you touched it.
       controls.push({ key, kind: "boolean", fallback: prop.default === true });
     }
-    // Strings and arrays fall through by design — the per-element Text field
-    // and element selection already own them, and a second control writing the
-    // same prop is how two sources of truth start disagreeing.
   }
   return controls;
+}
+
+/**
+ * One field of the add gesture's short form (editor-added-graphics §5, step 2).
+ */
+export type AddFormField =
+  | { kind: "text"; key: string; label: string; max: number }
+  | {
+      kind: "list";
+      key: string;
+      label: string;
+      min: number;
+      max: number;
+      itemMax: number;
+      item: "string" | "text-object";
+    }
+  | { kind: "messages"; key: "messages"; min: number; max: number; itemMax: number; from: readonly string[] }
+  | { kind: "choice"; key: string; label: string; options: readonly string[] }
+  | { kind: "number"; key: string; label: string; min: number; max: number };
+
+type AddFieldSpec =
+  | { kind: "text" | "choice" | "number"; key: string; label: string }
+  | { kind: "list"; key: string; label: string; item: "string" | "text-object" }
+  | { kind: "messages"; key: "messages" };
+
+const ADD_FORM: Record<AddedOffered, readonly AddFieldSpec[]> = {
+  TitleCard: [{ kind: "text", key: "title", label: "Title" }],
+  StatCard: [
+    { kind: "text", key: "value", label: "Value" },
+    { kind: "text", key: "label", label: "Label" },
+  ],
+  RuleCard: [
+    { kind: "text", key: "kicker", label: "Kicker" },
+    { kind: "text", key: "text", label: "Text" },
+  ],
+  StrikethroughReveal: [{ kind: "list", key: "lines", label: "Lines", item: "text-object" }],
+  BulletList: [{ kind: "list", key: "items", label: "Items", item: "string" }],
+  FlowDiagram: [{ kind: "list", key: "nodes", label: "Steps", item: "string" }],
+  ChatMock: [{ kind: "messages", key: "messages" }],
+};
+
+type JsonSchemaNode = {
+  type?: string;
+  enum?: unknown[];
+  minimum?: number;
+  maximum?: number;
+  maxLength?: number;
+  minItems?: number;
+  maxItems?: number;
+  items?: JsonSchemaNode;
+  properties?: Record<string, JsonSchemaNode>;
+};
+
+function bound<T>(value: T | undefined, where: string): T {
+  if (value === undefined) throw new Error(`add form: ${where} has no bound in its schema`);
+  return value;
+}
+
+function buildChoiceField(
+  spec: { key: string; label: string },
+  prop: JsonSchemaNode,
+  at: string,
+): AddFormField {
+  const options = bound(prop.enum, at);
+  if (!options.every((o) => typeof o === "string")) throw new Error(`add form: ${at} is not a string enum`);
+  return { kind: "choice", key: spec.key, label: spec.label, options: options as string[] };
+}
+
+function buildListField(
+  spec: { key: string; label: string; item: "string" | "text-object" },
+  prop: JsonSchemaNode,
+  at: string,
+): AddFormField {
+  const item = bound(prop.items, at);
+  const text = spec.item === "text-object" ? bound(item.properties?.text, `${at}[].text`) : item;
+  return {
+    kind: "list",
+    key: spec.key,
+    label: spec.label,
+    min: bound(prop.minItems, at),
+    max: bound(prop.maxItems, at),
+    itemMax: bound(text.maxLength, `${at}[]`),
+    item: spec.item,
+  };
+}
+
+function buildMessagesField(prop: JsonSchemaNode, at: string): AddFormField {
+  const item = bound(prop.items, at);
+  const from = bound(item.properties?.from?.enum, `${at}[].from`);
+  return {
+    kind: "messages",
+    key: "messages",
+    min: bound(prop.minItems, at),
+    max: bound(prop.maxItems, at),
+    itemMax: bound(item.properties?.text?.maxLength, `${at}[].text`),
+    from: from as string[],
+  };
+}
+
+function resolveAddFieldSpec(
+  component: AddedOffered,
+  spec: AddFieldSpec,
+  props: Record<string, JsonSchemaNode>,
+): AddFormField {
+  const at = `${component}.${spec.key}`;
+  const prop = bound(props[spec.key], at);
+  switch (spec.kind) {
+    case "text":
+      return { kind: "text", key: spec.key, label: spec.label, max: bound(prop.maxLength, at) };
+    case "choice":
+      return buildChoiceField(spec, prop, at);
+    case "number":
+      return {
+        kind: "number",
+        key: spec.key,
+        label: spec.label,
+        min: bound(prop.minimum, at),
+        max: bound(prop.maximum, at),
+      };
+    case "list":
+      return buildListField(spec, prop, at);
+    case "messages":
+      return buildMessagesField(prop, at);
+  }
+}
+
+/** The fields of the add form for one offered type, in menu order. */
+export function addFormFields(component: AddedOffered): AddFormField[] {
+  const schema = z.toJSONSchema(SCENE_REGISTRY[component].propsSchema as unknown as z.ZodType) as {
+    properties?: Record<string, JsonSchemaNode>;
+  };
+  const props = schema.properties ?? {};
+  return ADD_FORM[component].map((spec) => resolveAddFieldSpec(component, spec, props));
+}
+
+/**
+ * The form's values as the props object `addScene` stores. Shaping only, never
+ * repair: malformed values pass through so schema validation catches them.
+ */
+export function addFormProps(component: AddedOffered, values: Record<string, unknown>): Record<string, unknown> {
+  const props: Record<string, unknown> = {};
+  for (const spec of ADD_FORM[component]) {
+    const value = values[spec.key];
+    if (value === undefined) continue;
+    props[spec.key] =
+      spec.kind === "list" && spec.item === "text-object" && Array.isArray(value)
+        ? value.map((v) => (typeof v === "string" ? { text: v } : v))
+        : value;
+  }
+  return props;
 }

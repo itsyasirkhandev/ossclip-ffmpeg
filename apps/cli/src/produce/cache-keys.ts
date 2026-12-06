@@ -122,6 +122,7 @@ export function beatSheetCacheKey(parts: {
   clipWindow?: ClipWindow | null;
   words: readonly string[];
   aspect: "9:16" | "16:9" | "original";
+  cutWords?: readonly number[];
 }): string {
   return hashCacheTuple([
     parts.promptVersion,
@@ -133,10 +134,22 @@ export function beatSheetCacheKey(parts: {
     parts.framing ?? null,
     parts.clipTargetSec ?? null,
     parts.clipWindow ? `${parts.clipWindow.startWord}:${parts.clipWindow.endWord}` : null,
+    ...producerKeyTail(parts),
+  ]);
+}
+
+function producerKeyTail(parts: {
+  words: readonly string[];
+  aspect: "9:16" | "16:9" | "original";
+  llmEffort?: LlmEffort;
+  cutWords?: readonly number[];
+}): unknown[] {
+  return [
     parts.words,
     parts.aspect,
     ...(parts.llmEffort !== undefined ? [parts.llmEffort] : []),
-  ]);
+    ...(parts.cutWords !== undefined && parts.cutWords.length > 0 ? [parts.cutWords] : []),
+  ];
 }
 
 export function existingProducerStamp(work: string): Production["producer"] | undefined {
@@ -228,6 +241,7 @@ export function clipWindowCacheKey(parts: {
   framing?: FramingContext;
   words: readonly string[];
   aspect: "9:16" | "16:9" | "original";
+  cutWords?: readonly number[];
 }): string {
   return hashCacheTuple([
     parts.promptVersion,
@@ -236,9 +250,7 @@ export function clipWindowCacheKey(parts: {
     parts.intent,
     parts.clipTargetSec,
     parts.framing ?? null,
-    parts.words,
-    parts.aspect,
-    ...(parts.llmEffort !== undefined ? [parts.llmEffort] : []),
+    ...producerKeyTail(parts),
   ]);
 }
 

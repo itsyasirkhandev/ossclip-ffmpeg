@@ -1,3 +1,11 @@
+import { lookAt, type SrcRange, type TakeLook, type TimeMap } from "@ossclip/core/browser";
+import {
+  LOOK_NEEDS_CLOCK,
+  lookCoalesceKey,
+  pieceAnchor,
+  pieceRanges,
+  type LookUnit,
+} from "./takeLookTarget";
 import React from "react";
 import {
   clampRedactionRect,
@@ -410,3 +418,109 @@ export function parseNumberFieldInput(raw: string, lo: number, hi: number): numb
   if (!Number.isFinite(parsed)) return null;
   return Math.min(hi, Math.max(lo, parsed));
 }
+
+export interface SceneLookWriters {
+  writeLayout: (layout: SceneCue["layout"]) => void;
+  writeVideo: (
+    patch: { scale?: number; dx?: number; dy?: number; autoZoom?: boolean; volume?: number },
+    unit: LookUnit,
+    legacyKey?: string,
+  ) => void;
+  clearVideo: () => void;
+  previewVideo: (patch: { scale?: number; dx?: number; dy?: number }) => void;
+  writePip: (
+    patch: { cornerRadius?: number; x?: number; y?: number },
+    unit: LookUnit,
+    legacyKey: string,
+  ) => void;
+  clearPip: () => void;
+  writeCaptionY: (y: number) => void;
+  writeCaptionScale: (scale: number) => void;
+  clearCaptionStyle: () => void;
+  captionOverrideDoc: TakeLook | undefined;
+  applyCaptionsToAll: (effY: number, effScale: number) => void;
+}
+
+export function createSceneLookWriters(args: {
+  selection: NonNullable<InspectorProps["selection"]>;
+  cue: NonNullable<InspectorProps["cue"]>;
+  edits: InspectorProps["edits"];
+  cueClock: TimeMap | null;
+  allSceneIds: string[];
+  sceneCues: readonly SceneCue[];
+  allTakeRanges: SrcRange[][];
+  onVideoPreview: InspectorProps["onVideoPreview"];
+  onClockRefused: (message: string) => void;
+}): SceneLookWriters {
+  const { selection, cue, edits, cueClock, allSceneIds, sceneCues, allTakeRanges, onVideoPreview, onClockRefused } = args;
+  const lookPiece = cue.kind === "plain" && edits.doc.takeLooks !== undefined;
+  const lookRanges = lookPiece ? pieceRanges(cue, cueClock) : [];
+  const pieceExtent = lookPiece ? pieceAnchor(cue, cueClock) : null;
+
+  const lookReady = (): boolean => {
+    if (lookRanges.length > 0) return true;
+    onClockRefused(LOOK_NEEDS_CLOCK);
+    return false;
+  };
+  const lookPatch = (patch: TakeLook, unit: LookUnit, coalesce: boolean): void => {
+    if (!lookReady()) return;
+    edits.patchTakeLook(lookRanges, patch, coalesce ? lookCoalesceKey(lookRanges, unit) : undefined);
+  };
+  const lookClear = (fields: (keyof TakeLook)[]): void => {
+    if (!lookReady()) return;
+    edits.clearTakeLookFields(lookRanges, fields);
+  };
+
+  return {
+    writeLayout: (layout) =>
+      lookPiece ? lookPatch({ layout }, "layout", false) : edits.patchLayout(selection.sceneId, layout),
+    writeVideo: (patch, unit, legacyKey) => {
+      if (lookPiece) lookPatch({ video: patch }, unit, legacyKey !== undefined);
+      else edits.patchVideo(selection.sceneId, patch, legacyKey);
+    },
+    clearVideo: () => {
+      if (lookPiece) lookClear(["video"]);
+      else edits.clearVideo(selection.sceneId);
+    },
+    previewVideo: (patch) =>
+      onVideoPreview({
+        sceneId: selection.sceneId,
+        patch,
+        ...(pieceExtent !== null ? { pieceExtent } : {}),
+      }),
+    writePip: (patch, unit, legacyKey) => {
+      if (lookPiece) lookPatch({ pip: patch }, unit, true);
+      else edits.patchPip(selection.sceneId, patch, legacyKey);
+    },
+    clearPip: () => {
+      if (lookPiece) lookClear(["pip"]);
+      else edits.clearPip(selection.sceneId);
+    },
+    writeCaptionY: (y) => {
+      if (lookPiece) lookPatch({ captionY: y }, "captionY", true);
+      else edits.patchCaptionY(selection.sceneId, y, `captionY:${selection.sceneId}`);
+    },
+    writeCaptionScale: (scale) => {
+      if (lookPiece) lookPatch({ captionScale: scale }, "captionScale", true);
+      else edits.patchCaptionScale(selection.sceneId, scale, `captionScale:${selection.sceneId}`);
+    },
+    clearCaptionStyle: () => {
+      if (lookPiece) lookClear(["captionY", "captionScale"]);
+      else edits.clearCaptionStyle(selection.sceneId);
+    },
+    captionOverrideDoc: lookPiece
+      ? lookAt(edits.doc.takeLooks ?? [], lookRanges)
+      : edits.doc.scenes[selection.sceneId],
+    applyCaptionsToAll: (effY, effScale) => {
+      if (edits.doc.takeLooks === undefined) {
+        edits.patchCaptionStyleAll(allSceneIds, { y: effY, scale: effScale });
+        return;
+      }
+      const plainIds = new Set(sceneCues.filter((c) => c.kind === "plain").map((c) => c.id));
+      const graphicIds = allSceneIds.filter((id) => !plainIds.has(id));
+      edits.patchCaptionStyleAll(graphicIds, { y: effY, scale: effScale }, allTakeRanges);
+      if (cueClock === null && plainIds.size > 0) onClockRefused(LOOK_NEEDS_CLOCK);
+    },
+  };
+}
+

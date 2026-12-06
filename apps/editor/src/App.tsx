@@ -86,6 +86,7 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
       selection={s.selection}
       onSelect={s.selectScene}
       edits={s.edits}
+      cueClock={s.cueClock}
       onRevived={s.retranscribeRange}
       videoSrc={live.videoFileName}
       toLive={s.clock.toLive}

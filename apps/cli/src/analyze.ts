@@ -1,5 +1,5 @@
-import { readFile, writeFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { readFile, rm, stat, writeFile } from "node:fs/promises";
+import { basename, join, resolve } from "node:path";
 import { z } from "zod/v4";
 import {
   ProductionSchema,
@@ -7,66 +7,38 @@ import {
   buildPremiereProject,
   buildPremiereXmlMarkers,
   buildResolveMarkerEdl,
+  cutClipArgs,
+  cutClipFilter,
+  cutClipPieces,
+  cutClipWords,
+  cutClipWordsFile,
+  filterScriptStyle,
   keptPauses,
+  loadConfig,
+  run,
   type CleanupLevel,
 } from "@ossclip/core";
 import { expandHome } from "./paths";
 import { produce } from "./produce";
 import type { PhaseTimings } from "./phase-timing";
 
-/**
- * `ossclip analyze` (next-directions §2–3; design doc
- * 2026-08-12-analyse-fcpxml-export-design.md): the analyzer without the
- * renderer. §140 measured the render at 85% of wall time on two machines —
- * this command is the product of skipping it: the same pipeline up to the
- * cut report (no LLM, no Remotion), plus an export file an editor's own NLE
- * can review. Markers, not applied cuts, by design — see the exporter.
- */
-
-/**
- * zod enum, not a string: a typo'd `--format fcpxmll` must error naming the
- * choice, never fall back to a default that silently writes the wrong file
- * (CLAUDE.md's `--source-fit containn` rule, verbatim).
- *
- * `resolve-edl`, not `edl` (§142): it is Resolve's marker-EDL dialect —
- * markers with colours, for `Timeline → Import → Timeline Markers from EDL`
- * — not a cut EDL. A future cut EDL gets its own name; "edl" meaning either
- * would be a permanent ambiguity. It exists because Resolve's FCPXML import
- * silently drops clip markers (field-verified the day fcpxml shipped);
- * Premiere reads the fcpxml markers fine.
- */
 export const ExportFormatSchema = z.enum([
   "fcpxml",
   "resolve-edl",
   "premiere-xml",
-  // The pre-cut project: markers annotate an untouched take; this one applies
-  // the cutlist and carries the render's camera motion as editable keyframes
-  // (plan 2026-08-13). A distinct name, not a flag on premiere-xml — the two
-  // answer different questions ("review my cuts" vs "hand me the edit").
   "premiere-project",
+  "cut-clip",
 ]);
 export type ExportFormat = z.infer<typeof ExportFormatSchema>;
 
-/** The FILE extension per format — "demo.resolve-edl" would import nowhere. */
 const FORMAT_EXTENSIONS: Record<ExportFormat, string> = {
   fcpxml: "fcpxml",
   "resolve-edl": "edl",
   "premiere-xml": "xml",
-  // NOT bare "xml": the marker format above already owns `<input>.xml`, and
-  // an editor who exported markers yesterday and the project today would
-  // silently clobber the file they sent their editor. Distinct default,
-  // same importable extension.
   "premiere-project": "project.xml",
+  "cut-clip": "cut.mp4",
 };
 
-/**
- * The slice of `render-props.json` the project export needs — SELECTIVE on
- * purpose, and parsed rather than cast (CLAUDE.md): the file is user-visible
- * and hand-editable, so a truncated or tweaked one must error here with a
- * field name, not export a project with NaN trims. `srcStart` and the rest
- * of a caption word are deliberately not asked for: the SRT only needs text
- * and output-time bounds, and legacy files predate `srcStart` (§137).
- */
 const RenderPropsExportSchema = z.object({
   spans: z.array(
     z.object({
@@ -91,19 +63,19 @@ const RenderPropsExportSchema = z.object({
       to: z.number(),
     }),
   ),
-  // Written only when the camera is OFF (produce's absent-means-default
-  // contract) — absent must read as "motion on".
   staticCamera: z.boolean().optional(),
-  // The face-only jump-cut plan (2026-08-16, Task 6). Absent means the
-  // LEGACY 1.07-everywhere punch — every pre-feature workdir exports the
-  // camera its render had. A present-but-mangled plan ERRORS here rather
-  // than falling back: unlike the renderer (which can only degrade
-  // gracefully mid-frame, punchPropsFor → legacy), this export can refuse
-  // with a field name, the posture the schema's own doc comment demands.
   punch: z.object({ scale: z.number(), allowed: z.array(z.boolean()) }).optional(),
 });
 
-/** Same shape as produce's `defaultOutPath`: beside the input, new extension. */
+const RenderPropsCutClipSchema = z.object({
+  spans: RenderPropsExportSchema.shape.spans,
+  captionLines: z.array(
+    z.object({
+      words: z.array(z.object({ text: z.string(), start: z.number(), end: z.number() })),
+    }),
+  ),
+});
+
 export function defaultExportPath(input: string, format: ExportFormat): string {
   return input.replace(/(\.[^.]+)?$/, `.${FORMAT_EXTENSIONS[format]}`);
 }
@@ -117,8 +89,6 @@ export interface AnalyzeOptions {
   noiseDb?: number;
   whisperModel?: string;
   whisperLanguage?: string;
-  /** `--whisper-backend`, already zod-parsed by program.ts; undefined lets a
-   *  configured `whisperUrl` decide (resolveWhisperBackend in produce). */
   whisperBackend?: "local" | "remote";
   blooperMarker?: string;
   collapseRetakes?: boolean;
@@ -129,26 +99,16 @@ export interface AnalyzeOptions {
 export interface AnalyzeResult {
   workdir: string;
   outPath: string;
-  /** The SRT sidecar — present only for `premiere-project` (two-file format). */
   srtPath?: string;
-  /** Suggested-cut markers — one per remove segment. */
+  wordsPath?: string;
   markerCount: number;
-  /** Informational kept-pause markers (§142 round 2) — counted separately
-   * so the CLI and telemetry can say which is which. */
   pauseCount: number;
   sourceDurationSec: number;
   phaseTimings: PhaseTimings;
 }
 
-/**
- * The I/O glue: run the existing no-render pipeline, read back the
- * `production.json` it wrote, hand it to the pure exporter, write the file.
- * The read-back goes through `ProductionSchema.parse` even though this very
- * run just wrote it — the file is user-visible and hand-editable, and a
- * truncated or tweaked one must error here, not export garbage markers.
- */
 const MARKER_FORMAT_CONFIG: Record<
-  Exclude<ExportFormat, "premiere-project">,
+  Exclude<ExportFormat, "premiere-project" | "cut-clip">,
   { build: (production: ReturnType<typeof ProductionSchema.parse>) => string; detail: string }
 > = {
   "resolve-edl": {
@@ -208,6 +168,67 @@ async function writePremiereProjectExport(
   };
 }
 
+async function writeCutClipExport(
+  result: Awaited<ReturnType<typeof produce>>,
+  production: ReturnType<typeof ProductionSchema.parse>,
+  outPath: string,
+  markerCount: number,
+  pauseCount: number,
+): Promise<AnalyzeResult> {
+  const sourcePath = production.source.path;
+  const isFile = await stat(sourcePath).then((s) => s.isFile(), () => false);
+  if (!isFile) {
+    throw new Error(
+      `cut-clip needs a single input file — ${sourcePath} is not one (a folder of clips cannot be cut-clip exported)`,
+    );
+  }
+  const props = RenderPropsCutClipSchema.parse(
+    JSON.parse(await readFile(join(result.workdir, "render-props.json"), "utf8")),
+  );
+  const { fps, hasAudio } = production.source.probe;
+  const { pieces, durationSec } = cutClipPieces(props.spans, fps);
+  if (pieces.length === 0) throw new Error("cut-clip: the cut keeps nothing to export");
+  const words = cutClipWords(props.captionLines, props.spans, pieces, durationSec);
+  const { ffmpegPath } = loadConfig();
+  const clipArgs = {
+    input: sourcePath,
+    outPath,
+    fps,
+    filter: cutClipFilter(pieces, { hasAudio }),
+    filterScriptPath: join(result.workdir, "cut-clip.filter"),
+    hasAudio,
+  };
+  let built = cutClipArgs(clipArgs);
+  if (built.script) {
+    built = cutClipArgs({ ...clipArgs, scriptStyle: await filterScriptStyle(ffmpegPath) });
+  }
+  const { args, script } = built;
+  if (script) await writeFile(script.path, script.text);
+  try {
+    await run(ffmpegPath, args);
+  } finally {
+    if (script) await rm(script.path, { force: true });
+  }
+  const wordsPath = outPath.replace(/(\.[^.]+)?$/, ".words.json");
+  await writeFile(
+    wordsPath,
+    JSON.stringify(cutClipWordsFile({ clipBasename: basename(outPath), durationSec, words }), null, 2),
+  );
+  console.log(
+    `✓ cut-clip → ${outPath} + ${wordsPath} ` +
+      `(${pieces.length} pieces, ${durationSec.toFixed(1)} s, ${words.length} words)`,
+  );
+  return {
+    workdir: result.workdir,
+    outPath,
+    wordsPath,
+    markerCount,
+    pauseCount,
+    sourceDurationSec: result.sourceDurationSec,
+    phaseTimings: result.phaseTimings,
+  };
+}
+
 export async function runAnalyze(
   inputArg: string,
   opts: AnalyzeOptions,
@@ -241,6 +262,9 @@ export async function runAnalyze(
 
   if (opts.format === "premiere-project") {
     return writePremiereProjectExport(result, production, outPath, markerCount, pauseCount);
+  }
+  if (opts.format === "cut-clip") {
+    return writeCutClipExport(result, production, outPath, markerCount, pauseCount);
   }
 
   const { build, detail } = MARKER_FORMAT_CONFIG[opts.format];

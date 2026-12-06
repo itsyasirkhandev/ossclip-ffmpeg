@@ -110,25 +110,45 @@ export async function measureLevels(opts: { ffmpegPath: string }, audioPath: str
     ],
     { allowNonZero: true },
   );
-  const values: number[] = [];
-  for (const line of `${stdout}\n${stderr}`.split("\n")) {
-    const m = line.match(/lavfi\.astats\.Overall\.RMS_level=(-?[\d.]+|-?inf)/);
+  return levelStatsFromAstats(`${stdout}\n${stderr}`);
+}
+
+/**
+ * The level a window with NO measurable level is given in the series: digital
+ * silence, which astats prints as `-inf` (a gated mic, a muted stretch).
+ */
+export const DIGITAL_SILENCE_DB = -120;
+
+/**
+ * The pure half of `measureLevels`: astats' printed metadata → level stats.
+ * Keeps `-inf`/`nan` slots in place as `DIGITAL_SILENCE_DB` so time-indexed
+ * `windowsDb` never shifts, while deriving floor/speech from finite windows only.
+ */
+export function levelStatsFromAstats(output: string): LevelStats {
+  const windowsDb: number[] = [];
+  const finite: number[] = [];
+  for (const line of output.split("\n")) {
+    const m = line.match(/lavfi\.astats\.Overall\.RMS_level=(-?[\d.]+|-?inf|nan)/);
     if (!m) continue;
-    const v = Number(m[1]);
-    if (Number.isFinite(v)) values.push(v);
+    const v = Number(m[1] === "-inf" ? "-Infinity" : m[1] === "inf" ? "Infinity" : m[1]);
+    if (Number.isFinite(v)) {
+      windowsDb.push(v);
+      finite.push(v);
+    } else {
+      windowsDb.push(DIGITAL_SILENCE_DB);
+    }
   }
-  if (values.length === 0) {
-    // No usable measurement — fall back to the old fixed threshold.
+  if (finite.length === 0) {
     return { floorDb: -60, speechDb: -20, thresholdDb: -35, windowsDb: [], windowSec: WINDOW_SEC };
   }
-  const sorted = [...values].sort((a, b) => a - b);
+  const sorted = [...finite].sort((x, y) => x - y);
   const floorDb = percentile(sorted, 0.1);
   const speechDb = percentile(sorted, 0.9);
   return {
     floorDb,
     speechDb,
     thresholdDb: deriveThreshold(floorDb, speechDb),
-    windowsDb: values,
+    windowsDb,
     windowSec: WINDOW_SEC,
   };
 }

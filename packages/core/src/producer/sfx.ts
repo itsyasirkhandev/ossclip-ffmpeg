@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { ProductionSfxSchema, type Transcript } from "../schema";
+import { ProductionSfxSchema, type Transcript, type Word } from "../schema";
 import { SFX_MEME_TAG, type LoadedSfxSound } from "../sfx-pack";
 import { cappedText, type BeatSheet } from "./beats";
 import { momentSceneId } from "./scene-props";
@@ -69,6 +69,15 @@ export function sfxSceneIds(sheet: BeatSheet): string[] {
   return sheet.moments.flatMap((m, i) => (m.sceneKind === "none" ? [] : [momentSceneId(i)]));
 }
 
+/**
+ * The cut timeline SFX placement is judged against (`TimeMap` satisfies it).
+ * Optional everywhere: when omitted, the source clock stands in.
+ */
+export interface SfxTimeline {
+  mapWord(w: Word): { start: number; end: number } | null;
+  outputDuration: number;
+}
+
 function transcriptRuntime(transcript: Transcript): number {
   const words = transcript.words;
   if (words.length === 0) return 0;
@@ -78,8 +87,9 @@ function transcriptRuntime(transcript: Transcript): number {
 export function sfxBudget(
   transcript: Transcript,
   level: SfxLevel,
+  timeline?: SfxTimeline,
 ): { max: number; runtimeSec: number } {
-  const runtimeSec = transcriptRuntime(transcript);
+  const runtimeSec = timeline ? timeline.outputDuration : transcriptRuntime(transcript);
   const byRate = Math.floor((SFX_PER_MIN[level] * runtimeSec) / 60 + 1e-6);
   return { max: Math.max(SFX_MIN_PLACEMENTS[level], byRate), runtimeSec };
 }
@@ -115,11 +125,17 @@ export function buildSfxUserPrompt(
   sheet: BeatSheet,
   sounds: readonly LoadedSfxSound[],
   level: SfxLevel,
+  timeline?: SfxTimeline,
 ): string {
   const eligible = eligibleSfxSounds(sounds, level);
   const menu = eligible.map((s) => `- ${s.id}: ${s.whenToUse}`).join("\n");
-  const words = transcript.words.map((w, i) => `[${i}]${w.text}`).join(" ");
-  const { max, runtimeSec } = sfxBudget(transcript, level);
+  const isCutWord = (i: number): boolean =>
+    timeline !== undefined && timeline.mapWord(transcript.words[i]!) === null;
+  const anyCut = transcript.words.some((_, i) => isCutWord(i));
+  const words = transcript.words
+    .map((w, i) => (isCutWord(i) ? `[${i}]⟦${w.text}⟧` : `[${i}]${w.text}`))
+    .join(" ");
+  const { max, runtimeSec } = sfxBudget(transcript, level, timeline);
   const moments = sheet.moments
     .map(
       (m, i) =>
@@ -134,6 +150,10 @@ export function buildSfxUserPrompt(
     `Sound library (use these ids and nothing else):\n${menu}\n\n` +
     `Graphics plan (hook: "${sheet.hook}") — a graphic ENTERS at its first word, ` +
     `and [scene-N] is the id to put in "sceneId" when a sound marks that entrance:\n${moments}\n\n` +
+    (anyCut
+      ? "Words wrapped in ⟦ ⟧ were CUT from the video — never anchor an effect on one; " +
+        "it would never play.\n\n"
+      : "") +
     `Word-indexed transcript (word indices refer to THIS list):\n${words}`
   );
 }
@@ -161,50 +181,82 @@ function stripUnknownSceneId(
   return withoutScene;
 }
 
+function validateSfxSound(
+  placement: SfxPlacement,
+  byId: ReadonlyMap<string, LoadedSfxSound>,
+  level: SfxLevel,
+): Omit<SfxValidationIssue, "placement"> | null {
+  const sound = byId.get(placement.soundId);
+  if (!sound) {
+    return { reason: "unknown sound", issue: `unknown soundId "${placement.soundId}"` };
+  }
+  if (level !== "meme" && sound.tags.includes(SFX_MEME_TAG)) {
+    return { reason: "meme level", issue: `"${placement.soundId}" is meme-tagged; level is ${level}` };
+  }
+  return null;
+}
+
+function validateSfxAnchor(
+  placement: SfxPlacement,
+  transcript: Transcript,
+  timeline?: SfxTimeline,
+): Omit<SfxValidationIssue, "placement"> | null {
+  const maxIndex = transcript.words.length - 1;
+  if (!Number.isInteger(placement.word) || placement.word < 0 || placement.word > maxIndex) {
+    return {
+      reason: "outside transcript",
+      issue: `word ${placement.word} beyond transcript (${Math.max(0, maxIndex)})`,
+    };
+  }
+  if (timeline && timeline.mapWord(transcript.words[placement.word]!) === null) {
+    return {
+      reason: "cut word",
+      issue: `"${placement.soundId}" anchors on word ${placement.word}, which the cut removes`,
+    };
+  }
+  return null;
+}
+
 function validateSfxCandidate(
   placement: SfxPlacement,
   index: number,
   byId: ReadonlyMap<string, LoadedSfxSound>,
   knownScenes: ReadonlySet<string>,
   level: SfxLevel,
-  maxIndex: number,
+  transcript: Transcript,
   issues: SfxValidationIssue[],
+  timeline?: SfxTimeline,
 ): IndexedPlacement | undefined {
-  const sound = byId.get(placement.soundId);
-  if (!sound) {
-    issues.push({ placement: index, reason: "unknown sound", issue: `unknown soundId "${placement.soundId}"` });
-    return undefined;
-  }
-  if (level !== "meme" && sound.tags.includes(SFX_MEME_TAG)) {
-    issues.push({
-      placement: index,
-      reason: "meme level",
-      issue: `"${placement.soundId}" is meme-tagged; level is ${level}`,
-    });
-    return undefined;
-  }
-  if (!Number.isInteger(placement.word) || placement.word < 0 || placement.word > maxIndex) {
-    issues.push({
-      placement: index,
-      reason: "outside transcript",
-      issue: `word ${placement.word} beyond transcript (${Math.max(0, maxIndex)})`,
-    });
+  const rejected =
+    validateSfxSound(placement, byId, level) ?? validateSfxAnchor(placement, transcript, timeline);
+  if (rejected) {
+    issues.push({ placement: index, ...rejected });
     return undefined;
   }
   return { index, placement: stripUnknownSceneId(placement, index, knownScenes, issues) };
+}
+
+function placementClockStart(
+  placement: SfxPlacement,
+  transcript: Transcript,
+  timeline?: SfxTimeline,
+): number {
+  const word = transcript.words[placement.word]!;
+  return timeline ? (timeline.mapWord(word)?.start ?? word.start) : word.start;
 }
 
 function enforceSfxSpacing(
   sorted: readonly IndexedPlacement[],
   transcript: Transcript,
   issues: SfxValidationIssue[],
+  timeline?: SfxTimeline,
 ): IndexedPlacement[] {
   const spaced: IndexedPlacement[] = [];
   for (const entry of sorted) {
     const prev = spaced[spaced.length - 1];
-    const currStart = transcript.words[entry.placement.word]!.start;
+    const currStart = placementClockStart(entry.placement, transcript, timeline);
     if (prev) {
-      const gap = currStart - transcript.words[prev.placement.word]!.start;
+      const gap = currStart - placementClockStart(prev.placement, transcript, timeline);
       if (gap < SFX_MIN_SPACING_SEC - 1e-6) {
         issues.push({
           placement: entry.index,
@@ -263,11 +315,11 @@ export function normalizeSfxPlan(
   sounds: readonly LoadedSfxSound[],
   level: SfxLevel,
   sheet: BeatSheet,
+  timeline?: SfxTimeline,
 ): { plan: SfxPlan; issues: SfxValidationIssue[] } {
   const issues: SfxValidationIssue[] = [];
   const byId = new Map(sounds.map((s) => [s.id, s]));
   const knownScenes = new Set(sfxSceneIds(sheet));
-  const maxIndex = transcript.words.length - 1;
 
   const kept: IndexedPlacement[] = [];
   for (let i = 0; i < plan.placements.length; i++) {
@@ -277,15 +329,16 @@ export function normalizeSfxPlan(
       byId,
       knownScenes,
       level,
-      maxIndex,
+      transcript,
       issues,
+      timeline,
     );
     if (valid) kept.push(valid);
   }
 
   kept.sort((a, b) => a.placement.word - b.placement.word || a.index - b.index);
-  const spaced = enforceSfxSpacing(kept, transcript, issues);
-  const budgeted = enforceSfxBudget(spaced, sfxBudget(transcript, level).max, level, issues);
+  const spaced = enforceSfxSpacing(kept, transcript, issues, timeline);
+  const budgeted = enforceSfxBudget(spaced, sfxBudget(transcript, level, timeline).max, level, issues);
   const placements = parseSurvivingPlacements(budgeted, issues);
   return { plan: { placements }, issues };
 }
@@ -315,16 +368,17 @@ export async function generateSfxPlan(
   sheet: BeatSheet,
   sounds: readonly LoadedSfxSound[],
   level: SfxLevel,
+  timeline?: SfxTimeline,
 ): Promise<{ plan: SfxPlan; issues: SfxValidationIssue[]; planned: number }> {
   const raw = await provider.complete({
     system: SFX_SYSTEM,
-    user: buildSfxUserPrompt(transcript, sheet, sounds, level),
+    user: buildSfxUserPrompt(transcript, sheet, sounds, level, timeline),
     schema: SfxPlanSchema,
     schemaName: "sfx_plan",
     tier: "mechanical",
   });
   return {
-    ...normalizeSfxPlan(raw, transcript, sounds, level, sheet),
+    ...normalizeSfxPlan(raw, transcript, sounds, level, sheet, timeline),
     planned: raw.placements.length,
   };
 }

@@ -8,8 +8,13 @@ import {
   encodeUploadAudio,
   loadConfig,
   openaiTranscriptionsUrl,
+  run,
   runWhisper,
+  sliceWavArgs,
+  stitchTakeTranscripts,
+  takeWindows,
   whisperPromptFor,
+  type TakeWindow,
   type Transcript,
 } from "@ossclip/core";
 import { expandHome } from "../paths";
@@ -33,41 +38,69 @@ import { preflight } from "./fs-helpers";
 import type { MediaTools, ProduceOptions } from "./types";
 
 
+async function decodeByTake(
+  args: {
+    tools: MediaTools;
+    audioPath: string;
+    work: string;
+    folderClipDurations: number[] | null;
+  },
+  decode: (wav: string, tag: string) => Promise<Transcript>,
+): Promise<Transcript> {
+  if (args.folderClipDurations === null || args.folderClipDurations.length < 2) {
+    return decode(args.audioPath, "");
+  }
+  const parts: Array<{ window: TakeWindow; transcript: Transcript }> = [];
+  for (const [i, window] of takeWindows(args.folderClipDurations).entries()) {
+    const wav = join(args.work, `audio-clip-${i + 1}.wav`);
+    await run(args.tools.ffmpegPath, sliceWavArgs(args.audioPath, wav, window));
+    try {
+      parts.push({ window, transcript: await decode(wav, `-clip-${i + 1}`) });
+    } finally {
+      await rm(wav, { force: true });
+    }
+  }
+  return stitchTakeTranscripts(parts);
+}
+
 async function runRemoteWhisper(args: {
   backend: { kind: "remote"; baseUrl: string; model: string; apiKey?: string };
   tools: MediaTools;
   audioPath: string;
   work: string;
+  folderClipDurations: number[] | null;
   requestedKey: TranscriptKey;
   dictionary: string[];
   phases: PhaseTimer;
 }): Promise<Transcript> {
   const host = remoteWhisperHost(args.backend.baseUrl);
-  const uploadPath = join(args.work, "audio-upload.ogg");
   return args.phases.time("transcribe", async () => {
-    await encodeUploadAudio(args.tools, args.audioPath, uploadPath);
-    const bytes = statSync(uploadPath).size;
-    if (bytes > REMOTE_UPLOAD_MAX_BYTES) {
-      throw new Error(
-        `the compressed audio is ${(bytes / 1_000_000).toFixed(1)} MB, over the ` +
-          `${(REMOTE_UPLOAD_MAX_BYTES / 1_000_000).toFixed(0)} MB single-file limit for remote ` +
-          `transcription (about 100 minutes of speech at this bitrate).\n` +
-          `Transcribe locally with --whisper-backend local, split the take, or point ` +
-          `OSSCLIP_WHISPER_URL at a server with a larger cap (Groq's dev tier allows 100 MB).`,
-      );
-    }
     const anim = isInteractive()
       ? new StageAnimator("REMOTE ASR", `Transcribing via ${host} (${args.backend.model})...`, "whisper").start()
       : null;
     if (!anim) console.log(`▸ transcribing remotely (${host}, ${args.backend.model})…`);
     try {
-      return await createOpenAiCompatibleProvider({
-        baseUrl: args.backend.baseUrl,
-        model: args.backend.model,
-        ...(args.backend.apiKey !== undefined ? { apiKey: args.backend.apiKey } : {}),
-      }).transcribe(uploadPath, {
-        language: args.requestedKey.language,
-        prompt: whisperPromptFor(args.dictionary),
+      return await decodeByTake(args, async (wav, tag) => {
+        const uploadPath = join(args.work, `audio-upload${tag}.ogg`);
+        await encodeUploadAudio(args.tools, wav, uploadPath);
+        const bytes = statSync(uploadPath).size;
+        if (bytes > REMOTE_UPLOAD_MAX_BYTES) {
+          throw new Error(
+            `the compressed audio is ${(bytes / 1_000_000).toFixed(1)} MB, over the ` +
+              `${(REMOTE_UPLOAD_MAX_BYTES / 1_000_000).toFixed(0)} MB single-file limit for remote ` +
+              `transcription (about 100 minutes of speech at this bitrate).\n` +
+              `Transcribe locally with --whisper-backend local, split the take, or point ` +
+              `OSSCLIP_WHISPER_URL at a server with a larger cap (Groq's dev tier allows 100 MB).`,
+          );
+        }
+        return createOpenAiCompatibleProvider({
+          baseUrl: args.backend.baseUrl,
+          model: args.backend.model,
+          ...(args.backend.apiKey !== undefined ? { apiKey: args.backend.apiKey } : {}),
+        }).transcribe(uploadPath, {
+          language: args.requestedKey.language,
+          prompt: whisperPromptFor(args.dictionary),
+        });
       });
     } finally {
       anim?.stop();
@@ -77,8 +110,10 @@ async function runRemoteWhisper(args: {
 
 async function runLocalWhisper(args: {
   cfg: ReturnType<typeof loadConfig>;
+  tools: MediaTools;
   audioPath: string;
   work: string;
+  folderClipDurations: number[] | null;
   requestedKey: TranscriptKey;
   dictionary: string[];
   phases: PhaseTimer;
@@ -101,16 +136,18 @@ async function runLocalWhisper(args: {
     : null;
   if (!whisperAnim) console.log(`▸ transcribing (${basename(modelPath)})…`);
   const transcript = await args.phases.time("transcribe", () =>
-    runWhisper(
-      {
-        whisperPath: args.cfg.whisperPath,
-        modelPath,
-        outBase: join(args.work, "whisper"),
-        language: args.requestedKey.language,
-        ...(args.requestedKey.translate === true ? { translate: true } : {}),
-        prompt: whisperPromptFor(args.dictionary),
-      },
-      args.audioPath,
+    decodeByTake(args, (wav, tag) =>
+      runWhisper(
+        {
+          whisperPath: args.cfg.whisperPath,
+          modelPath,
+          outBase: join(args.work, `whisper${tag}`),
+          language: args.requestedKey.language,
+          ...(args.requestedKey.translate === true ? { translate: true } : {}),
+          prompt: whisperPromptFor(args.dictionary),
+        },
+        wav,
+      ),
     ),
   );
   if (whisperAnim) whisperAnim.stop();
@@ -178,10 +215,11 @@ export async function runTranscribeStage(args: {
   tools: MediaTools;
   work: string;
   audioPath: string;
+  folderClipDurations: number[] | null;
   dictionary: string[];
   phases: PhaseTimer;
-}): Promise<{ transcript: Transcript; requestedKey: TranscriptKey }> {
-  const { opts, cfg, tools, work, audioPath, dictionary, phases } = args;
+}) {
+  const { opts, cfg, tools, work, audioPath, folderClipDurations, dictionary, phases } = args;
   const transcriptCache = join(work, "transcript.json");
   const transcriptKeyPath = join(work, "transcript-key.json");
   const { backend, requestedKey } = buildRequestedTranscriptKey(opts, cfg, dictionary);
@@ -214,11 +252,11 @@ export async function runTranscribeStage(args: {
     }
     transcript =
       backend.kind === "remote"
-        ? await runRemoteWhisper({ backend, tools, audioPath, work, requestedKey, dictionary, phases })
-        : await runLocalWhisper({ cfg, audioPath, work, requestedKey, dictionary, phases });
+        ? await runRemoteWhisper({ backend, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases })
+        : await runLocalWhisper({ cfg, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases });
     console.log(`▸ transcribed ${transcript.words.length} words`);
     await writeFile(transcriptKeyPath, JSON.stringify(requestedKey, null, 2));
   }
   await writeFile(transcriptCache, JSON.stringify(transcript, null, 2));
-  return { transcript, requestedKey };
+  return { transcript, requestedKey, backend };
 }

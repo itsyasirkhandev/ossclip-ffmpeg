@@ -1,13 +1,15 @@
 import { z } from "zod/v4";
 import { ColorGradeSchema } from "./color-grade";
 import { FrameStyleSchema } from "./frame-style";
-import { ThemeSchema } from "./scene-schema";
+import { ThemeSchema, type Theme } from "./scene-schema";
 import {
   OverlayEntrySnapshotSchema,
   OverlayPlacementSchema,
   RemovalReasonSchema,
 } from "./schema";
 import { RedactionSchema } from "./redactions";
+import { AddedSceneSchema } from "./added-scenes";
+import { normalizeTakeLooks } from "./take-looks";
 import {
   CaptionEditSchema,
   MIN_CAPTION_SEC,
@@ -18,9 +20,25 @@ import {
   SplitSchema,
 } from "./overrides-scene-schema";
 
+
+const ThemeOverrideSchema = z.object(
+  Object.fromEntries(
+    Object.entries(ThemeSchema.shape).map(([key, field]) => [
+      key,
+      (field instanceof z.ZodDefault ? field.unwrap() : field).optional(),
+    ]),
+  ) as unknown as { [K in keyof typeof ThemeSchema.shape]: z.ZodOptional<z.ZodTypeAny> },
+) as z.ZodType<Partial<Theme>>;
+
+const TakeLookEntryInputSchema = z.object({
+  srcIn: z.number(),
+  srcOut: z.number(),
+  look: SceneOverrideSchema.pick({ video: true, pip: true, layout: true, captionY: true, captionScale: true }),
+});
+
 export const OverrideDocSchema = z.object({
   /** Global style tokens — the look is a system, so these are not per-element. */
-  theme: ThemeSchema.partial().default({}),
+  theme: ThemeOverrideSchema.default({}),
   /**
    * Doc-global color grade — the `ColorGradeSchema` shape, or `false` for
    * "explicitly no grade on this project". Doc-global like `theme`: a grade
@@ -52,6 +70,11 @@ export const OverrideDocSchema = z.object({
    * hide, neither can force captions back on over the other.
    */
   captionsHidden: z.boolean().optional(),
+  /**
+   * Global graphics OFF switch: leaves out every graphic cue and image
+   * overlay in the preview and the render. Absent means visible.
+   */
+  graphicsHidden: z.boolean().optional(),
   /**
    * Doc-global frame styling — background plus the padding/radius/shadow/
    * border chrome. Doc-global like `theme`: the frame around the picture is
@@ -405,6 +428,20 @@ export const OverrideDocSchema = z.object({
       entries: z.array(OverlayEntrySnapshotSchema).default([]),
       skippedSuggestions: z.array(z.string()).optional(),
     })
+    .optional(),
+  /** Template graphics the author added in the editor. */
+  addedScenes: z.array(AddedSceneSchema).optional(),
+  /** Take looks attached to SOURCE time, normalized on parse. */
+  takeLooks: z
+    .array(z.unknown())
+    .transform((raw) =>
+      normalizeTakeLooks(
+        raw.flatMap((item) => {
+          const parsed = TakeLookEntryInputSchema.safeParse(item);
+          return parsed.success ? [parsed.data] : [];
+        }),
+      ),
+    )
     .optional(),
 });
 export type OverrideDoc = z.infer<typeof OverrideDocSchema>;

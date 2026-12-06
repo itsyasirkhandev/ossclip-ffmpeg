@@ -90,7 +90,7 @@ function spawnRenderChild(ctx: EditContext, cmd: RecordedCommand, args: string[]
   const child = spawn(cmd.execPath, [...cmd.execArgv, cmd.script, ...args], {
     cwd: cmd.cwd,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, OSSCLIP_REPLAY_WORKDIR: ctx.workdir! },
+    env: { ...process.env, INIT_CWD: cmd.cwd, OSSCLIP_REPLAY_WORKDIR: ctx.workdir! },
   });
   ctx.renderChild = child;
   child.stdout?.on("data", ctx.pushLines);

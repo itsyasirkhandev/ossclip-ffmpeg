@@ -3,10 +3,8 @@ import type { TranscriptEditActions } from "./transcriptPanelActions";
 import type { TranscriptCore } from "./transcriptPanelCore";
 import type { TranscriptPanelProps } from "./transcriptPanelState";
 import {
-  chevron,
   deleteFlyout,
   floatingMenu,
-  IDENTITY_SEC,
   menuItem,
   menuLabel,
   rangeTextarea,
@@ -28,8 +26,6 @@ const MenuItem: React.FC<
       {...rest}
       style={{
         ...menuItem,
-        // One step LIGHTER than the surface it sits on (#262630) — the old
-        // #23232E was a step DARKER, so hover read as a hole in the bar.
         ...(hover && !rest.disabled ? { background: "#34343F" } : {}),
         ...(rest.disabled ? { opacity: 0.5, cursor: "default" } : {}),
       }}
@@ -40,15 +36,6 @@ const MenuItem: React.FC<
     </button>
   );
 };
-
-/**
- * One edge of the nudged span: a 12px transparent hit zone with a 2px grip
- * line down its middle. The zone is deliberately six times the grip — the
- * strip is 48px tall and the two handles can sit a few px apart on a short
- * word, so the pointer needs slack the eye does not. Hover state is local
- * (the `MenuItem` rule: inline styles cannot express `:hover`, and these are
- * the popover's only hover consumers).
- */
 
 const TranscriptDeleteAllOptions: React.FC<{
   deleteAll: NonNullable<TranscriptCore["deleteAll"]>;
@@ -260,6 +247,9 @@ const TranscriptDeleteActionGroup: React.FC<{
   );
 };
 
+const ANCHORLESS_MSG =
+  "A selected word has no source anchor (this project predates them). Re-run produce first.";
+
 const TranscriptEditTimingButtons: React.FC<{
   selected: TranscriptCore["selected"];
   anySelectedAnchorless: boolean;
@@ -276,50 +266,57 @@ const TranscriptEditTimingButtons: React.FC<{
   openTiming,
 }) => (
   <>
-            <MenuItem
-              data-testid="transcript-edit-range"
-              onClick={openRangeEdit}
-              disabled={anySelectedAnchorless}
-              title={
-                anySelectedAnchorless
-                  ? // The §137 refusal, same wording as the delete items: a
-                    // word with no source anchor cannot carry an edit.
-                    "A selected word has no source anchor (this project predates them). Re-run produce first."
-                  : selectionRangeEntry !== undefined
-                    ? // The gesture expands to the covered entry's whole run
-                      // (`openRangeEdit`) — say so, instead of promising a
-                      // 1:1 retype a covered word cannot carry.
-                      "Re-edit the rewritten range this selection touches"
-                    : selected.length === 1
-                      ? "Retype this word (1:1, same as double-click)"
-                      : "Rewrite these words as free text (word count may change)"
-              }
-            >
-              Edit
-            </MenuItem>
-            <MenuItem
-              data-testid="transcript-timing"
-              onClick={openTiming}
-              // ANY selection size: the gesture snaps to the CAPTIONS the
-              // selected words sit in, so one word and a whole paragraph are
-              // the same code path — and the title names the captions rather
-              // than the words, because that is what a nudge moves.
-              disabled={selected.length === 0 || anySelectedAnchorless}
-              title={
-                anySelectedAnchorless
-                  ? // The §137 refusal — a timing nudge is keyed by the
-                    // caption's first word's source anchor like every other
-                    // caption edit.
-                    "A selected word has no source anchor (this project predates them). Re-run produce first."
-                  : selectedCaptionCount === 1
-                    ? "Adjust when this caption appears and leaves"
-                    : `Adjust when these ${selectedCaptionCount} captions appear and leave`
-              }
-            >
-              Timing
-            </MenuItem>
+    <MenuItem
+      data-testid="transcript-edit-range"
+      onClick={openRangeEdit}
+      disabled={anySelectedAnchorless}
+      title={
+        anySelectedAnchorless
+          ? ANCHORLESS_MSG
+          : selectionRangeEntry !== undefined
+            ? "Re-edit the rewritten range this selection touches"
+            : selected.length === 1
+              ? "Retype this word (1:1, same as double-click)"
+              : "Rewrite these words as free text (word count may change)"
+      }
+    >
+      Edit
+    </MenuItem>
+    <MenuItem
+      data-testid="transcript-timing"
+      onClick={openTiming}
+      disabled={selected.length === 0 || anySelectedAnchorless}
+      title={
+        anySelectedAnchorless
+          ? ANCHORLESS_MSG
+          : selectedCaptionCount === 1
+            ? "Adjust when this caption appears and leaves"
+            : `Adjust when these ${selectedCaptionCount} captions appear and leave`
+      }
+    >
+      Timing
+    </MenuItem>
   </>
 );
+
+const TranscriptAddGraphicButton: React.FC<{
+  visible: boolean;
+  disabled: boolean;
+  anySelectedAnchorless: boolean;
+  onClick: () => void;
+}> = ({ visible, disabled, anySelectedAnchorless, onClick }) => {
+  if (!visible) return null;
+  return (
+    <MenuItem
+      data-testid="transcript-add-graphic"
+      onClick={onClick}
+      disabled={disabled}
+      title={anySelectedAnchorless ? ANCHORLESS_MSG : "Add a template graphic over these words"}
+    >
+      Add graphic…
+    </MenuItem>
+  );
+};
 
 export const TranscriptSelectionMenu: React.FC<{
   props: TranscriptPanelProps;
@@ -327,19 +324,7 @@ export const TranscriptSelectionMenu: React.FC<{
   editActions: TranscriptEditActions;
   timingState: TranscriptTiming;
 }> = ({ props, core, editActions, timingState }) => {
-  const {
-  baseLines,
-  liveLines,
-  timingLines,
-  fps,
-  playerRef,
-  edits,
-  onDeleteWords,
-  width,
-  workdir,
-  toPlayerSec = IDENTITY_SEC,
-  fromPlayerSec = IDENTITY_SEC,
-  } = props;
+  const { onDeleteWords, onAddGraphic } = props;
   const {
     sel,
     setSel,
@@ -360,6 +345,7 @@ export const TranscriptSelectionMenu: React.FC<{
   } = core;
   const {
     openRangeEdit,
+    openAddGraphic,
     requestDelete,
     hideSelection,
     hideAllOccurrences,
@@ -368,53 +354,53 @@ export const TranscriptSelectionMenu: React.FC<{
   const { selectedCaptionCount, openTiming } = timingState;
   return (
     <>
-        {sel !== null &&
-        menuPos !== null &&
-        editing === null &&
-        rangeEditing === null &&
-        timing === null ? (
-          <div
-            data-testid="transcript-selection-menu"
-            role="menu"
-            ref={attachMenuRef}
-            // CHROME, not content (field screenshot 2026-08-18 round 5): the
-            // bar inherits the body's `dir="rtl"` on an Urdu transcript,
-            // which reversed the whole button row — `word 1 · Delete ·
-            // Timing · Edit`, with the count reading as the leading label.
-            // Its labels are English UI strings whose order is a designed
-            // sequence, so it is pinned LTR like every other menu in the app.
-            dir="ltr"
-            style={{ ...floatingMenu, top: menuPos.top, left: menuPos.left }}
-          >
-            <TranscriptEditTimingButtons
-              selected={selected}
-              anySelectedAnchorless={anySelectedAnchorless}
-              selectionRangeEntry={selectionRangeEntry}
-              selectedCaptionCount={selectedCaptionCount}
-              openRangeEdit={openRangeEdit}
-              openTiming={openTiming}
-            />
-            <TranscriptDeleteActionGroup
-              allSelectedHidden={allSelectedHidden}
-              anySelectedAnchorless={anySelectedAnchorless}
-              deleteOpen={deleteOpen}
-              setDeleteOpen={setDeleteOpen}
-              deleteAllOpen={deleteAllOpen}
-              setDeleteAllOpen={setDeleteAllOpen}
-              deleteAll={deleteAll}
-              requestDelete={requestDelete}
-              hideSelection={hideSelection}
-              hideAllOccurrences={hideAllOccurrences}
-              restoreSelection={restoreSelection}
-              setSel={setSel}
-              selected={selected}
-              onDeleteWords={onDeleteWords}
-            />
-            <span style={menuLabel}>
-              {selected.length} word{selected.length === 1 ? "" : "s"}
-            </span>
-          </div>
-        ) : null}
+      {sel !== null &&
+      menuPos !== null &&
+      editing === null &&
+      rangeEditing === null &&
+      timing === null ? (
+        <div
+          data-testid="transcript-selection-menu"
+          role="menu"
+          ref={attachMenuRef}
+          dir="ltr"
+          style={{ ...floatingMenu, top: menuPos.top, left: menuPos.left }}
+        >
+          <TranscriptEditTimingButtons
+            selected={selected}
+            anySelectedAnchorless={anySelectedAnchorless}
+            selectionRangeEntry={selectionRangeEntry}
+            selectedCaptionCount={selectedCaptionCount}
+            openRangeEdit={openRangeEdit}
+            openTiming={openTiming}
+          />
+          <TranscriptAddGraphicButton
+            visible={onAddGraphic !== undefined}
+            disabled={selected.length === 0 || anySelectedAnchorless}
+            anySelectedAnchorless={anySelectedAnchorless}
+            onClick={openAddGraphic}
+          />
+          <TranscriptDeleteActionGroup
+            allSelectedHidden={allSelectedHidden}
+            anySelectedAnchorless={anySelectedAnchorless}
+            deleteOpen={deleteOpen}
+            setDeleteOpen={setDeleteOpen}
+            deleteAllOpen={deleteAllOpen}
+            setDeleteAllOpen={setDeleteAllOpen}
+            deleteAll={deleteAll}
+            requestDelete={requestDelete}
+            hideSelection={hideSelection}
+            hideAllOccurrences={hideAllOccurrences}
+            restoreSelection={restoreSelection}
+            setSel={setSel}
+            selected={selected}
+            onDeleteWords={onDeleteWords}
+          />
+          <span style={menuLabel}>
+            {selected.length} word{selected.length === 1 ? "" : "s"}
+          </span>
+        </div>
+      ) : null}
     </>
   );
 };
@@ -433,20 +419,15 @@ export const TranscriptRangePopover: React.FC<{
   const { commitRange, commitRangeAll } = editActions;
   return (
     <>
-        {rangeEditing !== null && menuPos !== null ? (
+      {rangeEditing !== null && menuPos !== null ? (
         <div
           data-testid="transcript-range-popover"
           ref={attachMenuRef}
-          // The popover's CHROME is LTR (the bar's rule) — its Apply/Cancel
-          // row is a designed sequence. The textarea inside carries its own
-          // `dir="auto"`, so an Urdu rewrite still types right-to-left.
           dir="ltr"
           style={{
             ...floatingMenu,
             top: menuPos.top,
             left: menuPos.left,
-            // The bar is a row now; the popover stacks its textarea over
-            // the button row.
             flexDirection: "column",
             alignItems: "stretch",
             gap: 6,
@@ -457,17 +438,11 @@ export const TranscriptRangePopover: React.FC<{
             aria-label="Edit selected words"
             data-testid="transcript-range-edit"
             rows={3}
-            // The box holds TRANSCRIPT text, so it keeps a first-strong base
-            // even though its container is pinned LTR chrome — `auto` is the
-            // per-value resolution `panelDir` does for the body, delegated to
-            // the browser because the value changes as the user types.
             dir="auto"
             style={rangeTextarea}
             value={rangeEditing.draft}
             onChange={(e) => setRangeEditing({ ...rangeEditing, draft: e.target.value })}
             onKeyDown={(e) => {
-              // Plain Enter commits (the retype box's contract); shift-Enter
-              // stays a newline for a long rewrite being drafted.
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -508,4 +483,3 @@ export const TranscriptRangePopover: React.FC<{
     </>
   );
 };
-

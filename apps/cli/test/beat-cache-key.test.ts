@@ -98,3 +98,29 @@ describe("beatCacheKeyCandidates", () => {
     ]);
   });
 });
+
+describe("cut words in the plan keys", () => {
+  const beat = {
+    promptVersion: PRODUCER_PROMPT_VERSION,
+    providerName: "gemini" as const,
+    llmModel: null,
+    intent: "",
+    cleanup: "standard" as const,
+    words: ["one", "two", "three"],
+    aspect: "9:16" as const,
+  };
+  const clip = { ...beat, clipTargetSec: 60 };
+
+  it("a different cut set misses", () => {
+    expect(beatSheetCacheKey({ ...beat, cutWords: [0, 1] })).not.toBe(
+      beatSheetCacheKey({ ...beat, cutWords: [1] }),
+    );
+    expect(beatSheetCacheKey({ ...beat, cutWords: [0] })).not.toBe(beatSheetCacheKey(beat));
+    expect(clipWindowCacheKey({ ...clip, cutWords: [0] })).not.toBe(clipWindowCacheKey(clip));
+  });
+
+  it("an empty cut set keeps the old key", () => {
+    expect(beatSheetCacheKey({ ...beat, cutWords: [] })).toBe(beatSheetCacheKey(beat));
+    expect(clipWindowCacheKey({ ...clip, cutWords: [] })).toBe(clipWindowCacheKey(clip));
+  });
+});

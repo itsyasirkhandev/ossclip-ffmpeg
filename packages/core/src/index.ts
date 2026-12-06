@@ -1,6 +1,11 @@
 export * from "./schema";
 export * from "./scene-schema";
 export * from "./overrides";
+export * from "./added-scenes";
+export * from "./scene-props-controls";
+export * from "./take-halves";
+export * from "./take-looks";
+export * from "./take-looks-migrate";
 // Pure (zod + maths, no I/O): safe on both entries, and produce needs the
 // wallpaper catalog helpers the editor's picker also reads.
 export * from "./frame-style";
@@ -58,3 +63,9 @@ export * from "./redact-detect";
 export { run } from "./exec";
 
 export { removeLibraryEntry, updateLibraryEntry, type LibraryEntryUpdate } from "./overlay-library-manage";
+export * from "./export-cut-clip";
+export * from "./ffmpeg-script";
+export * from "./caption-retime";
+export * from "./cut-check";
+export * from "./cut-edge-snap";
+export * from "./caption-spread";

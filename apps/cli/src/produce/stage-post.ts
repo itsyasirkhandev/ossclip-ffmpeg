@@ -65,6 +65,7 @@ export interface CoverRenderStageArgs {
   theme: Theme;
   beatSheet: { hook: string; coverText?: string } | undefined;
   sourceTextRegions: Parameters<typeof regionsDuring>[0];
+  map: TimeMap;
 }
 
 export interface PostRenderStageArgs extends CoverRenderStageArgs {
@@ -168,7 +169,8 @@ async function maybeRenderCoverImage(args: CoverRenderStageArgs): Promise<void> 
   const { cover, heldCover } = await resolveCoverPlan(args);
   if (cover === "none") return;
 
-  const pick = await pickCoverFrame(args.tools, args.input, args.sourceDuration, {
+  const pick = await pickCoverFrame(args.tools, args.input, args.map.outputDuration, {
+    toSource: (t) => args.map.toSource(t),
     cacheDir: args.work,
     cropVf: args.cropVf,
     subject: faceSubject(args.faceBox),
@@ -318,7 +320,7 @@ async function runYoutubeAndThumbnailOutputs(
     audience: args.audience,
     brief: args.thumbnailBrief,
     titleAngle: packTitle,
-    transcriptWords: args.transcript.words.map((w) => w.text),
+    transcriptWords: args.transcript.words.filter((w) => args.map.mapWord(w) !== null).map((w) => w.text),
     time: (fn) => args.phases.time("llm", fn),
   });
   await maybeRunThumbnailRetry(thumbnail, args.interactive, args.geminiKey, thumbnailModel);

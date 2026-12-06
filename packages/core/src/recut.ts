@@ -1,5 +1,5 @@
-import { isSrcTiming, SPLIT_MIN_PIECE_SEC, type OverrideDoc } from "./overrides";
-import type { Segment } from "./schema";
+import { captionKeyFor, isSrcTiming, SPLIT_MIN_PIECE_SEC, type OverrideDoc } from "./overrides";
+import type { Segment, Word } from "./schema";
 import { mapsClose, TimeMap } from "./timemap";
 
 /**
@@ -390,6 +390,32 @@ export interface ApplyUserCutsResult {
  * compare against — but a `src`-less cut still resolves, falling back to
  * `map` with a report (see `resolveCutSourceRanges`).
  */
+/**
+ * Below this, a kept piece between two removals — one of them the user's —
+ * is a cut that landed a little off, not footage anyone chose.
+ */
+export const MIN_KEEP_ISLAND_SEC = 0.3;
+
+/**
+ * Turn kept islands under MIN_KEEP_ISLAND_SEC into removals, when both
+ * neighbours are removals and at least one is the user's (`reason: "user"`).
+ */
+export function absorbKeepIslands(cutlist: readonly Segment[]): { cutlist: Segment[]; absorbed: Segment[] } {
+  const out = cutlist.map((s) => ({ ...s }));
+  const absorbed: Segment[] = [];
+  for (let k = 1; k < out.length - 1; k++) {
+    const seg = out[k]!;
+    if (seg.kind !== "keep" || seg.srcOut - seg.srcIn >= MIN_KEEP_ISLAND_SEC - 1e-9) continue;
+    const prev = out[k - 1]!;
+    const next = out[k + 1]!;
+    if (prev.kind !== "remove" || next.kind !== "remove") continue;
+    if (prev.reason !== "user" && next.reason !== "user") continue;
+    absorbed.push({ ...seg });
+    out[k] = { srcIn: seg.srcIn, srcOut: seg.srcOut, kind: "remove", reason: "user", confidence: 1 };
+  }
+  return { cutlist: out, absorbed };
+}
+
 export function applyUserCuts(
   doc: OverrideDoc,
   cutlist: readonly Segment[],
@@ -401,9 +427,16 @@ export function applyUserCuts(
   let reports: string[] = [];
   if (doc.cuts.length > 0) {
     const resolved = resolveCutSourceRanges(doc.cuts, priorMap, map);
-    newCutlist = subtractRangesFromCutlist(cutlist, resolved.ranges);
+    const islands = absorbKeepIslands(subtractRangesFromCutlist(cutlist, resolved.ranges));
+    newCutlist = islands.cutlist;
     cuts = resolved.cuts;
     reports = resolved.reports;
+    for (const a of islands.absorbed) {
+      reports.push(
+        `kept scrap ${a.srcIn.toFixed(3)}–${a.srcOut.toFixed(3)}s (${((a.srcOut - a.srcIn) * 1000).toFixed(0)} ms) ` +
+          `between cuts joined the cut — too short to be footage anyone chose`,
+      );
+    }
   }
   const newMap = new TimeMap(newCutlist);
   const removedSec = map.outputDuration - newMap.outputDuration;
@@ -473,29 +506,42 @@ export interface PrunedHides {
  * — a seam instant has a kept-side preimage, `timemap.ts`), so its hide is
  * still doing work and must survive.
  */
-export function pruneHidesInsideCuts(doc: OverrideDoc, cutlist: readonly Segment[]): PrunedHides {
+function indexWordsByCaptionKey(words?: readonly Word[]): Map<string, Word> {
+  const byKey = new Map<string, Word>();
+  for (const w of words ?? []) {
+    const k = captionKeyFor(w.start);
+    if (!byKey.has(k)) byKey.set(k, w);
+  }
+  return byKey;
+}
+
+function isHiddenKeyRemoved(
+  key: string,
+  cutlist: readonly Segment[],
+  byKey: ReadonlyMap<string, Word>,
+  map: TimeMap | null,
+): boolean {
+  const word = byKey.get(key);
+  if (word !== undefined && map !== null) return map.mapWord(word) === null;
+  const srcSec = parseInt(key.slice(1), 10) / 1000;
+  return cutlist.some((seg) => seg.kind === "remove" && srcSec >= seg.srcIn && srcSec < seg.srcOut);
+}
+
+export function pruneHidesInsideCuts(
+  doc: OverrideDoc,
+  cutlist: readonly Segment[],
+  words?: readonly Word[],
+): PrunedHides {
   const pruned: string[] = [];
+  const byKey = indexWordsByCaptionKey(words);
+  const map = byKey.size > 0 ? new TimeMap(cutlist) : null;
   const kept: OverrideDoc["captionWordsHidden"] = {};
   for (const [key, entry] of Object.entries(doc.captionWordsHidden)) {
-    // SOURCE-KEYED ONLY, parsed and not coerced. `captionWordsHidden` is an
-    // unpinned `z.record` (unlike `CaptionRangeEditSchema`'s `/^w\d+$/`), so a
-    // hand-edited or legacy-keyed doc reaches here: a POSITIONAL key like "17"
-    // would slice to "7", parse as 7ms, land inside any early cut and be
-    // deleted with nothing said. The editor guards the identical case and
-    // states the rule (`apps/editor/src/useEdits.ts:587-600`): only §137
-    // `w<ms>` keys carry an interval-testable instant, and an entry this
-    // function cannot honestly locate is KEPT.
     if (!/^w\d+$/.test(key)) {
       kept[key] = entry;
       continue;
     }
-    // `captionKeyFor`'s quantization inverted (`w${Math.round(sec * 1000)}`,
-    // overrides.ts): the key IS the word's source instant, ms-quantized.
-    const srcSec = parseInt(key.slice(1), 10) / 1000;
-    const removed = cutlist.some(
-      (seg) => seg.kind === "remove" && srcSec >= seg.srcIn && srcSec < seg.srcOut,
-    );
-    if (removed) pruned.push(key);
+    if (isHiddenKeyRemoved(key, cutlist, byKey, map)) pruned.push(key);
     else kept[key] = entry;
   }
   if (pruned.length === 0) return { doc, pruned };

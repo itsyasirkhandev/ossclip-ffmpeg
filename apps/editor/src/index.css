@@ -554,3 +554,29 @@ textarea {
     border-radius: 4px;
   }
 }
+
+/* Timeline graphic-block grips and lane label container queries. */
+.ossclip-grip {
+  background: #f472b6;
+  opacity: 0.8;
+}
+
+.ossclip-edge:hover > .ossclip-grip {
+  opacity: 1;
+}
+
+.ossclip-edge.is-selected > .ossclip-grip {
+  background: #dbe4ff;
+}
+
+@container (max-width: 40px) {
+  .ossclip-lane-label {
+    display: none;
+  }
+}
+
+@container (max-width: 56px) {
+  .ossclip-hatch-label {
+    display: none;
+  }
+}

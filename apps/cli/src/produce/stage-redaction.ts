@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import {
   TimeMap,
   buildZoomPlan,
+  captionWordsDiffer,
   detectRedactions,
   formatBloopSpan,
   formatClipTime,
@@ -60,6 +61,7 @@ export interface AccountingReportInputs {
   overlayLine: string | undefined;
   overlayWarnings: string[];
   logoFinderLine: string;
+  cutCheckLines: string[];
   resolvedRedactionsCount: number;
   redactionsLine: string;
   provider: LlmProvider | null;
@@ -195,6 +197,7 @@ function buildAccountingReportSections(args: AccountingReportInputs): string {
     out += `\n${args.overlayLine}\n` + args.overlayWarnings.map((w) => `  ⚠ ${w}\n`).join("");
   }
   out += `\n${args.logoFinderLine}\n`;
+  if (args.cutCheckLines.length > 0) out += `\n${args.cutCheckLines.join("\n")}\n`;
   if (args.resolvedRedactionsCount > 0) {
     out += `\n${args.redactionsLine.replace(/^▸\s*/, "")}\n`;
   }
@@ -303,6 +306,7 @@ export async function runRedactionReportAndMotionStage(
     compiledRedactPatterns: RegExp[];
     overrideDoc: OverrideDoc;
     map: TimeMap;
+    transcript: Transcript;
     analysis: Analysis;
     cutlist: Segment[];
     cutlistProposed: Segment[];
@@ -328,6 +332,9 @@ export async function runRedactionReportAndMotionStage(
     intent: opts.intent,
     transcript: args.rawTranscript,
     repairs: args.repairs.length > 0 ? args.repairs : undefined,
+    ...(captionWordsDiffer(args.rawTranscript.words, args.transcript.words)
+      ? { captionWords: args.transcript.words }
+      : {}),
     analysis: args.analysis,
     cutlist: args.cutlist,
     cutlistProposed: args.cutlistProposed,

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { OverrideDocSchema, atSplitPoints, splitCues, type SceneCue } from "@ossclip/core/browser";
-import { COALESCE_MS, editReducer, initialEditState } from "../src/useEdits";
+import { COALESCE_MS, editReducer, initialEditState, REFUSED_LEGACY_LOOK, REFUSED_LOOK_WRITE, unseenRefusal } from "../src/useEdits";
 
 describe("edit state", () => {
   it("starts clean", () => {
@@ -359,5 +359,112 @@ describe("scene splits (R16 §61)", () => {
     let s = editReducer(initialEditState(), { type: "addSplit", at: 7.5 });
     s = editReducer(s, { type: "undo" });
     expect(s.doc.splits).toEqual([]);
+  });
+});
+
+describe("setGraphicsHidden", () => {
+  it("hide writes graphicsHidden: true as one undo-able commit", () => {
+    const s = editReducer(initialEditState(), { type: "setGraphicsHidden", hidden: true });
+    expect(s.doc.graphicsHidden).toBe(true);
+    expect(s.dirty).toBe(true);
+    expect(s.past).toHaveLength(1);
+  });
+
+  it("show deletes the key rather than writing false", () => {
+    let s = editReducer(initialEditState(), { type: "setGraphicsHidden", hidden: true });
+    s = editReducer(s, { type: "setGraphicsHidden", hidden: false });
+    expect("graphicsHidden" in s.doc).toBe(false);
+  });
+
+  it("no-op guard both ways and leaves scenes untouched", () => {
+    const fresh = initialEditState();
+    expect(editReducer(fresh, { type: "setGraphicsHidden", hidden: false })).toBe(fresh);
+    const hidden = editReducer(fresh, { type: "setGraphicsHidden", hidden: true });
+    expect(editReducer(hidden, { type: "setGraphicsHidden", hidden: true })).toBe(hidden);
+    expect(hidden.doc.scenes).toEqual(fresh.doc.scenes);
+  });
+});
+
+describe("resizeCut", () => {
+  const withCut = () =>
+    editReducer(initialEditState(), { type: "cutChunk", startSec: 5, endSec: 6, src: { startSec: 10, endSec: 12 } });
+
+  it("moves a src-anchored cut's source range as one undo-able commit", () => {
+    const s0 = withCut();
+    const s = editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 9.5, endSec: 12 } });
+    expect(s.doc.cuts[0]!.src).toEqual({ startSec: 9.5, endSec: 12 });
+    expect(s.past.length).toBe(s0.past.length + 1);
+  });
+
+  it("refuses unknown index, legacy cut, inverted range, and no-op", () => {
+    const s0 = withCut();
+    expect(editReducer(s0, { type: "resizeCut", index: 3, src: { startSec: 1, endSec: 2 } })).toBe(s0);
+    expect(editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 12, endSec: 11 } })).toBe(s0);
+    expect(editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 10, endSec: 12 } })).toBe(s0);
+    const legacy = editReducer(initialEditState(), { type: "cutChunk", startSec: 5, endSec: 6 });
+    expect(editReducer(legacy, { type: "resizeCut", index: 0, src: { startSec: 1, endSec: 2 } })).toBe(legacy);
+  });
+});
+
+describe("source-anchored take looks reducer actions and refusals", () => {
+  const lookState = () =>
+    editReducer(initialEditState(), {
+      type: "load",
+      doc: { ...initialEditState().doc, takeLooks: [] },
+    });
+
+  it("patchTakeLook and clearTakeLookFields write, no-op guard, and undo cleanly", () => {
+    const s0 = lookState();
+    expect(s0.loadCount).toBe(1);
+    const s1 = editReducer(s0, {
+      type: "patchTakeLook",
+      ranges: [{ srcIn: 10, srcOut: 15 }],
+      patch: { video: { scale: 1.5 } },
+    });
+    expect(s1.doc.takeLooks).toHaveLength(1);
+    expect(editReducer(s1, { type: "patchTakeLook", ranges: [{ srcIn: 10, srcOut: 15 }], patch: { video: { scale: 1.5 } } })).toBe(s1);
+    const s2 = editReducer(s1, { type: "clearTakeLookFields", ranges: [{ srcIn: 10, srcOut: 15 }], fields: ["video"] });
+    expect(s2.doc.takeLooks).toEqual([]);
+    expect(editReducer(s2, { type: "clearTakeLookFields", ranges: [{ srcIn: 10, srcOut: 15 }], fields: ["video"] })).toBe(s2);
+  });
+
+  it("refuses id-keyed look writes on take keys in look mode and range writes in legacy mode", () => {
+    const s0 = lookState();
+    const r1 = editReducer(s0, { type: "patchVideo", sceneId: "take-1", patch: { scale: 2 } });
+    expect(r1.dirty).toBe(false);
+    expect(r1.lastRefusal?.message).toBe(REFUSED_LOOK_WRITE);
+    expect(unseenRefusal(r1.lastRefusal, 0)).toBe(REFUSED_LOOK_WRITE);
+    expect(unseenRefusal(r1.lastRefusal, r1.lastRefusal!.seq)).toBeNull();
+
+    const legacy = initialEditState();
+    const r2 = editReducer(legacy, { type: "patchTakeLook", ranges: [{ srcIn: 0, srcOut: 5 }], patch: { video: { scale: 2 } } });
+    expect(r2.dirty).toBe(false);
+    expect(r2.lastRefusal?.message).toBe(REFUSED_LEGACY_LOOK);
+  });
+
+  it("patchCaptionStyleAll in look mode filters take ids and updates takeRanges in one commit", () => {
+    const s0 = lookState();
+    const s1 = editReducer(s0, {
+      type: "patchCaptionStyleAll",
+      sceneIds: ["scene-1", "take-1"],
+      takeRanges: [[{ srcIn: 0, srcOut: 5 }]],
+      y: 0.72,
+      scale: 1.2,
+    });
+    expect(s1.doc.scenes["scene-1"]?.captionY).toBe(0.72);
+    expect(s1.doc.scenes["take-1"]).toBeUndefined();
+    expect(s1.doc.takeLooks).toHaveLength(1);
+    expect(s1.past).toHaveLength(1);
+  });
+
+  it("addSplit flags ownFraming only on legacy docs, never on look-mode docs", () => {
+    const legacy = editReducer(initialEditState(), { type: "patchVideo", sceneId: "take-1", patch: { scale: 1.4 } });
+    const legacySplit = editReducer(legacy, { type: "addSplit", at: 5, src: 5, targetId: "take-1" });
+    expect(legacySplit.doc.splits[0]?.ownFraming).toBe(true);
+    const halfKey = `take-1@${legacySplit.doc.splits[0]!.id}`;
+    expect(legacySplit.doc.scenes[halfKey]?.video).toEqual({ scale: 1.4 });
+
+    const look = editReducer(lookState(), { type: "addSplit", at: 5, src: 5, targetId: "take-1" });
+    expect(look.doc.splits[0]?.ownFraming).toBeUndefined();
   });
 });

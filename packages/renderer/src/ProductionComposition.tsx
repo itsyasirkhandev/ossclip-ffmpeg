@@ -1,5 +1,6 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
+import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
 import {
   type CaptionLine,
@@ -96,6 +97,8 @@ export interface ProductionCompProps {
    * missing track.
    */
   captionsHidden?: boolean;
+  /** Global graphics OFF switch: leaves out every graphic cue and image overlay. */
+  graphicsHidden?: boolean;
   /**
    * `--no-zoom` (2026-08-13): kills the SECOND motion driver — EdlVideo's
    * cut punch-in — which an emptied `zoomPlan` can't reach. Optional and
@@ -291,7 +294,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     videoFileName,
     spans,
     captionLines,
-    sceneCues,
+    sceneCues: allSceneCues,
     theme,
     settings,
     face,
@@ -303,6 +306,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     contentCropMode,
     sourceFit,
     captionsHidden,
+    graphicsHidden,
     staticCamera,
     punch,
     coverInVideo,
@@ -310,8 +314,14 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     colorGrade,
     frameStyle,
     redactions,
-    overlayCues,
+    overlayCues: allOverlayCues,
   } = props;
+  const hideGraphics = graphicsOff(graphicsHidden);
+  const sceneCues = React.useMemo(
+    () => visibleSceneCues(allSceneCues, hideGraphics) as SceneCue[],
+    [hideGraphics, allSceneCues],
+  );
+  const overlayCues = hideGraphics ? undefined : allOverlayCues;
   const captionsVisible = showCaptions(captionsHidden);
   const overlayGeometry = React.useMemo(
     () =>
@@ -368,7 +378,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
       </VideoStage>
       <SceneLayer cues={sceneCues} theme={theme} />
       <ProductionOverlays
-        props={props}
+        props={{ ...props, sceneCues, overlayCues }}
         captionsVisible={captionsVisible}
         sfx={prepared.sfx}
         overlays={prepared.overlays}

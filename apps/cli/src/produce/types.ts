@@ -211,6 +211,8 @@ export interface ProduceOptions {
    * a free-tier limitation; this is voluntary attribution.
    */
   watermark?: boolean;
+  /** `--no-caption-retime` sets false: skip the post-cut caption retime pass. Default on. */
+  captionRetime?: boolean;
   /**
    * `--cover-in-video` / `--no-cover-in-video` tri-state, the watermark's
    * contract verbatim: true/false when TYPED, undefined when not — undefined
