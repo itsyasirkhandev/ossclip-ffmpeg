@@ -292,14 +292,113 @@ function buildCoordExpr(placements: readonly TimedPlacement[], axis: "x" | "y"):
   return `'${expr}'`;
 }
 
+interface StageClassifyContext {
+  stageW: number;
+  stageH: number;
+  effectiveFace: FaceCrop;
+  sourceFit: "cover" | "contain";
+  bgHex: string;
+  pipMaskPaths: ReadonlyMap<string, string>;
+}
+
+interface BranchEntry {
+  key: string;
+  kind: BranchOverlayGroup["kind"];
+  fitChain: string;
+  placement: TimedPlacement;
+  maskKey?: string;
+}
+
+const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top"]);
+
+function buildPipBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+  const pip = resolvePipGeometry(cue, ctx.stageW, ctx.stageH, ctx.effectiveFace);
+  const fitChain = buildSlotFitChain(
+    pip.wPx,
+    pip.hPx,
+    pip.objectPosX,
+    pip.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
+  const maskKey = pip.radiusPx > 0 && ctx.pipMaskPaths.has(pip.maskKey) ? pip.maskKey : undefined;
+  return {
+    key: `pip|${fitChain}|${maskKey ?? ""}`,
+    kind: "pip",
+    fitChain,
+    placement: { enable, x: pip.xPx, y: pip.yPx },
+    maskKey,
+  };
+}
+
+function buildSlottedBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
+  const slotW = toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW);
+  const slotH = toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH);
+  const slotX = Math.max(0, Math.min(ctx.stageW - slotW, Math.round(slot.rect.x * ctx.stageW)));
+  const slotY = Math.max(0, Math.min(ctx.stageH - slotH, Math.round(slot.rect.y * ctx.stageH)));
+  const fitChain = buildSlotFitChain(
+    slotW,
+    slotH,
+    slot.objectPosX,
+    slot.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
+  return {
+    key: `slotted|${fitChain}`,
+    kind: "slotted",
+    fitChain,
+    placement: { enable, x: slotX, y: slotY },
+  };
+}
+
+function buildFullBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
+  const fitChain = buildSlotFitChain(
+    ctx.stageW,
+    ctx.stageH,
+    slot.objectPosX,
+    slot.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
+  const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
+  return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x: 0, y: 0 } };
+}
+
+function resolveBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+  if (cue.layout === "pip-bubble") return buildPipBranchEntry(cue, enable, ctx);
+  if (SLOTTED_LAYOUTS.has(cue.layout)) return buildSlottedBranchEntry(cue, enable, ctx);
+  return buildFullBranchEntry(cue, enable, ctx);
+}
+
+function appendBranchEntry(
+  groupByKey: Map<string, BranchOverlayGroup>,
+  branchGroups: BranchOverlayGroup[],
+  entry: BranchEntry,
+): void {
+  const existing = groupByKey.get(entry.key);
+  if (existing) {
+    existing.placements.push(entry.placement);
+    return;
+  }
+  const group: BranchOverlayGroup = {
+    kind: entry.kind,
+    fitChain: entry.fitChain,
+    maskKey: entry.maskKey,
+    placements: [entry.placement],
+  };
+  groupByKey.set(entry.key, group);
+  branchGroups.push(group);
+}
+
 function classifyStageSegments(
   activeSegments: readonly SceneCue[],
-  stageW: number,
-  stageH: number,
-  effectiveFace: FaceCrop,
-  sourceFit: "cover" | "contain",
-  bgHex: string,
-  pipMaskPaths: ReadonlyMap<string, string>,
+  ctx: StageClassifyContext,
 ): {
   inlineBlurEnables: string[];
   graphicOnlyEnables: string[];
@@ -310,79 +409,15 @@ function classifyStageSegments(
   const groupByKey = new Map<string, BranchOverlayGroup>();
   const branchGroups: BranchOverlayGroup[] = [];
 
-  const addToGroup = (
-    key: string,
-    kind: BranchOverlayGroup["kind"],
-    fitChain: string,
-    placement: TimedPlacement,
-    maskKey?: string,
-  ) => {
-    const existing = groupByKey.get(key);
-    if (existing) {
-      existing.placements.push(placement);
-      return;
-    }
-    const group: BranchOverlayGroup = { kind, fitChain, maskKey, placements: [placement] };
-    groupByKey.set(key, group);
-    branchGroups.push(group);
-  };
-
   for (const cue of activeSegments) {
     const enable = cueWindowEnable(cue);
     if (cue.layout === "graphic-only") {
       graphicOnlyEnables.push(enable);
-      continue;
-    }
-    if (cue.layout === "blurred-behind" && !hasCustomVideoTransform(cue.video)) {
+    } else if (cue.layout === "blurred-behind" && !hasCustomVideoTransform(cue.video)) {
       inlineBlurEnables.push(enable);
-      continue;
+    } else {
+      appendBranchEntry(groupByKey, branchGroups, resolveBranchEntry(cue, enable, ctx));
     }
-    if (cue.layout === "pip-bubble") {
-      const pip = resolvePipGeometry(cue, stageW, stageH, effectiveFace);
-      const fitChain = buildSlotFitChain(
-        pip.wPx,
-        pip.hPx,
-        pip.objectPosX,
-        pip.objectPosY,
-        sourceFit,
-        bgHex,
-        cue.video,
-      );
-      const maskKey = pip.radiusPx > 0 && pipMaskPaths.has(pip.maskKey) ? pip.maskKey : undefined;
-      addToGroup(`pip|${fitChain}|${maskKey ?? ""}`, "pip", fitChain, { enable, x: pip.xPx, y: pip.yPx }, maskKey);
-      continue;
-    }
-    if (cue.layout === "split-left" || cue.layout === "split-right" || cue.layout === "video-top") {
-      const slot = layoutSlots(cue.layout, effectiveFace, [], { width: stageW, height: stageH }).video;
-      const slotW = toEvenDim(slot.rect.w * stageW, stageW);
-      const slotH = toEvenDim(slot.rect.h * stageH, stageH);
-      const slotX = Math.max(0, Math.min(stageW - slotW, Math.round(slot.rect.x * stageW)));
-      const slotY = Math.max(0, Math.min(stageH - slotH, Math.round(slot.rect.y * stageH)));
-      const fitChain = buildSlotFitChain(
-        slotW,
-        slotH,
-        slot.objectPosX,
-        slot.objectPosY,
-        sourceFit,
-        bgHex,
-        cue.video,
-      );
-      addToGroup(`slotted|${fitChain}`, "slotted", fitChain, { enable, x: slotX, y: slotY });
-      continue;
-    }
-    // full-bleed / lower-third / blurred-behind with custom video transform
-    const slot = layoutSlots(cue.layout, effectiveFace, [], { width: stageW, height: stageH }).video;
-    const fitChain = buildSlotFitChain(
-      stageW,
-      stageH,
-      slot.objectPosX,
-      slot.objectPosY,
-      sourceFit,
-      bgHex,
-      cue.video,
-    );
-    const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
-    addToGroup(`${kind}|${fitChain}`, kind, fitChain, { enable, x: 0, y: 0 });
   }
 
   return { inlineBlurEnables, graphicOnlyEnables, branchGroups };
@@ -496,15 +531,14 @@ export function appendStageLayoutFilters(params: StageLayoutFilterParams): Stage
   const sourceFit = params.sourceFit ?? "cover";
   const activeSegments = params.cues.filter(cueNeedsStageOverlay);
 
-  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(
-    activeSegments,
+  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(activeSegments, {
     stageW,
     stageH,
     effectiveFace,
     sourceFit,
     bgHex,
-    params.pipMaskPaths,
-  );
+    pipMaskPaths: params.pipMaskPaths,
+  });
 
   let baseInLabel = params.inputLabel;
   if (branchGroups.length > 0) {
