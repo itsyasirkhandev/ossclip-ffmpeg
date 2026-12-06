@@ -177,4 +177,32 @@ describe("caption + backdrop timelines", () => {
     expect(entering).toBeLessThan(0.8);
     expect(backdropOpacityAt(cues, 6.5)).toBe(0);
   });
+
+  it("shows opaque stage backdrop for all non-full-bleed layouts (matching FFmpeg export)", () => {
+    const backdropLayouts: SceneCue["layout"][] = [
+      "split-left",
+      "split-right",
+      "video-top",
+      "pip-bubble",
+      "graphic-only",
+    ];
+    for (const layout of backdropLayouts) {
+      expect(backdropOpacityAt([cue(layout, 2, 6)], 4), layout).toBe(1);
+    }
+
+    const fullFrameLayouts: SceneCue["layout"][] = [
+      "full-bleed",
+      "lower-third",
+      "blurred-behind",
+    ];
+    for (const layout of fullFrameLayouts) {
+      expect(backdropOpacityAt([cue(layout, 2, 6)], 4), layout).toBe(0);
+    }
+  });
+
+  it("keeps backdrop solid across adjacent split and pip/graphic cues", () => {
+    const chained = [cue("split-left", 2, 6), cue("split-right", 6, 10)];
+    expect(backdropOpacityAt(chained, 6 - 0.01)).toBe(1);
+    expect(backdropOpacityAt(chained, 6 + 0.01)).toBe(1);
+  });
 });
