@@ -411,7 +411,13 @@ export function renderSceneGraphicSvg(
 
   const renderer = COMPONENT_RENDERERS[cue.component];
   const rendered = renderer({ props: cue.props, theme, width: layoutW, height: layoutH, edits, screenshotDataUri });
-  const groupTransform = `translate(${fmt(slotW / 2)} ${fmt(slotH / 2)}) scale(${fmt(scale)}) translate(${fmt(-layoutW / 2)} ${fmt(-rendered.height / 2)})`;
+  // Clamp scale when wrapped SVG content exceeds the slot height so the SVG
+  // viewBox never clips top/bottom text (e.g. TitleCard eyebrow on landscape).
+  const effectiveScale =
+    rendered.height > 0 && rendered.height * scale > contentH
+      ? (contentH * 0.96) / rendered.height
+      : scale;
+  const groupTransform = `translate(${fmt(slotW / 2)} ${fmt(slotH / 2)}) scale(${fmt(effectiveScale)}) translate(${fmt(-layoutW / 2)} ${fmt(-rendered.height / 2)})`;
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${slotW}" height="${slotH}" viewBox="0 0 ${slotW} ${slotH}">`,
