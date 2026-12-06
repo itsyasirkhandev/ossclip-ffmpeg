@@ -1,4 +1,4 @@
-import type { ReactElement } from "react";
+import React, { type ReactElement } from "react";
 import { Box, render, Text, type Instance } from "ink";
 import {
   buildWaveStrip,

@@ -1,5 +1,5 @@
 import { basename } from "node:path";
-import { useReducer } from "react";
+import React, { useReducer } from "react";
 import { Box, Text, useInput, type Key } from "ink";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import {

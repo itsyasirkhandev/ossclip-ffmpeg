@@ -1,4 +1,4 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import { Box, Text, useInput, type Key } from "ink";
 import { runInkPrompt, TUI_COLORS } from "./theme";
 import { isCancelKey, navDelta, TuiPanel } from "./TuiPanel";
