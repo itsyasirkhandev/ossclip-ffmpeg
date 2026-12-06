@@ -219,4 +219,29 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     }
     expect(bluePixels).toBeGreaterThan(500);
   });
+
+  it("clamps SVG scale so wrapped TitleCard eyebrow text is never clipped at the top edge on 1080p landscape", async () => {
+    const publicDir = await makeTempDir();
+    const cue = makeCue({
+      id: "title-landscape",
+      component: "TitleCard",
+      layout: "blurred-behind",
+      props: { eyebrow: "Next.js + Convex", title: "File Uploads" },
+    });
+    const specs = await rasterizeSceneGraphics([cue], defaultTheme, { width: 1920, height: 1080 }, publicDir);
+    expect(specs).toHaveLength(1);
+    const { data, info } = await sharp(specs[0]!.filePath)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+
+    // Top 4 pixel rows must be fully transparent (no eyebrow glyphs cut off at y=0).
+    let topEdgeOpaque = 0;
+    for (let y = 0; y < 4; y++) {
+      for (let x = 0; x < info.width; x++) {
+        if (data[(y * info.width + x) * info.channels + 3]! > 0) topEdgeOpaque++;
+      }
+    }
+    expect(topEdgeOpaque).toBe(0);
+  });
 });

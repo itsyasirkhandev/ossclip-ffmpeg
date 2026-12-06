@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { mapFromKeptSpans, OverrideDocSchema, type Word } from "@ossclip/core/browser";
+import { defaultTheme, emptyOverrideDoc, mapFromKeptSpans, OverrideDocSchema, type Word } from "@ossclip/core/browser";
 import {
   sfxLaneMarkers,
   sfxWordAnchors,
   type SfxPlan,
 } from "../src/sfxLane";
+import { buildBaseLiveProduction } from "../src/useAppLiveMemos";
 
 /**
  * The SFX lane's data layer (Phase 4, 2026-08-29).
@@ -213,5 +214,34 @@ describe("sfxLaneMarkers", () => {
         ["pop", 3],
       ]);
     });
+  });
+});
+
+describe("buildBaseLiveProduction", () => {
+  it("strips baked sfxCues so Remotion Player does not mount 404ing Html5Audio tags or hit the 5-tag limit", () => {
+    const live = buildBaseLiveProduction({
+      renderProps: {
+        videoFileName: "video.mp4",
+        spans: [{ srcIn: 0, srcOut: 10, outIn: 0, outOut: 10 }],
+        settings: { width: 1920, height: 1080, fps: 30 },
+        outputDurationSec: 10,
+        theme: defaultTheme,
+        sceneCues: [],
+        captionLines: [],
+        sfxCues: Array.from({ length: 6 }, (_, i) => ({
+          soundFile: "sfx/whoosh-soft.mp3",
+          atSec: i + 1,
+          gain: 0.6,
+        })),
+      },
+      doc: emptyOverrideDoc(),
+      oldClockMap: null,
+      videoPreview: null,
+      graphicPreview: null,
+      appliedCaptionLines: [],
+    });
+
+    expect(live.sfxCues).toBeUndefined();
+    expect(live.videoFileName).toBe("/media/video.mp4");
   });
 });
