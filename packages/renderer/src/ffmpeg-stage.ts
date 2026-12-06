@@ -313,23 +313,9 @@ const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top
 
 function buildPipBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
   const pip = resolvePipGeometry(cue, ctx.stageW, ctx.stageH, ctx.effectiveFace);
-  const fitChain = buildSlotFitChain(
-    pip.wPx,
-    pip.hPx,
-    pip.objectPosX,
-    pip.objectPosY,
-    ctx.sourceFit,
-    ctx.bgHex,
-    cue.video,
-  );
+  const fitChain = buildSlotFitChain(pip.wPx, pip.hPx, pip.objectPosX, pip.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
   const maskKey = pip.radiusPx > 0 && ctx.pipMaskPaths.has(pip.maskKey) ? pip.maskKey : undefined;
-  return {
-    key: `pip|${fitChain}|${maskKey ?? ""}`,
-    kind: "pip",
-    fitChain,
-    placement: { enable, x: pip.xPx, y: pip.yPx },
-    maskKey,
-  };
+  return { key: `pip|${fitChain}|${maskKey ?? ""}`, kind: "pip", fitChain, placement: { enable, x: pip.xPx, y: pip.yPx }, maskKey };
 }
 
 function buildSlottedBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
@@ -338,34 +324,13 @@ function buildSlottedBranchEntry(cue: SceneCue, enable: string, ctx: StageClassi
   const slotH = toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH);
   const slotX = Math.max(0, Math.min(ctx.stageW - slotW, Math.round(slot.rect.x * ctx.stageW)));
   const slotY = Math.max(0, Math.min(ctx.stageH - slotH, Math.round(slot.rect.y * ctx.stageH)));
-  const fitChain = buildSlotFitChain(
-    slotW,
-    slotH,
-    slot.objectPosX,
-    slot.objectPosY,
-    ctx.sourceFit,
-    ctx.bgHex,
-    cue.video,
-  );
-  return {
-    key: `slotted|${fitChain}`,
-    kind: "slotted",
-    fitChain,
-    placement: { enable, x: slotX, y: slotY },
-  };
+  const fitChain = buildSlotFitChain(slotW, slotH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
+  return { key: `slotted|${fitChain}`, kind: "slotted", fitChain, placement: { enable, x: slotX, y: slotY } };
 }
 
 function buildFullBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
   const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
-  const fitChain = buildSlotFitChain(
-    ctx.stageW,
-    ctx.stageH,
-    slot.objectPosX,
-    slot.objectPosY,
-    ctx.sourceFit,
-    ctx.bgHex,
-    cue.video,
-  );
+  const fitChain = buildSlotFitChain(ctx.stageW, ctx.stageH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
   const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
   return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x: 0, y: 0 } };
 }
@@ -386,12 +351,7 @@ function appendBranchEntry(
     existing.placements.push(entry.placement);
     return;
   }
-  const group: BranchOverlayGroup = {
-    kind: entry.kind,
-    fitChain: entry.fitChain,
-    maskKey: entry.maskKey,
-    placements: [entry.placement],
-  };
+  const group: BranchOverlayGroup = { kind: entry.kind, fitChain: entry.fitChain, maskKey: entry.maskKey, placements: [entry.placement] };
   groupByKey.set(entry.key, group);
   branchGroups.push(group);
 }
