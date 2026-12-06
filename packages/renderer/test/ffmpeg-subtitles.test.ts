@@ -7,25 +7,34 @@ import {
   NASTALIQ_FONT_NAME,
   NASTALIQ_FONT_REL,
   type CaptionLine,
+  type CaptionThemeId,
+  type FaceCrop,
   type Layout,
   type SceneCue,
 } from "@ossclip/core/browser";
-import { captionAnchorForLine } from "@ossclip/scenes";
+import { captionAnchorForLine, pillTextColorFor } from "@ossclip/scenes";
 import { safeAreaFor } from "@ossclip/scenes/geometry";
+import {
+  ProductionComposition,
+  type ProductionCompProps,
+} from "../src/ProductionComposition";
+import { defaultProductionProps } from "../src/defaults";
 import {
   generateAssSubtitles,
   resolveCaptionFontsDir,
 } from "../src/ffmpeg-subtitles";
 
 function makeLine(
-  words: Array<{ text: string; start: number; end: number }>,
+  words: Array<{ text: string; start: number; end: number; emphasisScale?: number }>,
   start = words[0]?.start ?? 0,
   end = words[words.length - 1]?.end ?? 0,
+  extra: Partial<CaptionLine> = {},
 ): CaptionLine {
   return {
     start,
     end,
     words: words.map((w) => ({ ...w, srcStart: w.start })),
+    ...extra,
   };
 }
 
@@ -48,6 +57,14 @@ function dialogueLinesOf(ass: string): string[] {
   return ass
     .split("\n")
     .filter((line) => line.startsWith("Dialogue: "));
+}
+
+function styleLineOf(ass: string, name: string): string {
+  const found = ass
+    .split("\n")
+    .find((line) => line.startsWith(`Style: ${name},`));
+  expect(found).toBeDefined();
+  return found!;
 }
 
 describe("ffmpeg-subtitles 1:1 CaptionTrack parity", () => {
@@ -150,6 +167,221 @@ describe("ffmpeg-subtitles 1:1 CaptionTrack parity", () => {
       expect(resolveCaptionFontsDir(tempPublic, rtlLines)).toBe(join(tempPublic, "fonts"));
     } finally {
       rmSync(tempPublic, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("ffmpeg-subtitles caption themes, emphasisScale, and choreography", () => {
+  const threeWordLine = makeLine(
+    [
+      { text: "Build", start: 1.0, end: 1.4 },
+      { text: "fast", start: 1.4, end: 1.8, emphasisScale: 1.25 },
+      { text: "now", start: 1.8, end: 2.2 },
+    ],
+    0.8,
+    2.2,
+  );
+
+  it("renders default theme with full-line reveal, bold outline/shadow, and 8% pop", () => {
+    const ass = generateAssSubtitles([threeWordLine], 1080, 1920, defaultTheme, {
+      captionTheme: "default",
+    });
+    const style = styleLineOf(ass, "Default");
+    const fields = style.split(",");
+    expect(fields[2]).toBe("64"); // Fontsize
+    expect(fields[7]).toBe("-1"); // Bold
+    expect(fields[15]).toBe("1"); // BorderStyle
+    expect(Number(fields[16])).toBeGreaterThan(0); // Outline
+    expect(Number(fields[17])).toBeGreaterThan(0); // Shadow
+
+    const dialogues = dialogueLinesOf(ass);
+    // Pre-speech neutral full line + 3 active word windows
+    expect(dialogues).toHaveLength(4);
+    expect(dialogues[0]).toContain("Build");
+    expect(dialogues[0]).toContain("fast");
+    expect(dialogues[0]).toContain("now");
+    expect(dialogues[1]).toContain("\\fscx108\\fscy108");
+    expect(ass).not.toContain("\\p1");
+  });
+
+  it("renders boxed theme with BorderStyle=3 translucent dark box and zero text shadow", () => {
+    const ass = generateAssSubtitles([threeWordLine], 1080, 1920, defaultTheme, {
+      captionTheme: "boxed",
+    });
+    const style = styleLineOf(ass, "Default");
+    const fields = style.split(",");
+    expect(fields[2]).toBe("61"); // Math.round(64 * 0.95)
+    expect(fields[5]).toBe("&H240C0A0A&"); // rgba(10,10,12,0.86)
+    expect(fields[6]).toBe("&H240C0A0A&");
+    expect(fields[15]).toBe("3"); // BorderStyle=3 opaque box
+    expect(Number(fields[16])).toBeGreaterThan(0); // Box padding
+    expect(fields[17]).toBe("0"); // Shadow=0
+
+    const dialogues = dialogueLinesOf(ass);
+    expect(dialogues).toHaveLength(4);
+    expect(dialogues[1]).toContain("\\1a&H14&"); // inactiveOpacity 0.92
+    expect(dialogues[1]).toContain("\\fscx104\\fscy104"); // 4% pop
+  });
+
+  it("renders minimal theme with word-build timing, 0.84x scale, weight 700, no stroke, soft shadow, and dimmed inactive words", () => {
+    const ass = generateAssSubtitles([threeWordLine], 1080, 1920, defaultTheme, {
+      captionTheme: "minimal",
+    });
+    const style = styleLineOf(ass, "Default");
+    const fields = style.split(",");
+    expect(fields[2]).toBe("54"); // Math.round(64 * 0.84)
+    expect(fields[7]).toBe("700"); // weight 700
+    expect(fields[15]).toBe("1");
+    expect(fields[16]).toBe("0"); // no stroke
+    expect(Number(fields[17])).toBeGreaterThan(0); // soft shadow
+
+    const dialogues = dialogueLinesOf(ass);
+    // Word-build: no pre-speech event at 0.8..1.0, each word appears from its spoken start
+    expect(dialogues).toHaveLength(3);
+    expect(dialogues[0]).toContain("0:00:01.00,0:00:01.40");
+    expect(dialogues[0]).toContain("Build");
+    expect(dialogues[0]).not.toContain("fast");
+    expect(dialogues[0]).not.toContain("now");
+
+    expect(dialogues[1]).toContain("0:00:01.40,0:00:01.80");
+    expect(dialogues[1]).toContain("{\\alpha&H66&}Build{\\r}");
+    expect(dialogues[1]).toContain("fast");
+    expect(dialogues[1]).not.toContain("now");
+
+    expect(dialogues[2]).toContain("0:00:01.80,0:00:02.20");
+    expect(dialogues[2]).toContain("Build");
+    expect(dialogues[2]).toContain("fast");
+    expect(dialogues[2]).toContain("now");
+  });
+
+  it("renders founder theme with thin stroke, dimmed inactive words, \\p1 accent pill, and auto-contrast ink", () => {
+    const lightAccentTheme = { ...defaultTheme, accent: "#FFE14D" };
+    const darkAccentTheme = { ...defaultTheme, accent: "#1E3A8A" };
+    expect(pillTextColorFor(lightAccentTheme.accent)).toBe("#0A0A0C");
+    expect(pillTextColorFor(darkAccentTheme.accent)).toBe("#FFFFFF");
+
+    const lightAss = generateAssSubtitles([threeWordLine], 1080, 1920, lightAccentTheme, {
+      captionTheme: "founder",
+    });
+    const style = styleLineOf(lightAss, "Default");
+    const fields = style.split(",");
+    expect(fields[2]).toBe("59"); // Math.round(64 * 0.92)
+    expect(fields[7]).toBe("800");
+    expect(Number(fields[16])).toBe(1); // thin stroke (2px * 0.5)
+
+    const dialogues = dialogueLinesOf(lightAss);
+    // 1 pre-speech full line + 3 * (Layer 0 pill + Layer 1 text) = 7 events
+    expect(dialogues).toHaveLength(7);
+    const pillEvents = dialogues.filter((d) => d.includes("\\p1"));
+    const textLayerEvents = dialogues.filter((d) => d.startsWith("Dialogue: 1,"));
+    expect(pillEvents).toHaveLength(3);
+    expect(textLayerEvents).toHaveLength(3);
+    expect(pillEvents[0]).toContain("\\1c&H004DE1FF&");
+    expect(textLayerEvents[0]).toContain("\\c&H000C0A0A&"); // auto-contrast dark ink on yellow
+    expect(textLayerEvents[0]).toContain("\\bord0\\shad0"); // clearStroke inside pill
+    expect(textLayerEvents[0]).toContain("\\alpha&H26&"); // inactiveOpacity 0.85
+
+    const darkAss = generateAssSubtitles([threeWordLine], 1080, 1920, darkAccentTheme, {
+      captionTheme: "founder",
+    });
+    const darkTextEvents = dialogueLinesOf(darkAss).filter((d) => d.startsWith("Dialogue: 1,"));
+    expect(darkTextEvents[0]).toContain("\\c&H00FFFFFF&"); // auto-contrast white ink on navy
+  });
+
+  it("renders punch theme with word-build, uppercase LTR, RTL guard, 14% pop, and tilted \\frz1.5 pill only on emphasized words", () => {
+    const ass = generateAssSubtitles([threeWordLine], 1080, 1920, defaultTheme, {
+      captionTheme: "punch",
+    });
+    const style = styleLineOf(ass, "Default");
+    const fields = style.split(",");
+    expect(fields[2]).toBe("69"); // Math.round(64 * 1.08)
+    expect(fields[7]).toBe("900");
+    expect(Number(fields[16])).toBe(6); // heavy stroke (12px * 0.5)
+    expect(Number(fields[17])).toBeGreaterThanOrEqual(6); // hard offset shadow
+
+    const dialogues = dialogueLinesOf(ass);
+    // Word 0 (non-emph): 1 event (layer 0), Word 1 (emph 1.25): pill layer 0 + text layer 1, Word 2 (non-emph): 1 event
+    expect(dialogues).toHaveLength(4);
+    expect(dialogues[0]).toContain("BUILD");
+    expect(dialogues[0]).toContain("\\fscx100\\fscy100\\t(0,133,0.6,\\fscx114\\fscy114)");
+    expect(dialogues[0]).not.toContain("\\frz");
+
+    // Word 1 has emphasisScale 1.25 >= 1.15 -> gets tilted accent pill + white text + 14% pop on 125%
+    expect(dialogues[1]).toContain("\\p1");
+    expect(dialogues[1]).toContain("\\frz1.5");
+    expect(dialogues[2]).toContain("FAST");
+    expect(dialogues[2]).toContain("\\c&H00FFFFFF&");
+    expect(dialogues[2]).toContain("\\frz1.5");
+    expect(dialogues[2]).toContain("\\fscx125\\fscy125\\t(0,133,0.6,\\fscx143\\fscy143)");
+
+    // Word 2 is non-emphasized -> no pill, but word 1 keeps its inactive emphasisScale
+    expect(dialogues[3]).toContain("NOW");
+    expect(dialogues[3]).toContain("{\\fscx125\\fscy125}FAST{\\r}");
+    expect(dialogues[3]).not.toContain("\\frz");
+
+    // RTL guard: Urdu text is never uppercased and never tilted
+    const rtlLine = makeLine([
+      { text: "سلام", start: 0.5, end: 1.0, emphasisScale: 1.3 },
+    ]);
+    const rtlAss = generateAssSubtitles([rtlLine], 1080, 1920, defaultTheme, {
+      captionTheme: "punch",
+    });
+    expect(rtlAss).toContain("سلام");
+    expect(rtlAss).not.toContain("\\frz");
+  });
+
+  it("scales emphasisScale words via \\fscx/\\fscy in both active and inactive states", () => {
+    const line = makeLine([
+      { text: "Normal", start: 0.0, end: 0.5 },
+      { text: "Huge", start: 0.5, end: 1.0, emphasisScale: 1.3 },
+    ]);
+    const ass = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "default",
+    });
+    const dialogues = dialogueLinesOf(ass);
+    // When "Normal" is active, "Huge" is inactive with 130% scale
+    expect(dialogues[0]).toContain("{\\fscx130\\fscy130}Huge{\\r}");
+    // When "Huge" is active, it pops from 130% to round(1.3 * 1.08 * 100) = 140%
+    expect(dialogues[1]).toContain("\\fscx130\\fscy130\\t(0,133,0.6,\\fscx140\\fscy140)");
+  });
+
+  it("places choreographed hook and impact lines using face and watermark safe-zone anchor", () => {
+    const frame = { width: 1080, height: 1920 };
+    const face: FaceCrop = { centerXFrac: 0.5, centerYFrac: 0.48, sizeFrac: 0.22, subject: "face" };
+    const hookLine = makeLine([{ text: "Stop scrolling", start: 0.2, end: 1.2 }], 0.2, 1.2, {
+      role: "hook",
+    });
+
+    const expectedNoWm = captionAnchorForLine([], [], hookLine, frame, 0.76, face, false);
+    const expectedWithWm = captionAnchorForLine([], [], hookLine, frame, 0.76, face, true);
+    expect(expectedNoWm.anchor).not.toBeCloseTo(0.76, 2);
+    expect(expectedWithWm.anchor).not.toBeCloseTo(expectedNoWm.anchor, 3);
+
+    const assNoWm = generateAssSubtitles([hookLine], frame.width, frame.height, defaultTheme, {
+      face,
+      watermark: false,
+    });
+    const assWithWm = generateAssSubtitles([hookLine], frame.width, frame.height, defaultTheme, {
+      face,
+      watermark: true,
+    });
+
+    expect(assNoWm).toContain(`,${Math.round(expectedNoWm.anchor * frame.height)})}`);
+    expect(assWithWm).toContain(`,${Math.round(expectedWithWm.anchor * frame.height)})}`);
+  });
+
+  it("accepts captionTheme, baseCaptionTheme, and captionChoreography on ProductionCompProps", () => {
+    const themes: CaptionThemeId[] = ["default", "founder", "punch", "boxed", "minimal"];
+    for (const captionTheme of themes) {
+      const props: ProductionCompProps = {
+        ...defaultProductionProps,
+        captionTheme,
+        baseCaptionTheme: "default",
+        watermark: true,
+        face: { centerXFrac: 0.5, centerYFrac: 0.45, sizeFrac: 0.2, subject: "face" },
+      };
+      expect(props.captionTheme).toBe(captionTheme);
+      expect(typeof ProductionComposition).toBe("function");
     }
   });
 });

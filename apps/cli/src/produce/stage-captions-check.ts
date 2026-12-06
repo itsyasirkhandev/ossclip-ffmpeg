@@ -25,6 +25,7 @@ import {
   whisperPromptFor,
   type AddedWord,
   type Analysis,
+  type CaptionChoreography,
   type CaptionLine,
   type OverrideDoc,
   type Segment,
@@ -111,7 +112,7 @@ export { pass1SplitPoints };
 async function maybeRetimeCaptions(
   args: Omit<
     Parameters<typeof runCaptionsRetimeAndCutCheck>[0],
-    "thresholdDb" | "landscape" | "graphicCues"
+    "thresholdDb" | "landscape" | "graphicCues" | "captionChoreography"
   >,
 ): Promise<{
   displayTimes: Map<number, { start: number; end: number }> | null;
@@ -215,6 +216,7 @@ export async function runCaptionsRetimeAndCutCheck(args: {
   sourceDuration: number;
   landscape: boolean;
   graphicCues: Array<{ startSec: number; endSec: number }>;
+  captionChoreography?: CaptionChoreography;
   phases: PhaseTimer;
 }): Promise<{ baseCaptionLines: CaptionLine[]; cutCheckLines: string[] }> {
   const retimed = await maybeRetimeCaptions(args);
@@ -234,6 +236,7 @@ export async function runCaptionsRetimeAndCutCheck(args: {
     ...(retimed.addedWords && retimed.addedWords.length > 0 ? { addedWords: retimed.addedWords } : {}),
     breakpoints: args.graphicCues.flatMap((c) => [c.startSec, c.endSec]),
     ...captionPackingFor(args.landscape),
+    ...(args.captionChoreography ? { choreography: args.captionChoreography } : {}),
   });
   return { baseCaptionLines, cutCheckLines };
 }

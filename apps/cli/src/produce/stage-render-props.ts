@@ -5,6 +5,8 @@ import {
   scaleContentTimeline,
   scaleFramingWindows,
   type AudioEnhancePreset,
+  type CaptionChoreography,
+  type CaptionThemeId,
   type ClipWindow,
   type FaceBox,
   type FramingSegment,
@@ -56,30 +58,16 @@ export function buildOptionalVisualProps(args: {
   };
 }
 
-export function buildOptionalFeatureProps(args: {
-  watermark: boolean;
-  coverInVideo?: { fileName: string; durationSec: number };
-  captionsHidden: boolean;
-  graphicsHidden: boolean;
-  captionsFlagOff: boolean;
-  addedSceneIssues: { id: string; reason: string }[];
-  sfxCues: SfxCue[];
-  overlayCues: OverlayCue[];
-  colorGradeSpec?: SvgGradeFilterSpec;
-  frameStyle?: OverrideDoc["frameStyle"];
-  resolvedRedactions: ResolvedRedaction[];
+function buildOptionalCaptionProps(args: {
+  captionTheme: CaptionThemeId;
+  baseCaptionTheme: CaptionThemeId;
+  captionChoreography?: CaptionChoreography;
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  if (args.watermark) out.watermark = true;
-  if (args.coverInVideo) out.coverInVideo = args.coverInVideo;
-  if (args.captionsHidden) out.captionsHidden = true;
-  if (args.graphicsHidden) out.graphicsHidden = true;
-  if (args.captionsFlagOff) out.captionsHiddenByFlag = true;
-  if (args.addedSceneIssues.length > 0) out.addedSceneIssues = args.addedSceneIssues;
-  return {
-    ...out,
-    ...buildOptionalMediaFeatureProps(args),
-  };
+  if (args.captionTheme !== "default") out.captionTheme = args.captionTheme;
+  if (args.baseCaptionTheme !== "default") out.baseCaptionTheme = args.baseCaptionTheme;
+  if (args.captionChoreography) out.captionChoreography = args.captionChoreography;
+  return out;
 }
 
 function buildOptionalMediaFeatureProps(args: {
@@ -96,6 +84,36 @@ function buildOptionalMediaFeatureProps(args: {
   if (args.frameStyle) out.frameStyle = args.frameStyle;
   if (args.resolvedRedactions.length > 0) out.redactions = args.resolvedRedactions;
   return out;
+}
+
+export function buildOptionalFeatureProps(args: {
+  watermark: boolean;
+  coverInVideo?: { fileName: string; durationSec: number };
+  captionsHidden: boolean;
+  graphicsHidden: boolean;
+  captionsFlagOff: boolean;
+  addedSceneIssues: { id: string; reason: string }[];
+  sfxCues: SfxCue[];
+  overlayCues: OverlayCue[];
+  colorGradeSpec?: SvgGradeFilterSpec;
+  frameStyle?: OverrideDoc["frameStyle"];
+  resolvedRedactions: ResolvedRedaction[];
+  captionTheme: CaptionThemeId;
+  baseCaptionTheme: CaptionThemeId;
+  captionChoreography?: CaptionChoreography;
+}): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (args.watermark) out.watermark = true;
+  if (args.coverInVideo) out.coverInVideo = args.coverInVideo;
+  if (args.captionsHidden) out.captionsHidden = true;
+  if (args.graphicsHidden) out.graphicsHidden = true;
+  if (args.captionsFlagOff) out.captionsHiddenByFlag = true;
+  if (args.addedSceneIssues.length > 0) out.addedSceneIssues = args.addedSceneIssues;
+  return {
+    ...out,
+    ...buildOptionalMediaFeatureProps(args),
+    ...buildOptionalCaptionProps(args),
+  };
 }
 
 export function buildFaceRenderProp(faceBox: FaceBox | null, content: { width: number; height: number }) {
@@ -125,6 +143,8 @@ export async function recordCommandAndResolveMeta(args: {
   sfxOn: boolean;
   sfxLevel: SfxLevel;
   audioEnhance: AudioEnhancePreset;
+  baseCaptionTheme: CaptionThemeId;
+  choreographCaptionsOn: boolean;
 }) {
   const { opts, cfg, work } = args;
   const youtube = resolveYoutube(opts.youtube, cfg.youtube);
@@ -154,6 +174,8 @@ export async function recordCommandAndResolveMeta(args: {
     sfx: args.sfxOn,
     sfxLevel: args.sfxLevel,
     audioEnhance: args.audioEnhance !== "off" ? args.audioEnhance : undefined,
+    captionTheme: args.baseCaptionTheme,
+    choreographCaptions: args.choreographCaptionsOn,
   });
   if (recordedArgs[0] === "produce") {
     await writeFile(

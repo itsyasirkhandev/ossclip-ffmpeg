@@ -22,7 +22,7 @@
 import type { JumpCutsMode } from "./produce";
 // Type-only for the same reason: the level's own zod enum lives in core's
 // producer half, and this module must stay a pure argv builder.
-import type { AudioEnhancePreset, SfxLevel } from "@ossclip/core";
+import type { AudioEnhancePreset, CaptionThemeId, SfxLevel } from "@ossclip/core";
 
 let stashed: string[] | null = null;
 
@@ -74,6 +74,10 @@ export interface RecordedProducePins {
   sfxLevel?: SfxLevel;
   /** The RESOLVED audio enhancement preset, pinned when non-default. */
   audioEnhance?: AudioEnhancePreset;
+  /** The RESOLVED base `--caption-theme` (flag or config, pre-override). */
+  captionTheme?: CaptionThemeId;
+  /** The RESOLVED `--choreograph-captions` switch (flag or config). */
+  choreographCaptions?: boolean;
 }
 
 function pushValuePin(args: string[], flag: string, value: string | undefined, requireNonEmpty = false): void {
@@ -142,5 +146,8 @@ export function recordedProduceArgs(pins: RecordedProducePins): string[] {
   pushSfxPins(args, pins.sfx, pins.sfxLevel);
   const enhance = pins.audioEnhance !== "off" ? pins.audioEnhance : undefined;
   pushValuePin(args, "--audio-enhance", enhance);
+  const themePin = pins.captionTheme !== "default" ? pins.captionTheme : undefined;
+  pushValuePin(args, "--caption-theme", themePin);
+  pushBoolPairPin(args, "--choreograph-captions", "--no-choreograph-captions", pins.choreographCaptions);
   return args;
 }

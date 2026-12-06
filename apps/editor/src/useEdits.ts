@@ -2,6 +2,7 @@ import { useReducer, useRef } from "react";
 import {
   isLookPieceKey,
   stampSceneAnchors,
+  type CaptionThemeId,
   type ElementTransform,
   type Layout,
   type OverlayEntrySnapshot,
@@ -179,6 +180,7 @@ export function useEdits() {
     addSplit: (split: { at?: number; src?: number; targetId?: string }) =>
       dispatch({ type: "addSplit", at: split.at, src: split.src, targetId: split.targetId }),
     setCaptionsHidden: (hidden: boolean) => dispatch({ type: "setCaptionsHidden", hidden }),
+    setCaptionTheme: (value: CaptionThemeId | undefined) => dispatch({ type: "setCaptionTheme", value }),
     setGraphicsHidden: (hidden: boolean) => dispatch({ type: "setGraphicsHidden", hidden }),
     setColorGrade: (value: OverrideDoc["colorGrade"], coalesce?: string) =>
       dispatch({ type: "setColorGrade", value, coalesce }),

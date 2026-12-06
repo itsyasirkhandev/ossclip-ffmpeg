@@ -5,8 +5,10 @@ export {
   captionAnchorForLine,
   captionBottomAtFor,
   captionTopAtFor,
+  resolveChoreographedAnchor,
   type CaptionGeometryOpts,
 } from "./caption-track-utils";
+export * from "./caption-themes";
 export { VideoStage } from "./VideoStage";
 export { SceneLayer } from "./SceneLayer";
 export { Watermark } from "./Watermark";

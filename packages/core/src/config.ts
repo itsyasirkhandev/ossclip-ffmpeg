@@ -239,6 +239,18 @@ export interface OssclipConfig {
    */
   resolution?: string;
   /**
+   * Default caption theme preset (`default`, `founder`, `punch`, `boxed`,
+   * `minimal`). Validated at the consumer (`resolveProductionCaptionTheme` in
+   * produce.ts), never coerced.
+   */
+  captionTheme?: string;
+  /**
+   * Run AI caption choreography (`--choreograph-captions`) on every produce
+   * run when true. `--choreograph-captions` / `--no-choreograph-captions` win
+   * over this per run (`resolveChoreographCaptions` in produce.ts).
+   */
+  choreographCaptions?: boolean;
+  /**
    * x264 video encoding preset: ultrafast | veryfast | fast | medium (default) | slow | etc.
    */
   ffmpegPreset?: string;

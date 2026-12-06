@@ -1,5 +1,6 @@
 import type {
   AudioEnhancePreset,
+  CaptionThemeId,
   CleanupLevel,
   LlmEffort,
   OcrWorkerLike,
@@ -268,6 +269,15 @@ export interface ProduceOptions {
    * record differently.
    */
   captions?: boolean;
+  /**
+   * `--caption-theme <preset>`: visual caption preset (`default | founder | punch | boxed | minimal`).
+   */
+  captionTheme?: CaptionThemeId;
+  /**
+   * `--choreograph-captions` / `--no-choreograph-captions` tri-state: true/false
+   * when TYPED, undefined when not so the config's `choreographCaptions` key can supply the default.
+   */
+  choreographCaptions?: boolean;
   /**
    * `--add-jump-cuts` / `--no-jump-cuts` tri-state: true/false when TYPED,
    * undefined when not ("auto", the default — punch, face-only). Resolved by

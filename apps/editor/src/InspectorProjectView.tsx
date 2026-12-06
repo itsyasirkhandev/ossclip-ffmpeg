@@ -1,4 +1,5 @@
 import React from "react";
+import { CAPTION_THEME_IDS, CaptionThemeIdSchema } from "@ossclip/core/browser";
 import { addedSkippedHeading, type AddedSkippedRow } from "./addedGraphics";
 import {
   EMPTY_LUT_MENU,
@@ -14,7 +15,9 @@ import {
   button,
   label,
   numberInput,
+  row,
   section,
+  textInput,
   type InspectorProps,
 } from "./inspectorTypes";
 import {
@@ -318,11 +321,13 @@ const ProjectCaptionsAndThemeSection: React.FC<{
   edits: InspectorProps["edits"];
   resolvedTheme: InspectorProps["resolvedTheme"];
   captionsHiddenByFlag: InspectorProps["captionsHiddenByFlag"];
+  baseCaptionTheme: InspectorProps["baseCaptionTheme"];
   captionsEnabled: boolean;
   theme: InspectorProps["edits"]["doc"]["theme"];
   patch: (key: string, v: string | number) => void;
-}> = ({ edits, resolvedTheme, captionsHiddenByFlag, captionsEnabled, theme, patch }) => {
+}> = ({ edits, resolvedTheme, captionsHiddenByFlag, baseCaptionTheme, captionsEnabled, theme, patch }) => {
   const locked = captionsHiddenByFlag === true;
+  const activeCaptionTheme = edits.doc.captionTheme ?? baseCaptionTheme ?? "default";
   return (
     <>
       <div style={section} data-testid="captions-section">
@@ -335,6 +340,30 @@ const ProjectCaptionsAndThemeSection: React.FC<{
           disabled={locked}
           onChange={(checked) => edits.setCaptionsHidden(!checked)}
         />
+        <div style={row}>
+          <label htmlFor="caption-theme-select" style={label}>
+            Caption theme
+          </label>
+          <select
+            id="caption-theme-select"
+            aria-label="Caption theme"
+            data-testid="caption-theme-select"
+            style={textInput}
+            value={activeCaptionTheme}
+            onChange={(e) => {
+              const parsed = CaptionThemeIdSchema.safeParse(e.target.value);
+              if (!parsed.success) return;
+              const base = baseCaptionTheme ?? "default";
+              edits.setCaptionTheme(parsed.data === base ? undefined : parsed.data);
+            }}
+          >
+            {CAPTION_THEME_IDS.map((id) => (
+              <option key={id} value={id}>
+                {id}
+              </option>
+            ))}
+          </select>
+        </div>
         <ProjectCaptionsSwitchNote
           captionsHiddenByFlag={captionsHiddenByFlag}
           captionsHidden={edits.doc.captionsHidden}
@@ -353,6 +382,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
     resolvedTheme,
     runInfo,
     captionsHiddenByFlag,
+    baseCaptionTheme,
     sfxEnabled = false,
     sfxLibrary = [],
     lutMenu = EMPTY_LUT_MENU,
@@ -378,6 +408,7 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
         edits={edits}
         resolvedTheme={resolvedTheme}
         captionsHiddenByFlag={captionsHiddenByFlag}
+        baseCaptionTheme={baseCaptionTheme}
         captionsEnabled={captionsEnabled}
         theme={theme}
         patch={patch}

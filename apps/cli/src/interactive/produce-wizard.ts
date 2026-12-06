@@ -129,14 +129,37 @@ async function promptWhisperExtras(cfg: ProduceWizardConfig, extras: ProduceExtr
   if (lang) extras.whisperLanguage = lang;
 }
 
+const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => void]> = [
+  ["sourceFit", (e) => { e.sourceFit = "contain"; }],
+  ["sourceIsEdited", (e) => { e.sourceIsEdited = true; }],
+  ["captionsOff", (e) => { e.captions = false; }],
+  ["choreographCaptions", (e) => { e.choreographCaptions = true; }],
+  ["jumpCutsOff", (e) => { e.jumpCuts = false; }],
+  ["subjectTracking", (e) => { e.subjectTracking = true; }],
+  ["redact", (e) => { e.redact = true; }],
+  ["watermark", (e) => { e.watermark = true; }],
+];
+
 function applyToggleExtras(chosen: Set<string>, extras: ProduceExtras): void {
-  if (chosen.has("sourceFit")) extras.sourceFit = "contain";
-  if (chosen.has("sourceIsEdited")) extras.sourceIsEdited = true;
-  if (chosen.has("captionsOff")) extras.captions = false;
-  if (chosen.has("jumpCutsOff")) extras.jumpCuts = false;
-  if (chosen.has("subjectTracking")) extras.subjectTracking = true;
-  if (chosen.has("redact")) extras.redact = true;
-  if (chosen.has("watermark")) extras.watermark = true;
+  for (const [key, apply] of TOGGLE_EXTRA_SETTERS) {
+    if (chosen.has(key)) apply(extras);
+  }
+}
+
+async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
+  return unwrap(
+    await select({
+      message: "Caption theme",
+      initialValue: "founder",
+      options: [
+        { value: "default", label: "default", hint: "classic OSSClip captions" },
+        { value: "founder", label: "founder", hint: "clean SaaS founder / Ali Abdaal aesthetic" },
+        { value: "punch", label: "punch", hint: "high-contrast Hormozi / Submagic pill highlight" },
+        { value: "boxed", label: "boxed", hint: "semi-opaque backdrop card behind the phrase" },
+        { value: "minimal", label: "minimal", hint: "editorial sentence case with subtle highlight" },
+      ],
+    }),
+  ) as ProduceExtras["captionTheme"];
 }
 
 async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras): Promise<void> {
@@ -190,6 +213,7 @@ async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig): Pro
       await text({ message: "Which word marks a flubbed take?", placeholder: "blooper" }),
     ) as string;
   }
+  if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
   await promptSfxAndLlmExtras(chosen, extras);
   return extras;
 }

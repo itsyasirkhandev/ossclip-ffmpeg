@@ -1,0 +1,321 @@
+import {
+  parseCssColor,
+  type CaptionThemeId,
+  type CaptionWord,
+  type Theme,
+} from "@ossclip/core/browser";
+import {
+  resolveCaptionThemeSpec,
+  type ActiveWordPillSpec,
+  type CaptionThemeSpec,
+} from "@ossclip/scenes";
+
+export interface AssStyleMetrics {
+  fontSize: number;
+  bold: number;
+  borderStyle: 1 | 3;
+  outlineColorAss: string;
+  backColorAss: string;
+  outline: number;
+  shadow: number;
+}
+
+interface PillLayoutWord {
+  index: number;
+  width: number;
+  emph: number;
+}
+
+const CAPTION_CHAR_EM = 0.66;
+const CAPTION_WORD_GAP_EM = 0.28;
+const BEZIER_KAPPA = 0.5523;
+
+const NAMED_CSS_COLORS: Readonly<Record<string, string>> = {
+  white: "#ffffff",
+  black: "#000000",
+};
+
+function hexByte(value: number): string {
+  return Math.max(0, Math.min(255, Math.round(value)))
+    .toString(16)
+    .toUpperCase()
+    .padStart(2, "0");
+}
+
+export function cssColorToAss(color: string | undefined, defaultAss: string): string {
+  if (!color) return defaultAss;
+  const normalized = color.trim().toLowerCase();
+  const resolved = NAMED_CSS_COLORS[normalized] ?? normalized;
+  const parsed = parseCssColor(resolved);
+  if (!parsed) return defaultAss;
+  const alphaAss = Math.round((1 - parsed.a) * 255);
+  return `&H${hexByte(alphaAss)}${hexByte(parsed.b)}${hexByte(parsed.g)}${hexByte(parsed.r)}&`;
+}
+
+export function resolveAssStyleMetrics(
+  spec: CaptionThemeSpec,
+  baseFontSize: number,
+): AssStyleMetrics {
+  const fontSize = Math.round(baseFontSize * spec.fontScale);
+  const bold = spec.id === "default" ? -1 : spec.fontWeight;
+  const defaultOutline = cssColorToAss("rgba(0,0,0,0.85)", "&H26000000&");
+
+  switch (spec.id) {
+    case "boxed": {
+      const boxAss = cssColorToAss(
+        spec.lineBoxStyle?.backgroundColor ?? "rgba(10, 10, 12, 0.86)",
+        "&H240C0A0A&",
+      );
+      return {
+        fontSize,
+        bold,
+        borderStyle: 3,
+        outlineColorAss: boxAss,
+        backColorAss: boxAss,
+        outline: Number((fontSize * 0.22).toFixed(2)),
+        shadow: 0,
+      };
+    }
+    case "minimal":
+      return {
+        fontSize,
+        bold,
+        borderStyle: 1,
+        outlineColorAss: "&H00000000&",
+        backColorAss: cssColorToAss("rgba(0,0,0,0.7)", "&H4D000000&"),
+        outline: 0,
+        shadow: Number(((fontSize * 8) / 64 / 3).toFixed(2)),
+      };
+    case "founder":
+      return {
+        fontSize,
+        bold,
+        borderStyle: 1,
+        outlineColorAss: defaultOutline,
+        backColorAss: cssColorToAss("rgba(0,0,0,0.65)", "&H59000000&"),
+        outline: Number((spec.strokePx * 0.5).toFixed(2)),
+        shadow: Number(((fontSize * 14) / 64 / 5).toFixed(2)),
+      };
+    case "punch":
+      return {
+        fontSize,
+        bold,
+        borderStyle: 1,
+        outlineColorAss: defaultOutline,
+        backColorAss: cssColorToAss("rgba(0,0,0,0.9)", "&H1A000000&"),
+        outline: Number((spec.strokePx * 0.5).toFixed(2)),
+        shadow: Number(Math.max(1, (fontSize * 6) / 64).toFixed(2)),
+      };
+    case "default":
+      return {
+        fontSize,
+        bold,
+        borderStyle: 1,
+        outlineColorAss: defaultOutline,
+        backColorAss: cssColorToAss("rgba(0,0,0,0.55)", "&H73000000&"),
+        outline: Number((spec.strokePx * 0.5).toFixed(2)),
+        shadow: Number(((fontSize * 24) / 64 / 6).toFixed(2)),
+      };
+    default: {
+      const _exhaustive: never = spec.id;
+      return _exhaustive;
+    }
+  }
+}
+
+export function formatAssStyleLine(args: {
+  name: string;
+  font: string;
+  fgAss: string;
+  marginL: number;
+  marginR: number;
+  direction: "ltr" | "rtl";
+  baseFontSize: number;
+  theme: Theme | undefined;
+  captionTheme: CaptionThemeId | undefined;
+}): string {
+  const { name, font, fgAss, marginL, marginR, direction, baseFontSize, theme, captionTheme } = args;
+  const spec = resolveCaptionThemeSpec(captionTheme, theme, direction, baseFontSize);
+  const m = resolveAssStyleMetrics(spec, baseFontSize);
+  return `Style: ${name},${font},${m.fontSize},${fgAss},&H000000FF,${m.outlineColorAss},${m.backColorAss},${m.bold},0,0,0,100,100,0,0,${m.borderStyle},${m.outline},${m.shadow},5,${marginL},${marginR},0,1`;
+}
+
+function inactiveAlphaTag(spec: CaptionThemeSpec): string {
+  if (spec.inactiveOpacity >= 1) return "";
+  const alphaByte = hexByte((1 - spec.inactiveOpacity) * 255);
+  return spec.lineBoxStyle ? `\\1a&H${alphaByte}&` : `\\alpha&H${alphaByte}&`;
+}
+
+function activeAlphaResetTag(spec: CaptionThemeSpec): string {
+  if (spec.inactiveOpacity >= 1) return "";
+  return spec.lineBoxStyle ? "\\1a&H00&" : "\\alpha&H00&";
+}
+
+function activePillForAss(
+  spec: CaptionThemeSpec,
+  emphasisScale: number,
+): ActiveWordPillSpec | null {
+  const pill = spec.activeWordPill;
+  if (!pill) return null;
+  if (pill.emphasisOnly && emphasisScale < 1.15) return null;
+  return pill;
+}
+
+export function formatInactiveAssWord(
+  text: string,
+  word: CaptionWord,
+  spec: CaptionThemeSpec,
+  resetTag: string,
+): string {
+  const emph = word.emphasisScale ?? 1;
+  const alpha = inactiveAlphaTag(spec);
+  const scale = emph !== 1 ? `\\fscx${Math.round(emph * 100)}\\fscy${Math.round(emph * 100)}` : "";
+  const tags = `${alpha}${scale}`;
+  return tags ? `{${tags}}${text}${resetTag}` : text;
+}
+
+export function formatActiveAssWord(args: {
+  text: string;
+  word: CaptionWord;
+  spec: CaptionThemeSpec;
+  accentAss: string;
+  resetTag: string;
+  popMs: number;
+}): string {
+  const { text, word, spec, accentAss, resetTag, popMs } = args;
+  const emph = word.emphasisScale ?? 1;
+  const pill = activePillForAss(spec, emph);
+  const basePct = Math.round(emph * 100);
+  const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
+  const colorAss = pill ? cssColorToAss(pill.color, "&H000C0A0A&") : accentAss;
+  const alphaReset = activeAlphaResetTag(spec);
+  const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
+  const rotateTag =
+    pill && pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
+  const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
+  return `{\\c${colorAss}${alphaReset}${clearTags}${rotateTag}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
+}
+
+function roundedRectAssPath(width: number, height: number, radius: number): string {
+  const r = Math.max(0, Math.min(radius, Math.floor(width / 2), Math.floor(height / 2)));
+  const k = Math.round(r * (1 - BEZIER_KAPPA));
+  const w = Math.round(width);
+  const h = Math.round(height);
+  return [
+    `m ${r} 0`,
+    `l ${w - r} 0`,
+    `b ${w - k} 0 ${w} ${k} ${w} ${r}`,
+    `l ${w} ${h - r}`,
+    `b ${w} ${h - k} ${w - k} ${h} ${w - r} ${h}`,
+    `l ${r} ${h}`,
+    `b ${k} ${h} 0 ${h - k} 0 ${h - r}`,
+    `l 0 ${r}`,
+    `b 0 ${k} ${k} 0 ${r} 0`,
+  ].join(" ");
+}
+
+function layoutPillRows(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  fontSizePx: number,
+  availableWidthPx: number,
+  uppercase: boolean,
+): PillLayoutWord[][] {
+  const caseMult = uppercase ? 1.12 : 1;
+  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
+  const rows: PillLayoutWord[][] = [];
+  let current: PillLayoutWord[] = [];
+  let used = 0;
+
+  for (let i = 0; i < words.length; i++) {
+    const emph = words[i]!.emphasisScale ?? 1;
+    const width = Math.max(
+      fontSizePx * 0.6,
+      formattedWords[i]!.length * CAPTION_CHAR_EM * fontSizePx * emph * caseMult,
+    );
+    const next = used === 0 ? width : used + gapPx + width;
+    if (current.length > 0 && next > availableWidthPx) {
+      rows.push(current);
+      current = [{ index: i, width, emph }];
+      used = width;
+    } else {
+      current.push({ index: i, width, emph });
+      used = next;
+    }
+  }
+  if (current.length > 0) rows.push(current);
+  return rows;
+}
+
+function locatePillWordCenter(args: {
+  rows: readonly PillLayoutWord[][];
+  activeIndex: number;
+  direction: "ltr" | "rtl";
+  fontSizePx: number;
+  posX: number;
+  posY: number;
+}): { cx: number; cy: number; item: PillLayoutWord } | null {
+  const { rows, activeIndex, direction, fontSizePx, posX, posY } = args;
+  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
+  const lineHeightPx = fontSizePx * (direction === "rtl" ? 1.9 : 1.15);
+  const totalHeight = rows.length * lineHeightPx;
+
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r]!;
+    const hit = row.findIndex((entry) => entry.index === activeIndex);
+    if (hit < 0) continue;
+
+    const rowWidth =
+      row.reduce((sum, entry) => sum + entry.width, 0) + Math.max(0, row.length - 1) * gapPx;
+    const prefixWidth =
+      row.slice(0, hit).reduce((sum, entry) => sum + entry.width, 0) + hit * gapPx;
+    const item = row[hit]!;
+    const cx =
+      direction === "rtl"
+        ? posX + rowWidth / 2 - prefixWidth - item.width / 2
+        : posX - rowWidth / 2 + prefixWidth + item.width / 2;
+    const cy = posY - totalHeight / 2 + (r + 0.5) * lineHeightPx;
+    return { cx, cy, item };
+  }
+  return null;
+}
+
+export function buildActiveWordPillDrawing(args: {
+  words: readonly CaptionWord[];
+  formattedWords: readonly string[];
+  activeIndex: number;
+  spec: CaptionThemeSpec;
+  direction: "ltr" | "rtl";
+  fontSizePx: number;
+  availableWidthPx: number;
+  posX: number;
+  posY: number;
+}): string | null {
+  const { words, formattedWords, activeIndex, spec, direction, fontSizePx, availableWidthPx, posX, posY } = args;
+  const activeWord = words[activeIndex];
+  if (!activeWord) return null;
+  const pill = activePillForAss(spec, activeWord.emphasisScale ?? 1);
+  if (!pill) return null;
+
+  const rows = layoutPillRows(
+    words,
+    formattedWords,
+    fontSizePx,
+    availableWidthPx,
+    spec.textTransform === "uppercase",
+  );
+  const located = locatePillWordCenter({ rows, activeIndex, direction, fontSizePx, posX, posY });
+  if (!located) return null;
+
+  const padX = fontSizePx * (direction === "rtl" ? 0.28 : 0.22);
+  const padY = fontSizePx * (direction === "rtl" ? 0.14 : 0.08);
+  const pillW = Math.round(located.item.width + padX * 2);
+  const pillH = Math.round(fontSizePx * located.item.emph * 1.12 + padY * 2);
+  const radius = Math.round(fontSizePx * 0.22);
+  const path = roundedRectAssPath(pillW, pillH, radius);
+  const bgAss = cssColorToAss(pill.backgroundColor, "&H004DE1FF&");
+  const rotateTag =
+    pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
+
+  return `{\\an5\\pos(${Math.round(located.cx)},${Math.round(located.cy)})\\p1\\bord0\\shad0\\1c${bgAss}\\1a&H00&${rotateTag}}${path}{\\p0}`;
+}

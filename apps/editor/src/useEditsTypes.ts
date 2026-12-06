@@ -1,5 +1,6 @@
 import {
   emptyOverrideDoc,
+  type CaptionThemeId,
   type ElementTransform,
   type Layout,
   type OverlayEntrySnapshot,
@@ -112,6 +113,7 @@ export type EditAction =
   | { type: "addSplit"; at?: number; src?: number; targetId?: string }
   | { type: "clearTiming"; sceneId: string }
   | { type: "setCaptionsHidden"; hidden: boolean }
+  | { type: "setCaptionTheme"; value: CaptionThemeId | undefined }
   | { type: "setGraphicsHidden"; hidden: boolean }
   | { type: "setColorGrade"; value: OverrideDoc["colorGrade"]; coalesce?: string }
   | { type: "setFrameStyle"; value: OverrideDoc["frameStyle"]; coalesce?: string }

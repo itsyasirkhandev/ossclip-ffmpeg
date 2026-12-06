@@ -302,7 +302,7 @@ function rebuildLineAfterHides(line: CaptionLine, kept: CaptionWord[]): CaptionL
     lastKept === lastOriginal
       ? line.end
       : Math.max(lastKept.end, lastKept.end + (line.end - lastOriginal.end));
-  return { words: kept, start, end };
+  return { ...line, words: kept, start, end };
 }
 
 export function applyCaptionWordHides(

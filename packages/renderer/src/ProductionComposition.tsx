@@ -1,9 +1,11 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
-import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
+import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, captionThemeFor, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type CaptionTrackProps, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
 import {
+  type CaptionChoreography,
   type CaptionLine,
+  type CaptionThemeId,
   type ContentRectSegment,
   type FaceCrop,
   type FramingSegment,
@@ -180,8 +182,34 @@ export interface ProductionCompProps {
   redactions?: ResolvedRedaction[];
   /** Library logos, images and GIFs on cue, resolved to output seconds. */
   overlayCues?: OverlayCueProps[];
+  /** Visual caption theme preset (--caption-theme). Absent or "default" = historical styling. */
+  captionTheme?: CaptionThemeId;
+  /** Pre-override CLI/config caption theme, for editor reset fallback. */
+  baseCaptionTheme?: CaptionThemeId;
+  /** Source-anchored AI caption choreography (--choreograph-captions), for editor live rebuilds. */
+  captionChoreography?: CaptionChoreography;
 }
 
+function buildCaptionTrackProps(
+  props: ProductionCompProps,
+  cardWindows: Array<{ start: number; end: number }>,
+  resolvedCaptionTheme: CaptionThemeId,
+  watermarkOn: boolean,
+): CaptionTrackProps {
+  return {
+    lines: props.captionLines,
+    cues: props.sceneCues,
+    activeColor: props.theme.accent,
+    theme: props.theme,
+    ctaKeyword: props.ctaKeyword,
+    ctaWindow: props.ctaWindow,
+    sourceTextRegions: props.sourceTextRegions,
+    ...(cardWindows.length > 0 ? { hideDuring: cardWindows } : {}),
+    ...(resolvedCaptionTheme !== "default" ? { captionTheme: resolvedCaptionTheme } : {}),
+    ...(props.face !== undefined ? { face: props.face } : {}),
+    ...(watermarkOn ? { watermark: true } : {}),
+  };
+}
 
 function prepareCompositionData(args: {
   videoFileName: string;
@@ -251,43 +279,47 @@ const EmptyProductionFallback: React.FC = () => (
 const ProductionOverlays: React.FC<{
   props: ProductionCompProps;
   captionsVisible: boolean;
+  resolvedCaptionTheme: CaptionThemeId;
+  watermarkOn: boolean;
   sfx: SfxCueProps[];
   overlays: OverlayCueProps[];
   cardWindows: Array<{ start: number; end: number }>;
   coverInVideoProps: CoverInVideoProps | null;
   overlayGeometry: ReturnType<typeof overlayGeometryFor>;
-}> = ({ props, captionsVisible, sfx, overlays, cardWindows, coverInVideoProps, overlayGeometry }) => (
-  <>
-    {sfx.length > 0 ? <SfxTrack cues={sfx} /> : null}
-    {captionsVisible ? (
-      <CaptionTrack
-        lines={props.captionLines}
-        cues={props.sceneCues}
-        activeColor={props.theme.accent}
-        theme={props.theme}
-        ctaKeyword={props.ctaKeyword}
-        ctaWindow={props.ctaWindow}
-        sourceTextRegions={props.sourceTextRegions}
-        {...(cardWindows.length > 0 ? { hideDuring: cardWindows } : {})}
-      />
-    ) : null}
-    {overlays.length > 0 ? (
-      <OverlayTrack
-        cues={overlays}
-        captionTopAt={overlayGeometry.captionTopAt}
-        captionBottomAt={overlayGeometry.captionBottomAt}
-        graphicRectAt={overlayGeometry.graphicRectAt}
-      />
-    ) : null}
-    {showWatermark(props.watermark) ? (
-      <Watermark
-        theme={props.theme}
-        frame={{ width: props.settings.width, height: props.settings.height }}
-      />
-    ) : null}
-    {coverInVideoProps ? <CoverInVideo cover={coverInVideoProps} /> : null}
-  </>
-);
+}> = ({
+  props,
+  captionsVisible,
+  resolvedCaptionTheme,
+  watermarkOn,
+  sfx,
+  overlays,
+  cardWindows,
+  coverInVideoProps,
+  overlayGeometry,
+}) => {
+  const captionTrackProps = buildCaptionTrackProps(props, cardWindows, resolvedCaptionTheme, watermarkOn);
+  return (
+    <>
+      {sfx.length > 0 ? <SfxTrack cues={sfx} /> : null}
+      {captionsVisible ? <CaptionTrack {...captionTrackProps} /> : null}
+      {overlays.length > 0 ? (
+        <OverlayTrack
+          cues={overlays}
+          captionTopAt={overlayGeometry.captionTopAt}
+          captionBottomAt={overlayGeometry.captionBottomAt}
+          graphicRectAt={overlayGeometry.graphicRectAt}
+        />
+      ) : null}
+      {watermarkOn ? (
+        <Watermark
+          theme={props.theme}
+          frame={{ width: props.settings.width, height: props.settings.height }}
+        />
+      ) : null}
+      {coverInVideoProps ? <CoverInVideo cover={coverInVideoProps} /> : null}
+    </>
+  );
+};
 
 export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
   const {
@@ -305,6 +337,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     sourceSize,
     contentCropMode,
     sourceFit,
+    watermark,
     captionsHidden,
     graphicsHidden,
     staticCamera,
@@ -315,6 +348,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     frameStyle,
     redactions,
     overlayCues: allOverlayCues,
+    captionTheme,
   } = props;
   const hideGraphics = graphicsOff(graphicsHidden);
   const sceneCues = React.useMemo(
@@ -323,6 +357,8 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
   );
   const overlayCues = hideGraphics ? undefined : allOverlayCues;
   const captionsVisible = showCaptions(captionsHidden);
+  const resolvedCaptionTheme = captionThemeFor(captionTheme);
+  const watermarkOn = showWatermark(watermark);
   const overlayGeometry = React.useMemo(
     () =>
       overlayGeometryFor({
@@ -331,8 +367,21 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
         sourceTextRegions: sourceTextRegions ?? [],
         captionsHidden,
         frame: { width: settings.width, height: settings.height },
+        ...(resolvedCaptionTheme !== "default" ? { captionTheme: resolvedCaptionTheme } : {}),
+        ...(face !== undefined ? { face } : {}),
+        ...(watermarkOn ? { watermark: true } : {}),
       }),
-    [captionsHidden, captionLines, sceneCues, sourceTextRegions, settings.width, settings.height],
+    [
+      captionsHidden,
+      captionLines,
+      face,
+      resolvedCaptionTheme,
+      sceneCues,
+      sourceTextRegions,
+      settings.width,
+      settings.height,
+      watermarkOn,
+    ],
   );
   if (!videoFileName) return <EmptyProductionFallback />;
 
@@ -380,6 +429,8 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
       <ProductionOverlays
         props={{ ...props, sceneCues, overlayCues }}
         captionsVisible={captionsVisible}
+        resolvedCaptionTheme={resolvedCaptionTheme}
+        watermarkOn={watermarkOn}
         sfx={prepared.sfx}
         overlays={prepared.overlays}
         cardWindows={prepared.cardWindows}

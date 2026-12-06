@@ -16,6 +16,9 @@ import {
   NASTALIQ_FONT_REL,
   withStableKeys,
   type CaptionLine,
+  type CaptionThemeId,
+  type CaptionWord,
+  type FaceCrop,
   type SceneCue,
   type Theme,
 } from "@ossclip/core/browser";
@@ -30,6 +33,12 @@ import {
   hiddenAtFrame,
   resolveCaptionFontSize,
 } from "./caption-track-utils";
+import {
+  captionThemeFor,
+  resolveCaptionThemeSpec,
+  type ActiveWordPillSpec,
+  type CaptionThemeSpec,
+} from "./caption-themes";
 import { frameWindow } from "./frames";
 import type { OccupiedRegion } from "./source-fit";
 import { CAPTION_POP_SEC, easeOutQuad } from "./motion";
@@ -43,45 +52,26 @@ export interface CaptionTrackProps {
   /** Explicit size wins outright; unset = frame-derived (`captionFontSizeFor`). */
   fontSizePx?: number;
   activeColor?: string;
-  /**
-   * Design tokens for the caption type (F6, 2026-08-16): `fontDisplay` and
-   * `fg` replace the historical literals so a config theme reaches the
-   * captions. Optional and absent-means-the-old-literals (`captionTypography`)
-   * so pre-theme callers and render-props render unchanged.
-   */
+  /** Design tokens for the caption type (F6, 2026-08-16). */
   theme?: Theme;
-  /**
-   * The comment-CTA word: at the moment it is ASKED FOR, the caption word
-   * renders quoted and capitalized — reinforcing the ask for muted viewers
-   * (FINDINGS §16).
-   */
+  /** The comment-CTA word: quoted and capitalized while the ask is on screen. */
   ctaKeyword?: string;
-  /**
-   * When the ask is on screen, in output seconds — the CTA cue's own window.
-   * Required for the treatment to apply at all: quoting marks *the word you
-   * type in the comments*, so styling every ordinary use of it (nine times in
-   * one take) inverts the meaning and devalues the real ask (FINDINGS §22).
-   */
+  /** When the ask is on screen, in output seconds — the CTA cue's own window. */
   ctaWindow?: { startSec: number; endSec: number };
-  /**
-   * Bands where the SOURCE already has burned-in text. Captions relocate to
-   * clear them but are NEVER hidden — they are the accessibility layer, so a
-   * crowded caption still beats a missing one (FINDINGS §26).
-   */
+  /** Bands where the SOURCE already has burned-in text. */
   sourceTextRegions?: OccupiedRegion[];
   /** Output-time windows in which no caption line renders (e.g. full-screen overlay cards). */
   hideDuring?: { start: number; end: number }[];
+  /** Visual caption theme preset (--caption-theme). Absent or "default" = historical styling. */
+  captionTheme?: CaptionThemeId;
+  /** Measured speaker face box, for hook/impact safe-zone placement. */
+  face?: FaceCrop | null;
+  /** Whether the top-right watermark is rendered, so hook captions clear its top band. */
+  watermark?: boolean;
 }
 
-/**
- * A caption word may sit slightly outside the cue that carries the ask — the
- * cue starts at its anchor's first word, and speech runs on either side. The
- * window is narrow enough that a near miss is glaring and the next occurrence
- * of the word is seconds away, so a small pad is free insurance.
- */
 const CTA_WINDOW_PAD_SEC = 0.4;
 
-/** `agents.` → `"AGENTS".` — quote-and-caps the word, punctuation kept outside. */
 function ctaDisplay(text: string, keyword: string | undefined): string {
   if (!keyword) return text;
   const core = text.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "");
@@ -89,7 +79,6 @@ function ctaDisplay(text: string, keyword: string | undefined): string {
   return text.replace(core, `"${core.toUpperCase()}"`);
 }
 
-/** Is this caption word inside the CTA moment? No window ⇒ no treatment. */
 function inCtaWindow(
   startSec: number,
   window: { startSec: number; endSec: number } | undefined,
@@ -101,17 +90,6 @@ function inCtaWindow(
   );
 }
 
-/**
- * Registers the bundled Nastaliq face for this render. FontFace + delayRender
- * rather than a <style> @font-face: the render seeks and screenshots, so a
- * lazily-fetched stylesheet font can miss the first captioned frames — the
- * same no-wall-clock reasoning as the word-pop animation above. Mounted only
- * when a line actually lays out RTL (`captionsNeedNastaliq`, the predicate
- * produce's font copy shares), so pure-Latin runs fetch nothing. A load
- * FAILURE continues the render on the fallback stack instead of cancelling:
- * captions are the accessibility layer, and a wrong font still beats a dead
- * render.
- */
 const NastaliqFontLoader: React.FC = () => {
   const [handle] = React.useState(() => delayRender(`load ${NASTALIQ_FONT_NAME}`));
   React.useEffect(() => {
@@ -125,9 +103,6 @@ const NastaliqFontLoader: React.FC = () => {
     const face = new FontFace(
       NASTALIQ_FONT_NAME,
       `url("${staticFile(NASTALIQ_FONT_REL)}") format("truetype")`,
-      // The captions render at fontWeight 900; declaring the (nominally 700)
-      // Bold face AS 900 makes it the exact match there, so the browser never
-      // synthetic-bolds Nastaliq's already-dense strokes on top.
       { weight: "900" },
     );
     face.load().then((loaded) => {
@@ -139,22 +114,32 @@ const NastaliqFontLoader: React.FC = () => {
   return null;
 };
 
-const LineView: React.FC<{
+interface BaseLineProps {
   line: CaptionLine;
-  /** This line's first word's index in the WHOLE caption stream — the id the
-   * editor's retype override keys on (`OverrideDoc.captions`). */
   wordOffset: number;
   verticalAnchor: number;
   fontSizePx: number;
   activeColor: string;
-  /** Resolved by `captionTypography` in the parent — one resolution per track. */
   fontFamily: string;
   textColor: string;
   ctaKeyword?: string;
   ctaWindow?: { startSec: number; endSec: number };
+}
+
+interface LineViewProps extends BaseLineProps {
   fromFrame: number;
   hideDuring?: { start: number; end: number }[];
-}> = ({
+  captionTheme?: CaptionThemeId;
+  theme?: Theme;
+}
+
+interface RenderedLineProps extends BaseLineProps {
+  safeArea: { left: number; right: number };
+  direction: "ltr" | "rtl";
+  t: number;
+}
+
+const DefaultLineView: React.FC<RenderedLineProps> = ({
   line,
   wordOffset,
   verticalAnchor,
@@ -164,108 +149,289 @@ const LineView: React.FC<{
   textColor,
   ctaKeyword,
   ctaWindow,
-  fromFrame,
-  hideDuring,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps, width, height } = useVideoConfig();
-  if (hideDuring && hiddenAtFrame(fromFrame + frame, hideDuring, fps)) return null;
-  const safeArea = safeAreaFor({ width, height });
-  // The parent <Sequence> starts at line.start, so local frame 0 === line.start.
-  const t = line.start + frame / fps;
-  // Per-line, from the text itself (first-strong, see lineDirection): Urdu
-  // captions were laying out LTR (Urdu field test 2026-08-05). On the flex
-  // row `direction: rtl` reverses the VISUAL order of the word spans and the
-  // wrap direction; the highlight below is keyed to each word's own
-  // start/end times, not to position, so it still walks in spoken order.
-  // Mixed runs INSIDE a word (Latin, digits) are the browser's bidi to
-  // resolve against this direction — never hand-reordered here.
-  const direction = lineDirection(line.words.map((w) => w.text).join(" "));
-  return (
-    <AbsoluteFill style={{ pointerEvents: "none" }}>
-      <div
-        style={{
-          position: "absolute",
-          top: `${verticalAnchor * 100}%`,
-          left: 0,
-          right: 0,
-          transform: "translateY(-50%)",
-          direction,
-          display: "flex",
-          justifyContent: "center",
-          gap: "0.28em",
-          flexWrap: "wrap",
-          // Keep caption text clear of the platform's right-hand action rail.
-          paddingLeft: `${safeArea.left * 100}%`,
-          paddingRight: `${safeArea.right * 100}%`,
-          // Direction-keyed (bundled Nastaliq, 2026-08-17): RTL lines lead
-          // with the bundled face and get its deeper line box; LTR lines are
-          // byte-identical to before — see the two helpers for the metrics.
-          fontFamily: captionFontFamilyFor(direction, fontFamily),
-          fontWeight: 900,
-          fontSize: fontSizePx,
-          lineHeight: captionLineHeightFor(direction),
-          textAlign: "center",
-          color: textColor,
-          WebkitTextStroke: `${captionStrokePx(fontSizePx)}px rgba(0,0,0,0.85)`,
-          paintOrder: "stroke fill",
-          // Shadow blur rides the font for the same reason as the stroke
-          // (portrait byte-identical: 64 → 24).
-          textShadow: `0 4px ${(fontSizePx * 24) / 64}px rgba(0,0,0,0.55)`,
-        }}
-      >
-        {withStableKeys(line.words, (w) => `${w.start}-${w.end}-${w.text}`).map(({ key: wordKey, item: w, index: i }) => {
+  safeArea,
+  direction,
+  t,
+}) => (
+  <AbsoluteFill style={{ pointerEvents: "none" }}>
+    <div
+      style={{
+        position: "absolute",
+        top: `${verticalAnchor * 100}%`,
+        left: 0,
+        right: 0,
+        transform: "translateY(-50%)",
+        direction,
+        display: "flex",
+        justifyContent: "center",
+        gap: "0.28em",
+        flexWrap: "wrap",
+        paddingLeft: `${safeArea.left * 100}%`,
+        paddingRight: `${safeArea.right * 100}%`,
+        fontFamily: captionFontFamilyFor(direction, fontFamily),
+        fontWeight: 900,
+        fontSize: fontSizePx,
+        lineHeight: captionLineHeightFor(direction),
+        textAlign: "center",
+        color: textColor,
+        WebkitTextStroke: `${captionStrokePx(fontSizePx)}px rgba(0,0,0,0.85)`,
+        paintOrder: "stroke fill",
+        textShadow: `0 4px ${(fontSizePx * 24) / 64}px rgba(0,0,0,0.55)`,
+      }}
+    >
+      {withStableKeys(line.words, (w) => `${w.start}-${w.end}-${w.text}`).map(
+        ({ key: wordKey, item: w, index: i }) => {
           const held = Math.max(w.end, w.start + 0.12);
           const inWindow = t >= w.start && t <= held;
-          // Ramp from the word's OWN start, then hold — frame-driven, because
-          // the CSS transition this replaces only ever animated in the
-          // editor's real-time <Player>; the render seeks and screenshots,
-          // so no wall-clock time passes and the scale snapped (spec
-          // 2026-08-04). Same ease as the layer's entrance and exit.
           const p = inWindow ? Math.min(1, (t - w.start) / CAPTION_POP_SEC) : 0;
           const pop = easeOutQuad(p);
           return (
             <span
               key={wordKey}
-              // The editor double-click retypes a word in place; the RAW text
-              // rides along because the rendered text may be CTA-decorated,
-              // and the retype's stale-guard must compare against the truth.
               data-caption-word={wordOffset + i}
               data-caption-text={w.text}
-              // The word's SOURCE start, which is what the edit is keyed on
-              // (§137). These attributes are the whole contract between this
-              // file and the editor's Overlay — it hit-tests the Player's DOM
-              // and holds no caption lines of its own — so the anchor has to
-              // travel the same channel as the text. OMITTED when the word has
-              // no usable anchor (`captionAnchorOf` is core's single definition
-              // of that, so this cannot drift from the apply side): a pre-§137
-              // render-props.json has no `srcStart` at all, and the editor
-              // treats the missing attribute as "this word cannot be retyped".
-              // Never `NaN` — a shared garbage anchor is the failure §137
-              // exists to remove.
               data-caption-src={captionAnchorOf(w) === null ? undefined : w.srcStart}
               style={{
                 display: "inline-block",
-                // Words are individually hit-testable for the editor (the
-                // parent layer stays pointer-events: none); harmless in the
-                // render, where nothing dispatches events.
                 pointerEvents: "auto",
                 transform: pop > 0 ? `scale(${1 + 0.08 * pop})` : "scale(1)",
-                // Colour stays keyed to the window, not the ramp: colour has
-                // no in-between worth animating, and lerping it would fight
-                // the stroke.
                 color: inWindow ? activeColor : textColor,
               }}
             >
-              {/* Per WORD, not per line: a line straddling the cue boundary
-                  styles only the word actually inside the ask. */}
               {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
             </span>
           );
-        })}
+        },
+      )}
+    </div>
+  </AbsoluteFill>
+);
+
+function buildThemedBoxLayout(
+  isBoxed: boolean,
+  safeArea: { left: number; right: number },
+): React.CSSProperties {
+  if (!isBoxed) {
+    return {
+      left: 0,
+      right: 0,
+      paddingLeft: `${safeArea.left * 100}%`,
+      paddingRight: `${safeArea.right * 100}%`,
+    };
+  }
+  return {
+    left: `${safeArea.left * 100}%`,
+    right: `${safeArea.right * 100}%`,
+    width: "fit-content",
+    maxWidth: `${(1 - safeArea.left - safeArea.right) * 100}%`,
+    margin: "0 auto",
+  };
+}
+
+function buildThemedContainerStyle(args: {
+  verticalAnchor: number;
+  safeArea: { left: number; right: number };
+  direction: "ltr" | "rtl";
+  fontFamily: string;
+  textColor: string;
+  scaledFontPx: number;
+  themeSpec: CaptionThemeSpec;
+}): React.CSSProperties {
+  const { verticalAnchor, safeArea, direction, fontFamily, textColor, scaledFontPx, themeSpec } = args;
+  const stroke =
+    themeSpec.strokePx > 0 ? `${themeSpec.strokePx}px rgba(0,0,0,0.85)` : "0px transparent";
+  return {
+    position: "absolute",
+    top: `${verticalAnchor * 100}%`,
+    ...buildThemedBoxLayout(Boolean(themeSpec.lineBoxStyle), safeArea),
+    transform: "translateY(-50%)",
+    direction,
+    display: "flex",
+    justifyContent: "center",
+    alignItems: "baseline",
+    gap: "0.28em",
+    flexWrap: "wrap",
+    ...(themeSpec.lineBoxStyle ?? {}),
+    fontFamily: captionFontFamilyFor(direction, fontFamily),
+    fontWeight: themeSpec.fontWeight,
+    fontSize: scaledFontPx,
+    lineHeight: captionLineHeightFor(direction),
+    textTransform: themeSpec.textTransform,
+    letterSpacing: themeSpec.letterSpacing,
+    textAlign: "center",
+    color: textColor,
+    WebkitTextStroke: stroke,
+    paintOrder: "stroke fill",
+    textShadow: themeSpec.shadowStyle,
+  };
+}
+
+function activePillForWord(
+  pillSpec: ActiveWordPillSpec | undefined,
+  inWindow: boolean,
+  wordEmph: number,
+): ActiveWordPillSpec | null {
+  if (!inWindow || !pillSpec) return null;
+  if (pillSpec.emphasisOnly && wordEmph < 1.15) return null;
+  return pillSpec;
+}
+
+function pillCss(pill: ActiveWordPillSpec): React.CSSProperties {
+  const clear = pill.clearStroke ? { WebkitTextStroke: "0px transparent", textShadow: "none" } : {};
+  return {
+    backgroundColor: pill.backgroundColor,
+    borderRadius: pill.borderRadius,
+    padding: pill.padding,
+    ...clear,
+  };
+}
+
+function wordTransformCss(
+  unspoken: boolean,
+  pop: number,
+  popScaleAmp: number,
+  pill: ActiveWordPillSpec | null,
+): string {
+  if (unspoken) return "translateY(6px) scale(0.92)";
+  const scaleVal = 1 + popScaleAmp * pop;
+  const rotate = pill && pill.rotateDeg !== 0 ? ` rotate(${pill.rotateDeg}deg)` : "";
+  return `scale(${scaleVal})${rotate}`;
+}
+
+function emphasisCss(
+  wordEmph: number,
+  scaledFontPx: number,
+  direction: "ltr" | "rtl",
+): React.CSSProperties {
+  if (wordEmph <= 1) return {};
+  return {
+    fontSize: Math.round(scaledFontPx * wordEmph),
+    lineHeight: direction === "rtl" ? 1.6 : 1.05,
+  };
+}
+
+function wordOpacity(unspoken: boolean, inWindow: boolean, inactiveOpacity: number): number {
+  if (unspoken) return 0;
+  return inWindow ? 1 : inactiveOpacity;
+}
+
+function wordColor(
+  pill: ActiveWordPillSpec | null,
+  inWindow: boolean,
+  activeColor: string,
+  textColor: string,
+): string {
+  if (pill) return pill.color;
+  return inWindow ? activeColor : textColor;
+}
+
+function buildThemedWordStyle(args: {
+  w: CaptionWord;
+  t: number;
+  themeSpec: CaptionThemeSpec;
+  scaledFontPx: number;
+  direction: "ltr" | "rtl";
+  activeColor: string;
+  textColor: string;
+}): React.CSSProperties {
+  const { w, t, themeSpec, scaledFontPx, direction, activeColor, textColor } = args;
+  const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
+  const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
+  const wordEmph = w.emphasisScale ?? 1;
+  const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
+  const pill = activePillForWord(themeSpec.activeWordPill, inWindow, wordEmph);
+
+  return {
+    display: "inline-block",
+    pointerEvents: "auto",
+    ...emphasisCss(wordEmph, scaledFontPx, direction),
+    transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill),
+    opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity),
+    color: wordColor(pill, inWindow, activeColor, textColor),
+    ...(pill ? pillCss(pill) : {}),
+  };
+}
+
+interface ThemedLineViewProps extends RenderedLineProps {
+  themeSpec: CaptionThemeSpec;
+}
+
+const ThemedLineView: React.FC<ThemedLineViewProps> = ({
+  line,
+  wordOffset,
+  verticalAnchor,
+  fontSizePx,
+  activeColor,
+  fontFamily,
+  textColor,
+  ctaKeyword,
+  ctaWindow,
+  safeArea,
+  direction,
+  t,
+  themeSpec,
+}) => {
+  const scaledFontPx = fontSizePx * themeSpec.fontScale;
+  const containerStyle = buildThemedContainerStyle({
+    verticalAnchor,
+    safeArea,
+    direction,
+    fontFamily,
+    textColor,
+    scaledFontPx,
+    themeSpec,
+  });
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none" }}>
+      <div style={containerStyle}>
+        {withStableKeys(line.words, (w) => `${w.start}-${w.end}-${w.text}`).map(
+          ({ key: wordKey, item: w, index: i }) => (
+            <span
+              key={wordKey}
+              data-caption-word={wordOffset + i}
+              data-caption-text={w.text}
+              data-caption-src={captionAnchorOf(w) === null ? undefined : w.srcStart}
+              style={buildThemedWordStyle({
+                w,
+                t,
+                themeSpec,
+                scaledFontPx,
+                direction,
+                activeColor,
+                textColor,
+              })}
+            >
+              {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
+            </span>
+          ),
+        )}
       </div>
     </AbsoluteFill>
   );
+};
+
+const LineView: React.FC<LineViewProps> = (props) => {
+  const { line, fromFrame, hideDuring, captionTheme, theme, activeColor, fontSizePx } = props;
+  const frame = useCurrentFrame();
+  const { fps, width, height } = useVideoConfig();
+  if (hideDuring && hiddenAtFrame(fromFrame + frame, hideDuring, fps)) return null;
+  const shared: RenderedLineProps = {
+    ...props,
+    safeArea: safeAreaFor({ width, height }),
+    direction: lineDirection(line.words.map((w) => w.text).join(" ")),
+    t: line.start + frame / fps,
+  };
+  const resolvedThemeId = captionThemeFor(captionTheme);
+  if (resolvedThemeId === "default" && !line.words.some((w) => (w.emphasisScale ?? 1) > 1)) {
+    return <DefaultLineView {...shared} />;
+  }
+  const themeSpec = resolveCaptionThemeSpec(
+    resolvedThemeId,
+    theme ?? { accent: activeColor },
+    shared.direction,
+    fontSizePx,
+  );
+  return <ThemedLineView {...shared} themeSpec={themeSpec} />;
 };
 
 /**
@@ -284,15 +450,14 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   ctaWindow,
   sourceTextRegions = [],
   hideDuring,
+  captionTheme,
+  face,
+  watermark,
 }) => {
   const { fps, width, height } = useVideoConfig();
   const frame = { width, height };
-  // Frame-derived default (2026-08-16): an explicit prop still wins outright.
   const resolvedFont = resolveCaptionFontSize(fontSizePx, frame);
-  // One resolution for the whole track — every line shares the theme's type.
   const { fontFamily, color: textColor } = captionTypography(theme);
-  // Each line's first-word index in the whole stream, so a word's id is
-  // stable regardless of which line the layout put it on.
   const offsets: number[] = [];
   let running = 0;
   for (const line of lines) {
@@ -301,31 +466,40 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   }
   return (
     <AbsoluteFill>
-      {/* Mounted once for the whole track, and only when some line is RTL —
-          the same predicate produce keys the font copy on, so the fetch and
-          the file can't disagree. */}
       {captionsNeedNastaliq(lines) ? <NastaliqFontLoader /> : null}
-      {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(({ key: lineKey, item: line, index: i }) => {
-        const { anchor, scale } = captionAnchorForLine(cues, sourceTextRegions, line, frame, verticalAnchor);
-        const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
-        return (
-          <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
-            <LineView
-              line={line}
-              wordOffset={offsets[i]!}
-              verticalAnchor={anchor}
-              fontSizePx={resolvedFont * scale}
-              activeColor={activeColor}
-              fontFamily={fontFamily}
-              textColor={textColor}
-              ctaKeyword={ctaKeyword}
-              ctaWindow={ctaWindow}
-              fromFrame={from}
-              hideDuring={hideDuring && hideDuring.length > 0 ? hideDuring : undefined}
-            />
-          </Sequence>
-        );
-      })}
+      {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(
+        ({ key: lineKey, item: line, index: i }) => {
+          const { anchor, scale } = captionAnchorForLine(
+            cues,
+            sourceTextRegions,
+            line,
+            frame,
+            verticalAnchor,
+            face,
+            watermark,
+          );
+          const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
+          return (
+            <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
+              <LineView
+                line={line}
+                wordOffset={offsets[i]!}
+                verticalAnchor={anchor}
+                fontSizePx={resolvedFont * scale}
+                activeColor={activeColor}
+                fontFamily={fontFamily}
+                textColor={textColor}
+                ctaKeyword={ctaKeyword}
+                ctaWindow={ctaWindow}
+                fromFrame={from}
+                hideDuring={hideDuring && hideDuring.length > 0 ? hideDuring : undefined}
+                captionTheme={captionTheme}
+                theme={theme}
+              />
+            </Sequence>
+          );
+        },
+      )}
     </AbsoluteFill>
   );
 };

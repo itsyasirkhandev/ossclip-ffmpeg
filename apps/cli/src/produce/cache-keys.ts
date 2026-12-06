@@ -3,9 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import {
+  CaptionChoreographySchema,
   ProductionSfxSchema,
   SfxPlanSchema,
   SfxValidationIssueSchema,
+  type CaptionChoreography,
   type CleanupLevel,
   type ClipWindow,
   type FramingContext,
@@ -193,6 +195,47 @@ export function priorSfxPlan(work: string): { level: SfxLevel; placements: SfxPl
   } catch {
     return undefined;
   }
+}
+
+/**
+ * The `captionChoreography` plan the workdir's LAST run wrote, or undefined.
+ *
+ * Mirrors `priorSfxPlan`: a `--scenes` replay (the editor's Render) carries
+ * the reviewed choreography forward from `production.json` instead of making
+ * an LLM call.
+ */
+export function priorCaptionChoreography(work: string): CaptionChoreography | undefined {
+  try {
+    const raw = JSON.parse(readFileSync(join(work, "production.json"), "utf8")) as {
+      captionChoreography?: unknown;
+    };
+    if (raw.captionChoreography === undefined) return undefined;
+    const parsed = CaptionChoreographySchema.safeParse(raw.captionChoreography);
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The caption-choreography cache key (`caption-choreography-<hash>.json`).
+ * Keyed on the prompt version, aspect ratio, provider, fastModel, and the
+ * surviving words (`text` and `srcStart` in ms) on the base cutlist.
+ */
+export function captionChoreographyCacheKey(parts: {
+  version: number;
+  aspect: "9:16" | "16:9";
+  providerName: string;
+  fastModel?: string;
+  words: ReadonlyArray<{ text: string; srcStartMs: number }>;
+}): string {
+  return hashCacheTuple([
+    parts.version,
+    parts.aspect,
+    parts.providerName,
+    parts.fastModel ?? "",
+    parts.words.map((w) => [w.text, w.srcStartMs]),
+  ]);
 }
 
 export function beatCacheKeyCandidates(

@@ -22,6 +22,8 @@ import {
   sfxStagedFile,
   validateLogoFlags,
   type CaptionLine,
+  type CaptionThemeId,
+  type FaceBox,
   type LlmProvider,
   type LoadedLibraryEntry,
   type LoadedSfxSound,
@@ -52,6 +54,7 @@ import {
 } from "../overlays";
 import { PhaseTimer } from "../phase-timing";
 import { resolveCaptionsHidden } from "./editorial-resolvers";
+import { buildFaceRenderProp } from "./stage-render-props";
 import { RENDER_FPS, type ProduceOptions } from "./types";
 
 function resolveSfxStageCues(args: {
@@ -273,6 +276,30 @@ function createOverlaySoundResolver(sfxOn: boolean) {
   return { resolveSound, getSounds: () => overlaySounds };
 }
 
+function overlayGeometryInput(args: {
+  captionLines: CaptionLine[];
+  sceneCues: Parameters<typeof overlayGeometryFor>[0]["sceneCues"];
+  textRegions: Parameters<typeof overlayGeometryFor>[0]["sourceTextRegions"];
+  opts: ProduceOptions;
+  overrideDoc: OverrideDoc;
+  frame: { width: number; height: number };
+  captionTheme: CaptionThemeId;
+  faceBox: FaceBox | null;
+  content: { width: number; height: number };
+  watermark: boolean;
+}) {
+  return {
+    captionLines: args.captionLines,
+    sceneCues: args.sceneCues,
+    sourceTextRegions: args.textRegions,
+    captionsHidden: resolveCaptionsHidden(args.opts.captions, args.overrideDoc.captionsHidden),
+    frame: args.frame,
+    ...(args.captionTheme !== "default" ? { captionTheme: args.captionTheme } : {}),
+    face: buildFaceRenderProp(args.faceBox, args.content),
+    ...(args.watermark ? { watermark: true } : {}),
+  };
+}
+
 function resolveAndFilterOverlayCues(args: {
   opts: ProduceOptions;
   work: string;
@@ -287,6 +314,10 @@ function resolveAndFilterOverlayCues(args: {
   textRegions: Parameters<typeof overlayGeometryFor>[0]["sourceTextRegions"];
   overrideDoc: OverrideDoc;
   frame: { width: number; height: number };
+  captionTheme: CaptionThemeId;
+  faceBox: FaceBox | null;
+  content: { width: number; height: number };
+  watermark: boolean;
   sfxCues: SfxCue[];
   sfxCuePlacements: number[];
   sfxAllIssues: SfxValidationIssue[];
@@ -308,13 +339,7 @@ function resolveAndFilterOverlayCues(args: {
 
   const noRoom = overlaysWithoutRoom(
     resolved.cues,
-    overlayGeometryFor({
-      captionLines,
-      sceneCues,
-      sourceTextRegions: textRegions,
-      captionsHidden: resolveCaptionsHidden(opts.captions, overrideDoc.captionsHidden),
-      frame,
-    }),
+    overlayGeometryFor(overlayGeometryInput(args)),
     frame,
     RENDER_FPS,
   );
@@ -405,6 +430,10 @@ export async function runOverlaysAndSfxStage(args: {
   sceneCues: Parameters<typeof overlayGeometryFor>[0]["sceneCues"];
   textRegions: Parameters<typeof overlayGeometryFor>[0]["sourceTextRegions"];
   frame: { width: number; height: number };
+  captionTheme: CaptionThemeId;
+  faceBox: FaceBox | null;
+  content: { width: number; height: number };
+  watermark: boolean;
   phases: PhaseTimer;
 }) {
   const { opts, work, renderPublicDirPath, provider, sfxOn, sfxPlan, sfxSounds, overrideDoc, transcript, map, captionLines, sceneCues, textRegions, frame, phases } = args;
@@ -440,6 +469,7 @@ export async function runOverlaysAndSfxStage(args: {
       resolveAndFilterOverlayCues({
         opts, work, renderPublicDirPath, appliedOverlays, loadLibrary, sfxOn,
         transcript, map, captionLines, sceneCues, textRegions, overrideDoc, frame,
+        captionTheme: args.captionTheme, faceBox: args.faceBox, content: args.content, watermark: args.watermark,
         sfxCues, sfxCuePlacements, sfxAllIssues, overlayWarn,
       }));
   }

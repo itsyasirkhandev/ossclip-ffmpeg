@@ -61,6 +61,7 @@ import { layoutSlotAspects } from "./fs-helpers";
 import { AGY_SLOW_NOTICE_MS } from "./render-signals";
 import { resolveClipWindowStep, sliceStateToClipWindow } from "./stage-producer-clip";
 import { loadOverrideDoc } from "./stage-edit-scenes";
+import { resolveCaptionChoreographyStep } from "./stage-producer-choreography";
 import { carryForwardPriorSfx, resolveSfxAndAudioConfig, runSfxPlacementStep } from "./stage-producer-sfx";
 import type { ProduceOptions } from "./types";
 
@@ -481,6 +482,7 @@ export async function runProducerStage(args: {
   provider: LlmProvider | null;
   providerName: ProviderName;
   llmFallbackName: ProviderName | undefined;
+  choreographCaptionsOn: boolean;
   llmEffort: LlmEffort | undefined;
   framingPlan: NormalizePlan | null;
   frame: { width: number; height: number };
@@ -517,6 +519,20 @@ export async function runProducerStage(args: {
   else if (provider && opts.produce === true) state = await runAiProducerStep(args, state, provider, { sfxOn, sfxLevel, sfxLoad });
   if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
 
+  const captionChoreography = await resolveCaptionChoreographyStep({
+    opts,
+    cfg,
+    work,
+    provider,
+    providerName,
+    llmFallbackName: args.llmFallbackName,
+    choreographCaptionsOn: args.choreographCaptionsOn,
+    landscape,
+    transcript: state.transcript,
+    map: state.map,
+    phases: args.phases,
+  });
+
   const producerStamp = provider ? await recordUsageAndStamp(work, provider, providerName, cfg) : undefined;
   const copy = reconcileSceneCopy(state.transcript, state.scenes, state.repairs, args.dictionary);
   const { overridesPath, initialOverrideDoc, addedSceneIssues } = await loadInitialOverridesAndAddedScenes(work, copy.transcript, copy.scenes);
@@ -529,7 +545,7 @@ export async function runProducerStage(args: {
     beatSheet: state.beatSheet, fullSheet: state.fullSheet, graphicsLine: state.graphicsLine,
     beatIssues: state.beatIssues, sfxOn, sfxLevel, sfxLoad, sfxPlan: state.sfxPlan,
     sfxSounds: state.sfxSounds, sfxIssues: state.sfxIssues, sfxPlanned: state.sfxPlanned,
-    audioEnhance, producerStamp, clipWindow: state.clipWindow,
+    audioEnhance, producerStamp, captionChoreography, clipWindow: state.clipWindow,
     overridesPath, initialOverrideDoc, addedSceneIssues,
   };
 }

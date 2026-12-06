@@ -4,6 +4,8 @@ import { z } from "zod/v4";
 import {
   AUDIO_ENHANCE_PRESETS,
   AudioEnhancePresetSchema,
+  CAPTION_THEME_IDS,
+  CaptionThemeIdSchema,
   CleanupLevelSchema,
   COVER_MAX_WORDS,
   REDACTION_STYLES,
@@ -11,6 +13,7 @@ import {
   ResolutionChoiceSchema,
   SceneComponentIdSchema,
   SfxLevelSchema,
+  type CaptionThemeId,
 } from "@ossclip/core";
 import { expandHome } from "./paths";
 import {
@@ -23,6 +26,21 @@ import {
   type ProduceOptions,
 } from "./produce";
 import { addWhisperOptions, concurrencyFlag, parseWhisperFlags } from "./program-helpers";
+
+/**
+ * `--caption-theme <preset>` → one of the curated caption theme IDs.
+ * Parse, never coerce: a typo'd `--caption-theme neon` fails loudly naming
+ * the valid presets rather than silently rendering default captions.
+ */
+export function captionThemeFlag(v: string): CaptionThemeId {
+  const parsed = CaptionThemeIdSchema.safeParse(v.trim());
+  if (!parsed.success) {
+    throw new InvalidArgumentError(
+      `--caption-theme wants one of ${CAPTION_THEME_IDS.join(", ")}, got "${v}"`,
+    );
+  }
+  return parsed.data;
+}
 
 export function registerProduceOptions(cmd: Command): Command {
   cmd
@@ -297,6 +315,19 @@ export function registerProduceOptions(cmd: Command): Command {
       "--no-captions",
       "no burned-in captions. The CTA keyword styling rides the caption track, so it goes too",
     )
+    .option(
+      "--caption-theme <preset>",
+      'visual caption preset: default | founder | punch | boxed | minimal (config key: "captionTheme")',
+      captionThemeFlag,
+    )
+    .option(
+      "--choreograph-captions",
+      'use the fast LLM to group captions into semantic phrases and emphasize key words (config key: "choreographCaptions")',
+    )
+    .option(
+      "--no-choreograph-captions",
+      "disable AI caption choreography, even when the config turns it on",
+    )
     // A tri-state like --watermark/--captions above, but on TWO commander
     // keys instead of one: the positive is spelled --add-jump-cuts (bare
     // "--jump-cuts" would read as adding CUTS, not the concealing zooms), so
@@ -494,6 +525,8 @@ export function parseProduceCommandOpts(
     audience: opts.audience,
     thumbnailBrief: opts.thumbnailBrief,
     captions: opts.captions,
+    captionTheme: opts.captionTheme,
+    choreographCaptions: opts.choreographCaptions,
     jumpCuts,
     subjectTracking: opts.subjectTracking === true,
     cover: opts.cover !== false,
