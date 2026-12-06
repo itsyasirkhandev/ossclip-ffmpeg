@@ -5,6 +5,8 @@ import {
   type Redaction,
   type RedactionRect,
   type SceneCue,
+  type SrcRange,
+  type TimeMap,
 } from "@ossclip/core/browser";
 import type { DeletePlan } from "./deleteScene";
 import type { GraphicRect, useEdits } from "./useEdits";
@@ -12,6 +14,7 @@ import type { GraphicRect, useEdits } from "./useEdits";
 export interface Selection {
   sceneId: string;
   elementId: string | null;
+  pieceExtent?: SrcRange;
 }
 
 /** A live, uncommitted framing tweak (PLAN 2026-07-30 Task B): applied onto
@@ -20,6 +23,7 @@ export interface Selection {
 export interface VideoPreview {
   sceneId: string;
   patch: { scale?: number; dx?: number; dy?: number };
+  pieceExtent?: SrcRange;
 }
 
 /** A live, uncommitted graphic-box transform (R11 Task 2) — same lifecycle
@@ -203,6 +207,7 @@ export interface OverlayProps {
   activeRedactions?: readonly Redaction[];
   autoRedactionIds?: ReadonlySet<string>;
   onRedactionPreview?: (preview: RedactionPreview | null) => void;
+  cueClock?: TimeMap | null;
 }
 
 export const HANDLE = 9;
@@ -295,6 +300,7 @@ export type VideoDragState = {
   dy: number;
   baseDx: number;
   baseDy: number;
+  ranges?: SrcRange[];
 };
 
 export type PipDragState = {
@@ -303,6 +309,7 @@ export type PipDragState = {
   y: number;
   base: { x: number; y: number };
   slot: { w: number; h: number };
+  ranges?: SrcRange[];
 };
 
 export type RectDragState = {

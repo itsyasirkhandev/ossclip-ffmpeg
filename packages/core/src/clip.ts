@@ -31,8 +31,31 @@ export const isSentenceEnd = (t: Transcript, i: number): boolean =>
 export const isSentenceStart = (t: Transcript, i: number): boolean =>
   i === 0 || isSentenceEnd(t, i - 1);
 
-const durSec = (t: Transcript, start: number, end: number): number =>
-  t.words[end]!.end - t.words[start]!.start;
+/**
+ * Seconds of `[a, b]` (source time) that survive `cutlist` — what a window
+ * actually runs for once cut. No cutlist = the raw span.
+ */
+export function keptSecondsBetween(
+  cutlist: readonly Segment[] | undefined,
+  a: number,
+  b: number,
+): number {
+  const raw = Math.max(0, b - a);
+  if (!cutlist) return raw;
+  let removed = 0;
+  for (const s of cutlist) {
+    if (s.kind !== "remove") continue;
+    removed += Math.max(0, Math.min(b, s.srcOut) - Math.max(a, s.srcIn));
+  }
+  return Math.max(0, raw - removed);
+}
+
+const durSec = (
+  t: Transcript,
+  start: number,
+  end: number,
+  cutlist?: readonly Segment[],
+): number => keptSecondsBetween(cutlist, t.words[start]!.start, t.words[end]!.end);
 
 export interface ResolvedClip {
   window: ClipWindow;
@@ -107,12 +130,13 @@ function bestSentenceEndUnderCap(
   sentenceEnds: number[],
   targetSec: number,
   cap: number,
+  cutlist?: readonly Segment[],
 ): number {
   let best = -1;
   let bestDist = Infinity;
   for (const e of sentenceEnds) {
     if (e <= start || e > end) continue;
-    const d = durSec(transcript, start, e);
+    const d = durSec(transcript, start, e, cutlist);
     if (d <= cap && Math.abs(d - targetSec) < bestDist) {
       best = e;
       bestDist = Math.abs(d - targetSec);
@@ -129,16 +153,17 @@ function trimEndToCap(
   targetSec: number,
   cap: number,
   notes: string[],
+  cutlist?: readonly Segment[],
 ): number {
-  let best = bestSentenceEndUnderCap(transcript, start, end, sentenceEnds, targetSec, cap);
+  let best = bestSentenceEndUnderCap(transcript, start, end, sentenceEnds, targetSec, cap, cutlist);
   if (best === -1) {
     let e = end;
-    while (e > start && durSec(transcript, start, e) > cap) e--;
+    while (e > start && durSec(transcript, start, e, cutlist) > cap) e--;
     best = Math.max(e, start + 1);
   }
   notes.push(
-    `window trimmed ${durSec(transcript, start, end).toFixed(1)}s → ` +
-      `${durSec(transcript, start, best).toFixed(1)}s (target ${targetSec}s +${(
+    `window trimmed ${durSec(transcript, start, end, cutlist).toFixed(1)}s → ` +
+      `${durSec(transcript, start, best, cutlist).toFixed(1)}s (target ${targetSec}s +${(
         CLIP_SNAP_TOLERANCE * 100
       ).toFixed(0)}%)`,
   );
@@ -176,6 +201,7 @@ export function resolveClipWindow(
   transcript: Transcript,
   highlight: ClipHighlight | undefined,
   targetSec: number,
+  cutlist?: readonly Segment[],
 ): ResolvedClip {
   const notes: string[] = [];
   const raw = validateRawHighlight(transcript, highlight, notes);
@@ -190,11 +216,11 @@ export function resolveClipWindow(
   for (let i = start; i <= maxIndex; i++) if (isSentenceEnd(transcript, i)) sentenceEnds.push(i);
 
   end =
-    durSec(transcript, start, end) > cap
-      ? trimEndToCap(transcript, start, end, sentenceEnds, targetSec, cap, notes)
+    durSec(transcript, start, end, cutlist) > cap
+      ? trimEndToCap(transcript, start, end, sentenceEnds, targetSec, cap, notes, cutlist)
       : snapEndToSentence(transcript, start, end, sentenceEnds, tol, notes);
 
-  const dur = durSec(transcript, start, end);
+  const dur = durSec(transcript, start, end, cutlist);
   if (dur < CLIP_MIN_FRACTION * targetSec) {
     throw new Error(
       `--clip: the selected window is ${dur.toFixed(1)}s — under half the ${targetSec}s target. ` +

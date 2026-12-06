@@ -12,6 +12,8 @@ export * from "./frame-style";
 export * from "./scene-registry";
 export * from "./scene-props-controls";
 export * from "./overrides";
+export * from "./take-looks";
+export * from "./added-scenes";
 // The editor derives its plain takes with the SAME function the pipeline
 // uses — a copy would drift and the two timelines would disagree.
 export * from "./fill";

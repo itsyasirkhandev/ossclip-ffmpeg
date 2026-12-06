@@ -15,6 +15,7 @@ import {
   type CliFailureClass,
 } from "./cli-common";
 import { extractJsonObject } from "./claude-cli";
+import { agyStoreDir, deleteAgyConversations, keepLlmSessions } from "./llm-sessions";
 import { attemptFactsLine } from "./failure";
 import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
@@ -59,6 +60,7 @@ function buildAgyArgs(
 }
 
 interface AgyEnvelope {
+  conversationId?: string;
   status?: string;
   response?: string;
   error?: string;
@@ -96,7 +98,8 @@ function parseAgyUsage(usage: Record<string, unknown>): Pick<
   };
 }
 
-function parseAgyEnvelope(stdout: string): {
+export function parseAgyEnvelope(stdout: string): {
+  conversationId?: string;
   status?: string;
   response?: string;
   error?: string;
@@ -108,6 +111,7 @@ function parseAgyEnvelope(stdout: string): {
   const env = parseJsonEnvelope(stdout);
   if (!env) return {};
   return {
+    conversationId: readEnvelopeString(env.conversation_id),
     status: readEnvelopeString(env.status),
     response: readEnvelopeString(env.response),
     error: readEnvelopeString(env.error),
@@ -205,8 +209,24 @@ export class AntigravityProvider implements LlmProvider {
   constructor(
     private model?: string,
     private bin: string = process.env.OSSCLIP_AGY_BIN ?? "agy",
-    private opts: { effort?: LlmEffort } = {},
+    private opts: {
+      effort?: LlmEffort;
+      /** Removes the conversation agy saved for one call (seam for tests). */
+      forgetConversation?: (id: string) => Promise<unknown>;
+    } = {},
   ) {}
+
+  private async forget(id: string | undefined): Promise<void> {
+    if (!id || keepLlmSessions(process.env)) return;
+    const forget =
+      this.opts.forgetConversation ??
+      ((cid: string) => deleteAgyConversations(agyStoreDir(), [cid]));
+    try {
+      await forget(id);
+    } catch {
+      // Best effort by contract.
+    }
+  }
 
   private invokeAgy(prompt: string, promptBytes: number, schemaText: string) {
     const useStdin = promptBytes > 8_000 || (process.platform === "win32" && promptBytes > 4_000);
@@ -261,6 +281,7 @@ export class AntigravityProvider implements LlmProvider {
     }
     const elapsed = Date.now() - started;
     const envelope = parseAgyEnvelope(stdout);
+    await this.forget(envelope.conversationId);
     this.recordAttemptUsage(prompt, stdout, envelope, elapsed, req.schemaName);
     if (envelope.status !== "SUCCESS") {
       const error = agyErrorText(stdout, stderr);

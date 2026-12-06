@@ -23,12 +23,23 @@ import type { LlmProvider } from "./provider";
  * paraphrase, censor, or tidy up what the speaker actually said.
  */
 
+const RepairRangeFields = {
+  startWord: z.number().int().nonnegative(),
+  endWord: z.number().int().nonnegative(),
+};
+
+export const StoredRepairSchema = z.object({
+  ...RepairRangeFields,
+  heard: z.string(),
+  correction: z.string(),
+  applied: z.boolean().optional(),
+});
+
 export const TranscriptRepairSchema = z.object({
   repairs: z
     .array(
       z.object({
-        startWord: z.number().int().nonnegative(),
-        endWord: z.number().int().nonnegative(),
+        ...RepairRangeFields,
         /** The ASR text being replaced — quoted back as the anchor we verify. */
         heard: z.string().max(80),
         correction: z.string().max(80),
@@ -192,6 +203,12 @@ export interface ApplyRepairsOptions {
    * gate. Every other guard still applies.
    */
   dictionary?: readonly string[];
+  /**
+   * Proposals the user confirmed (or already-applied stored repairs). Skips the
+   * rewrite gates (sound-alike, length, token delta) while keeping structural
+   * guards (locating the span, overlap, cuts, sub-frame splits).
+   */
+  confirmed?: (r: TranscriptRepair) => boolean;
 }
 
 function buildVouchedWordSet(opts: ApplyRepairsOptions): Set<string> {
@@ -249,13 +266,10 @@ function isLengthChangeTooLarge(actual: string, correction: string): boolean {
   return absDelta > MAX_LENGTH_DELTA && (ratio > MAX_LENGTH_RATIO || ratio < 1 / MAX_LENGTH_RATIO);
 }
 
-function checkRepairBoundsAndSimilarity(
+function checkRewriteGates(
   actual: string,
   correction: string,
-  tokens: string[],
-  originals: Transcript["words"],
   vouchedWords: ReadonlySet<string>,
-  opts: ApplyRepairsOptions,
 ): string | undefined {
   if (isLengthChangeTooLarge(actual, correction)) {
     return `"${correction}" is too different in length from "${actual}"`;
@@ -263,6 +277,20 @@ function checkRepairBoundsAndSimilarity(
   if (!soundsSimilar(actual, correction) && !isUserVouched(correction, vouchedWords)) {
     return `"${correction}" does not sound like "${actual}" — rewrite, not a repair`;
   }
+  return undefined;
+}
+
+function checkRepairBoundsAndSimilarity(
+  actual: string,
+  correction: string,
+  tokens: string[],
+  originals: Transcript["words"],
+  vouchedWords: ReadonlySet<string>,
+  opts: ApplyRepairsOptions,
+  byUser: boolean,
+): string | undefined {
+  const rewriteRejection = byUser ? undefined : checkRewriteGates(actual, correction, vouchedWords);
+  if (rewriteRejection !== undefined) return rewriteRejection;
   if (tooShort(tokens, originals)) {
     return "split would produce words too short to survive the time map";
   }
@@ -279,15 +307,24 @@ function validateRepairTokens(
   opts: ApplyRepairsOptions,
 ): { tokens: string[] } | { rejected: string } {
   const actual = originals.map((w) => w.text).join(" ");
+  const byUser = opts.confirmed?.(repair) === true;
   const tokens = repair.correction.split(/\s+/).filter(Boolean);
   if (tokens.length === 0) return { rejected: "empty correction" };
   if (norm(actual) === norm(repair.correction)) {
     return { rejected: "correction is identical to what was heard" };
   }
-  if (Math.abs(tokens.length - originals.length) > MAX_TOKEN_DELTA) {
+  if (!byUser && Math.abs(tokens.length - originals.length) > MAX_TOKEN_DELTA) {
     return { rejected: `${originals.length} words → ${tokens.length} restructures the sentence` };
   }
-  const rejected = checkRepairBoundsAndSimilarity(actual, repair.correction, tokens, originals, vouchedWords, opts);
+  const rejected = checkRepairBoundsAndSimilarity(
+    actual,
+    repair.correction,
+    tokens,
+    originals,
+    vouchedWords,
+    opts,
+    byUser,
+  );
   return rejected === undefined ? { tokens } : { rejected };
 }
 
@@ -512,4 +549,51 @@ export function reconcileCopy(
   }
 
   return { transcript: { ...transcript, words }, applied };
+}
+
+/** The shape `production.json` stores a repair in — `AppliedRepair` as read
+ * back off disk, where `applied` may be missing on a hand-edited file. */
+export interface StoredRepair {
+  startWord: number;
+  endWord: number;
+  heard: string;
+  correction: string;
+  applied?: boolean;
+}
+
+/**
+ * Rebuild the words produce rendered from the raw transcript plus the repairs
+ * production.json recorded as applied. Every stored applied repair is passed
+ * as confirmed so rewrite gates are not re-run; structural guards still run.
+ * `offset` shifts sliced `--clip` indices back onto the full transcript.
+ */
+export function replayStoredRepairs(
+  transcript: Transcript,
+  stored: readonly StoredRepair[],
+  opts: { dictionary?: readonly string[]; offset?: number } = {},
+): { transcript: Transcript; applied: AppliedRepair[] } {
+  const offset = opts.offset ?? 0;
+  const repairs = stored
+    .filter((r) => r.applied === true)
+    .map((r) => ({
+      startWord: r.startWord + offset,
+      endWord: r.endWord + offset,
+      heard: r.heard,
+      correction: r.correction,
+    }));
+  if (repairs.length === 0) return { transcript, applied: [] };
+  return applyRepairs(transcript, repairs, {
+    ...(opts.dictionary !== undefined ? { dictionary: opts.dictionary } : {}),
+    confirmed: () => true,
+  });
+}
+
+/** Whether the caption words differ from the raw ones in count or text —
+ * produce writes `captionWords` only then, keeping byte-identical output when
+ * nothing changed. */
+export function captionWordsDiffer(
+  raw: readonly { text: string }[],
+  caption: readonly { text: string }[],
+): boolean {
+  return raw.length !== caption.length || raw.some((w, i) => w.text !== caption[i]!.text);
 }

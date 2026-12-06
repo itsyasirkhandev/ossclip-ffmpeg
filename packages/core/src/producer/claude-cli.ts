@@ -13,6 +13,7 @@ import {
   type CliFailureClass,
 } from "./cli-common";
 import { attemptFactsLine } from "./failure";
+import { keepLlmSessions } from "./llm-sessions";
 import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
 
@@ -21,8 +22,32 @@ const CLAUDE_AUTH_PATTERN =
 const CLAUDE_MODEL_PATTERN =
   /unrecognized_model|unknown model|invalid model|model .* not (found|recognized)/i;
 
+const NO_PERSIST_FLAG = "--no-session-persistence";
+
+/** Bins already seen rejecting `--no-session-persistence`, remembered per process. */
+const noPersistUnsupported = new Set<string>();
+
+/** Pure argv builder for one `claude -p` call (§157). */
+export function buildClaudeArgs(opts: { model?: string; persist: boolean }): string[] {
+  return [
+    "-p",
+    "--output-format",
+    "json",
+    "--max-turns",
+    "1",
+    ...(opts.persist ? [] : [NO_PERSIST_FLAG]),
+    ...(opts.model ? ["--model", opts.model] : []),
+  ];
+}
+
+/** Whether a failure is an older Claude Code rejecting `--no-session-persistence`. */
+export function isUnsupportedNoPersistFlag(message: string): boolean {
+  return /unknown option '--no-session-persistence'/.test(message);
+}
+
 type AttemptOutcome<T> =
   | { kind: "ok"; value: T }
+  | { kind: "unsupported-flag" }
   | { kind: "retry"; error: string; elapsed: number };
 
 export class ClaudeCliProvider implements LlmProvider {
@@ -34,11 +59,7 @@ export class ClaudeCliProvider implements LlmProvider {
     private bin: string = process.env.OSSCLIP_CLAUDE_BIN ?? "claude",
   ) {}
 
-  private buildArgs(): string[] {
-    const args = ["-p", "--output-format", "json", "--max-turns", "1"];
-    if (this.model) args.push("--model", this.model);
-    return args;
-  }
+
 
   private recordAttemptUsage(
     prompt: string,
@@ -64,13 +85,18 @@ export class ClaudeCliProvider implements LlmProvider {
   private async runAttempt<T>(
     prompt: string,
     req: LlmCompleteRequest<T>,
+    persist: boolean,
   ): Promise<AttemptOutcome<T>> {
     const started = Date.now();
     let stdout = "";
     try {
-      ({ stdout } = await run(this.bin, this.buildArgs(), { stdin: prompt }));
+      ({ stdout } = await run(this.bin, buildClaudeArgs({ model: this.model, persist }), {
+        stdin: prompt,
+      }));
     } catch (err) {
-      return { kind: "retry", error: errorMessage(err), elapsed: Date.now() - started };
+      const error = errorMessage(err);
+      if (!persist && isUnsupportedNoPersistFlag(error)) return { kind: "unsupported-flag" };
+      return { kind: "retry", error, elapsed: Date.now() - started };
     }
     this.recordAttemptUsage(prompt, stdout, Date.now() - started, req.schemaName);
     try {
@@ -85,13 +111,25 @@ export class ClaudeCliProvider implements LlmProvider {
 
   async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
     const base = buildJsonSchemaBasePrompt(req, schemaToJsonText(req.schema));
+    let persist = keepLlmSessions(process.env) || noPersistUnsupported.has(this.bin);
     let lastError = "";
     const attemptMs: number[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
-      const outcome = await this.runAttempt(buildAttemptPrompt(base, attempt, lastError), req);
+      const outcome = await this.runAttempt(
+        buildAttemptPrompt(base, attempt, lastError),
+        req,
+        persist,
+      );
       if (outcome.kind === "ok") return outcome.value;
+      if (outcome.kind === "unsupported-flag") {
+        noPersistUnsupported.add(this.bin);
+        persist = true;
+        attempt--;
+        continue;
+      }
       attemptMs.push(outcome.elapsed);
       lastError = outcome.error;
+      if (classifyClaudeCliFailure(lastError) === "auth") break;
     }
     throw new Error(
       claudeCliFailureMessage({ bin: this.bin, schemaName: req.schemaName, lastError, attemptMs }),

@@ -10,7 +10,8 @@ import {
   TimelineSfxLane,
   TimelineZoomBar,
 } from "./TimelineAuxLanes";
-import { TimelineOverlayLane, TimelineRuler, TimelineTrack } from "./TimelineTrackView";
+import { TimelineOverlayLane } from "./TimelineOverlayLane";
+import { TimelineRuler, TimelineTrack } from "./TimelineTrackView";
 
 export type { TimelineProps };
 

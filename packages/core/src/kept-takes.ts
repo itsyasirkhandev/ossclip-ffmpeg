@@ -44,10 +44,40 @@ export function keptTakeId(srcIn: number): string {
   return `take-kept-${Math.round(srcIn * 1000)}`;
 }
 
+/**
+ * Output-clock clip starts for plain-take fill: each kept span's start, plus
+ * the mapped output edges of every kept or dismissed range.
+ */
+export function keptClipStarts(map: TimeMap, kept: readonly KeptRange[]): number[] {
+  const edges = kept.flatMap((r) => {
+    const a = map.toOutput(r.srcIn);
+    const b = map.toOutput(r.srcOut);
+    return [...(a !== null ? [a] : []), ...(b !== null ? [b] : [])];
+  });
+  return [...map.spans.map((s) => s.outIn), ...edges];
+}
+
 /** Below this, a leading/trailing remainder of the carved cue is float dust
  * from seam math, not a piece anyone can edit — it folds into the carved
  * block instead of surviving as a sliver cue. */
 const REMAINDER_EPS = 0.05;
+
+function survivingOutputWindow(
+  range: KeptRange,
+  map: TimeMap,
+): { outIn: number | null; outOut: number | null } {
+  const outIn = map.toOutput(range.srcIn);
+  const outOut = map.toOutput(range.srcOut);
+  if (outIn !== null && outOut !== null) return { outIn, outOut };
+  const overlapping = map.spans.filter((s) => s.srcOut > range.srcIn && s.srcIn < range.srcOut);
+  if (overlapping.length === 0) return { outIn: null, outOut: null };
+  const first = overlapping[0]!;
+  const last = overlapping[overlapping.length - 1]!;
+  return {
+    outIn: first.outIn + (Math.max(range.srcIn, first.srcIn) - first.srcIn),
+    outOut: last.outIn + (Math.min(range.srcOut, last.srcOut) - last.srcIn),
+  };
+}
 
 export interface CarveResult {
   cues: SceneCue[];
@@ -152,8 +182,7 @@ function carveSingleKeptRange(
     reports.push(`${label} is shorter than ${SPLIT_MIN_PIECE_SEC}s — shown in the lane only`);
     return;
   }
-  const outIn = map.toOutput(range.srcIn);
-  const outOut = map.toOutput(range.srcOut);
+  const { outIn, outOut } = survivingOutputWindow(range, map);
   if (outIn === null || outOut === null || outOut <= outIn) {
     reports.push(`${label} is not in this cut — no block carved`);
     return;

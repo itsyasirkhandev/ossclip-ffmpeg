@@ -35,6 +35,7 @@ interface FfprobeStream {
   r_frame_rate?: string;
   side_data_list?: Array<{ rotation?: number }>;
   tags?: { rotate?: string };
+  sample_rate?: string;
 }
 
 function parseStreamFps(video: FfprobeStream): number {
@@ -65,14 +66,18 @@ export async function probe(tools: IngestTools, path: string): Promise<Probe> {
   if (!video) throw new Error(`no video stream in ${path}`);
   const duration = Number(info.format?.duration);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error(`could not determine duration of ${path}`);
+  const audio = info.streams?.find((s) => s.codec_type === "audio");
   const { width, height, rotation } = displayDimensions(video);
   return {
     duration,
     width,
     height,
     fps: parseStreamFps(video),
-    hasAudio: Boolean(info.streams?.some((s) => s.codec_type === "audio")),
+    hasAudio: Boolean(audio),
     ...(rotation !== 0 ? { rotation } : {}),
+    ...(audio?.sample_rate !== undefined && Number(audio.sample_rate) > 0
+      ? { audioSampleRate: Number(audio.sample_rate) }
+      : {}),
   };
 }
 
@@ -337,6 +342,7 @@ export function loudnormArgs(
     "-y", "-i", src,
     "-c:v", "copy",
     "-af", audioMasterFilter(opts.enhance),
+    "-ar", "48000",
     "-c:a", "aac", "-b:a", "192k",
     out,
   ];

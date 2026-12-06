@@ -1,5 +1,4 @@
 import React from "react";
-import type { SceneCue } from "@ossclip/core/browser";
 import { clampGraphicRect, graphicSlotFor, layoutSlots } from "@ossclip/renderer/composition";
 import {
   button,
@@ -10,7 +9,7 @@ import {
   SLIDER_MOVE_KEYS,
   type InspectorProps,
 } from "./inspectorTypes";
-import { blurActive, readVideoFramingValues } from "./inspectorHelpers";
+import { blurActive, readVideoFramingValues, type SceneLookWriters } from "./inspectorHelpers";
 import { NumberField } from "./InspectorFields";
 
 const SceneGraphicBoxSection: React.FC<{
@@ -57,16 +56,14 @@ const SceneGraphicBoxSection: React.FC<{
 };
 
 const SceneCaptionsSection: React.FC<{
-  selection: NonNullable<InspectorProps["selection"]>;
   cue: NonNullable<InspectorProps["cue"]>;
-  edits: InspectorProps["edits"];
   frame: InspectorProps["frame"];
-  allSceneIds: InspectorProps["allSceneIds"];
-}> = ({ selection, cue, edits, frame, allSceneIds }) => {
+  writers: SceneLookWriters;
+}> = ({ cue, frame, writers }) => {
   const autoAnchor = layoutSlots(cue.layout, undefined, [], frame).captionAnchor;
   const effY = cue.captionY ?? autoAnchor;
   const effScale = cue.captionScale ?? 1;
-  const sceneDoc = edits.doc.scenes[selection.sceneId];
+  const sceneDoc = writers.captionOverrideDoc;
   const hasCaptionOverride = sceneDoc?.captionY !== undefined || sceneDoc?.captionScale !== undefined;
   return (
     <div style={section}>
@@ -84,9 +81,7 @@ const SceneCaptionsSection: React.FC<{
           max={0.95}
           step={0.01}
           value={effY}
-          onChange={(e) =>
-            edits.patchCaptionY(selection.sceneId, Number(e.target.value), `captionY:${selection.sceneId}`)
-          }
+          onChange={(e) => writers.writeCaptionY(Number(e.target.value))}
         />
       </div>
       <div style={row}>
@@ -102,9 +97,7 @@ const SceneCaptionsSection: React.FC<{
           max={3}
           step={0.01}
           value={effScale}
-          onChange={(e) =>
-            edits.patchCaptionScale(selection.sceneId, Number(e.target.value), `captionScale:${selection.sceneId}`)
-          }
+          onChange={(e) => writers.writeCaptionScale(Number(e.target.value))}
         />
       </div>
       <NumberField
@@ -113,7 +106,7 @@ const SceneCaptionsSection: React.FC<{
         min={0.2}
         max={3}
         dragStep={0.01}
-        onCommit={(v) => edits.patchCaptionScale(selection.sceneId, v, `captionScale:${selection.sceneId}`)}
+        onCommit={(v) => writers.writeCaptionScale(v)}
       />
       <button
         data-testid="caption-y-all"
@@ -121,7 +114,7 @@ const SceneCaptionsSection: React.FC<{
         title="Apply this scene's caption position and scale to every scene (one undo step)"
         onClick={() => {
           blurActive();
-          edits.patchCaptionStyleAll(allSceneIds, { y: effY, scale: effScale });
+          writers.applyCaptionsToAll(effY, effScale);
         }}
       >
         Apply to all scenes
@@ -132,7 +125,7 @@ const SceneCaptionsSection: React.FC<{
           style={button}
           onClick={() => {
             blurActive();
-            edits.clearCaptionStyle(selection.sceneId);
+            writers.clearCaptionStyle();
           }}
         >
           Reset captions
@@ -147,30 +140,23 @@ const SceneGraphicAndCaptionsSection: React.FC<{
   cue: NonNullable<InspectorProps["cue"]>;
   edits: InspectorProps["edits"];
   frame: InspectorProps["frame"];
-  allSceneIds: InspectorProps["allSceneIds"];
   captionsHiddenByFlag: InspectorProps["captionsHiddenByFlag"];
   isPlain: boolean;
-}> = ({ selection, cue, edits, frame, allSceneIds, captionsHiddenByFlag, isPlain }) => (
+  writers: SceneLookWriters;
+}> = ({ selection, cue, edits, frame, captionsHiddenByFlag, isPlain, writers }) => (
   <>
     {!isPlain ? <SceneGraphicBoxSection selection={selection} cue={cue} edits={edits} frame={frame} /> : null}
     {captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true ? (
-      <SceneCaptionsSection
-        selection={selection}
-        cue={cue}
-        edits={edits}
-        frame={frame}
-        allSceneIds={allSceneIds}
-      />
+      <SceneCaptionsSection cue={cue} frame={frame} writers={writers} />
     ) : null}
   </>
 );
 
 const SceneZoomSliderRow: React.FC<{
-  sceneId: string;
   scale: number;
-  onVideoPreview: InspectorProps["onVideoPreview"];
+  previewScale: (scale: number) => void;
   commitScale: (el: HTMLInputElement) => void;
-}> = ({ sceneId, scale, onVideoPreview, commitScale }) => (
+}> = ({ scale, previewScale, commitScale }) => (
   <div style={row}>
     <span style={label}>
       zoom{"  "}
@@ -184,7 +170,7 @@ const SceneZoomSliderRow: React.FC<{
       max={3}
       step={0.01}
       value={scale}
-      onChange={(e) => onVideoPreview({ sceneId, patch: { scale: Number(e.target.value) } })}
+      onChange={(e) => previewScale(Number(e.target.value))}
       onPointerUp={(e) => commitScale(e.target as HTMLInputElement)}
       onKeyUp={(e) => {
         if (SLIDER_MOVE_KEYS.has(e.key)) commitScale(e.target as HTMLInputElement);
@@ -193,22 +179,25 @@ const SceneZoomSliderRow: React.FC<{
   </div>
 );
 
-
 const SceneVideoFramingSection: React.FC<{
   sceneId: string;
   video: NonNullable<InspectorProps["cue"]>["video"];
-  edits: InspectorProps["edits"];
   onVideoPreview: InspectorProps["onVideoPreview"];
-}> = ({ sceneId, video, edits, onVideoPreview }) => {
+  writers: SceneLookWriters;
+}> = ({ sceneId, video, onVideoPreview, writers }) => {
   const { scale, dx, dy, autoZoom } = readVideoFramingValues(video);
   const commitScale = (el: HTMLInputElement) => {
-    edits.patchVideo(sceneId, { scale: Number(el.value) }, `video:${sceneId}:scale`);
+    writers.writeVideo({ scale: Number(el.value) }, "framing", `video:${sceneId}:scale`);
     onVideoPreview(null);
   };
   return (
     <div style={section}>
       <span style={label}>Video framing</span>
-      <SceneZoomSliderRow sceneId={sceneId} scale={scale} onVideoPreview={onVideoPreview} commitScale={commitScale} />
+      <SceneZoomSliderRow
+        scale={scale}
+        previewScale={(v) => writers.previewVideo({ scale: v })}
+        commitScale={commitScale}
+      />
       <label
         style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "#9A9AA3", cursor: "pointer" }}
       >
@@ -216,7 +205,7 @@ const SceneVideoFramingSection: React.FC<{
           type="checkbox"
           data-testid="auto-zoom"
           checked={autoZoom}
-          onChange={(e) => edits.patchVideo(sceneId, { autoZoom: e.target.checked })}
+          onChange={(e) => writers.writeVideo({ autoZoom: e.target.checked }, "autoZoom")}
         />
         auto zoom (the slow push composes on top of your zoom)
       </label>
@@ -227,20 +216,20 @@ const SceneVideoFramingSection: React.FC<{
         min={0.05}
         max={4}
         dragStep={0.01}
-        onCommit={(v) => edits.patchVideo(sceneId, { scale: v }, `video:${sceneId}:scale`)}
+        onCommit={(v) => writers.writeVideo({ scale: v }, "framing", `video:${sceneId}:scale`)}
       />
       <div style={pairGrid}>
         <NumberField
           id="dx"
           value={dx}
           dragStep={1}
-          onCommit={(v) => edits.patchVideo(sceneId, { dx: v }, `video:${sceneId}:dx`)}
+          onCommit={(v) => writers.writeVideo({ dx: v }, "framing", `video:${sceneId}:dx`)}
         />
         <NumberField
           id="dy"
           value={dy}
           dragStep={1}
-          onCommit={(v) => edits.patchVideo(sceneId, { dy: v }, `video:${sceneId}:dy`)}
+          onCommit={(v) => writers.writeVideo({ dy: v }, "framing", `video:${sceneId}:dy`)}
         />
       </div>
       {video ? (
@@ -248,7 +237,7 @@ const SceneVideoFramingSection: React.FC<{
           style={button}
           onClick={() => {
             blurActive();
-            edits.clearVideo(sceneId);
+            writers.clearVideo();
           }}
         >
           Reset framing
@@ -261,8 +250,8 @@ const SceneVideoFramingSection: React.FC<{
 const SceneAudioSection: React.FC<{
   sceneId: string;
   volume: number;
-  edits: InspectorProps["edits"];
-}> = ({ sceneId, volume, edits }) => (
+  writers: SceneLookWriters;
+}> = ({ sceneId, volume, writers }) => (
   <div style={section}>
     <span style={label}>Audio</span>
     <div style={row}>
@@ -283,7 +272,7 @@ const SceneAudioSection: React.FC<{
       step={0.05}
       value={volume}
       onChange={(e) =>
-        edits.patchVideo(sceneId, { volume: Number(e.target.value) }, `video:${sceneId}:volume`)
+        writers.writeVideo({ volume: Number(e.target.value) }, "volume", `video:${sceneId}:volume`)
       }
     />
     <div style={{ fontSize: 12, color: "#9A9AA3" }}>
@@ -297,8 +286,8 @@ const ScenePipBubbleSection: React.FC<{
   sceneId: string;
   cue: NonNullable<InspectorProps["cue"]>;
   frame: InspectorProps["frame"];
-  edits: InspectorProps["edits"];
-}> = ({ sceneId, cue, frame, edits }) => {
+  writers: SceneLookWriters;
+}> = ({ sceneId, cue, frame, writers }) => {
   const slot = layoutSlots("pip-bubble", undefined, [], frame).video;
   const pip = cue.pip ?? {};
   const roundness = pip.cornerRadius ?? slot.cornerRadius;
@@ -319,7 +308,7 @@ const ScenePipBubbleSection: React.FC<{
           step={0.01}
           value={roundness}
           onChange={(e) =>
-            edits.patchPip(sceneId, { cornerRadius: Number(e.target.value) }, `pip:${sceneId}:cornerRadius`)
+            writers.writePip({ cornerRadius: Number(e.target.value) }, "cornerRadius", `pip:${sceneId}:cornerRadius`)
           }
         />
       </div>
@@ -330,7 +319,7 @@ const ScenePipBubbleSection: React.FC<{
           min={0}
           max={1 - slot.rect.w}
           dragStep={0.002}
-          onCommit={(v) => edits.patchPip(sceneId, { x: v }, `pip:${sceneId}:x`)}
+          onCommit={(v) => writers.writePip({ x: v }, "pipPos", `pip:${sceneId}:x`)}
         />
         <NumberField
           id="pip-y"
@@ -338,7 +327,7 @@ const ScenePipBubbleSection: React.FC<{
           min={0}
           max={1 - slot.rect.h}
           dragStep={0.002}
-          onCommit={(v) => edits.patchPip(sceneId, { y: v }, `pip:${sceneId}:y`)}
+          onCommit={(v) => writers.writePip({ y: v }, "pipPos", `pip:${sceneId}:y`)}
         />
       </div>
       {cue.pip ? (
@@ -347,7 +336,7 @@ const ScenePipBubbleSection: React.FC<{
           style={button}
           onClick={() => {
             blurActive();
-            edits.clearPip(sceneId);
+            writers.clearPip();
           }}
         >
           Reset bubble
@@ -362,30 +351,30 @@ export const SceneVideoAudioSection: React.FC<{
   cue: NonNullable<InspectorProps["cue"]>;
   props: InspectorProps;
   isPlain: boolean;
-}> = ({ selection, cue, props, isPlain }) => {
-  const { edits, frame, allSceneIds, captionsHiddenByFlag, onVideoPreview } = props;
+  writers: SceneLookWriters;
+}> = ({ selection, cue, props, isPlain, writers }) => {
+  const { edits, frame, captionsHiddenByFlag, onVideoPreview } = props;
   return (
     <>
       <SceneVideoFramingSection
         sceneId={selection.sceneId}
         video={cue.video}
-        edits={edits}
         onVideoPreview={onVideoPreview}
+        writers={writers}
       />
-      <SceneAudioSection sceneId={selection.sceneId} volume={cue.video?.volume ?? 1} edits={edits} />
+      <SceneAudioSection sceneId={selection.sceneId} volume={cue.video?.volume ?? 1} writers={writers} />
       {cue.layout === "pip-bubble" ? (
-        <ScenePipBubbleSection sceneId={selection.sceneId} cue={cue} frame={frame} edits={edits} />
+        <ScenePipBubbleSection sceneId={selection.sceneId} cue={cue} frame={frame} writers={writers} />
       ) : null}
       <SceneGraphicAndCaptionsSection
         selection={selection}
         cue={cue}
         edits={edits}
         frame={frame}
-        allSceneIds={allSceneIds}
         captionsHiddenByFlag={captionsHiddenByFlag}
         isPlain={isPlain}
+        writers={writers}
       />
     </>
   );
 };
-

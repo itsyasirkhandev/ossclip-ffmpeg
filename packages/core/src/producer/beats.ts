@@ -7,28 +7,9 @@ import { COVER_MAX_WORDS, coverHeadline } from "../cover";
 import type { LlmProvider } from "./provider";
 
 /**
- * Free text from the model, capped rather than refused (R27 §123).
- *
- * The standing doctrine (§112) is that LLM output is untrusted input,
- * "validated where the pipeline can still degrade instead of at the point
- * where it can only die". A bare `.max(n)` is the second kind: on two of three
- * real runs the editorial call came back with a 61-character `onScreenCopy`
- * and the whole produce died at the Zod boundary — transcription, analysis and
- * the cut all discarded over one character of a headline.
- *
- * `preprocess` keeps `maxLength: n` in the JSON schema the provider is handed,
- * so the model is still ASKED for the limit; it just no longer costs a run
- * when the model misses by a word. Truncation prefers the last word boundary,
- * and adds no ellipsis — the prompt explicitly forbids one on cover text.
- *
- * One provider is now an exception (§151). agy does not constrain decoding: it
- * generates, validates against the schema server-side, and REGENERATES on a
- * miss — so there, "still asked" cost the entire attempt, and a run of near
- * misses walked into the print-timeout as a hang. `stripAbsorbableCaps` drops
- * maxLength from agy's copy of the schema, and this truncation is what makes
- * that safe. Every capped string in the beat sheet routes through here for
- * exactly that reason — a single bare `.max()` would turn agy's retry loop
- * into a hard local failure instead.
+ * Free text from the model, capped rather than refused (R27 §123, §151).
+ * Keeps `maxLength` in the JSON schema while truncating overshoots at the last
+ * word boundary so an extra word never aborts the produce run.
  */
 export function cappedText(max: number): z.ZodType<string> {
   return z.preprocess((v) => {
@@ -123,20 +104,7 @@ export const ClipBeatSheetSchema = BeatSheetSchema.extend({
  */
 export const PRODUCER_PROMPT_VERSION = "v2";
 
-/**
- * The editorial system prompt, in the shape the output actually has.
- *
- * The opening sentence used to hardcode "short-form vertical video
- * (Reels/Shorts/TikTok)" for every run, while `buildBeatsUserPrompt` has told
- * 16:9 runs "Output frame: LANDSCAPE 16:9" since R21 §101 — so a landscape
- * produce handed the model two contradictory descriptions of the same frame
- * and left it to reconcile them (confirmed on a live 16:9 run, 2026-08).
- *
- * ONLY that sentence varies. Everything below it is the tuned 9:16 wording,
- * byte-identical, and the portrait default must stay byte-identical to what
- * shipped — the virality grammar was tuned against real runs of it, and a
- * silent reword is a silent re-tune.
- */
+/** Editorial system prompt; only the opening frame sentence varies by aspect. */
 export function producerSystem(aspect?: "9:16" | "16:9"): string {
   const shape =
     aspect === "16:9"
@@ -187,6 +155,18 @@ export function buildClipAddendum(targetSec: number): string {
   );
 }
 
+/** Cut-words rule placed in the user prompt beside the transcript it explains. */
+export const CUT_WORDS_RULE =
+  `Words wrapped in ⟦ ⟧ were CUT from the video (retakes, flubs, fillers, dead air) — ` +
+  `the viewer never hears them. Never quote, paraphrase or plan on-screen copy from cut ` +
+  `words; write every graphic from the unmarked words only. Indices still count them.\n\n`;
+
+/** The transcript as the viewer hears it — for counts, never for indices. */
+function keptTranscript(transcript: Transcript, cut?: ReadonlySet<number>): Transcript {
+  if (!cut || cut.size === 0) return transcript;
+  return { ...transcript, words: transcript.words.filter((_, i) => !cut.has(i)) };
+}
+
 export function buildBeatsUserPrompt(
   transcript: Transcript,
   duration: number,
@@ -194,17 +174,16 @@ export function buildBeatsUserPrompt(
   framingBrief?: string,
   clip?: { targetSec: number },
   aspect?: "9:16" | "16:9",
+  cut?: ReadonlySet<number>,
 ): string {
+  const hasCut = cut !== undefined && cut.size > 0;
   const words = transcript.words
-    .map((w, i) => `[${i}]${w.text}`)
+    .map((w, i) => (hasCut && cut.has(i) ? `[${i}]⟦${w.text}⟧` : `[${i}]${w.text}`))
     .join(" ");
   const menu = Object.entries(SCENE_REGISTRY)
     .map(([id, meta]) => `- ${id}: ${meta.whenToUse}`)
     .join("\n");
-  // §118: state the graphic COUNT explicitly. Everything else in this prompt
-  // describes what a good graphic is; nothing said how many to plan, and the
-  // coverage budget downstream only ever removes.
-  const enumerated = countEnumeratedBeats(transcript);
+  const enumerated = countEnumeratedBeats(keptTranscript(transcript, cut));
   const target = graphicsTarget(clip?.targetSec ?? duration, enumerated);
   const targetLine =
     `Graphic moments to plan: ${target}` +
@@ -218,9 +197,6 @@ export function buildBeatsUserPrompt(
       : `Output duration after the cut: ${duration.toFixed(1)}s\n`) +
     targetLine +
     "\n" +
-    // Landscape layout guidance (R21 §101): without it the first real 16:9
-    // run put nearly every graphic in a lower third. A deterministic variety
-    // pass downstream is the guarantee; this is the steer.
     (aspect === "16:9"
       ? `Output frame: LANDSCAPE 16:9. Vary the \`layout\` deliberately — lower-third, ` +
         `split-left, split-right and blurred-behind are all available; never the same ` +
@@ -228,9 +204,8 @@ export function buildBeatsUserPrompt(
         `(the band is too shallow for a stack).\n\n`
       : "") +
     `Scene components available (sceneKind values; "none" = talking head only):\n${menu}\n\n` +
-    // The framing brief sits ABOVE the transcript so the constraint is read
-    // before the content it constrains (Task A).
     (framingBrief ? `${framingBrief}\n\n` : "") +
+    (hasCut ? CUT_WORDS_RULE : "") +
     `Word-indexed transcript (word indices refer to THIS list):\n${words}` +
     (clip ? buildClipAddendum(clip.targetSec) : "")
   );
@@ -381,34 +356,66 @@ function momentMidpoint(m: Moment, transcript: Transcript): number {
  * two passes reporting the same shortfall would say it twice). Omitted, the
  * ask is derived from the transcript's own span.
  */
+function allWordsCut(startWord: number, endWord: number, cut: ReadonlySet<number>): boolean {
+  for (let w = startWord; w <= endWord; w++) {
+    if (!cut.has(w)) return false;
+  }
+  return true;
+}
+
+function resolveMomentOverlap(
+  m: Moment,
+  prev: Moment | undefined,
+  index: number,
+  issues: BeatsValidationIssue[],
+): boolean {
+  if (!prev || m.startWord > prev.endWord) return true;
+  const shifted = prev.endWord + 1;
+  if (shifted > m.endWord) {
+    issues.push({ moment: index, issue: "fully overlaps previous moment" });
+    return false;
+  }
+  issues.push({ moment: index, issue: `overlapped previous; startWord ${m.startWord} → ${shifted}` });
+  m.startWord = shifted;
+  return true;
+}
+
+function sanitizeSingleMoment(
+  raw: Moment,
+  index: number,
+  maxIndex: number,
+  prev: Moment | undefined,
+  issues: BeatsValidationIssue[],
+  cut?: ReadonlySet<number>,
+): Moment | null {
+  const m = { ...raw };
+  if (m.startWord > maxIndex) {
+    issues.push({ moment: index, issue: `startWord ${m.startWord} beyond transcript (${maxIndex})` });
+    return null;
+  }
+  m.endWord = Math.min(m.endWord, maxIndex);
+  if (m.endWord < m.startWord) {
+    issues.push({ moment: index, issue: "endWord before startWord" });
+    return null;
+  }
+  if (!resolveMomentOverlap(m, prev, index, issues)) return null;
+  if (cut && cut.size > 0 && allWordsCut(m.startWord, m.endWord, cut)) {
+    issues.push({ moment: index, issue: "spans only cut words; dropped" });
+    return null;
+  }
+  return m;
+}
+
 function sanitizeBeatMoments(
   rawMoments: readonly Moment[],
   maxIndex: number,
   issues: BeatsValidationIssue[],
+  cut?: ReadonlySet<number>,
 ): Moment[] {
   const moments: Moment[] = [];
   for (let i = 0; i < rawMoments.length; i++) {
-    const m = { ...rawMoments[i]! };
-    if (m.startWord > maxIndex) {
-      issues.push({ moment: i, issue: `startWord ${m.startWord} beyond transcript (${maxIndex})` });
-      continue;
-    }
-    m.endWord = Math.min(m.endWord, maxIndex);
-    if (m.endWord < m.startWord) {
-      issues.push({ moment: i, issue: "endWord before startWord" });
-      continue;
-    }
-    const prev = moments[moments.length - 1];
-    if (prev && m.startWord <= prev.endWord) {
-      const shifted = prev.endWord + 1;
-      if (shifted > m.endWord) {
-        issues.push({ moment: i, issue: "fully overlaps previous moment" });
-        continue;
-      }
-      issues.push({ moment: i, issue: `overlapped previous; startWord ${m.startWord} → ${shifted}` });
-      m.startWord = shifted;
-    }
-    moments.push(m);
+    const clean = sanitizeSingleMoment(rawMoments[i]!, i, maxIndex, moments[moments.length - 1], issues, cut);
+    if (clean) moments.push(clean);
   }
   return moments;
 }
@@ -496,10 +503,11 @@ export function normalizeBeatSheet(
   sheet: BeatSheet,
   transcript: Transcript,
   askedGraphics?: number | null,
+  cut?: ReadonlySet<number>,
 ): { sheet: BeatSheet; issues: BeatsValidationIssue[] } {
   const issues: BeatsValidationIssue[] = [];
   const maxIndex = Math.max(0, transcript.words.length - 1);
-  const moments = sanitizeBeatMoments(sheet.moments, maxIndex, issues);
+  const moments = sanitizeBeatMoments(sheet.moments, maxIndex, issues, cut);
 
   const runtime =
     transcript.words.length > 0
@@ -537,6 +545,7 @@ export async function generateBeatSheet(
   framingBrief?: string,
   clip?: { targetSec: number },
   aspect?: "9:16" | "16:9",
+  cut?: ReadonlySet<number>,
 ): Promise<{
   sheet: BeatSheet;
   issues: BeatsValidationIssue[];
@@ -546,26 +555,19 @@ export async function generateBeatSheet(
 }> {
   const user =
     (speaker ? `The speaker: ${speaker}\n\n` : "") +
-    buildBeatsUserPrompt(transcript, duration, intent, framingBrief, clip, aspect);
-  // The same number `buildBeatsUserPrompt` states — computed from the same
-  // inputs by the same pure functions, so the check and the ask agree.
+    buildBeatsUserPrompt(transcript, duration, intent, framingBrief, clip, aspect, cut);
   const asked = graphicsTarget(
     clip?.targetSec ?? duration,
-    countEnumeratedBeats(transcript),
+    countEnumeratedBeats(keptTranscript(transcript, cut)),
   );
   if (clip) {
-    // Same editorial call, extended schema (R19 §93d) — the highlight and the
-    // beat sheet come from ONE judgement, so they cannot disagree.
     const raw = await provider.complete({
-      // Same aspect the user prompt was built with — the two halves of one
-      // call must describe the same frame.
       system: producerSystem(aspect),
       user,
       schema: ClipBeatSheetSchema,
       schemaName: "clip_beat_sheet",
     });
-    // `null`: the post-slice renormalization owns the shortfall check.
-    return { ...normalizeBeatSheet(raw, transcript, null), asked, highlight: raw.highlight };
+    return { ...normalizeBeatSheet(raw, transcript, null, cut), asked, highlight: raw.highlight };
   }
   const raw = await provider.complete({
     system: producerSystem(aspect),
@@ -573,5 +575,5 @@ export async function generateBeatSheet(
     schema: BeatSheetSchema,
     schemaName: "beat_sheet",
   });
-  return { ...normalizeBeatSheet(raw, transcript, asked), asked };
+  return { ...normalizeBeatSheet(raw, transcript, asked, cut), asked };
 }

@@ -27,7 +27,7 @@ import { addWhisperOptions, concurrencyFlag, parseWhisperFlags } from "./program
 export function registerProduceOptions(cmd: Command): Command {
   cmd
     .option("-o, --out <path>", "output video path (default: <input>.ossclip.mp4)")
-    .option("--cleanup <level>", "exact | light | standard | aggressive", "standard")
+    .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--no-render", "stop after writing production.json / render props")
     .option(
@@ -225,6 +225,7 @@ export function registerProduceOptions(cmd: Command): Command {
         "(set it once with watermark: true in ~/.ossclip/config.json)",
     )
     .option("--no-watermark", "no wordmark, even when the config turns it on")
+    .option("--no-caption-retime", "time captions from the transcript's stamps instead of re-timing them on the cut audio (one extra whisper pass)")
     // Same tri-state shape as --watermark above (positive declared first so
     // commander's default stays undefined = "not typed"): the config's
     // `coverInVideo` key supplies the default (resolveCoverInVideo), and a
@@ -485,6 +486,7 @@ export function parseProduceCommandOpts(
     sourceFit: enums.sourceFit,
     zoom: opts.zoom,
     watermark: opts.watermark,
+    captionRetime: opts.captionRetime,
     coverInVideo: opts.coverInVideo,
     colorGrade: opts.colorGrade,
     youtube: opts.youtube,

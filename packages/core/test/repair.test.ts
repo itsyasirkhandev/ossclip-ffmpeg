@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { LlmProvider } from "../src/producer/provider";
 import {
   applyRepairs,
+  captionWordsDiffer,
   reconcileCopy,
   repairTranscript,
+  replayStoredRepairs,
 } from "../src/producer/repair";
 import { buildCaptionLines } from "../src/captions";
 import { TimeMap } from "../src/timemap";
@@ -222,5 +224,54 @@ describe("non-Latin transcripts (2026-08-18 Urdu field case)", () => {
     ]);
     expect(applied[0]!.applied).toBe(false);
     expect(applied[0]!.rejected).toMatch(/does not sound like/);
+  });
+});
+
+describe("replayStoredRepairs (the editor's view of what produce rendered)", () => {
+  const words = (...t: string[]) => t.map((text, i) => ({ text, start: i, end: i + 0.9 }));
+  const tr = (...t: string[]) => ({ language: "en", words: words(...t) });
+
+  it("replays a stored repair the rewrite gates would refuse — produce already applied it", () => {
+    const out = replayStoredRepairs(tr("use", "Etan,", "to", "talk", "now"), [
+      { startWord: 1, endWord: 1, heard: "Etan,", correction: "n8n,", applied: true },
+      { startWord: 3, endWord: 3, heard: "talk", correction: "autoplaced", applied: true },
+    ]);
+    expect(out.transcript.words.map((w) => w.text)).toEqual(["use", "n8n,", "to", "autoplaced", "now"]);
+    expect(out.applied.every((r) => r.applied)).toBe(true);
+  });
+
+  it("skips repairs stored as not applied", () => {
+    const out = replayStoredRepairs(tr("use", "Cloud", "now"), [
+      { startWord: 1, endWord: 1, heard: "Cloud", correction: "Claude", applied: false },
+    ]);
+    expect(out.transcript.words.map((w) => w.text)).toEqual(["use", "Cloud", "now"]);
+  });
+
+  it("shifts sliced indices back onto the full transcript by `offset`", () => {
+    const full = tr(...Array.from({ length: 40 }, (_, i) => `w${i}`), "pad", "Cloud", "code", "end");
+    const out = replayStoredRepairs(
+      full,
+      [{ startWord: 1, endWord: 2, heard: "Cloud code", correction: "Claude Code", applied: true }],
+      { offset: 40 },
+    );
+    expect(out.transcript.words.slice(40).map((w) => w.text)).toEqual(["pad", "Claude", "Code", "end"]);
+  });
+
+  it("still refuses a repair whose heard words are gone (re-transcribed range)", () => {
+    const out = replayStoredRepairs(tr("use", "clawed", "now"), [
+      { startWord: 1, endWord: 1, heard: "Cloud", correction: "Claude", applied: true },
+    ]);
+    expect(out.transcript.words.map((w) => w.text)).toEqual(["use", "clawed", "now"]);
+    expect(out.applied[0]?.applied).toBe(false);
+  });
+});
+
+describe("captionWordsDiffer", () => {
+  it("is false only for the same texts in the same order", () => {
+    const w = (...t: string[]) => t.map((text) => ({ text }));
+    expect(captionWordsDiffer(w("a", "b"), w("a", "b"))).toBe(false);
+    expect(captionWordsDiffer(w("a", "b"), w("a", "B"))).toBe(true);
+    expect(captionWordsDiffer(w("a", "b"), w("a", "b", "c"))).toBe(true);
+    expect(captionWordsDiffer(w("a", "b"), w("ab"))).toBe(true);
   });
 });

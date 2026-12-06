@@ -126,6 +126,23 @@ describe("edit server", () => {
     expect(status.running).toBe(false);
   });
 
+  it("pins INIT_CWD to the recorded cwd, over the editor's own (2026-11-30)", async () => {
+    const dir = await fixtureWorkdir();
+    await recordCommand(dir, "console.log('init: ' + process.env.INIT_CWD)");
+    const before = process.env.INIT_CWD;
+    process.env.INIT_CWD = "/somewhere/else";
+    try {
+      const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS });
+      close = server.close;
+      expect((await fetch(`${server.url}/api/render`, { method: "POST" })).status).toBe(202);
+      const status = await awaitRenderExit(server.url);
+      expect(status.lines.join("\n")).toContain(`init: ${dir}`);
+    } finally {
+      if (before === undefined) delete process.env.INIT_CWD;
+      else process.env.INIT_CWD = before;
+    }
+  });
+
   it("honours a Range request with a 206 and Content-Range", async () => {
     const dir = await fixtureWorkdir();
     const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS });

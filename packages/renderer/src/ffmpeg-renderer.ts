@@ -32,6 +32,7 @@ import {
   type FfmpegStageLayoutSpec,
 } from "./ffmpeg-filtergraph";
 import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
+import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
 import {
   escapeFilterPath,
@@ -343,7 +344,7 @@ async function prepareRenderInputs(
       prepareConcatScript(inputVideo, spans, opts.publicDir),
       prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
       rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
-      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir),
+      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir, props.graphicsHidden),
       validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null),
       showWatermark(props.watermark)
         ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
@@ -370,10 +371,18 @@ async function prepareRenderInputs(
 }
 
 export async function renderProductionFfmpeg(
-  props: ProductionCompProps,
+  rawProps: ProductionCompProps,
   opts: RenderJobOptions,
 ): Promise<void> {
   opts.onPhase?.("rendering");
+  const hideGraphics = graphicsOff(rawProps.graphicsHidden);
+  const props: ProductionCompProps = hideGraphics
+    ? {
+        ...rawProps,
+        sceneCues: visibleSceneCues(rawProps.sceneCues ?? [], true) as ProductionCompProps["sceneCues"],
+        overlayCues: undefined,
+      }
+    : rawProps;
   const inputVideo = resolveInputVideo(props.videoFileName, opts.publicDir);
   const dims = resolveRenderDimensions(props, opts);
   const prepared = await prepareRenderInputs(props, opts, dims, inputVideo);

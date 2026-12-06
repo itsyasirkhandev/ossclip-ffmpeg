@@ -191,14 +191,34 @@ function useOverlayDragRefs() {
   return { ...media, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, boxRef };
 }
 
-function useOverlayVisualState() {
+const ZERO_OFFSET = { dx: 0, dy: 0 };
+const EMPTY_GUIDES: Guide[] = [];
+
+function useGenState<T>(
+  loadCount: number,
+  fallback: T,
+): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [slot, setSlot] = useState<{ gen: number; val: T }>({ gen: loadCount, val: fallback });
+  const setValue: React.Dispatch<React.SetStateAction<T>> = useCallback(
+    (next) =>
+      setSlot((prev) => {
+        const cur = prev.gen === loadCount ? prev.val : fallback;
+        const val = typeof next === "function" ? (next as (p: T) => T)(cur) : next;
+        return { gen: loadCount, val };
+      }),
+    [loadCount, fallback],
+  );
+  return [slot.gen === loadCount ? slot.val : fallback, setValue];
+}
+
+function useOverlayVisualState(loadCount: number) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [redactionBoxRect, setRedactionBoxRect] = useState<DOMRect | null>(null);
-  const [rectDragging, setRectDragging] = useState(false);
-  const [guides, setGuides] = useState<Guide[]>([]);
-  const [elResizeFactor, setElResizeFactor] = useState<number | null>(null);
+  const [rectDragging, setRectDragging] = useGenState<boolean>(loadCount, false);
+  const [guides, setGuides] = useGenState<Guide[]>(loadCount, EMPTY_GUIDES);
+  const [elResizeFactor, setElResizeFactor] = useGenState<number | null>(loadCount, null);
   const [captionEdit, setCaptionEdit] = useState<CaptionEditState | null>(null);
-  const [dragOffset, setDragOffset] = useState({ dx: 0, dy: 0 });
+  const [dragOffset, setDragOffset] = useGenState<{ dx: number; dy: number }>(loadCount, ZERO_OFFSET);
   return {
     rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging,
     guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
@@ -231,6 +251,29 @@ function useOverlayTrackEffects(
   useEffect(() => setupCaptionDoubleClick(stageRef, setCaptionEdit), [stageRef, setCaptionEdit]);
 }
 
+function useOverlaySelectionRefs(
+  selection: Selection | null,
+  onSelect: OverlayProps["onSelect"],
+  redactionSelection: string | null,
+) {
+  const redactionSelectionRef = useRef(redactionSelection);
+  useEffect(() => {
+    redactionSelectionRef.current = redactionSelection;
+  }, [redactionSelection]);
+  const selectionRef = useRef(selection);
+  const select = useCallback(
+    (next: Selection | null) => {
+      selectionRef.current = next;
+      onSelect(next);
+    },
+    [onSelect],
+  );
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
+  return { redactionSelectionRef, selectionRef, select };
+}
+
 function useOverlayState({
   stageRef,
   selection,
@@ -256,7 +299,9 @@ function useOverlayState({
   activeRedactions = EMPTY_REDACTIONS,
   autoRedactionIds,
   onRedactionPreview,
+  cueClock = null,
 }: OverlayProps) {
+  const lookMode = edits.doc.takeLooks !== undefined;
   const {
     redactionBoxRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef,
     pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef,
@@ -266,22 +311,12 @@ function useOverlayState({
     rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging,
     guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
     dragOffset, setDragOffset,
-  } = useOverlayVisualState();
-  const redactionSelectionRef = useRef(redactionSelection);
-  useEffect(() => {
-    redactionSelectionRef.current = redactionSelection;
-  }, [redactionSelection]);
-  const selectionRef = useRef(selection);
-  const select = useCallback(
-    (next: Selection | null) => {
-      selectionRef.current = next;
-      onSelect(next);
-    },
-    [onSelect],
+  } = useOverlayVisualState(edits.loadCount);
+  const { redactionSelectionRef, selectionRef, select } = useOverlaySelectionRefs(
+    selection,
+    onSelect,
+    redactionSelection,
   );
-  useEffect(() => {
-    selectionRef.current = selection;
-  }, [selection]);
 
   /**
    * The canvas's page-px box. The Player letterboxes its canvas centred
@@ -332,9 +367,21 @@ function useOverlayState({
         activeRedactions,
         onSelectRedaction,
         onOverlayPress,
+        lookMode,
+        cueClock,
+        playerRef,
+        onClockRefused,
       }),
-    [stageRef, select, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset],
+    [stageRef, select, selectionRef, redactionSelectionRef, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, lookMode, cueClock, playerRef, onClockRefused, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset],
   );
+
+  useEffect(() => {
+    videoDragRef.current = null;
+    pipDragRef.current = null;
+    rectDragRef.current = null;
+    elResizeRef.current = null;
+    dragRef.current = null;
+  }, [edits.loadCount, videoDragRef, pipDragRef, rectDragRef, elResizeRef, dragRef]);
 
   useEffect(
     () =>
@@ -365,7 +412,7 @@ function useOverlayState({
         canvasBox,
         cues,
       }),
-    [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onRedactionPreview, canvasBox, cues, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setGuides, setElResizeFactor, setDragOffset],
+    [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onRedactionPreview, canvasBox, cues, selectionRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setGuides, setElResizeFactor, setDragOffset],
   );
 
   // Element INLINE editing is gone (R12 §49, the author's call): the
@@ -412,6 +459,8 @@ function useOverlayState({
         onSelectRedaction,
         selectionRef,
         redactionSelectionRef,
+        lookMode,
+        cueClock,
       }),
     [
       select,
@@ -432,7 +481,11 @@ function useOverlayState({
       onClockRefused,
       autoRedactionIds,
       onSelectRedaction,
+      selectionRef,
+      redactionSelectionRef,
       onOverlayPress,
+      lookMode,
+      cueClock,
     ],
   );
 

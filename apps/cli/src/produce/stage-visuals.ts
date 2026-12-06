@@ -418,6 +418,7 @@ export async function runVisualsAndPropsStage(args: {
   sfxCues: SfxCue[];
   overlayCues: OverlayCue[];
   resolvedRedactions: ResolvedRedaction[];
+  addedSceneIssues: { id: string; reason: string }[];
 }) {
   logPerSceneFraming(args.framingPlan, args.map, args.graphicCues, args.frame);
   const { colorGradeSpec, gradeLut } = await resolveColorGradeAssets({
@@ -480,7 +481,9 @@ export async function runVisualsAndPropsStage(args: {
       watermark,
       coverInVideo,
       captionsHidden,
+      graphicsHidden: args.overrideDoc.graphicsHidden === true,
       captionsFlagOff: args.opts.captions === false,
+      addedSceneIssues: args.addedSceneIssues,
       sfxCues: args.sfxCues,
       overlayCues: args.overlayCues,
       colorGradeSpec,

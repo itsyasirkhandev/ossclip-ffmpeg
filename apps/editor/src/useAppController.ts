@@ -4,26 +4,27 @@ import type { PlayerRef } from "@remotion/player";
 import {
   mapFromKeptSpans,
   mapsClose,
+  sceneKeyRoot,
   sceneStartSeconds,
   type CaptionLine,
   type OverrideDoc,
   type Redaction,
   type SceneCue,
   type TimeMap,
+  type Word,
 } from "@ossclip/core/browser";
+import { addBaseIds, addGraphicCheck, type AddGraphicWord } from "./addedGraphics";
+import { editModalInput, graphicModalStale } from "./graphicEditorModel";
 import { sfxLaneMarkers, sfxWordAnchors, type SfxWordAnchor } from "./sfxLane";
 import { onSaveEffect } from "./save";
 import { ghostCues as computeGhostCues } from "./ghosts";
-import type { PlayerProductionProps, RawRenderProps } from "./appTypes";
+import { pieceRanges, pieceSelection, revalidateSelection, selectedPiece } from "./takeLookTarget";
+import { identitySec, type PlayerProductionProps, type RawRenderProps } from "./appTypes";
 import { useAppBaseState, type AppBaseState } from "./useAppBaseState";
 import { useAppProductionLoader } from "./useAppProductionLoader";
 import { useAppOverlayState } from "./useAppOverlayState";
-import {
-  safeSpansMap,
-  useAppCaptionMemos,
-  useAppLiveMemos,
-  useAppRedactionMemos,
-} from "./useAppLiveMemos";
+import { useAppCaptionMemos, useAppRedactionMemos } from "./useAppAuxMemos";
+import { safeSpansMap, useAppLiveMemos } from "./useAppLiveMemos";
 
 function isNonPlainCueWithDuration(cue: SceneCue | undefined): cue is SceneCue {
   if (!cue) return false;
@@ -132,6 +133,93 @@ function useAppSfxMemos(
   return { sfxWords, sfxSceneStarts, sfxMarkers, selectedSfx, selectedRedaction, addBlurAtPlayhead };
 }
 
+function buildAddGraphicCheck(
+  liveRetimed: ReturnType<typeof useAppLiveMemos>["liveRetimed"],
+  toLive: (sec: number) => number,
+  words: readonly AddGraphicWord[],
+  sfxWords: readonly Word[] | null,
+) {
+  const cues = liveRetimed ? liveRetimed.props.sceneCues : [];
+  const clock = liveRetimed ? liveRetimed.cueClock : null;
+  const toPlayerSec = liveRetimed && liveRetimed.transcript ? identitySec : toLive;
+  const deferred = !liveRetimed || liveRetimed.oldClock === null || sfxWords === null;
+  return addGraphicCheck({ words, cues, clock, toPlayerSec, deferred });
+}
+
+function resolveGraphicEditInput(
+  graphicModal: AppBaseState["graphicModal"],
+  liveRetimed: ReturnType<typeof useAppLiveMemos>["liveRetimed"],
+  doc: OverrideDoc,
+  words: readonly Word[] | null,
+) {
+  if (!graphicModal || graphicModal.mode !== "edit" || !liveRetimed) return null;
+  return editModalInput({
+    rootId: graphicModal.rootId,
+    cues: liveRetimed.props.sceneCues,
+    base: liveRetimed.previewBase,
+    doc,
+    words,
+    liveMap: liveRetimed.cueClock,
+  });
+}
+
+function useAppGraphicModal(
+  b: AppBaseState,
+  liveM: ReturnType<typeof useAppLiveMemos>,
+) {
+  const { renderProps, edits, sfxPlan, playerRef, graphicModal, setGraphicModal } = b;
+  const { liveRetimed, clock } = liveM;
+
+  const requestAddGraphic = useCallback(
+    (words: AddGraphicWord[], done: (added: boolean) => void): void => {
+      const check = buildAddGraphicCheck(liveRetimed, clock.toLive, words, sfxPlan.words);
+      playerRef.current?.pause();
+      setGraphicModal({ mode: "add", words, check, baseIds: addBaseIds(renderProps), done });
+    },
+    [liveRetimed, clock.toLive, sfxPlan.words, renderProps, playerRef, setGraphicModal],
+  );
+
+  const openGraphicEditor = useCallback(
+    (sceneId: string) => {
+      const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      playerRef.current?.pause();
+      setGraphicModal({ mode: "edit", rootId: sceneKeyRoot(sceneId), opener });
+    },
+    [playerRef, setGraphicModal],
+  );
+
+  const graphicEditInput = useMemo(
+    () => resolveGraphicEditInput(graphicModal, liveRetimed, edits.doc, sfxPlan.words),
+    [graphicModal, liveRetimed, edits.doc, sfxPlan.words],
+  );
+
+  useEffect(() => {
+    if (graphicModal === null) return;
+    if (!graphicModalStale(graphicModal.mode, liveRetimed !== null, graphicEditInput !== null)) return;
+    setGraphicModal(null);
+    if (graphicModal.mode === "add") graphicModal.done(false);
+  }, [graphicModal, liveRetimed, graphicEditInput, setGraphicModal]);
+
+  const canEditGraphic = useCallback(
+    (sceneId: string): boolean => {
+      if (!liveRetimed) return false;
+      return (
+        editModalInput({
+          rootId: sceneKeyRoot(sceneId),
+          cues: liveRetimed.props.sceneCues,
+          base: liveRetimed.previewBase,
+          doc: edits.doc,
+          words: null,
+          liveMap: null,
+        }) !== null
+      );
+    },
+    [liveRetimed, edits.doc],
+  );
+
+  return { requestAddGraphic, openGraphicEditor, graphicEditInput, canEditGraphic };
+}
+
 function isSameRenderSession(
   prev: { props: RawRenderProps; map: TimeMap } | null,
   renderProps: RawRenderProps,
@@ -217,6 +305,69 @@ function formatAnchorSnippet(words: readonly string[]): string | undefined {
   return joined.length > 90 ? `${joined.slice(0, 90)}…` : joined;
 }
 
+function resolveSelectedCue(
+  selection: AppBaseState["selection"],
+  live: PlayerProductionProps | null,
+  ghostCues: readonly SceneCue[],
+  lookMode: boolean,
+  cueClock: TimeMap | null,
+): SceneCue | null {
+  if (!selection) return null;
+  if (lookMode && selection.pieceExtent !== undefined) {
+    return selectedPiece(live?.sceneCues ?? [], selection, cueClock);
+  }
+  return (
+    live?.sceneCues.find((c) => c.id === selection.sceneId) ??
+    ghostCues.find((c) => c.id === selection.sceneId) ??
+    null
+  );
+}
+
+function useAppSyncEffects(args: {
+  dropNoticeSignature: string;
+  retimeReportSignature: string;
+  syncCues: AppBaseState["edits"]["syncCues"];
+  liveCues: SceneCue[] | undefined;
+  renderProps: AppBaseState["renderProps"];
+  liveRecut: ReturnType<typeof useAppLiveMemos>["liveRecut"];
+  playerRef: AppBaseState["playerRef"];
+}) {
+  const {
+    dropNoticeSignature,
+    retimeReportSignature,
+    syncCues,
+    liveCues,
+    renderProps,
+    liveRecut,
+    playerRef,
+  } = args;
+
+  useEffect(() => {
+    if (!dropNoticeSignature) return;
+    for (const line of dropNoticeSignature.split("\n")) console.warn(`ossclip §137: ${line}`);
+  }, [dropNoticeSignature]);
+
+  const syncCuesRef = useRef(syncCues);
+  useEffect(() => {
+    syncCuesRef.current = syncCues;
+  });
+  useEffect(() => {
+    if (liveCues) syncCuesRef.current(liveCues);
+  }, [liveCues]);
+
+  useEffect(() => {
+    if (!retimeReportSignature) return;
+    for (const line of retimeReportSignature.split("\n")) {
+      console.warn(`ossclip cut preview: ${line}`);
+    }
+  }, [retimeReportSignature]);
+
+  const playheadClockRef = useRef<{ props: RawRenderProps; map: TimeMap } | null>(null);
+  useEffect(() => {
+    syncPlayheadAcrossRecut(playheadClockRef, renderProps, liveRecut, playerRef.current);
+  }, [liveRecut, renderProps, playerRef]);
+}
+
 function useAppLifecycle(
   b: AppBaseState,
   loader: ReturnType<typeof useAppProductionLoader>,
@@ -236,32 +387,19 @@ function useAppLifecycle(
   } = b;
   const { beginRenderPoll } = loader;
   const { liveRecut, clock, liveRetimed, live, dropNoticeSignature } = liveM;
-  useEffect(() => {
-    if (!dropNoticeSignature) return;
-    for (const line of dropNoticeSignature.split("\n")) console.warn(`ossclip §137: ${line}`);
-  }, [dropNoticeSignature]);
-
-  const syncCuesRef = useRef(edits.syncCues);
-  useEffect(() => {
-    syncCuesRef.current = edits.syncCues;
-  });
-  const liveCues = live?.sceneCues;
-  useEffect(() => {
-    if (liveCues) syncCuesRef.current(liveCues);
-  }, [liveCues]);
-
+  const lookMode = edits.doc.takeLooks !== undefined;
+  const cueClock = liveRetimed?.cueClock ?? null;
   const retimeReportSignature = (liveRetimed?.reports ?? []).join("\n");
-  useEffect(() => {
-    if (!retimeReportSignature) return;
-    for (const line of retimeReportSignature.split("\n")) {
-      console.warn(`ossclip cut preview: ${line}`);
-    }
-  }, [retimeReportSignature]);
 
-  const playheadClockRef = useRef<{ props: RawRenderProps; map: TimeMap } | null>(null);
-  useEffect(() => {
-    syncPlayheadAcrossRecut(playheadClockRef, renderProps, liveRecut, playerRef.current);
-  }, [liveRecut, renderProps, playerRef]);
+  useAppSyncEffects({
+    dropNoticeSignature,
+    retimeReportSignature,
+    syncCues: edits.syncCues,
+    liveCues: live?.sceneCues,
+    renderProps,
+    liveRecut,
+    playerRef,
+  });
 
   const onSave = (): void => {
     onSaveEffect({
@@ -290,21 +428,21 @@ function useAppLifecycle(
   );
 
   const ghostCues = useMemo<SceneCue[]>(() => {
-    if (!renderProps) return [];
-    const baseCues = (renderProps.baseSceneCues ?? renderProps.sceneCues ?? []).filter(
-      (c) => c.kind !== "plain",
-    );
-    return computeGhostCues(baseCues, edits.doc, clock.toLive);
-  }, [renderProps, edits.doc, clock]);
+    if (!renderProps || !liveRetimed) return [];
+    return computeGhostCues(liveRetimed.previewBase, edits.doc, clock.toLive, liveRetimed.oldClock);
+  }, [renderProps, liveRetimed, edits.doc, clock]);
 
   const selectedCue = useMemo(
+    () => resolveSelectedCue(selection, live, ghostCues, lookMode, cueClock),
+    [live, selection, ghostCues, lookMode, cueClock],
+  );
+
+  const allTakeRanges = useMemo(
     () =>
-      selection
-        ? live?.sceneCues.find((c) => c.id === selection.sceneId) ??
-          ghostCues.find((c) => c.id === selection.sceneId) ??
-          null
-        : null,
-    [live, selection, ghostCues],
+      lookMode && live && cueClock !== null
+        ? live.sceneCues.filter((c) => c.kind === "plain").map((c) => pieceRanges(c, cueClock))
+        : [],
+    [lookMode, live, cueClock],
   );
 
   const anchorText = useMemo(() => {
@@ -314,7 +452,7 @@ function useAppLifecycle(
     );
   }, [selectedCue, live]);
 
-  return { onSave, onRender, ghostCues, selectedCue, anchorText };
+  return { onSave, onRender, ghostCues, selectedCue, anchorText, cueClock, allTakeRanges, lookMode };
 }
 
 function findCoveringCueForGhost(
@@ -345,12 +483,24 @@ export function useAppController() {
   const sfx = useAppSfxMemos(b, liveM, red);
   const ov = useAppOverlayState(b, liveM, sfx.sfxMarkers);
   const life = useAppLifecycle(b, loader, liveM);
+  const graphic = useAppGraphicModal(b, liveM);
+  const liveCues = liveM.live?.sceneCues;
+  useEffect(() => {
+    if (!life.lookMode || liveCues === undefined) return;
+    b.setSelection((prev) => (prev === null ? prev : revalidateSelection(prev, liveCues, life.cueClock)));
+  }, [liveCues, life.cueClock, life.lookMode, b.setSelection]);
   useEffect(() => {
     if (!liveM.live || !isHiddenSelection(b.selection, b.edits.doc.scenes)) return;
     const covering = findCoveringCueForGhost(b.selection.sceneId, life.ghostCues, liveM.live.sceneCues);
-    b.setSelection(covering ? { sceneId: covering.id, elementId: null } : null);
-  }, [b.selection, liveM.live, b.edits.doc.scenes, life.ghostCues, b.setSelection]);
-  return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...ov, ...life };
+    b.setSelection(
+      covering
+        ? life.lookMode
+          ? pieceSelection(covering, life.cueClock)
+          : { sceneId: covering.id, elementId: null }
+        : null,
+    );
+  }, [b.selection, liveM.live, b.edits.doc.scenes, life.ghostCues, life.lookMode, life.cueClock, b.setSelection]);
+  return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...ov, ...life, ...graphic };
 }
 
 export type AppState = ReturnType<typeof useAppController>;

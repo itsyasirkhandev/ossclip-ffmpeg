@@ -166,12 +166,19 @@ const TRUNCATION_NOTE = "[transcript truncated — the video continues]";
  * exceeds `maxChars` — truncated or not — and whole sentences are dropped
  * rather than sliced mid-line, which would leave a dangling stamp.
  */
-function firstSurvivingStart(sentence: readonly Word[], map: TimeMap): number | null {
+function survivingSentence(
+  sentence: readonly Word[],
+  map: TimeMap,
+): { stampSec: number; text: string } | null {
+  let stampSec: number | null = null;
+  const heard: string[] = [];
   for (const w of sentence) {
     const mapped = map.mapWord(w);
-    if (mapped) return mapped.start;
+    if (!mapped) continue;
+    if (stampSec === null) stampSec = mapped.start;
+    heard.push(w.text);
   }
-  return null;
+  return stampSec === null ? null : { stampSec, text: heard.join(" ") };
 }
 
 function splitSentences(words: readonly Word[]): Word[][] {
@@ -197,9 +204,9 @@ export function stampedTranscript(
   let used = 0;
   let truncated = false;
   for (const sentence of splitSentences(words)) {
-    const stampSec = firstSurvivingStart(sentence, map);
-    if (stampSec === null) continue;
-    const line = `[${chapterStamp(stampSec)}] ${sentence.map((w) => w.text).join(" ")}`;
+    const kept = survivingSentence(sentence, map);
+    if (!kept) continue;
+    const line = `[${chapterStamp(kept.stampSec)}] ${kept.text}`;
     const cost = lines.length === 0 ? line.length : line.length + 1;
     if (used + cost > budget) {
       truncated = true;

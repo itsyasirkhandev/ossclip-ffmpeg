@@ -132,6 +132,19 @@ export interface CaptionOptions {
    * their hold never extends past one.
    */
   breakpoints?: number[];
+  /**
+   * Source-clock DISPLAY times per `transcript.words` index, from the
+   * post-cut retime pass (caption-retime.ts). `srcStart` stays the transcript's stamp.
+   */
+  displayTimes?: ReadonlyMap<number, { start: number; end: number }>;
+  /**
+   * `transcript.words` indices the retime pass found the cut does not leave audible.
+   */
+  hiddenWords?: ReadonlySet<number>;
+  /**
+   * Words not in the transcript, each shown after `transcript.words[after]`, SOURCE clock.
+   */
+  addedWords?: readonly { after: number; text: string; start: number; end: number }[];
 }
 
 /**
@@ -241,13 +254,39 @@ export function captionPackingFor(landscape: boolean): {
     : { maxWordsPerLine: 3, maxLineDuration: 1.2 };
 }
 
-function mapCaptionWords(transcript: Transcript, map: TimeMap): CaptionWord[] {
+function groupAddedWords(
+  addedWords: CaptionOptions["addedWords"],
+): Map<number, Array<{ text: string; start: number; end: number }>> {
+  const addedAfter = new Map<number, Array<{ text: string; start: number; end: number }>>();
+  for (const a of addedWords ?? []) {
+    const list = addedAfter.get(a.after) ?? [];
+    list.push(a);
+    addedAfter.set(a.after, list);
+  }
+  return addedAfter;
+}
+
+function mapCaptionWords(transcript: Transcript, map: TimeMap, opts: CaptionOptions): CaptionWord[] {
   const mapped: CaptionWord[] = [];
-  for (const w of transcript.words) {
-    const m = map.mapWord(w as Word);
-    if (!m) continue;
-    const start = Math.max(m.start, m.end - MAX_CAPTION_WORD_LEAD_SEC);
-    mapped.push({ text: w.text, start, end: m.end, srcStart: w.start });
+  const addedAfter = groupAddedWords(opts.addedWords);
+  const pushAdded = (i: number): void => {
+    for (const a of addedAfter.get(i) ?? []) {
+      const m = map.mapWord({ text: a.text, start: a.start, end: a.end } as Word);
+      if (m) mapped.push({ text: a.text, start: m.start, end: m.end, srcStart: a.start });
+    }
+  };
+  for (const [i, w] of transcript.words.entries()) {
+    if (opts.hiddenWords?.has(i)) {
+      pushAdded(i);
+      continue;
+    }
+    const shown = opts.displayTimes?.get(i);
+    const m = map.mapWord(shown !== undefined ? { ...(w as Word), ...shown } : (w as Word));
+    if (m) {
+      const start = Math.max(m.start, m.end - MAX_CAPTION_WORD_LEAD_SEC);
+      mapped.push({ text: w.text, start, end: m.end, srcStart: w.start });
+    }
+    pushAdded(i);
   }
   return mapped;
 }
@@ -305,7 +344,7 @@ export function buildCaptionLines(
     current = [];
   };
 
-  for (const w of mapCaptionWords(transcript, map)) {
+  for (const w of mapCaptionWords(transcript, map, opts)) {
     if (shouldBreakLine(current, w, breakpoints, limits)) flush();
     current.push(w);
   }

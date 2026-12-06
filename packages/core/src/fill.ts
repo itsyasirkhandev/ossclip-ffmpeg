@@ -31,6 +31,12 @@ import type { SceneCue } from "./scene-schema";
  * them identically. */
 export const MIN_PLAIN_SEC = 0.6;
 
+/**
+ * The floor for a WHOLE take — a piece that runs from one cut seam to the
+ * next (or to the end), with no graphic edge involved.
+ */
+export const MIN_TAKE_SEC = 0.3;
+
 export interface FillPlainOptions {
   outputDurationSec: number;
   /** Output-time starts of each kept span (`spans[].outIn`) — the cuts. */
@@ -76,14 +82,18 @@ function clipIndexAt(starts: readonly number[], t: number): number {
 function splitGapIntoPieces(
   gap: { start: number; end: number },
   starts: readonly number[],
+  duration: number,
 ): Array<{ start: number; end: number; clip: number }> {
   const inner = starts.filter((t) => t > gap.start + 1e-9 && t < gap.end - 1e-9);
   const bounds = [gap.start, ...inner, gap.end];
+  const isSeam = (t: number): boolean =>
+    t === 0 || Math.abs(t - duration) < 1e-9 || inner.includes(t);
   const pieces: Array<{ start: number; end: number; clip: number }> = [];
   for (let i = 0; i < bounds.length - 1; i++) {
     const start = bounds[i]!;
     const end = bounds[i + 1]!;
-    if (end - start >= MIN_PLAIN_SEC) pieces.push({ start, end, clip: clipIndexAt(starts, start) });
+    const minSec = isSeam(start) && isSeam(end) ? MIN_TAKE_SEC : MIN_PLAIN_SEC;
+    if (end - start >= minSec) pieces.push({ start, end, clip: clipIndexAt(starts, start) });
   }
   return pieces;
 }
@@ -96,7 +106,7 @@ export function fillPlainCues(
   const sorted = [...cues].sort((a, b) => a.startSec - b.startSec);
   if (duration <= 0) return sorted;
   const starts = cleanStarts(opts.clipStarts, duration);
-  const pieces = collectCueGaps(sorted, duration).flatMap((g) => splitGapIntoPieces(g, starts));
+  const pieces = collectCueGaps(sorted, duration).flatMap((g) => splitGapIntoPieces(g, starts, duration));
 
   const perClip = new Map<number, number>();
   const plain: SceneCue[] = pieces.map((p) => {

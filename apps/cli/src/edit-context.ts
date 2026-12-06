@@ -9,10 +9,8 @@ import {
   THUMBNAIL_APPROVED_BASENAME,
   YOUTUBE_APPROVED_BASENAME,
   ThumbnailConceptApprovedSchema,
-  TranscriptSchema,
   YoutubePackSchema,
   appendUsageRun,
-  applyRepairs,
   createProvider,
   loadConfig,
   loadOverlayLibrary,
@@ -23,6 +21,7 @@ import {
   type LoadedLibraryEntry,
   type ModelPrice,
   type ThumbnailConceptApproved,
+  type TimeMap,
   type Word,
   type YoutubePack,
 } from "@ossclip/core";
@@ -36,6 +35,13 @@ import { portraitOverridePath, resolvePortrait, type ResolvedPortrait } from "./
 import { lastFlagValue, thumbnailPanelState, type ThumbnailPanelState } from "./thumbnail-panel";
 import { captionRegenProvider } from "./caption-regen-panel";
 import { binOnPath } from "./llm-detect";
+import { warmFileCache, warmTargetFor } from "./warm-cache";
+import {
+  heardMapForWorkdir,
+  heardWordsForWorkdir,
+  repairedWordsFromProduction,
+  withStoredRepairsForWorkdir,
+} from "./edit-transcript";
 import { fetchLibraryBytes } from "./library-fetch";
 import { fetchIconifySvg } from "./iconify";
 import { NO_SUCH_LOGO_CANDIDATE, logoCandidatePath } from "./logo-candidate-file";
@@ -153,6 +159,9 @@ export interface EditContext {
   publishTools: () => { ffmpegPath: string; ffprobePath: string };
   sfxLibrary: () => ReturnType<typeof loadSfxLibrary>;
   repairedWords: (production: Record<string, unknown>) => Word[] | null;
+  withStoredRepairs: (dir: string, raw: unknown) => Promise<unknown>;
+  heardMap: (dir: string) => Promise<TimeMap | null>;
+  heardWords: (dir: string) => Promise<{ text: string; end?: number }[]>;
   libraryDir: () => string;
   overlayLibrary: () => LoadedLibraryEntry[];
   libraryEntryMeta: (e: LoadedLibraryEntry) => Record<string, unknown>;
@@ -171,6 +180,13 @@ export interface EditContext {
 }
 
 export function createEditContext(opts: EditServerOptions): EditContext {
+  let warmAbort: AbortController | null = null;
+  const configDictionary = (): string[] | undefined => {
+    const rawDict = (opts.loadCfg ?? loadConfig)().dictionary;
+    return Array.isArray(rawDict) && rawDict.every((t) => typeof t === "string")
+      ? (rawDict as string[])
+      : undefined;
+  };
   const ctx: EditContext = {
     opts,
     workdir: null,
@@ -204,6 +220,14 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       ctx.workdir = dir;
       ctx.lastRenderOut = null;
       await recordRecentProject(dir, opts.recentDir);
+      warmAbort?.abort();
+      warmAbort = new AbortController();
+      try {
+        const target = warmTargetFor(dir, JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")));
+        if (target !== null) void warmFileCache(target, warmAbort.signal);
+      } catch {
+        // Warm-up is best-effort; corrupt render-props is reported by endpoints that need it.
+      }
     },
     readCommandRecord: () => readRecordedCommand(ctx.workdir!),
     recordedArtifactPath: (ext: string) => recordedArtifactPathIn(ctx.workdir!, ext),
@@ -281,23 +305,12 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       (opts.loadSfx ?? loadSfxLibrary)({
         includeBundled: resolveSfxBundledPack((opts.loadCfg ?? loadConfig)().sfxBundledPack).include,
       }),
-    repairedWords: (production: Record<string, unknown>) => {
-      const parsed = TranscriptSchema.safeParse(production.transcript);
-      if (!parsed.success) return null;
-      const stored = Array.isArray(production.repairs) ? (production.repairs as Array<Record<string, unknown>>) : [];
-      const applied = stored.filter((r) => r.applied === true);
-      if (applied.length === 0) return parsed.data.words;
-      const rawDict = (opts.loadCfg ?? loadConfig)().dictionary;
-      const dictionary = Array.isArray(rawDict) && rawDict.every((t) => typeof t === "string") ? (rawDict as string[]) : undefined;
-      const proposals = applied.map((r) => ({
-        startWord: Number(r.startWord),
-        endWord: Number(r.endWord),
-        heard: String(r.heard),
-        correction: String(r.correction),
-      }));
-      const decided = applyRepairs(parsed.data, proposals, { dictionary });
-      return decided.applied.every((r) => r.applied) ? decided.transcript.words : null;
-    },
+    repairedWords: (production: Record<string, unknown>) =>
+      repairedWordsFromProduction(production, configDictionary()),
+    withStoredRepairs: (dir: string, raw: unknown) =>
+      withStoredRepairsForWorkdir(dir, raw, configDictionary()),
+    heardMap: (dir: string) => heardMapForWorkdir(dir),
+    heardWords: (dir: string) => heardWordsForWorkdir(dir, configDictionary()),
     libraryDir: () => opts.libraryDir ?? userLibraryDir(),
     overlayLibrary: () => loadOverlayLibrary(ctx.libraryDir()).entries,
     libraryEntryMeta: (e: LoadedLibraryEntry) => ({

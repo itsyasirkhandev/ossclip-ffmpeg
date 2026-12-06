@@ -1,4 +1,4 @@
-import type { Transcript } from "../schema";
+import type { Segment, Transcript } from "../schema";
 import type { Scene, SceneComponentId } from "../scene-schema";
 import type { LlmProvider, ProviderName } from "./provider";
 import { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
@@ -32,6 +32,7 @@ export * from "./logo-finder";
 export * from "./caption-regen";
 export * from "./scene-props";
 export * from "./repair";
+export * from "./llm-sessions";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is
@@ -253,10 +254,16 @@ export async function produceScenes(
      * moments/scenes are re-anchored to the sliced transcript, and the caller
      * slices the rest of its pipeline state to `clip.window`.
      */
-    clip?: { targetSec: number };
+    clip?: {
+      targetSec: number;
+      /** The take's cutlist, so the window's length is its cut runtime. */
+      cutlist?: readonly Segment[];
+    };
     /** Output frame shape (R21 §101) — landscape gets layout-variety
      * guidance in the beat prompt. Omitted = portrait, no extra text. */
     aspect?: "9:16" | "16:9";
+    /** Word indices (into `transcript`) the cutlist removes (`cutWordIndices`). */
+    cut?: ReadonlySet<number>;
   },
 ): Promise<ProduceScenesResult> {
   const framingBrief = args.framing
@@ -271,6 +278,7 @@ export async function produceScenes(
     framingBrief || undefined,
     args.clip,
     args.aspect,
+    args.cut,
   );
 
   // ---- Clip window (R19 §93) ----------------------------------------------
@@ -281,10 +289,20 @@ export async function produceScenes(
   // deserves a 60s window's graphics schedule.
   let transcript = args.transcript;
   let workingSheet = sheet;
+  let cut = args.cut;
   let clip: ProduceScenesResult["clip"];
   if (args.clip) {
-    const resolved = resolveClipWindow(args.transcript, highlight, args.clip.targetSec);
+    const resolved = resolveClipWindow(
+      args.transcript,
+      highlight,
+      args.clip.targetSec,
+      args.clip.cutlist,
+    );
     transcript = sliceTranscript(args.transcript, resolved.window);
+    if (cut) {
+      const { startWord, endWord } = resolved.window;
+      cut = new Set([...cut].filter((i) => i >= startWord && i <= endWord).map((i) => i - startWord));
+    }
     const anchored = sliceMoments(sheet.moments, resolved.window);
     if (anchored.length === 0) {
       issues.push({
@@ -298,6 +316,7 @@ export async function produceScenes(
       // The ask the prompt stated — NOT re-derived from the slice, which
       // would compare the model against a number it was never given (§118b).
       asked,
+      cut,
     );
     workingSheet = renorm.sheet;
     issues.push(...renorm.issues);
@@ -323,6 +342,7 @@ export async function produceScenes(
   }
   const { scenes, failures } = await generateScenes(provider, moments, transcript, {
     framing: args.framing,
+    cut,
   });
   const delivered = moments.filter((m) => m.sceneKind !== "none").length;
   return {

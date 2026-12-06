@@ -2,13 +2,14 @@ import type { SceneAnchor, SceneComponentId, SceneCue } from "./scene-schema";
 import type { TimeMap } from "./timemap";
 import { resolveSceneProps } from "./scene-registry";
 import {
-  atSplitPoints,
   isSrcTiming,
-  type ResolvedSplitPoint,
   type SceneOverride,
   type SceneTiming,
+  type Split,
 } from "./overrides-scene-schema";
 import type { OverrideDoc } from "./overrides-doc-schema";
+import { splitRootId } from "./overrides-scene-mutators";
+import { isAddedKey } from "./added-scenes";
 
 export interface AppliedOverrides {
   cues: SceneCue[];
@@ -66,16 +67,60 @@ function resolveSwappedProps(
  * field-wise so nudging one field on a half doesn't drop the rest of what it
  * inherited.
  */
-function effectiveOverride(
+/**
+ * The one parse of a plain take key: the root's clip index `n` and its
+ * per-clip piece `k`, read from the text before the first `@`.
+ */
+export function plainTakeOrdinal(key: string): { n: number; k: number } | null {
+  if (isParkedOverrideKey(key)) return null;
+  const m = /^take-(\d+)(?:-(\d+))?$/.exec(splitRootId(key));
+  if (!m) return null;
+  return { n: Number(m[1]), k: m[2] === undefined ? 0 : Number(m[2]) };
+}
+
+/** A plain take, or a piece of one (`take-N` or `take-N-k`). */
+export function isPlainTakeKey(key: string): boolean {
+  return plainTakeOrdinal(key) !== null;
+}
+
+/**
+ * A key that names a take PIECE whose look comes from source time in a
+ * migrated doc: a plain take or its half, or a kept cleanup block or its half.
+ */
+export function isLookPieceKey(id: string): boolean {
+  return !isParkedOverrideKey(id) && (plainTakeOrdinal(id) !== null || /^take-kept-\d+$/.test(splitRootId(id)));
+}
+
+/** The ids of the splits whose take halves own their framing. */
+export function ownFramingSplitIds(splits: readonly Split[]): Set<string> {
+  return new Set(splits.filter((s) => s.ownFraming === true).map((s) => s.id));
+}
+
+function ownsTakeFraming(id: string, ownFraming: ReadonlySet<string> | undefined): boolean {
+  const at = id.indexOf("@");
+  return ownFraming !== undefined && at !== -1 && isPlainTakeKey(id) && ownFraming.has(id.slice(at + 1));
+}
+
+function withoutFraming<T extends Pick<SceneCue, "video" | "pip">>(cue: T): T {
+  if (cue.video === undefined && cue.pip === undefined) return cue;
+  const { video: _video, pip: _pip, ...rest } = cue;
+  return rest as T;
+}
+
+export function effectiveOverride(
   scenes: Record<string, SceneOverride>,
   id: string,
+  ownFraming?: ReadonlySet<string>,
 ): SceneOverride | undefined {
   const own = scenes[id];
   const at = id.indexOf("@");
   if (at === -1) return own;
   const root = scenes[id.slice(0, at)];
   if (!root) return own;
-  const { timing: _timing, hidden: _hidden, ...base } = root;
+  const ownsFraming = ownsTakeFraming(id, ownFraming);
+  const { timing: _timing, hidden: _hidden, ...inherited } = root;
+  const { video: _video, pip: _pip, ...unframed } = inherited;
+  const base: Omit<SceneOverride, "timing" | "hidden"> = ownsFraming ? unframed : inherited;
   if (!own) return { ...base, props: { ...base.props }, elements: { ...base.elements } };
   return {
     ...base,
@@ -174,7 +219,7 @@ function timingPatchForCue(cue: SceneCue, o: SceneOverride): Partial<SceneCue> {
   return { startSec: o.timing.startSec, endSec: o.timing.endSec, pinned: true };
 }
 
-function applySingleCueOverride(cue: SceneCue, o: SceneOverride): SceneCue {
+function applySingleCueOverride(cue: SceneCue, o: SceneOverride, ownsFraming: boolean): SceneCue {
   const swapped = o.component !== undefined && o.component !== cue.component;
   const props =
     o.component !== undefined && swapped
@@ -182,8 +227,9 @@ function applySingleCueOverride(cue: SceneCue, o: SceneOverride): SceneCue {
       : { ...cue.props, ...o.props };
   const layoutSwapped = o.layout !== undefined && o.layout !== cue.layout;
   const { graphicRect: _staleRouted, ...cueSansRoutedRect } = cue;
+  const base = layoutSwapped ? cueSansRoutedRect : cue;
   return {
-    ...(layoutSwapped ? cueSansRoutedRect : cue),
+    ...(ownsFraming ? withoutFraming(base) : base),
     component: o.component ?? cue.component,
     layout: o.layout ?? cue.layout,
     props,
@@ -195,119 +241,14 @@ function applySingleCueOverride(cue: SceneCue, o: SceneOverride): SceneCue {
 export function applyOverrides(cues: readonly SceneCue[], doc: OverrideDoc): AppliedOverrides {
   const ids = new Set(cues.map((c) => c.id));
   const orphans = Object.keys(doc.scenes).filter((id) => !ids.has(id));
+  const ownFraming = ownFramingSplitIds(doc.splits);
   const out = cues.map((cue) => {
-    const o = effectiveOverride(doc.scenes, cue.id);
-    return o ? applySingleCueOverride(cue, o) : cue;
+    const o = effectiveOverride(doc.scenes, cue.id, ownFraming);
+    const ownsFraming = ownsTakeFraming(cue.id, ownFraming);
+    if (!o) return ownsFraming ? withoutFraming(cue) : cue;
+    return applySingleCueOverride(cue, o, ownsFraming);
   });
   return { cues: out, orphans };
-}
-
-/**
- * A split half shorter than this is a slip, not an edit — the split is
- * ignored rather than minting an unusably thin cue. Exported so the editor
- * can refuse the keystroke up front instead of silently no-opping.
- */
-export const SPLIT_MIN_PIECE_SEC = 0.3;
-
-/**
- * Cut cues at the stored split points (R16 §61).
- *
- * Both halves keep everything but their window; the half STARTING at the
- * split takes the id `${rootId}@${split.id}` — named by the split's OWN
- * minted id (§137), so edits on it stay attached while the split exists,
- * survive further splits of the same original cue, and are reported as
- * orphans (never misapplied) if the split is removed. The id used to be
- * recomputed from the split's CURRENT start time, which meant a re-cut
- * re-anchoring `at` renamed the half and orphaned every override on it —
- * the field case where a deleted scene came back after a 0.6s cut.
- * Runs AFTER `fillPlainCues` so takes split like scenes do, and
- * BEFORE the final override pass so the halves' own edits (framing, timing,
- * elements) land on them. A split that misses every cue — after a re-plan
- * moved the material — is skipped; the time stays in the doc, harmless.
- * NOTE for graphic halves: the second half re-enters through its component's
- * intro animation (a Sequence restarts at its own frame 0) — acceptable for
- * the feature's real use, cutting takes and re-timing halves.
- */
-export function splitCues(
-  cues: readonly SceneCue[],
-  splits: readonly ResolvedSplitPoint[],
-): SceneCue[] {
-  const out = [...cues];
-  for (const s of [...splits].sort((a, b) => a.at - b.at)) {
-    const i = out.findIndex(
-      (c) => s.at >= c.startSec + SPLIT_MIN_PIECE_SEC && s.at <= c.endSec - SPLIT_MIN_PIECE_SEC,
-    );
-    if (i === -1) continue;
-    const cue = out[i]!;
-    // Derive from the ROOT id, not the (possibly already-split) cue id:
-    // `take-0@6000`, never `take-0@3000@6000` — so a half's id depends only
-    // on the original cue and the split that made it, and adding an EARLIER
-    // split cannot rename later halves out from under their edits.
-    out.splice(
-      i,
-      1,
-      { ...cue, endSec: s.at },
-      // The suffix comes from the SPLIT's own id, not from `s.at` — that is
-      // the §137 fix.
-      { ...cue, id: `${cue.id.split("@")[0]}@${s.id}`, startSec: s.at },
-    );
-  }
-  return out;
-}
-
-export interface DropHiddenResult {
-  cues: SceneCue[];
-  /** Ids the edit layer hid, in cue order — for the console and the ghosts. */
-  hidden: string[];
-}
-
-/**
- * Drop the cues the user deleted. A separate pass rather than a branch in
- * `applyOverrides`, deliberately: that function's 1:1 contract (every cue in
- * → every cue out) is load-bearing for its callers and much of its test
- * suite, and hiding is the one edit that breaks it. Runs immediately after
- * it, in `produce.ts` and the editor's live memo alike — BEFORE the plain
- * fill, so a deleted scene's window becomes an editable take on both sides.
- */
-export function dropHiddenCues(cues: readonly SceneCue[], doc: OverrideDoc): DropHiddenResult {
-  const hidden: string[] = [];
-  const out = cues.filter((cue) => {
-    if (doc.scenes[cue.id]?.hidden !== true) return true;
-    hidden.push(cue.id);
-    return false;
-  });
-  return { cues: out, hidden };
-}
-
-/**
- * Split at the stored split points BEFORE dropping hidden cues (PLAN
- * 2026-08-04 Task 1, bug 3).
- *
- * `dropHiddenCues` matches by the EXACT id the user deleted, and a split
- * root's `hidden` is meant to apply only to "the root's own post-split
- * segment (the half that still carries the bare id)" per `effectiveOverride`
- * above — but `produce.ts` and the editor's live memo both called
- * `dropHiddenCues` on the ROOT cues, before `splitCues` had run. That erased
- * the ENTIRE pre-split window (both halves at once); the plain fill then
- * covered it with one take, and the later `splitCues` call cut that PLAIN
- * take into two plain pieces — killing the graphic on the half the user
- * never asked to delete (field case: `scene-6` deleted, `scene-6@36400` died
- * with it). Splitting first means a hidden root id only ever matches the
- * post-split cue that kept the bare id, exactly the exception
- * `effectiveOverride` already promises. Safe to call again after the fill's
- * own `splitCues` pass — re-splitting at a boundary that already exists is a
- * no-op (the split point sits exactly on the joint, so neither piece's
- * window contains it).
- */
-export function splitThenDropHidden(
-  cues: readonly SceneCue[],
-  doc: OverrideDoc,
-  // Resolved points, when the caller holds a map (produce, the editor's
-  // post-carve pass). Default: the doc's old-clock `at` entries — src-only
-  // splits have no image on that clock and are correctly absent.
-  points: readonly ResolvedSplitPoint[] = atSplitPoints(doc.splits),
-): DropHiddenResult {
-  return dropHiddenCues(splitCues(cues, points), doc);
 }
 
 /**
@@ -365,6 +306,11 @@ export function isParkedOverrideKey(key: string): boolean {
  * name, since the suffix is bookkeeping, not something they ever typed. */
 export function parkedOverrideBaseKey(key: string): string {
   return isParkedOverrideKey(key) ? key.slice(0, -PARKED_SUFFIX.length) : key;
+}
+
+/** The key an entry parks under — builder half of the parked-key convention. */
+export function parkedOverrideKey(base: string): string {
+  return `${base}${PARKED_SUFFIX}`;
 }
 
 export interface SceneRemapResult {
@@ -478,6 +424,7 @@ function classifySceneOverrideEntry(
   parks: ParkedSceneEntry[],
   rekeys: Map<string, SceneClaim[]>,
 ): void {
+  if (isAddedKey(key)) { scenes[key] = entry; return; }
   const stored = entry.anchor;
   if (!stored) { scenes[key] = entry; return; }
   const { isParked, rootId, suffix, parkKey } = parseOverrideKeyParts(key);
@@ -537,7 +484,7 @@ export function remapSceneOverrides(
   cues: readonly SceneCue[],
 ): SceneRemapResult {
   const anchored = cues.filter(
-    (c): c is AnchoredCue => c.anchor !== undefined && !c.id.includes("@"),
+    (c): c is AnchoredCue => c.anchor !== undefined && !c.id.includes("@") && !isAddedKey(c.id),
   );
   const notes: string[] = [];
   const scenes: Record<string, SceneOverride> = {};

@@ -5,34 +5,26 @@ import { z } from "zod/v4";
 import {
   AGY_PRINT_TIMEOUT,
   BeatSheetSchema,
-  ClipWindowSchema,
   PRODUCER_PROMPT_VERSION,
-  SFX_PROMPT_VERSION,
   SceneSchema,
   TimeMap,
   ZOOM_MAX_SCALE,
+  addedSceneToScene,
   analyze,
   appendUsageRun,
-  boundCutlistToWindow,
-  buildCutlist,
   canonicalizeDictionaryCasing,
+  cutWordIndices,
   findBloopSpans,
   findRetakeGroups,
-  formatClipTime,
   formatGraphicsAccounting,
   formatUsageLine,
-  generateSfxPlan,
+  isAddedKey,
   landscapeLayout,
   loadConfig,
-  loadSfxLibrary,
+  measureLevels,
   parseClipWindowPin,
   produceScenes,
   reconcileCopy,
-  resolveSfxBundledPack,
-  sfxLibraryHash,
-  sliceRawTranscript,
-  sliceRepairs,
-  sliceTranscript,
   type Analysis,
   type AppliedRepair,
   type BeatSheet,
@@ -43,6 +35,7 @@ import {
   type LlmProvider,
   type LoadedSfxSound,
   type NormalizePlan,
+  type OverrideDoc,
   type Production,
   type ProviderName,
   type Scene,
@@ -52,24 +45,22 @@ import {
   type SfxValidationIssue,
   type Transcript,
 } from "@ossclip/core";
+import type { Wav16Mono } from "../wav";
 import { expandHome } from "../paths";
 import { PhaseTimer } from "../phase-timing";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
 import {
-  SfxPlanCacheSchema,
   actualProvider,
   beatCacheKeyCandidates,
   beatSheetCacheKey,
-  clipWindowCacheKey,
   existingProducerStamp,
-  priorSfxPlan,
-  sfxCacheKey,
 } from "./cache-keys";
 import { retakeCutsFor } from "./editorial-resolvers";
-import { resolveAudioEnhance, resolveSfx, resolveSfxLevel } from "./flag-resolvers";
 import { layoutSlotAspects } from "./fs-helpers";
 import { AGY_SLOW_NOTICE_MS } from "./render-signals";
+import { resolveClipWindowStep, sliceStateToClipWindow } from "./stage-producer-clip";
+import { loadOverrideDoc } from "./stage-edit-scenes";
 import { carryForwardPriorSfx, resolveSfxAndAudioConfig, runSfxPlacementStep } from "./stage-producer-sfx";
 import type { ProduceOptions } from "./types";
 
@@ -88,105 +79,6 @@ function buildFramingCtx(
     layouts: layoutSlotAspects(frame),
     zoom: ZOOM_MAX_SCALE,
   };
-}
-
-function sliceStateToClipWindow(args: {
-  clipWindow: ClipWindow;
-  opts: ProduceOptions;
-  rawTranscript: Transcript;
-  transcript: Transcript;
-  repairs: AppliedRepair[];
-  silences: Parameters<typeof analyze>[1];
-  levels: Parameters<typeof analyze>[3];
-  sourceDuration: number;
-  retakesEnabled: boolean;
-}) {
-  const { clipWindow, opts, silences, levels, sourceDuration, retakesEnabled } = args;
-  console.log(
-    `▸ clip: ${formatClipTime(clipWindow.startSec)}–${formatClipTime(clipWindow.endSec)} ` +
-      `of ${formatClipTime(sourceDuration)} — ${clipWindow.reason}`,
-  );
-  const rawSlice = sliceRawTranscript(args.rawTranscript, clipWindow);
-  const repairs = sliceRepairs(args.repairs, rawSlice.offset, rawSlice.transcript.words.length);
-  const rawTranscript = rawSlice.transcript;
-  const transcript = sliceTranscript(args.transcript, clipWindow);
-  const analysis = analyze(rawTranscript, silences, sourceDuration, levels);
-  const bloops = opts.blooperMarker ? findBloopSpans(rawTranscript, opts.blooperMarker, silences) : [];
-  const retakeGroups = retakesEnabled
-    ? findRetakeGroups(rawTranscript, analysis, { transparentMarker: opts.blooperMarker })
-    : [];
-  const retakes = retakeCutsFor(retakeGroups);
-  const cutlist = boundCutlistToWindow(
-    buildCutlist({ transcript: rawTranscript, analysis, duration: sourceDuration, level: opts.cleanup, bloops, retakes }),
-    clipWindow,
-    sourceDuration,
-  );
-  return { rawTranscript, transcript, repairs, analysis, bloops, retakeGroups, retakes, cutlist, map: new TimeMap(cutlist) };
-}
-
-async function resolveClipWindowStep(args: {
-  opts: ProduceOptions;
-  cfg: ReturnType<typeof loadConfig>;
-  work: string;
-  provider: LlmProvider;
-  providerName: ProviderName;
-  llmEffort: LlmEffort | undefined;
-  clipTargetSec: number;
-  framingCtx: FramingContext | undefined;
-  landscape: boolean;
-  transcript: Transcript;
-  rawTranscript: Transcript;
-  repairs: AppliedRepair[];
-  silences: Parameters<typeof analyze>[1];
-  levels: Parameters<typeof analyze>[3];
-  sourceDuration: number;
-  retakesEnabled: boolean;
-  phases: PhaseTimer;
-}) {
-  const { opts, cfg, work, provider, providerName, llmEffort, clipTargetSec, framingCtx, landscape, phases } = args;
-  const windowKeyParts = {
-    promptVersion: PRODUCER_PROMPT_VERSION,
-    llmModel: opts.llmModel ?? null,
-    llmEffort,
-    intent: opts.intent ?? "",
-    clipTargetSec,
-    framing: framingCtx,
-    words: args.transcript.words.map((w) => w.text),
-    aspect: opts.aspect ?? (landscape ? "16:9" : "9:16"),
-  };
-  const clipWindowCache = join(work, `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName })}.json`);
-  let clipWindow: ClipWindow;
-  let clipFresh: Awaited<ReturnType<typeof produceScenes>> | null = null;
-
-  if (opts.clipWindow) {
-    clipWindow = parseClipWindowPin(args.transcript, opts.clipWindow);
-    console.log(`▸ clip window pinned by the recorded command: words ${clipWindow.startWord}–${clipWindow.endWord}`);
-  } else if (existsSync(clipWindowCache)) {
-    clipWindow = ClipWindowSchema.parse(JSON.parse(await readFile(clipWindowCache, "utf8")));
-    console.log("▸ clip window cached");
-  } else {
-    console.log(`▸ selecting the strongest ~${clipTargetSec}s window (${providerName})…`);
-    clipFresh = await phases.time("llm", () =>
-      produceScenes(provider, {
-        transcript: args.transcript,
-        outputDuration: clipTargetSec,
-        intent: opts.intent,
-        speaker: opts.speaker ?? cfg.speaker,
-        forceComponent: opts.forceComponent,
-        framing: framingCtx,
-        clip: { targetSec: clipTargetSec },
-        aspect: landscape ? "16:9" : "9:16",
-      }),
-    );
-    clipWindow = clipFresh.clip!.window;
-    for (const note of clipFresh.clip!.notes) console.log(`  ▸ ${note}`);
-    const writer = actualProvider(provider.usage, "clip_beat_sheet", providerName);
-    await writeFile(
-      join(work, `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName: writer })}.json`),
-      JSON.stringify(clipWindow, null, 2),
-    );
-  }
-  return { clipWindow, clipFresh, ...sliceStateToClipWindow({ ...args, clipWindow }) };
 }
 
 async function adoptAndCacheScenesResult(args: {
@@ -310,6 +202,7 @@ function applyLandscapeLayoutVariety(scenes: Scene[]): void {
   let prevLayout: Scene["layout"] | null = null;
   let varied = 0;
   for (const sc of scenes) {
+    if (isAddedKey(sc.id)) continue;
     const want = pickVariedLandscapeLayout(sc, prevLayout);
     if (want !== sc.layout) {
       console.log(`  ▸ ${sc.id}: ${sc.layout} → ${want} (landscape variety)`);
@@ -330,9 +223,10 @@ async function runFreshProduceScenes(args: {
   outputDuration: number;
   framingCtx: FramingContext | undefined;
   landscape: boolean;
+  planCut: ReadonlySet<number>;
   phases: PhaseTimer;
 }) {
-  const { opts, cfg, provider, providerName, transcript, outputDuration, framingCtx, landscape, phases } = args;
+  const { opts, cfg, provider, providerName, transcript, outputDuration, framingCtx, landscape, planCut, phases } = args;
   const aiAnim = isInteractive()
     ? new StageAnimator(
         "AI SCENE SYNTHESIZER",
@@ -356,6 +250,7 @@ async function runFreshProduceScenes(args: {
         forceComponent: opts.forceComponent,
         framing: framingCtx,
         aspect: landscape ? "16:9" : "9:16",
+        cut: planCut,
       }),
     )
     .finally(() => clearTimeout(slowNotice));
@@ -378,6 +273,7 @@ async function loadOrPlanBeatSheet(args: {
   beatKeyParts: Parameters<typeof beatCacheKeyCandidates>[0];
   cacheKey: string;
   hitKey: string;
+  planCut: ReadonlySet<number>;
   phases: PhaseTimer;
 }) {
   const { work, provider, providerName, llmFallbackName, clipFresh, transcript, beatKeyParts, cacheKey, hitKey } = args;
@@ -400,7 +296,7 @@ async function loadOrPlanBeatSheet(args: {
   }
   const fresh = await runFreshProduceScenes({
     opts: args.opts, cfg: args.cfg, provider, providerName, transcript,
-    outputDuration: args.outputDuration, framingCtx: args.framingCtx, landscape: args.landscape, phases: args.phases,
+    outputDuration: args.outputDuration, framingCtx: args.framingCtx, landscape: args.landscape, planCut: args.planCut, phases: args.phases,
   });
   const freshKey = beatSheetCacheKey({
     ...beatKeyParts,
@@ -424,14 +320,16 @@ async function resolveProducedScenesAndSfx(args: {
   clipFresh: Awaited<ReturnType<typeof produceScenes>> | null;
   clipWindow: ClipWindow | null;
   transcript: Transcript;
-  outputDuration: number;
+  cutlist: Segment[];
+  map: TimeMap;
   sfxOn: boolean;
   sfxLevel: SfxLevel;
   sfxLoad: { includeBundled: boolean };
   phases: PhaseTimer;
 }) {
-  const { opts, work, provider, providerName, llmFallbackName, llmEffort, framingPlan, frame, landscape, clipTargetSec, clipWindow, transcript, sfxOn, sfxLevel, sfxLoad, phases } = args;
+  const { opts, work, provider, providerName, llmFallbackName, llmEffort, framingPlan, frame, landscape, clipTargetSec, clipWindow, transcript, cutlist, map, sfxOn, sfxLevel, sfxLoad, phases } = args;
   const framingCtx = buildFramingCtx(framingPlan, frame);
+  const planCut = cutWordIndices(transcript.words, cutlist);
   const beatKeyParts = {
     promptVersion: PRODUCER_PROMPT_VERSION,
     llmModel: opts.llmModel ?? null,
@@ -444,17 +342,136 @@ async function resolveProducedScenesAndSfx(args: {
     clipWindow,
     words: transcript.words.map((w) => w.text),
     aspect: opts.aspect ?? (landscape ? "16:9" : "9:16"),
+    cutWords: [...planCut],
   };
   const cacheKeys = beatCacheKeyCandidates(beatKeyParts, providerName, llmFallbackName);
   const cacheKey = cacheKeys[0]!;
   const hitKey = cacheKeys.find((k) => existsSync(join(work, `scenes-${k}.json`))) ?? cacheKey;
 
-  const planned = await loadOrPlanBeatSheet({ ...args, framingCtx, beatKeyParts, cacheKey, hitKey });
+  const planned = await loadOrPlanBeatSheet({
+    ...args, outputDuration: map.outputDuration, framingCtx, beatKeyParts, cacheKey, hitKey, planCut,
+  });
   const sfxOut = sfxOn
-    ? await runSfxPlacementStep({ work, hitKey, sfxLevel, sfxLoad, words: beatKeyParts.words, provider, transcript, fullSheet: planned.fullSheet, phases })
+    ? await runSfxPlacementStep({ work, hitKey, sfxLevel, sfxLoad, words: beatKeyParts.words, provider, transcript, fullSheet: planned.fullSheet, map, phases })
     : { sfxSounds: [] as LoadedSfxSound[], sfxPlan: undefined, sfxPlanned: 0, sfxIssues: [] as SfxValidationIssue[] };
 
   return { ...planned, ...sfxOut };
+}
+
+type ProducerStageArgs = Parameters<typeof runProducerStage>[0];
+
+interface ProducerMediaState {
+  transcript: Transcript;
+  rawTranscript: Transcript;
+  repairs: AppliedRepair[];
+  analysis: Analysis;
+  bloops: ReturnType<typeof findBloopSpans>;
+  retakeGroups: ReturnType<typeof findRetakeGroups>;
+  retakes: ReturnType<typeof retakeCutsFor>;
+  cutlist: Segment[];
+  map: TimeMap;
+  scenes: Scene[];
+  beatSheet: { hook: string; coverText?: string } | undefined;
+  fullSheet: BeatSheet | undefined;
+  graphicsLine: string | undefined;
+  beatIssues: BeatsValidationIssue[];
+  sfxPlan: { level: SfxLevel; placements: SfxPlacement[] } | undefined;
+  sfxSounds: LoadedSfxSound[];
+  sfxIssues: SfxValidationIssue[];
+  sfxPlanned: number;
+  sfxAttempted: boolean;
+  clipWindow: ClipWindow | null;
+}
+
+async function loadInjectedScenesStep(
+  args: ProducerStageArgs,
+  state: ProducerMediaState,
+  scenesPath: string,
+): Promise<ProducerMediaState> {
+  const scenes = z.array(SceneSchema).parse(JSON.parse(await readFile(resolve(expandHome(scenesPath)), "utf8")));
+  console.log(`▸ scenes injected from ${scenesPath} (${scenes.length})`);
+  if (args.clipTargetSec === undefined || args.opts.clipWindow === undefined) return { ...state, scenes };
+  const clipWindow = parseClipWindowPin(state.transcript, args.opts.clipWindow);
+  console.log(`▸ clip window pinned by the recorded command: words ${clipWindow.startWord}–${clipWindow.endWord}`);
+  const sliced = sliceStateToClipWindow({
+    clipWindow, opts: args.opts, rawTranscript: state.rawTranscript, transcript: state.transcript,
+    repairs: state.repairs, silences: args.silences, levels: args.levels,
+    sourceDuration: args.sourceDuration, retakesEnabled: args.retakesEnabled, takeWav: args.takeWav,
+  });
+  return { ...state, ...sliced, scenes, clipWindow };
+}
+
+async function runAiProducerStep(
+  args: ProducerStageArgs,
+  state: ProducerMediaState,
+  provider: LlmProvider,
+  sfxConfig: { sfxOn: boolean; sfxLevel: SfxLevel; sfxLoad: { includeBundled: boolean } },
+): Promise<ProducerMediaState> {
+  let next = state;
+  let clipFresh: Awaited<ReturnType<typeof produceScenes>> | null = null;
+  if (args.clipTargetSec !== undefined) {
+    const clipped = await resolveClipWindowStep({
+      opts: args.opts, cfg: args.cfg, work: args.work, provider, providerName: args.providerName,
+      llmEffort: args.llmEffort, clipTargetSec: args.clipTargetSec,
+      framingCtx: buildFramingCtx(args.framingPlan, args.frame), landscape: args.landscape,
+      transcript: next.transcript, rawTranscript: next.rawTranscript, repairs: next.repairs,
+      silences: args.silences, levels: args.levels, cutlist: next.cutlist,
+      sourceDuration: args.sourceDuration, retakesEnabled: args.retakesEnabled,
+      takeWav: args.takeWav, phases: args.phases,
+    });
+    clipFresh = clipped.clipFresh;
+    next = { ...next, ...clipped };
+  }
+  const produced = await resolveProducedScenesAndSfx({
+    opts: args.opts, cfg: args.cfg, work: args.work, provider, providerName: args.providerName,
+    llmFallbackName: args.llmFallbackName, llmEffort: args.llmEffort,
+    framingPlan: args.framingPlan, frame: args.frame, landscape: args.landscape,
+    clipTargetSec: args.clipTargetSec, clipFresh, clipWindow: next.clipWindow,
+    transcript: next.transcript, cutlist: next.cutlist, map: next.map,
+    ...sfxConfig, phases: args.phases,
+  });
+  return { ...next, ...produced, sfxAttempted: sfxConfig.sfxOn };
+}
+
+function reconcileSceneCopy(
+  transcript: Transcript,
+  scenes: Scene[],
+  repairs: AppliedRepair[],
+  dictionary: string[],
+): { scenes: Scene[]; transcript: Transcript; repairs: AppliedRepair[] } {
+  const filteredScenes = scenes.filter((s) => !isAddedKey(s.id));
+  let nextTranscript = transcript;
+  let nextRepairs = repairs;
+  if (filteredScenes.length > 0) {
+    const reconciled = reconcileCopy(nextTranscript, filteredScenes);
+    nextTranscript = reconciled.transcript;
+    nextRepairs = [...nextRepairs, ...reconciled.applied];
+    for (const r of reconciled.applied) {
+      console.log(`  ▸ caption "${r.heard}" → "${r.correction}" (matches the on-screen copy)`);
+    }
+  }
+  return { scenes: filteredScenes, transcript: canonicalizeDictionaryCasing(nextTranscript, dictionary), repairs: nextRepairs };
+}
+
+async function loadInitialOverridesAndAddedScenes(
+  work: string,
+  transcript: Transcript,
+  scenes: Scene[],
+): Promise<{ overridesPath: string; initialOverrideDoc: OverrideDoc; addedSceneIssues: { id: string; reason: string }[] }> {
+  const overridesPath = join(work, "overrides.json");
+  const initialOverrideDoc = await loadOverrideDoc(overridesPath);
+  const addedSceneIssues: { id: string; reason: string }[] = [];
+  const addedEntries = initialOverrideDoc.addedScenes ?? [];
+  if (addedEntries.length > 0) {
+    const sourceWords = transcript.words.map((w) => ({ srcStart: w.start }));
+    for (const entry of addedEntries) {
+      const converted = addedSceneToScene(entry, sourceWords);
+      if ("scene" in converted) scenes.push(converted.scene);
+      else addedSceneIssues.push({ id: entry.id, reason: converted.skipped });
+    }
+    for (const issue of addedSceneIssues) console.log(`  ⚠ added graphic ${issue.id} not shown: ${issue.reason}`);
+  }
+  return { overridesPath, initialOverrideDoc, addedSceneIssues };
 }
 
 export async function runProducerStage(args: {
@@ -480,73 +497,39 @@ export async function runProducerStage(args: {
   cutlist: Segment[];
   map: TimeMap;
   silences: Parameters<typeof analyze>[1];
-  levels: Parameters<typeof analyze>[3];
+  levels: Awaited<ReturnType<typeof measureLevels>>;
   sourceDuration: number;
+  takeWav: Wav16Mono | null;
   dictionary: string[];
   phases: PhaseTimer;
 }) {
-  const { opts, cfg, work, provider, providerName, llmFallbackName, llmEffort, framingPlan, frame, landscape, phases } = args;
-  let { transcript, rawTranscript, repairs, analysis, bloops, retakeGroups, retakes, cutlist, map } = args;
+  const { opts, cfg, work, provider, providerName, landscape } = args;
   const { sfxOn, sfxLevel, sfxLoad, audioEnhance } = resolveSfxAndAudioConfig(opts, cfg);
-
-  let scenes: Scene[] = [];
-  let beatSheet: { hook: string; coverText?: string } | undefined;
-  let fullSheet: BeatSheet | undefined;
-  let graphicsLine: string | undefined;
-  let beatIssues: BeatsValidationIssue[] = [];
-  let sfxPlan: { level: SfxLevel; placements: SfxPlacement[] } | undefined;
-  let sfxSounds: LoadedSfxSound[] = [];
-  let sfxIssues: SfxValidationIssue[] = [];
-  let sfxPlanned = 0;
-  let sfxAttempted = false;
-  let clipWindow: ClipWindow | null = null;
-
-  if (opts.scenes) {
-    scenes = z.array(SceneSchema).parse(JSON.parse(await readFile(resolve(expandHome(opts.scenes)), "utf8")));
-    console.log(`▸ scenes injected from ${opts.scenes} (${scenes.length})`);
-  } else if (provider && opts.produce === true) {
-    let clipFresh: Awaited<ReturnType<typeof produceScenes>> | null = null;
-    if (args.clipTargetSec !== undefined) {
-      const framingCtx = buildFramingCtx(framingPlan, frame);
-      const clipped = await resolveClipWindowStep({
-        opts, cfg, work, provider, providerName, llmEffort,
-        clipTargetSec: args.clipTargetSec, framingCtx, landscape,
-        transcript, rawTranscript, repairs, silences: args.silences,
-        levels: args.levels, sourceDuration: args.sourceDuration,
-        retakesEnabled: args.retakesEnabled, phases,
-      });
-      ({ clipWindow, clipFresh, rawTranscript, transcript, repairs, analysis, bloops, retakeGroups, retakes, cutlist, map } = clipped);
-    }
-    sfxAttempted = sfxOn;
-    ({ scenes, beatSheet, fullSheet, graphicsLine, beatIssues, sfxSounds, sfxPlan, sfxPlanned, sfxIssues } =
-      await resolveProducedScenesAndSfx({
-        opts, cfg, work, provider, providerName, llmFallbackName, llmEffort,
-        framingPlan, frame, landscape, clipTargetSec: args.clipTargetSec,
-        clipFresh, clipWindow, transcript, outputDuration: map.outputDuration,
-        sfxOn, sfxLevel, sfxLoad, phases,
-      }));
-  }
-
-  if (sfxOn && !sfxAttempted) {
-    ({ sfxSounds, sfxPlan, sfxPlanned } = carryForwardPriorSfx(work, sfxLoad));
-  }
+  let state: ProducerMediaState = {
+    transcript: args.transcript, rawTranscript: args.rawTranscript, repairs: args.repairs,
+    analysis: args.analysis, bloops: args.bloops, retakeGroups: args.retakeGroups,
+    retakes: args.retakes, cutlist: args.cutlist, map: args.map,
+    scenes: [], beatSheet: undefined, fullSheet: undefined, graphicsLine: undefined,
+    beatIssues: [], sfxPlan: undefined, sfxSounds: [], sfxIssues: [],
+    sfxPlanned: 0, sfxAttempted: false, clipWindow: null,
+  };
+  if (opts.scenes) state = await loadInjectedScenesStep(args, state, opts.scenes);
+  else if (provider && opts.produce === true) state = await runAiProducerStep(args, state, provider, { sfxOn, sfxLevel, sfxLoad });
+  if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
 
   const producerStamp = provider ? await recordUsageAndStamp(work, provider, providerName, cfg) : undefined;
-  if (scenes.length > 0) {
-    const reconciled = reconcileCopy(transcript, scenes);
-    transcript = reconciled.transcript;
-    repairs = [...repairs, ...reconciled.applied];
-    for (const r of reconciled.applied) {
-      console.log(`  ▸ caption "${r.heard}" → "${r.correction}" (matches the on-screen copy)`);
-    }
-  }
-  transcript = canonicalizeDictionaryCasing(transcript, args.dictionary);
-  if (landscape) applyLandscapeLayoutVariety(scenes);
+  const copy = reconcileSceneCopy(state.transcript, state.scenes, state.repairs, args.dictionary);
+  const { overridesPath, initialOverrideDoc, addedSceneIssues } = await loadInitialOverridesAndAddedScenes(work, copy.transcript, copy.scenes);
+  if (landscape) applyLandscapeLayoutVariety(copy.scenes);
 
   return {
-    transcript, rawTranscript, repairs, analysis, bloops, retakeGroups, retakes, cutlist, map,
-    scenes, beatSheet, fullSheet, graphicsLine, beatIssues,
-    sfxOn, sfxLevel, sfxLoad, sfxPlan, sfxSounds, sfxIssues, sfxPlanned,
-    audioEnhance, producerStamp, clipWindow,
+    transcript: copy.transcript, rawTranscript: state.rawTranscript, repairs: copy.repairs,
+    analysis: state.analysis, bloops: state.bloops, retakeGroups: state.retakeGroups,
+    retakes: state.retakes, cutlist: state.cutlist, map: state.map, scenes: copy.scenes,
+    beatSheet: state.beatSheet, fullSheet: state.fullSheet, graphicsLine: state.graphicsLine,
+    beatIssues: state.beatIssues, sfxOn, sfxLevel, sfxLoad, sfxPlan: state.sfxPlan,
+    sfxSounds: state.sfxSounds, sfxIssues: state.sfxIssues, sfxPlanned: state.sfxPlanned,
+    audioEnhance, producerStamp, clipWindow: state.clipWindow,
+    overridesPath, initialOverrideDoc, addedSceneIssues,
   };
 }

@@ -124,6 +124,8 @@ export interface WhisperOptions {
   language?: string;
   prompt?: string;
   translate?: boolean;
+  /** Keep whisper's text context across 30 s windows (drop `-mc 0`), for post-cut caption retime only. */
+  keepContext?: boolean;
 }
 
 export function whisperArgs(opts: WhisperOptions, wavPath: string): string[] {
@@ -133,7 +135,7 @@ export function whisperArgs(opts: WhisperOptions, wavPath: string): string[] {
     "-oj",
     "-of", opts.outBase,
     "-ml", "1",
-    "-mc", "0",
+    ...(opts.keepContext === true ? [] : ["-mc", "0"]),
     "--no-prints",
   ];
   if (opts.language !== undefined) args.push("-l", opts.language);

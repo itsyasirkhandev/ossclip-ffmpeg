@@ -14,6 +14,7 @@ import {
   type SfxLevel,
   type SfxPlacement,
   type SfxValidationIssue,
+  type TimeMap,
   type Transcript,
 } from "@ossclip/core";
 import { PhaseTimer } from "../phase-timing";
@@ -56,6 +57,7 @@ export async function runSfxPlacementStep(args: {
   provider: LlmProvider;
   transcript: Transcript;
   fullSheet: BeatSheet | undefined;
+  map: TimeMap;
   phases: PhaseTimer;
 }) {
   const sounds = loadUsableSfxLibrary(args.sfxLoad);
@@ -91,7 +93,7 @@ export async function runSfxPlacementStep(args: {
   } else if (!sfxPlan) {
     console.log(`▸ placing sound effects (level ${args.sfxLevel})…`);
     const result = await args.phases.time("llm", () =>
-      generateSfxPlan(args.provider, args.transcript, args.fullSheet!, sounds, args.sfxLevel),
+      generateSfxPlan(args.provider, args.transcript, args.fullSheet!, sounds, args.sfxLevel, args.map),
     );
     sfxPlan = { level: args.sfxLevel, placements: result.plan.placements };
     sfxPlanned = result.planned;

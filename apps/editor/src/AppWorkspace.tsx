@@ -116,7 +116,40 @@ const StageViewZoomBar: React.FC<{
 );
 
 const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsScroll }) => {
-  const { stageAreaRefCb, stageAreaRef, viewPanRef, stageRef, playing, rate, playerRef, selection, selectScene, edits, onSave, selectedCue, onTransport, setVideoPreview, setGraphicPreview, setShowShortcuts, setDeletePlan, clock, setClockRefusedNotice, redactionSelection, selectRedaction, mergedRedactions, autoRedactionIds, setRedactionPreview, applyViewZoom, viewZoom, playerProps, onOverlayPress, overlayImageBoxRef, overlaySelection, setOverlayRectPreview, commitOverlayRect } = s;
+  const {
+    stageAreaRefCb,
+    stageAreaRef,
+    viewPanRef,
+    stageRef,
+    playing,
+    rate,
+    playerRef,
+    selection,
+    selectScene,
+    edits,
+    onSave,
+    selectedCue,
+    onTransport,
+    setVideoPreview,
+    setGraphicPreview,
+    setShowShortcuts,
+    setDeletePlan,
+    clock,
+    setClockRefusedNotice,
+    redactionSelection,
+    selectRedaction,
+    mergedRedactions,
+    autoRedactionIds,
+    setRedactionPreview,
+    applyViewZoom,
+    viewZoom,
+    playerProps,
+    onOverlayPress,
+    overlayImageBoxRef,
+    overlaySelection,
+    setOverlayRectPreview,
+    commitOverlayRect,
+  } = s;
   return (
     <main id="editor-main" tabIndex={-1} style={stageWrap}>
       <div
@@ -174,6 +207,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
               autoRedactionIds={autoRedactionIds}
               onRedactionPreview={setRedactionPreview}
               onOverlayPress={onOverlayPress}
+              cueClock={s.cueClock}
             />
             <OverlayImageBox
               ref={overlayImageBoxRef}
@@ -198,7 +232,7 @@ function persistWidth(key: string, value: number): void {
   try {
     localStorage.setItem(key, String(value));
   } catch {
-    // Storage unavailable (private window, blocked) — width just resets next session.
+    // Storage unavailable — width resets next session.
   }
 }
 
@@ -263,7 +297,18 @@ function resolveTranscriptPanelStreams(s: AppState) {
 }
 
 const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const { playerRef, edits, setDeleteWordsPlan, transcriptWidth, setTranscriptWidth, workdirPath, dividerDragRef, overlayPlan, addOverlayAt } = s;
+  const {
+    playerRef,
+    edits,
+    setDeleteWordsPlan,
+    transcriptWidth,
+    setTranscriptWidth,
+    workdirPath,
+    dividerDragRef,
+    overlayPlan,
+    addOverlayAt,
+    requestAddGraphic,
+  } = s;
   const streams = resolveTranscriptPanelStreams(s);
   return (
     <>
@@ -280,6 +325,7 @@ const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ 
         toPlayerSec={streams.toPlayerSec}
         fromPlayerSec={streams.fromPlayerSec}
         onAddOverlayAt={overlayPlan.words === null ? undefined : addOverlayAt}
+        onAddGraphic={requestAddGraphic}
       />
       <div
         data-testid="transcript-divider"
@@ -326,11 +372,39 @@ function isOverlayOutOfRoom(s: AppState): boolean {
 
 const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const {
-    edits, setClockRefusedNotice, renderProps, runInfo, sfxPlan, sfxLibrary, lutMenu,
-    redactionSelection, setRedactionPreview, selection, sidebarW, setSidebarW, selectScene,
-    selectRedaction, setVideoPreview, playerRef, clock, sfxWords, selectedSfx, selectedRedaction,
-    addBlurAtPlayhead, ghostCues, selectedCue, anchorText, mergedRedactions, autoRedactionIds,
-    manualRedactionIds, hiddenAutoRedactions, selectedOverlay, openOverlayTray,
+    edits,
+    setClockRefusedNotice,
+    renderProps,
+    runInfo,
+    sfxPlan,
+    sfxLibrary,
+    lutMenu,
+    redactionSelection,
+    setRedactionPreview,
+    selection,
+    sidebarW,
+    setSidebarW,
+    selectScene,
+    selectRedaction,
+    setVideoPreview,
+    playerRef,
+    clock,
+    sfxWords,
+    selectedSfx,
+    selectedRedaction,
+    addBlurAtPlayhead,
+    ghostCues,
+    addedSkipped,
+    openGraphicEditor,
+    canEditGraphic,
+    selectedCue,
+    anchorText,
+    mergedRedactions,
+    autoRedactionIds,
+    manualRedactionIds,
+    hiddenAutoRedactions,
+    selectedOverlay,
+    openOverlayTray,
   } = s;
   const playheadSec = () => (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
   return (
@@ -380,6 +454,9 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           cue={selectedCue}
           frame={{ width: live.settings.width, height: live.settings.height }}
           allSceneIds={live.sceneCues.map((c) => c.id)}
+          sceneCues={live.sceneCues}
+          allTakeRanges={s.allTakeRanges}
+          cueClock={s.cueClock}
           edits={edits}
           onSelect={selectScene}
           resolvedTheme={live.theme}
@@ -400,6 +477,9 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           sfxEnabled={sfxPlan.sfx !== null}
           lutMenu={lutMenu}
           deletedScenes={ghostCues}
+          addedSkipped={addedSkipped}
+          onEditGraphic={openGraphicEditor}
+          canEditGraphic={canEditGraphic}
           playheadSec={playheadSec}
           sfxWordAtPlayhead={() => nearestSfxWord(sfxWords, playheadSec())}
           redactions={mergedRedactions}
@@ -418,7 +498,12 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   );
 };
 
-export const AppMainRow: React.FC<{ s: AppState; live: LiveProduction; playerW: number; stageNeedsScroll: boolean }> = ({ s, live, playerW, stageNeedsScroll }) => (
+export const AppMainRow: React.FC<{ s: AppState; live: LiveProduction; playerW: number; stageNeedsScroll: boolean }> = ({
+  s,
+  live,
+  playerW,
+  stageNeedsScroll,
+}) => (
   <div className="ossclip-workspace" style={mainRow}>
     {s.showTranscript ? <AppTranscriptColumn s={s} live={live} /> : null}
     <AppStageColumn s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />

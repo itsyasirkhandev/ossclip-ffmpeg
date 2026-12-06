@@ -244,4 +244,13 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     }
     expect(topEdgeOpaque).toBe(0);
   });
+
+  it("skips all AI scene graphics when graphicsHidden is true", async () => {
+    const publicDir = await makeTempDir();
+    const hidden = await rasterizeSceneGraphics(ALL_NINE_CUES, defaultTheme, PORTRAIT, publicDir, true);
+    expect(hidden).toEqual([]);
+
+    const visible = await rasterizeSceneGraphics([ALL_NINE_CUES[0]!], defaultTheme, PORTRAIT, publicDir, false);
+    expect(visible).toHaveLength(1);
+  });
 });

@@ -281,6 +281,7 @@ export const SplitSchema = z.union([
       at: z.number().finite().nonnegative().optional(),
       src: z.number().finite().nonnegative().optional(),
       id: z.string().min(1),
+      ownFraming: z.boolean().optional(),
     })
     .refine((s) => s.at !== undefined || s.src !== undefined, {
       message: "a split needs `at` or `src`",
@@ -293,7 +294,12 @@ export const SplitSchema = z.union([
     .nonnegative()
     // `src: undefined` spelled out so both union arms share one output
     // shape — consumers read `s.src` without narrowing the arm first.
-    .transform((at) => ({ at: at as number | undefined, src: undefined as number | undefined, id: legacySplitId(at) })),
+    .transform((at) => ({
+      at: at as number | undefined,
+      src: undefined as number | undefined,
+      id: legacySplitId(at),
+      ownFraming: undefined as boolean | undefined,
+    })),
 ]);
 export type Split = z.infer<typeof SplitSchema>;
 
@@ -311,6 +317,15 @@ export interface ResolvedSplitPoint {
  * `resolveSplitPoints` on the clock the map defines. */
 export function atSplitPoints(splits: readonly Split[]): ResolvedSplitPoint[] {
   return splits.flatMap((s) => (s.at !== undefined ? [{ at: s.at, id: s.id }] : []));
+}
+
+/**
+ * The graphic pass's points: `atSplitPoints` minus every split whose `src` is
+ * in material `map` removes.
+ */
+export function pass1SplitPoints(splits: readonly Split[], map: TimeMap | null): ResolvedSplitPoint[] {
+  const live = map === null ? splits : splits.filter((s) => s.src === undefined || map.toOutput(s.src) !== null);
+  return atSplitPoints(live);
 }
 
 /**

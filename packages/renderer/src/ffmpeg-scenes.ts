@@ -6,6 +6,7 @@ import sharp from "sharp";
 import type { SceneCue, Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "@ossclip/scenes/geometry";
 import { renderSceneGraphicSvg } from "./ffmpeg-scene-svg";
+import { graphicsOff } from "./graphics-visibility";
 
 export interface FfmpegSceneGraphicSpec {
   id: string;
@@ -151,7 +152,9 @@ export async function rasterizeSceneGraphics(
   theme: Theme,
   frame: { width: number; height: number },
   publicDir: string,
+  graphicsHidden?: boolean,
 ): Promise<FfmpegSceneGraphicSpec[]> {
+  if (graphicsOff(graphicsHidden)) return [];
   const graphicCues = cues.filter(
     (cue) => cue.kind !== "plain" && Boolean(cue.component) && Boolean(cue.props) && cue.endSec > cue.startSec,
   );

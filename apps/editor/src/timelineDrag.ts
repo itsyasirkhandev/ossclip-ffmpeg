@@ -1,5 +1,7 @@
 import type React from "react";
-import type { Redaction, SceneCue } from "@ossclip/core/browser";
+import type { KeptSpan, Redaction, SceneCue } from "@ossclip/core/browser";
+import { planSeamTrim, type SeamTrimResult } from "./seamTrim";
+import { planTakeTrim, type TakeTrimResult } from "./takeTrim";
 import { attachWindowDragListeners } from "./editorApi";
 import type { OverlayMarker } from "./overlayLane";
 import { nearestSfxWord, type SfxMarker, type SfxWordAnchor } from "./sfxLane";
@@ -211,6 +213,36 @@ export type OverlayPressState = { marker: OverlayMarker; startX: number; moved: 
 export type OverlayDragState = { id: string; word: number; atSec: number };
 export type BlurPressState = { id: string; idx: number; mode: "move" | "start" | "end"; startX: number; origStart: number; origEnd: number; moved: boolean };
 export type BlurDragState = { id: string; idx: number; outStart: number; outEnd: number };
+export type TakeTrimDragState = {
+  sceneId: string;
+  pieceStart: number;
+  edge: "start" | "end";
+  startContentX: number;
+  take: { startSec: number; endSec: number };
+  takeSrcStart: number;
+  result: TakeTrimResult | null;
+};
+export type TakeTrimPreviewState = {
+  sceneId: string;
+  pieceStart: number;
+  startSec: number;
+  endSec: number;
+} | null;
+export type SeamTrimDragState = {
+  index: number;
+  side: "start" | "end";
+  src: { startSec: number; endSec: number };
+  spans: readonly KeptSpan[];
+  seamSec: number;
+  startContentX: number;
+  result: SeamTrimResult | null;
+};
+export type SeamTrimPreviewState = {
+  index: number;
+  seamSec: number;
+  deltaSec: number;
+  mode: "cut" | "restore" | null;
+} | null;
 
 export function setupTimelineDragListeners(ctx: {
   cues: readonly SceneCue[];
@@ -237,10 +269,14 @@ export function setupTimelineDragListeners(ctx: {
   setSfxDrag: React.Dispatch<React.SetStateAction<SfxDragState | null>>;
   setBlurDrag: React.Dispatch<React.SetStateAction<BlurDragState | null>>;
   setDragPreview: React.Dispatch<React.SetStateAction<DragPreviewState>>;
+  takeTrimRef: React.MutableRefObject<TakeTrimDragState | null>;
+  setTakeTrimPreview: React.Dispatch<React.SetStateAction<TakeTrimPreviewState>>;
+  seamTrimRef: React.MutableRefObject<SeamTrimDragState | null>;
+  setSeamTrimPreview: React.Dispatch<React.SetStateAction<SeamTrimPreviewState>>;
   scrollerRef: React.RefObject<HTMLDivElement | null>;
   lastPageRef: React.MutableRefObject<number>;
 }): () => void {
-  const { blockPressRef, blurDragRef, blurPressRef, cues, dragRef, durationSec, edits, fps, frameRef, lastPageRef, overlayDragRef, overlayPressRef, overlayWords, pinSourceSec, redactions, scrollerRef, scrubbingRef, seekTrack, setBlurDrag, setDragPreview, setOverlayDrag, setSfxDrag, sfxDragRef, sfxPressRef, sfxWords, trackRef } = ctx;
+  const { blockPressRef, blurDragRef, blurPressRef, cues, dragRef, durationSec, edits, fps, frameRef, lastPageRef, overlayDragRef, overlayPressRef, overlayWords, pinSourceSec, redactions, scrollerRef, scrubbingRef, seamTrimRef, seekTrack, setBlurDrag, setDragPreview, setOverlayDrag, setSeamTrimPreview, setSfxDrag, setTakeTrimPreview, sfxDragRef, sfxPressRef, sfxWords, takeTrimRef, trackRef } = ctx;
   const pageAtEdge = (clientX: number): void => {
     const scroller = scrollerRef.current;
     if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
@@ -261,7 +297,9 @@ export function setupTimelineDragListeners(ctx: {
     blockPressRef.current?.moved === true ||
     sfxPressRef.current?.moved === true ||
     overlayPressRef.current?.moved === true ||
-    dragRef.current !== null;
+    dragRef.current !== null ||
+    takeTrimRef.current !== null ||
+    seamTrimRef.current !== null;
 
   const moveSfx = (e: MouseEvent): boolean => {
     const sfxPress = sfxPressRef.current;
@@ -349,6 +387,53 @@ export function setupTimelineDragListeners(ctx: {
     });
   };
 
+  const moveSeamTrim = (e: MouseEvent): boolean => {
+    const seamTrim = seamTrimRef.current;
+    if (!seamTrim) return false;
+    const tr = trackRef.current?.getBoundingClientRect();
+    if (!tr || durationSec <= 0 || tr.width <= 0) return true;
+    const deltaSec = ((e.clientX - tr.left - seamTrim.startContentX) / tr.width) * durationSec;
+    const result = planSeamTrim({
+      side: seamTrim.side,
+      index: seamTrim.index,
+      src: seamTrim.src,
+      spans: seamTrim.spans,
+      deltaSec,
+    });
+    seamTrim.result = result;
+    setSeamTrimPreview({
+      index: seamTrim.index,
+      seamSec: seamTrim.seamSec,
+      deltaSec: result.deltaSec,
+      mode: result.mode,
+    });
+    return true;
+  };
+
+  const moveTakeTrim = (e: MouseEvent): boolean => {
+    const trim = takeTrimRef.current;
+    if (!trim) return false;
+    const tr = trackRef.current?.getBoundingClientRect();
+    if (!tr || durationSec <= 0 || tr.width <= 0) return true;
+    const delta = ((e.clientX - tr.left - trim.startContentX) / tr.width) * durationSec;
+    const edgeSec = trim.edge === "end" ? trim.take.endSec : trim.take.startSec;
+    const result = planTakeTrim({
+      edge: trim.edge,
+      take: trim.take,
+      takeSrcStart: trim.takeSrcStart,
+      wantSec: edgeSec + delta,
+      cuts: edits.doc.cuts,
+    });
+    trim.result = result;
+    setTakeTrimPreview({
+      sceneId: trim.sceneId,
+      pieceStart: trim.pieceStart,
+      startSec: result.startSec,
+      endSec: result.endSec,
+    });
+    return true;
+  };
+
   const onMove = (e: MouseEvent) => {
     if (isGestureLive()) pageAtEdge(e.clientX);
     if (moveSfx(e) || moveOverlay(e) || moveBlur(e)) return;
@@ -356,7 +441,7 @@ export function setupTimelineDragListeners(ctx: {
       seekTrack(e.clientX);
       return;
     }
-    if (moveBlock(e)) return;
+    if (moveBlock(e) || moveSeamTrim(e) || moveTakeTrim(e)) return;
     moveEdge(e);
   };
 
@@ -407,9 +492,41 @@ export function setupTimelineDragListeners(ctx: {
     return true;
   };
 
+  const commitCutTrimPlan = (
+    plan:
+      | { kind: "add"; startSec: number; endSec: number; src: { startSec: number; endSec: number } }
+      | { kind: "resize"; index: number; src: { startSec: number; endSec: number } }
+      | { kind: "remove"; index: number }
+      | null,
+  ): void => {
+    if (plan === null) return;
+    if (plan.kind === "add") edits.cutChunk(plan.startSec, plan.endSec, plan.src);
+    else if (plan.kind === "resize") edits.resizeCut(plan.index, plan.src);
+    else edits.restoreChunk(plan.index);
+  };
+
+  const finishSeamTrimUp = (): boolean => {
+    const seamTrim = seamTrimRef.current;
+    if (!seamTrim) return false;
+    seamTrimRef.current = null;
+    setSeamTrimPreview(null);
+    commitCutTrimPlan(seamTrim.result?.plan ?? null);
+    return true;
+  };
+
+  const finishTakeTrimUp = (): boolean => {
+    const trim = takeTrimRef.current;
+    if (!trim) return false;
+    takeTrimRef.current = null;
+    setTakeTrimPreview(null);
+    commitCutTrimPlan(trim.result?.plan ?? null);
+    return true;
+  };
+
   const onUp = () => {
     scrubbingRef.current = false;
     if (finishSfxUp() || finishOverlayUp() || finishBlurUp() || finishBlockUp()) return;
+    if (finishSeamTrimUp() || finishTakeTrimUp()) return;
     const drag = dragRef.current;
     if (!drag) return;
     setDragPreview((preview) => {

@@ -429,6 +429,28 @@ describe("pruneHidesInsideCuts (§59b revisited — the cut supersedes the hide)
     expect(keys).toEqual([]);
     expect(pruned.captionWordsHidden).toEqual({ wat: { was: "??" } });
   });
+
+  it("keeps a hide whose word straddles the cut edge and still renders", () => {
+    const doc = OverrideDocSchema.parse({
+      captionWordsHidden: { w19800: { was: "more," } },
+    });
+    const words = [{ text: "more,", start: 19.8, end: 20.3 }];
+    const { pruned: keys, doc: out } = pruneHidesInsideCuts(doc, cutlist, words);
+    expect(keys).toEqual([]);
+    expect(out.captionWordsHidden).toEqual({ w19800: { was: "more," } });
+  });
+
+  it("still retires a hide whose word the cut drops entirely", () => {
+    const doc = OverrideDocSchema.parse({ captionWordsHidden: { w15000: { was: "gone" } } });
+    const words = [{ text: "gone", start: 15, end: 15.4 }];
+    expect(pruneHidesInsideCuts(doc, cutlist, words).pruned).toEqual(["w15000"]);
+  });
+
+  it("retires a hide whose word reaches the kept side by less than the clamp keeps", () => {
+    const doc = OverrideDocSchema.parse({ captionWordsHidden: { w19500: { was: "edge" } } });
+    const words = [{ text: "edge", start: 19.5, end: 20 }];
+    expect(pruneHidesInsideCuts(doc, cutlist, words).pruned).toEqual(["w19500"]);
+  });
 });
 
 describe("src-anchored splits pass through the recut remap untouched (cut-review rework)", () => {

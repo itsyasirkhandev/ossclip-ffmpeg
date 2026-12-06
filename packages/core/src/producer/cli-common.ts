@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { OSSCLIP_PROMPT_MARKER } from "./llm-sessions";
 
 export type CliFailureClass = "auth" | "model" | "timeout" | "schema" | "unknown";
 
@@ -38,7 +39,7 @@ export function buildJsonSchemaBasePrompt(
   return (
     `${req.system}\n\n${req.user}\n\n` +
     `Respond with ONLY a JSON object valid against this JSON Schema ("${req.schemaName}"). ` +
-    `No markdown fences, no commentary, no tool use — just the JSON:\n${schemaText}`
+    `${OSSCLIP_PROMPT_MARKER} — just the JSON:\n${schemaText}`
   );
 }
 

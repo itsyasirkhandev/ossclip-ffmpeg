@@ -1,5 +1,5 @@
 import React from "react";
-import { cutRangeToOldClock } from "@ossclip/core/browser";
+import { cutRangeToOldClock, sceneKeyRoot } from "@ossclip/core/browser";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { DeleteSceneModal } from "./DeleteSceneModal";
 import { DeleteWordsModal } from "./DeleteWordsModal";
@@ -13,6 +13,8 @@ import { CoverPanel } from "./CoverPanel";
 import { PublishPanel } from "./PublishPanel";
 import { OverlayTray } from "./OverlayTray";
 import { LogoSuggestionPopover } from "./LogoSuggestionPopover";
+import { AppGraphicEditorHost } from "./AppGraphicEditorHost";
+import { graphicDeleteFor } from "./deleteScene";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
   ghostButton,
@@ -200,7 +202,20 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
 };
 
 const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
-  const { edits, setShowPicker, workdirPath, showTranscript, setShowTranscript, showCover, setShowCover, showCleanup, setShowCleanup, showLibrary, setShowLibrary, addBlurAtPlayhead } = s;
+  const {
+    edits,
+    setShowPicker,
+    workdirPath,
+    showTranscript,
+    setShowTranscript,
+    showCover,
+    setShowCover,
+    showCleanup,
+    setShowCleanup,
+    showLibrary,
+    setShowLibrary,
+    addBlurAtPlayhead,
+  } = s;
   const openTitle = workdirPath
     ? `Open another project (currently ${workdirPath})`
     : "Open another project";
@@ -278,7 +293,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         className="ossclip-btn"
-        data-testid="add-blur-top-button" 
+        data-testid="add-blur-top-button"
         style={ghostButton}
         onClick={addBlurAtPlayhead}
         disabled={!live}
@@ -408,13 +423,25 @@ function cutSceneWithoutSourceAnchor(
   s.edits.cutChunk(range.startSec, range.endSec);
 }
 
+function deleteGraphicTarget(s: AppState, sceneId: string): void {
+  const del = graphicDeleteFor(sceneId);
+  if (del.kind !== "removeAdded") {
+    s.edits.hideScene(del.sceneId);
+    return;
+  }
+  s.edits.removeAddedScene(del.id);
+  if (s.selection !== null && sceneKeyRoot(s.selection.sceneId) === del.id) {
+    s.selectScene(null);
+  }
+}
+
 function confirmDeleteScene(
   s: AppState,
   plan: NonNullable<AppState["deletePlan"]>,
   target: "graphic" | "take",
 ): void {
   if (target === "graphic") {
-    s.edits.hideScene(plan.sceneId);
+    deleteGraphicTarget(s, plan.sceneId);
   } else {
     const range = cutRangeToOldClock(s.clock, plan.startSec, plan.endSec);
     if (s.clock.toSourceSec !== null) {
@@ -524,6 +551,7 @@ export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     <AppPublishPanelModals s={s} live={live} />
     <AppRenderModalHost s={s} />
     <AppOverlayModals s={s} />
+    <AppGraphicEditorHost s={s} live={live} />
     <AppConfirmModals s={s} />
   </>
 );

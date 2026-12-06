@@ -13,6 +13,7 @@ import {
 import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
 import {
   isParkedOverrideKey,
+  isPlainTakeKey,
   LayoutSchema,
   ossclipOutputPathFor,
   parkedOverrideBaseKey,
@@ -403,9 +404,11 @@ export function layoutSlotAspects(frame: {
  * without a produce run.
  */
 export function orphanEditLine(id: string): string {
-  return isParkedOverrideKey(id)
-    ? `  ⚠ edit for ${parkedOverrideBaseKey(id)} is parked — its words are not in this plan`
-    : `  ⚠ edit for ${id} dropped — the plan no longer has that scene`;
+  if (!isParkedOverrideKey(id)) return `  ⚠ edit for ${id} dropped — the plan no longer has that scene`;
+  const base = parkedOverrideBaseKey(id);
+  return base.includes("@") && isPlainTakeKey(base)
+    ? `  ⚠ edit for ${base} is parked — its split moved to a piece that already has an edit`
+    : `  ⚠ edit for ${base} is parked — its words are not in this plan`;
 }
 
 export async function preflight(bin: string, hint: string): Promise<void> {

@@ -1,10 +1,7 @@
 import { useMemo } from "react";
 import {
-  applyCaptionEdits,
-  applyCaptionLineTiming,
-  applyCaptionRangeEdits,
-  applyCaptionWordHides,
   applyOverrides,
+  applyTakeLooks,
   atSplitPoints,
   carveKeptTakes,
   defaultTheme,
@@ -13,7 +10,7 @@ import {
   fillPlainCues,
   livePreviewMap,
   mapFromKeptSpans,
-  mergeRedactions,
+  pass1SplitPoints,
   previewClockMappers,
   resolveRedactions,
   resolveSplitPoints,
@@ -22,9 +19,10 @@ import {
   retimeForPreview,
   splitCues,
   splitThenDropHidden,
+  survivingLandings,
   vetoedRemovals,
-  type AppliedCaptionEdits,
   type CaptionLine,
+  type KeptRange,
   type KeptSpan,
   type LivePreviewClocks,
   type OverrideDoc,
@@ -33,95 +31,25 @@ import {
   type SceneCue,
   type Segment,
   type TimeMap,
+  type Word,
 } from "@ossclip/core/browser";
-import {
-  applyWindowsOnLastRenderClock,
-  rebuildCaptionTrack,
-  type LiveCaptionTrack,
-} from "./liveCaptionTrack";
+import { addedSkippedRows, previewBaseCues, previewDropCovered } from "./addedGraphics";
+import { rebuildCaptionTrack, type LiveCaptionTrack } from "./liveCaptionTrack";
 import { liveGradeSpec } from "./colorPanel";
 import {
   droppedEditNotices,
   droppedHideNotices,
   droppedLineTimingNotices,
   droppedRangeNotices,
-  migrationLossNotices,
-  sourceKeyedCaptionEdits,
 } from "./captionAnchors";
 import {
   previewBackground,
   type PlayerProductionProps,
   type RawRenderProps,
 } from "./appTypes";
+import { withVideoPreview } from "./takeLookTarget";
 import type { AppBaseState } from "./useAppBaseState";
-
-export function useAppCaptionMemos(b: AppBaseState) {
-  const { renderProps, edits, captionMigrationLoss } = b;
-  const appliedCaptions = useMemo<AppliedCaptionEdits>(() => {
-    if (!renderProps) return { lines: [], dropped: [] };
-    const base = renderProps.baseCaptionLines ?? renderProps.captionLines ?? [];
-    return applyCaptionEdits(base, sourceKeyedCaptionEdits(edits.doc.captions));
-  }, [renderProps, edits.doc.captions]);
-
-  const appliedCaptionRanges = useMemo<AppliedCaptionEdits>(() => {
-    if (!renderProps) return { lines: [], dropped: [] };
-    return applyCaptionRangeEdits(appliedCaptions.lines, edits.doc.captionRangeEdits);
-  }, [renderProps, appliedCaptions, edits.doc.captionRangeEdits]);
-
-  const appliedCaptionHides = useMemo<AppliedCaptionEdits>(() => {
-    if (!renderProps) return { lines: [], dropped: [] };
-    return applyCaptionWordHides(appliedCaptionRanges.lines, edits.doc.captionWordsHidden);
-  }, [renderProps, appliedCaptionRanges, edits.doc.captionWordsHidden]);
-
-  const appliedCaptionTiming = useMemo<AppliedCaptionEdits>(() => {
-    if (!renderProps) return { lines: [], dropped: [] };
-    return applyCaptionLineTiming(appliedCaptionHides.lines, edits.doc.captionLineTiming);
-  }, [renderProps, appliedCaptionHides, edits.doc.captionLineTiming]);
-
-  const appliedCaptionWindows = useMemo<AppliedCaptionEdits>(() => {
-    if (!renderProps) return { lines: [], dropped: [] };
-    return applyWindowsOnLastRenderClock(
-      appliedCaptionTiming.lines,
-      edits.doc.captionLineWindows,
-      renderProps.spans ?? [],
-    );
-  }, [renderProps, appliedCaptionTiming, edits.doc.captionLineWindows]);
-
-  const migrationLossLines = useMemo(
-    () => migrationLossNotices(captionMigrationLoss),
-    [captionMigrationLoss],
-  );
-  return {
-    appliedCaptions,
-    appliedCaptionRanges,
-    appliedCaptionHides,
-    appliedCaptionTiming,
-    appliedCaptionWindows,
-    migrationLossLines,
-  };
-}
-
-export function useAppRedactionMemos(b: AppBaseState) {
-  const { autoRedactions, edits } = b;
-  const mergedRedactions = useMemo(
-    () => mergeRedactions(autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions),
-    [autoRedactions, edits.doc.redactions, edits.doc.hiddenRedactions],
-  );
-  const autoRedactionIds = useMemo(
-    () => new Set(autoRedactions.map((r) => r.id)),
-    [autoRedactions],
-  );
-  const manualRedactionIds = useMemo(
-    () => new Set(edits.doc.redactions.map((r) => r.id)),
-    [edits.doc.redactions],
-  );
-  const hiddenAutoRedactions = useMemo(() => {
-    const hidden = new Set(edits.doc.hiddenRedactions ?? []);
-    return autoRedactions.filter((r) => hidden.has(r.id));
-  }, [autoRedactions, edits.doc.hiddenRedactions]);
-
-  return { mergedRedactions, autoRedactionIds, manualRedactionIds, hiddenAutoRedactions };
-}
+import type { useAppCaptionMemos, useAppRedactionMemos } from "./useAppAuxMemos";
 
 export function safeSpansMap(spans: readonly KeptSpan[] | undefined): TimeMap | null {
   try {
@@ -132,13 +60,12 @@ export function safeSpansMap(spans: readonly KeptSpan[] | undefined): TimeMap | 
 }
 
 function applyStagePreviews(
-  cues: SceneCue[],
+  cues: readonly SceneCue[],
   videoPreview: AppBaseState["videoPreview"],
   graphicPreview: AppBaseState["graphicPreview"],
+  map: TimeMap | null,
 ): SceneCue[] {
-  let out = videoPreview
-    ? cues.map((c) => (c.id === videoPreview.sceneId ? { ...c, video: { ...c.video, ...videoPreview.patch } } : c))
-    : cues;
+  let out = withVideoPreview(cues, videoPreview, map);
   if (graphicPreview) {
     out = out.map((c) => (c.id === graphicPreview.sceneId ? { ...c, graphicRect: graphicPreview.rect } : c));
   }
@@ -154,36 +81,99 @@ function extractClipStarts(spans: readonly KeptSpan[] | undefined): number[] {
   return (spans ?? []).map((s) => s.outIn);
 }
 
+function collectKeptAndDismissedRanges(cleanupCutlist: Segment[], cleanup: OverrideDoc["cleanup"]): KeptRange[] {
+  const kept = vetoedRemovals(cleanupCutlist, cleanup).map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut }));
+  const dismissed = dismissedRemovals(cleanupCutlist, cleanup).map((s) => ({
+    srcIn: s.srcIn,
+    srcOut: s.srcOut,
+    dismissed: true,
+  }));
+  return [...kept, ...dismissed];
+}
+
+function partitionTakeSplits(
+  splits: OverrideDoc["splits"],
+  graphicLanded: ReadonlySet<string>,
+  carvedRanges: readonly KeptRange[],
+  oldClockMap: TimeMap | null,
+) {
+  const inCarvedRange = (src: number) => carvedRanges.some((r) => src >= r.srcIn && src <= r.srcOut);
+  const takePassSplits =
+    oldClockMap === null
+      ? splits
+      : splits.filter(
+          (s) =>
+            s.at !== undefined &&
+            !graphicLanded.has(s.id) &&
+            (s.src === undefined || !inCarvedRange(s.src)),
+        );
+  const postCarveSplits = splits.filter(
+    (s) =>
+      s.src !== undefined &&
+      !graphicLanded.has(s.id) &&
+      (s.at === undefined || (oldClockMap !== null && inCarvedRange(s.src))),
+  );
+  return { takePassSplits, postCarveSplits };
+}
+
+function isLandscapeSettings(settings: RawRenderProps["settings"] | undefined): boolean {
+  const w = settings ? settings.width : 1080;
+  const h = settings ? settings.height : 1920;
+  return w > h;
+}
+
 function buildMergedBaseCues(
   renderProps: RawRenderProps,
   doc: OverrideDoc,
   oldClockMap: TimeMap | null,
-): SceneCue[] {
-  const baseCues = selectBaseGraphicCues(renderProps);
+  carvedRanges: readonly KeptRange[],
+  words: readonly Word[] | null,
+) {
+  const addedPreview = previewBaseCues({
+    baseCues: selectBaseGraphicCues(renderProps),
+    added: doc.addedScenes ?? [],
+    issueIds: new Set((renderProps.addedSceneIssues ?? []).map((i) => i.id)),
+    words,
+    map: oldClockMap,
+    landscape: isLandscapeSettings(renderProps.settings),
+  });
+  const baseCues = addedPreview.cues;
   const oldClockDoc = oldClockMap ? resolveSrcTimingPins(doc, oldClockMap).doc : doc;
   const { cues: graphicCues } = applyOverrides(baseCues, oldClockDoc);
-  const { cues: visibleCues } = splitThenDropHidden(graphicCues, doc);
+  const { cues: shownCues, landedHost } = splitThenDropHidden(
+    graphicCues,
+    doc,
+    pass1SplitPoints(doc.splits, oldClockMap),
+  );
+  const covered = previewDropCovered(shownCues);
+  const visibleCues = covered.cues;
+  const graphicLanded = survivingLandings(landedHost, visibleCues);
+  const { takePassSplits, postCarveSplits } = partitionTakeSplits(doc.splits, graphicLanded, carvedRanges, oldClockMap);
   const filled = fillPlainCues(visibleCues, {
     outputDurationSec: renderProps.outputDurationSec,
     clipStarts: extractClipStarts(renderProps.spans),
   });
-  const splitted = splitCues(filled, atSplitPoints(doc.splits));
-  const { cues: mergedCues } = applyOverrides(splitted, oldClockDoc);
-  return dropHiddenCues(mergedCues, doc).cues;
-}
-
-function resolveBaseTheme(renderProps: RawRenderProps) {
-  return renderProps.baseTheme ?? renderProps.theme ?? defaultTheme;
+  const takePoints =
+    oldClockMap !== null
+      ? resolveSplitPoints(takePassSplits, oldClockMap).points
+      : atSplitPoints(takePassSplits);
+  const { cues: mergedCues } = applyOverrides(splitCues(filled, takePoints), oldClockDoc);
+  const { cues: shownTakes } = dropHiddenCues(mergedCues, doc);
+  const cues =
+    doc.takeLooks !== undefined && oldClockMap !== null
+      ? applyTakeLooks(shownTakes, doc.takeLooks, oldClockMap)
+      : shownTakes;
+  return {
+    cues,
+    postCarveSplits,
+    previewBase: baseCues,
+    addedSkipped: [...addedPreview.skipped, ...covered.skipped],
+  };
 }
 
 function resolveCoverField(renderProps: RawRenderProps) {
   if (!renderProps.coverInVideo) return {};
-  return {
-    coverInVideo: {
-      ...renderProps.coverInVideo,
-      fileName: `/media/${renderProps.coverInVideo.fileName}`,
-    },
-  };
+  return { coverInVideo: { ...renderProps.coverInVideo, fileName: `/media/${renderProps.coverInVideo.fileName}` } };
 }
 
 function resolveFrameStylePreview(doc: OverrideDoc) {
@@ -191,8 +181,38 @@ function resolveFrameStylePreview(doc: OverrideDoc) {
   return { ...doc.frameStyle, background: previewBackground(doc.frameStyle.background) };
 }
 
-function isCaptionsHidden(renderProps: RawRenderProps, doc: OverrideDoc): boolean {
-  return renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true;
+function buildBaseLiveProductionWithSplits(args: {
+  renderProps: RawRenderProps;
+  doc: OverrideDoc;
+  oldClockMap: TimeMap | null;
+  carvedRanges: readonly KeptRange[];
+  words: readonly Word[] | null;
+  videoPreview: AppBaseState["videoPreview"];
+  graphicPreview: AppBaseState["graphicPreview"];
+  appliedCaptionLines: CaptionLine[];
+}) {
+  const { renderProps, doc, oldClockMap, carvedRanges, words, videoPreview, graphicPreview, appliedCaptionLines } = args;
+  const { cues, postCarveSplits, previewBase, addedSkipped } = buildMergedBaseCues(
+    renderProps,
+    doc,
+    oldClockMap,
+    carvedRanges,
+    words,
+  );
+  const { sfxCues: _bakedSfx, ...baseProps } = renderProps;
+  const base: PlayerProductionProps = {
+    ...baseProps,
+    sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview, oldClockMap),
+    captionLines: appliedCaptionLines,
+    theme: resolveTheme(renderProps.baseTheme ?? renderProps.theme ?? defaultTheme, doc),
+    captionsHidden: renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true,
+    graphicsHidden: doc.graphicsHidden === true,
+    colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
+    frameStyle: resolveFrameStylePreview(doc),
+    videoFileName: `/media/${renderProps.videoFileName}`,
+    ...resolveCoverField(renderProps),
+  };
+  return { base, postCarveSplits, previewBase, addedSkipped };
 }
 
 export function buildBaseLiveProduction(args: {
@@ -202,45 +222,9 @@ export function buildBaseLiveProduction(args: {
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
   appliedCaptionLines: CaptionLine[];
+  words?: readonly Word[] | null;
 }): PlayerProductionProps {
-  const { renderProps, doc, oldClockMap, videoPreview, graphicPreview, appliedCaptionLines } = args;
-  const cues = buildMergedBaseCues(renderProps, doc, oldClockMap);
-  // Editor SFX preview is driven by useSfxPreview (/api/sfx/audio); omit baked
-  // sfxCues so Remotion <Player> does not mount 404ing <Html5Audio> tags or
-  // exceed its 5-tag shared audio limit and crash the preview.
-  const { sfxCues: _bakedSfx, ...baseProps } = renderProps;
-  return {
-    ...baseProps,
-    sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview),
-    captionLines: appliedCaptionLines,
-    theme: resolveTheme(resolveBaseTheme(renderProps), doc),
-    captionsHidden: isCaptionsHidden(renderProps, doc),
-    colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
-    frameStyle: resolveFrameStylePreview(doc),
-    videoFileName: `/media/${renderProps.videoFileName}`,
-    ...resolveCoverField(renderProps),
-  };
-}
-
-function applyRedactionPreview(
-  mergedRedactions: Redaction[],
-  redactionPreview: AppBaseState["redactionPreview"],
-): Redaction[] {
-  if (!redactionPreview) return mergedRedactions;
-  return mergedRedactions.map((r) =>
-    r.id === redactionPreview.id ? { ...r, rect: redactionPreview.rect } : r,
-  );
-}
-
-function resolveRedactionTimeMap(
-  clockMap: TimeMap | null,
-  outputDurationSec: number,
-): TimeMap | null {
-  if (clockMap) return clockMap;
-  if (outputDurationSec <= 0) return null;
-  return mapFromKeptSpans([
-    { srcIn: 0, srcOut: outputDurationSec, outIn: 0, outOut: outputDurationSec },
-  ]);
+  return buildBaseLiveProductionWithSplits({ ...args, carvedRanges: [], words: args.words ?? null }).base;
 }
 
 function resolveRedactionsForClock(
@@ -249,9 +233,15 @@ function resolveRedactionsForClock(
   clockMap: TimeMap | null,
   outputDurationSec: number,
 ): ResolvedRedaction[] {
-  const previewed = applyRedactionPreview(mergedRedactions, redactionPreview);
+  const previewed = redactionPreview
+    ? mergedRedactions.map((r) => (r.id === redactionPreview.id ? { ...r, rect: redactionPreview.rect } : r))
+    : mergedRedactions;
   if (previewed.length === 0) return [];
-  const map = resolveRedactionTimeMap(clockMap, outputDurationSec);
+  const map =
+    clockMap ??
+    (outputDurationSec > 0
+      ? mapFromKeptSpans([{ srcIn: 0, srcOut: outputDurationSec, outIn: 0, outOut: outputDurationSec }])
+      : null);
   return map ? resolveRedactions(previewed, map) : [];
 }
 
@@ -264,22 +254,6 @@ function attachResolvedRedactions(
   return rest;
 }
 
-function collectKeptAndDismissedRanges(cleanupCutlist: Segment[], cleanup: OverrideDoc["cleanup"]) {
-  const kept = vetoedRemovals(cleanupCutlist, cleanup).map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut }));
-  const dismissed = dismissedRemovals(cleanupCutlist, cleanup).map((s) => ({
-    srcIn: s.srcIn,
-    srcOut: s.srcOut,
-    dismissed: true,
-  }));
-  return [...kept, ...dismissed];
-}
-
-function isLandscapeSettings(settings: RawRenderProps["settings"] | undefined): boolean {
-  const w = settings ? settings.width : 1080;
-  const h = settings ? settings.height : 1920;
-  return w > h;
-}
-
 function maybeRebuildLiveCaptions(
   transcriptDoc: AppBaseState["transcriptDoc"],
   shouldRebuild: boolean,
@@ -289,80 +263,87 @@ function maybeRebuildLiveCaptions(
   settings: RawRenderProps["settings"],
 ): LiveCaptionTrack | undefined {
   if (!shouldRebuild || transcriptDoc === null) return undefined;
-  const breakpoints = finalCues
-    .filter((c) => c.kind !== "plain")
-    .flatMap((c) => [c.startSec, c.endSec]);
+  const breakpoints = finalCues.filter((c) => c.kind !== "plain").flatMap((c) => [c.startSec, c.endSec]);
   return rebuildCaptionTrack(transcriptDoc, clockMap, doc, {
     breakpoints,
     landscape: isLandscapeSettings(settings),
   });
 }
 
-function shouldSkipClockFinalPass(
-  clockMap: TimeMap | null,
-  rangesLen: number,
-  srcOnlyLen: number,
-  rebuildCaptions: boolean,
-): boolean {
-  if (clockMap === null) return true;
-  return rangesLen === 0 && srcOnlyLen === 0 && !rebuildCaptions;
-}
-
-function shouldRebuildLiveCaptions(
-  transcriptDoc: AppBaseState["transcriptDoc"],
-  rangesLen: number,
-  liveRecut: { oldMap: TimeMap; newMap: TimeMap } | null,
-): boolean {
-  if (transcriptDoc === null) return false;
-  return rangesLen > 0 || liveRecut !== null;
-}
-
-function resolveFinalCaptionLines(
-  transcript: LiveCaptionTrack | undefined,
-  fallback: CaptionLine[],
-): CaptionLine[] {
-  return transcript ? transcript.lines : fallback;
-}
-
 function finishLiveProductionOnClock(args: {
   props: PlayerProductionProps;
   priorReports: string[];
+  oldClock: TimeMap | null;
   clockMap: TimeMap | null;
+  carvedRanges: readonly KeptRange[];
+  postCarveSplits: OverrideDoc["splits"];
+  previewBase: SceneCue[];
+  addedSkipped: { id: string; reason: string }[];
   renderProps: RawRenderProps;
   doc: OverrideDoc;
-  cleanupCutlist: Segment[];
+  videoPreview: AppBaseState["videoPreview"];
+  graphicPreview: AppBaseState["graphicPreview"];
   transcriptDoc: AppBaseState["transcriptDoc"];
   liveRecut: { oldMap: TimeMap; newMap: TimeMap } | null;
   mergedRedactions: Redaction[];
   redactionPreview: AppBaseState["redactionPreview"];
-}): { props: PlayerProductionProps; reports: string[]; transcript?: LiveCaptionTrack } {
-  const { props, priorReports, clockMap, renderProps, doc, cleanupCutlist, transcriptDoc, liveRecut, mergedRedactions, redactionPreview } = args;
-  const ranges = collectKeptAndDismissedRanges(cleanupCutlist, doc.cleanup);
-  const srcOnly = doc.splits.filter((s) => s.at === undefined && s.src !== undefined);
-  const rebuildCaptions = shouldRebuildLiveCaptions(transcriptDoc, ranges.length, liveRecut);
-  const resolvedRedactions = resolveRedactionsForClock(mergedRedactions, redactionPreview, clockMap, renderProps.outputDurationSec);
-  if (shouldSkipClockFinalPass(clockMap, ranges.length, srcOnly.length, rebuildCaptions)) {
-    return { props: attachResolvedRedactions(props, resolvedRedactions), reports: priorReports };
+}): {
+  props: PlayerProductionProps;
+  reports: string[];
+  transcript?: LiveCaptionTrack;
+  oldClock: TimeMap | null;
+  cueClock: TimeMap | null;
+  previewBase: SceneCue[];
+  addedSkipped: { id: string; reason: string }[];
+} {
+  const {
+    props, priorReports, oldClock, clockMap, carvedRanges, postCarveSplits,
+    previewBase, addedSkipped, renderProps, doc, videoPreview, graphicPreview,
+    transcriptDoc, liveRecut, mergedRedactions, redactionPreview,
+  } = args;
+  const rebuildCaptions = transcriptDoc !== null && (carvedRanges.length > 0 || liveRecut !== null);
+  const resolvedRedactions = resolveRedactionsForClock(
+    mergedRedactions,
+    redactionPreview,
+    clockMap,
+    renderProps.outputDurationSec,
+  );
+  if (clockMap === null || (carvedRanges.length === 0 && postCarveSplits.length === 0 && !rebuildCaptions)) {
+    return {
+      props: attachResolvedRedactions(props, resolvedRedactions),
+      reports: priorReports,
+      oldClock,
+      cueClock: clockMap,
+      previewBase,
+      addedSkipped,
+    };
   }
-  const activeMap = clockMap!;
-  const carved = carveKeptTakes(props.sceneCues ?? [], ranges, activeMap);
-  const resolved = resolveSplitPoints(srcOnly, activeMap);
-  const pinned = resolveSrcTimingPins(doc, activeMap);
-  const { cues: finalCues } = applyOverrides(splitCues(carved.cues, resolved.points), pinned.doc);
-  const transcript = maybeRebuildLiveCaptions(transcriptDoc, rebuildCaptions, activeMap, doc, finalCues, renderProps.settings);
+  const carved = carveKeptTakes(props.sceneCues ?? [], carvedRanges, clockMap);
+  const resolved = resolveSplitPoints(postCarveSplits, clockMap);
+  const pinned = resolveSrcTimingPins(doc, clockMap);
+  const { cues: overridden } = applyOverrides(splitCues(carved.cues, resolved.points), pinned.doc);
+  const merged = doc.takeLooks !== undefined ? applyTakeLooks(overridden, doc.takeLooks, clockMap) : overridden;
+  const { cues: shownFinal } = dropHiddenCues(merged, doc);
+  const finalCues = applyStagePreviews(shownFinal, videoPreview, graphicPreview, clockMap);
+  const transcript = maybeRebuildLiveCaptions(transcriptDoc, rebuildCaptions, clockMap, doc, finalCues, renderProps.settings);
   return {
     props: attachResolvedRedactions(
-      { ...props, sceneCues: finalCues, captionLines: resolveFinalCaptionLines(transcript, props.captionLines) },
+      { ...props, sceneCues: finalCues, captionLines: transcript ? transcript.lines : props.captionLines },
       resolvedRedactions,
     ),
     reports: [...priorReports, ...carved.reports, ...resolved.reports, ...pinned.reports],
     transcript,
+    oldClock,
+    cueClock: clockMap,
+    previewBase,
+    addedSkipped,
   };
 }
 
 function computeLiveRetimedProduction(args: {
   renderProps: RawRenderProps;
   doc: OverrideDoc;
+  words: readonly Word[] | null;
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
   redactionPreview: AppBaseState["redactionPreview"];
@@ -373,12 +354,37 @@ function computeLiveRetimedProduction(args: {
   transcriptDoc: AppBaseState["transcriptDoc"];
 }) {
   const oldClockMap = safeSpansMap(args.renderProps.spans);
-  const base = buildBaseLiveProduction({ ...args, oldClockMap });
+  const carvedRanges = collectKeptAndDismissedRanges(args.cleanupCutlist, args.doc.cleanup);
+  const { base, postCarveSplits, previewBase, addedSkipped } = buildBaseLiveProductionWithSplits({
+    ...args,
+    oldClockMap,
+    carvedRanges,
+  });
   if (!args.liveRecut) {
-    return finishLiveProductionOnClock({ ...args, props: base, priorReports: [], clockMap: oldClockMap });
+    return finishLiveProductionOnClock({
+      ...args,
+      props: base,
+      priorReports: [],
+      oldClock: oldClockMap,
+      clockMap: oldClockMap,
+      carvedRanges,
+      postCarveSplits,
+      previewBase,
+      addedSkipped,
+    });
   }
   const { fields, reports } = retimeForPreview(base, args.liveRecut.oldMap, args.liveRecut.newMap);
-  return finishLiveProductionOnClock({ ...args, props: { ...base, ...fields }, priorReports: reports, clockMap: args.liveRecut.newMap });
+  return finishLiveProductionOnClock({
+    ...args,
+    props: { ...base, ...fields },
+    priorReports: reports,
+    oldClock: oldClockMap,
+    clockMap: args.liveRecut.newMap,
+    carvedRanges,
+    postCarveSplits,
+    previewBase,
+    addedSkipped,
+  });
 }
 
 function appendUniqueNoticeLines(base: string[], extra: readonly string[]): string[] {
@@ -392,29 +398,20 @@ function appendUniqueNoticeLines(base: string[], extra: readonly string[]): stri
   return base;
 }
 
-function rebuiltTrackDroppedNotices(
-  liveRetimed: { transcript?: LiveCaptionTrack } | null,
-): string[] {
-  if (!liveRetimed || !liveRetimed.transcript) return [];
-  return droppedLineTimingNotices(liveRetimed.transcript.dropped);
-}
-
 export function useAppLiveMemos(
   b: AppBaseState,
   cap: ReturnType<typeof useAppCaptionMemos>,
   red: ReturnType<typeof useAppRedactionMemos>,
 ) {
-  const { renderProps, edits, cleanupCutlist, transcriptDoc, videoPreview, graphicPreview, redactionPreview, dismissedDrops } = b;
+  const {
+    renderProps, edits, cleanupCutlist, transcriptDoc, sfxPlan,
+    videoPreview, graphicPreview, redactionPreview, dismissedDrops,
+  } = b;
   const { appliedCaptions, appliedCaptionRanges, appliedCaptionHides, appliedCaptionTiming, appliedCaptionWindows } = cap;
   const { mergedRedactions } = red;
   const liveRecut = useMemo<LivePreviewClocks | null>(() => {
     if (!renderProps) return null;
-    return livePreviewMap(
-      cleanupCutlist,
-      edits.doc.cleanup,
-      edits.doc.cuts,
-      renderProps.spans ?? [],
-    );
+    return livePreviewMap(cleanupCutlist, edits.doc.cleanup, edits.doc.cuts, renderProps.spans ?? []);
   }, [renderProps, cleanupCutlist, edits.doc.cleanup, edits.doc.cuts]);
 
   const clock = useMemo(() => {
@@ -423,15 +420,12 @@ export function useAppLiveMemos(
     return previewClockMappers(liveRecut, { identityToSource });
   }, [liveRecut, renderProps]);
 
-  const liveRetimed = useMemo<{
-    props: PlayerProductionProps;
-    reports: string[];
-    transcript?: LiveCaptionTrack;
-  } | null>(() => {
+  const liveRetimed = useMemo(() => {
     if (!renderProps) return null;
     return computeLiveRetimedProduction({
       renderProps,
       doc: edits.doc,
+      words: sfxPlan.words,
       videoPreview,
       graphicPreview,
       redactionPreview,
@@ -442,42 +436,36 @@ export function useAppLiveMemos(
       transcriptDoc,
     });
   }, [
-    renderProps,
-    edits.doc,
-    videoPreview,
-    graphicPreview,
-    redactionPreview,
-    mergedRedactions,
-    appliedCaptionWindows,
-    liveRecut,
-    cleanupCutlist,
-    transcriptDoc,
+    renderProps, edits.doc, sfxPlan.words, videoPreview, graphicPreview,
+    redactionPreview, mergedRedactions, appliedCaptionWindows, liveRecut, cleanupCutlist, transcriptDoc,
   ]);
   const live = liveRetimed === null ? null : liveRetimed.props;
   const liveTranscript = liveRetimed?.transcript;
 
-  const droppedEditLines = useMemo(
-    () => {
-      const lines = [
-        ...droppedEditNotices(appliedCaptions.dropped),
-        ...droppedRangeNotices(appliedCaptionRanges.dropped),
-        ...droppedHideNotices(appliedCaptionHides.dropped),
-        ...droppedLineTimingNotices(appliedCaptionTiming.dropped),
-        ...droppedLineTimingNotices(appliedCaptionWindows.dropped),
-      ];
-      return appendUniqueNoticeLines(lines, rebuiltTrackDroppedNotices(liveRetimed));
-    },
-    [
-      appliedCaptions,
-      appliedCaptionRanges,
-      appliedCaptionHides,
-      appliedCaptionTiming,
-      appliedCaptionWindows,
-      liveRetimed,
-    ],
+  const addedSkipped = useMemo(
+    () =>
+      addedSkippedRows(
+        edits.doc.addedScenes ?? [],
+        renderProps?.addedSceneIssues ?? [],
+        liveRetimed?.addedSkipped ?? [],
+        (liveRetimed?.props.sceneCues ?? []).map((c) => c.id),
+      ),
+    [edits.doc.addedScenes, renderProps, liveRetimed],
   );
+
+  const droppedEditLines = useMemo(() => {
+    const lines = [
+      ...droppedEditNotices(appliedCaptions.dropped),
+      ...droppedRangeNotices(appliedCaptionRanges.dropped),
+      ...droppedHideNotices(appliedCaptionHides.dropped),
+      ...droppedLineTimingNotices(appliedCaptionTiming.dropped),
+      ...droppedLineTimingNotices(appliedCaptionWindows.dropped),
+    ];
+    const rebuilt = liveRetimed?.transcript ? droppedLineTimingNotices(liveRetimed.transcript.dropped) : [];
+    return appendUniqueNoticeLines(lines, rebuilt);
+  }, [appliedCaptions, appliedCaptionRanges, appliedCaptionHides, appliedCaptionTiming, appliedCaptionWindows, liveRetimed]);
 
   const dropNoticeSignature = droppedEditLines.join("\n");
   const showDropNotice = droppedEditLines.length > 0 && dropNoticeSignature !== dismissedDrops;
-  return { liveRecut, clock, liveRetimed, live, liveTranscript, droppedEditLines, dropNoticeSignature, showDropNotice };
+  return { liveRecut, clock, liveRetimed, live, liveTranscript, addedSkipped, droppedEditLines, dropNoticeSignature, showDropNotice };
 }

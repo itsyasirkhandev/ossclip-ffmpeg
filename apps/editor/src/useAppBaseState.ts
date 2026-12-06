@@ -2,7 +2,8 @@ import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
 import type { CaptionKeyMigration, Redaction, Segment } from "@ossclip/core/browser";
-import { useEdits } from "./useEdits";
+import type { AddGraphicCheck, AddGraphicWord } from "./addedGraphics";
+import { unseenRefusal, useEdits } from "./useEdits";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
 import type { OverlayPlan, OverlayTrayRequest } from "./overlayLane";
 import type { OverlayImageBoxHandle, OverlayRectPreview } from "./OverlayImageBox";
@@ -20,6 +21,32 @@ import {
   type RawRenderProps,
 } from "./appTypes";
 
+type GraphicModalState =
+  | {
+      mode: "add";
+      words: AddGraphicWord[];
+      check: AddGraphicCheck;
+      baseIds: string[];
+      done: (added: boolean) => void;
+    }
+  | { mode: "edit"; rootId: string; opener: HTMLElement | null };
+
+function useClockRefusedNotice(lastRefusal: ReturnType<typeof useEdits>["lastRefusal"]) {
+  const [manualClockRefusedNotice, setManualClockRefusedNotice] = useState<string | null>(null);
+  const [dismissedRefusalSeq, setDismissedRefusalSeq] = useState(0);
+  const clockRefusedNotice = manualClockRefusedNotice ?? unseenRefusal(lastRefusal, dismissedRefusalSeq);
+  const setClockRefusedNotice = useCallback(
+    (next: string | null) => {
+      setManualClockRefusedNotice(next);
+      if (next === null && lastRefusal !== null) {
+        setDismissedRefusalSeq(lastRefusal.seq);
+      }
+    },
+    [lastRefusal],
+  );
+  return { clockRefusedNotice, setClockRefusedNotice };
+}
+
 function useAppNoticeFlags(edits: ReturnType<typeof useEdits>) {
   const editsDirtyRef = useRef(edits.dirty);
   useEffect(() => {
@@ -28,7 +55,7 @@ function useAppNoticeFlags(edits: ReturnType<typeof useEdits>) {
   const [dirtyDiscardedNotice, setDirtyDiscardedNotice] = useState(false);
   const [saveBlockedNotice, setSaveBlockedNotice] = useState(false);
   const [renderRefusedNotice, setRenderRefusedNotice] = useState<string | null>(null);
-  const [clockRefusedNotice, setClockRefusedNotice] = useState<string | null>(null);
+  const { clockRefusedNotice, setClockRefusedNotice } = useClockRefusedNotice(edits.lastRefusal);
   const [captionMigrationLoss, setCaptionMigrationLoss] = useState<
     CaptionKeyMigration["unresolved"]
   >([]);
@@ -201,7 +228,7 @@ function useAppSelectionState(
   );
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
-  const [videoPreview, setVideoPreview] = useState<VideoPreview | null>(null);
+  const [videoPreviewState, setVideoPreviewState] = useState<{ gen: number; val: VideoPreview | null }>({ gen: 0, val: null });
   return {
     error,
     setError,
@@ -217,8 +244,8 @@ function useAppSelectionState(
     setPlaying,
     rate,
     setRate,
-    videoPreview,
-    setVideoPreview,
+    videoPreviewState,
+    setVideoPreviewState,
   };
 }
 
@@ -231,7 +258,7 @@ function useAppPickerAndRenderState() {
   const [render, setRender] = useState<RenderState | null>(null);
   const [showRenderModal, setShowRenderModal] = useState(false);
   const [defaultOutPath, setDefaultOutPath] = useState<string | undefined>();
-  const [graphicPreview, setGraphicPreview] = useState<GraphicPreview | null>(null);
+  const [graphicPreviewState, setGraphicPreviewState] = useState<{ gen: number; val: GraphicPreview | null }>({ gen: 0, val: null });
   return {
     showPicker,
     setShowPicker,
@@ -248,8 +275,8 @@ function useAppPickerAndRenderState() {
     setShowRenderModal,
     defaultOutPath,
     setDefaultOutPath,
-    graphicPreview,
-    setGraphicPreview,
+    graphicPreviewState,
+    setGraphicPreviewState,
   };
 }
 
@@ -457,7 +484,8 @@ function useAppUiState(
   const zoom = useAppViewZoom(stage.stageAreaRef, stage.stageAreaEl);
   const trans = useAppTranscriptPane();
   const modals = useAppModalFlags();
-  return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals };
+  const [graphicModal, setGraphicModal] = useState<GraphicModalState | null>(null);
+  return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals, graphicModal, setGraphicModal };
 }
 
 function useAppOverlayBaseState() {
@@ -496,6 +524,17 @@ export function useAppBaseState() {
   const proj = useAppProjectData();
   const ov = useAppOverlayBaseState();
   const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection, ov.setOverlaySelection);
-  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui };
+  const videoPreview = ui.videoPreviewState.gen === edits.loadCount ? ui.videoPreviewState.val : null;
+  const setVideoPreview = useCallback(
+    (val: VideoPreview | null) => ui.setVideoPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, ui.setVideoPreviewState],
+  );
+  const graphicPreview =
+    ui.graphicPreviewState.gen === edits.loadCount ? ui.graphicPreviewState.val : null;
+  const setGraphicPreview = useCallback(
+    (val: GraphicPreview | null) => ui.setGraphicPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, ui.setGraphicPreviewState],
+  );
+  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui, videoPreview, setVideoPreview, graphicPreview, setGraphicPreview };
 }
 export type AppBaseState = ReturnType<typeof useAppBaseState>;

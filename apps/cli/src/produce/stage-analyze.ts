@@ -16,12 +16,14 @@ import {
   findRetakeGroups,
   formatBloopSpan,
   formatRetakeGroup,
+  joinPads,
   letterboxedSeconds,
   loadConfig,
   measureFaceInWindows,
   measureLevels,
   planNormalization,
   repairTranscript,
+  snapTakeCuts,
   type Analysis,
   type AppliedRepair,
   type LlmEffort,
@@ -30,7 +32,10 @@ import {
   type ProviderName,
   type Segment,
   type Transcript,
+  type Word,
+  type WordedTakeCut,
 } from "@ossclip/core";
+import { readWav16Mono, type Wav16Mono } from "../wav";
 import { binOnPath, detectionLine, fallbackLine } from "../llm-detect";
 import { PhaseTimer } from "../phase-timing";
 import { isInteractive } from "../interactive/tty";
@@ -107,8 +112,37 @@ async function runCutAnalysis(args: {
   const { bloops, retakesEnabled, retakeGroups, retakes } = detectBloopsAndRetakes(
     opts, transcript, analysis, silences,
   );
+  let takeWav: Wav16Mono | null = null;
+  if (opts.cleanup !== "exact" && (bloops.length > 0 || retakes.length > 0)) {
+    try {
+      takeWav = await readWav16Mono(audioPath);
+    } catch (err) {
+      console.log(
+        `  ⚠ take cuts left on their word stamps (${(err as Error).message.split("\n")[0]})`,
+      );
+    }
+  }
+  const intoGaps = <T extends WordedTakeCut>(cuts: readonly T[], words: readonly Word[]) =>
+    takeWav
+      ? snapTakeCuts(cuts, words, takeWav.samples, takeWav.sampleRate, {
+          thresholdDb: opts.noiseDb ?? levels.thresholdDb,
+          ...joinPads(opts.cleanup),
+        })
+      : { cuts: [...cuts], moved: 0 };
+  const bloopCuts = intoGaps(bloops, transcript.words);
+  const retakeCuts = intoGaps(retakes, transcript.words);
+  if (bloopCuts.moved + retakeCuts.moved > 0) {
+    console.log(
+      `▸ take cuts: ${bloopCuts.moved + retakeCuts.moved} edge(s) moved off a word stamp into the gap beside it`,
+    );
+  }
   const cutlist: Segment[] = buildCutlist({
-    transcript, analysis, duration: sourceDuration, level: opts.cleanup, bloops, retakes,
+    transcript,
+    analysis,
+    duration: sourceDuration,
+    level: opts.cleanup,
+    bloops: bloopCuts.cuts,
+    retakes: retakeCuts.cuts,
   });
   const map = new TimeMap(cutlist);
   const valveFired = opts.cleanup !== "exact" && cutlist.length === 1 && cutlist[0]!.kind === "keep";
@@ -117,7 +151,7 @@ async function runCutAnalysis(args: {
       "  ⚠ retake collapse found a retake, but the sanity valve reset the whole cutlist — nothing was cut",
     );
   }
-  return { levels, silences, analysis, bloops, retakesEnabled, retakeGroups, retakes, cutlist, map };
+  return { levels, silences, analysis, bloops, retakesEnabled, retakeGroups, retakes, cutlist, map, takeWav };
 }
 
 function logRetakeSummary(
@@ -208,12 +242,14 @@ async function loadCachedRepairs(
   repairCache: string,
   rawTranscript: Transcript,
   dictionary: string[],
+  speaker: string | undefined,
+  isCut: (startSec: number, endSec: number) => boolean,
 ): Promise<{ transcript: Transcript; repairs: AppliedRepair[] }> {
   const cached = JSON.parse(await readFile(repairCache, "utf8")) as AppliedRepair[];
   const decided = applyRepairs(
     rawTranscript,
     cached.map(({ startWord, endWord, heard, correction }) => ({ startWord, endWord, heard, correction })),
-    { dictionary },
+    { dictionary, speaker, isCut },
   );
   const now = decided.applied.filter((r) => r.applied).length;
   const before = cached.filter((r) => r.applied).length;
@@ -268,6 +304,7 @@ async function runTranscriptRepairStep(args: {
   work: string;
   provider: LlmProvider | null;
   providerName: ProviderName;
+  llmFallbackName: ProviderName | undefined;
   runRepair: boolean;
   rawTranscript: Transcript;
   dictionary: string[];
@@ -275,23 +312,35 @@ async function runTranscriptRepairStep(args: {
   cutlist: Segment[];
   phases: PhaseTimer;
 }): Promise<{ transcript: Transcript; repairs: AppliedRepair[] }> {
-  const { opts, cfg, work, provider, providerName, runRepair, rawTranscript, dictionary, llmEffort, cutlist, phases } = args;
-  if (!provider || !runRepair) return { transcript: rawTranscript, repairs: [] };
+  const { opts, cfg, work, provider, providerName, llmFallbackName, runRepair, rawTranscript, dictionary, llmEffort, cutlist, phases } = args;
+  if (opts.repair === false) return { transcript: rawTranscript, repairs: [] };
 
+  const speaker = opts.speaker ?? cfg.speaker;
+  const isCut = (startSec: number, endSec: number): boolean =>
+    cutlist.some((seg) => seg.kind === "remove" && seg.srcIn < endSec && seg.srcOut > startSec);
   const repairKeyFor = (p: string) =>
     buildRepairKey({
       providerName: p,
       llmModel: opts.llmModel,
       fastModel: opts.llmFastModel ?? cfg.fastModel,
-      speaker: opts.speaker ?? cfg.speaker,
+      speaker,
       dictionary,
       words: rawTranscript.words.map((w) => w.text),
       llmEffort,
     });
-  const repairCache = join(work, `repairs-${repairKeyFor(providerName)}.json`);
-  const out = existsSync(repairCache)
-    ? await loadCachedRepairs(repairCache, rawTranscript, dictionary)
-    : await runFreshRepairs({ opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases });
+  const repairCacheCandidates = [providerName, ...(llmFallbackName ? [llmFallbackName] : [])].map(
+    (p) => join(work, `repairs-${repairKeyFor(p)}.json`),
+  );
+  const repairCache =
+    repairCacheCandidates.find((p) => existsSync(p)) ?? repairCacheCandidates[0]!;
+  let out: { transcript: Transcript; repairs: AppliedRepair[] };
+  if (existsSync(repairCache)) {
+    out = await loadCachedRepairs(repairCache, rawTranscript, dictionary, speaker, isCut);
+  } else if (provider && runRepair) {
+    out = await runFreshRepairs({ opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases });
+  } else {
+    return { transcript: rawTranscript, repairs: [] };
+  }
 
   for (const r of out.repairs) {
     console.log(
@@ -382,6 +431,7 @@ export async function runAnalyzeStage(args: {
     work: args.work,
     provider: llm.provider,
     providerName: llm.providerName,
+    llmFallbackName: llm.llmFallbackName,
     runRepair: llm.runRepair,
     rawTranscript,
     dictionary: args.dictionary,

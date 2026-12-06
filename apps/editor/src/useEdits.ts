@@ -1,5 +1,6 @@
 import { useReducer, useRef } from "react";
 import {
+  isLookPieceKey,
   stampSceneAnchors,
   type ElementTransform,
   type Layout,
@@ -13,16 +14,23 @@ import {
   type SceneComponentId,
   type SceneCue,
   type SceneTiming,
+  type SrcRange,
   type StampMove,
+  type TakeLook,
 } from "@ossclip/core/browser";
 import { captionEditHandlers } from "./editReducerCaptions.js";
 import { cleanupAndRedactionHandlers } from "./editReducerCleanupAndRedactions.js";
 import { mediaEditHandlers } from "./editReducerMedia.js";
-import { sceneEditHandlers } from "./editReducerScene.js";
+import { mintAddedSceneId, sceneEditHandlers } from "./editReducerScene.js";
 import {
   COALESCE_MS,
   commitEdit,
   initialEditState,
+  REFUSED_LEGACY_LOOK,
+  REFUSED_LOOK_WRITE,
+  refuseEdit,
+  unseenRefusal,
+  type AddAddedScene,
   type EditAction,
   type EditHandlerMap,
   type EditState,
@@ -32,6 +40,11 @@ import {
 export {
   COALESCE_MS,
   initialEditState,
+  mintAddedSceneId,
+  REFUSED_LEGACY_LOOK,
+  REFUSED_LOOK_WRITE,
+  unseenRefusal,
+  type AddAddedScene,
   type EditAction,
   type EditState,
   type GraphicRect,
@@ -44,7 +57,27 @@ const EDIT_HANDLERS: EditHandlerMap = {
   ...mediaEditHandlers,
 };
 
+function idKeyedLookTarget(action: EditAction): string | null {
+  switch (action.type) {
+    case "patchVideo":
+    case "clearVideo":
+    case "patchPip":
+    case "clearPip":
+    case "patchLayout":
+    case "patchCaptionY":
+    case "patchCaptionScale":
+    case "clearCaptionStyle":
+      return action.sceneId;
+    default:
+      return null;
+  }
+}
+
 export function editReducer(state: EditState, action: EditAction): EditState {
+  const lookTarget = idKeyedLookTarget(action);
+  if (lookTarget !== null && state.doc.takeLooks !== undefined && isLookPieceKey(lookTarget)) {
+    return refuseEdit(state, REFUSED_LOOK_WRITE);
+  }
   const handler = EDIT_HANDLERS[action.type] as (
     s: EditState,
     a: EditAction,
@@ -80,6 +113,8 @@ export function useEdits() {
     dirty: state.dirty,
     canUndo: state.past.length > 0,
     canRedo: state.future.length > 0,
+    lastRefusal: state.lastRefusal,
+    loadCount: state.loadCount,
     load: (doc: OverrideDoc) => dispatch({ type: "load", doc }),
     undo: () => dispatch({ type: "undo" }),
     redo: () => dispatch({ type: "redo" }),
@@ -87,8 +122,23 @@ export function useEdits() {
     syncCues: (cues: readonly SceneCue[]) => {
       cuesRef.current = cues;
     },
-    patchProps: (sceneId: string, patch: Record<string, unknown>, coalesce?: string) =>
-      dispatch({ type: "patchProps", sceneId, patch, coalesce }),
+    patchProps: (
+      sceneId: string,
+      patch: Record<string, unknown>,
+      coalesceOrOpts?: string | { coalesce?: string; timing?: SceneTiming; clearKeys?: readonly string[] },
+    ) => {
+      const opts = typeof coalesceOrOpts === "string" ? { coalesce: coalesceOrOpts } : coalesceOrOpts;
+      dispatch({
+        type: "patchProps",
+        sceneId,
+        patch,
+        ...(opts?.coalesce !== undefined ? { coalesce: opts.coalesce } : {}),
+        ...(opts?.timing !== undefined ? { timing: opts.timing } : {}),
+        ...(opts?.clearKeys !== undefined ? { clearKeys: opts.clearKeys } : {}),
+      });
+    },
+    clearSceneProp: (sceneId: string, key: string) =>
+      dispatch({ type: "clearSceneProp", sceneId, key }),
     patchElement: (sceneId: string, elementId: string, patch: ElementTransform, coalesce?: string) =>
       dispatch({ type: "patchElement", sceneId, elementId, patch, coalesce }),
     clearElement: (sceneId: string, elementId: string) =>
@@ -117,11 +167,19 @@ export function useEdits() {
     patchCaptionScale: (sceneId: string, scale: number, coalesce?: string) =>
       dispatch({ type: "patchCaptionScale", sceneId, scale, coalesce }),
     clearCaptionStyle: (sceneId: string) => dispatch({ type: "clearCaptionStyle", sceneId }),
-    patchCaptionStyleAll: (sceneIds: string[], style: { y?: number; scale?: number }) =>
-      dispatch({ type: "patchCaptionStyleAll", sceneIds, ...style }),
-    addSplit: (split: { at?: number; src?: number }) =>
-      dispatch({ type: "addSplit", at: split.at, src: split.src }),
+    patchCaptionStyleAll: (
+      sceneIds: string[],
+      style: { y?: number; scale?: number },
+      takeRanges: SrcRange[][] = [],
+    ) => dispatch({ type: "patchCaptionStyleAll", sceneIds, takeRanges, ...style }),
+    patchTakeLook: (ranges: SrcRange[], patch: TakeLook, coalesce?: string) =>
+      dispatch({ type: "patchTakeLook", ranges, patch, coalesce }),
+    clearTakeLookFields: (ranges: SrcRange[], fields: (keyof TakeLook)[]) =>
+      dispatch({ type: "clearTakeLookFields", ranges, fields }),
+    addSplit: (split: { at?: number; src?: number; targetId?: string }) =>
+      dispatch({ type: "addSplit", at: split.at, src: split.src, targetId: split.targetId }),
     setCaptionsHidden: (hidden: boolean) => dispatch({ type: "setCaptionsHidden", hidden }),
+    setGraphicsHidden: (hidden: boolean) => dispatch({ type: "setGraphicsHidden", hidden }),
     setColorGrade: (value: OverrideDoc["colorGrade"], coalesce?: string) =>
       dispatch({ type: "setColorGrade", value, coalesce }),
     setFrameStyle: (value: OverrideDoc["frameStyle"], coalesce?: string) =>
@@ -131,6 +189,8 @@ export function useEdits() {
     cutChunk: (startSec: number, endSec: number, src?: { startSec: number; endSec: number }) =>
       dispatch({ type: "cutChunk", startSec, endSec, src }),
     restoreChunk: (index: number) => dispatch({ type: "restoreChunk", index }),
+    resizeCut: (index: number, src: { startSec: number; endSec: number }) =>
+      dispatch({ type: "resizeCut", index, src }),
     patchGraphicRect: (sceneId: string, rect: GraphicRect, coalesce?: string) =>
       dispatch({ type: "patchGraphicRect", sceneId, rect, coalesce }),
     clearGraphicRect: (sceneId: string) => dispatch({ type: "clearGraphicRect", sceneId }),
@@ -233,6 +293,12 @@ export function useEdits() {
       dispatch({ type: "removeRedaction", id, isAuto }),
     restoreRedaction: (id: string) => dispatch({ type: "restoreRedaction", id }),
     resetRedaction: (id: string) => dispatch({ type: "resetRedaction", id }),
+    addAddedScene: (input: Omit<AddAddedScene, "type">): string => {
+      const id = mintAddedSceneId(state.doc, input.baseIds);
+      dispatch({ type: "addAddedScene", ...input });
+      return id;
+    },
+    removeAddedScene: (id: string) => dispatch({ type: "removeAddedScene", id }),
     patchTheme: (patch: Record<string, unknown>) => dispatch({ type: "patchTheme", patch }),
   };
 }

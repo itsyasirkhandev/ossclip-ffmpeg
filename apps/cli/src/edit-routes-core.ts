@@ -119,7 +119,7 @@ async function handleGetTranscript(ctx: EditContext, send: SendFn): Promise<void
       language?: unknown;
       words?: unknown;
     };
-    send(200, { transcript: Array.isArray(raw.words) ? raw : null });
+    send(200, { transcript: Array.isArray(raw.words) ? await ctx.withStoredRepairs(ctx.workdir, raw) : null });
   } catch {
     send(200, { transcript: null });
   }
