@@ -119,6 +119,9 @@ function useAppOverlayData(b: AppBaseState, liveM: ReturnType<typeof useAppLiveM
       sourceTextRegions: live.sourceTextRegions ?? [],
       captionsHidden: live.captionsHidden,
       frame,
+      captionTheme: live.captionTheme,
+      face: live.face,
+      watermark: live.watermark === true,
     });
     return overlaysWithoutRoom(overlayCuesLive, geometry, frame, live.settings.fps);
   }, [live, overlayCuesLive]);

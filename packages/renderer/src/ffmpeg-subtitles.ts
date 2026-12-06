@@ -7,13 +7,18 @@ import {
   lineDirection,
   NASTALIQ_FONT_NAME,
   NASTALIQ_FONT_REL,
-  parseCssColor,
   type CaptionLine,
+  type CaptionThemeId,
   type CaptionWord,
+  type FaceCrop,
   type SceneCue,
   type Theme,
 } from "@ossclip/core/browser";
-import { captionAnchorForLine } from "@ossclip/scenes";
+import {
+  captionAnchorForLine,
+  resolveCaptionThemeSpec,
+  type CaptionThemeSpec,
+} from "@ossclip/scenes";
 import {
   captionFontSizeFor,
   safeAreaFor,
@@ -22,6 +27,14 @@ import {
 } from "@ossclip/scenes/geometry";
 import type { CoverCompProps } from "./CoverComposition";
 import { coverBannerMetrics } from "./cover-metrics";
+import {
+  buildActiveWordPillDrawing,
+  cssColorToAss,
+  formatActiveAssWord,
+  formatAssStyleLine,
+  formatInactiveAssWord,
+  resolveAssStyleMetrics,
+} from "./ffmpeg-subtitles-themes";
 
 export interface AssSubtitleOptions {
   cues?: readonly SceneCue[];
@@ -31,6 +44,9 @@ export interface AssSubtitleOptions {
   hideDuring?: readonly { start: number; end: number }[];
   verticalAnchor?: number;
   fontSizePx?: number;
+  captionTheme?: CaptionThemeId;
+  face?: FaceCrop | null;
+  watermark?: boolean;
 }
 
 interface TimeInterval {
@@ -40,6 +56,12 @@ interface TimeInterval {
 
 interface ParityLineContext {
   styleName: string;
+  direction: "ltr" | "rtl";
+  spec: CaptionThemeSpec;
+  scaledFontPx: number;
+  availableWidthPx: number;
+  posX: number;
+  posY: number;
   linePrefix: string;
   resetTag: string;
   accentAss: string;
@@ -50,11 +72,6 @@ const DEFAULT_CAPTION_ANCHOR = 0.76;
 const CAPTION_POP_MS = 133;
 const WORD_MIN_HOLD_SEC = 0.12;
 const CTA_WINDOW_PAD_SEC = 0.4;
-
-const NAMED_CSS_COLORS: Readonly<Record<string, string>> = {
-  white: "#ffffff",
-  black: "#000000",
-};
 
 function formatAssTime(sec: number): string {
   const totalCs = Math.round(Math.max(0, sec) * 100);
@@ -75,37 +92,8 @@ export function escapeFilterPath(p: string): string {
   return p.replace(/\\/g, "/").replace(/'/g, "'\\''").replace(/:/g, "\\:");
 }
 
-function hexByte(value: number): string {
-  return Math.max(0, Math.min(255, Math.round(value)))
-    .toString(16)
-    .toUpperCase()
-    .padStart(2, "0");
-}
-
-function cssColorToAss(color: string | undefined, defaultAss: string): string {
-  if (!color) return defaultAss;
-  const normalized = color.trim().toLowerCase();
-  const resolved = NAMED_CSS_COLORS[normalized] ?? normalized;
-  const parsed = parseCssColor(resolved);
-  if (!parsed) return defaultAss;
-  const alphaAss = Math.round((1 - parsed.a) * 255);
-  return `&H${hexByte(alphaAss)}${hexByte(parsed.b)}${hexByte(parsed.g)}${hexByte(parsed.r)}&`;
-}
-
 function resolveCaptionFontSize(fontSizePx: number | undefined, frame: FrameSize): number {
   return fontSizePx ?? captionFontSizeFor(frame);
-}
-
-function captionStrokePx(fontSizePx: number): number {
-  return (fontSizePx * 10) / 64;
-}
-
-function captionOutlineWidth(fontSizePx: number): number {
-  return Number((captionStrokePx(fontSizePx) * 0.5).toFixed(2));
-}
-
-function captionShadowDepth(fontSizePx: number): number {
-  return Number(((fontSizePx * 24) / 64 / 6).toFixed(2));
 }
 
 function isWithinPaddedRange(timeSec: number, startSec: number, endSec: number): boolean {
@@ -142,8 +130,9 @@ function dialogueLine(
   endSec: number,
   text: string,
   styleName = "Default",
+  layer = 0,
 ): string {
-  return `Dialogue: 0,${formatAssTime(startSec)},${formatAssTime(endSec)},${styleName},,0,0,0,,${text}\n`;
+  return `Dialogue: ${layer},${formatAssTime(startSec)},${formatAssTime(endSec)},${styleName},,0,0,0,,${text}\n`;
 }
 
 function sortedWords(line: CaptionLine): CaptionWord[] {
@@ -222,48 +211,62 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   return header + lines.map((line) => buildLegacyLineDialogues(line, accentAss)).join("");
 }
 
-function formatParityWordText(word: CaptionWord, options: AssSubtitleOptions): string {
-  const { ctaKeyword, ctaWindow } = options;
-  if (!ctaKeyword || !ctaWindow || !isWithinPaddedRange(word.start, ctaWindow.startSec, ctaWindow.endSec)) {
-    return escapeAssText(word.text);
-  }
-  const match = word.text.match(/^([^A-Za-z0-9]*)([A-Za-z0-9](?:.*[A-Za-z0-9])?)([^A-Za-z0-9]*)$/);
-  if (!match || match[2]!.toLowerCase() !== ctaKeyword.toLowerCase()) {
-    return escapeAssText(word.text);
-  }
-  return escapeAssText(`${match[1]}"${match[2]!.toUpperCase()}"${match[3]}`);
-}
-
-function activeWordTag(accentAss: string, text: string, resetTag: string): string {
-  return `{\\c${accentAss}\\b1\\fscx100\\fscy100\\t(0,${CAPTION_POP_MS},0.6,\\fscx108\\fscy108)}${text}${resetTag}`;
-}
-
-function resolveParityLineContext(
-  line: CaptionLine,
-  words: readonly CaptionWord[],
-  frame: FrameSize,
-  baseFontSize: number,
-  posX: number,
-  accentAss: string,
+function formatParityWordText(
+  word: CaptionWord,
   options: AssSubtitleOptions,
-): ParityLineContext {
+  uppercase: boolean,
+): string {
+  const { ctaKeyword, ctaWindow } = options;
+  let rendered = word.text;
+  if (ctaKeyword && ctaWindow && isWithinPaddedRange(word.start, ctaWindow.startSec, ctaWindow.endSec)) {
+    const match = word.text.match(/^([^A-Za-z0-9]*)([A-Za-z0-9](?:.*[A-Za-z0-9])?)([^A-Za-z0-9]*)$/);
+    if (match && match[2]!.toLowerCase() === ctaKeyword.toLowerCase()) {
+      rendered = `${match[1]}"${match[2]!.toUpperCase()}"${match[3]}`;
+    }
+  }
+  return escapeAssText(uppercase ? rendered.toUpperCase() : rendered);
+}
+
+function resolveParityLineContext(args: {
+  line: CaptionLine;
+  words: readonly CaptionWord[];
+  frame: FrameSize;
+  baseFontSize: number;
+  availableWidthPx: number;
+  posX: number;
+  accentAss: string;
+  theme: Theme | undefined;
+  options: AssSubtitleOptions;
+}): ParityLineContext {
+  const { line, words, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } = args;
   const { anchor, scale } = captionAnchorForLine(
     options.cues ?? [],
     options.sourceTextRegions ?? [],
     line,
     frame,
     options.verticalAnchor ?? DEFAULT_CAPTION_ANCHOR,
+    options.face,
+    options.watermark,
   );
   const posY = Math.round(anchor * frame.height);
-  const lineText = words.map((w) => w.text).join(" ");
-  const styleName = lineDirection(lineText) === "rtl" ? "Rtl" : "Default";
-  const scaledFontSize = Number((baseFontSize * scale).toFixed(2));
+  const direction = lineDirection(words.map((w) => w.text).join(" "));
+  const styleName = direction === "rtl" ? "Rtl" : "Default";
+  const scaledBaseFont = baseFontSize * scale;
+  const spec = resolveCaptionThemeSpec(options.captionTheme, theme, direction, scaledBaseFont);
+  const scaledMetrics = resolveAssStyleMetrics(spec, scaledBaseFont);
+  const scaledFontPx = Number((scaledBaseFont * spec.fontScale).toFixed(2));
   const scaleOverride =
     scale !== 1
-      ? `\\fs${scaledFontSize}\\bord${captionOutlineWidth(scaledFontSize)}\\shad${captionShadowDepth(scaledFontSize)}`
+      ? `\\fs${scaledFontPx}\\bord${scaledMetrics.outline}\\shad${scaledMetrics.shadow}`
       : "";
   return {
     styleName,
+    direction,
+    spec,
+    scaledFontPx,
+    availableWidthPx,
+    posX,
+    posY,
     linePrefix: `{\\an5\\pos(${posX},${posY})${scaleOverride}}`,
     resetTag: scale !== 1 ? `{\\r}{${scaleOverride}}` : "{\\r}",
     accentAss,
@@ -276,10 +279,15 @@ function emitVisibleDialogues(
   startSec: number,
   endSec: number,
   body: string,
+  pillDrawing?: string | null,
 ): string {
   let out = "";
+  const textLayer = pillDrawing ? 1 : 0;
   for (const seg of subtractIntervals(startSec, endSec, ctx.hideDuring)) {
-    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}${body}`, ctx.styleName);
+    if (pillDrawing) {
+      out += dialogueLine(seg.start, seg.end, pillDrawing, ctx.styleName, 0);
+    }
+    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}${body}`, ctx.styleName, textLayer);
   }
   return out;
 }
@@ -294,56 +302,111 @@ function computeWordActiveEnd(
   return nextWord.start > current.start ? Math.min(held, nextWord.start) : held;
 }
 
+function renderWordsBody(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  activeIndex: number | null,
+  ctx: ParityLineContext,
+): string {
+  return formattedWords
+    .map((text, idx) =>
+      idx === activeIndex
+        ? formatActiveAssWord({
+            text,
+            word: words[idx]!,
+            spec: ctx.spec,
+            accentAss: ctx.accentAss,
+            resetTag: ctx.resetTag,
+            popMs: CAPTION_POP_MS,
+          })
+        : formatInactiveAssWord(text, words[idx]!, ctx.spec, ctx.resetTag),
+    )
+    .join(" ");
+}
+
+function pillForContext(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  activeIndex: number,
+  ctx: ParityLineContext,
+): string | null {
+  return buildActiveWordPillDrawing({
+    words,
+    formattedWords,
+    activeIndex,
+    spec: ctx.spec,
+    direction: ctx.direction,
+    fontSizePx: ctx.scaledFontPx,
+    availableWidthPx: ctx.availableWidthPx,
+    posX: ctx.posX,
+    posY: ctx.posY,
+  });
+}
+
 function buildParityMultiWordDialogues(
   line: CaptionLine,
   words: readonly CaptionWord[],
   formattedWords: readonly string[],
   ctx: ParityLineContext,
 ): string {
+  const isWordBuild = ctx.spec.revealMode === "word-build";
   let out = "";
-  const neutralBody = formattedWords.join(" ");
-  if (words[0]!.start > line.start + 0.01) {
-    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, neutralBody);
+
+  if (!isWordBuild && words[0]!.start > line.start + 0.01) {
+    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx));
   }
+
   for (let i = 0; i < words.length; i++) {
     const current = words[i]!;
     const nextWord = words[i + 1];
     const activeEnd = computeWordActiveEnd(current, nextWord, line.end);
-    const activeBody = formattedWords
-      .map((text, j) => (j === i ? activeWordTag(ctx.accentAss, text, ctx.resetTag) : text))
-      .join(" ");
-    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody);
+    const visWords = isWordBuild ? words.slice(0, i + 1) : words;
+    const visFormatted = isWordBuild ? formattedWords.slice(0, i + 1) : formattedWords;
+
+    const activeBody = renderWordsBody(visWords, visFormatted, i, ctx);
+    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx));
 
     if (nextWord && nextWord.start > activeEnd + 0.01) {
-      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, neutralBody);
+      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx));
     }
   }
   return out;
 }
 
-function buildParityLineDialogues(
-  line: CaptionLine,
-  frame: FrameSize,
-  baseFontSize: number,
-  posX: number,
-  accentAss: string,
-  options: AssSubtitleOptions,
-): string {
+function buildParityLineDialogues(args: {
+  line: CaptionLine;
+  frame: FrameSize;
+  baseFontSize: number;
+  availableWidthPx: number;
+  posX: number;
+  accentAss: string;
+  theme: Theme | undefined;
+  options: AssSubtitleOptions;
+}): string {
+  const { line, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } = args;
   const words = sortedWords(line);
   if (words.length === 0) return "";
 
-  const ctx = resolveParityLineContext(line, words, frame, baseFontSize, posX, accentAss, options);
-  const formattedWords = words.map((w) => formatParityWordText(w, options));
+  const ctx = resolveParityLineContext({
+    line,
+    words,
+    frame,
+    baseFontSize,
+    availableWidthPx,
+    posX,
+    accentAss,
+    theme,
+    options,
+  });
+  const uppercase = ctx.spec.textTransform === "uppercase";
+  const formattedWords = words.map((w) => formatParityWordText(w, options, uppercase));
 
   if (words.length === 1) {
     const w = words[0]!;
     const held = Math.max(w.end, w.start + WORD_MIN_HOLD_SEC);
-    return emitVisibleDialogues(
-      ctx,
-      Math.min(line.start, w.start),
-      Math.max(line.end, held),
-      activeWordTag(accentAss, formattedWords[0]!, ctx.resetTag),
-    );
+    const startSec = ctx.spec.revealMode === "word-build" ? w.start : Math.min(line.start, w.start);
+    const activeBody = renderWordsBody(words, formattedWords, 0, ctx);
+    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx));
   }
 
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);
@@ -361,22 +424,17 @@ function generateParityAssSubtitles(
   const safeArea = safeAreaFor(frame);
   const marginL = Math.round(safeArea.left * width);
   const marginR = Math.round(safeArea.right * width);
+  const availableWidthPx = width * (1 - safeArea.left - safeArea.right);
   const posX = Math.round(((safeArea.left + (1 - safeArea.right)) / 2) * width);
 
   const accentAss = cssColorToAss(theme?.accent ?? "#FFE14D", "&H004DE1FF&");
   const fgAss = cssColorToAss(theme?.fg ?? "white", "&H00FFFFFF&");
-  const outlineColorAss = cssColorToAss("rgba(0,0,0,0.85)", "&H26000000&");
-  const shadowColorAss = cssColorToAss("rgba(0,0,0,0.55)", "&H73000000&");
-  const outline = captionOutlineWidth(baseFontSize);
-  const shadow = captionShadowDepth(baseFontSize);
   const fontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
+  const baseStyle = { fgAss, marginL, marginR, baseFontSize, theme, captionTheme: options.captionTheme };
 
-  const styleLine = (name: string, font: string): string =>
-    `Style: ${name},${font},${baseFontSize},${fgAss},&H000000FF,${outlineColorAss},${shadowColorAss},-1,0,0,0,100,100,0,0,1,${outline},${shadow},5,${marginL},${marginR},0,1`;
-
-  const styles = [styleLine("Default", fontName)];
+  const styles = [formatAssStyleLine({ ...baseStyle, name: "Default", font: fontName, direction: "ltr" })];
   if (captionsNeedNastaliq(lines)) {
-    styles.push(styleLine("Rtl", NASTALIQ_FONT_NAME));
+    styles.push(formatAssStyleLine({ ...baseStyle, name: "Rtl", font: NASTALIQ_FONT_NAME, direction: "rtl" }));
   }
 
   const header = `[Script Info]
@@ -397,7 +455,18 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   return (
     header +
     lines
-      .map((line) => buildParityLineDialogues(line, frame, baseFontSize, posX, accentAss, options))
+      .map((line) =>
+        buildParityLineDialogues({
+          line,
+          frame,
+          baseFontSize,
+          availableWidthPx,
+          posX,
+          accentAss,
+          theme,
+          options,
+        }),
+      )
       .join("")
   );
 }

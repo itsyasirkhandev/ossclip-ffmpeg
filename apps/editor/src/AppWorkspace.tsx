@@ -370,6 +370,10 @@ function isOverlayOutOfRoom(s: AppState): boolean {
   return s.selectedOverlay !== null && s.overlayNoRoom.has(s.selectedOverlay.id);
 }
 
+function resolveBaseCaptionTheme(renderProps: AppState["renderProps"]) {
+  return renderProps?.baseCaptionTheme ?? renderProps?.captionTheme;
+}
+
 const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const {
     edits,
@@ -464,6 +468,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           onVideoPreview={setVideoPreview}
           runInfo={runInfo}
           captionsHiddenByFlag={Boolean(renderProps && renderProps.captionsHiddenByFlag)}
+          baseCaptionTheme={resolveBaseCaptionTheme(renderProps)}
           fromLive={clock.fromLive}
           hasOldClockPreimage={clock.hasOldClockPreimage}
           toSourceSec={clock.toSourceSec}

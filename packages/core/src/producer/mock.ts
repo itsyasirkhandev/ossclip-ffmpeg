@@ -53,6 +53,7 @@ export class MockProvider implements LlmProvider {
     if (req.schemaName === "transcript_repair") return req.schema.parse({ repairs: [] });
     if (req.schemaName === "sfx_plan") return this.sfxPlan(req.user, req.schema);
     if (req.schemaName === "logo_flags") return req.schema.parse({ names: [] });
+    if (req.schemaName === "caption_choreography") return this.captionChoreography(req.user, req.schema);
     return this.sceneProps(req.user, req.schema, req.schemaName);
   }
 
@@ -84,6 +85,26 @@ export class MockProvider implements LlmProvider {
       });
     }
     return schema.parse({ placements });
+  }
+
+  private captionChoreography<T>(user: string, schema: z.ZodType<T>): T {
+    const indices = [...user.matchAll(/\[(\d+)\|/g)].map((m) => Number.parseInt(m[1]!, 10));
+    const n = indices.length;
+    if (n === 0) {
+      return schema.parse({ phrases: [], emphasis: [] });
+    }
+    const phrases: Array<{ startWord: number; endWord: number; role?: "hook" | "body" | "impact" }> = [];
+    const chunkSize = 4;
+    for (let start = 0; start < n; start += chunkSize) {
+      const end = Math.min(n - 1, start + chunkSize - 1);
+      phrases.push({
+        startWord: start,
+        endWord: end,
+        role: start === 0 ? "hook" : "body",
+      });
+    }
+    const emphasis = [{ word: Math.min(n - 1, 2), scale: 1.25 }];
+    return schema.parse({ phrases, emphasis });
   }
 
   private sceneProps<T>(_user: string, schema: z.ZodType<T>, schemaName: string): T {

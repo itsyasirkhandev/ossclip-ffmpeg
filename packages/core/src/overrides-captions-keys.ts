@@ -1,4 +1,6 @@
-import type { CaptionLine, CaptionWord } from "./captions";
+import { captionKeyFor, type CaptionLine, type CaptionWord } from "./captions";
+
+export { captionKeyFor };
 import type { CaptionEdit } from "./overrides-scene-schema";
 
 /**
@@ -20,15 +22,8 @@ import type { CaptionEdit } from "./overrides-scene-schema";
  * missing anchor has no honest fallback. `backfillSrcStart` (Task 6's load
  * path) is what keeps legacy files from reaching this.
  */
-export function captionKeyFor(srcStart: number): string {
-  if (!Number.isFinite(srcStart)) {
-    throw new Error(
-      `captionKeyFor: caption words need a finite srcStart (§137), got ${String(srcStart)} — ` +
-        `run backfillSrcStart on lines read from a pre-§137 render-props.json`,
-    );
-  }
-  return `w${Math.round(srcStart * 1000)}`;
-}
+// captionKeyFor is imported and re-exported from ./captions above so
+// captions.ts and overrides-captions-keys.ts share one definition without a cycle.
 
 /** A pre-§137 key: a bare non-negative integer, i.e. a caption-word position. */
 export function isLegacyCaptionKey(key: string): boolean {

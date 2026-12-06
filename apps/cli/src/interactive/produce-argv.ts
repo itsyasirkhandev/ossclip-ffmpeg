@@ -1,4 +1,4 @@
-import type { ProviderName, SfxLevel } from "@ossclip/core";
+import type { CaptionThemeId, ProviderName, SfxLevel } from "@ossclip/core";
 
 /**
  * Wizard answers → the argv a user could have typed.
@@ -70,6 +70,11 @@ export interface ProduceExtras {
    * not be silently unofferable here (the pre-§132 union had already
    * drifted: it never listed "antigravity"). */
   llm?: ProviderName;
+  /** Caption visual theme preset (`default | founder | punch | boxed | minimal`).
+   * `"default"` is the CLI's default, so `produceArgv` elides it. */
+  captionTheme?: CaptionThemeId;
+  /** Opt-in AI caption phrase choreography (`--choreograph-captions`). */
+  choreographCaptions?: boolean;
 }
 
 export interface ProduceAnswers {
@@ -119,6 +124,10 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
   pushVal(argv, "--audience", e.audience);
   pushVal(argv, "--portrait", e.portrait);
   pushVal(argv, "--thumbnail-brief", e.thumbnailBrief);
+  if (e.captionTheme && e.captionTheme !== "default") {
+    argv.push("--caption-theme", e.captionTheme);
+  }
+  pushIf(argv, e.choreographCaptions === true, "--choreograph-captions");
   pushVal(argv, "--llm", e.llm);
 }
 

@@ -200,11 +200,14 @@ function buildBaseLiveProductionWithSplits(args: {
     words,
   );
   const { sfxCues: _bakedSfx, ...baseProps } = renderProps;
+  const effectiveCaptionTheme =
+    doc.captionTheme ?? renderProps.baseCaptionTheme ?? renderProps.captionTheme;
   const base: PlayerProductionProps = {
     ...baseProps,
     sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview, oldClockMap),
     captionLines: appliedCaptionLines,
     theme: resolveTheme(renderProps.baseTheme ?? renderProps.theme ?? defaultTheme, doc),
+    captionTheme: effectiveCaptionTheme,
     captionsHidden: renderProps.captionsHiddenByFlag === true || doc.captionsHidden === true,
     graphicsHidden: doc.graphicsHidden === true,
     colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
@@ -260,13 +263,14 @@ function maybeRebuildLiveCaptions(
   clockMap: TimeMap,
   doc: OverrideDoc,
   finalCues: SceneCue[],
-  settings: RawRenderProps["settings"],
+  renderProps: Pick<RawRenderProps, "settings" | "captionChoreography">,
 ): LiveCaptionTrack | undefined {
   if (!shouldRebuild || transcriptDoc === null) return undefined;
   const breakpoints = finalCues.filter((c) => c.kind !== "plain").flatMap((c) => [c.startSec, c.endSec]);
   return rebuildCaptionTrack(transcriptDoc, clockMap, doc, {
     breakpoints,
-    landscape: isLandscapeSettings(settings),
+    landscape: isLandscapeSettings(renderProps.settings),
+    choreography: renderProps.captionChoreography,
   });
 }
 
@@ -325,7 +329,7 @@ function finishLiveProductionOnClock(args: {
   const merged = doc.takeLooks !== undefined ? applyTakeLooks(overridden, doc.takeLooks, clockMap) : overridden;
   const { cues: shownFinal } = dropHiddenCues(merged, doc);
   const finalCues = applyStagePreviews(shownFinal, videoPreview, graphicPreview, clockMap);
-  const transcript = maybeRebuildLiveCaptions(transcriptDoc, rebuildCaptions, clockMap, doc, finalCues, renderProps.settings);
+  const transcript = maybeRebuildLiveCaptions(transcriptDoc, rebuildCaptions, clockMap, doc, finalCues, renderProps);
   return {
     props: attachResolvedRedactions(
       { ...props, sceneCues: finalCues, captionLines: transcript ? transcript.lines : props.captionLines },

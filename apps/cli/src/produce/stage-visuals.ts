@@ -27,7 +27,9 @@ import {
   wallpaperFile,
   wallpaperIndex,
   type AudioEnhancePreset,
+  type CaptionChoreography,
   type CaptionLine,
+  type CaptionThemeId,
   type ClipWindow,
   type ContentRect,
   type FaceBox,
@@ -60,7 +62,6 @@ import {
   frameWallpaperSource,
   resolveCoverInVideo,
   resolveProductionColorGrade,
-  resolveWatermark,
   resolveYoutube,
 } from "./flag-resolvers";
 import {
@@ -419,6 +420,10 @@ export async function runVisualsAndPropsStage(args: {
   overlayCues: OverlayCue[];
   resolvedRedactions: ResolvedRedaction[];
   addedSceneIssues: { id: string; reason: string }[];
+  captionTheme: CaptionThemeId;
+  baseCaptionTheme: CaptionThemeId;
+  captionChoreography?: CaptionChoreography;
+  watermark: boolean;
 }) {
   logPerSceneFraming(args.framingPlan, args.map, args.graphicCues, args.frame);
   const { colorGradeSpec, gradeLut } = await resolveColorGradeAssets({
@@ -435,7 +440,7 @@ export async function runVisualsAndPropsStage(args: {
     opts: args.opts, overrideDoc: args.overrideDoc, captionLines: args.captionLines,
     graphicCues: args.graphicCues, renderPublicDirPath: args.renderPublicDirPath,
   });
-  const watermark = resolveWatermark(args.opts.watermark, args.cfg.watermark);
+  const { watermark } = args;
   if (watermark) {
     console.log(
       `▸ watermark: "made with ossclip" in the top-left safe area` +
@@ -489,6 +494,9 @@ export async function runVisualsAndPropsStage(args: {
       colorGradeSpec,
       frameStyle,
       resolvedRedactions: args.resolvedRedactions,
+      captionTheme: args.captionTheme,
+      baseCaptionTheme: args.baseCaptionTheme,
+      captionChoreography: args.captionChoreography,
     }),
   };
   await writeFile(join(args.work, "render-props.json"), JSON.stringify(props, null, 2));

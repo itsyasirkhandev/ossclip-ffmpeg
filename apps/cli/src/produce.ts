@@ -22,7 +22,9 @@ import { formatPhaseLine } from "./phase-timing";
 import {
   beatCacheKeyCandidates,
   beatSheetCacheKey,
+  captionChoreographyCacheKey,
   clipWindowCacheKey,
+  priorCaptionChoreography,
   priorSfxPlan,
   transcriptCacheReusable,
 } from "./produce/cache-keys";
@@ -34,7 +36,11 @@ import {
 import {
   compileRedactPattern,
   frameWallpaperSource,
+  logCaptionThemeResolution,
   redactStyleFlag,
+  resolveChoreographCaptions,
+  resolveProductionCaptionTheme,
+  resolveWatermark,
   sfxFlag,
 } from "./produce/flag-resolvers";
 import {
@@ -80,16 +86,13 @@ import {
 import type { JumpCutsMode, ProduceOptions, ProduceResult } from "./produce/types";
 
 export {
-  beatCacheKeyCandidates, beatSheetCacheKey,
-  clipWindowCacheKey, compileRedactPattern,
-  defaultOutPath, dictionaryFlag, 
-  frameWallpaperSource, 
-  isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
-  mergeRedactions, planRenderPublicDir, planRenderSourceName,
-  planScreenshotSrcCopy, priorSfxPlan, readApprovedYoutubePack,
-  redactStyleFlag, renderCancellation, renderSignalAction, renderSignalPhaseOf,
-  reviewFlag,
-  sfxFlag, sideImageDestRel,
+  beatCacheKeyCandidates, beatSheetCacheKey, captionChoreographyCacheKey,
+  clipWindowCacheKey, compileRedactPattern, defaultOutPath, dictionaryFlag,
+  frameWallpaperSource, isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
+  mergeRedactions, planRenderPublicDir, planRenderSourceName, planScreenshotSrcCopy,
+  priorCaptionChoreography, priorSfxPlan, readApprovedYoutubePack, redactStyleFlag,
+  renderCancellation, renderSignalAction, renderSignalPhaseOf, resolveChoreographCaptions,
+  resolveProductionCaptionTheme, reviewFlag, sfxFlag, sideImageDestRel,
   thumbnailStep, transcriptCacheReusable, type JumpCutsMode,
   type ProduceOptions, type ProduceResult, type ThumbnailStepArgs,
 };
@@ -219,6 +222,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     provider: analyzed.provider,
     providerName: analyzed.providerName,
     llmFallbackName: analyzed.llmFallbackName,
+    choreographCaptionsOn: analyzed.choreographCaptionsOn,
     llmEffort: ingest.llmEffort,
     framingPlan: analyzed.framingPlan,
     frame: ingest.frame,
@@ -353,6 +357,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     sourceDuration: ingest.sourceProbe.duration,
     landscape: ingest.landscape,
     graphicCues,
+    captionChoreography: produced.captionChoreography,
     phases: ingest.phases,
   });
   const captionWork = reconcileCaptionEdits(overrideDoc, baseCaptionLines, map);
@@ -360,6 +365,11 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   const captionLines = captionWork.lines;
   const captionKeysReanchored = captionWork.reanchored;
   logAll(captionWork.log);
+  const captionThemeRes = resolveProductionCaptionTheme({
+    override: overrideDoc.captionTheme, flag: opts.captionTheme, config: ingest.cfg.captionTheme,
+  });
+  logCaptionThemeResolution(captionThemeRes);
+  const watermark = resolveWatermark(opts.watermark, ingest.cfg.watermark);
 
   const overlays = await runOverlaysAndSfxStage({
     opts,
@@ -378,6 +388,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     sceneCues,
     textRegions: routedState.textRegions,
     frame: ingest.frame,
+    captionTheme: captionThemeRes.theme,
+    faceBox: routedState.faceBox,
+    content: routedState.content,
+    watermark,
     phases: ingest.phases,
   });
 
@@ -411,6 +425,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     overlayPlan: overlays.overlayPlan,
     producerStamp: produced.producerStamp,
     theme,
+    captionTheme: captionThemeRes.theme,
+    captionChoreography: produced.captionChoreography,
     output: ingest.output,
     bloops: produced.bloops,
     retakeGroups: produced.retakeGroups,
@@ -465,6 +481,10 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     overlayCues: overlays.overlayCues,
     resolvedRedactions: motion.resolvedRedactions,
     addedSceneIssues,
+    captionTheme: captionThemeRes.theme,
+    baseCaptionTheme: captionThemeRes.baseTheme,
+    captionChoreography: produced.captionChoreography,
+    watermark,
   });
 
   if (
@@ -508,6 +528,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     sfxOn: produced.sfxOn,
     sfxLevel: produced.sfxLevel,
     audioEnhance: produced.audioEnhance,
+    baseCaptionTheme: captionThemeRes.baseTheme,
+    choreographCaptionsOn: analyzed.choreographCaptionsOn,
   });
 
   if (!opts.render) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { produceArgv, type ProduceAnswers } from "../src/interactive/produce-argv";
+import { extrasFor } from "../src/interactive/produce-wizard-options";
 import { jumpCutsFlag, reviewFlag } from "../src/produce";
 
 const answers = (over: Partial<ProduceAnswers> = {}): ProduceAnswers => ({
@@ -166,6 +167,39 @@ describe("wizard argv survives the real commander parse", () => {
     expect(() =>
       jumpCutsFlag(opts.addJumpCuts as boolean | undefined, opts.jumpCutsTyped as boolean),
     ).toThrow(/--add-jump-cuts contradicts --no-jump-cuts/);
+  });
+
+  it("lists captionTheme and choreographCaptions in the extras menu and round-trips both flags", async () => {
+    for (const graphics of [false, true]) {
+      const themeEntry = extrasFor(graphics).find((e) => e.value === "captionTheme");
+      expect(themeEntry?.hint).toBe("--caption-theme");
+      const choreoEntry = extrasFor(graphics).find((e) => e.value === "choreographCaptions");
+      expect(choreoEntry?.hint).toBe("--choreograph-captions");
+    }
+    expect(produceArgv(answers({ extras: { captionTheme: "founder" } }))).toEqual([
+      "produce", "./take.mp4", "--caption-theme", "founder",
+    ]);
+    expect(produceArgv(answers({ extras: { captionTheme: "default" } }))).toEqual([
+      "produce", "./take.mp4",
+    ]);
+    expect(produceArgv(answers({ extras: { choreographCaptions: true } }))).toEqual([
+      "produce", "./take.mp4", "--choreograph-captions",
+    ]);
+    expect(produceArgv(answers({ extras: { choreographCaptions: false } }))).toEqual([
+      "produce", "./take.mp4",
+    ]);
+    const opts = await parse(
+      produceArgv(
+        answers({
+          extras: {
+            captionTheme: "punch",
+            choreographCaptions: true,
+          },
+        }),
+      ),
+    );
+    expect(opts.captionTheme).toBe("punch");
+    expect(opts.choreographCaptions).toBe(true);
   });
 
   it("rejects an argv containing a flag the CLI does not define", async () => {

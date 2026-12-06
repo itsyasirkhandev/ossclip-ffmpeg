@@ -104,7 +104,8 @@ export const captionEditHandlers: EditHandlerMap<
   | "hideCaptionWords"
   | "restoreCaptionWords"
   | "cutWords"
-  | "rekeyCaptionKeys"> = {
+  | "rekeyCaptionKeys"
+  | "setCaptionTheme"> = {
   patchCaption: (state, action, commit) => {
     const key = captionKeyFor(action.srcStart);
     const was = captionEditWas(state.doc.captions, key, action.was);
@@ -260,5 +261,14 @@ export const captionEditHandlers: EditHandlerMap<
     const { doc, reports } = rekeyCaptionRecords(state.doc, action.mapping);
     for (const line of reports) console.warn(`caption re-key: ${line}`);
     return commit(doc);
+  },
+
+  setCaptionTheme: (state, action, commit) => {
+    if (action.value === state.doc.captionTheme) return state;
+    if (action.value === undefined) {
+      const { captionTheme: _dropped, ...rest } = state.doc;
+      return commit(rest);
+    }
+    return commit({ ...state.doc, captionTheme: action.value });
   },
 };

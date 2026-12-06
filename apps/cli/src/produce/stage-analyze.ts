@@ -46,7 +46,7 @@ import {
   retakeCutsFor,
   shouldRepairTranscript,
 } from "./editorial-resolvers";
-import { resolveYoutube } from "./flag-resolvers";
+import { resolveChoreographCaptions, resolveYoutube } from "./flag-resolvers";
 import type { MediaTools, ProduceOptions } from "./types";
 
 
@@ -176,8 +176,14 @@ function logRetakeSummary(
   }
 }
 
-function needsLlmProvider(opts: ProduceOptions, youtubeEnabled: boolean, runRepair: boolean): boolean {
+function needsLlmProvider(
+  opts: ProduceOptions,
+  youtubeEnabled: boolean,
+  runRepair: boolean,
+  choreographCaptionsOn: boolean,
+): boolean {
   if (opts.produce === true || youtubeEnabled || opts.provider !== undefined) return true;
+  if (choreographCaptionsOn && !opts.scenes && opts.captions !== false) return true;
   return !process.env.VITEST && runRepair;
 }
 
@@ -193,6 +199,10 @@ function createLlmProviderIfNeeded(args: {
       ? fallbackProviderName(providerName, process.env, binOnPath)
       : undefined;
   const youtubeEnabled = resolveYoutube(opts.youtube, cfg.youtube);
+  const choreographCaptionsOn = resolveChoreographCaptions(
+    opts.choreographCaptions,
+    cfg.choreographCaptions,
+  );
   const runRepair = shouldRepairTranscript({
     repair: opts.repair,
     captions: opts.captions,
@@ -200,7 +210,7 @@ function createLlmProviderIfNeeded(args: {
     youtube: youtubeEnabled,
   });
   let provider: LlmProvider | null = null;
-  if (needsLlmProvider(opts, youtubeEnabled, runRepair)) {
+  if (needsLlmProvider(opts, youtubeEnabled, runRepair, choreographCaptionsOn)) {
     if (!opts.provider) console.log(detectionLine(providerName));
     provider = createTieredProvider(providerName, {
       model: opts.llmModel,
@@ -210,7 +220,7 @@ function createLlmProviderIfNeeded(args: {
       effort: llmEffort,
     });
   }
-  return { providerName, llmFallbackName, youtubeEnabled, runRepair, provider };
+  return { providerName, llmFallbackName, youtubeEnabled, choreographCaptionsOn, runRepair, provider };
 }
 
 function buildRepairKey(args: {

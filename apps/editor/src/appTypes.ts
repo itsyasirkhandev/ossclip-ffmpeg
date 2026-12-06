@@ -1,12 +1,21 @@
 import type { ProductionCompProps } from "@ossclip/renderer/composition";
-import type { Background, CaptionKeyMigration, SceneCue, Theme } from "@ossclip/core/browser";
+import type {
+  Background,
+  CaptionChoreography,
+  CaptionKeyMigration,
+  CaptionThemeId,
+  SceneCue,
+  Theme,
+} from "@ossclip/core/browser";
 import { anchorCaptionLines, migrationLossNotices } from "./captionAnchors";
 
 export const STAGE_PAD = 32;
 export const TRANSCRIPT_WIDTH_KEY = "ossclip.transcriptWidth";
 export const clampTranscriptWidth = (w: number): number => Math.min(640, Math.max(220, w));
 
-export type PlayerProductionProps = ProductionCompProps & Record<string, unknown>;
+export type PlayerProductionProps = ProductionCompProps & {
+  captionTheme?: CaptionThemeId;
+} & Record<string, unknown>;
 
 /**
  * The Transcript panel's clock mapping when its lines were REBUILT on the
@@ -27,6 +36,10 @@ export type RawRenderProps = PlayerProductionProps & {
   baseTheme?: Theme;
   /** Pre-edit caption lines, mirroring `baseSceneCues`. */
   baseCaptionLines?: PlayerProductionProps["captionLines"];
+  /** Baseline caption theme before `overrides.json` is applied. */
+  baseCaptionTheme?: CaptionThemeId;
+  /** Validated caption choreography from `render-props.json`. */
+  captionChoreography?: CaptionChoreography;
   /** True only when the last produce was run with `--no-captions`. */
   captionsHiddenByFlag?: boolean;
   /** Added graphics the last produce run skipped or dropped, with reasons. */

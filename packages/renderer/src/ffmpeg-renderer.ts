@@ -5,6 +5,7 @@ import { isAbsolute, join, resolve } from "node:path";
 import { loadConfig, parseFfmpegProgress } from "@ossclip/core";
 import { defaultTheme, frameGeometry } from "@ossclip/core/browser";
 import {
+  captionThemeFor,
   cardRect,
   colorGradePropsFor,
   overlayBoxForCue,
@@ -130,6 +131,23 @@ function resolveOneFfmpegOverlay(
   return rect ? toPixelOverlaySpec(filePath, cue, rect, frameSize.width, frameSize.height) : null;
 }
 
+function buildOverlayGeometryArgs(
+  props: ProductionCompProps,
+  frame: { width: number; height: number },
+) {
+  const captionTheme = captionThemeFor(props.captionTheme);
+  return {
+    captionLines: props.captionLines ?? [],
+    sceneCues: props.sceneCues ?? [],
+    sourceTextRegions: props.sourceTextRegions ?? [],
+    captionsHidden: props.captionsHidden,
+    frame,
+    captionTheme: captionTheme !== "default" ? captionTheme : undefined,
+    face: props.face,
+    watermark: showWatermark(props.watermark),
+  };
+}
+
 function resolveFfmpegOverlaySpecs(
   props: ProductionCompProps,
   publicDir: string,
@@ -139,13 +157,7 @@ function resolveFfmpegOverlaySpecs(
   const resolved = overlayCuesFor(props.overlayCues);
   if (resolved.length === 0) return [];
   const frameSize = { width, height };
-  const geom = overlayGeometryFor({
-    captionLines: props.captionLines ?? [],
-    sceneCues: props.sceneCues ?? [],
-    sourceTextRegions: props.sourceTextRegions ?? [],
-    captionsHidden: props.captionsHidden,
-    frame: frameSize,
-  });
+  const geom = overlayGeometryFor(buildOverlayGeometryArgs(props, frameSize));
   const fps = props.settings?.fps ?? 30;
   return resolved
     .map((cue) => resolveOneFfmpegOverlay(cue, publicDir, fps, frameSize, geom))
@@ -188,6 +200,9 @@ async function prepareAssFile(
     ctaWindow: props.ctaWindow,
     sourceTextRegions: props.sourceTextRegions,
     hideDuring: cardWindows.length > 0 ? cardWindows : undefined,
+    captionTheme: props.captionTheme,
+    face: props.face,
+    watermark: showWatermark(props.watermark),
   });
   await writeFile(assPath, assContent, "utf8");
   const assFontsDir = resolveCaptionFontsDir(publicDir, props.captionLines);

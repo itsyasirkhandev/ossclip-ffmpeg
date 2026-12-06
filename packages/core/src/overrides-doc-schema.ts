@@ -1,4 +1,5 @@
 import { z } from "zod/v4";
+import { CaptionThemeIdSchema } from "./captions";
 import { ColorGradeSchema } from "./color-grade";
 import { FrameStyleSchema } from "./frame-style";
 import { ThemeSchema, type Theme } from "./scene-schema";
@@ -39,6 +40,11 @@ const TakeLookEntryInputSchema = z.object({
 export const OverrideDocSchema = z.object({
   /** Global style tokens — the look is a system, so these are not per-element. */
   theme: ThemeOverrideSchema.default({}),
+  /**
+   * Optional per-project caption theme preset (`default`, `founder`, `punch`,
+   * `boxed`, `minimal`). Wins over `--caption-theme` and `~/.ossclip/config.json`.
+   */
+  captionTheme: CaptionThemeIdSchema.optional(),
   /**
    * Doc-global color grade — the `ColorGradeSchema` shape, or `false` for
    * "explicitly no grade on this project". Doc-global like `theme`: a grade

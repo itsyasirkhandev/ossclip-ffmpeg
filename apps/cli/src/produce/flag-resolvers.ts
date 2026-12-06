@@ -3,6 +3,8 @@ import { basename, extname, isAbsolute, join } from "node:path";
 import {
   AudioEnhancePreset,
   AudioEnhancePresetSchema,
+  CAPTION_THEME_IDS,
+  CaptionThemeIdSchema,
   CONFIG_DIR,
   REDACTION_STYLES,
   RedactionStyleSchema,
@@ -12,6 +14,7 @@ import {
   SfxLevelSchema,
   wallpaperFile,
   wallpaperIndex,
+  type CaptionThemeId,
   type ColorGrade,
   type RedactionStyle,
   type ResolutionChoice,
@@ -150,6 +153,80 @@ export function sfxFlag(
  */
 export function resolveSfx(flag: boolean | undefined, configValue: unknown): boolean {
   return flag ?? configValue === true;
+}
+
+/**
+ * The effective `--choreograph-captions` switch: a typed flag wins (`--no-choreograph-captions`
+ * beats config-on), and only then does the config's `choreographCaptions` supply the default
+ * (`=== true`, never truthy).
+ */
+export function resolveChoreographCaptions(
+  flag: boolean | undefined,
+  configValue: unknown,
+): boolean {
+  return flag ?? configValue === true;
+}
+
+/**
+ * The effective caption theme across all three surfaces:
+ * `override > flag > config > "default"`.
+ * Also returns `baseTheme` (the pre-override resolution from `flag > config > "default"`)
+ * so `render-props.json` and `command.json` can preserve the CLI/config baseline.
+ */
+export function resolveProductionCaptionTheme(p: {
+  override?: CaptionThemeId;
+  flag?: CaptionThemeId;
+  config?: unknown;
+}): {
+  theme: CaptionThemeId;
+  baseTheme: CaptionThemeId;
+  source?: "override" | "flag" | "config";
+  warning?: string;
+} {
+  let baseTheme: CaptionThemeId = "default";
+  let baseSource: "flag" | "config" | undefined;
+  let warning: string | undefined;
+
+  if (p.flag !== undefined) {
+    baseTheme = p.flag;
+    baseSource = "flag";
+  } else if (p.config !== undefined) {
+    const parsed = CaptionThemeIdSchema.safeParse(p.config);
+    if (parsed.success) {
+      baseTheme = parsed.data;
+      baseSource = "config";
+    } else {
+      warning = `⚠ config captionTheme ignored — expected one of ${CAPTION_THEME_IDS.join(", ")}, using default`;
+    }
+  }
+
+  if (p.override !== undefined) {
+    return {
+      theme: p.override,
+      baseTheme,
+      source: "override",
+      ...(warning ? { warning } : {}),
+    };
+  }
+
+  return {
+    theme: baseTheme,
+    baseTheme,
+    ...(baseSource ? { source: baseSource } : {}),
+    ...(warning ? { warning } : {}),
+  };
+}
+
+export function logCaptionThemeResolution(res: ReturnType<typeof resolveProductionCaptionTheme>): void {
+  if (res.warning) console.log(res.warning);
+  if (res.theme === "default") return;
+  const note =
+    res.source === "config"
+      ? " (from config; --caption-theme overrides)"
+      : res.source === "override"
+        ? " (from overrides.json)"
+        : "";
+  console.log(`▸ caption theme: ${res.theme}${note}`);
 }
 
 /**

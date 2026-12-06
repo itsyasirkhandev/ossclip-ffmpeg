@@ -19,6 +19,8 @@ import {
   type Analysis,
   type AppliedRepair,
   type BeatsValidationIssue,
+  type CaptionChoreography,
+  type CaptionThemeId,
   type ClipWindow,
   type FaceBox,
   type FramingSegment,
@@ -314,6 +316,8 @@ export async function runRedactionReportAndMotionStage(
     sfxPlan: { level: SfxLevel; placements: SfxPlacement[] } | undefined;
     overlayPlan: ProductionOverlays | undefined;
     theme: Theme;
+    captionTheme: CaptionThemeId;
+    captionChoreography?: CaptionChoreography;
     output: { width: number; height: number };
     framingPlan: NormalizePlan | null;
   },
@@ -347,6 +351,8 @@ export async function runRedactionReportAndMotionStage(
     producer: args.producerStamp,
     ...(autoRedactions.length > 0 ? { redactions: autoRedactions } : {}),
     theme: args.theme,
+    ...(args.captionTheme !== "default" ? { captionTheme: args.captionTheme } : {}),
+    ...(args.captionChoreography ? { captionChoreography: args.captionChoreography } : {}),
     render: { width: args.output.width, height: args.output.height, fps: 30 },
   };
   await writeFile(join(work, "production.json"), JSON.stringify(production, null, 2));
