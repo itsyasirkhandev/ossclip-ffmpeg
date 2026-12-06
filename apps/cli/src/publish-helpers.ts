@@ -89,12 +89,14 @@ function formatConnectedTargets(targets: PublishTarget[]): string {
 }
 
 function filterByPlatforms(targets: PublishTarget[], platforms: string[]): PublishTarget[] {
+  const connectedProviders = new Set(targets.map((t) => t.provider));
   for (const p of platforms) {
-    if (!targets.some((t) => t.provider === p)) {
+    if (!connectedProviders.has(p)) {
       throw new Error(`no connected ${p} account in Postiz. Connected:\n${formatConnectedTargets(targets)}`);
     }
   }
-  return targets.filter((t) => platforms.includes(t.provider));
+  const platformSet = new Set(platforms);
+  return targets.filter((t) => platformSet.has(t.provider));
 }
 
 function pickByAccountIds(
@@ -102,9 +104,10 @@ function pickByAccountIds(
   allTargets: PublishTarget[],
   accountIds: string[],
 ): PublishTarget[] {
+  const poolById = new Map(pool.map((t) => [t.id, t]));
   const picked: PublishTarget[] = [];
   for (const id of accountIds) {
-    const hit = pool.find((t) => t.id === id);
+    const hit = poolById.get(id);
     if (!hit) throw new Error(`no integration with id "${id}". Connected:\n${formatConnectedTargets(allTargets)}`);
     picked.push(hit);
   }
@@ -255,12 +258,12 @@ export function describeUpload(mode: DeliveryMode, plan: DeliveryPlan | null): s
 async function listPublishPackCandidates(workdir: string): Promise<string[] | null> {
   const approved = join(workdir, YOUTUBE_APPROVED_BASENAME);
   try {
-    const caches: Array<{ path: string; mtime: number }> = [];
-    for (const name of await readdir(workdir)) {
-      if (!/^youtube-.+\.json$/.test(name) || name === YOUTUBE_APPROVED_BASENAME) continue;
-      const path = join(workdir, name);
-      caches.push({ path, mtime: (await stat(path)).mtimeMs });
-    }
+    const cachePaths = (await readdir(workdir))
+      .filter((name) => /^youtube-.+\.json$/.test(name) && name !== YOUTUBE_APPROVED_BASENAME)
+      .map((name) => join(workdir, name));
+    const caches = await Promise.all(
+      cachePaths.map(async (path) => ({ path, mtime: (await stat(path)).mtimeMs })),
+    );
     caches.sort((a, b) => b.mtime - a.mtime);
     return [approved, ...caches.map((c) => c.path)];
   } catch {
@@ -399,8 +402,13 @@ export async function encodeCappedVariants(
   runEnsure: (sizeCapBytes: number) => Promise<{ path: string }>,
 ): Promise<Map<number, string>> {
   const cappedPaths = new Map<number, string>();
-  for (const capBytes of capGroups.keys()) {
+  const caps = [...capGroups.keys()];
+  const encodeAt = async (index: number): Promise<void> => {
+    if (index >= caps.length) return;
+    const capBytes = caps[index]!;
     cappedPaths.set(capBytes, (await runEnsure(capBytes)).path);
-  }
+    await encodeAt(index + 1);
+  };
+  await encodeAt(0);
   return cappedPaths;
 }

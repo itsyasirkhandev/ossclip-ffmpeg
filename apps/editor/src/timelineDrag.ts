@@ -292,14 +292,18 @@ export function setupTimelineDragListeners(ctx: {
       lastPageRef.current = now;
     }
   };
-  const isGestureLive = (): boolean =>
-    scrubbingRef.current ||
-    blockPressRef.current?.moved === true ||
-    sfxPressRef.current?.moved === true ||
-    overlayPressRef.current?.moved === true ||
-    dragRef.current !== null ||
-    takeTrimRef.current !== null ||
-    seamTrimRef.current !== null;
+  const isGestureLive = (): boolean => {
+    const flags = [
+      scrubbingRef.current,
+      Boolean(blockPressRef.current?.moved),
+      Boolean(sfxPressRef.current?.moved),
+      Boolean(overlayPressRef.current?.moved),
+      dragRef.current !== null,
+      takeTrimRef.current !== null,
+      seamTrimRef.current !== null,
+    ];
+    return flags.some(Boolean);
+  };
 
   const moveSfx = (e: MouseEvent): boolean => {
     const sfxPress = sfxPressRef.current;
@@ -434,14 +438,16 @@ export function setupTimelineDragListeners(ctx: {
     return true;
   };
 
+  const moveScrub = (e: MouseEvent): boolean => {
+    if (!scrubbingRef.current) return false;
+    seekTrack(e.clientX);
+    return true;
+  };
+
   const onMove = (e: MouseEvent) => {
     if (isGestureLive()) pageAtEdge(e.clientX);
-    if (moveSfx(e) || moveOverlay(e) || moveBlur(e)) return;
-    if (scrubbingRef.current) {
-      seekTrack(e.clientX);
-      return;
-    }
-    if (moveBlock(e) || moveSeamTrim(e) || moveTakeTrim(e)) return;
+    const handlers = [moveSfx, moveOverlay, moveBlur, moveScrub, moveBlock, moveSeamTrim, moveTakeTrim];
+    if (handlers.some((handle) => handle(e))) return;
     moveEdge(e);
   };
 

@@ -68,6 +68,25 @@ function resolveWordAriaLabel(
     .join(", ");
 }
 
+const STRIP_STEP_MAP: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+function findSteppedFocusIndex(
+  at: number,
+  step: number,
+  length: number,
+  canFocus: (idx: number) => boolean,
+): number | null {
+  for (let j = at + step; j >= 0 && j < length; j += step) {
+    if (canFocus(j)) return j;
+  }
+  return null;
+}
+
 function nextStripIndex(
   key: string,
   at: number,
@@ -75,18 +94,24 @@ function nextStripIndex(
   blockWordSet: ReadonlySet<number>,
   pickingStart: boolean,
 ): number | null {
-  const stepMap: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
-  const step = stepMap[key];
   const canFocus = (idx: number) => !pickingStart || blockWordSet.has(windowWordIndices[idx] ?? -1);
-  if (step !== undefined) {
-    let j = at + step;
-    while (j >= 0 && j < windowWordIndices.length && !canFocus(j)) j += step;
-    return j >= 0 && j < windowWordIndices.length ? j : null;
-  }
+  const step = STRIP_STEP_MAP[key];
+  if (step !== undefined) return findSteppedFocusIndex(at, step, windowWordIndices.length, canFocus);
   if (key !== "Home" && key !== "End") return null;
   const order = windowWordIndices.map((_, j) => j);
   if (key === "End") order.reverse();
   return order.find(canFocus) ?? null;
+}
+
+function resolveWordTextColor(opts: {
+  cut: boolean;
+  isNow: boolean;
+  disabled: boolean;
+}): string | undefined {
+  if (opts.disabled) return GRAPHIC_EDITOR_TOKENS.faint;
+  if (opts.isNow) return GRAPHIC_EDITOR_TOKENS.play;
+  if (opts.cut) return GRAPHIC_EDITOR_TOKENS.faint;
+  return undefined;
 }
 
 function buildWordTextStyle(opts: {
@@ -96,14 +121,16 @@ function buildWordTextStyle(opts: {
   pickingStart: boolean;
   disabled: boolean;
 }): React.CSSProperties {
+  const color = resolveWordTextColor(opts);
+  const pickingStyle = opts.pickingStart
+    ? { ...(opts.disabled ? {} : wordPickable), ...(opts.isStart ? wordCurrent : {}) }
+    : {};
   return {
     ...wordTxt,
-    ...(opts.cut ? { textDecoration: "line-through", color: GRAPHIC_EDITOR_TOKENS.faint } : {}),
-    ...(opts.isNow ? { color: GRAPHIC_EDITOR_TOKENS.play } : {}),
+    ...(opts.cut ? { textDecoration: "line-through" } : {}),
     ...(opts.isStart ? wordStartStyle : {}),
-    ...(opts.pickingStart && !opts.disabled ? wordPickable : {}),
-    ...(opts.pickingStart && opts.isStart ? wordCurrent : {}),
-    ...(opts.disabled ? { color: GRAPHIC_EDITOR_TOKENS.faint } : {}),
+    ...pickingStyle,
+    ...(color ? { color } : {}),
   };
 }
 

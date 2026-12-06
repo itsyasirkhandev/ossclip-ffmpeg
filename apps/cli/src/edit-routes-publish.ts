@@ -61,8 +61,10 @@ async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
   if (!configured.ok) return send(200, { configured: false, reason: configured.message });
   const cmd = await ctx.readCommandRecord();
   const out = cmd ? recordedOutPath(cmd) : null;
-  const pack = await ctx.currentYoutubePack();
-  const durationSec = await probeDurationLenient(ctx, out);
+  const [pack, durationSec] = await Promise.all([
+    ctx.currentYoutubePack(),
+    probeDurationLenient(ctx, out),
+  ]);
   try {
     const provider = createPostizProvider({
       baseUrl: configured.baseUrl,

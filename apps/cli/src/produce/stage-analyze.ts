@@ -99,6 +99,22 @@ function detectBloopsAndRetakes(
   return { bloops, retakesEnabled, retakeGroups, retakes };
 }
 
+async function tryReadTakeWav(
+  cleanup: ProduceOptions["cleanup"],
+  hasTakeCuts: boolean,
+  audioPath: string,
+): Promise<Wav16Mono | null> {
+  if (cleanup === "exact" || !hasTakeCuts) return null;
+  try {
+    return await readWav16Mono(audioPath);
+  } catch (err) {
+    console.log(
+      `  ⚠ take cuts left on their word stamps (${(err as Error).message.split("\n")[0]})`,
+    );
+    return null;
+  }
+}
+
 async function runCutAnalysis(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -112,16 +128,7 @@ async function runCutAnalysis(args: {
   const { bloops, retakesEnabled, retakeGroups, retakes } = detectBloopsAndRetakes(
     opts, transcript, analysis, silences,
   );
-  let takeWav: Wav16Mono | null = null;
-  if (opts.cleanup !== "exact" && (bloops.length > 0 || retakes.length > 0)) {
-    try {
-      takeWav = await readWav16Mono(audioPath);
-    } catch (err) {
-      console.log(
-        `  ⚠ take cuts left on their word stamps (${(err as Error).message.split("\n")[0]})`,
-      );
-    }
-  }
+  const takeWav = await tryReadTakeWav(opts.cleanup, bloops.length > 0 || retakes.length > 0, audioPath);
   const intoGaps = <T extends WordedTakeCut>(cuts: readonly T[], words: readonly Word[]) =>
     takeWav
       ? snapTakeCuts(cuts, words, takeWav.samples, takeWav.sampleRate, {
@@ -308,6 +315,27 @@ async function runFreshRepairs(args: {
   return { transcript: result.transcript, repairs: result.applied };
 }
 
+function findRepairCachePath(
+  work: string,
+  providerName: ProviderName,
+  llmFallbackName: ProviderName | undefined,
+  repairKeyFor: (p: string) => string,
+): string | null {
+  const providers = llmFallbackName ? [providerName, llmFallbackName] : [providerName];
+  const candidates = providers.map((p) => join(work, `repairs-${repairKeyFor(p)}.json`));
+  return candidates.find((p) => existsSync(p)) ?? null;
+}
+
+function logAppliedRepairs(repairs: readonly AppliedRepair[]): void {
+  for (const r of repairs) {
+    console.log(
+      r.applied
+        ? `  ▸ repaired "${r.heard}" → "${r.correction}"`
+        : `  ⚠ repair refused: "${r.heard}" → "${r.correction}" (${r.rejected})`,
+    );
+  }
+}
+
 async function runTranscriptRepairStep(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -338,13 +366,9 @@ async function runTranscriptRepairStep(args: {
       words: rawTranscript.words.map((w) => w.text),
       llmEffort,
     });
-  const repairCacheCandidates = [providerName, ...(llmFallbackName ? [llmFallbackName] : [])].map(
-    (p) => join(work, `repairs-${repairKeyFor(p)}.json`),
-  );
-  const repairCache =
-    repairCacheCandidates.find((p) => existsSync(p)) ?? repairCacheCandidates[0]!;
+  const repairCache = findRepairCachePath(work, providerName, llmFallbackName, repairKeyFor);
   let out: { transcript: Transcript; repairs: AppliedRepair[] };
-  if (existsSync(repairCache)) {
+  if (repairCache !== null) {
     out = await loadCachedRepairs(repairCache, rawTranscript, dictionary, speaker, isCut);
   } else if (provider && runRepair) {
     out = await runFreshRepairs({ opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases });
@@ -352,13 +376,7 @@ async function runTranscriptRepairStep(args: {
     return { transcript: rawTranscript, repairs: [] };
   }
 
-  for (const r of out.repairs) {
-    console.log(
-      r.applied
-        ? `  ▸ repaired "${r.heard}" → "${r.correction}"`
-        : `  ⚠ repair refused: "${r.heard}" → "${r.correction}" (${r.rejected})`,
-    );
-  }
+  logAppliedRepairs(out.repairs);
   return out;
 }
 
@@ -435,6 +453,7 @@ export async function runAnalyzeStage(args: {
     llmEffort: args.llmEffort,
   });
   const rawTranscript = args.transcript;
+  // Keep repair and framing strictly sequential so their TTY StageAnimator sessions never collide on stdout.
   const repaired = await runTranscriptRepairStep({
     opts: args.opts,
     cfg: args.cfg,
@@ -449,20 +468,19 @@ export async function runAnalyzeStage(args: {
     cutlist: cut.cutlist,
     phases: args.phases,
   });
-  const framingPlan = await runFramingMeasurementStep({
-    detection: args.detection,
-    sourceDuration: args.sourceDuration,
-    tools: args.tools,
-    input: args.input,
-    work: args.work,
-    frame: args.frame,
-  });
   return {
     ...cut,
     ...llm,
     rawTranscript,
     transcript: repaired.transcript,
     repairs: repaired.repairs,
-    framingPlan,
+    framingPlan: await runFramingMeasurementStep({
+      detection: args.detection,
+      sourceDuration: args.sourceDuration,
+      tools: args.tools,
+      input: args.input,
+      work: args.work,
+      frame: args.frame,
+    }),
   };
 }

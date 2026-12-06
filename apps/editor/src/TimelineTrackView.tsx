@@ -229,22 +229,34 @@ function sceneBlockVolumeBadge(vol: number | undefined): string | null {
   return vol === 0 ? "MUTE" : `${Math.round(vol * 100)}%`;
 }
 
+function activeBlockRange(
+  cue: TimelineProps["cues"][number],
+  dragPreview: TimelineState["dragPreview"],
+  takeTrimPreview: TimelineState["takeTrimPreview"],
+): { isDragging: boolean; startSec: number; endSec: number } {
+  if (
+    takeTrimPreview !== null &&
+    takeTrimPreview.sceneId === cue.id &&
+    Math.abs(takeTrimPreview.pieceStart - cue.startSec) < 1e-6
+  ) {
+    return { isDragging: true, startSec: takeTrimPreview.startSec, endSec: takeTrimPreview.endSec };
+  }
+  if (dragPreview?.sceneId === cue.id) {
+    return { isDragging: true, startSec: dragPreview.startSec, endSec: dragPreview.endSec };
+  }
+  return { isDragging: false, startSec: cue.startSec, endSec: cue.endSec };
+}
+
 function resolveBlockLayout(
   cue: TimelineProps["cues"][number],
   durationSec: number,
   dragPreview: TimelineState["dragPreview"],
   takeTrimPreview: TimelineState["takeTrimPreview"],
 ) {
-  const isTrimming =
-    takeTrimPreview !== null &&
-    takeTrimPreview.sceneId === cue.id &&
-    Math.abs(takeTrimPreview.pieceStart - cue.startSec) < 1e-6;
-  const isDrag = dragPreview?.sceneId === cue.id;
-  const isDragging = isTrimming || isDrag;
-  const startSec = isTrimming ? takeTrimPreview.startSec : isDrag ? dragPreview!.startSec : cue.startSec;
-  const endSec = isTrimming ? takeTrimPreview.endSec : isDrag ? dragPreview!.endSec : cue.endSec;
-  const left = durationSec > 0 ? (startSec / durationSec) * 100 : 0;
-  const width = durationSec > 0 ? Math.max(0, ((endSec - startSec) / durationSec) * 100) : 0;
+  const { isDragging, startSec, endSec } = activeBlockRange(cue, dragPreview, takeTrimPreview);
+  if (durationSec <= 0) return { isDragging, left: 0, width: 0 };
+  const left = (startSec / durationSec) * 100;
+  const width = Math.max(0, ((endSec - startSec) / durationSec) * 100);
   return { isDragging, left, width };
 }
 
@@ -302,6 +314,30 @@ const TimelineBlockLabel: React.FC<{
   return <span style={style}>{cue.kept !== undefined ? "KEPT" : cue.id}</span>;
 };
 
+function buildSceneBlockBoxStyle(opts: {
+  isPlain: boolean;
+  isDragging: boolean;
+  isSelected: boolean;
+  isKept: boolean;
+  left: number;
+  width: number;
+  thumb: string | undefined;
+}): React.CSSProperties {
+  const laneStyle = opts.isPlain
+    ? { ...V1_BOX, cursor: "default" as const }
+    : { ...V2_BOX, containerType: "inline-size" as const, cursor: "grab" as const };
+  const zIndex = opts.isDragging ? 4 : opts.isSelected ? 3 : 1;
+  return {
+    ...block,
+    ...laneStyle,
+    left: `${opts.left}%`,
+    width: `${opts.width}%`,
+    zIndex,
+    ...sceneBlockColors(opts.isSelected, opts.isKept, opts.isPlain),
+    ...sceneBlockThumbStyle(opts.thumb),
+  };
+}
+
 function computeSceneBlockView(
   cue: TimelineProps["cues"][number],
   props: TimelineProps,
@@ -311,21 +347,65 @@ function computeSceneBlockView(
   const { isDragging, left, width } = resolveBlockLayout(cue, props.durationSec, s.dragPreview, s.takeTrimPreview);
   const isSelected = s.lookPiece !== undefined ? s.lookPiece === cue : props.selection?.sceneId === cue.id;
   const volumeBadge = sceneBlockVolumeBadge(cue.video?.volume);
-  const graphicBadges = isPlain ? 0 : (volumeBadge !== null ? 1 : 0) + (cue.pinned ? 1 : 0);
+  const badgeCount = Number(volumeBadge !== null) + Number(Boolean(cue.pinned));
+  const graphicBadges = isPlain ? 0 : badgeCount;
   const thumb = resolveBlockThumb(cue, props.toSourceSec, s.takeThumbs);
-  const boxStyle: React.CSSProperties = {
-    ...block,
-    ...(isPlain ? V1_BOX : V2_BOX),
-    ...(isPlain ? {} : { containerType: "inline-size" as const }),
-    cursor: isPlain ? "default" : "grab",
-    left: `${left}%`,
-    width: `${width}%`,
-    zIndex: isDragging ? 4 : isSelected ? 3 : 1,
-    ...sceneBlockColors(isSelected, cue.kept !== undefined, isPlain),
-    ...sceneBlockThumbStyle(thumb),
-  };
+  const boxStyle = buildSceneBlockBoxStyle({
+    isPlain,
+    isDragging,
+    isSelected,
+    isKept: cue.kept !== undefined,
+    left,
+    width,
+    thumb,
+  });
   return { isPlain, isSelected, left, width, boxStyle, thumb, volumeBadge, graphicBadges };
 }
+
+const TimelineBlockHandles: React.FC<{
+  cue: TimelineProps["cues"][number];
+  isPlain: boolean;
+  isSelected: boolean;
+  pinSourceSec: TimelineProps["pinSourceSec"];
+  beginEdgeDrag: TimelineState["beginEdgeDrag"];
+  beginTakeTrim: TimelineState["beginTakeTrim"];
+}> = ({ cue, isPlain, isSelected, pinSourceSec, beginEdgeDrag, beginTakeTrim }) => {
+  if (!isPlain) {
+    return (
+      <TimelineGraphicBlockHandles
+        pinned={Boolean(cue.pinned)}
+        isSelected={isSelected}
+        onStartDrag={beginEdgeDrag(cue, "start")}
+        onEndDrag={beginEdgeDrag(cue, "end")}
+      />
+    );
+  }
+  if (!pinSourceSec) return null;
+  return (
+    <TimelineTakeTrimHandles
+      cueId={cue.id}
+      isSelected={isSelected}
+      onStartTrim={beginTakeTrim(cue, "start")}
+      onEndTrim={beginTakeTrim(cue, "end")}
+    />
+  );
+};
+
+const TimelineBlockHatch: React.FC<{
+  cue: TimelineProps["cues"][number];
+  left: number;
+  width: number;
+}> = ({ cue, left, width }) => (
+  <div
+    data-testid={`timeline-hatch-${cue.id}`}
+    data-piece-start={cue.startSec.toFixed(3)}
+    style={{ ...hatch, ...V1_BOX, left: `${left}%`, width: `${width}%` }}
+  >
+    <span className="ossclip-lane-label ossclip-hatch-label" style={hatchLabel}>
+      {cue.video?.volume === 0 ? "no picture · muted" : "audio only"}
+    </span>
+  </div>
+);
 
 const TimelineSceneBlock: React.FC<{
   cue: TimelineProps["cues"][number];
@@ -336,6 +416,7 @@ const TimelineSceneBlock: React.FC<{
   const { trackRef, blockPressRef, beginEdgeDrag, beginTakeTrim, lookMode } = s;
   const { isPlain, isSelected, left, width, boxStyle, thumb, volumeBadge, graphicBadges } =
     computeSceneBlockView(cue, props, s);
+  const showHatch = !isPlain && pictureHidden(cue.layout);
   return (
     <>
       <div
@@ -373,33 +454,16 @@ const TimelineSceneBlock: React.FC<{
             {volumeBadge}
           </span>
         ) : null}
-        {!isPlain ? (
-          <TimelineGraphicBlockHandles
-            pinned={Boolean(cue.pinned)}
-            isSelected={isSelected}
-            onStartDrag={beginEdgeDrag(cue, "start")}
-            onEndDrag={beginEdgeDrag(cue, "end")}
-          />
-        ) : pinSourceSec ? (
-          <TimelineTakeTrimHandles
-            cueId={cue.id}
-            isSelected={isSelected}
-            onStartTrim={beginTakeTrim(cue, "start")}
-            onEndTrim={beginTakeTrim(cue, "end")}
-          />
-        ) : null}
+        <TimelineBlockHandles
+          cue={cue}
+          isPlain={isPlain}
+          isSelected={isSelected}
+          pinSourceSec={pinSourceSec}
+          beginEdgeDrag={beginEdgeDrag}
+          beginTakeTrim={beginTakeTrim}
+        />
       </div>
-      {!isPlain && pictureHidden(cue.layout) ? (
-        <div
-          data-testid={`timeline-hatch-${cue.id}`}
-          data-piece-start={cue.startSec.toFixed(3)}
-          style={{ ...hatch, ...V1_BOX, left: `${left}%`, width: `${width}%` }}
-        >
-          <span className="ossclip-lane-label ossclip-hatch-label" style={hatchLabel}>
-            {cue.video?.volume === 0 ? "no picture · muted" : "audio only"}
-          </span>
-        </div>
-      ) : null}
+      {showHatch ? <TimelineBlockHatch cue={cue} left={left} width={width} /> : null}
     </>
   );
 };

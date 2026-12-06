@@ -285,7 +285,7 @@ function dedupe(list: CandidateUrl[]): CandidateUrl[] {
 /** The page's `<link rel="manifest">`, resolved and http(s) only, if it has one. */
 export function manifestUrl(html: string, pageUrl: string): string | undefined {
   for (const tag of startTags(html)) {
-    if (tag.name === "link" && relTokens(tag).includes("manifest")) {
+    if (tag.name === "link" && new Set(relTokens(tag)).has("manifest")) {
       const url = resolveHttp(tag.attrs.get("href"), pageUrl);
       if (url !== undefined) return url;
     }

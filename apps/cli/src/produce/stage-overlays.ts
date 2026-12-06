@@ -405,8 +405,9 @@ function logOverlayDrops(
   for (const d of appliedOverlays.dropped) {
     overlayWarn(`edit "${d.key}" no longer matches any placement — the re-match dropped it`);
   }
+  const libraryById = new Map(overlayLibrary?.map((e) => [e.id, e]) ?? []);
   for (const d of matchDrops) {
-    const name = overlayLibrary?.find((e) => e.id === d.entryId)?.names[0] ?? d.entryId;
+    const name = libraryById.get(d.entryId)?.names[0] ?? d.entryId;
     overlayWarn(
       `"${name}" on word ${d.word} ("${transcript.words[d.word]?.text ?? "?"}") skipped — too close to another overlay`,
     );

@@ -12,19 +12,31 @@ function normalizeHexColor(color: string): string | null {
   return `#${expanded}`;
 }
 
-function parseSvgViewBox(openTag: string): [number, number, number, number] {
+function parsePositiveAttr(openTag: string, pattern: RegExp, fallback: number): number {
+  const match = pattern.exec(openTag);
+  const value = match ? Number(match[1]) : fallback;
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function parseExplicitViewBox(openTag: string): [number, number, number, number] | null {
   const vb = /viewBox=["']\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(openTag);
-  if (vb) {
-    const nums = vb.slice(1, 5).map(Number);
-    if (nums.every((n) => Number.isFinite(n)) && nums[2]! > 0 && nums[3]! > 0) {
-      return [nums[0]!, nums[1]!, nums[2]!, nums[3]!];
-    }
+  if (!vb) return null;
+  const nums = vb.slice(1, 5).map(Number);
+  if (nums.every((n) => Number.isFinite(n)) && nums[2]! > 0 && nums[3]! > 0) {
+    return [nums[0]!, nums[1]!, nums[2]!, nums[3]!];
   }
-  const wMatch = /\bwidth=["']([\d.]+)/i.exec(openTag);
-  const hMatch = /\bheight=["']([\d.]+)/i.exec(openTag);
-  const w = wMatch ? Number(wMatch[1]) : 24;
-  const h = hMatch ? Number(hMatch[1]) : 24;
-  return [0, 0, Number.isFinite(w) && w > 0 ? w : 24, Number.isFinite(h) && h > 0 ? h : 24];
+  return null;
+}
+
+function parseSvgViewBox(openTag: string): [number, number, number, number] {
+  return (
+    parseExplicitViewBox(openTag) ?? [
+      0,
+      0,
+      parsePositiveAttr(openTag, /\bwidth=["']([\d.]+)/i, 24),
+      parsePositiveAttr(openTag, /\bheight=["']([\d.]+)/i, 24),
+    ]
+  );
 }
 
 function removeSvgBackground(svg: string): string {

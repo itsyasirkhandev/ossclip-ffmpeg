@@ -24,8 +24,9 @@ export function lastFlagValue(
   args: readonly string[],
   names: readonly string[],
 ): string | undefined {
+  const nameSet = new Set(names);
   for (let i = args.length - 2; i >= 0; i--) {
-    if (names.includes(args[i]!)) return args[i + 1];
+    if (nameSet.has(args[i]!)) return args[i + 1];
   }
   return undefined;
 }

@@ -219,12 +219,14 @@ function timingPatchForCue(cue: SceneCue, o: SceneOverride): Partial<SceneCue> {
   return { startSec: o.timing.startSec, endSec: o.timing.endSec, pinned: true };
 }
 
+function resolveOverrideProps(cue: SceneCue, o: SceneOverride): Record<string, unknown> {
+  if (o.component !== undefined && o.component !== cue.component) {
+    return resolveSwappedProps(o.component, o.props);
+  }
+  return { ...cue.props, ...o.props };
+}
+
 function applySingleCueOverride(cue: SceneCue, o: SceneOverride, ownsFraming: boolean): SceneCue {
-  const swapped = o.component !== undefined && o.component !== cue.component;
-  const props =
-    o.component !== undefined && swapped
-      ? resolveSwappedProps(o.component, o.props)
-      : { ...cue.props, ...o.props };
   const layoutSwapped = o.layout !== undefined && o.layout !== cue.layout;
   const { graphicRect: _staleRouted, ...cueSansRoutedRect } = cue;
   const base = layoutSwapped ? cueSansRoutedRect : cue;
@@ -232,7 +234,7 @@ function applySingleCueOverride(cue: SceneCue, o: SceneOverride, ownsFraming: bo
     ...(ownsFraming ? withoutFraming(base) : base),
     component: o.component ?? cue.component,
     layout: o.layout ?? cue.layout,
-    props,
+    props: resolveOverrideProps(cue, o),
     ...optionalCueFields(o),
     ...timingPatchForCue(cue, o),
   };

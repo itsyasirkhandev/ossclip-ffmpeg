@@ -163,8 +163,10 @@ async function loadCoverContext(work: string) {
   if (!parsedProps.success) {
     throw new Error(`render-props.json in ${work} is not valid: ${parsedProps.error.message}`);
   }
-  const provenance = await readCoverProvenance(work);
-  const cmd = await readRecordedCommand(work);
+  const [provenance, cmd] = await Promise.all([
+    readCoverProvenance(work),
+    readRecordedCommand(work),
+  ]);
   const recordedOut = cmd === null ? null : recordedOutPath(cmd);
   return { renderProps: parsedProps.data, provenance, recordedOut };
 }
@@ -395,8 +397,10 @@ function livePickFrame(
       ffmpegPath: seams.ffmpegPath ?? cfg().ffmpegPath,
       ffprobePath: seams.ffprobePath ?? cfg().ffprobePath,
     };
-    const { duration } = await probe(tools, req.videoPath);
-    const detectFace = await createCoverFaceDetector();
+    const [{ duration }, detectFace] = await Promise.all([
+      probe(tools, req.videoPath),
+      createCoverFaceDetector(),
+    ]);
     const picked = await pickCoverFrame(tools, req.videoPath, duration, {
       cacheDir: req.cacheDir,
       cropVf: req.cropVf,

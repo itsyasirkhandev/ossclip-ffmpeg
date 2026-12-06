@@ -59,7 +59,7 @@ function copyGeminiContainerFields(s: Record<string, unknown>, out: Record<strin
   }
 }
 
-function toGeminiSchema(schema: unknown): Record<string, unknown> {
+function assertGeminiSchemaObject(schema: unknown): Record<string, unknown> {
   if (typeof schema !== "object" || schema === null) {
     throw new Error("not a schema object");
   }
@@ -68,6 +68,11 @@ function toGeminiSchema(schema: unknown): Record<string, unknown> {
   if (s.additionalProperties !== undefined && s.additionalProperties !== false) {
     throw new Error("open records unsupported by responseSchema");
   }
+  return s;
+}
+
+function toGeminiSchema(schema: unknown): Record<string, unknown> {
+  const s = assertGeminiSchemaObject(schema);
   if (s.const !== undefined) {
     return { type: typeof s.const === "number" ? "number" : "string", enum: [String(s.const)] };
   }

@@ -53,10 +53,7 @@ export class TimeMap {
    * The kept span a source instant belongs to, in `toOutput`'s order:
    * exact containment first; then nearest within `EDGE_EPS`; then the next kept span.
    */
-  spanOf(tSrc: number): KeptSpan | null {
-    for (const sp of this.spans) {
-      if (tSrc >= sp.srcIn && tSrc <= sp.srcOut) return sp;
-    }
+  private nearestSpanWithinEps(tSrc: number): KeptSpan | null {
     let best: KeptSpan | null = null;
     let bestDist = Infinity;
     for (const sp of this.spans) {
@@ -66,8 +63,13 @@ export class TimeMap {
         best = sp;
       }
     }
-    if (best && bestDist <= EDGE_EPS) return best;
-    return this.spans.find((sp) => sp.srcIn > tSrc) ?? null;
+    return best && bestDist <= EDGE_EPS ? best : null;
+  }
+
+  spanOf(tSrc: number): KeptSpan | null {
+    const exact = this.spans.find((sp) => tSrc >= sp.srcIn && tSrc <= sp.srcOut);
+    if (exact) return exact;
+    return this.nearestSpanWithinEps(tSrc) ?? this.spans.find((sp) => sp.srcIn > tSrc) ?? null;
   }
 
   /** Output time for a source instant, or null when the instant was cut. */

@@ -188,6 +188,17 @@ function clampTranscriptRemovals(removals: Removal[], protectedWords: Transcript
   }
 }
 
+function hasProtectedWordInGap(
+  protectedWords: Transcript["words"],
+  gapStart: number,
+  gapEnd: number,
+): boolean {
+  return protectedWords.some((w) => {
+    const mid = (w.start + w.end) / 2;
+    return mid > gapStart && mid < gapEnd;
+  });
+}
+
 function shouldMergeRemoval(
   prev: Removal,
   r: Removal,
@@ -196,16 +207,14 @@ function shouldMergeRemoval(
 ): boolean {
   const gap = r.start - prev.end;
   if (gap <= 1e-6) return true;
-  if (gap <= MIN_KEEP_AFTER_RETAKE && (prev.reason === "retake" || r.reason === "retake")) {
-    return true;
-  }
-  const hasWord = protectedWords.some((w) => {
-    const mid = (w.start + w.end) / 2;
-    return mid > prev.end && mid < r.start;
-  });
-  if (hasWord) return false;
-  if (gap <= Math.max(MIN_KEEP, pauseMin)) return true;
-  return gap <= MAX_WORDLESS_AFTER_TAKE_CUT && (prev.takeCut === true || r.takeCut === true);
+  const eitherRetake = prev.reason === "retake" || r.reason === "retake";
+  if (gap <= MIN_KEEP_AFTER_RETAKE && eitherRetake) return true;
+  if (hasProtectedWordInGap(protectedWords, prev.end, r.start)) return false;
+  const wordlessCap =
+    prev.takeCut === true || r.takeCut === true
+      ? Math.max(MIN_KEEP, pauseMin, MAX_WORDLESS_AFTER_TAKE_CUT)
+      : Math.max(MIN_KEEP, pauseMin);
+  return gap <= wordlessCap;
 }
 
 function absorbRemovalInto(prev: Removal, r: Removal): void {

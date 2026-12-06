@@ -86,9 +86,17 @@ export function buildProgram(): Command {
   const program = new Command();
   resetInputSource();
   const telemetry = bootstrapTelemetry();
-  const { version: cliVersion } = JSON.parse(
-    readFileSync(new URL("../package.json", import.meta.url), "utf8"),
-  ) as { version: string };
+  let cliVersion = "0.0.0";
+  try {
+    const pkg: unknown = JSON.parse(
+      readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+    );
+    if (typeof pkg === "object" && pkg !== null && "version" in pkg && typeof pkg.version === "string") {
+      cliVersion = pkg.version;
+    }
+  } catch {
+    // fallback version if package.json is unreadable
+  }
 
   program
     .name("ossclip")

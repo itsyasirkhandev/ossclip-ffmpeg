@@ -96,8 +96,10 @@ export async function launchEditorServer(
   portOpts: { port: number; pinned: boolean },
   pageDir: string,
 ): Promise<string | null> {
-  const { startEditServer } = await import("../edit");
-  const { openEditServer, liveEditPortDeps } = await import("../edit-port");
+  const [{ startEditServer }, { openEditServer, liveEditPortDeps }] = await Promise.all([
+    import("../edit"),
+    import("../edit-port"),
+  ]);
   const opened = await openEditServer(
     workdir ?? null,
     portOpts,

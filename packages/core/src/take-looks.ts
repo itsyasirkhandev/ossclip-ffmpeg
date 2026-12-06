@@ -149,12 +149,18 @@ const fromMs = (entries: readonly MsEntry[]): TakeLookEntry[] =>
  * look's VALUES are `SceneOverrideSchema`'s to validate, which
  * `OverrideDocSchema.takeLooks` does per entry before calling this.
  */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isFiniteNum(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 function parseRawMsEntry(item: unknown): MsEntry | null {
-  if (typeof item !== "object" || item === null) return null;
-  const { srcIn, srcOut, look } = item as Record<string, unknown>;
-  if (typeof srcIn !== "number" || typeof srcOut !== "number") return null;
-  if (!Number.isFinite(srcIn) || !Number.isFinite(srcOut)) return null;
-  if (typeof look !== "object" || look === null) return null;
+  if (!isRecord(item)) return null;
+  const { srcIn, srcOut, look } = item;
+  if (!isFiniteNum(srcIn) || !isFiniteNum(srcOut) || !isRecord(look)) return null;
   return { a: toMs(srcIn), b: toMs(srcOut), look: inScope(look as TakeLook) };
 }
 

@@ -292,6 +292,30 @@ function pushOrMergeBloopSpan(spans: BloopSpan[], next: BloopSpan): void {
   spans.push(next);
 }
 
+function joinsPrevSpan(
+  prev: BloopSpan | undefined,
+  words: Transcript["words"],
+  at: number,
+): boolean {
+  return prev !== undefined && (at <= prev.endWord + 1 || words[at]!.start <= prev.endSec);
+}
+
+function resolveBloopFlags(
+  moved: boolean,
+  walked: { start: number; truncated: boolean },
+  prev: BloopSpan | undefined,
+  words: Transcript["words"],
+  start: number,
+): { truncated?: true; restartAnchored?: true } {
+  const truncated = moved ? false : walked.truncated;
+  const restartAnchored =
+    moved && !(joinsPrevSpan(prev, words, start) && joinsPrevSpan(prev, words, walked.start));
+  return {
+    ...(truncated ? { truncated: true as const } : {}),
+    ...(restartAnchored ? { restartAnchored: true as const } : {}),
+  };
+}
+
 function buildBloopSpan(
   transcript: Transcript,
   markerIndex: number,
@@ -306,10 +330,7 @@ function buildBloopSpan(
   const anchor = restartAnchor(transcript, walked.start, markerIndex, isMarkerAt);
   const moved = anchor !== null && anchor !== walked.start;
   const start = moved ? anchor : walked.start;
-  const truncated = moved ? false : walked.truncated;
-  const joinsPrev = (at: number): boolean =>
-    prev !== undefined && (at <= prev.endWord + 1 || words[at]!.start <= prev.endSec);
-  const restartAnchored = moved && !(joinsPrev(start) && joinsPrev(walked.start));
+  const flags = resolveBloopFlags(moved, walked, prev, words, start);
   return {
     startWord: start,
     endWord: markerIndex,
@@ -318,8 +339,7 @@ function buildBloopSpan(
     markers: 1,
     marker: want,
     matched: match.exact ? [] : [match.surface],
-    ...(truncated ? { truncated: true } : {}),
-    ...(restartAnchored ? { restartAnchored: true } : {}),
+    ...flags,
   };
 }
 

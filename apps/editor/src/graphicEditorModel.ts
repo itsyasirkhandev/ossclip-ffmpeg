@@ -116,6 +116,19 @@ export function withEntryText(entry: unknown, text: string): unknown {
   return text;
 }
 
+function listItemBlocker(list: readonly unknown[], one: string, plural: string, itemMax: number): string | null {
+  const empty = list.filter((e) => entryText(e).trim() === "").length;
+  if (empty > 0) {
+    return `${empty} ${empty === 1 ? `${one} needs` : `${plural} need`} text. Type it or delete the row.`;
+  }
+  const longIdx = list.findIndex((e) => entryText(e).length > itemMax);
+  if (longIdx !== -1) {
+    const label = `${one[0]?.toUpperCase() ?? ""}${one.slice(1)}`;
+    return `${label} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${itemMax}).`;
+  }
+  return null;
+}
+
 function listFieldBlocker(
   field: AddFormField & { kind: "list" | "messages" },
   value: unknown,
@@ -123,15 +136,8 @@ function listFieldBlocker(
   const list = Array.isArray(value) ? value : [];
   const plural = field.kind === "messages" ? "messages" : field.label.toLowerCase();
   const one = plural.replace(/s$/, "");
-  const empty = list.filter((e) => entryText(e).trim() === "").length;
-  if (empty > 0) {
-    return `${empty} ${empty === 1 ? `${one} needs` : `${plural} need`} text. Type it or delete the row.`;
-  }
-  const longIdx = list.findIndex((e) => entryText(e).length > field.itemMax);
-  if (longIdx !== -1) {
-    const label = `${one[0]?.toUpperCase() ?? ""}${one.slice(1)}`;
-    return `${label} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${field.itemMax}).`;
-  }
+  const itemIssue = listItemBlocker(list, one, plural, field.itemMax);
+  if (itemIssue !== null) return itemIssue;
   if (list.length < field.min) return `Add at least ${field.min} ${plural}.`;
   if (list.length > field.max) return `${field.max} ${plural} is the most this graphic holds.`;
   return null;
@@ -257,17 +263,25 @@ export function appendListItem(state: ModalState): ModalState {
   };
 }
 
+function sameArrayValue(a: unknown, b: unknown): boolean {
+  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+}
+
+function sameRecordValue(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
+  const definedKeys = (r: Record<string, unknown>) => Object.keys(r).filter((k) => r[k] !== undefined);
+  const ka = definedKeys(a);
+  return ka.length === definedKeys(b).length && ka.every((k) => sameValue(a[k], b[k]));
+}
+
+function isNonNullObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object";
+}
+
 function sameValue(a: unknown, b: unknown): boolean {
   if (a === b) return true;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
-  }
-  if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
-  const ra = a as Record<string, unknown>;
-  const rb = b as Record<string, unknown>;
-  const definedKeys = (r: Record<string, unknown>) => Object.keys(r).filter((k) => r[k] !== undefined);
-  const ka = definedKeys(ra);
-  return ka.length === definedKeys(rb).length && ka.every((k) => sameValue(ra[k], rb[k]));
+  if (Array.isArray(a) || Array.isArray(b)) return sameArrayValue(a, b);
+  if (!isNonNullObject(a) || !isNonNullObject(b)) return false;
+  return sameRecordValue(a, b);
 }
 
 /**
@@ -456,6 +470,26 @@ export interface EditModalInput {
   window: { srcStart: number; srcEnd: number } | null;
 }
 
+function windowFromCueAnchor(
+  anchor: SceneCue["anchor"],
+  words: readonly Word[] | null,
+): { srcStart: number; srcEnd: number } | null {
+  if (anchor === undefined || words === null) return null;
+  const first = words[anchor.startWord];
+  const last = words[anchor.endWord];
+  return first && last && last.end > first.start ? { srcStart: first.start, srcEnd: last.end } : null;
+}
+
+function windowFromLiveClock(
+  liveCue: SceneCue,
+  liveMap: TimeMap | null,
+): { srcStart: number; srcEnd: number } | null {
+  if (liveMap === null) return null;
+  const srcStart = liveMap.toSource(liveCue.startSec);
+  const srcEnd = liveMap.toSource(liveCue.endSec);
+  return srcEnd > srcStart ? { srcStart, srcEnd } : null;
+}
+
 function resolveEditWindow(
   merged: SceneCue,
   liveCue: SceneCue,
@@ -466,19 +500,7 @@ function resolveEditWindow(
   if (timing !== undefined && isSrcTiming(timing)) {
     return { srcStart: timing.srcStart, srcEnd: timing.srcEnd };
   }
-  if (merged.anchor !== undefined && words !== null) {
-    const first = words[merged.anchor.startWord];
-    const last = words[merged.anchor.endWord];
-    if (first && last && last.end > first.start) {
-      return { srcStart: first.start, srcEnd: last.end };
-    }
-  }
-  if (liveMap !== null) {
-    const srcStart = liveMap.toSource(liveCue.startSec);
-    const srcEnd = liveMap.toSource(liveCue.endSec);
-    if (srcEnd > srcStart) return { srcStart, srcEnd };
-  }
-  return null;
+  return windowFromCueAnchor(merged.anchor, words) ?? windowFromLiveClock(liveCue, liveMap);
 }
 
 /**

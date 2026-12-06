@@ -232,7 +232,7 @@ async function ensureThumbnailImageCache(
 ): Promise<string | undefined> {
   const imageCache = join(
     args.work,
-    thumbnailImageCacheName(args.model, concept, createHash("sha1").update(portraitBytes).digest("hex")),
+    thumbnailImageCacheName(args.model, concept, createHash("sha256").update(portraitBytes).digest("hex")),
   );
   if (existsSync(imageCache)) {
     log("▸ thumbnail: image cached");
