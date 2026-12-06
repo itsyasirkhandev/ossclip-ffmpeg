@@ -33,7 +33,7 @@ export function isInteractive(deps: TtyDeps = liveDeps()): boolean {
  * same wording `ossclip setup` already uses for the same situation — never a
  * stack trace, never a half-run.
  */
-const exitOnCancel = (): never => {
+export const exitOnCancel = (): never => {
   cancel("nothing changed.");
   process.exit(0);
 };

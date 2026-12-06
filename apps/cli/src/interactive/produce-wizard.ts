@@ -3,21 +3,19 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { loadConfig, saveConfigPatch } from "@ossclip/core";
 import { hasAudioStream } from "../media";
 import { defaultOutPath } from "../produce";
-import { expandHome } from "../paths";
+import { runProduceWizardInk } from "../ui/ink/ProduceWizardApp";
 import { askInput } from "./ask-input";
 import { audioWorkflowLiveDeps, runAudioWorkflow } from "./audio-workflow";
 import { pickSavePath } from "./pick-save-path";
-import { produceArgv, type ProduceAnswers, type ProduceExtras } from "./produce-argv";
-import { assertInteractive, confirm, intro, multiselect, select, text, unwrap } from "./prompts";
+import { produceArgv, type ProduceExtras } from "./produce-argv";
+import { assertInteractive, confirm, exitOnCancel, select, text, unwrap } from "./prompts";
 import {
   CUSTOM_MODEL,
-  extrasFor,
   rememberPatch,
   whisperLanguagePrefill,
   whisperModelChoices,
   youtubeFollowups,
 } from "./produce-wizard-options";
-
 
 export interface ProduceWizardConfig {
   speaker?: string;
@@ -218,90 +216,37 @@ async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig): Pro
   return extras;
 }
 
-async function promptCoreSettings(cfg: ProduceWizardConfig) {
-  const aspect = unwrap(
-    await select({
-      message: "Shape",
-      initialValue: "9:16",
-      options: [
-        { value: "9:16", label: "Vertical 9:16", hint: "shorts, reels" },
-        { value: "16:9", label: "Landscape 16:9", hint: "1920x1080" },
-        { value: "original", label: "Original", hint: "keep source aspect ratio" },
-      ],
-    }),
-  ) as ProduceAnswers["aspect"];
-  const resolution = unwrap(
-    await select({
-      message: "Resolution",
-      initialValue: cfg.resolution === "720" ? "720" : "1080",
-      options: [
-        { value: "1080", label: "1080p", hint: "Full HD (recommended)" },
-        { value: "720", label: "720p", hint: "HD (faster render)" },
-      ],
-    }),
-  ) as ProduceAnswers["resolution"];
-  const cleanup = unwrap(
-    await select({
-      message: "How hard should it cut?",
-      initialValue: "standard",
-      options: [
-        { value: "exact", label: "exact", hint: "no cuts at all" },
-        { value: "light", label: "light" },
-        { value: "standard", label: "standard", hint: "recommended" },
-        { value: "aggressive", label: "aggressive" },
-        { value: "tight", label: "tight", hint: "for reels: closes short hesitations too" },
-      ],
-    }),
-  ) as ProduceAnswers["cleanup"];
-  const graphics = unwrap(
-    await confirm({ message: "Plan title cards and graphics with an LLM?", initialValue: false }),
-  ) as boolean;
-  const intent = graphics
-    ? (unwrap(
-        await text({
-          message: "What is the video about?",
-          placeholder: "educational video about agents",
-        }),
-      ) as string)
-    : undefined;
-  return { aspect, resolution, cleanup, graphics, intent };
-}
-
 export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<string[]> {
   assertInteractive("produce wizard");
-  intro("ossclip produce");
 
   const input = await maybeAudioWorkflow(cfg.input ?? (await askInput()));
-  const { aspect, resolution, cleanup, graphics, intent } = await promptCoreSettings(cfg);
-
   const resolvedInput = resolve(input);
   const out = await pickSavePath({
     startDir: dirname(resolvedInput),
     defaultName: basename(defaultOutPath(resolvedInput)),
   });
 
-  const chosen = unwrap(
-    await multiselect({
-      message: "Anything else? (space to toggle, enter to accept)",
-      options: extrasFor(graphics, { watermarkFromConfig: cfg.watermark === true }),
-      required: false,
-    }),
-  ) as string[];
-  const extras = await promptExtras(chosen, cfg);
+  const selection = await runProduceWizardInk({
+    inputPath: resolvedInput,
+    outPath: out,
+    initialResolution: cfg.resolution === "720" ? "720" : "1080",
+    watermarkFromConfig: cfg.watermark === true,
+  });
+  if (selection === null) return exitOnCancel();
 
-  const review =
-    unwrap(
-      await select({
-        message: "Render now, or review the cut first?",
-        initialValue: "review",
-        options: [
-          { value: "review", label: "Review the cut first", hint: "opens the editor; render from its button" },
-          { value: "render", label: "Render now", hint: "straight to a finished file" },
-        ],
-      }),
-    ) === "review";
+  const extras = await promptExtras(selection.chosenExtras, cfg);
 
-  return produceArgv({ input, aspect, resolution, cleanup, graphics, intent, out, review, extras });
+  return produceArgv({
+    input,
+    aspect: selection.aspect,
+    resolution: selection.resolution,
+    cleanup: selection.cleanup,
+    graphics: selection.graphics,
+    intent: selection.intent,
+    out,
+    review: selection.review,
+    extras,
+  });
 }
 
 async function maybeAudioWorkflow(input: string): Promise<string> {

@@ -1,6 +1,7 @@
-import { assertInteractive, intro, select, unwrap } from "./prompts";
+import { assertInteractive, exitOnCancel } from "./prompts";
+import { runMainMenuInk, type MainMenuChoice } from "../ui/ink/MainMenuApp";
 
-export type MenuChoice = "produce" | "combine" | "edit" | "setup" | "doctor";
+export type MenuChoice = MainMenuChoice;
 
 /**
  * What each menu entry runs. Produce and combine are exceptions — they need
@@ -17,17 +18,7 @@ export function menuArgv(choice: MenuChoice): string[] | null {
 
 export async function chooseFromMenu(): Promise<MenuChoice> {
   assertInteractive("main menu");
-  intro("ossclip");
-  return unwrap(
-    await select({
-      message: "What do you want to do?",
-      options: [
-        { value: "produce", label: "Produce a video", hint: "cut, caption, frame, render" },
-        { value: "combine", label: "Combine & Produce", hint: "silent video + enhanced audio -> produce" },
-        { value: "edit", label: "Edit a produced project", hint: "pick from recent runs" },
-        { value: "setup", label: "Set up my install", hint: "ffmpeg, whisper, the model" },
-        { value: "doctor", label: "Check what's missing" },
-      ],
-    }),
-  ) as MenuChoice;
+  const choice = await runMainMenuInk();
+  if (choice === null) return exitOnCancel();
+  return choice;
 }
