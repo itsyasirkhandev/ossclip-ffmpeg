@@ -526,9 +526,10 @@ export async function runProducerStage(args: {
   }
   if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
 
-  const captionChoreography = skipLlm
-    ? undefined
-    : await resolveCaptionChoreographyStep({
+  const captionChoreography =
+    skipLlm && !opts.scenes
+      ? undefined
+      : await resolveCaptionChoreographyStep({
         opts,
         cfg,
         work,
