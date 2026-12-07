@@ -89,7 +89,13 @@ function escapeAssText(text: string): string {
 }
 
 export function escapeFilterPath(p: string): string {
-  return p.replace(/\\/g, "/").replace(/'/g, "'\\''").replace(/:/g, "\\:");
+  return p
+    .replace(/\\/g, "/")
+    .replace(/:/g, "\\:")
+    .replace(/=/g, "\\=")
+    .replace(/\[/g, "\\[")
+    .replace(/\]/g, "\\]")
+    .replace(/'/g, "'\\\\\\''");
 }
 
 function resolveCaptionFontSize(fontSizePx: number | undefined, frame: FrameSize): number {

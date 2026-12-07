@@ -391,7 +391,7 @@ async function loadInjectedScenesStep(
 ): Promise<ProducerMediaState> {
   const scenes = z.array(SceneSchema).parse(JSON.parse(await readFile(resolve(expandHome(scenesPath)), "utf8")));
   console.log(`▸ scenes injected from ${scenesPath} (${scenes.length})`);
-  if (args.clipTargetSec === undefined || args.opts.clipWindow === undefined) return { ...state, scenes };
+  if (args.opts.clipWindow === undefined) return { ...state, scenes };
   const clipWindow = parseClipWindowPin(state.transcript, args.opts.clipWindow);
   console.log(`▸ clip window pinned by the recorded command: words ${clipWindow.startWord}–${clipWindow.endWord}`);
   const sliced = sliceStateToClipWindow({
@@ -439,11 +439,12 @@ function reconcileSceneCopy(
   scenes: Scene[],
   repairs: AppliedRepair[],
   dictionary: string[],
+  skipReconcile: boolean,
 ): { scenes: Scene[]; transcript: Transcript; repairs: AppliedRepair[] } {
   const filteredScenes = scenes.filter((s) => !isAddedKey(s.id));
   let nextTranscript = transcript;
   let nextRepairs = repairs;
-  if (filteredScenes.length > 0) {
+  if (!skipReconcile && filteredScenes.length > 0) {
     const reconciled = reconcileCopy(nextTranscript, filteredScenes);
     nextTranscript = reconciled.transcript;
     nextRepairs = [...nextRepairs, ...reconciled.applied];
@@ -515,26 +516,36 @@ export async function runProducerStage(args: {
     beatIssues: [], sfxPlan: undefined, sfxSounds: [], sfxIssues: [],
     sfxPlanned: 0, sfxAttempted: false, clipWindow: null,
   };
+  const skipLlm = opts.noLlm === true;
+  const skipReconcile = skipLlm || opts.noRepair === true || opts.repair === false;
+  const effectiveProvider = skipLlm ? null : provider;
+
   if (opts.scenes) state = await loadInjectedScenesStep(args, state, opts.scenes);
-  else if (provider && opts.produce === true) state = await runAiProducerStep(args, state, provider, { sfxOn, sfxLevel, sfxLoad });
+  else if (effectiveProvider && opts.produce === true) {
+    state = await runAiProducerStep(args, state, effectiveProvider, { sfxOn, sfxLevel, sfxLoad });
+  }
   if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
 
-  const captionChoreography = await resolveCaptionChoreographyStep({
-    opts,
-    cfg,
-    work,
-    provider,
-    providerName,
-    llmFallbackName: args.llmFallbackName,
-    choreographCaptionsOn: args.choreographCaptionsOn,
-    landscape,
-    transcript: state.transcript,
-    map: state.map,
-    phases: args.phases,
-  });
+  const captionChoreography = skipLlm
+    ? undefined
+    : await resolveCaptionChoreographyStep({
+        opts,
+        cfg,
+        work,
+        provider: effectiveProvider,
+        providerName,
+        llmFallbackName: args.llmFallbackName,
+        choreographCaptionsOn: args.choreographCaptionsOn,
+        landscape,
+        transcript: state.transcript,
+        map: state.map,
+        phases: args.phases,
+      });
 
-  const producerStamp = provider ? await recordUsageAndStamp(work, provider, providerName, cfg) : undefined;
-  const copy = reconcileSceneCopy(state.transcript, state.scenes, state.repairs, args.dictionary);
+  const producerStamp = effectiveProvider
+    ? await recordUsageAndStamp(work, effectiveProvider, providerName, cfg)
+    : undefined;
+  const copy = reconcileSceneCopy(state.transcript, state.scenes, state.repairs, args.dictionary, skipReconcile);
   const { overridesPath, initialOverrideDoc, addedSceneIssues } = await loadInitialOverridesAndAddedScenes(work, copy.transcript, copy.scenes);
   if (landscape) applyLandscapeLayoutVariety(copy.scenes);
 

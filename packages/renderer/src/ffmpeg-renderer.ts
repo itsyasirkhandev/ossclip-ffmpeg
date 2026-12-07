@@ -35,8 +35,8 @@ import {
 import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
+import { assFilterExpr } from "./ffmpeg-filtergraph-post";
 import {
-  escapeFilterPath,
   generateAssSubtitles,
   generateCoverAss,
   resolveCaptionFontsDir,
@@ -481,7 +481,7 @@ export async function renderCoverFfmpeg(
 
   const vf = [
     "geq=r='r(X,Y)*(1-(0.15+0.40*(Y/H)))':g='g(X,Y)*(1-(0.15+0.40*(Y/H)))':b='b(X,Y)*(1-(0.15+0.40*(Y/H)))'",
-    `ass='${escapeFilterPath(assPath)}'`,
+    assFilterExpr(assPath),
   ].join(",");
 
   const bannerArgs = ["-v", "error", "-y", "-i", resolve(src), "-frames:v", "1", "-vf", vf, resolve(opts.outPath)];

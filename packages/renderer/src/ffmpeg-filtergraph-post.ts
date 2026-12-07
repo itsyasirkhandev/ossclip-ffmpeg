@@ -1,7 +1,7 @@
+import { escapeFilterPath } from "./ffmpeg-subtitles";
 import { parseCssColor } from "@ossclip/core/browser";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
-import { escapeFilterPath } from "./ffmpeg-subtitles";
 
 export interface FfmpegOverlaySpec {
   filePath: string;
@@ -76,8 +76,9 @@ function staticImageLoopPrefix(fps: number, durSec: number): string {
   return `loop=loop=-1:size=1:start=0,setpts=N/(${fps}*TB),trim=duration=${durSec.toFixed(3)}`;
 }
 
+
 export function assFilterExpr(assPath: string, assFontsDir?: string | null): string {
-  const base = `ass='${escapeFilterPath(assPath)}'`;
+  const base = `ass=filename='${escapeFilterPath(assPath)}'`;
   return assFontsDir ? `${base}:fontsdir='${escapeFilterPath(assFontsDir)}'` : base;
 }
 

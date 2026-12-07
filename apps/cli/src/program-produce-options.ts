@@ -189,6 +189,10 @@ export function registerProduceOptions(cmd: Command): Command {
       'who is on camera, e.g. "Ahsan, host of Code with Ahsan" — helps repair recognise mangled names',
     )
     .option("--scenes <path>", "hand-authored scenes JSON (Scene[]) — no LLM in the loop")
+    .option("--no-llm", "disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation)")
+    .option("--screen-plan <path>", "deterministic screen-plan.json (zooms, spotlights, PII/secret redactions)")
+    .option("--chapters <path>", "deterministic chapters.json for YouTube chapters & chunk boundaries")
+    .option("--cuts <path>", "deterministic cut-review JSON (approve/veto candidate cuts)")
     .option(
       "--no-repair",
       "skip the ASR mishearing repair pass (captions then show the raw transcription)",
@@ -471,7 +475,7 @@ function resolveAspectFlag(raw: unknown): "16:9" | "original" | "9:16" {
 function parseValidatedProduceEnums(opts: Record<string, any>) {
   return {
     cleanup: CleanupLevelSchema.parse(opts.cleanup),
-    provider: opts.llm
+    provider: typeof opts.llm === "string"
       ? z.enum(["antigravity", "claude", "claude-cli", "gemini", "mock"]).parse(opts.llm)
       : undefined,
     llmEffort: opts.llmEffort ? z.enum(["low", "medium", "high"]).parse(opts.llmEffort) : undefined,
@@ -486,7 +490,7 @@ export function parseProduceCommandOpts(
   command: Command,
 ): { produceOpts: ProduceOptions; render: boolean; openEditor: boolean | undefined; aspect: "16:9" | "original" | "9:16" } {
   const enums = parseValidatedProduceEnums(opts);
-  const { whisperLanguage, whisperBackend } = parseWhisperFlags(opts);
+  const { whisperLanguage, whisperBackend, groq } = parseWhisperFlags(opts);
   const sortExplicit = command.getOptionValueSource("sort") === "cli";
   const jumpCuts = jumpCutsFlag(opts.addJumpCuts, command.getOptionValueSource("jumpCuts") === "cli");
   const { render, openEditor } = reviewFlag(opts.review === true, opts.render, opts.openEditor);
@@ -517,10 +521,15 @@ export function parseProduceCommandOpts(
     speaker: opts.speaker,
     scenes: opts.scenes,
     repair: opts.repair,
+    noLlm: opts.llm === false ? true : undefined,
+    screenPlan: typeof opts.screenPlan === "string" ? resolve(expandHome(opts.screenPlan)) : undefined,
+    chapters: typeof opts.chapters === "string" ? resolve(expandHome(opts.chapters)) : undefined,
+    cuts: typeof opts.cuts === "string" ? resolve(expandHome(opts.cuts)) : undefined,
     whisperModel: opts.whisperModel,
     whisperLanguage,
     whisperTranslate: opts.whisperTranslate === true,
     whisperBackend,
+    groq,
     dictionary: dictionaryFlag(opts.dictionary),
     forceComponent: enums.forceComponent,
     sourceIsEdited: opts.sourceIsEdited === true,

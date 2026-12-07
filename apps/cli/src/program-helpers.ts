@@ -49,6 +49,10 @@ export function addWhisperOptions(cmd: Command, includeTranslate = true): Comman
       false,
     );
   }
+  cmd.option(
+    "--groq",
+    "use Groq Whisper API (whisper-large-v3-turbo via GROQ_API_KEY) with automatic long-audio chunking",
+  );
   return cmd.option(
     "--whisper-backend <backend>",
     "local | remote. local (default) runs whisper.cpp on this machine; remote posts the " +
@@ -60,7 +64,8 @@ export function addWhisperOptions(cmd: Command, includeTranslate = true): Comman
 export function parseWhisperFlags(opts: {
   whisperLanguage?: unknown;
   whisperBackend?: unknown;
-}): { whisperLanguage: string | undefined; whisperBackend: "local" | "remote" | undefined } {
+  groq?: unknown;
+}): { whisperLanguage: string | undefined; whisperBackend: "local" | "remote" | undefined; groq: boolean | undefined } {
   const whisperLanguage =
     opts.whisperLanguage !== undefined
       ? z.string().trim().min(1, "--whisper-language needs a code, e.g. ur").parse(opts.whisperLanguage)
@@ -69,7 +74,8 @@ export function parseWhisperFlags(opts: {
     opts.whisperBackend !== undefined
       ? z.enum(["local", "remote"]).parse(opts.whisperBackend)
       : undefined;
-  return { whisperLanguage, whisperBackend };
+  const groq = opts.groq === true ? true : undefined;
+  return { whisperLanguage, whisperBackend, groq };
 }
 
 export async function reenterProgramArgv(program: Command, argv: string[]): Promise<void> {
