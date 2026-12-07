@@ -534,3 +534,19 @@ Key environment variables:
 - **Binary & model overrides**: `OSSCLIP_FFMPEG`, `OSSCLIP_FFPROBE`, `OSSCLIP_WHISPER`, `OSSCLIP_MODEL_DIR`, `OSSCLIP_MODEL`, `OSSCLIP_FAST_MODEL`, `OSSCLIP_BROWSER`
 - **Encoding & behavior**: `OSSCLIP_FFMPEG_PRESET`, `OSSCLIP_FFMPEG_CRF`, `OSSCLIP_SPEAKER`, `OSSCLIP_OPEN_EDITOR`
 - **Telemetry**: `OSSCLIP_TELEMETRY=0`, `DO_NOT_TRACK=1`
+
+---
+
+## `vc` Deterministic Agent Workflow (Zero Internal LLM)
+
+The CLI is also available as `vc` (`pnpm vc ...` in a checkout, or `vc` when installed globally). When an external AI agent handles editorial taste (transcript repair, cut verification, highlight selection, graphics, screen focus, chapters, and 3D diagrams), use `--no-llm` and the deterministic JSON contracts below:
+
+| Command / Flag | Purpose |
+| :--- | :--- |
+| `vc sync <video> <audio> [-o <out>] [--max-offset <sec>] [--dry-run] [--audio-enhance <preset>] [--json]` | Cross-correlate external audio against scratch video audio (GCC-PHAT) and mux in sync. |
+| `vc audio <input> [-o <out>] [--preset clean\|studio\|off] [--json]` | Deterministic audio mastering (denoise, EQ, de-ess, EBU R128 loudness normalization). |
+| `vc transcribe <input> --groq --json` | Fast Groq Whisper (`GROQ_API_KEY`, `whisper-large-v3-turbo`) with automatic long-audio chunking and JSON output (`workdir`, indexed `words`, `cutCandidates`). |
+| `vc schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
+| `vc diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
+| `vc feedback list [workdir] [--json]` / `vc feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `vc edit` (includes annotated frame PNGs). |
+| `vc produce <input> --no-llm --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path> --clip-window <start:end>` | Fully deterministic render with zero internal LLM calls. |

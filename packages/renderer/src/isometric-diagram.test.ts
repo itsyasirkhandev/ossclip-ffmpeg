@@ -1,0 +1,306 @@
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import sharp from "sharp";
+import { describe, expect, it } from "vitest";
+import {
+  ISOMETRIC_NODE_KINDS,
+  IsometricDiagramSchema,
+  type IsometricDiagramInput,
+} from "../../core/src/isometric-diagram-schema";
+import {
+  rasterizeIsometricDiagramPng,
+  renderIsometricDiagramClip,
+} from "./isometric-diagram-render";
+import { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
+
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+function makeSampleDiagramInput(): IsometricDiagramInput {
+  return {
+    eyebrow: "ARCHITECTURE OVERVIEW",
+    title: "Deterministic Video Pipeline",
+    durationSec: 4,
+    fps: 30,
+    width: 1280,
+    height: 720,
+    stepDurationSec: 1.0,
+    nodes: [
+      {
+        id: "client",
+        label: "Browser UI",
+        sublabel: "React + Canvas",
+        kind: "browser",
+        x: 0,
+        y: 0,
+        accent: "teal",
+        step: 0,
+      },
+      {
+        id: "orch",
+        label: "Orchestrator",
+        sublabel: "Job Queue",
+        kind: "orchestrator",
+        x: 1,
+        y: 0,
+        accent: "amber",
+        step: 1,
+      },
+      {
+        id: "db",
+        label: "Postgres",
+        sublabel: "Primary Store",
+        kind: "database",
+        x: 2,
+        y: 1,
+        accent: "coral",
+        step: 2,
+      },
+    ],
+    edges: [
+      {
+        from: "client",
+        to: "orch",
+        label: "HTTPS / JSON",
+        accent: "teal",
+        step: 1,
+      },
+      {
+        from: "orch",
+        to: "db",
+        label: "SQL",
+        dashed: true,
+        accent: "amber",
+        step: 2,
+      },
+    ],
+    callouts: [
+      {
+        targetNodeId: "orch",
+        text: "Retries on transient failure",
+        accent: "amber",
+        step: 1,
+      },
+    ],
+  };
+}
+
+function extractNodeOpacity(svg: string, nodeId: string): number {
+  const match = svg.match(
+    new RegExp(`data-node-id="${nodeId}"[^>]*opacity="([^"]+)"`),
+  );
+  if (!match?.[1]) {
+    throw new Error(`Missing opacity attribute for node "${nodeId}"`);
+  }
+  return Number(match[1]);
+}
+
+function extractPulseCoords(svg: string, edgeId: string): { cx: number; cy: number } {
+  const match = svg.match(
+    new RegExp(`data-pulse-edge="${edgeId}"\\s+cx="([^"]+)"\\s+cy="([^"]+)"`),
+  );
+  if (!match?.[1] || !match[2]) {
+    throw new Error(`Missing pulse dot for edge "${edgeId}"`);
+  }
+  return { cx: Number(match[1]), cy: Number(match[2]) };
+}
+
+describe("IsometricDiagramSchema", () => {
+  it("parses a valid diagram and populates defaults", () => {
+    const parsed = IsometricDiagramSchema.parse({
+      title: "Minimal Stack",
+      nodes: [{ id: "srv", label: "API", kind: "server", x: 0, y: 0 }],
+    });
+
+    expect(parsed.durationSec).toBe(6);
+    expect(parsed.fps).toBe(30);
+    expect(parsed.width).toBe(1920);
+    expect(parsed.height).toBe(1080);
+    expect(parsed.stepDurationSec).toBe(1);
+    expect(parsed.edges).toEqual([]);
+    expect(parsed.callouts).toEqual([]);
+    expect(parsed.nodes[0]).toMatchObject({
+      id: "srv",
+      z: 0,
+      accent: "teal",
+      step: 0,
+    });
+  });
+
+  it("rejects duplicate node IDs and broken edge/callout references", () => {
+    const dupNodes = IsometricDiagramSchema.safeParse({
+      title: "Dupes",
+      nodes: [
+        { id: "a", label: "A1", kind: "server", x: 0, y: 0 },
+        { id: "a", label: "A2", kind: "laptop", x: 1, y: 0 },
+      ],
+    });
+    expect(dupNodes.success).toBe(false);
+
+    const badEdge = IsometricDiagramSchema.safeParse({
+      title: "Bad Edge",
+      nodes: [{ id: "a", label: "A", kind: "server", x: 0, y: 0 }],
+      edges: [{ from: "a", to: "missing" }],
+    });
+    expect(badEdge.success).toBe(false);
+
+    const badCallout = IsometricDiagramSchema.safeParse({
+      title: "Bad Callout",
+      nodes: [{ id: "a", label: "A", kind: "server", x: 0, y: 0 }],
+      callouts: [{ targetNodeId: "missing", text: "Note" }],
+    });
+    expect(badCallout.success).toBe(false);
+  });
+
+  it("rejects invalid node kinds and empty nodes list", () => {
+    const badKind = IsometricDiagramSchema.safeParse({
+      title: "Bad Kind",
+      nodes: [{ id: "a", label: "A", kind: "spaceship", x: 0, y: 0 }],
+    });
+    expect(badKind.success).toBe(false);
+
+    const emptyNodes = IsometricDiagramSchema.safeParse({
+      title: "Empty",
+      nodes: [],
+    });
+    expect(emptyNodes.success).toBe(false);
+  });
+});
+
+describe("renderIsometricDiagramSvg", () => {
+  it("progressively reveals steps across t=0, t=1.5, and t=3.0", () => {
+    const spec = IsometricDiagramSchema.parse(makeSampleDiagramInput());
+
+    const svg0 = renderIsometricDiagramSvg(spec, 0);
+    const svg15 = renderIsometricDiagramSvg(spec, 1.5);
+    const svg30 = renderIsometricDiagramSvg(spec, 3.0);
+
+    // Canvas and border aesthetic checks
+    expect(svg0).toContain('fill="#0b0f12"');
+    expect(svg0).toContain('stroke="#161d22"');
+    expect(svg0).toContain("ARCHITECTURE OVERVIEW");
+    expect(svg0).toContain("Deterministic Video Pipeline");
+
+    // t = 0: step 0 visible, steps 1 & 2 hidden
+    expect(extractNodeOpacity(svg0, "client")).toBe(1);
+    expect(extractNodeOpacity(svg0, "orch")).toBe(0);
+    expect(extractNodeOpacity(svg0, "db")).toBe(0);
+
+    // t = 1.5: steps 0 & 1 visible, step 2 still hidden
+    expect(extractNodeOpacity(svg15, "client")).toBe(1);
+    expect(extractNodeOpacity(svg15, "orch")).toBe(1);
+    expect(extractNodeOpacity(svg15, "db")).toBe(0);
+
+    // t = 3.0: all steps visible
+    expect(extractNodeOpacity(svg30, "client")).toBe(1);
+    expect(extractNodeOpacity(svg30, "orch")).toBe(1);
+    expect(extractNodeOpacity(svg30, "db")).toBe(1);
+  });
+
+  it("animates traveling pulse dots along revealed edges", () => {
+    const spec = IsometricDiagramSchema.parse(makeSampleDiagramInput());
+
+    const svg15 = renderIsometricDiagramSvg(spec, 1.5);
+    const svg21 = renderIsometricDiagramSvg(spec, 2.1);
+
+    const pos15 = extractPulseCoords(svg15, "client-&gt;orch");
+    const pos21 = extractPulseCoords(svg21, "client-&gt;orch");
+
+    const movedDistance = Math.hypot(pos21.cx - pos15.cx, pos21.cy - pos15.cy);
+    expect(movedDistance).toBeGreaterThan(5);
+  });
+
+  it("escapes XML special characters safely in all text fields", () => {
+    const spec = IsometricDiagramSchema.parse({
+      eyebrow: `R&D <Alpha> "v1"`,
+      title: `Auth & Token <Flow> 'Prod'`,
+      nodes: [
+        {
+          id: "n1",
+          label: `API <Gateway> & "Proxy"`,
+          sublabel: `OAuth '2.0' <strict>`,
+          kind: "token",
+          x: 0,
+          y: 0,
+        },
+        {
+          id: "n2",
+          label: `Mail & Alerts`,
+          kind: "mail",
+          x: 1,
+          y: 0,
+        },
+      ],
+      edges: [{ from: "n1", to: "n2", label: `TLS <1.3> & mTLS` }],
+      callouts: [{ targetNodeId: "n1", text: `Validates <JWT> & "claims"` }],
+    });
+
+    const svg = renderIsometricDiagramSvg(spec, 1.5);
+    expect(svg).toContain("R&amp;D &lt;ALPHA&gt; &quot;V1&quot;");
+    expect(svg).toContain("Auth &amp; Token &lt;Flow&gt; &apos;Prod&apos;");
+    expect(svg).toContain("API &lt;Gateway&gt; &amp; &quot;Proxy&quot;");
+    expect(svg).toContain("OAuth &apos;2.0&apos; &lt;strict&gt;");
+    expect(svg).toContain("TLS &lt;1.3&gt; &amp; mTLS");
+    expect(svg).toContain("Validates &lt;JWT&gt; &amp; &quot;claims&quot;");
+    expect(svg).not.toContain("<Gateway>");
+    expect(svg).not.toContain("<Flow>");
+  });
+
+  it("renders all supported isometric node kinds deterministically", () => {
+    const spec = IsometricDiagramSchema.parse({
+      title: "All Node Kinds",
+      nodes: ISOMETRIC_NODE_KINDS.map((kind, i) => ({
+        id: `node-${kind}`,
+        label: kind,
+        kind,
+        x: i % 5,
+        y: Math.floor(i / 5),
+        z: i % 2 === 0 ? 0 : 0.4,
+      })),
+    });
+
+    const svgA = renderIsometricDiagramSvg(spec, 2);
+    const svgB = renderIsometricDiagramSvg(spec, 2);
+    expect(svgA).toBe(svgB);
+    for (const kind of ISOMETRIC_NODE_KINDS) {
+      expect(svgA).toContain(`data-node-id="node-${kind}"`);
+    }
+  });
+});
+
+describe("isometric diagram PNG rasterization", () => {
+  it("rasterizes an SVG frame to a valid PNG buffer with sharp", async () => {
+    const spec = IsometricDiagramSchema.parse({
+      ...makeSampleDiagramInput(),
+      width: 640,
+      height: 360,
+    });
+
+    const pngBuffer = await rasterizeIsometricDiagramPng(spec, 3.0);
+    expect(pngBuffer.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
+
+    const meta = await sharp(pngBuffer).metadata();
+    expect(meta.format).toBe("png");
+    expect(meta.width).toBe(640);
+    expect(meta.height).toBe(360);
+  });
+
+  it("writes a valid PNG file when renderIsometricDiagramClip targets a .png path", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "ossclip-iso-diagram-"));
+    try {
+      const spec = IsometricDiagramSchema.parse({
+        ...makeSampleDiagramInput(),
+        width: 640,
+        height: 360,
+      });
+      const outPng = join(tempDir, "preview.png");
+      const writtenPath = await renderIsometricDiagramClip(spec, outPng);
+      expect(writtenPath).toBe(outPng);
+
+      const bytes = await readFile(outPng);
+      expect(bytes.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+});

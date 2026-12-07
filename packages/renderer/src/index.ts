@@ -123,3 +123,5 @@ export async function renderCover(
     browserExecutable: opts.browserExecutable,
   });
 }
+export { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
+export { rasterizeIsometricDiagramPng, renderIsometricDiagramClip, type RenderIsometricDiagramOptions } from "./isometric-diagram-render";

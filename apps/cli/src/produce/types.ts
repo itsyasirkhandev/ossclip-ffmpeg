@@ -85,6 +85,10 @@ export interface ProduceOptions {
   speaker?: string;
   /** Repair ASR mishearings before captions/producer/grounding (default on). */
   repair?: boolean;
+  /** Skip all internal LLM calls and scene-to-caption copy reconciliation. */
+  noLlm?: boolean;
+  /** Alias for `repair: false` — skip transcript repair and scene-to-caption copy reconciliation. */
+  noRepair?: boolean;
   /** Override the whisper model for this run (A/B base.en vs small.en). */
   whisperModel?: string;
   /**
@@ -107,6 +111,14 @@ export interface ProduceOptions {
    * mainly `local`, the per-run opt-out.
    */
   whisperBackend?: "local" | "remote";
+  /** Use Groq Whisper API (whisper-large-v3-turbo with auto-chunking). */
+  groq?: boolean;
+  /** Deterministic agent-authored screen-plan.json (zooms, spotlights, redactions). */
+  screenPlan?: string;
+  /** Deterministic agent-authored chapters.json for YouTube chapters & chunk boundaries. */
+  chapters?: string;
+  /** Deterministic agent-verified cut decisions JSON (keep/cut overrides). */
+  cuts?: string;
   /**
    * Audio enhancement preset for mastering: "off" (default) | "clean" | "studio".
    * Undefined means "not typed", so a configured audioEnhance key can supply it.

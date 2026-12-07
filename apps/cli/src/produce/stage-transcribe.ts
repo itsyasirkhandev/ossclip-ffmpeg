@@ -1,8 +1,7 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import {
-  REMOTE_UPLOAD_MAX_BYTES,
   TranscriptSchema,
   createOpenAiCompatibleProvider,
   encodeUploadAudio,
@@ -83,20 +82,11 @@ async function runRemoteWhisper(args: {
       return await decodeByTake(args, async (wav, tag) => {
         const uploadPath = join(args.work, `audio-upload${tag}.ogg`);
         await encodeUploadAudio(args.tools, wav, uploadPath);
-        const bytes = statSync(uploadPath).size;
-        if (bytes > REMOTE_UPLOAD_MAX_BYTES) {
-          throw new Error(
-            `the compressed audio is ${(bytes / 1_000_000).toFixed(1)} MB, over the ` +
-              `${(REMOTE_UPLOAD_MAX_BYTES / 1_000_000).toFixed(0)} MB single-file limit for remote ` +
-              `transcription (about 100 minutes of speech at this bitrate).\n` +
-              `Transcribe locally with --whisper-backend local, split the take, or point ` +
-              `OSSCLIP_WHISPER_URL at a server with a larger cap (Groq's dev tier allows 100 MB).`,
-          );
-        }
         return createOpenAiCompatibleProvider({
           baseUrl: args.backend.baseUrl,
           model: args.backend.model,
           ...(args.backend.apiKey !== undefined ? { apiKey: args.backend.apiKey } : {}),
+          tools: args.tools,
         }).transcribe(uploadPath, {
           language: args.requestedKey.language,
           prompt: whisperPromptFor(args.dictionary),
@@ -194,7 +184,7 @@ function buildRequestedTranscriptKey(
 ) {
   const requestedModel = opts.whisperModel ?? cfg.model;
   const language = resolveAndLogWhisperLanguage(opts, cfg, requestedModel);
-  const backendPick = resolveWhisperBackend(opts.whisperBackend, cfg, process.env);
+  const backendPick = resolveWhisperBackend(opts.whisperBackend, cfg, process.env, { groq: opts.groq });
   if (!backendPick.ok) throw new Error(backendPick.message);
   const backend = backendPick.backend;
   if (backend.kind === "remote" && opts.whisperTranslate === true) {

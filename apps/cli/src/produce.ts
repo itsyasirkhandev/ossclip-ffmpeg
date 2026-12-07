@@ -28,11 +28,7 @@ import {
   priorSfxPlan,
   transcriptCacheReusable,
 } from "./produce/cache-keys";
-import {
-  dictionaryFlag,
-  jumpCutsFlag,
-  reviewFlag,
-} from "./produce/editorial-resolvers";
+import { dictionaryFlag, jumpCutsFlag, reviewFlag } from "./produce/editorial-resolvers";
 import {
   compileRedactPattern,
   frameWallpaperSource,
@@ -53,36 +49,21 @@ import {
   planScreenshotSrcCopy,
   sideImageDestRel,
 } from "./produce/fs-helpers";
-import {
-  renderCancellation,
-  renderSignalAction,
-  renderSignalPhaseOf,
-} from "./produce/render-signals";
+import { renderCancellation, renderSignalAction, renderSignalPhaseOf } from "./produce/render-signals";
 import { runAnalyzeStage } from "./produce/stage-analyze";
-import {
-  applyPass2SplitsAndTakeLooks,
-  pass1SplitPoints,
-  runCaptionsRetimeAndCutCheck,
-} from "./produce/stage-captions-check";
-import {
-  loadOverridesAndApplyCuts,
-  measureFaceAndRouteText,
-  validateSceneCopyAndAssets,
-} from "./produce/stage-edit-scenes";
+import { applyPass2SplitsAndTakeLooks, pass1SplitPoints, runCaptionsRetimeAndCutCheck } from "./produce/stage-captions-check";
+import { loadOverridesAndApplyCuts, measureFaceAndRouteText, validateSceneCopyAndAssets } from "./produce/stage-edit-scenes";
 import { runIngestStage } from "./produce/stage-ingest";
 import { runOverlaysAndSfxStage } from "./produce/stage-overlays";
 import { runPostRenderStage } from "./produce/stage-post";
+import { applyReviewedCuts, applyScreenPlanAndChapters } from "./produce/deterministic-plans";
 import { runProducerStage } from "./produce/stage-producer";
 import { runRedactionReportAndMotionStage } from "./produce/stage-redaction";
 import { runRenderAndMasterStage } from "./produce/stage-render";
 import { runTranscribeStage } from "./produce/stage-transcribe";
 import { recordCommandAndResolveMeta } from "./produce/stage-render-props";
 import { runVisualsAndPropsStage } from "./produce/stage-visuals";
-import {
-  readApprovedYoutubePack,
-  thumbnailStep,
-  type ThumbnailStepArgs,
-} from "./produce/thumbnail-step";
+import { readApprovedYoutubePack, thumbnailStep, type ThumbnailStepArgs } from "./produce/thumbnail-step";
 import type { JumpCutsMode, ProduceOptions, ProduceResult } from "./produce/types";
 
 export {
@@ -246,10 +227,11 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     phases: ingest.phases,
   });
 
+  const reviewed = await applyReviewedCuts(opts.cuts, produced.cutlist, produced.map);
   const cutState = await loadOverridesAndApplyCuts({
     work: ingest.work,
-    cutlist: produced.cutlist,
-    map: produced.map,
+    cutlist: reviewed.cutlist,
+    map: reviewed.map,
     initialOverrideDoc: produced.initialOverrideDoc,
   });
   let { overrideDoc } = cutState;
@@ -445,6 +427,15 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     framingPlan: analyzed.framingPlan,
   });
 
+  await applyScreenPlanAndChapters({
+    screenPlanPath: opts.screenPlan,
+    chaptersPath: opts.chapters,
+    outPath: ingest.outPath,
+    map,
+    resolvedScreenFocus: motion.resolvedScreenFocus,
+    resolvedRedactions: motion.resolvedRedactions,
+  });
+
   const visuals = await runVisualsAndPropsStage({
     opts,
     cfg: ingest.cfg,
@@ -490,28 +481,14 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
 
   if (
-    cutResult.changed ||
-    captionKeysReanchored ||
-    hidesPruned ||
-    sceneKeysRemapped ||
-    splitSrcResolved ||
-    splitHalvesChanged ||
-    takeLooksMigrated ||
-    splitsReconciled
+    cutResult.changed || captionKeysReanchored || hidesPruned || sceneKeysRemapped ||
+    splitSrcResolved || splitHalvesChanged || takeLooksMigrated || splitsReconciled
   ) {
     await writeOverrideDoc(overridesPath, overrideDoc, { refreshBackup: cutResult.changed });
-    console.log(
-      overridesWriteLine({
-        cutChanged: cutResult.changed,
-        captionKeysReanchored,
-        hidesPruned,
-        sceneKeysRemapped,
-        splitSrcResolved,
-        splitHalvesChanged,
-        takeLooksMigrated,
-        splitsReconciled,
-      }),
-    );
+    console.log(overridesWriteLine({
+      cutChanged: cutResult.changed, captionKeysReanchored, hidesPruned, sceneKeysRemapped,
+      splitSrcResolved, splitHalvesChanged, takeLooksMigrated, splitsReconciled,
+    }));
   }
 
   const meta = await recordCommandAndResolveMeta({

@@ -3,9 +3,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod/v4";
-import { CleanupLevelSchema, COVER_MAX_WORDS } from "@ossclip/core";
+import { CleanupLevelSchema, COVER_MAX_WORDS, buildCutCandidates } from "@ossclip/core";
 import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@ossclip/renderer";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
+import { registerVcCommands } from "./program-vc-commands";
 import { expandHome } from "./paths";
 import { phaseBucketProps } from "./phase-timing";
 import { produce } from "./produce";
@@ -83,7 +84,8 @@ export function registerSecondaryCommands(
     .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--noise-db <db>", "override the measured silence threshold, e.g. -30", parseFloat)
-    .option("--workdir <dir>", "cache/work directory");
+    .option("--workdir <dir>", "cache/work directory")
+    .option("--json", "print machine-readable JSON (workdir, indexed words, cut candidates) to stdout", false);
   addWhisperOptions(transcribeCmd, true);
   transcribeCmd
     .action(async (input: string, opts) => {
@@ -94,6 +96,7 @@ export function registerSecondaryCommands(
         transcript: opts.transcript,
         render: false,
         mezzanine: false,
+        noLlm: true,
         workdir: opts.workdir,
         noiseDb: opts.noiseDb,
         whisperModel: opts.whisperModel,
@@ -101,6 +104,23 @@ export function registerSecondaryCommands(
         whisperTranslate: opts.whisperTranslate === true,
         ...parseWhisperFlags(opts),
       });
+      if (opts.json === true) {
+        const transcriptPath = join(result.workdir, "transcript.json");
+        const prodPath = join(result.workdir, "production.json");
+        const transcript = existsSync(transcriptPath) ? JSON.parse(readFileSync(transcriptPath, "utf8")) : { words: [] };
+        const prod = existsSync(prodPath) ? JSON.parse(readFileSync(prodPath, "utf8")) : null;
+        const cutCandidates = prod?.cutlist ? buildCutCandidates(prod.cutlist, transcript) : [];
+        const indexedWords = Array.isArray(transcript.words)
+          ? transcript.words.map((w: { text: string; start: number; end: number }, i: number) => ({ i, ...w }))
+          : [];
+        console.log(JSON.stringify({
+          workdir: result.workdir,
+          sourceDurationSec: result.sourceDurationSec,
+          wordCount: indexedWords.length,
+          words: indexedWords,
+          cutCandidates,
+        }, null, 2));
+      }
       telemetry.record("transcribe_completed", {
         cleanup_level: cleanup,
         source_duration_bucket: durationBucket(result.sourceDurationSec),
@@ -569,4 +589,6 @@ export function registerSecondaryCommands(
       console.log(`anonymous id: ${state.anonymousId}`);
     });
 
+
+  registerVcCommands(program);
 }

@@ -1,7 +1,11 @@
-import { basename } from "node:path";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
 import { z } from "zod/v4";
+import { REMOTE_UPLOAD_MAX_BYTES, type IngestTools } from "../ingest";
 import { fetchTextWithTimeout } from "../publish/http";
 import { TranscriptSchema, type Transcript, type Word } from "../schema";
+import { mergeChunkTranscripts, splitAudioIntoOpusChunks } from "./groq-chunking";
 import { NOISE_TOKEN, normalizeWords, type TranscribeProvider, type TranscribeRequest } from "./provider";
 
 export function openaiTranscriptionsUrl(baseUrl: string): string {
@@ -10,8 +14,8 @@ export function openaiTranscriptionsUrl(baseUrl: string): string {
 }
 
 const STATUS_HINTS: Record<number, string> = {
-  401: " — the server rejected OSSCLIP_WHISPER_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
-  403: " — the server rejected OSSCLIP_WHISPER_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
+  401: " — the server rejected OSSCLIP_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
+  403: " — the server rejected OSSCLIP_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
   404: " — no /audio/transcriptions here — whisperUrl should be the OpenAI-compatible base ending in /v1 (e.g. https://api.groq.com/openai/v1)",
   413: " — audio too large for this server — free Groq caps uploads at 25MB; use --whisper-backend local or the dev tier",
   429: " — rate limited (Groq free tier: 8h audio/day)",
@@ -45,6 +49,9 @@ export interface OpenAiCompatibleOptions {
   apiKey?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  tools?: Partial<IngestTools>;
+  maxUploadBytes?: number;
+  chunkDurationSec?: number;
 }
 
 const DEFAULT_TIMEOUT_MS = 10 * 60 * 1000;
@@ -100,10 +107,91 @@ function resolveTranscriptLanguage(req: TranscribeRequest, serverLanguage?: stri
   return serverLanguage?.toLowerCase();
 }
 
+function missingWordsError(url: string): Error {
+  return new Error(
+    `the server answered without word timestamps — it must support response_format=verbose_json with timestamp_granularities[]=word (Groq and speaches do; a plain whisper.cpp server may not), or the audio contained no speech (${url})`,
+  );
+}
+
+async function postSingleFile(params: {
+  audioPath: string;
+  req: TranscribeRequest;
+  url: string;
+  model: string;
+  apiKey: string | undefined;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+  allowEmptyWords: boolean;
+}): Promise<Transcript> {
+  const form = await buildTranscribeForm(params.audioPath, params.model, params.req);
+  const res = await fetchTextWithTimeout({
+    fetchImpl: params.fetchImpl,
+    url: params.url,
+    method: "POST",
+    headers: params.apiKey ? { Authorization: `Bearer ${params.apiKey}` } : {},
+    body: form,
+    timeoutMs: params.timeoutMs,
+    unreachableLabel: `remote transcription unreachable at ${params.url}`,
+  });
+  if (!res.ok) {
+    throw new RemoteTranscribeHttpError(params.url, res.status, res.text.slice(0, BODY_SNIPPET_CHARS));
+  }
+  const parsed = parseVerboseJson(res.text, params.url);
+  if (!parsed.words || (!params.allowEmptyWords && parsed.words.length === 0)) {
+    throw missingWordsError(params.url);
+  }
+  return TranscriptSchema.parse({
+    language: resolveTranscriptLanguage(params.req, parsed.language),
+    words: normalizeWords(extractTimedWords(parsed.words)),
+  });
+}
+
+async function transcribeChunkedAudio(params: {
+  audioPath: string;
+  req: TranscribeRequest;
+  url: string;
+  model: string;
+  apiKey: string | undefined;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+  tools: Partial<IngestTools> | undefined;
+  chunkDurationSec: number | undefined;
+}): Promise<Transcript> {
+  const tmpDir = await mkdtemp(join(tmpdir(), "ossclip-groq-chunks-"));
+  try {
+    const chunks = await splitAudioIntoOpusChunks({
+      audioPath: params.audioPath,
+      outDir: tmpDir,
+      ...(params.tools !== undefined ? { tools: params.tools } : {}),
+      ...(params.chunkDurationSec !== undefined ? { chunkDurationSec: params.chunkDurationSec } : {}),
+    });
+    const parts: Array<{ startSec: number; transcript: Transcript }> = [];
+    for (const chunk of chunks) {
+      const transcript = await postSingleFile({
+        audioPath: chunk.path,
+        req: params.req,
+        url: params.url,
+        model: params.model,
+        apiKey: params.apiKey,
+        fetchImpl: params.fetchImpl,
+        timeoutMs: params.timeoutMs,
+        allowEmptyWords: true,
+      });
+      parts.push({ startSec: chunk.startSec, transcript });
+    }
+    const merged = mergeChunkTranscripts(parts);
+    if (merged.words.length === 0) throw missingWordsError(params.url);
+    return merged;
+  } finally {
+    await rm(tmpDir, { recursive: true, force: true });
+  }
+}
+
 export function createOpenAiCompatibleProvider(opts: OpenAiCompatibleOptions): TranscribeProvider {
   const url = openaiTranscriptionsUrl(opts.baseUrl);
   const fetchImpl = opts.fetchImpl ?? fetch;
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const maxUploadBytes = opts.maxUploadBytes ?? REMOTE_UPLOAD_MAX_BYTES;
 
   return {
     name: "openai-compatible",
@@ -113,26 +201,29 @@ export function createOpenAiCompatibleProvider(opts: OpenAiCompatibleOptions): T
           "--whisper-translate needs the local backend (the OpenAI-compatible API translates on a different endpoint and model) — use --whisper-backend local, or drop the flag.",
         );
       }
-      const form = await buildTranscribeForm(audioPath, opts.model, req);
-      const res = await fetchTextWithTimeout({
-        fetchImpl,
-        url,
-        method: "POST",
-        headers: opts.apiKey ? { Authorization: `Bearer ${opts.apiKey}` } : {},
-        body: form,
-        timeoutMs,
-        unreachableLabel: `remote transcription unreachable at ${url}`,
-      });
-      if (!res.ok) throw new RemoteTranscribeHttpError(url, res.status, res.text.slice(0, BODY_SNIPPET_CHARS));
-      const parsed = parseVerboseJson(res.text, url);
-      if (!parsed.words || parsed.words.length === 0) {
-        throw new Error(
-          `the server answered without word timestamps — it must support response_format=verbose_json with timestamp_granularities[]=word (Groq and speaches do; a plain whisper.cpp server may not), or the audio contained no speech (${url})`,
-        );
+      const { size } = await stat(audioPath);
+      if (size > maxUploadBytes) {
+        return transcribeChunkedAudio({
+          audioPath,
+          req,
+          url,
+          model: opts.model,
+          apiKey: opts.apiKey,
+          fetchImpl,
+          timeoutMs,
+          tools: opts.tools,
+          chunkDurationSec: opts.chunkDurationSec,
+        });
       }
-      return TranscriptSchema.parse({
-        language: resolveTranscriptLanguage(req, parsed.language),
-        words: normalizeWords(extractTimedWords(parsed.words)),
+      return postSingleFile({
+        audioPath,
+        req,
+        url,
+        model: opts.model,
+        apiKey: opts.apiKey,
+        fetchImpl,
+        timeoutMs,
+        allowEmptyWords: false,
       });
     },
   };

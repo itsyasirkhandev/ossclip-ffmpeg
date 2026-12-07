@@ -90,8 +90,8 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
     expect(f.indexOf("vred0")).toBeLessThan(f.indexOf("lut3d="));
     expect(f.indexOf("lut3d=")).toBeLessThan(f.indexOf("[bordered]"));
     expect(f.indexOf("[bordered]")).toBeLessThan(f.indexOf("[vsg0]"));
-    expect(f.indexOf("[vsg0]")).toBeLessThan(f.indexOf("ass='"));
-    expect(f.indexOf("ass='")).toBeLessThan(f.indexOf("[ovimg0]"));
+    expect(f.indexOf("[vsg0]")).toBeLessThan(f.indexOf("ass=filename='"));
+    expect(f.indexOf("ass=filename='")).toBeLessThan(f.indexOf("[ovimg0]"));
     expect(f.indexOf("[ovimg0]")).toBeLessThan(f.indexOf("[vwm]"));
     expect(f.indexOf("[vwm]")).toBeLessThan(f.indexOf("[vcov]"));
     expect(graph.watermarkInput).toBe("/pub/frame/watermark.png");

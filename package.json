@@ -2,8 +2,9 @@
   "name": "ossclip-monorepo",
   "private": true,
   "version": "0.0.1",
-  "description": "ossclip — local-first CLI video producer (monorepo)",
+  "description": "ossclip \u2014 local-first CLI video producer (monorepo)",
   "scripts": {
+    "vc": "tsx apps/cli/src/index.ts",
     "test": "vitest run",
     "ossclip": "tsx apps/cli/src/index.ts",
     "osscliper": "tsx apps/cli/src/index.ts",

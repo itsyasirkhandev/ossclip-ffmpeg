@@ -8,6 +8,7 @@ import { handleThumbnailRoute } from "./edit-routes-thumbnail";
 import { handleYoutubeRoute } from "./edit-routes-youtube";
 import { handlePublishRoute } from "./edit-routes-publish";
 import { handleCoverRoute } from "./edit-routes-cover";
+import { handleFeedbackAndChunkRoutes } from "./edit-routes-feedback";
 import { handleMediaAndStaticRoute } from "./edit-routes-media";
 
 export {
@@ -31,6 +32,7 @@ const ROUTE_GROUPS: readonly RouteGroup[] = [
   (ctx, req, _res, url, send) => handleYoutubeRoute(ctx, req, url, send),
   (ctx, req, _res, url, send) => handlePublishRoute(ctx, req, url, send),
   handleCoverRoute,
+  (ctx, req, res) => handleFeedbackAndChunkRoutes(req, res, ctx),
   handleMediaAndStaticRoute,
 ];
 
