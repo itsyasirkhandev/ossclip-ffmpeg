@@ -30,4 +30,4 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Author dark-mode animated isometric 3D technical diagrams and render them with `vc diagram <spec.json> -o diagram.mp4`.
 4. **Render & Review Loop (CLI + Web Editor):**
    - `vc produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`
-   - Open `vc edit <workdir>` to review; spatial frame-pinned comments save annotated PNGs (`feedback/<id>.png`) inspectable via `vc feedback list <workdir> --json` and `vc feedback resolve <id> <workdir>`.
+   - Open `vc edit <workdir> --tunnel` (optional Cloudflare Quick Tunnel URL for remote review) to review with background chunk pipelining (`Bg Render` / `Fast Export`); spatial frame-pinned comments save annotated PNGs (`feedback/<id>.png`) inspectable via `vc feedback list <workdir> --json` and `vc feedback resolve <id> <workdir>`.

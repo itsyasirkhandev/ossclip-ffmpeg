@@ -5,6 +5,7 @@ import { ProductionComposition, safeAreaFor } from "@ossclip/renderer/compositio
 import { nearestSfxWord } from "./sfxLane";
 import { Overlay } from "./Overlay";
 import { FeedbackBarControls, FeedbackOverlay, useFeedbackNotes } from "./FeedbackOverlay";
+import { ChunkPipelineBar } from "./ChunkPipelineBar";
 import { OverlayImageBox } from "./OverlayImageBox";
 import { Inspector } from "./Inspector";
 import { TranscriptPanel } from "./TranscriptPanel";
@@ -253,6 +254,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
           />
         }
       />
+      <ChunkPipelineBar playerRef={playerRef} fps={live.settings.fps} />
     </main>
   );
 };

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { z } from "zod/v4";
@@ -10,7 +11,6 @@ import {
   deleteFeedbackComment,
   loadChunkManifest,
   loadFeedbackFile,
-  prioritizeChunksForPlayhead,
   renderAnnotatedFrame,
   resolveFeedbackComment,
   saveChunkManifest,
@@ -20,6 +20,11 @@ import {
   type FeedbackStatus,
 } from "@ossclip/core";
 import { recordedOutPath } from "./cover";
+import {
+  ChunkRenderWorker,
+  defaultRenderChunkWithFfmpeg,
+  type ChunkWorkerSnapshot,
+} from "./edit-chunk-worker";
 import { type EditContext } from "./edit-context";
 import { isInside, readJsonBody, zodMessage, type SendFn } from "./edit-http";
 
@@ -48,7 +53,29 @@ const ChunkPriorityBodySchema = z.object({
   playheadSec: z.number().nonnegative(),
 });
 
+const ChunkInvalidateBodySchema = z.object({
+  chunkId: z.string().trim().min(1),
+});
+
+const RenderPropsChunkInfoSchema = z.object({
+  videoFileName: z.string().min(1).optional(),
+  outputDurationSec: z.number().positive().optional(),
+  durationSec: z.number().positive().optional(),
+  spans: z
+    .array(
+      z.object({
+        outputEnd: z.number().nonnegative().optional(),
+        end: z.number().nonnegative().optional(),
+      }),
+    )
+    .optional(),
+  sceneCues: z.array(z.object({ endSec: z.number().nonnegative().optional() })).optional(),
+});
+
 type CreateFeedbackBody = z.infer<typeof CreateFeedbackBodySchema>;
+type RenderPropsChunkInfo = z.infer<typeof RenderPropsChunkInfoSchema>;
+
+const chunkWorkers = new Map<string, ChunkRenderWorker>();
 
 function createJsonSender(res: ServerResponse): SendFn {
   return (code, body) => {
@@ -115,6 +142,94 @@ async function resolveVideoForSnapshot(
   return (await resolveRecordedVideo(ctx)) ?? ctx.newestWorkdirFile((name) => name.endsWith(".mp4"));
 }
 
+async function readRenderPropsInfo(workdir: string): Promise<RenderPropsChunkInfo | null> {
+  const propsFile = join(workdir, "render-props.json");
+  if (!existsSync(propsFile)) return null;
+  try {
+    const parsed = RenderPropsChunkInfoSchema.safeParse(
+      JSON.parse(await readFile(propsFile, "utf8")),
+    );
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+function maxSpanEnd(spans: RenderPropsChunkInfo["spans"]): number {
+  if (spans === undefined) return 0;
+  return spans.reduce((max, s) => Math.max(max, s.outputEnd ?? s.end ?? 0), 0);
+}
+
+function maxCueEnd(cues: RenderPropsChunkInfo["sceneCues"]): number {
+  if (cues === undefined) return 0;
+  return cues.reduce((max, c) => Math.max(max, c.endSec ?? 0), 0);
+}
+
+async function resolveDurationSec(workdir: string, info: RenderPropsChunkInfo): Promise<number> {
+  if (info.outputDurationSec !== undefined) return info.outputDurationSec;
+  if (info.durationSec !== undefined) return info.durationSec;
+
+  const fromProps = Math.max(maxSpanEnd(info.spans), maxCueEnd(info.sceneCues));
+  if (fromProps > 0) return fromProps;
+
+  const existing = await loadChunkManifest(workdir);
+  if (existing === null) return 0;
+  return existing.chunks.reduce((max, c) => Math.max(max, c.endSec), 0);
+}
+
+async function resolveChunkWorker(
+  ctx: EditContext,
+  workdir: string,
+): Promise<ChunkRenderWorker | null> {
+  const key = resolve(workdir);
+  const cached = chunkWorkers.get(key);
+  if (cached !== undefined) return cached;
+
+  const propsInfo = await readRenderPropsInfo(key);
+  if (propsInfo === null) return null;
+
+  const sourceVideoPath = await resolveVideoForSnapshot(ctx, key, propsInfo.videoFileName);
+  if (sourceVideoPath === null) return null;
+
+  const durationSec = await resolveDurationSec(key, propsInfo);
+  const worker = new ChunkRenderWorker({
+    workdir: key,
+    ffmpegPath: resolveFfmpegBin(ctx),
+    sourceVideoPath,
+    durationSec,
+    renderChunk: defaultRenderChunkWithFfmpeg,
+  });
+  chunkWorkers.set(key, worker);
+  return worker;
+}
+
+function snapshotFromManifest(manifest: ChunkManifest | null): ChunkWorkerSnapshot {
+  const chunks = manifest?.chunks ?? [];
+  return {
+    manifest,
+    running: false,
+    playheadSec: manifest?.playheadSec ?? 0,
+    readyCount: chunks.filter((c) => c.status === "ready").length,
+    totalCount: chunks.length,
+    activeChunkId: null,
+    lastError: null,
+    stitchedOutPath: null,
+  };
+}
+
+async function requireChunkWorker(
+  ctx: EditContext,
+  workdir: string,
+  send: SendFn,
+): Promise<ChunkRenderWorker | null> {
+  const worker = await resolveChunkWorker(ctx, workdir);
+  if (worker === null) {
+    send(409, { error: "chunk worker unavailable: missing render-props.json or video source" });
+    return null;
+  }
+  return worker;
+}
+
 async function captureFeedbackSnapshot(
   ctx: EditContext,
   workdir: string,
@@ -176,6 +291,11 @@ async function handlePostFeedback(
     ...(snapshotPath !== undefined ? { snapshotPath } : {}),
   });
 
+  const existingWorker = chunkWorkers.get(resolve(workdir));
+  if (existingWorker !== undefined) {
+    await existingWorker.invalidateChunk(data.chunkId);
+  }
+
   send(201, {
     ok: true,
     comment,
@@ -203,22 +323,50 @@ async function handleDeleteFeedback(workdir: string, id: string, send: SendFn): 
   send(200, { ok: true, id });
 }
 
-async function handleGetChunks(workdir: string, send: SendFn): Promise<void> {
-  const manifest: ChunkManifest = (await loadChunkManifest(workdir)) ?? {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    chunks: [],
-  };
-  send(200, manifest);
+async function handleGetChunks(ctx: EditContext, workdir: string, send: SendFn): Promise<void> {
+  const worker = await resolveChunkWorker(ctx, workdir);
+  if (worker !== null) {
+    await worker.ensureManifest();
+    return send(200, worker.snapshot());
+  }
+  const manifest = await loadChunkManifest(workdir);
+  send(200, snapshotFromManifest(manifest));
+}
+
+async function handlePostChunksStart(
+  ctx: EditContext,
+  workdir: string,
+  send: SendFn,
+): Promise<void> {
+  const worker = await requireChunkWorker(ctx, workdir, send);
+  if (worker === null) return;
+  send(200, await worker.start());
+}
+
+async function handlePostChunksStop(
+  ctx: EditContext,
+  workdir: string,
+  send: SendFn,
+): Promise<void> {
+  const worker = await requireChunkWorker(ctx, workdir, send);
+  if (worker === null) return;
+  worker.stop();
+  send(200, worker.snapshot());
 }
 
 async function handlePostChunksPriority(
+  ctx: EditContext,
   workdir: string,
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
   const data = await parseJsonRequestBody(req, send, ChunkPriorityBodySchema);
   if (data === null) return;
+
+  const worker = await resolveChunkWorker(ctx, workdir);
+  if (worker !== null) {
+    return send(200, await worker.setPlayhead(data.playheadSec));
+  }
 
   const existing = await loadChunkManifest(workdir);
   const updated: ChunkManifest = {
@@ -228,14 +376,40 @@ async function handlePostChunksPriority(
     chunks: existing?.chunks ?? [],
   };
   await saveChunkManifest(workdir, updated);
+  send(200, snapshotFromManifest(updated));
+}
 
-  const queue = prioritizeChunksForPlayhead(updated.chunks, data.playheadSec);
-  send(200, {
-    ok: true,
-    playheadSec: data.playheadSec,
-    prioritizedChunkIds: queue.map((c) => c.id),
-    queue,
-  });
+async function handlePostChunksInvalidate(
+  ctx: EditContext,
+  workdir: string,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  const data = await parseJsonRequestBody(req, send, ChunkInvalidateBodySchema);
+  if (data === null) return;
+
+  const worker = await requireChunkWorker(ctx, workdir, send);
+  if (worker === null) return;
+  send(200, await worker.invalidateChunk(data.chunkId));
+}
+
+async function handlePostChunksStitch(
+  ctx: EditContext,
+  workdir: string,
+  send: SendFn,
+): Promise<void> {
+  const worker = await requireChunkWorker(ctx, workdir, send);
+  if (worker === null) return;
+
+  try {
+    const outPath = await worker.stitchAll(join(workdir, "stitched.mp4"));
+    send(200, { outPath, snapshot: worker.snapshot() });
+  } catch (err) {
+    send(409, {
+      error: err instanceof Error ? err.message : String(err),
+      snapshot: worker.snapshot(),
+    });
+  }
 }
 
 type ExactRouteHandler = (
@@ -248,9 +422,31 @@ type ExactRouteHandler = (
 
 const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
   ["GET /api/feedback", (_ctx, workdir, _req, url, send) => handleGetFeedback(workdir, url, send)],
-  ["POST /api/feedback", (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send)],
-  ["GET /api/chunks", (_ctx, workdir, _req, _url, send) => handleGetChunks(workdir, send)],
-  ["POST /api/chunks/priority", (_ctx, workdir, req, _url, send) => handlePostChunksPriority(workdir, req, send)],
+  [
+    "POST /api/feedback",
+    (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send),
+  ],
+  ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
+  [
+    "POST /api/chunks/start",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send),
+  ],
+  [
+    "POST /api/chunks/stop",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send),
+  ],
+  [
+    "POST /api/chunks/priority",
+    (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send),
+  ],
+  [
+    "POST /api/chunks/invalidate",
+    (ctx, workdir, req, _url, send) => handlePostChunksInvalidate(ctx, workdir, req, send),
+  ],
+  [
+    "POST /api/chunks/stitch",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStitch(ctx, workdir, send),
+  ],
 ]);
 
 async function handleFeedbackItemRoute(

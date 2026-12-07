@@ -132,3 +132,64 @@ export async function deleteFeedbackCommentApi(id: string): Promise<void> {
   const res = await fetch(`/api/feedback/${encodeURIComponent(id)}`, { method: "DELETE" });
   await parseJsonOrThrow<{ ok: boolean }>(res);
 }
+
+export type ChunkStatus = "pending" | "rendering" | "ready" | "stale";
+
+export interface RenderChunkItem {
+  id: string;
+  index: number;
+  startSec: number;
+  endSec: number;
+  hash: string;
+  status: ChunkStatus;
+  outputPath?: string;
+}
+
+export interface ChunkManifestItem {
+  version: number;
+  updatedAt: string;
+  chunks: RenderChunkItem[];
+}
+
+export interface ChunkWorkerSnapshot {
+  manifest: ChunkManifestItem | null;
+  running: boolean;
+  playheadSec: number;
+  readyCount: number;
+  totalCount: number;
+  activeChunkId: string | null;
+  lastError: string | null;
+  stitchedOutPath: string | null;
+}
+
+export async function fetchChunkSnapshot(): Promise<ChunkWorkerSnapshot> {
+  const res = await fetch("/api/chunks");
+  return parseJsonOrThrow<ChunkWorkerSnapshot>(res);
+}
+
+export async function startChunkRenderApi(): Promise<ChunkWorkerSnapshot> {
+  const res = await fetch("/api/chunks/start", { method: "POST" });
+  return parseJsonOrThrow<ChunkWorkerSnapshot>(res);
+}
+
+export async function stopChunkRenderApi(): Promise<ChunkWorkerSnapshot> {
+  const res = await fetch("/api/chunks/stop", { method: "POST" });
+  return parseJsonOrThrow<ChunkWorkerSnapshot>(res);
+}
+
+export async function prioritizeChunksApi(playheadSec: number): Promise<ChunkWorkerSnapshot> {
+  const res = await fetch("/api/chunks/priority", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ playheadSec }),
+  });
+  return parseJsonOrThrow<ChunkWorkerSnapshot>(res);
+}
+
+export async function stitchChunksApi(): Promise<{
+  outPath: string;
+  snapshot: ChunkWorkerSnapshot;
+}> {
+  const res = await fetch("/api/chunks/stitch", { method: "POST" });
+  return parseJsonOrThrow<{ outPath: string; snapshot: ChunkWorkerSnapshot }>(res);
+}
