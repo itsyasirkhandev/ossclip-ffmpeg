@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { Player } from "@remotion/player";
 import type { AnyZodObject } from "remotion";
 import { ProductionComposition, safeAreaFor } from "@ossclip/renderer/composition";
 import { nearestSfxWord } from "./sfxLane";
 import { Overlay } from "./Overlay";
+import { FeedbackBarControls, FeedbackOverlay, useFeedbackNotes } from "./FeedbackOverlay";
 import { OverlayImageBox } from "./OverlayImageBox";
 import { Inspector } from "./Inspector";
 import { TranscriptPanel } from "./TranscriptPanel";
@@ -73,7 +74,8 @@ const StageRateChip: React.FC<{ rate: number; onCycle: () => void }> = ({ rate, 
 const StageViewZoomBar: React.FC<{
   viewZoom: number;
   applyViewZoom: (z: number) => void;
-}> = ({ viewZoom, applyViewZoom }) => (
+  extra?: React.ReactNode;
+}> = ({ viewZoom, applyViewZoom, extra }) => (
   <div style={viewZoomBar}>
     <button
       type="button"
@@ -112,6 +114,7 @@ const StageViewZoomBar: React.FC<{
       fit
     </button>
     <span style={viewZoomHint}>⌥-drag pans</span>
+    {extra}
   </div>
 );
 
@@ -150,6 +153,8 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
     setOverlayRectPreview,
     commitOverlayRect,
   } = s;
+  const [flagMode, setFlagMode] = useState(false);
+  const feedback = useFeedbackNotes();
   return (
     <main id="editor-main" tabIndex={-1} style={stageWrap}>
       <div
@@ -219,11 +224,35 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
               onPreview={setOverlayRectPreview}
               onCommit={commitOverlayRect}
             />
+            <FeedbackOverlay
+              stageRef={stageRef}
+              playerRef={playerRef}
+              fps={live.settings.fps}
+              active={flagMode}
+              onExitMode={() => setFlagMode(false)}
+              comments={feedback.comments}
+              onCommentCreated={feedback.addComment}
+            />
             <StageRateChip rate={rate} onCycle={() => onTransport("L")} />
           </div>
         </div>
       </div>
-      <StageViewZoomBar viewZoom={viewZoom} applyViewZoom={applyViewZoom} />
+      <StageViewZoomBar
+        viewZoom={viewZoom}
+        applyViewZoom={applyViewZoom}
+        extra={
+          <FeedbackBarControls
+            active={flagMode}
+            onToggle={() => setFlagMode((v) => !v)}
+            comments={feedback.comments}
+            loading={feedback.loading}
+            error={feedback.error}
+            onSeek={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
+            onToggleResolve={feedback.toggleResolve}
+            onDelete={feedback.removeComment}
+          />
+        }
+      />
     </main>
   );
 };
