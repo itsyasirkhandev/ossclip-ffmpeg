@@ -61,7 +61,10 @@ export async function startEditServer(
       res.writeHead(code, { "content-type": "application/json" });
       res.end(JSON.stringify(body));
     };
-    const verdict = checkEditRequest({ host: req.headers.host, origin: req.headers.origin });
+    const verdict = checkEditRequest(
+      { host: req.headers.host, origin: req.headers.origin },
+      opts.allowedHosts,
+    );
     if (!verdict.ok) return send(403, { error: verdict.reason });
 
     void dispatchEditRequest(ctx, req, res, send).catch((err) => {

@@ -32,6 +32,20 @@ function hostnameOf(value: string, asOrigin: boolean): string | null {
   }
 }
 
+function isAllowedHost(
+  hostname: string | null,
+  extraAllowedHosts?: ReadonlySet<string>,
+): boolean {
+  if (hostname === null) return false;
+  if (LOOPBACK_HOSTNAMES.has(hostname)) return true;
+  if (extraAllowedHosts === undefined) return false;
+  if (extraAllowedHosts.has(hostname)) return true;
+  for (const allowed of extraAllowedHosts) {
+    if (allowed.toLowerCase() === hostname) return true;
+  }
+  return false;
+}
+
 export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
 
 /**
@@ -40,16 +54,25 @@ export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
  * sends one). A missing `Origin` is allowed: same-origin GETs, the second
  * `ossclip edit` probing `/api/health`, and curl send none.
  */
-export function checkEditRequest(headers: { host?: string; origin?: string }): EditRequestVerdict {
+export function checkEditRequest(
+  headers: { host?: string; origin?: string },
+  extraAllowedHosts?: ReadonlySet<string>,
+): EditRequestVerdict {
   const host = headers.host === undefined ? null : hostnameOf(headers.host, false);
-  if (host === null || !LOOPBACK_HOSTNAMES.has(host)) {
-    return { ok: false, reason: `refused: Host "${headers.host ?? ""}" is not this machine (DNS rebinding guard)` };
+  if (!isAllowedHost(host, extraAllowedHosts)) {
+    return {
+      ok: false,
+      reason: `refused: Host "${headers.host ?? ""}" is not this machine (DNS rebinding guard)`,
+    };
   }
   if (headers.origin !== undefined) {
     // "null" (a sandboxed iframe, a file:// page) parses to no hostname we accept.
     const origin = hostnameOf(headers.origin, true);
-    if (origin === null || !LOOPBACK_HOSTNAMES.has(origin)) {
-      return { ok: false, reason: `refused: request from another site (Origin "${headers.origin}")` };
+    if (!isAllowedHost(origin, extraAllowedHosts)) {
+      return {
+        ok: false,
+        reason: `refused: request from another site (Origin "${headers.origin}")`,
+      };
     }
   }
   return { ok: true };

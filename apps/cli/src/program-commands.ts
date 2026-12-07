@@ -323,18 +323,12 @@ export function registerSecondaryCommands(
   program
     .command("edit")
     .description("open the editing page on a produced workdir")
-    // OPTIONAL since R17 §83: with no argument the editor opens on a project
-    // picker — recent produce runs plus a folder browser — and the top bar's
-    // Open button switches projects without restarting the server.
     .argument("[workdir]", "a work directory containing render-props.json")
     .option("--port <n>", "port to listen on", (v) => Number.parseInt(v, 10), 5174)
     .option("--no-open", "do not open a browser")
+    .option("--tunnel", "expose the editor via a Cloudflare Quick Tunnel (cloudflared) and print the public review URL", false)
     .action(async (workdir: string | undefined, opts, command: Command) => {
       const { startEditServer, resolveEditorPageDir } = await import("./edit");
-      // An npm install ships the page prebuilt (editor-dist/); a clone builds
-      // it once with `pnpm build`. A server that starts fine but 404s every
-      // page request is the worst version of missing — fail loudly with the
-      // fix instead.
       const pageDir = resolveEditorPageDir();
       if (pageDir === null) {
         throw new Error(
@@ -342,34 +336,39 @@ export function registerSecondaryCommands(
             "(or `pnpm --filter @ossclip/editor build`) once, then re-run `ossclip edit`.",
         );
       }
-
-      // With no argument the editor opens on its own project picker (R17 §83).
-      // With one, resolve what the user MEANT: `ossclip edit <video folder>`
-      // was the reported failure, and produce's output lives one level down.
       const target =
         workdir === undefined ? undefined : await resolveWorkdirArgument(workdir, "edit");
 
-      // A busy port is not a crash. `openEditServer` owns the whole ladder —
-      // attach to our own editor already serving THIS project, prompt about
-      // one serving another, step around a stranger — and it needs to know
-      // whether the port was TYPED: someone who passes `--port` has a reason
-      // for that number (a bookmark, a tunnel), so their run refuses rather
-      // than silently landing somewhere else. `getOptionValueSource` is the
-      // same "did the user type it" test `--sort` uses.
-      const { launchEditorServer } = await import("./interactive/offer-editor");
-      const url = await launchEditorServer(
-        target,
-        { port: opts.port, pinned: command.getOptionValueSource("port") === "cli" },
-        pageDir,
-      );
+      let url: string | null;
+      if (opts.tunnel === true) {
+        const { startCloudflareTunnel } = await import("./edit-tunnel");
+        const allowedHosts = new Set<string>();
+        const server = await startEditServer(target, { port: opts.port, pageDir, allowedHosts });
+        console.log(`▸ editor at ${server.url}`);
+        const tunnel = await startCloudflareTunnel(server.url).catch((err: unknown) => {
+          server.close();
+          throw err;
+        });
+        allowedHosts.add(tunnel.hostname);
+        console.log(`▸ tunnel: ${tunnel.url}`);
+        const closeAll = (): void => { tunnel.close(); server.close(); };
+        process.once("SIGINT", () => { closeAll(); process.exit(0); });
+        process.once("SIGTERM", () => { closeAll(); process.exit(0); });
+        process.once("exit", closeAll);
+        url = server.url;
+      } else {
+        const { launchEditorServer } = await import("./interactive/offer-editor");
+        url = await launchEditorServer(
+          target,
+          { port: opts.port, pinned: command.getOptionValueSource("port") === "cli" },
+          pageDir,
+        );
+      }
       if (url === null) return;
       if (opts.open) {
         const { openInBrowser } = await import("./open");
         openInBrowser(url);
       }
-      // Fire-and-forget on purpose: the server keeps the process alive for
-      // the request's lifetime, and awaiting here would put a metrics POST
-      // between the user and their browser opening (FINDINGS §134).
       telemetry.record("editor_opened", {});
       void telemetry.flush();
     });
@@ -588,7 +587,6 @@ export function registerSecondaryCommands(
       }
       console.log(`anonymous id: ${state.anonymousId}`);
     });
-
 
   registerVcCommands(program);
 }
