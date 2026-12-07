@@ -51,6 +51,11 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
   RuleCard: { kicker: "RULE", text: "SHOW, THEN TELL" },
   StrikethroughReveal: { lines: [{ text: "MORE WORDS", struck: true }] },
   FlowDiagram: { nodes: ["LOOP", "BUILD", "VERIFY"] },
+  IsometricDiagram: {
+    title: "Architecture",
+    nodes: [{ id: "a", label: "Client", kind: "laptop", x: 0, y: 0 }, { id: "b", label: "API", kind: "server", x: 1.5, y: 0 }],
+    edges: [{ from: "a", to: "b" }],
+  },
   TerminalMock: { windows: [{ title: "ossclip", lines: ["$ run"] }] },
   ChatMock: { messages: [{ from: "user", text: "can it cut my ums?" }] },
   ScreenshotFrame: { label: "REVIEW" },
@@ -79,6 +84,11 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
     lines: Array.from({ length: 4 }, () => ({ text: "THIRTY TWO CHARACTERS OF COPY!!!", struck: true })),
   },
   FlowDiagram: { nodes: Array.from({ length: 5 }, () => "SIXTEEN CHARS AB") },
+  IsometricDiagram: {
+    title: "Architecture Overview",
+    nodes: [{ id: "a", label: "Client", kind: "laptop", x: 0, y: 0 }, { id: "b", label: "API", kind: "server", x: 1.5, y: 0 }],
+    edges: [{ from: "a", to: "b" }],
+  },
   TerminalMock: {
     windows: Array.from({ length: 5 }, (_, i) => ({
       title: `window-${i}`,

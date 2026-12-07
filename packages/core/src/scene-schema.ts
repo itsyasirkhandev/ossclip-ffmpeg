@@ -30,6 +30,7 @@ export const SceneComponentIdSchema = z.enum([
   "ChatMock",
   "ScreenshotFrame",
   "BulletList",
+  "IsometricDiagram",
 ]);
 export type SceneComponentId = z.infer<typeof SceneComponentIdSchema>;
 

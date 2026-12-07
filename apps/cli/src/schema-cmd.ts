@@ -52,6 +52,7 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
     ChatMock: componentEntry("ChatMock"),
     ScreenshotFrame: componentEntry("ScreenshotFrame"),
     BulletList: componentEntry("BulletList"),
+    IsometricDiagram: componentEntry("IsometricDiagram"),
   };
 
   const example: Scene[] = z.array(SceneSchema).parse([

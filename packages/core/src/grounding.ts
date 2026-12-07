@@ -39,6 +39,7 @@ const CHECKED_FIELDS: Record<string, string[]> = {
   RuleCard: ["kicker", "text", "struck"],
   StrikethroughReveal: ["lines"],
   FlowDiagram: ["nodes"],
+  IsometricDiagram: ["title"],
   ScreenshotFrame: ["label"],
 };
 

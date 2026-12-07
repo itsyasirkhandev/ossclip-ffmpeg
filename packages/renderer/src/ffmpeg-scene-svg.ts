@@ -388,6 +388,7 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, ComponentRenderer>>
   ChatMock: renderChatMock,
   ScreenshotFrame: renderScreenshotFrame,
   BulletList: renderBulletList,
+  IsometricDiagram: ({ height }) => ({ body: "", height }),
 };
 
 export function renderSceneGraphicSvg(
