@@ -100,24 +100,48 @@ async function rasterizeBatch(
   return Promise.all(promises);
 }
 
-async function pipeFramesToFfmpeg(
+function writeBatchToStream(
+  frames: readonly Buffer[],
+  stdin: NodeJS.WritableStream,
+  getWriteError: () => Error | undefined,
+): Promise<void> {
+  return frames.reduce<Promise<void>>(
+    (chain, framePng) =>
+      chain.then(() => {
+        const streamErr = getWriteError();
+        if (streamErr) throw streamErr;
+        return writeChunk(stdin, framePng);
+      }),
+    Promise.resolve(),
+  );
+}
+
+function pipeBatchRange(
+  spec: IsometricDiagram,
+  start: number,
+  totalFrames: number,
+  stdin: NodeJS.WritableStream,
+  getWriteError: () => Error | undefined,
+): Promise<void> {
+  if (start >= totalFrames) {
+    stdin.end();
+    return Promise.resolve();
+  }
+  const err = getWriteError();
+  if (err) return Promise.reject(err);
+  const end = Math.min(totalFrames, start + RASTER_BATCH_SIZE);
+  return rasterizeBatch(spec, start, end)
+    .then((frames) => writeBatchToStream(frames, stdin, getWriteError))
+    .then(() => pipeBatchRange(spec, end, totalFrames, stdin, getWriteError));
+}
+
+function pipeFramesToFfmpeg(
   spec: IsometricDiagram,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
 ): Promise<void> {
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-  for (let start = 0; start < totalFrames; start += RASTER_BATCH_SIZE) {
-    const err = getWriteError();
-    if (err) throw err;
-    const end = Math.min(totalFrames, start + RASTER_BATCH_SIZE);
-    const frames = await rasterizeBatch(spec, start, end);
-    for (const framePng of frames) {
-      const streamErr = getWriteError();
-      if (streamErr) throw streamErr;
-      await writeChunk(stdin, framePng);
-    }
-  }
-  stdin.end();
+  return pipeBatchRange(spec, 0, totalFrames, stdin, getWriteError);
 }
 
 async function encodePngSequenceToMp4(

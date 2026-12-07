@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -96,8 +97,10 @@ describe("feedback.json CRUD", () => {
   });
 });
 
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+
 describe("renderAnnotatedFrame", () => {
-  it("extracts a frame and draws the flagged box as a non-empty PNG via ffmpeg", async () => {
+  it.skipIf(!hasFfmpeg)("extracts a frame and draws the flagged box as a non-empty PNG via ffmpeg", async () => {
     const dir = await makeTempDir();
     const videoPath = join(dir, "sample.mp4");
     const outPngPath = join(dir, "feedback", "fb_live.png");

@@ -17,7 +17,7 @@ import {
 import { reconcileCaptionEdits } from "./caption-report";
 import { editHint } from "./interactive/edit-hint";
 import { isInteractive } from "./interactive/tty";
-import { overridesWriteLine, writeOverrideDoc, type OverridesWriteReasons } from "./overrides-write";
+import { overridesWriteLine, writeOverrideDoc } from "./overrides-write";
 import { formatPhaseLine } from "./phase-timing";
 import {
   beatCacheKeyCandidates,
@@ -86,16 +86,6 @@ function logHidesPruned(count: number): void {
   if (count > 0) {
     console.log(`▸ captions: ${count} hidden-word override(s) retired — their words are cut`);
   }
-}
-
-async function maybeWriteOverrideDoc(
-  overridesPath: string,
-  overrideDoc: Parameters<typeof writeOverrideDoc>[1],
-  reasons: OverridesWriteReasons,
-): Promise<void> {
-  if (!Object.values(reasons).some(Boolean)) return;
-  await writeOverrideDoc(overridesPath, overrideDoc, { refreshBackup: reasons.cutChanged });
-  console.log(overridesWriteLine(reasons));
 }
 
 function fillAndCarvePlainTakes(
@@ -490,16 +480,16 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     watermark,
   });
 
-  await maybeWriteOverrideDoc(overridesPath, overrideDoc, {
-    cutChanged: cutResult.changed,
-    captionKeysReanchored,
-    hidesPruned,
-    sceneKeysRemapped,
-    splitSrcResolved,
-    splitHalvesChanged,
-    takeLooksMigrated,
-    splitsReconciled,
-  });
+  if (
+    cutResult.changed || captionKeysReanchored || hidesPruned || sceneKeysRemapped ||
+    splitSrcResolved || splitHalvesChanged || takeLooksMigrated || splitsReconciled
+  ) {
+    await writeOverrideDoc(overridesPath, overrideDoc, { refreshBackup: cutResult.changed });
+    console.log(overridesWriteLine({
+      cutChanged: cutResult.changed, captionKeysReanchored, hidesPruned, sceneKeysRemapped,
+      splitSrcResolved, splitHalvesChanged, takeLooksMigrated, splitsReconciled,
+    }));
+  }
 
   const meta = await recordCommandAndResolveMeta({
     opts,
