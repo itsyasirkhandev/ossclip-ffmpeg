@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import sharp from "sharp";
 import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
@@ -150,7 +150,8 @@ async function encodePngSequenceToMp4(
   opts?: RenderIsometricDiagramOptions,
 ): Promise<string> {
   const ffmpegBin = opts?.ffmpegPath ?? "ffmpeg";
-  const args = buildFfmpegPipeArgs(spec.fps, outPath);
+  const tmpPath = `${outPath}.tmp.${process.pid}.mp4`;
+  const args = buildFfmpegPipeArgs(spec.fps, tmpPath);
   const child = spawn(ffmpegBin, args, {
     stdio: ["pipe", "ignore", "pipe"],
     ...(opts?.workDir !== undefined ? { cwd: opts.workDir } : {}),
@@ -170,13 +171,15 @@ async function encodePngSequenceToMp4(
 
   try {
     await pipeFramesToFfmpeg(spec, child.stdin, () => writeError);
+    await exitPromise;
+    await rename(tmpPath, outPath);
   } catch (err) {
     child.kill("SIGTERM");
     await exitPromise.catch(() => undefined);
+    await unlink(tmpPath).catch(() => undefined);
     throw err;
   }
 
-  await exitPromise;
   return outPath;
 }
 
