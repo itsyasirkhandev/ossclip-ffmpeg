@@ -40,6 +40,7 @@ export function buildOptionalVisualProps(args: {
 }) {
   const fallbackSize = args.playedFullFrame ?? { width: args.sourceProbe.width, height: args.sourceProbe.height };
   return {
+    sourceSize: fallbackSize,
     ...(args.fitFallback
       ? {
           contentTimeline: scaleContentTimeline(args.contentTimeline, args.mezzFactor),

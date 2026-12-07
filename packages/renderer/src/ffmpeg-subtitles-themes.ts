@@ -26,7 +26,19 @@ interface PillLayoutWord {
   emph: number;
 }
 
-const CAPTION_CHAR_EM = 0.66;
+const CAPTION_NARROW_CHARS = new Set(["i", "l", "t", "f", "j", "r", "I", ".", ",", "!", ":", ";", "'", "|", "(", ")"]);
+const CAPTION_WIDE_CHARS = new Set(["m", "w", "M", "W", "O", "Q", "G", "D", "@", "%"]);
+
+function estimateWordEm(text: string): number {
+  let em = 0;
+  for (const ch of text) {
+    if (CAPTION_NARROW_CHARS.has(ch)) em += 0.30;
+    else if (CAPTION_WIDE_CHARS.has(ch)) em += 0.78;
+    else if (ch >= "A" && ch <= "Z") em += 0.62;
+    else em += 0.50;
+  }
+  return em;
+}
 const CAPTION_WORD_GAP_EM = 0.28;
 const BEZIER_KAPPA = 0.5523;
 
@@ -231,7 +243,7 @@ function layoutPillRows(
     const emph = words[i]!.emphasisScale ?? 1;
     const width = Math.max(
       fontSizePx * 0.6,
-      formattedWords[i]!.length * CAPTION_CHAR_EM * fontSizePx * emph * caseMult,
+      estimateWordEm(formattedWords[i]!) * fontSizePx * emph * caseMult,
     );
     const next = used === 0 ? width : used + gapPx + width;
     if (current.length > 0 && next > availableWidthPx) {
