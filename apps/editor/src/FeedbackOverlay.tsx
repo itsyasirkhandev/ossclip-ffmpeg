@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
 import {
   chunkIdForTimestamp,
@@ -273,9 +273,14 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
   comments,
   onCommentCreated,
 }) => {
-  const [dragStart, setDragStart] = useState<DragPoint | null>(null);
+  const dragStartRef = useRef<DragPoint | null>(null);
   const [dragBox, setDragBox] = useState<FeedbackBox | null>(null);
   const [draft, setDraft] = useState<PendingDraft | null>(null);
+
+  const cancelActiveDrag = () => {
+    dragStartRef.current = null;
+    setDragBox(null);
+  };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!active || e.button !== 0 || draft !== null) return;
@@ -285,23 +290,24 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
     e.stopPropagation();
     playerRef.current?.pause();
     const pt = { x: e.clientX, y: e.clientY };
-    setDragStart(pt);
+    dragStartRef.current = pt;
     setDragBox(normalizeDragBox(pt, pt, rect));
     e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart) return;
+    const start = dragStartRef.current;
+    if (!start) return;
     const rect = stageRef.current?.getBoundingClientRect();
-    if (rect) setDragBox(normalizeDragBox(dragStart, { x: e.clientX, y: e.clientY }, rect));
+    if (rect) setDragBox(normalizeDragBox(start, { x: e.clientX, y: e.clientY }, rect));
   };
 
   const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragStart) return;
+    const start = dragStartRef.current;
+    if (!start) return;
     const rect = stageRef.current?.getBoundingClientRect();
-    const finalBox = rect ? normalizeDragBox(dragStart, { x: e.clientX, y: e.clientY }, rect) : dragBox;
-    setDragStart(null);
-    setDragBox(null);
+    const finalBox = rect ? normalizeDragBox(start, { x: e.clientX, y: e.clientY }, rect) : dragBox;
+    cancelActiveDrag();
     if (!finalBox) return;
     const frame = Math.max(0, Math.round(playerRef.current?.getCurrentFrame() ?? 0));
     setDraft({ box: finalBox, timestampSec: frame / (fps > 0 ? fps : 30), frame });
@@ -318,6 +324,8 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
+          onPointerCancel={cancelActiveDrag}
+          onLostPointerCapture={cancelActiveDrag}
         >
           {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
           {draft ? (
