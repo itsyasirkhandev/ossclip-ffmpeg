@@ -3,9 +3,10 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import sharp from "sharp";
-import type { SceneCue, Theme } from "@ossclip/core/browser";
+import { IsometricDiagramSchema, type SceneCue, type Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "@ossclip/scenes/geometry";
 import { renderSceneGraphicSvg } from "./ffmpeg-scene-svg";
+import { renderIsometricDiagramClip } from "./isometric-diagram-render";
 import { graphicsOff } from "./graphics-visibility";
 
 export interface FfmpegSceneGraphicSpec {
@@ -21,6 +22,7 @@ export interface FfmpegSceneGraphicSpec {
   h: number;
   /** True for lower-third and full-bleed (over-video frosted scrim with backdrop blur). */
   overVideo: boolean;
+  isVideo?: boolean;
   scrimBgHex?: string;
   scrimRadiusPx?: number;
   scrimMaskPath?: string;
@@ -103,6 +105,60 @@ async function ensureScrimMaskPng(
   return writeCachedSvgPng(svg, maskPath);
 }
 
+function buildBaseGraphicSpec(
+  cue: SceneCue,
+  filePath: string,
+  box: { x: number; y: number; w: number; h: number },
+) {
+  const { enterSec, exitSec } = entranceExitSec(cue.endSec - cue.startSec);
+  return {
+    id: cue.id,
+    filePath,
+    startSec: cue.startSec,
+    endSec: cue.endSec,
+    enterSec,
+    exitSec,
+    x: box.x,
+    y: box.y,
+    w: box.w,
+    h: box.h,
+  };
+}
+
+async function rasterizeIsometricSceneCue(
+  cue: SceneCue,
+  frame: { width: number; height: number },
+  outDir: string,
+): Promise<FfmpegSceneGraphicSpec | null> {
+  const slot = graphicSlotFor(cue, frame);
+  const w = Math.max(2, Math.round((slot.w * frame.width) / 2) * 2);
+  const h = Math.max(2, Math.round((slot.h * frame.height) / 2) * 2);
+  const durationSec = Math.max(0.2, cue.endSec - cue.startSec);
+  const parsed = IsometricDiagramSchema.safeParse({
+    ...(cue.props ?? {}),
+    width: w,
+    height: h,
+    durationSec,
+    fps: 30,
+  });
+  if (!parsed.success) return null;
+  const hash = sha1Short(JSON.stringify(parsed.data));
+  const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.mp4`);
+  if (!existsSync(filePath)) {
+    await renderIsometricDiagramClip(parsed.data, filePath, { workDir: outDir });
+  }
+  return {
+    ...buildBaseGraphicSpec(cue, filePath, {
+      x: Math.round(slot.x * frame.width),
+      y: Math.round(slot.y * frame.height),
+      w,
+      h,
+    }),
+    overVideo: false,
+    isVideo: true,
+  };
+}
+
 async function rasterizeSingleCue(
   cue: SceneCue,
   theme: Theme,
@@ -110,6 +166,9 @@ async function rasterizeSingleCue(
   publicDir: string,
   outDir: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
+  if (cue.component === "IsometricDiagram") {
+    return rasterizeIsometricSceneCue(cue, frame, outDir);
+  }
   const screenshotDataUri = await resolveScreenshotDataUri(cue, publicDir);
   const svg = renderSceneGraphicSvg(cue, theme, frame, screenshotDataUri);
   if (!svg) return null;
@@ -120,19 +179,12 @@ async function rasterizeSingleCue(
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${sha1Short(svg)}.png`);
   await writeCachedSvgPng(svg, filePath);
 
-  const { enterSec, exitSec } = entranceExitSec(cue.endSec - cue.startSec);
-  const base = {
-    id: cue.id,
-    filePath,
-    startSec: cue.startSec,
-    endSec: cue.endSec,
-    enterSec,
-    exitSec,
+  const base = buildBaseGraphicSpec(cue, filePath, {
     x: Math.round(slot.x * frame.width),
     y: Math.round(slot.y * frame.height),
     w,
     h,
-  };
+  });
 
   if (!OVER_VIDEO_LAYOUTS.has(cue.layout)) {
     return { ...base, overVideo: false };

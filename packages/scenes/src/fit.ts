@@ -178,6 +178,7 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
   RuleCard: estimateRuleCardHeight,
   StrikethroughReveal: estimateRevealHeight,
   FlowDiagram: estimateFlowHeight,
+  IsometricDiagram: (_props, _widthPx, heightPx) => (Number.isFinite(heightPx) ? heightPx * 0.85 : 640),
   TerminalMock: estimateTerminalHeight,
   ChatMock: estimateChatHeight,
   ScreenshotFrame: estimateScreenshotHeight,

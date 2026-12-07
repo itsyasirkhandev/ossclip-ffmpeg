@@ -1,4 +1,9 @@
 import { z } from "zod/v4";
+import {
+  IsometricCalloutSchema,
+  IsometricEdgeSchema,
+  IsometricNodeSchema,
+} from "./isometric-diagram-schema";
 import { type Layout, type SceneComponentId } from "./scene-schema";
 
 /**
@@ -143,6 +148,15 @@ export const ScreenshotFrameProps = z.object({
   kenBurns: z.boolean().default(true),
 });
 
+export const IsometricDiagramSceneProps = z.object({
+  eyebrow: z.string().max(32).optional(),
+  title: z.string().min(1).max(64),
+  nodes: z.array(IsometricNodeSchema).min(1).max(12),
+  edges: z.array(IsometricEdgeSchema).max(20).default([]),
+  callouts: z.array(IsometricCalloutSchema).max(8).optional(),
+  stepDurationSec: z.number().finite().positive().max(10).optional(),
+});
+
 export interface SceneComponentMeta {
   propsSchema: z.ZodTypeAny;
   defaultProps: Record<string, unknown>;
@@ -241,6 +255,21 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
       "An ENUMERATION — the speaker lists two or more parallel things " +
       "('what you need is X, Y, Z'). One bullet per item, optional kicker title. " +
       "Use this for lists instead of bending TitleCard or StrikethroughReveal around them.",
+  },
+  IsometricDiagram: {
+    propsSchema: IsometricDiagramSceneProps,
+    defaultProps: {
+      title: "Architecture",
+      nodes: [
+        { id: "client", label: "Client", kind: "laptop", x: 0, y: 0, accent: "teal", step: 0 },
+        { id: "server", label: "Server", kind: "server", x: 1.8, y: 0, accent: "amber", step: 1 },
+      ],
+      edges: [{ from: "client", to: "server", label: "Request", accent: "teal", step: 1 }],
+    },
+    defaultLayout: "graphic-only",
+    altLayouts: [],
+    whenToUse:
+      "Dark-mode animated isometric 3D technical architecture diagram (nodes, edges, callouts) for multi-step workflows.",
   },
 };
 

@@ -270,8 +270,9 @@ function appendSingleSceneGraphic(
   // Decode and scale static scene PNG once, then loop in memory for fade timing.
   sceneGraphicInputs.push({ filePath: g.filePath, loop: false });
   const gLabel = `[sgimg${i}]`;
+  const sourcePrefix = g.isVideo === true ? "" : `${staticImageLoopPrefix(fps, dur)},`;
   filterParts.push(
-    `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${staticImageLoopPrefix(fps, dur)},` +
+    `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${sourcePrefix}` +
       `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
       `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
       `setpts=PTS+${g.startSec.toFixed(3)}/TB${gLabel}`,

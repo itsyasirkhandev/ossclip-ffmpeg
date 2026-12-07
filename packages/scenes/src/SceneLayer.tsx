@@ -13,6 +13,7 @@ import { TerminalMock } from "./components/TerminalMock";
 import { ChatMock } from "./components/ChatMock";
 import { ScreenshotFrame } from "./components/ScreenshotFrame";
 import { BulletList } from "./components/BulletList";
+import { IsometricDiagram } from "./components/IsometricDiagram";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
 
@@ -30,6 +31,7 @@ const COMPONENTS: Record<
   ChatMock,
   ScreenshotFrame,
   BulletList,
+  IsometricDiagram,
 };
 
 /**

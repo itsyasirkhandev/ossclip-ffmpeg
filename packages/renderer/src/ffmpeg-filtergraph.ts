@@ -541,9 +541,9 @@ function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): 
 
 function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
   const sceneGraphicArgs = (params.sceneGraphicInputs ?? []).flatMap((item) =>
-    item.loop
-      ? ["-loop", "1", "-framerate", fpsStr, "-i", resolve(item.filePath)]
-      : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
+    item.filePath.toLowerCase().endsWith(".mp4")
+      ? ["-i", resolve(item.filePath)]
+      : [...(item.loop ? ["-loop", "1"] : []), "-framerate", fpsStr, "-i", resolve(item.filePath)],
   );
   const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
     item.isGif

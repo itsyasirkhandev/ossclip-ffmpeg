@@ -1,3 +1,6 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -253,4 +256,43 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     const visible = await rasterizeSceneGraphics([ALL_NINE_CUES[0]!], defaultTheme, PORTRAIT, publicDir, false);
     expect(visible).toHaveLength(1);
   });
+
+  const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+
+  it.skipIf(!hasFfmpeg)("renders IsometricDiagram cues into animated MP4 scene graphics", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "ossclip-iso-scene-"));
+    try {
+      const specs = await rasterizeSceneGraphics(
+        [
+          {
+            id: "iso-1",
+            kind: "graphic",
+            component: "IsometricDiagram",
+            layout: "graphic-only",
+            startSec: 1,
+            endSec: 2,
+            props: {
+              eyebrow: "ARCH",
+              title: "Client to Storage",
+              nodes: [
+                { id: "c", label: "Client", kind: "laptop", x: 0, y: 0, accent: "teal", step: 0 },
+                { id: "s", label: "Storage", kind: "database", x: 1.8, y: 0, accent: "amber", step: 1 },
+              ],
+              edges: [{ from: "c", to: "s", label: "PUT", accent: "teal", step: 1 }],
+            },
+          },
+        ],
+        defaultTheme,
+        { width: 1080, height: 1920 },
+        dir,
+      );
+      expect(specs).toHaveLength(1);
+      expect(specs[0]!.isVideo).toBe(true);
+      expect(specs[0]!.filePath.endsWith(".mp4")).toBe(true);
+      expect(existsSync(specs[0]!.filePath)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
 });
