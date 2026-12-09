@@ -77,6 +77,18 @@ const ADD_FORM: Record<AddedOffered, readonly AddFieldSpec[]> = {
   BulletList: [{ kind: "list", key: "items", label: "Items", item: "string" }],
   FlowDiagram: [{ kind: "list", key: "nodes", label: "Steps", item: "string" }],
   ChatMock: [{ kind: "messages", key: "messages" }],
+  TechBadge: [
+    { kind: "text", key: "title", label: "Title" },
+    { kind: "choice", key: "icon", label: "Icon" },
+  ],
+  ValidationChecklist: [
+    { kind: "text", key: "title", label: "Title" },
+    { kind: "list", key: "items", label: "Items", item: "text-object" },
+  ],
+  UploadProgress: [
+    { kind: "text", key: "title", label: "Title" },
+    { kind: "number", key: "percent", label: "Percent" },
+  ],
 };
 
 type JsonSchemaNode = {

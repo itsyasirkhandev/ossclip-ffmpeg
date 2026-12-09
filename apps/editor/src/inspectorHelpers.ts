@@ -261,6 +261,27 @@ export function resolveStrikethroughLine(
   return { lines, idx, value: strikethroughLineValue(line) };
 }
 
+export type ChecklistItemState = "check" | "cross" | "pending";
+
+function isChecklistItemState(v: unknown): v is ChecklistItemState {
+  return v === "check" || v === "cross" || v === "pending";
+}
+
+export function resolveChecklistItemState(
+  cue: NonNullable<InspectorProps["cue"]>,
+  elementId: string,
+): { items: unknown[]; idx: number; value: ChecklistItemState } | null {
+  if (cue.component !== "ValidationChecklist") return null;
+  const m = /^item-(\d+)$/.exec(elementId);
+  const items = cue.props?.items;
+  if (!m || !Array.isArray(items)) return null;
+  const idx = Number(m[1]);
+  const item = items[idx];
+  if (typeof item !== "object" || item === null) return null;
+  const state = (item as Record<string, unknown>).state;
+  return { items, idx, value: isChecklistItemState(state) ? state : "check" };
+}
+
 
 export function readVideoFramingValues(video: SceneCue["video"]) {
   return {

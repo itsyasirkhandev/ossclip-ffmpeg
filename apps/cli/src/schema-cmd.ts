@@ -53,6 +53,9 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
     ScreenshotFrame: componentEntry("ScreenshotFrame"),
     BulletList: componentEntry("BulletList"),
     IsometricDiagram: componentEntry("IsometricDiagram"),
+    TechBadge: componentEntry("TechBadge"),
+    ValidationChecklist: componentEntry("ValidationChecklist"),
+    UploadProgress: componentEntry("UploadProgress"),
   };
 
   const example: Scene[] = z.array(SceneSchema).parse([

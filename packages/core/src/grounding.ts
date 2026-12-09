@@ -41,6 +41,9 @@ const CHECKED_FIELDS: Record<string, string[]> = {
   FlowDiagram: ["nodes"],
   IsometricDiagram: ["title"],
   ScreenshotFrame: ["label"],
+  TechBadge: ["title", "subtitle"],
+  ValidationChecklist: ["title", "items"],
+  UploadProgress: ["title", "subtitle", "status"],
 };
 
 /**

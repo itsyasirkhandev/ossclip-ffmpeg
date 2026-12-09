@@ -157,6 +157,36 @@ export const IsometricDiagramSceneProps = z.object({
   stepDurationSec: z.number().finite().positive().max(10).optional(),
 });
 
+export const TechBadgeProps = z.object({
+  title: z.string().min(1).max(28),
+  subtitle: z.string().max(36).optional(),
+  icon: z
+    .enum(["nextjs", "convex", "vercel", "cloud", "server", "database", "code", "sparkles", "none"])
+    .default("sparkles"),
+  tone: z.enum(["accent", "success", "danger", "neutral"]).default("accent"),
+});
+
+export const ValidationChecklistProps = z.object({
+  title: z.string().min(1).max(28),
+  status: z.string().max(18).optional(),
+  items: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(32),
+        state: z.enum(["check", "cross", "pending"]).default("check"),
+      }),
+    )
+    .min(1)
+    .max(5),
+});
+
+export const UploadProgressProps = z.object({
+  title: z.string().min(1).max(28),
+  subtitle: z.string().max(36).optional(),
+  percent: z.number().min(0).max(100).default(100),
+  status: z.string().max(20).optional(),
+});
+
 export interface SceneComponentMeta {
   propsSchema: z.ZodTypeAny;
   defaultProps: Record<string, unknown>;
@@ -270,6 +300,37 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     altLayouts: [],
     whenToUse:
       "Dark-mode animated isometric 3D technical architecture diagram (nodes, edges, callouts) for multi-step workflows.",
+  },
+  TechBadge: {
+    propsSchema: TechBadgeProps,
+    defaultProps: { title: "Next.js", icon: "nextjs", tone: "accent" },
+    defaultLayout: "lower-third",
+    altLayouts: ["blurred-behind", "pip-bubble"],
+    whenToUse:
+      "A floating animated tech/brand callout pill with icon, title, and optional subtitle.",
+  },
+  ValidationChecklist: {
+    propsSchema: ValidationChecklistProps,
+    defaultProps: {
+      title: "Server Validation",
+      status: "Verified",
+      items: [
+        { text: "Auth Token", state: "check" },
+        { text: "File Type & Size", state: "check" },
+      ],
+    },
+    defaultLayout: "blurred-behind",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "An animated verification or validation checklist card with per-item check/cross/pending states.",
+  },
+  UploadProgress: {
+    propsSchema: UploadProgressProps,
+    defaultProps: { title: "Direct Upload", subtitle: "PUT → S3", percent: 100, status: "200 OK" },
+    defaultLayout: "lower-third",
+    altLayouts: ["blurred-behind", "graphic-only"],
+    whenToUse:
+      "An animated progress bar card for uploads, builds, deployments, or transfer completion.",
   },
 };
 

@@ -15,7 +15,9 @@ import {
 } from "./inspectorTypes";
 import {
   blurActive,
+  resolveChecklistItemState,
   resolveStrikethroughLine,
+  type ChecklistItemState,
 } from "./inspectorHelpers";
 import { NumberField } from "./InspectorFields";
 
@@ -52,6 +54,43 @@ const StrikethroughLineStyleSection: React.FC<{
           <option value="struck">struck through</option>
           <option value="cross">✗ wrong</option>
           <option value="check">✓ right</option>
+        </select>
+      </div>
+    </div>
+  );
+};
+
+const ChecklistItemStateSection: React.FC<{
+  sceneId: string;
+  elementId: string;
+  cue: NonNullable<InspectorProps["cue"]>;
+  edits: InspectorProps["edits"];
+}> = ({ sceneId, elementId, cue, edits }) => {
+  const info = resolveChecklistItemState(cue, elementId);
+  if (!info) return null;
+  const { items, idx, value } = info;
+  return (
+    <div style={section}>
+      <div style={row}>
+        <span style={label}>Status icon</span>
+        <select
+          aria-label="Status icon"
+          data-testid="checklist-item-state"
+          style={numberInput}
+          value={value}
+          onChange={(e) => {
+            const v = e.target.value as ChecklistItemState;
+            const next = items.slice() as Array<Record<string, unknown>>;
+            next[idx] = {
+              ...(next[idx] as Record<string, unknown>),
+              state: v,
+            };
+            edits.patchProps(sceneId, { items: next });
+          }}
+        >
+          <option value="check">✓ check</option>
+          <option value="cross">✗ cross</option>
+          <option value="pending">○ pending</option>
         </select>
       </div>
     </div>
@@ -196,6 +235,7 @@ export const ElementInspectorView: React.FC<{
           </div>
         </div>
         <StrikethroughLineStyleSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
+        <ChecklistItemStateSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
         {text !== null ? (
           <ElementTextSection
             sceneId={selection.sceneId}

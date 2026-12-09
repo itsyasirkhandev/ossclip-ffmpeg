@@ -60,6 +60,12 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
   ChatMock: { messages: [{ from: "user", text: "can it cut my ums?" }] },
   ScreenshotFrame: { label: "REVIEW" },
   BulletList: { items: ["AI HARNESS", "CONTEXT ENGINEERING"] },
+  TechBadge: { title: "Next.js", icon: "nextjs", tone: "accent" },
+  ValidationChecklist: {
+    title: "Server Validation",
+    items: [{ text: "Auth Token", state: "check" }],
+  },
+  UploadProgress: { title: "Direct Upload", percent: 100 },
 };
 
 /** Schema maxima — the cases that silently overflowed the safe area. */
@@ -106,6 +112,23 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
   BulletList: {
     title: "TWENTY EIGHT CHARACTERS OKAY",
     items: Array.from({ length: 5 }, () => "THIRTY SIX CHARACTERS OF BULLET COPY"),
+  },
+  TechBadge: {
+    title: "TWENTY EIGHT CHARACTERS OKAY",
+    subtitle: "THIRTY SIX CHARACTERS SUBTITLE HERE!",
+    icon: "convex",
+    tone: "success",
+  },
+  ValidationChecklist: {
+    title: "TWENTY EIGHT CHARACTERS OKAY",
+    status: "EIGHTEEN CHARS OK!",
+    items: Array.from({ length: 5 }, () => ({ text: "THIRTY TWO CHARACTERS OF COPY!!!", state: "check" })),
+  },
+  UploadProgress: {
+    title: "TWENTY EIGHT CHARACTERS OKAY",
+    subtitle: "THIRTY SIX CHARACTERS SUBTITLE HERE!",
+    percent: 100,
+    status: "TWENTY CHARS STATUS!",
   },
 };
 

@@ -183,6 +183,12 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
   ChatMock: estimateChatHeight,
   ScreenshotFrame: estimateScreenshotHeight,
   BulletList: estimateBulletHeight,
+  TechBadge: (props) => (str(props.subtitle) ? 140 : 118),
+  ValidationChecklist: (props) => {
+    const items = arr(props.items);
+    return 140 + Math.max(1, items.length) * 86;
+  },
+  UploadProgress: (props) => (str(props.status) ? 210 : 170),
 };
 
 export function estimateHeightPx(
@@ -240,6 +246,13 @@ const MIN_WIDTH_ESTIMATORS: Partial<Record<SceneComponentId, (props: Record<stri
   TitleCard: estimateTitleCardMinWidth,
   TerminalMock: estimateTerminalMinWidth,
   StatCard: estimateStatCardMinWidth,
+  TechBadge: (props) => 180 + Math.max(str(props.title).length * 32, str(props.subtitle).length * 16),
+  ValidationChecklist: (props) => {
+    const items = arr(props.items);
+    const maxItem = items.reduce<number>((m, it) => Math.max(m, str((it as Record<string, unknown>)?.text).length), 0);
+    return 180 + Math.max(str(props.title).length * 24, maxItem * 22);
+  },
+  UploadProgress: (props) => 220 + Math.max(str(props.title).length * 24, str(props.subtitle).length * 14),
 };
 
 export function estimateMinWidthPx(

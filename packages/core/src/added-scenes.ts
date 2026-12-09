@@ -49,6 +49,9 @@ export const ADDED_OFFERED = [
   "BulletList",
   "FlowDiagram",
   "ChatMock",
+  "TechBadge",
+  "ValidationChecklist",
+  "UploadProgress",
 ] as const satisfies readonly SceneComponentId[];
 
 /** One offered type — what the add form (`addFormFields`) is keyed by. */
