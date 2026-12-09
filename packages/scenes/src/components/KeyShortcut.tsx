@@ -2,7 +2,7 @@ import React from "react";
 import { z } from "zod/v4";
 import { KeyShortcutProps } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type FittedSceneProps } from "../editable";
+import { editStyle, keyByOccurrence, type FittedSceneProps } from "../editable";
 
 export const KeyShortcut: React.FC<FittedSceneProps<z.infer<typeof KeyShortcutProps>>> = ({
   props,
@@ -11,7 +11,7 @@ export const KeyShortcut: React.FC<FittedSceneProps<z.infer<typeof KeyShortcutPr
 }) => {
   const cardEnter = useEnter(0);
   const labelEnter = useEnter(5);
-  const keys = props.keys ?? [];
+  const keyedKeys = keyByOccurrence(props.keys ?? [], (k) => k);
 
   return (
     <div
@@ -30,9 +30,9 @@ export const KeyShortcut: React.FC<FittedSceneProps<z.infer<typeof KeyShortcutPr
       }}
     >
       <div style={{ display: "inline-flex", alignItems: "center", gap: 10, flexShrink: 0 }}>
-        {keys.map((keyText, i) => (
-          <React.Fragment key={`${keyText}-${i}`}>
-            {i > 0 ? (
+        {keyedKeys.map(({ item: keyText, key, pos }) => (
+          <React.Fragment key={key}>
+            {pos > 0 ? (
               <span style={{ fontSize: 28, fontWeight: 700, color: theme.muted }}>+</span>
             ) : null}
             <div

@@ -2,7 +2,7 @@ import React from "react";
 import { z } from "zod/v4";
 import { CodeCardProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
+import { editStyle, keyByOccurrence, type ElementEdits, type FittedSceneProps } from "../editable";
 
 type LineKind = z.infer<typeof CodeCardProps>["lines"][number]["kind"];
 type CodeLine = z.infer<typeof CodeCardProps>["lines"][number];
@@ -52,7 +52,7 @@ export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>>
   edits,
 }) => {
   const cardEnter = useEnter(0);
-  const lines = props.lines ?? [];
+  const keyedLines = keyByOccurrence(props.lines ?? [], (l) => `${l.kind ?? "plain"}:${l.text}`);
   const hasHeader = Boolean(props.title || props.language);
 
   return (
@@ -121,11 +121,11 @@ export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>>
       ) : null}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {lines.map((line, i) => (
+        {keyedLines.map(({ item: line, key, pos }) => (
           <CodeLineRow
-            key={`${line.kind}-${line.text}-${i}`}
+            key={key}
             line={line}
-            index={i}
+            index={pos}
             theme={theme}
             edits={edits}
           />

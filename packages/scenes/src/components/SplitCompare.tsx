@@ -2,7 +2,7 @@ import React from "react";
 import { z } from "zod/v4";
 import { SplitCompareProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
+import { editStyle, keyByOccurrence, type ElementEdits, type FittedSceneProps } from "../editable";
 
 const CompareItemRow: React.FC<{
   item: string;
@@ -65,11 +65,11 @@ const CompareColumn: React.FC<{
     >
       {title}
     </div>
-    {items.map((item, i) => (
+    {keyByOccurrence(items, (item) => `${editId}:${item}`).map(({ item, key, pos }) => (
       <CompareItemRow
-        key={`${editId}-${item}-${i}`}
+        key={key}
         item={item}
-        index={i}
+        index={pos}
         glyph={glyph}
         accent={accent}
         fg={theme.fg}

@@ -11,6 +11,8 @@ import {
   renderCodeCard,
   renderKeyShortcut,
   renderSplitCompare,
+} from "./ffmpeg-scene-overlays-extra-svg";
+import {
   renderTechBadge,
   renderUploadProgress,
   renderValidationChecklist,
