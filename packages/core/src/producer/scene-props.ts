@@ -181,6 +181,27 @@ async function fetchPropsWithRetry(
   return { props: null, lastError };
 }
 
+function buildSceneRecord(
+  index: number,
+  moment: Moment,
+  layout: Layout,
+  component: SceneComponentId,
+  props: Record<string, unknown>,
+): Scene {
+  return {
+    id: momentSceneId(index),
+    anchor: { startWord: moment.startWord, endWord: moment.endWord },
+    layout,
+    component,
+    props,
+    overrides: {},
+    ...(moment.transition ? { transition: moment.transition } : {}),
+    ...(moment.textAnimation ? { textAnimation: moment.textAnimation } : {}),
+    ...(moment.entrance ? { entrance: moment.entrance } : {}),
+    rationale: moment.rationale ?? moment.purpose,
+  };
+}
+
 function buildFallbackScene(index: number, moment: Moment, component: SceneComponentId, lastError: string): Scene {
   return {
     id: momentSceneId(index),
@@ -226,18 +247,7 @@ export async function generateScenes(
       scenes.push(buildFallbackScene(i, moment, component, lastError));
       continue;
     }
-    scenes.push({
-      id: momentSceneId(i),
-      anchor: { startWord: moment.startWord, endWord: moment.endWord },
-      layout,
-      component,
-      props,
-      overrides: {},
-      ...(moment.transition ? { transition: moment.transition } : {}),
-      ...(moment.textAnimation ? { textAnimation: moment.textAnimation } : {}),
-      ...(moment.entrance ? { entrance: moment.entrance } : {}),
-      rationale: moment.rationale ?? moment.purpose,
-    });
+    scenes.push(buildSceneRecord(i, moment, layout, component, props));
   }
 
   return { scenes, failures };

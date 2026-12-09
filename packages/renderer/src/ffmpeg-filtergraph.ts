@@ -585,20 +585,13 @@ export function buildFfmpegRenderArgs(params: {
   const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
 
   return [
-    "-v", "error",
-    "-y",
+    "-v", "error", "-y",
     ...collectPrimaryInputArgs(params, fpsStr),
     ...collectPostInputArgs(params, fpsStr),
     "-filter_complex_script", resolve(params.filterScriptPath),
-    "-map", "[vout]",
-    "-map", params.audioOutLabel,
-    "-c:v", "libx264",
-    "-preset", preset,
-    "-crf", crf,
-    "-pix_fmt", "yuv420p",
-    "-c:a", "aac",
-    "-b:a", "192k",
-    "-progress", "pipe:1",
+    "-map", "[vout]", "-map", params.audioOutLabel,
+    "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", "192k", "-progress", "pipe:1",
     resolve(params.outPath),
   ];
 }

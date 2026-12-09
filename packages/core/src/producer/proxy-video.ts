@@ -13,6 +13,19 @@ export interface DirectorProxyOptions {
   audioBitrate?: string;
 }
 
+const DEFAULT_PROXY_OPTS: Required<DirectorProxyOptions> = {
+  maxWidth: 640,
+  fps: 2,
+  crf: 32,
+  audioBitrate: "48k",
+};
+
+async function isNonEmptyFile(filePath: string): Promise<boolean> {
+  if (!existsSync(filePath)) return false;
+  const info = await stat(filePath).catch(() => null);
+  return Boolean(info && info.size > 0);
+}
+
 /**
  * Builds a lightweight downscaled proxy MP4 for the multimodal AI director pass.
  * Reuses an existing non-empty proxy at `outPath` so cached runs stay fast.
@@ -23,44 +36,19 @@ export async function buildDirectorProxyVideo(
   opts: DirectorProxyOptions = {},
 ): Promise<string | null> {
   if (!inputPath || !existsSync(inputPath)) return null;
-  if (existsSync(outPath)) {
-    const info = await stat(outPath).catch(() => null);
-    if (info && info.size > 0) return outPath;
-  }
-  const maxWidth = opts.maxWidth ?? 640;
-  const fps = opts.fps ?? 2;
-  const crf = opts.crf ?? 32;
-  const audioBitrate = opts.audioBitrate ?? "48k";
-  const vf = `scale='min(${maxWidth},iw)':-2:flags=fast_bilinear,fps=${fps}`;
-  try {
-    await run("ffmpeg", [
-    "-y",
-    "-i",
-    inputPath,
-    "-vf",
-    vf,
-    "-c:v",
-    "libx264",
-    "-preset",
-    "ultrafast",
-    "-crf",
-    String(crf),
-    "-pix_fmt",
-    "yuv420p",
-    "-c:a",
-    "aac",
-    "-b:a",
-    audioBitrate,
-    "-ac",
-    "1",
-    "-movflags",
-    "+faststart",
+  if (await isNonEmptyFile(outPath)) return outPath;
+  const cfg = { ...DEFAULT_PROXY_OPTS, ...opts };
+  const vf = `scale='min(${cfg.maxWidth},iw)':-2:flags=fast_bilinear,fps=${cfg.fps}`;
+  const args = [
+    "-y", "-i", inputPath, "-vf", vf,
+    "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(cfg.crf), "-pix_fmt", "yuv420p",
+    "-c:a", "aac", "-b:a", cfg.audioBitrate, "-ac", "1", "-movflags", "+faststart",
     outPath,
-    ]);
+  ];
+  try {
+    await run("ffmpeg", args);
   } catch {
     return null;
   }
-  if (!existsSync(outPath)) return null;
-  const info = await stat(outPath).catch(() => null);
-  return info && info.size > 0 ? outPath : null;
+  return (await isNonEmptyFile(outPath)) ? outPath : null;
 }

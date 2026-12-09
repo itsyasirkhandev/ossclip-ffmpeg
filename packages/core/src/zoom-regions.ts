@@ -42,10 +42,7 @@ export const ZOOM_REGION_DEFAULTS = {
   y: 0.5,
 };
 
-export const ZoomRegionSchema = z.object({
-  id: z.string().min(1),
-  startSec: z.number().finite().nonnegative(),
-  endSec: z.number().finite().positive(),
+export const zoomRegionStyleFields = {
   /** Normalized focal point X (0..1, default 0.5). */
   x: z.number().finite().min(0).max(1).default(0.5),
   /** Normalized focal point Y (0..1, default 0.5). */
@@ -54,6 +51,13 @@ export const ZoomRegionSchema = z.object({
   scale: z.number().finite().min(1).max(3).default(1.5),
   speed: ZoomSpeedSchema.default("mellow"),
   easing: ZoomEasingSchema.default("balanced"),
+};
+
+export const ZoomRegionSchema = z.object({
+  id: z.string().min(1),
+  startSec: z.number().finite().nonnegative(),
+  endSec: z.number().finite().positive(),
+  ...zoomRegionStyleFields,
   auto: z.boolean().optional(),
 });
 export type ZoomRegion = z.infer<typeof ZoomRegionSchema>;
