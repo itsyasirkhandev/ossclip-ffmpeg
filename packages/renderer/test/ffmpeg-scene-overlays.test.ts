@@ -19,7 +19,7 @@ const makeCue = (
   ...(elements ? { elements } : {}),
 });
 
-describe("reusable overlay SVG renderers (TechBadge, ValidationChecklist, UploadProgress)", () => {
+describe("reusable overlay SVG renderers", () => {
   it("renders TechBadge with title, subtitle, and respects element hide/transform edits", () => {
     const cue = makeCue(
       "TechBadge",
@@ -32,6 +32,19 @@ describe("reusable overlay SVG renderers (TechBadge, ValidationChecklist, Upload
     expect(svg).toContain("Next.js");
     expect(svg).not.toContain("App Router");
     expect(svg).toContain("scale(1.1)");
+  });
+
+  it("renders TechBadge with custom logoUrl as an embedded SVG image", () => {
+    const cue = makeCue("TechBadge", {
+      title: "Stripe",
+      subtitle: "Payments API",
+      logoUrl: "https://example.com/stripe.png",
+      tone: "accent",
+    });
+    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
+    expect(svg).not.toBeNull();
+    expect(svg).toContain("<image");
+    expect(svg).toContain("https://example.com/stripe.png");
   });
 
   it("renders ValidationChecklist with check, cross, and pending states and respects hidden items", () => {
@@ -68,5 +81,45 @@ describe("reusable overlay SVG renderers (TechBadge, ValidationChecklist, Upload
     expect(svg).toContain("Direct Upload");
     expect(svg).toContain("100%");
     expect(svg).toContain("200 OK");
+  });
+
+  it("renders CodeCard, KeyShortcut, and SplitCompare", () => {
+    const codeSvg = renderSceneGraphicSvg(
+      makeCue("CodeCard", {
+        title: "upload.ts",
+        language: "ts",
+        lines: [
+          { text: "- const old = 1;", kind: "removed" },
+          { text: "+ const next = 2;", kind: "added" },
+        ],
+      }),
+      defaultTheme,
+      PORTRAIT,
+    );
+    expect(codeSvg).toContain("upload.ts");
+    expect(codeSvg).toContain("const next = 2;");
+
+    const keySvg = renderSceneGraphicSvg(
+      makeCue("KeyShortcut", { keys: ["⌘", "K"], label: "Command Palette", subtitle: "Quick open" }),
+      defaultTheme,
+      PORTRAIT,
+    );
+    expect(keySvg).toContain("Command Palette");
+    expect(keySvg).toContain("⌘");
+
+    const splitSvg = renderSceneGraphicSvg(
+      makeCue("SplitCompare", {
+        title: "Migration",
+        leftTitle: "Before",
+        rightTitle: "After",
+        leftItems: ["Slow proxy"],
+        rightItems: ["Direct PUT"],
+      }),
+      defaultTheme,
+      PORTRAIT,
+    );
+    expect(splitSvg).toContain("BEFORE");
+    expect(splitSvg).toContain("AFTER");
+    expect(splitSvg).toContain("Direct PUT");
   });
 });

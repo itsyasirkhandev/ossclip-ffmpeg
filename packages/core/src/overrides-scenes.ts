@@ -211,6 +211,7 @@ function optionalCueFields(o: SceneOverride): Partial<SceneCue> {
   if (o.captionY !== undefined) patch.captionY = o.captionY;
   if (o.captionScale !== undefined) patch.captionScale = o.captionScale;
   if (o.graphicRect) patch.graphicRect = o.graphicRect;
+  if (o.entrance !== undefined) patch.entrance = o.entrance;
   return patch;
 }
 

@@ -207,6 +207,7 @@ export const sceneEditHandlers: EditHandlerMap<
   | "resizeCut"
   | "patchComponent"
   | "patchLayout"
+  | "patchEntrance"
   | "patchGraphicRect"
   | "clearGraphicRect"
   | "addAddedScene"
@@ -409,6 +410,9 @@ export const sceneEditHandlers: EditHandlerMap<
 
   patchComponent: (state, action, commit) =>
     commitScenePatch(state, action.sceneId, (s) => ({ ...s, component: action.component }), commit),
+
+  patchEntrance: (state, action, commit) =>
+    commitScenePatch(state, action.sceneId, (s) => ({ ...s, entrance: action.entrance === "default" ? undefined : action.entrance }), commit),
 
   patchLayout: (state, action, commit) => {
     const { graphicRect: _stale, ...scene } = withScene(state.doc, action.sceneId);

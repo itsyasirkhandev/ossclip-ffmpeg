@@ -8,6 +8,11 @@ import {
   renderTitleCard,
 } from "./ffmpeg-scene-cards-svg";
 import {
+  renderCodeCard,
+  renderKeyShortcut,
+  renderSplitCompare,
+} from "./ffmpeg-scene-overlays-extra-svg";
+import {
   renderTechBadge,
   renderUploadProgress,
   renderValidationChecklist,
@@ -397,6 +402,9 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, ComponentRenderer>>
   TechBadge: renderTechBadge,
   ValidationChecklist: renderValidationChecklist,
   UploadProgress: renderUploadProgress,
+  CodeCard: renderCodeCard,
+  KeyShortcut: renderKeyShortcut,
+  SplitCompare: renderSplitCompare,
 };
 
 export function renderSceneGraphicSvg(

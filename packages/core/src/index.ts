@@ -77,3 +77,5 @@ export * from "./chapters";
 export * from "./screen-plan";
 export * from "./cut-review";
 export * from "./isometric-diagram-schema";
+
+export * from "./sfx-match";

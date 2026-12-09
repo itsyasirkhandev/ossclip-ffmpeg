@@ -56,7 +56,7 @@ function renderBadgeIconSvg(icon: string, cx: number, cy: number, color: string)
   }
 }
 
-function renderEditableText(opts: {
+export function renderEditableText(opts: {
   text: string;
   editId: string;
   edits: RenderContext["edits"];
@@ -88,15 +88,19 @@ function renderEditableText(opts: {
 
 function renderTechBadgeIcon(
   icon: string,
+  logoUrl: string,
   iconBoxX: number,
   boxH: number,
   accent: string,
   edits: RenderContext["edits"],
 ): string {
   const iconBoxY = (boxH - 70) / 2;
+  const inner = logoUrl
+    ? `<image href="${escapeXml(logoUrl)}" x="${fmt(iconBoxX + 12)}" y="${fmt(iconBoxY + 12)}" width="46" height="46" preserveAspectRatio="xMidYMid meet"/>`
+    : renderBadgeIconSvg(icon, iconBoxX + 35, iconBoxY + 35, accent);
   const badgeSvg = [
     `<rect x="${fmt(iconBoxX)}" y="${fmt(iconBoxY)}" width="70" height="70" rx="16" ry="16" fill="rgba(255,255,255,0.06)"/>`,
-    renderBadgeIconSvg(icon, iconBoxX + 35, iconBoxY + 35, accent),
+    inner,
   ].join("");
   return wrapWithEdit(badgeSvg, edits, "icon", iconBoxX + 35, iconBoxY + 35);
 }
@@ -105,9 +109,10 @@ export function renderTechBadge({ props, theme, width, edits }: RenderContext): 
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
   const icon = asString(props.icon) || "sparkles";
+  const logoUrl = asString(props.logoUrl).trim();
   const accent = badgeToneColor(asString(props.tone) || "accent", theme);
 
-  const hasIcon = icon !== "none" && !isHidden(edits, "icon");
+  const hasIcon = (Boolean(logoUrl) || icon !== "none") && !isHidden(edits, "icon");
   const textW = Math.max(
     estimateTextWidth(title, 48, 0.62),
     subtitle ? estimateTextWidth(subtitle, 26, 0.58) : 0,
@@ -119,7 +124,7 @@ export function renderTechBadge({ props, theme, width, edits }: RenderContext): 
 
   const parts = [
     `<rect x="${fmt(boxX)}" y="0" width="${fmt(boxW)}" height="${fmt(boxH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(accent)}" stroke-width="2.5"/>`,
-    hasIcon ? renderTechBadgeIcon(icon, boxX + 28, boxH, accent, edits) : "",
+    hasIcon ? renderTechBadgeIcon(icon, logoUrl, boxX + 28, boxH, accent, edits) : "",
     renderEditableText({
       text: title,
       editId: "title",

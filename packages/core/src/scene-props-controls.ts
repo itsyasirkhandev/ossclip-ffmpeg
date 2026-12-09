@@ -89,6 +89,20 @@ const ADD_FORM: Record<AddedOffered, readonly AddFieldSpec[]> = {
     { kind: "text", key: "title", label: "Title" },
     { kind: "number", key: "percent", label: "Percent" },
   ],
+  CodeCard: [
+    { kind: "text", key: "title", label: "Filename" },
+    { kind: "list", key: "lines", label: "Lines", item: "text-object" },
+  ],
+  KeyShortcut: [
+    { kind: "text", key: "label", label: "Action" },
+    { kind: "list", key: "keys", label: "Keys", item: "string" },
+  ],
+  SplitCompare: [
+    { kind: "text", key: "leftTitle", label: "Left heading" },
+    { kind: "text", key: "rightTitle", label: "Right heading" },
+    { kind: "list", key: "leftItems", label: "Left items", item: "string" },
+    { kind: "list", key: "rightItems", label: "Right items", item: "string" },
+  ],
 };
 
 type JsonSchemaNode = {

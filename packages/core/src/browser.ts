@@ -231,3 +231,5 @@ export { withStableKeys } from "./stable-keys";
 
 export * from "./screen-focus";
 export * from "./isometric-diagram-schema";
+
+export * from "./sfx-match";

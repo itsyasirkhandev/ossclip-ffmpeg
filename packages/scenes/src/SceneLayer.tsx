@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import type { SceneCue, Theme } from "@ossclip/core/browser";
+import type { EntrancePreset, SceneCue, Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "./stage";
 import { fitScale } from "./fit";
 import { frameWindow } from "./frames";
@@ -17,6 +17,10 @@ import { IsometricDiagram } from "./components/IsometricDiagram";
 import { TechBadge } from "./components/TechBadge";
 import { ValidationChecklist } from "./components/ValidationChecklist";
 import { UploadProgress } from "./components/UploadProgress";
+import { CodeCard } from "./components/CodeCard";
+import { KeyShortcut } from "./components/KeyShortcut";
+import { SplitCompare } from "./components/SplitCompare";
+import { enterProgress } from "./anim";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
 
@@ -38,6 +42,9 @@ const COMPONENTS: Record<
   TechBadge,
   ValidationChecklist,
   UploadProgress,
+  CodeCard,
+  KeyShortcut,
+  SplitCompare,
 };
 
 /**
@@ -106,6 +113,24 @@ const ExitFade: React.FC<{ durationInFrames: number; children: React.ReactNode }
   const remaining = (durationInFrames - frame) / fps;
   const p = exitSec <= 0 ? 1 : Math.min(1, Math.max(0, remaining / exitSec));
   return <div style={wrapperStyle(easeOutQuad(p))}>{children}</div>;
+};
+
+const ENTRANCE_STYLES: Record<Exclude<EntrancePreset, "default" | "none">, (p: number) => React.CSSProperties> = {
+  pop: (p) => ({ opacity: p, transform: `scale(${0.88 + 0.12 * p})` }),
+  "slide-up": (p) => ({ opacity: p, transform: `translateY(${(1 - p) * 28}px)` }),
+  "slide-left": (p) => ({ opacity: p, transform: `translateX(${(1 - p) * 36}px)` }),
+  fade: (p) => ({ opacity: p }),
+};
+
+const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.ReactNode }> = ({
+  preset,
+  children,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!preset || preset === "default" || preset === "none") return <>{children}</>;
+  const p = enterProgress(frame, fps, 0);
+  return <div style={ENTRANCE_STYLES[preset](p)}>{children}</div>;
 };
 
 /**
@@ -227,16 +252,18 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
                 {/* position:relative so the content paints (and hit-tests)
                     above the positioned scrim — document order alone loses. */}
                 <div style={{ width: contentW / scale, transform: `scale(${scale})`, position: "relative" }}>
-                  <Component
-                    props={cue.props}
-                    theme={theme}
-                    widthPx={contentW / scale}
-                    heightPx={contentH / scale}
-                    // Stored nudges are composition px; this wrapper scales by
-                    // `scale`, so they are counter-divided here or a drag lands
-                    // `scale`× past where it was dropped (PLAN Task 1).
-                    edits={compensateEdits(cue.elements, scale)}
-                  />
+                  <EntranceWrapper preset={cue.entrance}>
+                    <Component
+                      props={cue.props}
+                      theme={theme}
+                      widthPx={contentW / scale}
+                      heightPx={contentH / scale}
+                      // Stored nudges are composition px; this wrapper scales by
+                      // `scale`, so they are counter-divided here or a drag lands
+                      // `scale`× past where it was dropped (PLAN Task 1).
+                      edits={compensateEdits(cue.elements, scale)}
+                    />
+                  </EntranceWrapper>
                 </div>
               </ExitFade>
             </div>

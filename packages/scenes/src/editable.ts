@@ -72,3 +72,18 @@ export function editStyle(edits: ElementEdits, id: string): React.CSSProperties 
   if (e.scale !== undefined && e.scale !== 1) parts.push(`scale(${e.scale})`);
   return { transform: parts.join(" ") };
 }
+
+export function keyByOccurrence<T>(
+  items: readonly T[],
+  labelOf: (item: T) => string,
+): Array<{ item: T; key: string; pos: number }> {
+  const seen = new Map<string, number>();
+  const out: Array<{ item: T; key: string; pos: number }> = [];
+  for (const item of items) {
+    const label = labelOf(item);
+    const count = (seen.get(label) ?? 0) + 1;
+    seen.set(label, count);
+    out.push({ item, key: `${label}#${count}`, pos: out.length });
+  }
+  return out;
+}

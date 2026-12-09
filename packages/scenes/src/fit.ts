@@ -189,6 +189,16 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
     return 140 + Math.max(1, items.length) * 86;
   },
   UploadProgress: (props) => (str(props.status) ? 210 : 170),
+  CodeCard: (props) => {
+    const lines = arr(props.lines).length || 1;
+    const hasHeader = Boolean(str(props.title) || str(props.language));
+    return (hasHeader ? 102 : 48) + lines * 58;
+  },
+  KeyShortcut: (props) => (str(props.subtitle) ? 140 : 118),
+  SplitCompare: (props) => {
+    const rows = Math.max(arr(props.leftItems).length, arr(props.rightItems).length, 1);
+    return (str(props.title) ? 160 : 110) + rows * 48;
+  },
 };
 
 export function estimateHeightPx(
@@ -253,6 +263,16 @@ const MIN_WIDTH_ESTIMATORS: Partial<Record<SceneComponentId, (props: Record<stri
     return 180 + Math.max(str(props.title).length * 24, maxItem * 22);
   },
   UploadProgress: (props) => 220 + Math.max(str(props.title).length * 24, str(props.subtitle).length * 14),
+  CodeCard: (props) => {
+    const lines = arr(props.lines);
+    const maxLine = lines.reduce<number>((m, l) => Math.max(m, str((l as Record<string, unknown>)?.text).length), 0);
+    return 120 + Math.max(str(props.title).length * 16, maxLine * 16);
+  },
+  KeyShortcut: (props) => {
+    const keysW = arr(props.keys).length * 90;
+    return 140 + keysW + Math.max(str(props.label).length * 24, str(props.subtitle).length * 14);
+  },
+  SplitCompare: () => 560,
 };
 
 export function estimateMinWidthPx(

@@ -52,6 +52,9 @@ export const ADDED_OFFERED = [
   "TechBadge",
   "ValidationChecklist",
   "UploadProgress",
+  "CodeCard",
+  "KeyShortcut",
+  "SplitCompare",
 ] as const satisfies readonly SceneComponentId[];
 
 /** One offered type — what the add form (`addFormFields`) is keyed by. */
