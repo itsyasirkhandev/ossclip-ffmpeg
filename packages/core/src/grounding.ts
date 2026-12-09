@@ -47,6 +47,8 @@ const CHECKED_FIELDS: Record<string, string[]> = {
   CodeCard: ["title", "lines"],
   KeyShortcut: ["label", "subtitle"],
   SplitCompare: ["title", "leftTitle", "rightTitle", "leftItems", "rightItems"],
+  AnnotationSpotlight: ["label"],
+  MetricChart: ["title"],
 };
 
 /**

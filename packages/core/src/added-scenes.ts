@@ -55,6 +55,8 @@ export const ADDED_OFFERED = [
   "CodeCard",
   "KeyShortcut",
   "SplitCompare",
+  "AnnotationSpotlight",
+  "MetricChart",
 ] as const satisfies readonly SceneComponentId[];
 
 /** One offered type — what the add form (`addFormFields`) is keyed by. */

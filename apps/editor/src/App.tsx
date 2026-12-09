@@ -108,6 +108,14 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
       resolvedRedactions={live.redactions ?? []}
       redactionSelected={s.redactionSelection}
       onSelectRedaction={s.selectRedaction}
+      zoomRegions={s.edits.doc.zoomRegions ?? []}
+      zoomRegionSelected={s.zoomRegionSelection}
+      onSelectZoomRegion={(id) => {
+        s.setZoomRegionSelection(id);
+        if (id) s.selectRedaction(null);
+      }}
+      onAddZoom={s.addZoomAtPlayhead}
+      onAutoZoom={s.runAutoZoom}
       toSourceSec={(outSec) => mapOutputSecToSource(spans, outSec)}
     />
   );

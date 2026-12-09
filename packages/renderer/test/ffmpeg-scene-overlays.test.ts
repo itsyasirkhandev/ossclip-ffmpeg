@@ -122,4 +122,37 @@ describe("reusable overlay SVG renderers", () => {
     expect(splitSvg).toContain("AFTER");
     expect(splitSvg).toContain("Direct PUT");
   });
+
+  it("renders AnnotationSpotlight with spotlight cutout and label", () => {
+    const cue = makeCue("AnnotationSpotlight", {
+      variant: "box",
+      label: "Click Deploy",
+      targetX: 50,
+      targetY: 50,
+      targetW: 44,
+      targetH: 24,
+      dimBackground: true,
+    });
+    const out = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
+    expect(out).not.toBeNull();
+    expect(out).toContain("Click Deploy");
+    expect(out).toContain("spot-mask");
+  });
+
+  it("renders MetricChart with title, counter, and bars", () => {
+    const cue = makeCue("MetricChart", {
+      title: "Active Users",
+      chartType: "bar",
+      counterTarget: 12400,
+      counterSuffix: "+",
+      data: [
+        { label: "W1", value: 3000 },
+        { label: "W2", value: 12400 },
+      ],
+    });
+    const out = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
+    expect(out).not.toBeNull();
+    expect(out).toContain("ACTIVE USERS");
+    expect(out).toContain("12,400+");
+  });
 });

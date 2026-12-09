@@ -216,6 +216,34 @@ export const SplitCompareProps = z.object({
   rightItems: z.array(z.string().min(1).max(28)).min(1).max(4),
 });
 
+export const AnnotationSpotlightProps = z.object({
+  variant: z.enum(["box", "arrow", "underline"]).default("box"),
+  label: z.string().max(36).optional(),
+  targetX: z.number().min(5).max(95).default(50),
+  targetY: z.number().min(5).max(95).default(50),
+  targetW: z.number().min(10).max(90).default(44),
+  targetH: z.number().min(8).max(80).default(24),
+  dimBackground: z.boolean().default(true),
+  color: z.string().max(24).optional(),
+});
+
+export const MetricChartProps = z.object({
+  title: z.string().min(1).max(32),
+  chartType: z.enum(["bar", "line"]).default("bar"),
+  counterTarget: z.number().finite().min(0).max(1000000000).default(12400),
+  counterPrefix: z.string().max(6).optional(),
+  counterSuffix: z.string().max(6).optional(),
+  data: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(12),
+        value: z.number().finite().nonnegative(),
+      }),
+    )
+    .min(2)
+    .max(8),
+});
+
 export interface SceneComponentMeta {
   propsSchema: z.ZodTypeAny;
   defaultProps: Record<string, unknown>;
@@ -383,6 +411,42 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     altLayouts: ["blurred-behind", "graphic-only"],
     whenToUse:
       "Animated keyboard shortcut keycaps with action label and optional subtitle.",
+  },
+  AnnotationSpotlight: {
+    propsSchema: AnnotationSpotlightProps,
+    defaultProps: {
+      variant: "box",
+      label: "Key detail",
+      targetX: 50,
+      targetY: 50,
+      targetW: 44,
+      targetH: 24,
+      dimBackground: true,
+    },
+    defaultLayout: "blurred-behind",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "Animated SVG annotation (highlight box, arrow, or underline) with optional spotlight dim over a screen recording.",
+  },
+  MetricChart: {
+    propsSchema: MetricChartProps,
+    defaultProps: {
+      title: "Weekly Growth",
+      chartType: "bar",
+      counterTarget: 12400,
+      counterPrefix: "",
+      counterSuffix: "+",
+      data: [
+        { label: "W1", value: 2400 },
+        { label: "W2", value: 5200 },
+        { label: "W3", value: 8900 },
+        { label: "W4", value: 12400 },
+      ],
+    },
+    defaultLayout: "blurred-behind",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "Animated bar or line chart with a ticking number counter for metrics, growth, and benchmarks.",
   },
   SplitCompare: {
     propsSchema: SplitCompareProps,

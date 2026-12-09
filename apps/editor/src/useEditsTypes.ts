@@ -3,6 +3,9 @@ import {
   type CaptionThemeId,
   type ElementTransform,
   type EntrancePreset,
+  type SceneTransition,
+  type TextAnimation,
+  type ZoomRegion,
   type Layout,
   type OverlayEntrySnapshot,
   type OverlayPlacement,
@@ -133,6 +136,8 @@ export type EditAction =
   | { type: "patchComponent"; sceneId: string; component: SceneComponentId }
   | { type: "patchLayout"; sceneId: string; layout: Layout }
   | { type: "patchEntrance"; sceneId: string; entrance: EntrancePreset }
+  | { type: "patchTransition"; sceneId: string; transition: SceneTransition }
+  | { type: "patchTextAnimation"; sceneId: string; textAnimation: TextAnimation }
   | { type: "patchCaption"; srcStart: number; text: string; was: string }
   | {
       type: "patchCaptionRange";
@@ -249,6 +254,10 @@ export type EditAction =
   | AddAddedScene
   | { type: "removeAddedScene"; id: string }
   | { type: "patchTheme"; patch: Record<string, unknown> }
+  | { type: "addZoomRegion"; region: ZoomRegion }
+  | { type: "patchZoomRegion"; id: string; patch: Partial<ZoomRegion>; coalesce?: string }
+  | { type: "deleteZoomRegion"; id: string }
+  | { type: "setZoomRegions"; regions: ZoomRegion[] }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "saved" };

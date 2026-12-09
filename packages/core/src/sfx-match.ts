@@ -22,6 +22,8 @@ const DEFAULT_SFX_BY_COMPONENT: Record<SceneComponentId, SfxMatchSuggestion> = {
   CodeCard: { soundId: "click", gain: 0.6 },
   KeyShortcut: { soundId: "click", gain: 0.7 },
   SplitCompare: { soundId: "whoosh-soft", gain: 0.65 },
+  AnnotationSpotlight: { soundId: "pop", gain: 0.65 },
+  MetricChart: { soundId: "ding", gain: 0.65 },
 };
 
 const FALLBACK_SOUND_ORDER = ["pop", "ding", "click", "whoosh-soft", "whoosh-fast"] as const;

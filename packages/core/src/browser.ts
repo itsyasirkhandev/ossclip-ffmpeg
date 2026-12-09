@@ -40,6 +40,7 @@ export {
   type SvgGradeFilterSpec,
 } from "./color-grade";
 export { ZOOM_MAX_SCALE, zoomScaleAt, type ZoomSegment } from "./zoom";
+export * from "./zoom-regions";
 // Pure geometry only — the ffmpeg/cache half lives in ./content-rect-detect
 // and must never enter the Remotion bundle.
 export {

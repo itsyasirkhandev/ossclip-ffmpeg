@@ -43,6 +43,8 @@ export const ADD_TYPE_COPY: Record<AddedOffered, { name: string; line: string }>
   CodeCard: { name: "Code card", line: "Syntax-styled snippet or diff" },
   KeyShortcut: { name: "Key shortcut", line: "Animated keyboard keycaps" },
   SplitCompare: { name: "Split compare", line: "Two-column Before vs After" },
+  AnnotationSpotlight: { name: "Annotation", line: "Spotlight callout" },
+  MetricChart: { name: "Metric Chart", line: "Animated bar or line chart" },
 };
 
 const FIELDS_CACHE = new Map<AddedOffered, AddFormField[]>();

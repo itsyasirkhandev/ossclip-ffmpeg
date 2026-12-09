@@ -427,6 +427,8 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     sfxWords,
     selectedSfx,
     selectedRedaction,
+    selectedZoomRegion,
+    setZoomRegionSelection,
     addBlurAtPlayhead,
     ghostCues,
     addedSkipped,
@@ -521,6 +523,8 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
           redactions={mergedRedactions}
           resolvedRedactions={live.redactions ?? []}
           selectedRedaction={selectedRedaction}
+          selectedZoomRegion={selectedZoomRegion}
+          onCloseZoomRegion={() => setZoomRegionSelection(null)}
           redactionSelection={redactionSelection}
           onSelectRedaction={selectRedaction}
           autoRedactionIds={autoRedactionIds}

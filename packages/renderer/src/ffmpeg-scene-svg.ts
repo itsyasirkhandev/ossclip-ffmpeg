@@ -10,6 +10,8 @@ import {
 import {
   renderCodeCard,
   renderKeyShortcut,
+  renderAnnotationSpotlight,
+  renderMetricChart,
   renderSplitCompare,
 } from "./ffmpeg-scene-overlays-extra-svg";
 import {
@@ -405,6 +407,8 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, ComponentRenderer>>
   CodeCard: renderCodeCard,
   KeyShortcut: renderKeyShortcut,
   SplitCompare: renderSplitCompare,
+  AnnotationSpotlight: renderAnnotationSpotlight,
+  MetricChart: renderMetricChart,
 };
 
 export function renderSceneGraphicSvg(

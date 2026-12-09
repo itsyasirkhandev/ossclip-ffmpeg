@@ -103,17 +103,74 @@ const TimelineOverlayMatchControls: React.FC<{
   );
 };
 
+const ZoomRegionButtons: React.FC<{
+  onAddZoom?: () => void;
+  onAutoZoom?: () => void;
+}> = ({ onAddZoom, onAutoZoom }) => (
+  <>
+    {onAddZoom ? (
+      <button
+        type="button"
+        data-testid="add-zoom-btn"
+        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#60a5fa", borderColor: "#3b82f6" }}
+        onClick={onAddZoom}
+        title="Add a zoom region at the playhead"
+      >
+        + Zoom
+      </button>
+    ) : null}
+    {onAutoZoom ? (
+      <button
+        type="button"
+        data-testid="auto-zoom-btn"
+        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#93c5fd", borderColor: "#2563eb" }}
+        onClick={onAutoZoom}
+        title="Auto-generate zoom regions at key moments"
+      >
+        Auto Zoom
+      </button>
+    ) : null}
+  </>
+);
+
+const SfxPreviewButton: React.FC<{
+  sfxPreview: boolean;
+  setSfxPreview: React.Dispatch<React.SetStateAction<boolean>>;
+}> = ({ sfxPreview, setSfxPreview }) => (
+  <button
+    type="button"
+    data-testid="sfx-preview-toggle"
+    style={{
+      ...zoomButton,
+      width: "auto",
+      padding: "0 6px",
+      color: sfxPreview ? SFX_COLOR : "#9A9AA3",
+      borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
+    }}
+    aria-pressed={sfxPreview}
+    onClick={() => setSfxPreview((v) => !v)}
+    title={
+      sfxPreview
+        ? "Sound effects play with the preview. Click to mute them."
+        : "Sound effects are muted in the preview. Click to hear them."
+    }
+  >
+    {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
+  </button>
+);
+
 export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
-  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches } = props;
+  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches, onAddZoom, onAutoZoom } = props;
   const {
     sfxPreview, setSfxPreview, zoom, applyZoom,
     overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus,
     overlaySkippedRemoved, setOverlaySkippedRemoved,
   } = s;
+  const showOverlayMatch = overlayMarkers !== null && Boolean(onFindOverlayMatches);
   return (
   <div style={zoomBar}>
     <div style={laneControls}>
-      {overlayMarkers === null || !onFindOverlayMatches ? null : (
+      {showOverlayMatch && onFindOverlayMatches ? (
         <TimelineOverlayMatchControls
           overlayMatching={overlayMatching}
           setOverlayMatching={setOverlayMatching}
@@ -123,28 +180,10 @@ export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState 
           setOverlaySkippedRemoved={setOverlaySkippedRemoved}
           onFindOverlayMatches={onFindOverlayMatches}
         />
-      )}
+      ) : null}
+      <ZoomRegionButtons onAddZoom={onAddZoom} onAutoZoom={onAutoZoom} />
       {sfxMarkers === null ? null : (
-        <button
-          type="button"
-          data-testid="sfx-preview-toggle"
-          style={{
-            ...zoomButton,
-            width: "auto",
-            padding: "0 6px",
-            color: sfxPreview ? SFX_COLOR : "#9A9AA3",
-            borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
-          }}
-          aria-pressed={sfxPreview}
-          onClick={() => setSfxPreview((v) => !v)}
-          title={
-            sfxPreview
-              ? "Sound effects play with the preview. Click to mute them."
-              : "Sound effects are muted in the preview. Click to hear them."
-          }
-        >
-          {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
-        </button>
+        <SfxPreviewButton sfxPreview={sfxPreview} setSfxPreview={setSfxPreview} />
       )}
     </div>
     {/* Zoom controls (R14 §53), always visible so the feature is
@@ -490,3 +529,51 @@ export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState
   );
 };
 
+
+export const TimelineZoomRegionLane: React.FC<{ props: TimelineProps }> = ({ props }) => {
+  const { zoomRegions = [], zoomRegionSelected = null, onSelectZoomRegion, durationSec } = props;
+  if (zoomRegions.length === 0 || durationSec <= 0) return null;
+  return (
+    <div data-testid="zoom-region-lane" style={{ ...blurLane, borderColor: "rgba(59, 130, 246, 0.25)" }}>
+      {zoomRegions.map((r) => {
+        const leftPct = Math.max(0, Math.min(100, (r.startSec / durationSec) * 100));
+        const widthPct = Math.max(1.5, Math.min(100 - leftPct, ((r.endSec - r.startSec) / durationSec) * 100));
+        const selected = zoomRegionSelected === r.id;
+        return (
+          <button
+            key={r.id}
+            type="button"
+            data-testid={`zoom-region-block-${r.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectZoomRegion?.(r.id);
+            }}
+            title={`Zoom ${r.scale.toFixed(1)}x (${r.speed}, ${r.easing})`}
+            style={{
+              position: "absolute",
+              left: `${leftPct}%`,
+              width: `${widthPct}%`,
+              top: 2,
+              bottom: 2,
+              borderRadius: 4,
+              border: selected ? "1.5px solid #93c5fd" : "1px solid rgba(59, 130, 246, 0.65)",
+              background: selected ? "rgba(59, 130, 246, 0.45)" : "rgba(59, 130, 246, 0.24)",
+              color: "#e0f2fe",
+              fontSize: 10,
+              fontWeight: 700,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              padding: "0 4px",
+              textAlign: "left",
+            }}
+          >
+            {r.auto ? "Auto " : ""}
+            {r.scale.toFixed(1)}x
+          </button>
+        );
+      })}
+    </div>
+  );
+};

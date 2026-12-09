@@ -12,7 +12,7 @@ describe("schema-cmd", () => {
     expect(doc.topic).toBe("scenes");
     expect(doc.layouts).toEqual(LayoutSchema.options);
     expect(Object.keys(doc.components).sort()).toEqual([...expectedComponents].sort());
-    expect(Object.keys(doc.components)).toHaveLength(16);
+    expect(Object.keys(doc.components)).toHaveLength(18);
 
     for (const id of expectedComponents) {
       const comp = doc.components[id];

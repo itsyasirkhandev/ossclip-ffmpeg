@@ -9,6 +9,7 @@ import {
   RemovalReasonSchema,
 } from "./schema";
 import { RedactionSchema } from "./redactions";
+import { ZoomRegionSchema } from "./zoom-regions";
 import { ScreenFocusCueSchema } from "./screen-focus";
 import { AddedSceneSchema } from "./added-scenes";
 import { normalizeTakeLooks } from "./take-looks";
@@ -82,6 +83,7 @@ export const OverrideDocSchema = z.object({
    * overlay in the preview and the render. Absent means visible.
    */
   graphicsHidden: z.boolean().optional(),
+  zoomRegions: z.array(ZoomRegionSchema).optional(),
   /**
    * Doc-global frame styling — background plus the padding/radius/shadow/
    * border chrome. Doc-global like `theme`: the frame around the picture is

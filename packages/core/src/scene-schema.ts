@@ -37,6 +37,8 @@ export const SceneComponentIdSchema = z.enum([
   "CodeCard",
   "KeyShortcut",
   "SplitCompare",
+  "AnnotationSpotlight",
+  "MetricChart",
 ]);
 export type SceneComponentId = z.infer<typeof SceneComponentIdSchema>;
 
@@ -99,12 +101,20 @@ export const EntrancePresetSchema = z.enum([
 ]);
 export type EntrancePreset = z.infer<typeof EntrancePresetSchema>;
 
+export const SceneTransitionSchema = z.enum(["none", "fade", "slide", "wipe"]);
+export type SceneTransition = z.infer<typeof SceneTransitionSchema>;
+
+export const TextAnimationSchema = z.enum(["default", "typewriter", "pop-words"]);
+export type TextAnimation = z.infer<typeof TextAnimationSchema>;
+
 export const sceneVisualOverrideFields = {
   video: SceneVideoOverrideSchema.optional(),
   pip: ScenePipOverrideSchema.optional(),
   captionY: z.number().min(0).max(1).optional(),
   captionScale: z.number().min(0.2).max(3).optional(),
   entrance: EntrancePresetSchema.optional(),
+  transition: SceneTransitionSchema.optional(),
+  textAnimation: TextAnimationSchema.optional(),
 };
 
 export const SceneCueSchema = z

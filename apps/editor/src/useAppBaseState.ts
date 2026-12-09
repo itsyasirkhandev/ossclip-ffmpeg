@@ -134,6 +134,7 @@ function useAppProjectData() {
   const [sfxSelection, setSfxSelection] = useState<string | null>(null);
   const [autoRedactions, setAutoRedactions] = useState<Redaction[]>([]);
   const [redactionSelection, setRedactionSelection] = useState<string | null>(null);
+  const [zoomRegionSelection, setZoomRegionSelection] = useState<string | null>(null);
   const [redactionPreview, setRedactionPreview] = useState<RedactionPreview | null>(null);
 
   return {
@@ -157,6 +158,8 @@ function useAppProjectData() {
     setAutoRedactions,
     redactionSelection,
     setRedactionSelection,
+    zoomRegionSelection,
+    setZoomRegionSelection,
     redactionPreview,
     setRedactionPreview,
   };

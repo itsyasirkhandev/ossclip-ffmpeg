@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import type { EntrancePreset, SceneCue, Theme } from "@ossclip/core/browser";
+import type { EntrancePreset, SceneCue, SceneTransition, Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "./stage";
 import { fitScale } from "./fit";
 import { frameWindow } from "./frames";
@@ -20,6 +20,8 @@ import { UploadProgress } from "./components/UploadProgress";
 import { CodeCard } from "./components/CodeCard";
 import { KeyShortcut } from "./components/KeyShortcut";
 import { SplitCompare } from "./components/SplitCompare";
+import { AnnotationSpotlight } from "./components/AnnotationSpotlight";
+import { MetricChart } from "./components/MetricChart";
 import { enterProgress } from "./anim";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
@@ -27,7 +29,7 @@ import { easeOutQuad, entranceExitSec } from "./motion";
 /* eslint-disable @typescript-eslint/no-explicit-any -- props are registry-validated upstream */
 const COMPONENTS: Record<
   NonNullable<SceneCue["component"]>,
-  React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits }>
+  React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits; textAnimation?: SceneCue["textAnimation"] }>
 > = {
   TitleCard,
   StatCard,
@@ -45,6 +47,8 @@ const COMPONENTS: Record<
   CodeCard,
   KeyShortcut,
   SplitCompare,
+  AnnotationSpotlight,
+  MetricChart,
 };
 
 /**
@@ -120,6 +124,24 @@ const ENTRANCE_STYLES: Record<Exclude<EntrancePreset, "default" | "none">, (p: n
   "slide-up": (p) => ({ opacity: p, transform: `translateY(${(1 - p) * 28}px)` }),
   "slide-left": (p) => ({ opacity: p, transform: `translateX(${(1 - p) * 36}px)` }),
   fade: (p) => ({ opacity: p }),
+};
+
+const TRANSITION_STYLES: Record<Exclude<SceneTransition, "none">, (p: number) => React.CSSProperties> = {
+  fade: (p) => ({ opacity: p }),
+  slide: (p) => ({ opacity: p, transform: `translateX(${(1 - p) * 48}px)` }),
+  wipe: (p) => ({ clipPath: `inset(0 ${Math.round((1 - p) * 100)}% 0 0)` }),
+};
+
+const TransitionWrapper: React.FC<{ transition?: SceneTransition; children: React.ReactNode }> = ({
+  transition,
+  children,
+}) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!transition || transition === "none") return <>{children}</>;
+  const durFrames = Math.max(4, Math.round(fps * 0.28));
+  const p = Math.min(1, Math.max(0, frame / durFrames));
+  return <div style={{ width: "100%", ...TRANSITION_STYLES[transition](easeOutQuad(p)) }}>{children}</div>;
 };
 
 const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.ReactNode }> = ({
@@ -252,18 +274,20 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
                 {/* position:relative so the content paints (and hit-tests)
                     above the positioned scrim — document order alone loses. */}
                 <div style={{ width: contentW / scale, transform: `scale(${scale})`, position: "relative" }}>
-                  <EntranceWrapper preset={cue.entrance}>
-                    <Component
-                      props={cue.props}
-                      theme={theme}
-                      widthPx={contentW / scale}
-                      heightPx={contentH / scale}
-                      // Stored nudges are composition px; this wrapper scales by
-                      // `scale`, so they are counter-divided here or a drag lands
-                      // `scale`× past where it was dropped (PLAN Task 1).
-                      edits={compensateEdits(cue.elements, scale)}
-                    />
-                  </EntranceWrapper>
+                  <TransitionWrapper transition={cue.transition}>
+                    <EntranceWrapper preset={cue.entrance}>
+                      <Component
+                        props={cue.props}
+                        theme={theme}
+                        widthPx={contentW / scale}
+                        heightPx={contentH / scale}
+                        edits={compensateEdits(cue.elements, scale)}
+                        {...(cue.component === "TitleCard" && cue.textAnimation
+                          ? { textAnimation: cue.textAnimation }
+                          : {})}
+                      />
+                    </EntranceWrapper>
+                  </TransitionWrapper>
                 </div>
               </ExitFade>
             </div>

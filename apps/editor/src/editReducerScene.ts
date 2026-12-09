@@ -208,6 +208,8 @@ export const sceneEditHandlers: EditHandlerMap<
   | "patchComponent"
   | "patchLayout"
   | "patchEntrance"
+  | "patchTransition"
+  | "patchTextAnimation"
   | "patchGraphicRect"
   | "clearGraphicRect"
   | "addAddedScene"
@@ -413,6 +415,22 @@ export const sceneEditHandlers: EditHandlerMap<
 
   patchEntrance: (state, action, commit) =>
     commitScenePatch(state, action.sceneId, (s) => ({ ...s, entrance: action.entrance === "default" ? undefined : action.entrance }), commit),
+
+  patchTransition: (state, action, commit) =>
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, transition: action.transition === "none" ? undefined : action.transition }),
+      commit,
+    ),
+
+  patchTextAnimation: (state, action, commit) =>
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, textAnimation: action.textAnimation === "default" ? undefined : action.textAnimation }),
+      commit,
+    ),
 
   patchLayout: (state, action, commit) => {
     const { graphicRect: _stale, ...scene } = withScene(state.doc, action.sceneId);

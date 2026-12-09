@@ -103,6 +103,15 @@ const ADD_FORM: Record<AddedOffered, readonly AddFieldSpec[]> = {
     { kind: "list", key: "leftItems", label: "Left items", item: "string" },
     { kind: "list", key: "rightItems", label: "Right items", item: "string" },
   ],
+  AnnotationSpotlight: [
+    { kind: "text", key: "label", label: "Callout label" },
+    { kind: "choice", key: "variant", label: "Style" },
+  ],
+  MetricChart: [
+    { kind: "text", key: "title", label: "Title" },
+    { kind: "choice", key: "chartType", label: "Chart type" },
+    { kind: "number", key: "counterTarget", label: "Counter target" },
+  ],
 };
 
 type JsonSchemaNode = {
