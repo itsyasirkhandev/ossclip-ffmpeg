@@ -233,6 +233,9 @@ export async function generateScenes(
       component,
       props,
       overrides: {},
+      ...(moment.transition ? { transition: moment.transition } : {}),
+      ...(moment.textAnimation ? { textAnimation: moment.textAnimation } : {}),
+      ...(moment.entrance ? { entrance: moment.entrance } : {}),
       rationale: moment.rationale ?? moment.purpose,
     });
   }

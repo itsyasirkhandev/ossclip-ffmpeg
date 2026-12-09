@@ -296,7 +296,15 @@ export class AntigravityProvider implements LlmProvider {
 
   async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
     const schemaText = schemaToJsonText(req.schema, stripAbsorbableCaps);
-    const base = buildJsonSchemaBasePrompt(req, schemaText);
+    const mediaHeader = req.media && req.media.length > 0
+      ? `ATTACHED MEDIA FOR MULTIMODAL INSPECTION:\n` +
+        req.media.map((m) => `- ${m.mimeType}: ${m.filePath}`).join("\n") +
+        `\n\n`
+      : "";
+    const base = buildJsonSchemaBasePrompt(
+      mediaHeader ? { ...req, user: `${mediaHeader}${req.user}` } : req,
+      schemaText,
+    );
     let lastError = "";
     const attemptMs: number[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {

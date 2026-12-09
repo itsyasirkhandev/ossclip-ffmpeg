@@ -1,5 +1,6 @@
 import { escapeFilterPath } from "./ffmpeg-subtitles";
-import { parseCssColor } from "@ossclip/core/browser";
+import { parseCssColor, type ZoomRegion } from "@ossclip/core/browser";
+import { appendZoomRegionFilters } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
 
@@ -271,18 +272,34 @@ function appendSingleSceneGraphic(
   sceneGraphicInputs.push({ filePath: g.filePath, loop: false });
   const gLabel = `[sgimg${i}]`;
   const sourcePrefix = g.isVideo === true ? "" : `${staticImageLoopPrefix(fps, dur)},`;
+  const tr = g.transition;
+  const fadeFilters =
+    tr === "none"
+      ? ""
+      : `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,`;
+  const wipeDur = g.textAnimation === "typewriter" ? Math.min(1.2, dur * 0.5) : enterDur;
+  const wipeFilter =
+    tr === "wipe" || g.textAnimation === "typewriter"
+      ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*min(1,T/${Math.max(0.05, wipeDur).toFixed(3)})),alpha(X,Y),0)',`
+      : "";
   filterParts.push(
     `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${sourcePrefix}` +
-      `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,` +
-      `fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,` +
+      `${fadeFilters}${wipeFilter}` +
       `setpts=PTS+${g.startSec.toFixed(3)}/TB${gLabel}`,
   );
   const enterRise = `18*pow(max(0,1-(t-${g.startSec.toFixed(3)})/${enterDur.toFixed(3)}),2)`;
   const exitDrop = `18*pow(max(0,1-(${g.endSec.toFixed(3)}-t)/${exitDur.toFixed(3)}),2)`;
-  const oy = `${box.y}+round(${enterRise}+${exitDrop})`;
+  const slideX =
+    tr === "slide"
+      ? `${box.x}+round(48*pow(max(0,1-(t-${g.startSec.toFixed(3)})/${enterDur.toFixed(3)}),2))`
+      : String(box.x);
+  const oy =
+    tr === "none" || tr === "fade" || tr === "wipe"
+      ? String(box.y)
+      : `${box.y}+round(${enterRise}+${exitDrop})`;
   const nextLabel = `[vsg${i}]`;
   filterParts.push(
-    `${label}${gLabel}overlay=x=${box.x}:y='${oy}':enable='${enable}':eof_action=pass${nextLabel}`,
+    `${label}${gLabel}overlay=x='${slideX}':y='${oy}':enable='${enable}':eof_action=pass${nextLabel}`,
   );
   return { videoOutLabel: nextLabel, nextIdx: idx };
 }
@@ -344,6 +361,7 @@ function appendWatermarkAndCoverFilters(params: {
   fps: number;
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
+  zoomRegions?: readonly ZoomRegion[];
 }): { videoOutLabel: string; watermarkInput?: string; coverInput?: string } {
   let curLabel = params.inputLabel;
   let nextIdx = params.firstInputIndex;
@@ -394,6 +412,7 @@ export function appendPostStagePipeline(params: {
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
+  zoomRegions?: readonly ZoomRegion[];
 }): {
   videoOutLabel: string;
   sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>;
@@ -402,7 +421,7 @@ export function appendPostStagePipeline(params: {
   coverInput?: string;
 } {
   const fps = resolvePositiveFps(params.fps);
-  let curLabel = params.stageOutLabel;
+  let curLabel = appendZoomRegionFilters(params.filterParts, params.stageOutLabel, params.zoomRegions, params.width, params.height);
   let nextIdx = params.firstInputIndex;
 
   const sg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, params.sceneGraphics);

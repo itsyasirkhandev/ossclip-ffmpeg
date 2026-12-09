@@ -1,6 +1,14 @@
 import { z } from "zod/v4";
 import type { Transcript } from "../schema";
-import { LayoutSchema, SceneComponentIdSchema } from "../scene-schema";
+import {
+  LayoutSchema,
+  EntrancePresetSchema,
+  SceneComponentIdSchema,
+  SceneTransitionSchema,
+  TextAnimationSchema,
+} from "../scene-schema";
+import { ZoomEasingSchema, ZoomSpeedSchema } from "../zoom-regions";
+import type { LlmMediaInput } from "./provider";
 import { SCENE_REGISTRY } from "../scene-registry";
 import { MAX_SCENE_SEC } from "../assemble";
 import { COVER_MAX_WORDS, coverHeadline } from "../cover";
@@ -40,9 +48,41 @@ export const MomentSchema = z.object({
   layout: LayoutSchema.optional().describe(
     "stage layout for this scene; omit for the component default. NEVER a layout the framing brief marks UNAVAILABLE for these words",
   ),
+  transition: SceneTransitionSchema.optional().describe(
+    "optional entrance/exit transition for this graphic (none, fade, slide, wipe)",
+  ),
+  textAnimation: TextAnimationSchema.optional().describe(
+    "optional kinetic text style for TitleCard moments (default, typewriter, pop-words)",
+  ),
+  entrance: EntrancePresetSchema.optional().describe(
+    "optional entrance animation preset (default, pop, slide-up, slide-left, fade, none)",
+  ),
   rationale: cappedText(120).optional(),
 });
 export type Moment = z.infer<typeof MomentSchema>;
+
+export const AiZoomRegionSchema = z.object({
+  startWord: z.number().int().nonnegative(),
+  endWord: z.number().int().nonnegative(),
+  x: z.number().finite().min(0).max(1).describe("normalized focal X (0=left, 1=right)"),
+  y: z.number().finite().min(0).max(1).describe("normalized focal Y (0=top, 1=bottom)"),
+  scale: z.number().finite().min(1).max(3).default(1.5),
+  speed: ZoomSpeedSchema.default("mellow"),
+  easing: ZoomEasingSchema.default("balanced"),
+  reason: cappedText(100).optional(),
+});
+export type AiZoomRegion = z.infer<typeof AiZoomRegionSchema>;
+
+export const AiVisualRedactionSchema = z.object({
+  startWord: z.number().int().nonnegative(),
+  endWord: z.number().int().nonnegative(),
+  x: z.number().finite().min(0).max(1),
+  y: z.number().finite().min(0).max(1),
+  w: z.number().finite().min(0.01).max(1),
+  h: z.number().finite().min(0.01).max(1),
+  label: cappedText(60).optional(),
+});
+export type AiVisualRedaction = z.infer<typeof AiVisualRedactionSchema>;
 
 export const BeatSheetSchema = z.object({
   hook: cappedText(120),
@@ -64,6 +104,8 @@ export const BeatSheetSchema = z.object({
    * The cap was binding before the coverage budget ever was.
    */
   moments: z.array(MomentSchema).min(1).max(24),
+  zoomRegions: z.array(AiZoomRegionSchema).max(16).optional(),
+  visualRedactions: z.array(AiVisualRedactionSchema).max(16).optional(),
 });
 export type BeatSheet = z.infer<typeof BeatSheetSchema>;
 
@@ -105,7 +147,7 @@ export const ClipBeatSheetSchema = BeatSheetSchema.extend({
 export const PRODUCER_PROMPT_VERSION = "v2";
 
 /** Editorial system prompt; only the opening frame sentence varies by aspect. */
-export function producerSystem(aspect?: "9:16" | "16:9"): string {
+export function producerSystem(aspect?: "9:16" | "16:9", hasVideo = false): string {
   const shape =
     aspect === "16:9"
       ? "a landscape video (YouTube)"
@@ -125,7 +167,15 @@ Virality grammar — follow these as hard policies:
 - Keep the face LARGE: prefer StatCard/RuleCard/ScreenshotFrame (they sit under a big face) over TitleCard (face becomes a small bubble); use FlowDiagram/TerminalMock sparingly — they remove the face entirely and only earn that when the graphic IS the point.
 - The transcript is ASR output and may contain mishearings: an unfamiliar proper noun is more likely a mistranscription of a common phrase than a real entity — write on-screen copy with the common-sense reading, never a suspected mishearing.
 - FRAMING: when the prompt carries a "Camera framing" brief, it is measured from the footage and is a HARD constraint: on words marked CLOSE, never choose a layout listed as UNAVAILABLE there — pick a \`layout\` that keeps the whole head in frame (pip-bubble, graphic-only, full-bleed) or leave the moment as "none". You may set \`layout\` on any moment; omit it to accept the component's default.
-- COVER: also write \`coverText\` — the hook compressed to a thumbnail headline, AT MOST ${COVER_MAX_WORDS} WORDS. It is read at a glance in a profile grid, so it must stand alone without the video: the claim or the number, no lead-in, no ellipsis.`;
+- COVER: also write \`coverText\` — the hook compressed to a thumbnail headline, AT MOST ${COVER_MAX_WORDS} WORDS. It is read at a glance in a profile grid, so it must stand alone without the video: the claim or the number, no lead-in, no ellipsis.` +
+    (hasVideo
+      ? `\n\nMULTIMODAL VIDEO DIRECTOR MODE:\n` +
+        `- You have the actual video attached. Inspect the frames and audio delivery alongside the word transcript.\n` +
+        `- Aim zoomRegions at exact normalized (x, y) focal points of UI elements, code, charts, or speaker emphasis beats (scale 1.2-2.2, speed slow|mellow|quick|rapid, easing smooth|balanced|dynamic|gentle-spring|bouncy-spring).\n` +
+        `- Set transition (fade|slide|wipe) and textAnimation (typewriter|pop-words) on moments where visual pacing benefits.\n` +
+        `- Avoid occluding important on-screen UI or slides when picking layout.\n` +
+        `- If any sensitive keys, emails, or private info appear in the video frames, emit visualRedactions with normalized (x, y, w, h) boxes.`
+      : "");
 }
 
 /**
@@ -533,7 +583,16 @@ export function normalizeBeatSheet(
     issues.push({ moment: -1, issue: formatGraphicsAccounting(delivered, asked, transcript) });
   }
 
-  return { sheet: { hook: sheet.hook, coverText, moments }, issues };
+  return {
+    sheet: {
+      hook: sheet.hook,
+      coverText,
+      moments,
+      ...(sheet.zoomRegions ? { zoomRegions: sheet.zoomRegions } : {}),
+      ...(sheet.visualRedactions ? { visualRedactions: sheet.visualRedactions } : {}),
+    },
+    issues,
+  };
 }
 
 export async function generateBeatSheet(
@@ -546,6 +605,7 @@ export async function generateBeatSheet(
   clip?: { targetSec: number },
   aspect?: "9:16" | "16:9",
   cut?: ReadonlySet<number>,
+  media?: LlmMediaInput[],
 ): Promise<{
   sheet: BeatSheet;
   issues: BeatsValidationIssue[];
@@ -560,20 +620,23 @@ export async function generateBeatSheet(
     clip?.targetSec ?? duration,
     countEnumeratedBeats(keptTranscript(transcript, cut)),
   );
+  const hasVideo = Boolean(media && media.length > 0);
   if (clip) {
     const raw = await provider.complete({
-      system: producerSystem(aspect),
+      system: producerSystem(aspect, hasVideo),
       user,
       schema: ClipBeatSheetSchema,
       schemaName: "clip_beat_sheet",
+      ...(hasVideo ? { media } : {}),
     });
     return { ...normalizeBeatSheet(raw, transcript, null, cut), asked, highlight: raw.highlight };
   }
   const raw = await provider.complete({
-    system: producerSystem(aspect),
+    system: producerSystem(aspect, hasVideo),
     user,
     schema: BeatSheetSchema,
     schemaName: "beat_sheet",
+    ...(hasVideo ? { media } : {}),
   });
   return { ...normalizeBeatSheet(raw, transcript, asked, cut), asked };
 }

@@ -12,6 +12,7 @@ import {
   addedSceneToScene,
   analyze,
   appendUsageRun,
+  buildDirectorProxyVideo,
   canonicalizeDictionaryCasing,
   cutWordIndices,
   findBloopSpans,
@@ -44,6 +45,7 @@ import {
   type SfxPlacement,
   type SfxValidationIssue,
   type Transcript,
+  type ZoomRegion,
 } from "@ossclip/core";
 import type { Wav16Mono } from "../wav";
 import { expandHome } from "../paths";
@@ -105,7 +107,7 @@ async function adoptAndCacheScenesResult(args: {
     join(work, `beatsheet-${cacheKey}.json`),
     JSON.stringify({ ...beatSheet, moments: fullSheet.moments, graphics: graphicsLine, issues: beatIssues }, null, 2),
   );
-  return { scenes, beatSheet, fullSheet, beatIssues, graphicsLine };
+  return { scenes, beatSheet, fullSheet, beatIssues, graphicsLine, aiZoomRegions: result.zoomRegions };
 }
 
 async function loadCachedBeatSheet(
@@ -218,6 +220,8 @@ function applyLandscapeLayoutVariety(scenes: Scene[]): void {
 async function runFreshProduceScenes(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
+  work: string;
+  inputPath?: string;
   provider: LlmProvider;
   providerName: ProviderName;
   transcript: Transcript;
@@ -227,7 +231,7 @@ async function runFreshProduceScenes(args: {
   planCut: ReadonlySet<number>;
   phases: PhaseTimer;
 }) {
-  const { opts, cfg, provider, providerName, transcript, outputDuration, framingCtx, landscape, planCut, phases } = args;
+  const { opts, cfg, work, inputPath, provider, providerName, transcript, outputDuration, framingCtx, landscape, planCut, phases } = args;
   const aiAnim = isInteractive()
     ? new StageAnimator(
         "AI SCENE SYNTHESIZER",
@@ -243,16 +247,24 @@ async function runFreshProduceScenes(args: {
       : undefined;
   const result = await phases
     .time("llm", () =>
-      produceScenes(provider, {
-        transcript,
-        outputDuration,
-        intent: opts.intent,
-        speaker: opts.speaker ?? cfg.speaker,
-        forceComponent: opts.forceComponent,
-        framing: framingCtx,
-        aspect: landscape ? "16:9" : "9:16",
-        cut: planCut,
-      }),
+      (async () => {
+        const supportsVideo = providerName === "gemini" || providerName === "antigravity";
+        const proxyPath =
+          supportsVideo && inputPath
+            ? await buildDirectorProxyVideo(inputPath, join(work, "director-proxy.mp4"))
+            : null;
+        return produceScenes(provider, {
+          transcript,
+          outputDuration,
+          intent: opts.intent,
+          speaker: opts.speaker ?? cfg.speaker,
+          forceComponent: opts.forceComponent,
+          framing: framingCtx,
+          aspect: landscape ? "16:9" : "9:16",
+          cut: planCut,
+          ...(proxyPath ? { media: [{ filePath: proxyPath, mimeType: "video/mp4" }] } : {}),
+        });
+      })(),
     )
     .finally(() => clearTimeout(slowNotice));
   if (aiAnim) aiAnim.stop();
@@ -263,6 +275,7 @@ async function loadOrPlanBeatSheet(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
   work: string;
+  inputPath?: string;
   provider: LlmProvider;
   providerName: ProviderName;
   llmFallbackName: ProviderName | undefined;
@@ -296,7 +309,7 @@ async function loadOrPlanBeatSheet(args: {
     return { scenes, ...(await loadCachedBeatSheet(join(work, `beatsheet-${hitKey}.json`))) };
   }
   const fresh = await runFreshProduceScenes({
-    opts: args.opts, cfg: args.cfg, provider, providerName, transcript,
+    opts: args.opts, cfg: args.cfg, work, inputPath: args.inputPath, provider, providerName, transcript,
     outputDuration: args.outputDuration, framingCtx: args.framingCtx, landscape: args.landscape, planCut: args.planCut, phases: args.phases,
   });
   const freshKey = beatSheetCacheKey({
@@ -310,6 +323,7 @@ async function resolveProducedScenesAndSfx(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
   work: string;
+  inputPath?: string;
   provider: LlmProvider;
   providerName: ProviderName;
   llmFallbackName: ProviderName | undefined;
@@ -382,6 +396,7 @@ interface ProducerMediaState {
   sfxPlanned: number;
   sfxAttempted: boolean;
   clipWindow: ClipWindow | null;
+  aiZoomRegions?: ZoomRegion[];
 }
 
 async function loadInjectedScenesStep(
@@ -424,7 +439,7 @@ async function runAiProducerStep(
     next = { ...next, ...clipped };
   }
   const produced = await resolveProducedScenesAndSfx({
-    opts: args.opts, cfg: args.cfg, work: args.work, provider, providerName: args.providerName,
+    opts: args.opts, cfg: args.cfg, work: args.work, inputPath: args.inputPath, provider, providerName: args.providerName,
     llmFallbackName: args.llmFallbackName, llmEffort: args.llmEffort,
     framingPlan: args.framingPlan, frame: args.frame, landscape: args.landscape,
     clipTargetSec: args.clipTargetSec, clipFresh, clipWindow: next.clipWindow,
@@ -480,6 +495,7 @@ export async function runProducerStage(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
   work: string;
+  inputPath?: string;
   provider: LlmProvider | null;
   providerName: ProviderName;
   llmFallbackName: ProviderName | undefined;
@@ -558,6 +574,6 @@ export async function runProducerStage(args: {
     beatIssues: state.beatIssues, sfxOn, sfxLevel, sfxLoad, sfxPlan: state.sfxPlan,
     sfxSounds: state.sfxSounds, sfxIssues: state.sfxIssues, sfxPlanned: state.sfxPlanned,
     audioEnhance, producerStamp, captionChoreography, clipWindow: state.clipWindow,
-    overridesPath, initialOverrideDoc, addedSceneIssues,
+    overridesPath, initialOverrideDoc, addedSceneIssues, aiZoomRegions: state.aiZoomRegions,
   };
 }

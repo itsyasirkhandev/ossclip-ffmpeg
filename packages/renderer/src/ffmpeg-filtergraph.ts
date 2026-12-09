@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
-import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue } from "@ossclip/core/browser";
+import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@ossclip/core/browser";
+import { validFfmpegZoomRegions } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import {
   appendOverlayFilters,
@@ -68,6 +69,7 @@ interface SharedFinalizeParams {
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
+  zoomRegions?: readonly ZoomRegion[];
 }
 
 interface VideoGraphResult {
@@ -258,7 +260,7 @@ function buildFrameGraph(spec: {
 function resolvePostStageSpecs(params: SharedFinalizeParams) {
   const validSceneGraphics = (params.sceneGraphics ?? []).filter(isValidSceneGraphic);
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
-  const hasExtraPost = validSceneGraphics.length > 0 || Boolean(params.watermark || params.coverInVideo);
+  const hasExtraPost = validSceneGraphics.length > 0 || validFfmpegZoomRegions(params.zoomRegions).length > 0 || Boolean(params.watermark || params.coverInVideo);
   return { validSceneGraphics, validOverlays, hasExtraPost };
 }
 
@@ -285,6 +287,7 @@ function finalizeWithPostStage(
     overlays: validOverlays,
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
+    zoomRegions: params.zoomRegions,
   });
   return {
     filterComplex: filterParts.join(";"),
@@ -498,6 +501,7 @@ export function buildFfmpegFilterGraph(params: {
   coverInVideo?: FfmpegCoverSpec;
   sceneAudioCues?: readonly SceneCue[];
   sfx?: readonly FfmpegSfxSpec[];
+  zoomRegions?: readonly ZoomRegion[];
 }) {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];

@@ -52,6 +52,22 @@ export const SceneAnchorSchema = z.object({
 });
 export type SceneAnchor = z.infer<typeof SceneAnchorSchema>;
 
+export const EntrancePresetSchema = z.enum([
+  "default",
+  "pop",
+  "slide-up",
+  "slide-left",
+  "fade",
+  "none",
+]);
+export type EntrancePreset = z.infer<typeof EntrancePresetSchema>;
+
+export const SceneTransitionSchema = z.enum(["none", "fade", "slide", "wipe"]);
+export type SceneTransition = z.infer<typeof SceneTransitionSchema>;
+
+export const TextAnimationSchema = z.enum(["default", "typewriter", "pop-words"]);
+export type TextAnimation = z.infer<typeof TextAnimationSchema>;
+
 export const SceneSchema = z.object({
   id: z.string(),
   anchor: SceneAnchorSchema,
@@ -61,6 +77,9 @@ export const SceneSchema = z.object({
   props: z.record(z.string(), z.unknown()),
   /** User-owned; NEVER clobbered by a re-plan. Merged over props at resolve time. */
   overrides: z.record(z.string(), z.unknown()).default({}),
+  entrance: EntrancePresetSchema.optional(),
+  transition: SceneTransitionSchema.optional(),
+  textAnimation: TextAnimationSchema.optional(),
   /** Why the producer chose this — surfaced in the report for taste-debugging. */
   rationale: z.string().optional(),
 });
@@ -90,22 +109,6 @@ export const ScenePipOverrideSchema = z.object({
   x: z.number().min(0).max(1).optional(),
   y: z.number().min(0).max(1).optional(),
 });
-
-export const EntrancePresetSchema = z.enum([
-  "default",
-  "pop",
-  "slide-up",
-  "slide-left",
-  "fade",
-  "none",
-]);
-export type EntrancePreset = z.infer<typeof EntrancePresetSchema>;
-
-export const SceneTransitionSchema = z.enum(["none", "fade", "slide", "wipe"]);
-export type SceneTransition = z.infer<typeof SceneTransitionSchema>;
-
-export const TextAnimationSchema = z.enum(["default", "typewriter", "pop-words"]);
-export type TextAnimation = z.infer<typeof TextAnimationSchema>;
 
 export const sceneVisualOverrideFields = {
   video: SceneVideoOverrideSchema.optional(),

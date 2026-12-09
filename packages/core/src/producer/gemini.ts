@@ -1,5 +1,6 @@
+import { readFile, stat } from "node:fs/promises";
 import { z } from "zod/v4";
-import type { LlmCompleteRequest, LlmProvider } from "./provider";
+import type { LlmCompleteRequest, LlmMediaInput, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.7-flash";
@@ -96,11 +97,29 @@ function tryToGeminiSchema(jsonSchema: unknown): Record<string, unknown> | null 
   }
 }
 
+const MAX_GEMINI_INLINE_MEDIA_BYTES = 18 * 1024 * 1024;
+
+async function loadGeminiMediaParts(
+  media: readonly LlmMediaInput[] | undefined,
+): Promise<Array<Record<string, unknown>>> {
+  if (!media || media.length === 0) return [];
+  const parts: Array<Record<string, unknown>> = [];
+  for (const item of media) {
+    const info = await stat(item.filePath).catch(() => null);
+    if (!info || info.size <= 0 || info.size > MAX_GEMINI_INLINE_MEDIA_BYTES) continue;
+    const data = await readFile(item.filePath).catch(() => null);
+    if (!data) continue;
+    parts.push({ inline_data: { mime_type: item.mimeType, data: data.toString("base64") } });
+  }
+  return parts;
+}
+
 function buildGeminiRequestBody(
   req: { system: string; user: string; schemaName: string },
   schemaText: string,
   responseSchema: Record<string, unknown> | null,
   maxOutputTokens: number,
+  mediaParts: Array<Record<string, unknown>> = [],
 ): Record<string, unknown> {
   return {
     system_instruction: { parts: [{ text: req.system }] },
@@ -108,6 +127,7 @@ function buildGeminiRequestBody(
       {
         role: "user",
         parts: [
+          ...mediaParts,
           {
             text:
               `${req.user}\n\n` +
@@ -194,11 +214,13 @@ export class GeminiProvider implements LlmProvider {
     if (!this.apiKey) throw new Error("GEMINI_API_KEY is not set");
     const jsonSchema = z.toJSONSchema(req.schema);
     const maxOutputTokens = req.maxTokens ?? 16000;
+    const mediaParts = await loadGeminiMediaParts(req.media);
     const body = buildGeminiRequestBody(
       req,
       JSON.stringify(jsonSchema),
       tryToGeminiSchema(jsonSchema),
       maxOutputTokens,
+      mediaParts,
     );
     const started = Date.now();
     const res = await fetch(

@@ -33,6 +33,7 @@ import {
   type ClipWindow,
   type ContentRect,
   type FaceBox,
+  type ZoomRegion,
   type FramingSegment,
   type LlmEffort,
   type LlmProvider,
@@ -355,6 +356,7 @@ function findLastCtaCue(
 function stageCaptionsAndCta(args: {
   opts: ProduceOptions;
   overrideDoc: OverrideDoc;
+  aiZoomRegions?: ZoomRegion[];
   captionLines: CaptionLine[];
   graphicCues: Array<{ startSec: number; endSec: number; props?: Record<string, unknown> }>;
   renderPublicDirPath: string;
@@ -408,6 +410,7 @@ export async function runVisualsAndPropsStage(args: {
   theme: Theme;
   configBaseTheme: Theme;
   overrideDoc: OverrideDoc;
+  aiZoomRegions?: ZoomRegion[];
   captionLines: CaptionLine[];
   baseCaptionLines: CaptionLine[];
   sceneCues: any[];
@@ -493,6 +496,7 @@ export async function runVisualsAndPropsStage(args: {
       addedSceneIssues: args.addedSceneIssues,
       sfxCues: args.sfxCues,
       overlayCues: args.overlayCues,
+      zoomRegions: args.overrideDoc.zoomRegions ?? args.aiZoomRegions,
       colorGradeSpec,
       frameStyle,
       resolvedRedactions: args.resolvedRedactions,

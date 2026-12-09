@@ -20,6 +20,7 @@ import {
   type SfxCue,
   type SfxLevel,
   type SvgGradeFilterSpec,
+  type ZoomRegion,
 } from "@ossclip/core";
 import { recordRecentProject } from "../edit";
 import { portraitOverridePath, resolvePortrait } from "../portrait-override";
@@ -79,6 +80,7 @@ function buildOptionalMediaFeatureProps(args: {
   frameStyle?: OverrideDoc["frameStyle"];
   resolvedRedactions: ResolvedRedaction[];
   resolvedScreenFocus?: ResolvedScreenFocus[];
+  zoomRegions?: ZoomRegion[];
 }): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (args.sfxCues.length > 0) out.sfxCues = args.sfxCues;
@@ -87,6 +89,7 @@ function buildOptionalMediaFeatureProps(args: {
   if (args.frameStyle) out.frameStyle = args.frameStyle;
   if (args.resolvedRedactions.length > 0) out.redactions = args.resolvedRedactions;
   if (args.resolvedScreenFocus && args.resolvedScreenFocus.length > 0) out.screenFocus = args.resolvedScreenFocus;
+  if (args.zoomRegions && args.zoomRegions.length > 0) out.zoomRegions = args.zoomRegions;
   return out;
 }
 
@@ -103,6 +106,7 @@ export function buildOptionalFeatureProps(args: {
   frameStyle?: OverrideDoc["frameStyle"];
   resolvedRedactions: ResolvedRedaction[];
   resolvedScreenFocus?: ResolvedScreenFocus[];
+  zoomRegions?: ZoomRegion[];
   captionTheme: CaptionThemeId;
   baseCaptionTheme: CaptionThemeId;
   captionChoreography?: CaptionChoreography;
