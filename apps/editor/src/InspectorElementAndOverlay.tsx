@@ -21,33 +21,6 @@ import {
 } from "./inspectorHelpers";
 import { NumberField } from "./InspectorFields";
 
-const ElementSelectSection: React.FC<{
-  title: string;
-  testId: string;
-  value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
-  onChange: (value: string) => void;
-}> = ({ title, testId, value, options, onChange }) => (
-  <div style={section}>
-    <div style={row}>
-      <span style={label}>{title}</span>
-      <select
-        aria-label={title}
-        data-testid={testId}
-        style={numberInput}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  </div>
-);
-
 const STRIKETHROUGH_OPTIONS = [
   { value: "plain", label: "plain" },
   { value: "struck", label: "struck through" },
@@ -61,58 +34,67 @@ const CHECKLIST_STATE_OPTIONS = [
   { value: "pending", label: "○ pending" },
 ] as const;
 
-const StrikethroughLineStyleSection: React.FC<{
+const ElementArraySelectSection: React.FC<{
   sceneId: string;
   elementId: string;
   cue: NonNullable<InspectorProps["cue"]>;
   edits: InspectorProps["edits"];
 }> = ({ sceneId, elementId, cue, edits }) => {
-  const info = resolveStrikethroughLine(cue, elementId);
-  if (!info) return null;
-  const { lines, idx, value } = info;
-  return (
-    <ElementSelectSection
-      title="Line style"
-      testId="line-style"
-      value={value}
-      options={STRIKETHROUGH_OPTIONS}
-      onChange={(v) => {
-        const next = lines.slice() as Array<Record<string, unknown>>;
-        next[idx] = {
-          ...(next[idx] as Record<string, unknown>),
+  const lineInfo = resolveStrikethroughLine(cue, elementId);
+  const itemInfo = resolveChecklistItemState(cue, elementId);
+  const cfg = lineInfo
+    ? {
+        title: "Line style",
+        testId: "line-style",
+        field: "lines",
+        arr: lineInfo.lines,
+        idx: lineInfo.idx,
+        value: lineInfo.value,
+        options: STRIKETHROUGH_OPTIONS,
+        patchItem: (v: string) => ({
           struck: v === "struck",
           mark: v === "cross" || v === "check" ? v : "none",
-        };
-        edits.patchProps(sceneId, { lines: next });
-      }}
-    />
-  );
-};
-
-const ChecklistItemStateSection: React.FC<{
-  sceneId: string;
-  elementId: string;
-  cue: NonNullable<InspectorProps["cue"]>;
-  edits: InspectorProps["edits"];
-}> = ({ sceneId, elementId, cue, edits }) => {
-  const info = resolveChecklistItemState(cue, elementId);
-  if (!info) return null;
-  const { items, idx, value } = info;
+        }),
+      }
+    : itemInfo
+      ? {
+          title: "Status icon",
+          testId: "checklist-item-state",
+          field: "items",
+          arr: itemInfo.items,
+          idx: itemInfo.idx,
+          value: itemInfo.value,
+          options: CHECKLIST_STATE_OPTIONS,
+          patchItem: (v: string) => ({ state: v as ChecklistItemState }),
+        }
+      : null;
+  if (!cfg) return null;
   return (
-    <ElementSelectSection
-      title="Status icon"
-      testId="checklist-item-state"
-      value={value}
-      options={CHECKLIST_STATE_OPTIONS}
-      onChange={(v) => {
-        const next = items.slice() as Array<Record<string, unknown>>;
-        next[idx] = {
-          ...(next[idx] as Record<string, unknown>),
-          state: v as ChecklistItemState,
-        };
-        edits.patchProps(sceneId, { items: next });
-      }}
-    />
+    <div style={section}>
+      <div style={row}>
+        <span style={label}>{cfg.title}</span>
+        <select
+          aria-label={cfg.title}
+          data-testid={cfg.testId}
+          style={numberInput}
+          value={cfg.value}
+          onChange={(e) => {
+            const next = cfg.arr.slice() as Array<Record<string, unknown>>;
+            next[cfg.idx] = {
+              ...(next[cfg.idx] as Record<string, unknown>),
+              ...cfg.patchItem(e.target.value),
+            };
+            edits.patchProps(sceneId, { [cfg.field]: next });
+          }}
+        >
+          {cfg.options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+    </div>
   );
 };
 
@@ -253,8 +235,7 @@ export const ElementInspectorView: React.FC<{
             {elementId}
           </div>
         </div>
-        <StrikethroughLineStyleSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
-        <ChecklistItemStateSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
+        <ElementArraySelectSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
         {text !== null ? (
           <ElementTextSection
             sceneId={selection.sceneId}
