@@ -103,17 +103,74 @@ const TimelineOverlayMatchControls: React.FC<{
   );
 };
 
+const ZoomRegionButtons: React.FC<{
+  onAddZoom?: () => void;
+  onAutoZoom?: () => void;
+}> = ({ onAddZoom, onAutoZoom }) => (
+  <>
+    {onAddZoom ? (
+      <button
+        type="button"
+        data-testid="add-zoom-btn"
+        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#60a5fa", borderColor: "#3b82f6" }}
+        onClick={onAddZoom}
+        title="Add a zoom region at the playhead"
+      >
+        + Zoom
+      </button>
+    ) : null}
+    {onAutoZoom ? (
+      <button
+        type="button"
+        data-testid="auto-zoom-btn"
+        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#93c5fd", borderColor: "#2563eb" }}
+        onClick={onAutoZoom}
+        title="Auto-generate zoom regions at key moments"
+      >
+        Auto Zoom
+      </button>
+    ) : null}
+  </>
+);
+
+const SfxPreviewButton: React.FC<{
+  sfxPreview: boolean;
+  setSfxPreview: React.Dispatch<React.SetStateAction<boolean>>;
+}> = ({ sfxPreview, setSfxPreview }) => (
+  <button
+    type="button"
+    data-testid="sfx-preview-toggle"
+    style={{
+      ...zoomButton,
+      width: "auto",
+      padding: "0 6px",
+      color: sfxPreview ? SFX_COLOR : "#9A9AA3",
+      borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
+    }}
+    aria-pressed={sfxPreview}
+    onClick={() => setSfxPreview((v) => !v)}
+    title={
+      sfxPreview
+        ? "Sound effects play with the preview. Click to mute them."
+        : "Sound effects are muted in the preview. Click to hear them."
+    }
+  >
+    {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
+  </button>
+);
+
 export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
-  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches } = props;
+  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches, onAddZoom, onAutoZoom } = props;
   const {
     sfxPreview, setSfxPreview, zoom, applyZoom,
     overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus,
     overlaySkippedRemoved, setOverlaySkippedRemoved,
   } = s;
+  const showOverlayMatch = overlayMarkers !== null && Boolean(onFindOverlayMatches);
   return (
   <div style={zoomBar}>
     <div style={laneControls}>
-      {overlayMarkers === null || !onFindOverlayMatches ? null : (
+      {showOverlayMatch && onFindOverlayMatches ? (
         <TimelineOverlayMatchControls
           overlayMatching={overlayMatching}
           setOverlayMatching={setOverlayMatching}
@@ -123,50 +180,10 @@ export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState 
           setOverlaySkippedRemoved={setOverlaySkippedRemoved}
           onFindOverlayMatches={onFindOverlayMatches}
         />
-      )}
-      {props.onAddZoom ? (
-        <button
-          type="button"
-          data-testid="add-zoom-btn"
-          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#60a5fa", borderColor: "#3b82f6" }}
-          onClick={props.onAddZoom}
-          title="Add a zoom region at the playhead"
-        >
-          + Zoom
-        </button>
       ) : null}
-      {props.onAutoZoom ? (
-        <button
-          type="button"
-          data-testid="auto-zoom-btn"
-          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#93c5fd", borderColor: "#2563eb" }}
-          onClick={props.onAutoZoom}
-          title="Auto-generate zoom regions at key moments"
-        >
-          Auto Zoom
-        </button>
-      ) : null}
+      <ZoomRegionButtons onAddZoom={onAddZoom} onAutoZoom={onAutoZoom} />
       {sfxMarkers === null ? null : (
-        <button
-          type="button"
-          data-testid="sfx-preview-toggle"
-          style={{
-            ...zoomButton,
-            width: "auto",
-            padding: "0 6px",
-            color: sfxPreview ? SFX_COLOR : "#9A9AA3",
-            borderColor: sfxPreview ? SFX_COLOR : "#2A2A33",
-          }}
-          aria-pressed={sfxPreview}
-          onClick={() => setSfxPreview((v) => !v)}
-          title={
-            sfxPreview
-              ? "Sound effects play with the preview. Click to mute them."
-              : "Sound effects are muted in the preview. Click to hear them."
-          }
-        >
-          {sfxPreview ? "♪ sfx on" : "♪ sfx off"}
-        </button>
+        <SfxPreviewButton sfxPreview={sfxPreview} setSfxPreview={setSfxPreview} />
       )}
     </div>
     {/* Zoom controls (R14 §53), always visible so the feature is

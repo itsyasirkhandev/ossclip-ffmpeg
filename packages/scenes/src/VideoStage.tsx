@@ -110,60 +110,40 @@ export const VideoStage: React.FC<{
    */
   frameStyle?: FrameStyle;
   children: React.ReactNode;
-}> = ({
-  cues,
-  theme,
-  face,
-  zoomPlan,
-  zoomRegions,
-  sourceTextRegions,
-  contentTimeline,
-  framingTimeline,
-  spans,
-  sourceSize,
-  contentCropMode = "cover",
-  sourceFit = "cover",
-  colorGrade,
-  frameStyle,
-  children,
-}) => {
+}> = (props) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
   const computed = computeVideoStageState({
-    cues,
+    cues: props.cues,
     t,
     outFrame: { width, height },
-    face,
-    zoomPlan,
-    zoomRegions,
-    sourceTextRegions,
-    sourceSize,
-    sourceFit,
-    colorGrade,
-    frameStyle,
-    themeBg: theme.bg,
+    face: props.face,
+    zoomPlan: props.zoomPlan,
+    zoomRegions: props.zoomRegions,
+    sourceTextRegions: props.sourceTextRegions,
+    sourceSize: props.sourceSize,
+    sourceFit: props.sourceFit ?? "cover",
+    colorGrade: props.colorGrade,
+    frameStyle: props.frameStyle,
+    themeBg: props.theme.bg,
   });
 
-  const stage = (
-    <StageContent
-      colorGrade={colorGrade}
-      computed={computed}
-      themeBg={theme.bg}
-      contentTimeline={contentTimeline}
-      framingTimeline={framingTimeline}
-      spans={spans}
-      sourceSize={sourceSize}
-      contentCropMode={contentCropMode}
-      tSec={t}
-    >
-      {children}
-    </StageContent>
-  );
-
   return (
-    <StageShell frameStyle={frameStyle} chrome={computed.chrome} themeBg={theme.bg}>
-      {stage}
+    <StageShell frameStyle={props.frameStyle} chrome={computed.chrome} themeBg={props.theme.bg}>
+      <StageContent
+        colorGrade={props.colorGrade}
+        computed={computed}
+        themeBg={props.theme.bg}
+        contentTimeline={props.contentTimeline}
+        framingTimeline={props.framingTimeline}
+        spans={props.spans}
+        sourceSize={props.sourceSize}
+        contentCropMode={props.contentCropMode ?? "cover"}
+        tSec={t}
+      >
+        {props.children}
+      </StageContent>
     </StageShell>
   );
 };
@@ -346,9 +326,10 @@ function buildStageMediaStyle(
   slot: ReturnType<typeof videoSlotAt>,
   gradeId: string | null,
   contentTransform: string | undefined,
-  originX = 0.5,
-  originY = 0.4,
+  regionZoom: ReturnType<typeof zoomRegionTransformAt>,
 ): React.CSSProperties {
+  const originX = regionZoom.activeId ? regionZoom.originX : 0.5;
+  const originY = regionZoom.activeId ? regionZoom.originY : 0.4;
   return {
     position: "absolute",
     inset: 0,
@@ -375,14 +356,15 @@ function computeVideoStageState(args: {
   themeBg: string;
 }) {
   const { cues, t, outFrame, face, zoomPlan, zoomRegions, sourceTextRegions, sourceSize, sourceFit, colorGrade, frameStyle, themeBg } = args;
-  const { chrome, stageBox, slot, wPx, hPx } = resolveStageGeometry(
+  const { chrome, slot, wPx, hPx } = resolveStageGeometry(
     cues, t, outFrame, face, sourceTextRegions, sourceSize, frameStyle,
   );
   const activeCue = activeCueAt(cues, t);
-  const fitContain = sourceFit === "contain" && sourceSize !== undefined;
+  const fitContain = Boolean(sourceFit === "contain" && sourceSize);
   const regionZoom = zoomRegionTransformAt(zoomRegions, t);
   const contentTransform = resolveStageContentTransform(zoomPlan, regionZoom.scale, slot, activeCue?.video, fitContain, t);
   const gradeId = colorGrade ? colorGradeFilterId(colorGrade) : null;
+  const slotBg = fitContain && !chrome ? themeBg : undefined;
   return {
     chrome,
     slot,
@@ -391,8 +373,8 @@ function computeVideoStageState(args: {
     activeCueId: activeCue?.id,
     fitContain,
     gradeId,
-    slotStyle: buildStageSlotStyle(slot, wPx, hPx, fitContain && !chrome ? themeBg : undefined),
-    mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform, regionZoom.activeId ? regionZoom.originX : 0.5, regionZoom.activeId ? regionZoom.originY : 0.4),
+    slotStyle: buildStageSlotStyle(slot, wPx, hPx, slotBg),
+    mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform, regionZoom),
   };
 }
 
