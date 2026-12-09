@@ -1,4 +1,5 @@
 import React from "react";
+import { Img, staticFile } from "remotion";
 import { z } from "zod/v4";
 import { TechBadgeProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
@@ -86,6 +87,13 @@ export const TechBadge: React.FC<FittedSceneProps<z.infer<typeof TechBadgeProps>
   const subEnter = useEnter(6);
   const accent = TONE_COLOR[props.tone ?? "accent"](theme);
   const icon = props.icon ?? "sparkles";
+  const logoUrl = props.logoUrl?.trim();
+  const resolvedLogoSrc = logoUrl
+    ? /^(https?:\/\/|data:)/.test(logoUrl)
+      ? logoUrl
+      : staticFile(logoUrl)
+    : null;
+  const showIcon = Boolean(resolvedLogoSrc) || icon !== "none";
 
   return (
     <div
@@ -103,7 +111,7 @@ export const TechBadge: React.FC<FittedSceneProps<z.infer<typeof TechBadgeProps>
         maxWidth: "100%",
       }}
     >
-      {icon !== "none" ? (
+      {showIcon ? (
         <div
           data-edit-id="icon"
           style={{
@@ -118,7 +126,11 @@ export const TechBadge: React.FC<FittedSceneProps<z.infer<typeof TechBadgeProps>
             ...editStyle(edits, "icon"),
           }}
         >
-          <BadgeIconGlyph icon={icon} color={accent} />
+          {resolvedLogoSrc ? (
+            <Img src={resolvedLogoSrc} style={{ width: 46, height: 46, objectFit: "contain", borderRadius: 8 }} />
+          ) : (
+            <BadgeIconGlyph icon={icon} color={accent} />
+          )}
         </div>
       ) : null}
       <div style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>

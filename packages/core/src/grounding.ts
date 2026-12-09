@@ -44,6 +44,9 @@ const CHECKED_FIELDS: Record<string, string[]> = {
   TechBadge: ["title", "subtitle"],
   ValidationChecklist: ["title", "items"],
   UploadProgress: ["title", "subtitle", "status"],
+  CodeCard: ["title", "lines"],
+  KeyShortcut: ["label", "subtitle"],
+  SplitCompare: ["title", "leftTitle", "rightTitle", "leftItems", "rightItems"],
 };
 
 /**

@@ -4,6 +4,7 @@ import {
   stampSceneAnchors,
   type CaptionThemeId,
   type ElementTransform,
+  type EntrancePreset,
   type Layout,
   type OverlayEntrySnapshot,
   type OverlayPlacement,
@@ -199,6 +200,7 @@ export function useEdits() {
     patchComponent: (sceneId: string, component: SceneComponentId) =>
       dispatch({ type: "patchComponent", sceneId, component }),
     patchLayout: (sceneId: string, layout: Layout) => dispatch({ type: "patchLayout", sceneId, layout }),
+    patchEntrance: (sceneId: string, entrance: EntrancePreset) => dispatch({ type: "patchEntrance", sceneId, entrance }),
     patchCaption: (srcStart: number, text: string, was: string) =>
       dispatch({ type: "patchCaption", srcStart, text, was }),
     patchCaptionRange: (fromSrcStart: number, toSrcStart: number, text: string, was: string) =>

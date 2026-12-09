@@ -66,6 +66,9 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
     items: [{ text: "Auth Token", state: "check" }],
   },
   UploadProgress: { title: "Direct Upload", percent: 100 },
+  CodeCard: { lines: [{ text: "const ok = true;", kind: "added" }] },
+  KeyShortcut: { keys: ["⌘", "K"], label: "Command Palette" },
+  SplitCompare: { leftTitle: "Before", rightTitle: "After", leftItems: ["Slow"], rightItems: ["Fast"] },
 };
 
 /** Schema maxima — the cases that silently overflowed the safe area. */
@@ -129,6 +132,23 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
     subtitle: "THIRTY SIX CHARACTERS SUBTITLE HERE!",
     percent: 100,
     status: "TWENTY CHARS STATUS!",
+  },
+  CodeCard: {
+    title: "THIRTY TWO CHARS FILENAME OKAY!!",
+    language: "typescript",
+    lines: Array.from({ length: 6 }, () => ({ text: "const uploadUrl = await generateUploadUrl();", kind: "added" })),
+  },
+  KeyShortcut: {
+    keys: ["Ctrl", "Shift", "Alt", "K"],
+    label: "TWENTY EIGHT CHARACTERS OKAY",
+    subtitle: "THIRTY SIX CHARACTERS SUBTITLE HERE!",
+  },
+  SplitCompare: {
+    title: "THIRTY TWO CHARS TITLE OKAY!!!!",
+    leftTitle: "TWENTY CHARS LEFT!!",
+    rightTitle: "TWENTY CHARS RIGHT!",
+    leftItems: Array.from({ length: 4 }, () => "TWENTY EIGHT CHARACTERS OKAY"),
+    rightItems: Array.from({ length: 4 }, () => "TWENTY EIGHT CHARACTERS OKAY"),
   },
 };
 

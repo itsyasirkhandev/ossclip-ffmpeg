@@ -1,0 +1,121 @@
+import React from "react";
+import { z } from "zod/v4";
+import { CodeCardProps, type Theme } from "@ossclip/core/browser";
+import { pop, rise, useEnter } from "../anim";
+import { editStyle, type FittedSceneProps } from "../editable";
+
+type LineKind = z.infer<typeof CodeCardProps>["lines"][number]["kind"];
+
+const LINE_STYLE: Record<LineKind, (theme: Theme) => { bg: string; color: string }> = {
+  plain: (t) => ({ bg: "transparent", color: t.fg }),
+  added: (t) => ({ bg: "rgba(95, 191, 119, 0.14)", color: t.success }),
+  removed: (t) => ({ bg: "rgba(255, 92, 92, 0.14)", color: t.danger }),
+  highlight: (t) => ({ bg: "rgba(255, 225, 77, 0.14)", color: t.accent }),
+};
+
+export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>> = ({
+  props,
+  theme,
+  edits,
+}) => {
+  const cardEnter = useEnter(0);
+  const lines = props.lines ?? [];
+  const hasHeader = Boolean(props.title || props.language);
+
+  return (
+    <div
+      style={{
+        ...pop(cardEnter),
+        width: "100%",
+        background: theme.cardBg,
+        border: `2px solid ${theme.cardBorder}`,
+        borderRadius: theme.radiusPx,
+        padding: "24px 30px",
+        boxShadow: "0 22px 60px rgba(0,0,0,0.5)",
+        fontFamily: theme.fontMono,
+        display: "flex",
+        flexDirection: "column",
+        gap: 14,
+      }}
+    >
+      {hasHeader ? (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 16,
+            paddingBottom: 12,
+            borderBottom: `1px solid ${theme.cardBorder}`,
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{ width: 12, height: 12, borderRadius: "50%", background: "#FF5F56" }} />
+            <span style={{ width: 12, height: 12, borderRadius: "50%", background: "#FFBD2E" }} />
+            <span style={{ width: 12, height: 12, borderRadius: "50%", background: "#27C93F" }} />
+            {props.title ? (
+              <span
+                data-edit-id="title"
+                style={{
+                  marginLeft: 8,
+                  fontSize: 22,
+                  fontWeight: 700,
+                  color: theme.fg,
+                  whiteSpace: "nowrap",
+                  ...editStyle(edits, "title"),
+                }}
+              >
+                {props.title}
+              </span>
+            ) : null}
+          </div>
+          {props.language ? (
+            <span
+              data-edit-id="language"
+              style={{
+                fontSize: 18,
+                fontWeight: 800,
+                color: theme.accent,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                ...editStyle(edits, "language"),
+              }}
+            >
+              {props.language}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {lines.map((line, i) => {
+          const lineEnter = useEnter(3 + i * 3);
+          const editId = `line-${i}`;
+          const style = LINE_STYLE[line.kind ?? "plain"](theme);
+          return (
+            <div
+              key={i}
+              data-edit-id={editId}
+              style={{
+                ...rise(lineEnter, 10),
+                background: style.bg,
+                color: style.color,
+                padding: "10px 14px",
+                borderRadius: 10,
+                fontSize: 26,
+                fontWeight: 600,
+                lineHeight: 1.25,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+                ...editStyle(edits, editId),
+              }}
+            >
+              {line.text}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

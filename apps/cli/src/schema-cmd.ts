@@ -56,6 +56,9 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
     TechBadge: componentEntry("TechBadge"),
     ValidationChecklist: componentEntry("ValidationChecklist"),
     UploadProgress: componentEntry("UploadProgress"),
+    CodeCard: componentEntry("CodeCard"),
+    KeyShortcut: componentEntry("KeyShortcut"),
+    SplitCompare: componentEntry("SplitCompare"),
   };
 
   const example: Scene[] = z.array(SceneSchema).parse([

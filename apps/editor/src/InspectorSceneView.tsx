@@ -1,10 +1,13 @@
 import React from "react";
 import {
   ADDED_OFFERED,
+  autoMatchSfxForCue,
+  EntrancePresetSchema,
   LayoutSchema,
   scalarPropControls,
   SceneComponentIdSchema,
   sceneKeyRoot,
+  type EntrancePreset,
   type SceneCue,
 } from "@ossclip/core/browser";
 import { graphicDeleteFor } from "./deleteScene";
@@ -406,6 +409,43 @@ export const SceneInspectorView: React.FC<{
             ))}
           </select>
         </div>
+        {!isPlain ? (
+          <div style={row}>
+            <span style={label}>Entrance</span>
+            <select
+              style={numberInput}
+              aria-label="Entrance animation"
+              data-testid="entrance-select"
+              value={cue.entrance ?? "default"}
+              onChange={(e) => edits.patchEntrance(selection.sceneId, e.target.value as EntrancePreset)}
+            >
+              {EntrancePresetSchema.options.map((preset) => (
+                <option key={preset} value={preset}>
+                  {preset}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
+        {!isPlain && cue.anchor && props.sfxLibrary && props.sfxLibrary.length > 0 ? (
+          <button
+            type="button"
+            data-testid="auto-match-sfx"
+            style={button}
+            onClick={() => {
+              blurActive();
+              const match = autoMatchSfxForCue(
+                cue,
+                props.sfxLibrary!.map((s) => s.id),
+              );
+              if (match && cue.anchor) {
+                edits.addSfx(match.soundId, cue.anchor.startWord, match.gain);
+              }
+            }}
+          >
+            Auto-match SFX
+          </button>
+        ) : null}
       </div>
       <SceneVideoAudioSection
         selection={selection}

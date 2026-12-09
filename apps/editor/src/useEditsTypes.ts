@@ -2,6 +2,7 @@ import {
   emptyOverrideDoc,
   type CaptionThemeId,
   type ElementTransform,
+  type EntrancePreset,
   type Layout,
   type OverlayEntrySnapshot,
   type OverlayPlacement,
@@ -131,6 +132,7 @@ export type EditAction =
   | { type: "clearGraphicRect"; sceneId: string }
   | { type: "patchComponent"; sceneId: string; component: SceneComponentId }
   | { type: "patchLayout"; sceneId: string; layout: Layout }
+  | { type: "patchEntrance"; sceneId: string; entrance: EntrancePreset }
   | { type: "patchCaption"; srcStart: number; text: string; was: string }
   | {
       type: "patchCaptionRange";

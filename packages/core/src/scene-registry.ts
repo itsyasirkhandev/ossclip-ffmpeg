@@ -164,6 +164,7 @@ export const TechBadgeProps = z.object({
     .enum(["nextjs", "convex", "vercel", "cloud", "server", "database", "code", "sparkles", "none"])
     .default("sparkles"),
   tone: z.enum(["accent", "success", "danger", "neutral"]).default("accent"),
+  logoUrl: z.string().max(500).optional(),
 });
 
 export const ValidationChecklistProps = z.object({
@@ -185,6 +186,34 @@ export const UploadProgressProps = z.object({
   subtitle: z.string().max(36).optional(),
   percent: z.number().min(0).max(100).default(100),
   status: z.string().max(20).optional(),
+});
+
+export const CodeCardProps = z.object({
+  title: z.string().max(32).optional(),
+  language: z.string().max(16).optional(),
+  lines: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(48),
+        kind: z.enum(["plain", "added", "removed", "highlight"]).default("plain"),
+      }),
+    )
+    .min(1)
+    .max(6),
+});
+
+export const KeyShortcutProps = z.object({
+  keys: z.array(z.string().min(1).max(12)).min(1).max(4),
+  label: z.string().min(1).max(28),
+  subtitle: z.string().max(36).optional(),
+});
+
+export const SplitCompareProps = z.object({
+  title: z.string().max(32).optional(),
+  leftTitle: z.string().min(1).max(20),
+  rightTitle: z.string().min(1).max(20),
+  leftItems: z.array(z.string().min(1).max(28)).min(1).max(4),
+  rightItems: z.array(z.string().min(1).max(28)).min(1).max(4),
 });
 
 export interface SceneComponentMeta {
@@ -331,6 +360,43 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     altLayouts: ["blurred-behind", "graphic-only"],
     whenToUse:
       "An animated progress bar card for uploads, builds, deployments, or transfer completion.",
+  },
+  CodeCard: {
+    propsSchema: CodeCardProps,
+    defaultProps: {
+      title: "upload.ts",
+      language: "ts",
+      lines: [
+        { text: "- const url = await proxyUpload(file);", kind: "removed" },
+        { text: "+ const url = await generateUploadUrl();", kind: "added" },
+      ],
+    },
+    defaultLayout: "blurred-behind",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "A compact code snippet or before/after diff card with syntax-like add/remove/highlight lines.",
+  },
+  KeyShortcut: {
+    propsSchema: KeyShortcutProps,
+    defaultProps: { keys: ["⌘", "K"], label: "Command Palette", subtitle: "Quick action" },
+    defaultLayout: "lower-third",
+    altLayouts: ["blurred-behind", "graphic-only"],
+    whenToUse:
+      "Animated keyboard shortcut keycaps with action label and optional subtitle.",
+  },
+  SplitCompare: {
+    propsSchema: SplitCompareProps,
+    defaultProps: {
+      title: "Before vs After",
+      leftTitle: "Before",
+      rightTitle: "After",
+      leftItems: ["Slow proxy", "Manual retry"],
+      rightItems: ["Direct PUT", "Instant URL"],
+    },
+    defaultLayout: "blurred-behind",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "A two-column Before vs After or Old vs New comparison card.",
   },
 };
 

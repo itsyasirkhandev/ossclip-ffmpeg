@@ -34,6 +34,9 @@ export const SceneComponentIdSchema = z.enum([
   "TechBadge",
   "ValidationChecklist",
   "UploadProgress",
+  "CodeCard",
+  "KeyShortcut",
+  "SplitCompare",
 ]);
 export type SceneComponentId = z.infer<typeof SceneComponentIdSchema>;
 
@@ -86,11 +89,22 @@ export const ScenePipOverrideSchema = z.object({
   y: z.number().min(0).max(1).optional(),
 });
 
+export const EntrancePresetSchema = z.enum([
+  "default",
+  "pop",
+  "slide-up",
+  "slide-left",
+  "fade",
+  "none",
+]);
+export type EntrancePreset = z.infer<typeof EntrancePresetSchema>;
+
 export const sceneVisualOverrideFields = {
   video: SceneVideoOverrideSchema.optional(),
   pip: ScenePipOverrideSchema.optional(),
   captionY: z.number().min(0).max(1).optional(),
   captionScale: z.number().min(0.2).max(3).optional(),
+  entrance: EntrancePresetSchema.optional(),
 };
 
 export const SceneCueSchema = z

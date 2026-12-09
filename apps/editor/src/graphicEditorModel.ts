@@ -40,6 +40,9 @@ export const ADD_TYPE_COPY: Record<AddedOffered, { name: string; line: string }>
   TechBadge: { name: "Tech badge", line: "Floating animated icon + title pill" },
   ValidationChecklist: { name: "Checklist", line: "Animated verification checklist with ✓ / ✗" },
   UploadProgress: { name: "Progress bar", line: "Animated upload or transfer progress card" },
+  CodeCard: { name: "Code card", line: "Syntax-styled snippet or diff" },
+  KeyShortcut: { name: "Key shortcut", line: "Animated keyboard keycaps" },
+  SplitCompare: { name: "Split compare", line: "Two-column Before vs After" },
 };
 
 const FIELDS_CACHE = new Map<AddedOffered, AddFormField[]>();
