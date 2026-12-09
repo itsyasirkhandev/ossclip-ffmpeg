@@ -2,15 +2,48 @@ import React from "react";
 import { z } from "zod/v4";
 import { CodeCardProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type FittedSceneProps } from "../editable";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
 type LineKind = z.infer<typeof CodeCardProps>["lines"][number]["kind"];
+type CodeLine = z.infer<typeof CodeCardProps>["lines"][number];
 
 const LINE_STYLE: Record<LineKind, (theme: Theme) => { bg: string; color: string }> = {
   plain: (t) => ({ bg: "transparent", color: t.fg }),
   added: (t) => ({ bg: "rgba(95, 191, 119, 0.14)", color: t.success }),
   removed: (t) => ({ bg: "rgba(255, 92, 92, 0.14)", color: t.danger }),
   highlight: (t) => ({ bg: "rgba(255, 225, 77, 0.14)", color: t.accent }),
+};
+
+const CodeLineRow: React.FC<{
+  line: CodeLine;
+  index: number;
+  theme: Theme;
+  edits?: ElementEdits;
+}> = ({ line, index, theme, edits }) => {
+  const lineEnter = useEnter(3 + index * 3);
+  const editId = `line-${index}`;
+  const style = LINE_STYLE[line.kind ?? "plain"](theme);
+  return (
+    <div
+      data-edit-id={editId}
+      style={{
+        ...rise(lineEnter, 10),
+        background: style.bg,
+        color: style.color,
+        padding: "10px 14px",
+        borderRadius: 10,
+        fontSize: 26,
+        fontWeight: 600,
+        lineHeight: 1.25,
+        whiteSpace: "nowrap",
+        overflow: "hidden",
+        textOverflow: "ellipsis",
+        ...editStyle(edits, editId),
+      }}
+    >
+      {line.text}
+    </div>
+  );
 };
 
 export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>> = ({
@@ -88,33 +121,15 @@ export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>>
       ) : null}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {lines.map((line, i) => {
-          const lineEnter = useEnter(3 + i * 3);
-          const editId = `line-${i}`;
-          const style = LINE_STYLE[line.kind ?? "plain"](theme);
-          return (
-            <div
-              key={i}
-              data-edit-id={editId}
-              style={{
-                ...rise(lineEnter, 10),
-                background: style.bg,
-                color: style.color,
-                padding: "10px 14px",
-                borderRadius: 10,
-                fontSize: 26,
-                fontWeight: 600,
-                lineHeight: 1.25,
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                ...editStyle(edits, editId),
-              }}
-            >
-              {line.text}
-            </div>
-          );
-        })}
+        {lines.map((line, i) => (
+          <CodeLineRow
+            key={`${line.kind}-${line.text}-${i}`}
+            line={line}
+            index={i}
+            theme={theme}
+            edits={edits}
+          />
+        ))}
       </div>
     </div>
   );

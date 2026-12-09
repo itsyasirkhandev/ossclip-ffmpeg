@@ -2,7 +2,81 @@ import React from "react";
 import { z } from "zod/v4";
 import { SplitCompareProps, type Theme } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type FittedSceneProps } from "../editable";
+import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
+
+const CompareItemRow: React.FC<{
+  item: string;
+  index: number;
+  glyph: string;
+  accent: string;
+  fg: string;
+}> = ({ item, index, glyph, accent, fg }) => {
+  const p = useEnter(3 + index * 3);
+  return (
+    <div
+      style={{
+        ...rise(p, 10),
+        display: "flex",
+        alignItems: "center",
+        gap: 10,
+        fontSize: 26,
+        fontWeight: 700,
+        color: fg,
+      }}
+    >
+      <span style={{ color: accent, fontWeight: 900 }}>{glyph}</span>
+      <span>{item}</span>
+    </div>
+  );
+};
+
+const CompareColumn: React.FC<{
+  title: string;
+  editId: string;
+  items: string[];
+  glyph: string;
+  accent: string;
+  bg: string;
+  border: string;
+  theme: Theme;
+  edits?: ElementEdits;
+}> = ({ title, editId, items, glyph, accent, bg, border, theme, edits }) => (
+  <div
+    style={{
+      background: bg,
+      border: `1.5px solid ${border}`,
+      borderRadius: Math.max(12, theme.radiusPx / 2),
+      padding: "18px 20px",
+      display: "flex",
+      flexDirection: "column",
+      gap: 10,
+    }}
+  >
+    <div
+      data-edit-id={editId}
+      style={{
+        fontSize: 24,
+        fontWeight: 900,
+        color: accent,
+        textTransform: "uppercase",
+        letterSpacing: "0.06em",
+        ...editStyle(edits, editId),
+      }}
+    >
+      {title}
+    </div>
+    {items.map((item, i) => (
+      <CompareItemRow
+        key={`${editId}-${item}-${i}`}
+        item={item}
+        index={i}
+        glyph={glyph}
+        accent={accent}
+        fg={theme.fg}
+      />
+    ))}
+  </div>
+);
 
 export const SplitCompare: React.FC<FittedSceneProps<z.infer<typeof SplitCompareProps>>> = ({
   props,
@@ -46,97 +120,28 @@ export const SplitCompare: React.FC<FittedSceneProps<z.infer<typeof SplitCompare
       ) : null}
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 18 }}>
-        <div
-          style={{
-            background: "rgba(255, 92, 92, 0.08)",
-            border: `1.5px solid rgba(255, 92, 92, 0.45)`,
-            borderRadius: Math.max(12, theme.radiusPx / 2),
-            padding: "18px 20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
-          <div
-            data-edit-id="leftTitle"
-            style={{
-              fontSize: 24,
-              fontWeight: 900,
-              color: theme.danger,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              ...editStyle(edits, "leftTitle"),
-            }}
-          >
-            {props.leftTitle}
-          </div>
-          {leftItems.map((item, i) => {
-            const p = useEnter(3 + i * 3);
-            return (
-              <div
-                key={i}
-                style={{
-                  ...rise(p, 10),
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  fontSize: 26,
-                  fontWeight: 700,
-                  color: theme.fg,
-                }}
-              >
-                <span style={{ color: theme.danger, fontWeight: 900 }}>✗</span>
-                <span>{item}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        <div
-          style={{
-            background: "rgba(95, 191, 119, 0.08)",
-            border: `1.5px solid rgba(95, 191, 119, 0.45)`,
-            borderRadius: Math.max(12, theme.radiusPx / 2),
-            padding: "18px 20px",
-            display: "flex",
-            flexDirection: "column",
-            gap: 10,
-          }}
-        >
-          <div
-            data-edit-id="rightTitle"
-            style={{
-              fontSize: 24,
-              fontWeight: 900,
-              color: theme.success,
-              textTransform: "uppercase",
-              letterSpacing: "0.06em",
-              ...editStyle(edits, "rightTitle"),
-            }}
-          >
-            {props.rightTitle}
-          </div>
-          {rightItems.map((item, i) => {
-            const p = useEnter(3 + i * 3);
-            return (
-              <div
-                key={i}
-                style={{
-                  ...rise(p, 10),
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  fontSize: 26,
-                  fontWeight: 700,
-                  color: theme.fg,
-                }}
-              >
-                <span style={{ color: theme.success, fontWeight: 900 }}>✓</span>
-                <span>{item}</span>
-              </div>
-            );
-          })}
-        </div>
+        <CompareColumn
+          title={props.leftTitle}
+          editId="leftTitle"
+          items={leftItems}
+          glyph="✗"
+          accent={theme.danger}
+          bg="rgba(255, 92, 92, 0.08)"
+          border="rgba(255, 92, 92, 0.45)"
+          theme={theme}
+          edits={edits}
+        />
+        <CompareColumn
+          title={props.rightTitle}
+          editId="rightTitle"
+          items={rightItems}
+          glyph="✓"
+          accent={theme.success}
+          bg="rgba(95, 191, 119, 0.08)"
+          border="rgba(95, 191, 119, 0.45)"
+          theme={theme}
+          edits={edits}
+        />
       </div>
     </div>
   );

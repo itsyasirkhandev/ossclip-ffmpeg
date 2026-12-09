@@ -303,6 +303,51 @@ function canShowEditGraphicButton(
   return (ADDED_OFFERED as readonly string[]).includes(cue.component);
 }
 
+const SceneEntranceAndSfxControls: React.FC<{
+  sceneId: string;
+  cue: NonNullable<InspectorProps["cue"]>;
+  edits: InspectorProps["edits"];
+  sfxLibrary: InspectorProps["sfxLibrary"];
+}> = ({ sceneId, cue, edits, sfxLibrary }) => (
+  <>
+    <div style={row}>
+      <span style={label}>Entrance</span>
+      <select
+        style={numberInput}
+        aria-label="Entrance animation"
+        data-testid="entrance-select"
+        value={cue.entrance ?? "default"}
+        onChange={(e) => edits.patchEntrance(sceneId, e.target.value as EntrancePreset)}
+      >
+        {EntrancePresetSchema.options.map((preset) => (
+          <option key={preset} value={preset}>
+            {preset}
+          </option>
+        ))}
+      </select>
+    </div>
+    {cue.anchor && sfxLibrary && sfxLibrary.length > 0 ? (
+      <button
+        type="button"
+        data-testid="auto-match-sfx"
+        style={button}
+        onClick={() => {
+          blurActive();
+          const match = autoMatchSfxForCue(
+            cue,
+            sfxLibrary.map((s) => s.id),
+          );
+          if (match && cue.anchor) {
+            edits.addSfx(match.soundId, cue.anchor.startWord, match.gain);
+          }
+        }}
+      >
+        Auto-match SFX
+      </button>
+    ) : null}
+  </>
+);
+
 export const SceneInspectorView: React.FC<{
   selection: NonNullable<InspectorProps["selection"]>;
   cue: NonNullable<InspectorProps["cue"]>;
@@ -410,41 +455,12 @@ export const SceneInspectorView: React.FC<{
           </select>
         </div>
         {!isPlain ? (
-          <div style={row}>
-            <span style={label}>Entrance</span>
-            <select
-              style={numberInput}
-              aria-label="Entrance animation"
-              data-testid="entrance-select"
-              value={cue.entrance ?? "default"}
-              onChange={(e) => edits.patchEntrance(selection.sceneId, e.target.value as EntrancePreset)}
-            >
-              {EntrancePresetSchema.options.map((preset) => (
-                <option key={preset} value={preset}>
-                  {preset}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : null}
-        {!isPlain && cue.anchor && props.sfxLibrary && props.sfxLibrary.length > 0 ? (
-          <button
-            type="button"
-            data-testid="auto-match-sfx"
-            style={button}
-            onClick={() => {
-              blurActive();
-              const match = autoMatchSfxForCue(
-                cue,
-                props.sfxLibrary!.map((s) => s.id),
-              );
-              if (match && cue.anchor) {
-                edits.addSfx(match.soundId, cue.anchor.startWord, match.gain);
-              }
-            }}
-          >
-            Auto-match SFX
-          </button>
+          <SceneEntranceAndSfxControls
+            sceneId={selection.sceneId}
+            cue={cue}
+            edits={edits}
+            sfxLibrary={props.sfxLibrary}
+          />
         ) : null}
       </div>
       <SceneVideoAudioSection
