@@ -66,6 +66,32 @@ const deleteRegionButton: React.CSSProperties = {
   cursor: "pointer",
 };
 
+const ZoomSecInput: React.FC<{
+  fieldLabel: string;
+  ariaLabel: string;
+  min: number;
+  value: number;
+  onValid: (v: number) => void;
+}> = ({ fieldLabel, ariaLabel, min, value, onValid }) => (
+  <div style={row}>
+    <span style={label}>{fieldLabel}</span>
+    <input
+      type="number"
+      aria-label={ariaLabel}
+      step={0.1}
+      min={min}
+      style={numberInput}
+      value={value}
+      onChange={(e) => {
+        const raw = e.target.value.trim();
+        if (!raw) return;
+        const v = Number(raw);
+        if (Number.isFinite(v)) onValid(Math.round(v * 100) / 100);
+      }}
+    />
+  </div>
+);
+
 export const ZoomRegionInspectorView: React.FC<{
   region: ZoomRegion;
   edits: InspectorProps["edits"];
@@ -104,44 +130,24 @@ export const ZoomRegionInspectorView: React.FC<{
       </div>
 
       <div style={section}>
-        <div style={row}>
-          <span style={label}>Start (s)</span>
-          <input
-            type="number"
-            aria-label="Zoom start seconds"
-            step={0.1}
-            min={0}
-            style={numberInput}
-            value={region.startSec}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              if (!raw) return;
-              const v = Number(raw);
-              if (Number.isFinite(v) && v >= 0 && v < region.endSec) {
-                patch({ startSec: Math.round(v * 100) / 100 });
-              }
-            }}
-          />
-        </div>
-        <div style={row}>
-          <span style={label}>End (s)</span>
-          <input
-            type="number"
-            aria-label="Zoom end seconds"
-            step={0.1}
-            min={0.2}
-            style={numberInput}
-            value={region.endSec}
-            onChange={(e) => {
-              const raw = e.target.value.trim();
-              if (!raw) return;
-              const v = Number(raw);
-              if (Number.isFinite(v) && v > region.startSec) {
-                patch({ endSec: Math.round(v * 100) / 100 });
-              }
-            }}
-          />
-        </div>
+        <ZoomSecInput
+          fieldLabel="Start (s)"
+          ariaLabel="Zoom start seconds"
+          min={0}
+          value={region.startSec}
+          onValid={(v) => {
+            if (v >= 0 && v < region.endSec) patch({ startSec: v });
+          }}
+        />
+        <ZoomSecInput
+          fieldLabel="End (s)"
+          ariaLabel="Zoom end seconds"
+          min={0.2}
+          value={region.endSec}
+          onValid={(v) => {
+            if (v > region.startSec) patch({ endSec: v });
+          }}
+        />
         {onSeekSec ? (
           <button
             type="button"

@@ -62,22 +62,24 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
 
   const currentCounter = (props.counterTarget ?? 0) * drawEnter;
 
+  const cardBoxStyle: React.CSSProperties = {
+    ...pop(cardEnter),
+    width: "100%",
+    backgroundColor: theme.cardBg,
+    borderWidth: 2,
+    borderStyle: "solid",
+    borderColor: theme.cardBorder,
+    borderRadius: theme.radiusPx,
+    padding: "26px 30px",
+    boxShadow: "0 20px 54px rgba(0,0,0,0.45)",
+    fontFamily: theme.fontDisplay,
+    display: "flex",
+    flexDirection: "column",
+    gap: 16,
+  };
+
   return (
-    <div
-      style={{
-        ...pop(cardEnter),
-        width: "100%",
-        background: theme.cardBg,
-        border: `2px solid ${theme.cardBorder}`,
-        borderRadius: theme.radiusPx,
-        padding: "28px 32px",
-        boxShadow: "0 22px 60px rgba(0,0,0,0.48)",
-        fontFamily: theme.fontDisplay,
-        display: "flex",
-        flexDirection: "column",
-        gap: 18,
-      }}
-    >
+    <div style={cardBoxStyle}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16 }}>
         <div
           data-edit-id="title"

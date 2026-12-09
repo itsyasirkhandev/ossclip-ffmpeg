@@ -58,6 +58,18 @@ function renderAnimatedTitle(
   return text;
 }
 
+const TitleSlot: React.FC<{
+  show: boolean;
+  editId: string;
+  style: React.CSSProperties;
+  children: React.ReactNode;
+}> = ({ show, editId, style, children }) =>
+  show ? (
+    <div data-edit-id={editId} style={style}>
+      {children}
+    </div>
+  ) : null;
+
 export const TitleCard: React.FC<{
   props: z.infer<typeof TitleCardProps>;
   theme: Theme;
@@ -87,66 +99,62 @@ export const TitleCard: React.FC<{
         padding: "0 40px",
       }}
     >
-      {props.eyebrow ? (
-        <div
-          data-edit-id="eyebrow"
-          style={{
-            ...rise(p0),
-            fontSize: 34,
-            fontWeight: 700,
-            letterSpacing: "0.35em",
-            color: theme.muted,
-            textTransform: "uppercase",
-            ...editStyle(edits, "eyebrow"),
-          }}
-        >
-          {props.eyebrow}
-        </div>
-      ) : null}
-      {emphasis ? (
-        <div
-          data-edit-id="emphasis"
-          style={{
-            ...rise(p1, 40),
-            fontSize: 210,
-            fontWeight: 900,
-            lineHeight: 0.95,
-            ...editStyle(edits, "emphasis"),
-          }}
-        >
-          {emphasis}
-        </div>
-      ) : null}
-      {!titleIsRedundant ? (
-        <div
-          data-edit-id="title"
-          style={{
-            ...rise(emphasis ? p2 : p1, 34),
-            fontSize: emphasis ? 64 : 96,
-            fontWeight: 900,
-            lineHeight: 1.05,
-            textTransform: "uppercase",
-            letterSpacing: "0.02em",
-            ...editStyle(edits, "title"),
-          }}
-        >
-          {titleNode}
-        </div>
-      ) : null}
-      {props.sub ? (
-        <div
-          data-edit-id="sub"
-          style={{
-            ...rise(p2),
-            fontSize: 40,
-            fontWeight: 600,
-            color: theme.muted,
-            ...editStyle(edits, "sub"),
-          }}
-        >
-          {props.sub}
-        </div>
-      ) : null}
+      <TitleSlot
+        show={Boolean(props.eyebrow)}
+        editId="eyebrow"
+        style={{
+          ...rise(p0),
+          fontSize: 34,
+          fontWeight: 700,
+          letterSpacing: "0.35em",
+          color: theme.muted,
+          textTransform: "uppercase",
+          ...editStyle(edits, "eyebrow"),
+        }}
+      >
+        {props.eyebrow}
+      </TitleSlot>
+      <TitleSlot
+        show={Boolean(emphasis)}
+        editId="emphasis"
+        style={{
+          ...rise(p1, 40),
+          fontSize: 210,
+          fontWeight: 900,
+          lineHeight: 0.95,
+          ...editStyle(edits, "emphasis"),
+        }}
+      >
+        {emphasis}
+      </TitleSlot>
+      <TitleSlot
+        show={!titleIsRedundant}
+        editId="title"
+        style={{
+          ...rise(emphasis ? p2 : p1, 34),
+          fontSize: emphasis ? 64 : 96,
+          fontWeight: 900,
+          lineHeight: 1.05,
+          textTransform: "uppercase",
+          letterSpacing: "0.02em",
+          ...editStyle(edits, "title"),
+        }}
+      >
+        {titleNode}
+      </TitleSlot>
+      <TitleSlot
+        show={Boolean(props.sub)}
+        editId="sub"
+        style={{
+          ...rise(p2),
+          fontSize: 40,
+          fontWeight: 600,
+          color: theme.muted,
+          ...editStyle(edits, "sub"),
+        }}
+      >
+        {props.sub}
+      </TitleSlot>
     </div>
   );
 };
