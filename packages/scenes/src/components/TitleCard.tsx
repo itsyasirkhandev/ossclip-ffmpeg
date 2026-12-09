@@ -1,9 +1,38 @@
 import React from "react";
-import { z } from "zod/v4";
 import { useCurrentFrame, useVideoConfig } from "remotion";
+import { z } from "zod/v4";
 import { TitleCardProps, type TextAnimation, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type ElementEdits } from "../editable";
+
+const PopWordsText: React.FC<{ text: string; activeIdx: number; accent: string }> = ({
+  text,
+  activeIdx,
+  accent,
+}) => {
+  const words = keyByOccurrence(text.split(/\s+/).filter(Boolean), (w) => w);
+  return (
+    <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: "0 0.28em" }}>
+      {words.map(({ item: word, key, pos }) => {
+        const visible = pos <= activeIdx;
+        const isCurrent = pos === activeIdx;
+        return (
+          <span
+            key={key}
+            style={{
+              opacity: visible ? 1 : 0.14,
+              color: isCurrent ? accent : "inherit",
+              transform: isCurrent ? "scale(1.08)" : "scale(1)",
+              display: "inline-block",
+            }}
+          >
+            {word}
+          </span>
+        );
+      })}
+    </span>
+  );
+};
 
 function renderAnimatedTitle(
   text: string,
@@ -23,30 +52,8 @@ function renderAnimatedTitle(
     );
   }
   if (mode === "pop-words") {
-    const words = keyByOccurrence(text.split(/\s+/).filter(Boolean), (w) => w);
-    const activeIdx = Math.min(words.length - 1, Math.floor((frame / Math.max(1, fps)) * 4.5));
-    return (
-      <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: "0 0.28em" }}>
-        {words.map(({ item: word, key, pos }) => {
-          const visible = pos <= activeIdx;
-          const isCurrent = pos === activeIdx;
-          return (
-            <span
-              key={key}
-              style={{
-                opacity: visible ? 1 : 0.14,
-                color: isCurrent ? accent : "inherit",
-                transform: isCurrent ? "scale(1.08)" : "scale(1)",
-                display: "inline-block",
-                transition: "transform 80ms ease-out",
-              }}
-            >
-              {word}
-            </span>
-          );
-        })}
-      </span>
-    );
+    const activeIdx = Math.floor((frame / Math.max(1, fps)) * 4.5);
+    return <PopWordsText text={text} activeIdx={activeIdx} accent={accent} />;
   }
   return text;
 }
@@ -62,11 +69,11 @@ export const TitleCard: React.FC<{
   const p0 = useEnter(0);
   const p1 = useEnter(5);
   const p2 = useEnter(10);
-  // The producer sometimes emits the same string for both fields; the huge
-  // emphasis wins and the redundant title is skipped (FINDINGS §5).
   const emphasis = props.emphasis?.trim();
   const titleIsRedundant =
-    !!emphasis && emphasis.toLowerCase().includes(props.title.trim().toLowerCase());
+    Boolean(emphasis) && emphasis!.toLowerCase().includes(props.title.trim().toLowerCase());
+  const titleNode = renderAnimatedTitle(props.title, textAnimation, frame, fps, theme.accent);
+
   return (
     <div
       style={{
@@ -123,7 +130,7 @@ export const TitleCard: React.FC<{
             ...editStyle(edits, "title"),
           }}
         >
-          {renderAnimatedTitle(props.title, textAnimation, frame, fps, theme.accent)}
+          {titleNode}
         </div>
       ) : null}
       {props.sub ? (

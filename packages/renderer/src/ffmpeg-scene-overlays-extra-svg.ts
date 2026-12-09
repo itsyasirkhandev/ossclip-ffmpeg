@@ -439,7 +439,7 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
     }),
   ];
 
-  if (!isHidden(edits, "counter")) {
+  if (!isHidden(edits, "counterTarget")) {
     parts.push(
       wrapWithEdit(
         renderMultilineText({
@@ -454,7 +454,7 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
           anchor: "end",
         }),
         edits,
-        "counter",
+        "counterTarget",
         cardW - padX - 60,
         48,
       ),

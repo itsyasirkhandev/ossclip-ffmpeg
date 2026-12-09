@@ -108,12 +108,15 @@ export const ZoomRegionInspectorView: React.FC<{
           <span style={label}>Start (s)</span>
           <input
             type="number"
+            aria-label="Zoom start seconds"
             step={0.1}
             min={0}
             style={numberInput}
             value={region.startSec}
             onChange={(e) => {
-              const v = Number(e.target.value);
+              const raw = e.target.value.trim();
+              if (!raw) return;
+              const v = Number(raw);
               if (Number.isFinite(v) && v >= 0 && v < region.endSec) {
                 patch({ startSec: Math.round(v * 100) / 100 });
               }
@@ -124,12 +127,15 @@ export const ZoomRegionInspectorView: React.FC<{
           <span style={label}>End (s)</span>
           <input
             type="number"
+            aria-label="Zoom end seconds"
             step={0.1}
             min={0.2}
             style={numberInput}
             value={region.endSec}
             onChange={(e) => {
-              const v = Number(e.target.value);
+              const raw = e.target.value.trim();
+              if (!raw) return;
+              const v = Number(raw);
               if (Number.isFinite(v) && v > region.startSec) {
                 patch({ endSec: Math.round(v * 100) / 100 });
               }

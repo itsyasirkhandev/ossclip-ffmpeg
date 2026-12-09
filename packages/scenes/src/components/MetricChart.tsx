@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { MetricChartProps } from "@ossclip/core/browser";
+import { MetricChartProps, type Theme } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type FittedSceneProps } from "../editable";
 
@@ -8,6 +8,25 @@ function formatCounter(value: number, prefix?: string, suffix?: string): string 
   const formatted = Math.round(value).toLocaleString("en-US");
   return `${prefix ?? ""}${formatted}${suffix ?? ""}`;
 }
+
+const ChartAxisLabel: React.FC<{ x: number; y: number; text: string; theme: Theme }> = ({
+  x,
+  y,
+  text,
+  theme,
+}) => (
+  <text
+    x={x}
+    y={y}
+    textAnchor="middle"
+    fill={theme.muted}
+    fontSize="16"
+    fontWeight="700"
+    fontFamily={theme.fontMono}
+  >
+    {text}
+  </text>
+);
 
 export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartProps>>> = ({
   props,
@@ -27,16 +46,19 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
   const barW =
     data.length > 0 ? Math.max(18, (chartW - padX * 2 - barGap * (data.length - 1)) / data.length) : 40;
 
-  const linePoints = keyedData
-    .map(({ item, pos }) => {
-      const x =
-        keyedData.length === 1
-          ? chartW / 2
-          : padX + (pos / (keyedData.length - 1)) * (chartW - padX * 2);
-      const y = chartH - 28 - ((item.value / maxVal) * (chartH - 52) * drawEnter);
-      return `${x},${y}`;
-    })
-    .join(" ");
+  const pointCoord = (pos: number, value: number) => ({
+    x:
+      keyedData.length === 1
+        ? chartW / 2
+        : padX + (pos / (keyedData.length - 1)) * (chartW - padX * 2),
+    y: chartH - 28 - (value / maxVal) * (chartH - 52) * drawEnter,
+  });
+
+  const lineCoords = keyedData.map(({ item, key, pos }) => ({
+    ...pointCoord(pos, item.value),
+    key,
+    label: item.label,
+  }));
 
   const currentCounter = (props.counterTarget ?? 0) * drawEnter;
 
@@ -71,13 +93,13 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
           {props.title}
         </div>
         <div
-          data-edit-id="counter"
+          data-edit-id="counterTarget"
           style={{
             fontSize: 48,
             fontWeight: 900,
             color: theme.accent,
             fontVariantNumeric: "tabular-nums",
-            ...editStyle(edits, "counter"),
+            ...editStyle(edits, "counterTarget"),
           }}
         >
           {formatCounter(currentCounter, props.counterPrefix, props.counterSuffix)}
@@ -93,31 +115,14 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
               strokeWidth="5"
               strokeLinecap="round"
               strokeLinejoin="round"
-              points={linePoints}
+              points={lineCoords.map((c) => `${c.x},${c.y}`).join(" ")}
             />
-            {keyedData.map(({ item, key, pos }) => {
-              const x =
-                keyedData.length === 1
-                  ? chartW / 2
-                  : padX + (pos / (keyedData.length - 1)) * (chartW - padX * 2);
-              const y = chartH - 28 - ((item.value / maxVal) * (chartH - 52) * drawEnter);
-              return (
-                <g key={key}>
-                  <circle cx={x} cy={y} r="7" fill={theme.accent} stroke={theme.cardBg} strokeWidth="3" />
-                  <text
-                    x={x}
-                    y={chartH - 4}
-                    textAnchor="middle"
-                    fill={theme.muted}
-                    fontSize="16"
-                    fontWeight="700"
-                    fontFamily={theme.fontMono}
-                  >
-                    {item.label}
-                  </text>
-                </g>
-              );
-            })}
+            {lineCoords.map((c) => (
+              <g key={c.key}>
+                <circle cx={c.x} cy={c.y} r="7" fill={theme.accent} stroke={theme.cardBg} strokeWidth="3" />
+                <ChartAxisLabel x={c.x} y={chartH - 4} text={c.label} theme={theme} />
+              </g>
+            ))}
           </>
         ) : (
           keyedData.map(({ item, key, pos }) => {
@@ -135,17 +140,7 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
                   rx="8"
                   fill={isLast ? theme.accent : "rgba(255,255,255,0.22)"}
                 />
-                <text
-                  x={x + barW / 2}
-                  y={chartH - 4}
-                  textAnchor="middle"
-                  fill={theme.muted}
-                  fontSize="16"
-                  fontWeight="700"
-                  fontFamily={theme.fontMono}
-                >
-                  {item.label}
-                </text>
+                <ChartAxisLabel x={x + barW / 2} y={chartH - 4} text={item.label} theme={theme} />
               </g>
             );
           })

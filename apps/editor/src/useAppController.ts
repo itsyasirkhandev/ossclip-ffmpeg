@@ -133,7 +133,7 @@ function useAppSfxMemos(
     });
     selectRedaction(id);
   }, [live, clock, autoRedactions, edits, selectRedaction, playerRef]);
-  const zoomRegions = edits.doc.zoomRegions ?? [];
+  const zoomRegions = useMemo(() => edits.doc.zoomRegions ?? [], [edits.doc.zoomRegions]);
   const selectedZoomRegion = useMemo(
     () => zoomRegions.find((r) => r.id === zoomRegionSelection) ?? null,
     [zoomRegions, zoomRegionSelection],

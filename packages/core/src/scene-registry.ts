@@ -424,7 +424,7 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
       dimBackground: true,
     },
     defaultLayout: "blurred-behind",
-    altLayouts: ["full-bleed", "lower-third"],
+    altLayouts: ["graphic-only"],
     whenToUse:
       "Animated SVG annotation (highlight box, arrow, or underline) with optional spotlight dim over a screen recording.",
   },
