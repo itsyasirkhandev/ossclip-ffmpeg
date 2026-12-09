@@ -502,7 +502,7 @@ export function buildFfmpegFilterGraph(params: {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
   const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
-  let videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions);
+  let videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions, params.sourceSize ?? { width: params.width, height: params.height });
   videoOutLabel = appendScreenFocusFilters(filterParts, videoOutLabel, params.screenFocus, params.sourceSize ?? { width: params.width, height: params.height });
 
   if (params.colorGradeLutPath) {

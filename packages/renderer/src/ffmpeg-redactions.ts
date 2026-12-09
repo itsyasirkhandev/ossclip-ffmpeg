@@ -13,23 +13,32 @@ function isValidRenderRedaction(r: ResolvedRedaction): boolean {
   return nums.every(Number.isFinite) && r.outStart >= 0 && r.outEnd > r.outStart && r.rect.w > 0 && r.rect.h > 0;
 }
 
+function isValidSize(size?: { width: number; height: number }): size is { width: number; height: number } {
+  return Boolean(
+    size &&
+    Number.isFinite(size.width) &&
+    Number.isFinite(size.height) &&
+    size.width >= 2 &&
+    size.height >= 2,
+  );
+}
+
 function appendStyledRedactionStream(
   filterParts: string[],
   prefix: "vredb" | "vredp",
   downscaleExtra: string,
   upscaleFlags: "bicubic" | "neighbor",
   indices: readonly number[],
+  sourceSize?: { width: number; height: number },
 ): Map<number, string> {
   const outputs = new Map<number, string>();
   if (indices.length === 0) return outputs;
-  filterParts.push(
-    `[${prefix}_in]scale=w='max(2,round(iw/12))':h='max(2,round(ih/12))':flags=area${downscaleExtra}[${prefix}_sm]`,
-  );
   const fullLabel = indices.length === 1 ? `[${prefix}_s0]` : `[${prefix}_full]`;
+  const upscaleW = isValidSize(sourceSize) ? String(Math.max(2, Math.round(sourceSize.width / 2) * 2)) : "'iw*12'";
+  const upscaleH = isValidSize(sourceSize) ? String(Math.max(2, Math.round(sourceSize.height / 2) * 2)) : "'ih*12'";
   filterParts.push(
-    `[${prefix}_sm][${prefix}_ref]scale2ref=w=rw:h=rh:flags=${upscaleFlags}${fullLabel}[${prefix}_drop]`,
+    `[${prefix}_in]scale=w='max(2,round(iw/12))':h='max(2,round(ih/12))':flags=area${downscaleExtra},scale=w=${upscaleW}:h=${upscaleH}:flags=${upscaleFlags}${fullLabel}`,
   );
-  filterParts.push(`[${prefix}_drop]nullsink`);
   if (indices.length === 1) {
     outputs.set(indices[0]!, fullLabel);
     return outputs;
@@ -88,6 +97,7 @@ export function appendRedactionFilters(
   filterParts: string[],
   inputLabel: string,
   redactions?: readonly ResolvedRedaction[],
+  sourceSize?: { width: number; height: number },
 ): string {
   const valid = (redactions ?? []).filter(isValidRenderRedaction);
   if (valid.length === 0) return inputLabel;
@@ -97,15 +107,15 @@ export function appendRedactionFilters(
 
   let curLabel = inputLabel;
   const splitTargets = ["[vredmain]"];
-  if (blurIndices.length > 0) splitTargets.push("[vredb_in]", "[vredb_ref]");
-  if (pixIndices.length > 0) splitTargets.push("[vredp_in]", "[vredp_ref]");
+  if (blurIndices.length > 0) splitTargets.push("[vredb_in]");
+  if (pixIndices.length > 0) splitTargets.push("[vredp_in]");
   if (splitTargets.length > 1) {
     filterParts.push(`${inputLabel}split=${splitTargets.length}${splitTargets.join("")}`);
     curLabel = "[vredmain]";
   }
 
-  const blurOutputs = appendStyledRedactionStream(filterParts, "vredb", ",gblur=sigma=2", "bicubic", blurIndices);
-  const pixOutputs = appendStyledRedactionStream(filterParts, "vredp", "", "neighbor", pixIndices);
+  const blurOutputs = appendStyledRedactionStream(filterParts, "vredb", ",gblur=sigma=2", "bicubic", blurIndices, sourceSize);
+  const pixOutputs = appendStyledRedactionStream(filterParts, "vredp", "", "neighbor", pixIndices, sourceSize);
 
   for (let i = 0; i < valid.length; i++) {
     curLabel = appendSingleRedaction(filterParts, curLabel, valid[i]!, i, blurOutputs, pixOutputs);
