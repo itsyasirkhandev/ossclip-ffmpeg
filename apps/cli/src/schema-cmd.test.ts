@@ -4,7 +4,7 @@ import { z } from "zod/v4";
 import { buildScenesSchemaDoc, runSchemaCommand } from "./schema-cmd";
 
 describe("schema-cmd", () => {
-  it("builds scenes schema doc with all 10 scene components and valid layouts", () => {
+  it("builds scenes schema doc with all 13 scene components and valid layouts", () => {
     const doc = buildScenesSchemaDoc();
     const expectedComponents = SceneComponentIdSchema.options;
     const validLayouts = new Set<string>(LayoutSchema.options);
@@ -12,7 +12,7 @@ describe("schema-cmd", () => {
     expect(doc.topic).toBe("scenes");
     expect(doc.layouts).toEqual(LayoutSchema.options);
     expect(Object.keys(doc.components).sort()).toEqual([...expectedComponents].sort());
-    expect(Object.keys(doc.components)).toHaveLength(10);
+    expect(Object.keys(doc.components)).toHaveLength(13);
 
     for (const id of expectedComponents) {
       const comp = doc.components[id];

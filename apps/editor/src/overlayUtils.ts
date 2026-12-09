@@ -55,7 +55,7 @@ function resolveDynamicTarget(
 }
 
 function patchDynamicItem(kind: DynamicKind, item: unknown, text: string): unknown | null {
-  if (kind === "node" || kind === "item") return text;
+  if (kind === "node" || (kind === "item" && typeof item === "string")) return text;
   if (typeof item !== "object" || item === null) return null;
   const record = item as Record<string, unknown>;
   if (kind === "window") {
@@ -72,7 +72,7 @@ function readWindowLines(record: Record<string, unknown> | null): string | null 
 }
 
 function readDynamicItem(kind: DynamicKind, item: unknown): string | null {
-  if (kind === "node" || kind === "item") return typeof item === "string" ? item : null;
+  if (kind === "node" || (kind === "item" && typeof item === "string")) return typeof item === "string" ? item : null;
   const record = item as Record<string, unknown> | null;
   if (kind === "window") return readWindowLines(record);
   return typeof record?.text === "string" ? record.text : null;

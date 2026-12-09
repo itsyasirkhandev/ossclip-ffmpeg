@@ -109,7 +109,7 @@ describe("wordSrcEnd", () => {
 });
 
 describe("ADDED_OFFERED (§5)", () => {
-  it("is the seven offered types, every one a scene component", () => {
+  it("is the ten offered types, every one a scene component", () => {
     expect([...ADDED_OFFERED]).toEqual([
       "TitleCard",
       "StatCard",
@@ -118,6 +118,9 @@ describe("ADDED_OFFERED (§5)", () => {
       "BulletList",
       "FlowDiagram",
       "ChatMock",
+      "TechBadge",
+      "ValidationChecklist",
+      "UploadProgress",
     ]);
     for (const id of ADDED_OFFERED) expect(SceneComponentIdSchema.safeParse(id).success).toBe(true);
   });

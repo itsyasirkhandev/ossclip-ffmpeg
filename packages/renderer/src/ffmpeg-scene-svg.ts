@@ -8,6 +8,11 @@ import {
   renderTitleCard,
 } from "./ffmpeg-scene-cards-svg";
 import {
+  renderTechBadge,
+  renderUploadProgress,
+  renderValidationChecklist,
+} from "./ffmpeg-scene-overlays-svg";
+import {
   asArray,
   asBoolean,
   asRecord,
@@ -389,6 +394,9 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, ComponentRenderer>>
   ScreenshotFrame: renderScreenshotFrame,
   BulletList: renderBulletList,
   IsometricDiagram: ({ height }) => ({ body: "", height }),
+  TechBadge: renderTechBadge,
+  ValidationChecklist: renderValidationChecklist,
+  UploadProgress: renderUploadProgress,
 };
 
 export function renderSceneGraphicSvg(

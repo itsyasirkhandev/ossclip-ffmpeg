@@ -63,8 +63,8 @@ const makeCue = (id: string, startSec: number, endSec: number, extra: Partial<Sc
 });
 
 describe("ADD_TYPE_COPY & form metadata", () => {
-  it("provides concise copy and cached fields for all 7 offered components", () => {
-    expect(ADDED_OFFERED).toHaveLength(7);
+  it("provides concise copy and cached fields for all 10 offered components", () => {
+    expect(ADDED_OFFERED).toHaveLength(10);
     for (const c of ADDED_OFFERED) {
       expect(isAddedOffered(c)).toBe(true);
       expect(ADD_TYPE_COPY[c].name.length).toBeGreaterThan(0);

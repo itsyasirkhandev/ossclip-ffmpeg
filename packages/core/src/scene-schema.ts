@@ -31,6 +31,9 @@ export const SceneComponentIdSchema = z.enum([
   "ScreenshotFrame",
   "BulletList",
   "IsometricDiagram",
+  "TechBadge",
+  "ValidationChecklist",
+  "UploadProgress",
 ]);
 export type SceneComponentId = z.infer<typeof SceneComponentIdSchema>;
 

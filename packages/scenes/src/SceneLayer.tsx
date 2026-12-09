@@ -14,6 +14,9 @@ import { ChatMock } from "./components/ChatMock";
 import { ScreenshotFrame } from "./components/ScreenshotFrame";
 import { BulletList } from "./components/BulletList";
 import { IsometricDiagram } from "./components/IsometricDiagram";
+import { TechBadge } from "./components/TechBadge";
+import { ValidationChecklist } from "./components/ValidationChecklist";
+import { UploadProgress } from "./components/UploadProgress";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
 
@@ -32,6 +35,9 @@ const COMPONENTS: Record<
   ScreenshotFrame,
   BulletList,
   IsometricDiagram,
+  TechBadge,
+  ValidationChecklist,
+  UploadProgress,
 };
 
 /**

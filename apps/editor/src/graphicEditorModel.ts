@@ -37,6 +37,9 @@ export const ADD_TYPE_COPY: Record<AddedOffered, { name: string; line: string }>
   BulletList: { name: "Bullet list", line: "Two to five short points" },
   FlowDiagram: { name: "Flow", line: "Two to five steps joined in a chain" },
   ChatMock: { name: "Chat", line: "Chat bubbles from a user and an agent" },
+  TechBadge: { name: "Tech badge", line: "Floating animated icon + title pill" },
+  ValidationChecklist: { name: "Checklist", line: "Animated verification checklist with ✓ / ✗" },
+  UploadProgress: { name: "Progress bar", line: "Animated upload or transfer progress card" },
 };
 
 const FIELDS_CACHE = new Map<AddedOffered, AddFormField[]>();

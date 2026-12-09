@@ -15,43 +15,83 @@ import {
 } from "./inspectorTypes";
 import {
   blurActive,
+  resolveChecklistItemState,
   resolveStrikethroughLine,
+  type ChecklistItemState,
 } from "./inspectorHelpers";
 import { NumberField } from "./InspectorFields";
 
-const StrikethroughLineStyleSection: React.FC<{
+const STRIKETHROUGH_OPTIONS = [
+  { value: "plain", label: "plain" },
+  { value: "struck", label: "struck through" },
+  { value: "cross", label: "✗ wrong" },
+  { value: "check", label: "✓ right" },
+] as const;
+
+const CHECKLIST_STATE_OPTIONS = [
+  { value: "check", label: "✓ check" },
+  { value: "cross", label: "✗ cross" },
+  { value: "pending", label: "○ pending" },
+] as const;
+
+const ElementArraySelectSection: React.FC<{
   sceneId: string;
   elementId: string;
   cue: NonNullable<InspectorProps["cue"]>;
   edits: InspectorProps["edits"];
 }> = ({ sceneId, elementId, cue, edits }) => {
-  const info = resolveStrikethroughLine(cue, elementId);
-  if (!info) return null;
-  const { lines, idx, value } = info;
+  const lineInfo = resolveStrikethroughLine(cue, elementId);
+  const itemInfo = resolveChecklistItemState(cue, elementId);
+  const cfg = lineInfo
+    ? {
+        title: "Line style",
+        testId: "line-style",
+        field: "lines",
+        arr: lineInfo.lines,
+        idx: lineInfo.idx,
+        value: lineInfo.value,
+        options: STRIKETHROUGH_OPTIONS,
+        patchItem: (v: string) => ({
+          struck: v === "struck",
+          mark: v === "cross" || v === "check" ? v : "none",
+        }),
+      }
+    : itemInfo
+      ? {
+          title: "Status icon",
+          testId: "checklist-item-state",
+          field: "items",
+          arr: itemInfo.items,
+          idx: itemInfo.idx,
+          value: itemInfo.value,
+          options: CHECKLIST_STATE_OPTIONS,
+          patchItem: (v: string) => ({ state: v as ChecklistItemState }),
+        }
+      : null;
+  if (!cfg) return null;
   return (
     <div style={section}>
       <div style={row}>
-        <span style={label}>Line style</span>
+        <span style={label}>{cfg.title}</span>
         <select
-          aria-label="Line style"
-          data-testid="line-style"
+          aria-label={cfg.title}
+          data-testid={cfg.testId}
           style={numberInput}
-          value={value}
+          value={cfg.value}
           onChange={(e) => {
-            const v = e.target.value;
-            const next = lines.slice() as Array<Record<string, unknown>>;
-            next[idx] = {
-              ...(next[idx] as Record<string, unknown>),
-              struck: v === "struck",
-              mark: v === "cross" || v === "check" ? v : "none",
+            const next = cfg.arr.slice() as Array<Record<string, unknown>>;
+            next[cfg.idx] = {
+              ...(next[cfg.idx] as Record<string, unknown>),
+              ...cfg.patchItem(e.target.value),
             };
-            edits.patchProps(sceneId, { lines: next });
+            edits.patchProps(sceneId, { [cfg.field]: next });
           }}
         >
-          <option value="plain">plain</option>
-          <option value="struck">struck through</option>
-          <option value="cross">✗ wrong</option>
-          <option value="check">✓ right</option>
+          {cfg.options.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
         </select>
       </div>
     </div>
@@ -195,7 +235,7 @@ export const ElementInspectorView: React.FC<{
             {elementId}
           </div>
         </div>
-        <StrikethroughLineStyleSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
+        <ElementArraySelectSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
         {text !== null ? (
           <ElementTextSection
             sceneId={selection.sceneId}

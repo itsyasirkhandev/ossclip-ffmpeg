@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
+import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
+
+const PORTRAIT = { width: 1080, height: 1920 };
+
+const makeCue = (
+  component: SceneCue["component"],
+  props: Record<string, unknown>,
+  elements?: SceneCue["elements"],
+): SceneCue => ({
+  id: "test-1",
+  kind: "added",
+  component,
+  layout: "blurred-behind",
+  props,
+  startSec: 0,
+  endSec: 3,
+  ...(elements ? { elements } : {}),
+});
+
+describe("reusable overlay SVG renderers (TechBadge, ValidationChecklist, UploadProgress)", () => {
+  it("renders TechBadge with title, subtitle, and respects element hide/transform edits", () => {
+    const cue = makeCue(
+      "TechBadge",
+      { title: "Next.js", subtitle: "App Router", icon: "nextjs", tone: "accent" },
+      { subtitle: { hidden: true }, title: { dx: 12, dy: -4, scale: 1.1 } },
+    );
+    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
+    expect(svg).not.toBeNull();
+    expect(svg).toContain("<svg");
+    expect(svg).toContain("Next.js");
+    expect(svg).not.toContain("App Router");
+    expect(svg).toContain("scale(1.1)");
+  });
+
+  it("renders ValidationChecklist with check, cross, and pending states and respects hidden items", () => {
+    const cue = makeCue(
+      "ValidationChecklist",
+      {
+        title: "Server Validation",
+        status: "Verified",
+        items: [
+          { text: "Auth Token", state: "check" },
+          { text: "File Size", state: "cross" },
+          { text: "Virus Scan", state: "pending" },
+        ],
+      },
+      { "item-1": { hidden: true } },
+    );
+    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
+    expect(svg).not.toBeNull();
+    expect(svg).toContain("SERVER VALIDATION");
+    expect(svg).toContain("Auth Token");
+    expect(svg).not.toContain("File Size");
+    expect(svg).toContain("Virus Scan");
+  });
+
+  it("renders UploadProgress with animated percentage and status", () => {
+    const cue = makeCue("UploadProgress", {
+      title: "Direct Upload",
+      subtitle: "PUT → S3",
+      percent: 100,
+      status: "200 OK",
+    });
+    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT, 1);
+    expect(svg).not.toBeNull();
+    expect(svg).toContain("Direct Upload");
+    expect(svg).toContain("100%");
+    expect(svg).toContain("200 OK");
+  });
+});
