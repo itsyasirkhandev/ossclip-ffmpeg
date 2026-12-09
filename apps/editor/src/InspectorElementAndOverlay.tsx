@@ -21,6 +21,46 @@ import {
 } from "./inspectorHelpers";
 import { NumberField } from "./InspectorFields";
 
+const ElementSelectSection: React.FC<{
+  title: string;
+  testId: string;
+  value: string;
+  options: ReadonlyArray<{ value: string; label: string }>;
+  onChange: (value: string) => void;
+}> = ({ title, testId, value, options, onChange }) => (
+  <div style={section}>
+    <div style={row}>
+      <span style={label}>{title}</span>
+      <select
+        aria-label={title}
+        data-testid={testId}
+        style={numberInput}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value}>
+            {opt.label}
+          </option>
+        ))}
+      </select>
+    </div>
+  </div>
+);
+
+const STRIKETHROUGH_OPTIONS = [
+  { value: "plain", label: "plain" },
+  { value: "struck", label: "struck through" },
+  { value: "cross", label: "✗ wrong" },
+  { value: "check", label: "✓ right" },
+] as const;
+
+const CHECKLIST_STATE_OPTIONS = [
+  { value: "check", label: "✓ check" },
+  { value: "cross", label: "✗ cross" },
+  { value: "pending", label: "○ pending" },
+] as const;
+
 const StrikethroughLineStyleSection: React.FC<{
   sceneId: string;
   elementId: string;
@@ -31,32 +71,21 @@ const StrikethroughLineStyleSection: React.FC<{
   if (!info) return null;
   const { lines, idx, value } = info;
   return (
-    <div style={section}>
-      <div style={row}>
-        <span style={label}>Line style</span>
-        <select
-          aria-label="Line style"
-          data-testid="line-style"
-          style={numberInput}
-          value={value}
-          onChange={(e) => {
-            const v = e.target.value;
-            const next = lines.slice() as Array<Record<string, unknown>>;
-            next[idx] = {
-              ...(next[idx] as Record<string, unknown>),
-              struck: v === "struck",
-              mark: v === "cross" || v === "check" ? v : "none",
-            };
-            edits.patchProps(sceneId, { lines: next });
-          }}
-        >
-          <option value="plain">plain</option>
-          <option value="struck">struck through</option>
-          <option value="cross">✗ wrong</option>
-          <option value="check">✓ right</option>
-        </select>
-      </div>
-    </div>
+    <ElementSelectSection
+      title="Line style"
+      testId="line-style"
+      value={value}
+      options={STRIKETHROUGH_OPTIONS}
+      onChange={(v) => {
+        const next = lines.slice() as Array<Record<string, unknown>>;
+        next[idx] = {
+          ...(next[idx] as Record<string, unknown>),
+          struck: v === "struck",
+          mark: v === "cross" || v === "check" ? v : "none",
+        };
+        edits.patchProps(sceneId, { lines: next });
+      }}
+    />
   );
 };
 
@@ -70,30 +99,20 @@ const ChecklistItemStateSection: React.FC<{
   if (!info) return null;
   const { items, idx, value } = info;
   return (
-    <div style={section}>
-      <div style={row}>
-        <span style={label}>Status icon</span>
-        <select
-          aria-label="Status icon"
-          data-testid="checklist-item-state"
-          style={numberInput}
-          value={value}
-          onChange={(e) => {
-            const v = e.target.value as ChecklistItemState;
-            const next = items.slice() as Array<Record<string, unknown>>;
-            next[idx] = {
-              ...(next[idx] as Record<string, unknown>),
-              state: v,
-            };
-            edits.patchProps(sceneId, { items: next });
-          }}
-        >
-          <option value="check">✓ check</option>
-          <option value="cross">✗ cross</option>
-          <option value="pending">○ pending</option>
-        </select>
-      </div>
-    </div>
+    <ElementSelectSection
+      title="Status icon"
+      testId="checklist-item-state"
+      value={value}
+      options={CHECKLIST_STATE_OPTIONS}
+      onChange={(v) => {
+        const next = items.slice() as Array<Record<string, unknown>>;
+        next[idx] = {
+          ...(next[idx] as Record<string, unknown>),
+          state: v as ChecklistItemState,
+        };
+        edits.patchProps(sceneId, { items: next });
+      }}
+    />
   );
 };
 

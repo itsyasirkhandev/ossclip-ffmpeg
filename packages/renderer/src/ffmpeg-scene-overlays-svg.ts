@@ -56,6 +56,51 @@ function renderBadgeIconSvg(icon: string, cx: number, cy: number, color: string)
   }
 }
 
+function renderEditableText(opts: {
+  text: string;
+  editId: string;
+  edits: RenderContext["edits"];
+  x: number;
+  y: number;
+  fontSize: number;
+  lineHeight: number;
+  fontFamily: string;
+  fontWeight: number;
+  fill: string;
+  charRatio: number;
+  cyOffset: number;
+}): string {
+  if (!opts.text || isHidden(opts.edits, opts.editId)) return "";
+  const w = estimateTextWidth(opts.text, opts.fontSize, opts.charRatio);
+  const svg = renderMultilineText({
+    lines: [opts.text],
+    x: opts.x,
+    y: opts.y,
+    fontSize: opts.fontSize,
+    lineHeight: opts.lineHeight,
+    fontFamily: opts.fontFamily,
+    fontWeight: opts.fontWeight,
+    fill: opts.fill,
+    anchor: "start",
+  });
+  return wrapWithEdit(svg, opts.edits, opts.editId, opts.x + w / 2, opts.y + opts.cyOffset);
+}
+
+function renderTechBadgeIcon(
+  icon: string,
+  iconBoxX: number,
+  boxH: number,
+  accent: string,
+  edits: RenderContext["edits"],
+): string {
+  const iconBoxY = (boxH - 70) / 2;
+  const badgeSvg = [
+    `<rect x="${fmt(iconBoxX)}" y="${fmt(iconBoxY)}" width="70" height="70" rx="16" ry="16" fill="rgba(255,255,255,0.06)"/>`,
+    renderBadgeIconSvg(icon, iconBoxX + 35, iconBoxY + 35, accent),
+  ].join("");
+  return wrapWithEdit(badgeSvg, edits, "icon", iconBoxX + 35, iconBoxY + 35);
+}
+
 export function renderTechBadge({ props, theme, width, edits }: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
@@ -63,59 +108,47 @@ export function renderTechBadge({ props, theme, width, edits }: RenderContext): 
   const accent = badgeToneColor(asString(props.tone) || "accent", theme);
 
   const hasIcon = icon !== "none" && !isHidden(edits, "icon");
-  const titleW = estimateTextWidth(title, 48, 0.62);
-  const subW = subtitle ? estimateTextWidth(subtitle, 26, 0.58) : 0;
-  const textW = Math.max(titleW, subW);
+  const textW = Math.max(
+    estimateTextWidth(title, 48, 0.62),
+    subtitle ? estimateTextWidth(subtitle, 26, 0.58) : 0,
+  );
   const boxW = Math.min(width, (hasIcon ? 158 : 72) + textW + 24);
   const boxX = Math.max(0, (width - boxW) / 2);
   const boxH = subtitle ? 132 : 114;
-  const parts: string[] = [
+  const textX = hasIcon ? boxX + 28 + 70 + 24 : boxX + 36;
+
+  const parts = [
     `<rect x="${fmt(boxX)}" y="0" width="${fmt(boxW)}" height="${fmt(boxH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(accent)}" stroke-width="2.5"/>`,
-  ];
-
-  let textX = boxX + 36;
-  if (hasIcon) {
-    const iconBoxX = boxX + 28;
-    const iconBoxY = (boxH - 70) / 2;
-    const badgeSvg = [
-      `<rect x="${fmt(iconBoxX)}" y="${fmt(iconBoxY)}" width="70" height="70" rx="16" ry="16" fill="rgba(255,255,255,0.06)"/>`,
-      renderBadgeIconSvg(icon, iconBoxX + 35, iconBoxY + 35, accent),
-    ].join("");
-    parts.push(wrapWithEdit(badgeSvg, edits, "badge", iconBoxX + 35, iconBoxY + 35));
-    textX = iconBoxX + 70 + 24;
-  }
-
-  if (title && !isHidden(edits, "title")) {
-    const titleY = subtitle ? 26 : 34;
-    const titleSvg = renderMultilineText({
-      lines: [title],
+    hasIcon ? renderTechBadgeIcon(icon, boxX + 28, boxH, accent, edits) : "",
+    renderEditableText({
+      text: title,
+      editId: "title",
+      edits,
       x: textX,
-      y: titleY,
+      y: subtitle ? 26 : 34,
       fontSize: 48,
       lineHeight: 1.05,
       fontFamily: theme.fontDisplay,
       fontWeight: 900,
       fill: theme.fg,
-      anchor: "start",
-    });
-    parts.push(wrapWithEdit(titleSvg, edits, "title", textX + titleW / 2, titleY + 24));
-  }
-
-  if (subtitle && !isHidden(edits, "subtitle")) {
-    const subY = 82;
-    const subSvg = renderMultilineText({
-      lines: [subtitle],
+      charRatio: 0.62,
+      cyOffset: 24,
+    }),
+    renderEditableText({
+      text: subtitle,
+      editId: "subtitle",
+      edits,
       x: textX,
-      y: subY,
+      y: 82,
       fontSize: 26,
       lineHeight: 1.15,
       fontFamily: theme.fontMono,
       fontWeight: 600,
       fill: theme.muted,
-      anchor: "start",
-    });
-    parts.push(wrapWithEdit(subSvg, edits, "subtitle", textX + subW / 2, subY + 14));
-  }
+      charRatio: 0.58,
+      cyOffset: 14,
+    }),
+  ];
 
   return { body: parts.join(""), height: boxH };
 }
@@ -216,6 +249,38 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
   return { body: parts.join(""), height: totalH };
 }
 
+function renderUploadPercent(
+  pct: number,
+  cardW: number,
+  padX: number,
+  barColor: string,
+  theme: RenderContext["theme"],
+  edits: RenderContext["edits"],
+): string {
+  if (isHidden(edits, "percent")) return "";
+  const pctSvg = renderMultilineText({
+    lines: [`${pct}%`],
+    x: cardW - padX,
+    y: 30,
+    fontSize: 44,
+    lineHeight: 1.05,
+    fontFamily: theme.fontMono,
+    fontWeight: 900,
+    fill: barColor,
+    anchor: "end",
+  });
+  return wrapWithEdit(pctSvg, edits, "percent", cardW - padX - 48, 52);
+}
+
+function renderUploadBar(padX: number, barY: number, barW: number, pct: number, barColor: string): string {
+  const fillW = Math.max(0, (barW * pct) / 100);
+  const track = `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(barW)}" height="22" rx="11" ry="11" fill="rgba(255,255,255,0.08)"/>`;
+  const fill = fillW > 0
+    ? `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(fillW)}" height="22" rx="11" ry="11" fill="${escapeXml(barColor)}"/>`
+    : "";
+  return track + fill;
+}
+
 export function renderUploadProgress({ props, theme, width, edits }: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
@@ -228,13 +293,15 @@ export function renderUploadProgress({ props, theme, width, edits }: RenderConte
   const cardW = Math.max(260, width);
   const padX = 34;
   const totalH = status ? 196 : 158;
-  const parts: string[] = [
-    `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(totalH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(done ? theme.success : theme.cardBorder)}" stroke-width="2"/>`,
-  ];
+  const barY = subtitle ? 114 : 96;
+  const statusY = subtitle ? 152 : 134;
 
-  if (title && !isHidden(edits, "title")) {
-    const titleSvg = renderMultilineText({
-      lines: [title],
+  const parts = [
+    `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(totalH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(done ? theme.success : theme.cardBorder)}" stroke-width="2"/>`,
+    renderEditableText({
+      text: title,
+      editId: "title",
+      edits,
       x: padX,
       y: 28,
       fontSize: 38,
@@ -242,14 +309,13 @@ export function renderUploadProgress({ props, theme, width, edits }: RenderConte
       fontFamily: theme.fontDisplay,
       fontWeight: 900,
       fill: theme.fg,
-      anchor: "start",
-    });
-    parts.push(wrapWithEdit(titleSvg, edits, "title", padX + estimateTextWidth(title, 38, 0.6) / 2, 48));
-  }
-
-  if (subtitle && !isHidden(edits, "subtitle")) {
-    const subSvg = renderMultilineText({
-      lines: [subtitle],
+      charRatio: 0.6,
+      cyOffset: 20,
+    }),
+    renderEditableText({
+      text: subtitle,
+      editId: "subtitle",
+      edits,
       x: padX,
       y: 74,
       fontSize: 22,
@@ -257,44 +323,15 @@ export function renderUploadProgress({ props, theme, width, edits }: RenderConte
       fontFamily: theme.fontMono,
       fontWeight: 600,
       fill: theme.muted,
-      anchor: "start",
-    });
-    parts.push(wrapWithEdit(subSvg, edits, "subtitle", padX + estimateTextWidth(subtitle, 22, 0.58) / 2, 86));
-  }
-
-  if (!isHidden(edits, "percent")) {
-    const pctText = `${pct}%`;
-    const pctSvg = renderMultilineText({
-      lines: [pctText],
-      x: cardW - padX,
-      y: 30,
-      fontSize: 44,
-      lineHeight: 1.05,
-      fontFamily: theme.fontMono,
-      fontWeight: 900,
-      fill: barColor,
-      anchor: "end",
-    });
-    parts.push(wrapWithEdit(pctSvg, edits, "percent", cardW - padX - 48, 52));
-  }
-
-  if (!isHidden(edits, "bar")) {
-    const barW = cardW - padX * 2;
-    const barY = subtitle ? 114 : 96;
-    const fillW = Math.max(0, (barW * pct) / 100);
-    const barSvg = [
-      `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(barW)}" height="22" rx="11" ry="11" fill="rgba(255,255,255,0.08)"/>`,
-      fillW > 0
-        ? `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(fillW)}" height="22" rx="11" ry="11" fill="${escapeXml(barColor)}"/>`
-        : "",
-    ].join("");
-    parts.push(wrapWithEdit(barSvg, edits, "bar", padX + barW / 2, barY + 11));
-  }
-
-  if (status && !isHidden(edits, "status")) {
-    const statusY = subtitle ? 152 : 134;
-    const statusSvg = renderMultilineText({
-      lines: [status],
+      charRatio: 0.58,
+      cyOffset: 12,
+    }),
+    renderUploadPercent(pct, cardW, padX, barColor, theme, edits),
+    renderUploadBar(padX, barY, cardW - padX * 2, pct, barColor),
+    renderEditableText({
+      text: status,
+      editId: "status",
+      edits,
       x: padX,
       y: statusY,
       fontSize: 22,
@@ -302,10 +339,10 @@ export function renderUploadProgress({ props, theme, width, edits }: RenderConte
       fontFamily: theme.fontMono,
       fontWeight: 700,
       fill: done ? theme.success : theme.muted,
-      anchor: "start",
-    });
-    parts.push(wrapWithEdit(statusSvg, edits, "status", padX + estimateTextWidth(status, 22, 0.58) / 2, statusY + 12));
-  }
+      charRatio: 0.58,
+      cyOffset: 12,
+    }),
+  ];
 
   return { body: parts.join(""), height: totalH };
 }
