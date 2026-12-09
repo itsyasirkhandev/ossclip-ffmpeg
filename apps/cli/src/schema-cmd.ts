@@ -59,6 +59,8 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
     CodeCard: componentEntry("CodeCard"),
     KeyShortcut: componentEntry("KeyShortcut"),
     SplitCompare: componentEntry("SplitCompare"),
+    AnnotationSpotlight: componentEntry("AnnotationSpotlight"),
+    MetricChart: componentEntry("MetricChart"),
   };
 
   const example: Scene[] = z.array(SceneSchema).parse([

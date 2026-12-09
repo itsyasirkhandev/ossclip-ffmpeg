@@ -340,3 +340,176 @@ export function renderSplitCompare({ props, theme, width, edits }: RenderContext
 
   return { body: parts.join(""), height: totalH };
 }
+
+export function renderAnnotationSpotlight({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
+  const variant = asString(props.variant) || "box";
+  const label = asString(props.label).trim();
+  const accent = asString(props.color).trim() || theme.accent;
+  const cx = typeof props.targetX === "number" ? props.targetX : 50;
+  const cy = typeof props.targetY === "number" ? props.targetY : 50;
+  const tw = typeof props.targetW === "number" ? props.targetW : 44;
+  const th = typeof props.targetH === "number" ? props.targetH : 24;
+  const boxW = Math.max(300, width);
+  const boxH = Math.max(240, Math.round(height * 0.85));
+  const rx = (Math.max(2, Math.min(98 - tw, cx - tw / 2)) / 100) * boxW;
+  const ry = (Math.max(2, Math.min(98 - th, cy - th / 2)) / 100) * boxH;
+  const rw = (tw / 100) * boxW;
+  const rh = (th / 100) * boxH;
+  const dim = props.dimBackground !== false;
+
+  const parts: string[] = [];
+  if (dim) {
+    parts.push(
+      `<defs><mask id="spot-mask"><rect x="0" y="0" width="${fmt(boxW)}" height="${fmt(boxH)}" fill="white"/><rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="16" ry="16" fill="black"/></mask></defs>`,
+      `<rect x="0" y="0" width="${fmt(boxW)}" height="${fmt(boxH)}" rx="18" fill="rgba(0,0,0,0.52)" mask="url(#spot-mask)"/>`,
+    );
+  }
+  if (variant === "underline") {
+    parts.push(`<line x1="${fmt(rx)}" y1="${fmt(ry + rh)}" x2="${fmt(rx + rw)}" y2="${fmt(ry + rh)}" stroke="${escapeXml(accent)}" stroke-width="8" stroke-linecap="round"/>`);
+  } else if (variant === "arrow") {
+    parts.push(`<path d="M ${fmt(Math.max(24, rx - 90))} ${fmt(Math.max(24, ry - 60))} Q ${fmt(rx - 20)} ${fmt(ry - 8)}, ${fmt(rx + 10)} ${fmt(ry + 10)}" fill="none" stroke="${escapeXml(accent)}" stroke-width="7" stroke-linecap="round"/>`);
+  } else {
+    parts.push(
+      wrapWithEdit(
+        `<rect x="${fmt(rx)}" y="${fmt(ry)}" width="${fmt(rw)}" height="${fmt(rh)}" rx="16" ry="16" fill="none" stroke="${escapeXml(accent)}" stroke-width="6"/>`,
+        edits,
+        "target",
+        rx + rw / 2,
+        ry + rh / 2,
+      ),
+    );
+  }
+  if (label && !isHidden(edits, "label")) {
+    const labelW = Math.max(140, estimateTextWidth(label, 26, 0.62) + 36);
+    const lx = Math.max(labelW / 2, Math.min(boxW - labelW / 2, (cx / 100) * boxW));
+    const ly = Math.max(44, ry - 18);
+    const pill = [
+      `<rect x="${fmt(lx - labelW / 2)}" y="${fmt(ly - 34)}" width="${fmt(labelW)}" height="44" rx="22" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(accent)}" stroke-width="2"/>`,
+      renderMultilineText({
+        lines: [label],
+        x: lx,
+        y: ly - 22,
+        fontSize: 26,
+        lineHeight: 1.1,
+        fontFamily: theme.fontDisplay,
+        fontWeight: 800,
+        fill: theme.fg,
+        anchor: "middle",
+      }),
+    ].join("");
+    parts.push(wrapWithEdit(pill, edits, "label", lx, ly - 12));
+  }
+  return { body: parts.join(""), height: boxH };
+}
+
+export function renderMetricChart({ props, theme, width, edits }: RenderContext): RenderedBlock {
+  const title = asString(props.title).trim();
+  const chartType = asString(props.chartType) === "line" ? "line" : "bar";
+  const target = typeof props.counterTarget === "number" ? props.counterTarget : 0;
+  const counterText = `${asString(props.counterPrefix)}${Math.round(target).toLocaleString("en-US")}${asString(props.counterSuffix)}`;
+  const rawData = Array.isArray(props.data) ? props.data : [];
+  const items = rawData.map((d) => {
+    const r = asRecord(d);
+    return { label: asString(r.label), value: typeof r.value === "number" ? r.value : 0 };
+  });
+  const maxVal = Math.max(1, ...items.map((d) => d.value));
+
+  const cardW = Math.max(360, width);
+  const cardH = 320;
+  const padX = 32;
+  const chartTop = 104;
+  const chartH = 160;
+  const chartW = cardW - padX * 2;
+
+  const parts: string[] = [
+    `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,
+    renderEditableText({
+      text: title.toUpperCase(),
+      editId: "title",
+      edits,
+      x: padX,
+      y: 34,
+      fontSize: 26,
+      lineHeight: 1.1,
+      fontFamily: theme.fontDisplay,
+      fontWeight: 800,
+      fill: theme.muted,
+      charRatio: 0.62,
+      cyOffset: 14,
+    }),
+  ];
+
+  if (!isHidden(edits, "counter")) {
+    parts.push(
+      wrapWithEdit(
+        renderMultilineText({
+          lines: [counterText],
+          x: cardW - padX,
+          y: 26,
+          fontSize: 44,
+          lineHeight: 1.1,
+          fontFamily: theme.fontDisplay,
+          fontWeight: 900,
+          fill: theme.accent,
+          anchor: "end",
+        }),
+        edits,
+        "counter",
+        cardW - padX - 60,
+        48,
+      ),
+    );
+  }
+
+  if (chartType === "line" && items.length > 0) {
+    const pts = items.map((d, i) => {
+      const x = items.length === 1 ? padX + chartW / 2 : padX + (i / (items.length - 1)) * chartW;
+      const y = chartTop + chartH - (d.value / maxVal) * chartH;
+      return { x, y, label: d.label };
+    });
+    parts.push(
+      `<polyline fill="none" stroke="${escapeXml(theme.accent)}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points="${pts.map((pt) => `${fmt(pt.x)},${fmt(pt.y)}`).join(" ")}"/>`,
+    );
+    for (const pt of pts) {
+      parts.push(
+        `<circle cx="${fmt(pt.x)}" cy="${fmt(pt.y)}" r="7" fill="${escapeXml(theme.accent)}" stroke="${escapeXml(theme.cardBg)}" stroke-width="3"/>`,
+        renderMultilineText({
+          lines: [pt.label],
+          x: pt.x,
+          y: chartTop + chartH + 14,
+          fontSize: 16,
+          lineHeight: 1.1,
+          fontFamily: theme.fontMono,
+          fontWeight: 700,
+          fill: theme.muted,
+          anchor: "middle",
+        }),
+      );
+    }
+  } else if (items.length > 0) {
+    const gap = 16;
+    const barW = Math.max(18, (chartW - gap * (items.length - 1)) / items.length);
+    items.forEach((d, i) => {
+      const bx = padX + i * (barW + gap);
+      const bh = Math.max(4, (d.value / maxVal) * chartH);
+      const by = chartTop + chartH - bh;
+      const fill = i === items.length - 1 ? theme.accent : "rgba(255,255,255,0.22)";
+      parts.push(
+        `<rect x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(barW)}" height="${fmt(bh)}" rx="8" fill="${escapeXml(fill)}"/>`,
+        renderMultilineText({
+          lines: [d.label],
+          x: bx + barW / 2,
+          y: chartTop + chartH + 14,
+          fontSize: 16,
+          lineHeight: 1.1,
+          fontFamily: theme.fontMono,
+          fontWeight: 700,
+          fill: theme.muted,
+          anchor: "middle",
+        }),
+      );
+    });
+  }
+
+  return { body: parts.join(""), height: cardH };
+}

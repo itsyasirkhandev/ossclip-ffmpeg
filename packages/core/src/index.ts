@@ -79,3 +79,4 @@ export * from "./cut-review";
 export * from "./isometric-diagram-schema";
 
 export * from "./sfx-match";
+export * from "./zoom-regions";

@@ -1,14 +1,64 @@
 import React from "react";
 import { z } from "zod/v4";
-import { TitleCardProps, type Theme } from "@ossclip/core/browser";
+import { useCurrentFrame, useVideoConfig } from "remotion";
+import { TitleCardProps, type TextAnimation, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
-import { editStyle, type ElementEdits } from "../editable";
+import { editStyle, keyByOccurrence, type ElementEdits } from "../editable";
+
+function renderAnimatedTitle(
+  text: string,
+  mode: TextAnimation | undefined,
+  frame: number,
+  fps: number,
+  accent: string,
+): React.ReactNode {
+  if (mode === "typewriter") {
+    const chars = Math.max(1, Math.min(text.length, Math.floor((frame / Math.max(1, fps)) * 22)));
+    const showCursor = frame % 18 < 10 && chars < text.length;
+    return (
+      <>
+        {text.slice(0, chars)}
+        {showCursor ? <span style={{ color: accent }}>|</span> : null}
+      </>
+    );
+  }
+  if (mode === "pop-words") {
+    const words = keyByOccurrence(text.split(/\s+/).filter(Boolean), (w) => w);
+    const activeIdx = Math.min(words.length - 1, Math.floor((frame / Math.max(1, fps)) * 4.5));
+    return (
+      <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: "0 0.28em" }}>
+        {words.map(({ item: word, key, pos }) => {
+          const visible = pos <= activeIdx;
+          const isCurrent = pos === activeIdx;
+          return (
+            <span
+              key={key}
+              style={{
+                opacity: visible ? 1 : 0.14,
+                color: isCurrent ? accent : "inherit",
+                transform: isCurrent ? "scale(1.08)" : "scale(1)",
+                display: "inline-block",
+                transition: "transform 80ms ease-out",
+              }}
+            >
+              {word}
+            </span>
+          );
+        })}
+      </span>
+    );
+  }
+  return text;
+}
 
 export const TitleCard: React.FC<{
   props: z.infer<typeof TitleCardProps>;
   theme: Theme;
   edits?: ElementEdits;
-}> = ({ props, theme, edits }) => {
+  textAnimation?: TextAnimation;
+}> = ({ props, theme, edits, textAnimation }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
   const p0 = useEnter(0);
   const p1 = useEnter(5);
   const p2 = useEnter(10);
@@ -73,7 +123,7 @@ export const TitleCard: React.FC<{
             ...editStyle(edits, "title"),
           }}
         >
-          {props.title}
+          {renderAnimatedTitle(props.title, textAnimation, frame, fps, theme.accent)}
         </div>
       ) : null}
       {props.sub ? (

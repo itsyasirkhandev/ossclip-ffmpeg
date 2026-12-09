@@ -124,6 +124,8 @@ describe("ADDED_OFFERED (§5)", () => {
       "CodeCard",
       "KeyShortcut",
       "SplitCompare",
+      "AnnotationSpotlight",
+      "MetricChart",
     ]);
     for (const id of ADDED_OFFERED) expect(SceneComponentIdSchema.safeParse(id).success).toBe(true);
   });

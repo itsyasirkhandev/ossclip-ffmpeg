@@ -124,6 +124,28 @@ export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState 
           onFindOverlayMatches={onFindOverlayMatches}
         />
       )}
+      {props.onAddZoom ? (
+        <button
+          type="button"
+          data-testid="add-zoom-btn"
+          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#60a5fa", borderColor: "#3b82f6" }}
+          onClick={props.onAddZoom}
+          title="Add a zoom region at the playhead"
+        >
+          + Zoom
+        </button>
+      ) : null}
+      {props.onAutoZoom ? (
+        <button
+          type="button"
+          data-testid="auto-zoom-btn"
+          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#93c5fd", borderColor: "#2563eb" }}
+          onClick={props.onAutoZoom}
+          title="Auto-generate zoom regions at key moments"
+        >
+          Auto Zoom
+        </button>
+      ) : null}
       {sfxMarkers === null ? null : (
         <button
           type="button"
@@ -490,3 +512,51 @@ export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState
   );
 };
 
+
+export const TimelineZoomRegionLane: React.FC<{ props: TimelineProps }> = ({ props }) => {
+  const { zoomRegions = [], zoomRegionSelected = null, onSelectZoomRegion, durationSec } = props;
+  if (zoomRegions.length === 0 || durationSec <= 0) return null;
+  return (
+    <div data-testid="zoom-region-lane" style={{ ...blurLane, borderColor: "rgba(59, 130, 246, 0.25)" }}>
+      {zoomRegions.map((r) => {
+        const leftPct = Math.max(0, Math.min(100, (r.startSec / durationSec) * 100));
+        const widthPct = Math.max(1.5, Math.min(100 - leftPct, ((r.endSec - r.startSec) / durationSec) * 100));
+        const selected = zoomRegionSelected === r.id;
+        return (
+          <button
+            key={r.id}
+            type="button"
+            data-testid={`zoom-region-block-${r.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectZoomRegion?.(r.id);
+            }}
+            title={`Zoom ${r.scale.toFixed(1)}x (${r.speed}, ${r.easing})`}
+            style={{
+              position: "absolute",
+              left: `${leftPct}%`,
+              width: `${widthPct}%`,
+              top: 2,
+              bottom: 2,
+              borderRadius: 4,
+              border: selected ? "1.5px solid #93c5fd" : "1px solid rgba(59, 130, 246, 0.65)",
+              background: selected ? "rgba(59, 130, 246, 0.45)" : "rgba(59, 130, 246, 0.24)",
+              color: "#e0f2fe",
+              fontSize: 10,
+              fontWeight: 700,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              padding: "0 4px",
+              textAlign: "left",
+            }}
+          >
+            {r.auto ? "Auto " : ""}
+            {r.scale.toFixed(1)}x
+          </button>
+        );
+      })}
+    </div>
+  );
+};

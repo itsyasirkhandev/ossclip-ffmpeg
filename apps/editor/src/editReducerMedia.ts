@@ -193,7 +193,11 @@ export const mediaEditHandlers: EditHandlerMap<
   | "unskipSuggestion"
   | "addOverlayMatches"
   | "clearRemovedOverlayEntry"
-  | "swapOverlay"> = {
+  | "swapOverlay"
+  | "addZoomRegion"
+  | "patchZoomRegion"
+  | "deleteZoomRegion"
+  | "setZoomRegions"> = {
   patchSfx: (state, action, commit) => {
     const slot = sfxSlot(state.doc);
     const prev = slot.edits[action.key];
@@ -438,5 +442,34 @@ export const mediaEditHandlers: EditHandlerMap<
         edits: { ...slot.edits, [action.id]: { ...currentEdit, entryId: action.entry.id } },
       }),
     );
+  },
+
+  addZoomRegion: (state, action, commit) => {
+    const existing = state.doc.zoomRegions ?? [];
+    return commit({ ...state.doc, zoomRegions: [...existing, action.region] });
+  },
+
+  patchZoomRegion: (state, action, commit) => {
+    const existing = state.doc.zoomRegions ?? [];
+    const next = existing.map((r) => (r.id === action.id ? { ...r, ...action.patch } : r));
+    return commit({ ...state.doc, zoomRegions: next }, action.coalesce);
+  },
+
+  deleteZoomRegion: (state, action, commit) => {
+    const existing = state.doc.zoomRegions ?? [];
+    const next = existing.filter((r) => r.id !== action.id);
+    if (next.length === 0) {
+      const { zoomRegions: _dropped, ...rest } = state.doc;
+      return commit(rest);
+    }
+    return commit({ ...state.doc, zoomRegions: next });
+  },
+
+  setZoomRegions: (state, action, commit) => {
+    if (action.regions.length === 0) {
+      const { zoomRegions: _dropped, ...rest } = state.doc;
+      return commit(rest);
+    }
+    return commit({ ...state.doc, zoomRegions: action.regions });
   },
 };

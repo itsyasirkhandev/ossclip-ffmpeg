@@ -251,10 +251,18 @@ function resolveRedactionsForClock(
 function attachResolvedRedactions(
   target: PlayerProductionProps,
   resolvedRedactions: ResolvedRedaction[],
+  zoomRegions?: OverrideDoc["zoomRegions"],
 ): PlayerProductionProps {
-  if (resolvedRedactions.length > 0) return { ...target, redactions: resolvedRedactions };
-  const { redactions: _dropped, ...rest } = target;
-  return rest;
+  const next =
+    resolvedRedactions.length > 0
+      ? { ...target, redactions: resolvedRedactions }
+      : (() => {
+          const { redactions: _dropped, ...rest } = target;
+          return rest;
+        })();
+  if (zoomRegions && zoomRegions.length > 0) return { ...next, zoomRegions };
+  const { zoomRegions: _zr, ...clean } = next as PlayerProductionProps & { zoomRegions?: OverrideDoc["zoomRegions"] };
+  return clean;
 }
 
 function maybeRebuildLiveCaptions(
@@ -332,7 +340,7 @@ function finishLiveProductionOnClock(args: {
   );
   if (!needsClockFinalize(clockMap, carvedRanges, postCarveSplits, rebuildCaptions)) {
     return {
-      props: attachResolvedRedactions(props, resolvedRedactions),
+      props: attachResolvedRedactions(props, resolvedRedactions, doc.zoomRegions),
       reports: priorReports,
       oldClock,
       cueClock: clockMap,

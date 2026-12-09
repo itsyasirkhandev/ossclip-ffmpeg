@@ -3,11 +3,15 @@ import {
   ADDED_OFFERED,
   autoMatchSfxForCue,
   EntrancePresetSchema,
+  SceneTransitionSchema,
+  TextAnimationSchema,
   LayoutSchema,
   scalarPropControls,
   SceneComponentIdSchema,
   sceneKeyRoot,
   type EntrancePreset,
+  type SceneTransition,
+  type TextAnimation,
   type SceneCue,
 } from "@ossclip/core/browser";
 import { graphicDeleteFor } from "./deleteScene";
@@ -326,6 +330,40 @@ const SceneEntranceAndSfxControls: React.FC<{
         ))}
       </select>
     </div>
+    <div style={row}>
+      <span style={label}>Transition</span>
+      <select
+        style={numberInput}
+        aria-label="Scene transition"
+        data-testid="transition-select"
+        value={cue.transition ?? "none"}
+        onChange={(e) => edits.patchTransition(sceneId, e.target.value as SceneTransition)}
+      >
+        {SceneTransitionSchema.options.map((tr) => (
+          <option key={tr} value={tr}>
+            {tr}
+          </option>
+        ))}
+      </select>
+    </div>
+    {cue.component === "TitleCard" ? (
+      <div style={row}>
+        <span style={label}>Text Animation</span>
+        <select
+          style={numberInput}
+          aria-label="Title text animation"
+          data-testid="text-animation-select"
+          value={cue.textAnimation ?? "default"}
+          onChange={(e) => edits.patchTextAnimation(sceneId, e.target.value as TextAnimation)}
+        >
+          {TextAnimationSchema.options.map((ta) => (
+            <option key={ta} value={ta}>
+              {ta}
+            </option>
+          ))}
+        </select>
+      </div>
+    ) : null}
     {cue.anchor && sfxLibrary && sfxLibrary.length > 0 ? (
       <button
         type="button"

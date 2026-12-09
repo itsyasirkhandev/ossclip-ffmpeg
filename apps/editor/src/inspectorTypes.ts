@@ -7,6 +7,7 @@ import type {
   SrcRange,
   Theme,
   TimeMap,
+  ZoomRegion,
 } from "@ossclip/core/browser";
 import type { AddedSkippedRow } from "./addedGraphics";
 import type { useEdits } from "./useEdits";
@@ -79,6 +80,8 @@ export interface InspectorProps {
   redactions?: readonly Redaction[];
   resolvedRedactions?: readonly ResolvedRedaction[];
   selectedRedaction?: Redaction | null;
+  selectedZoomRegion?: ZoomRegion | null;
+  onCloseZoomRegion?: () => void;
   redactionSelection?: string | null;
   onSelectRedaction?: (id: string | null) => void;
   autoRedactionIds?: ReadonlySet<string>;

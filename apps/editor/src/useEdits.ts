@@ -5,6 +5,9 @@ import {
   type CaptionThemeId,
   type ElementTransform,
   type EntrancePreset,
+  type SceneTransition,
+  type TextAnimation,
+  type ZoomRegion,
   type Layout,
   type OverlayEntrySnapshot,
   type OverlayPlacement,
@@ -201,6 +204,15 @@ export function useEdits() {
       dispatch({ type: "patchComponent", sceneId, component }),
     patchLayout: (sceneId: string, layout: Layout) => dispatch({ type: "patchLayout", sceneId, layout }),
     patchEntrance: (sceneId: string, entrance: EntrancePreset) => dispatch({ type: "patchEntrance", sceneId, entrance }),
+    patchTransition: (sceneId: string, transition: SceneTransition) =>
+      dispatch({ type: "patchTransition", sceneId, transition }),
+    patchTextAnimation: (sceneId: string, textAnimation: TextAnimation) =>
+      dispatch({ type: "patchTextAnimation", sceneId, textAnimation }),
+    addZoomRegion: (region: ZoomRegion) => dispatch({ type: "addZoomRegion", region }),
+    patchZoomRegion: (id: string, patch: Partial<ZoomRegion>, coalesce?: string) =>
+      dispatch({ type: "patchZoomRegion", id, patch, coalesce }),
+    deleteZoomRegion: (id: string) => dispatch({ type: "deleteZoomRegion", id }),
+    setZoomRegions: (regions: ZoomRegion[]) => dispatch({ type: "setZoomRegions", regions }),
     patchCaption: (srcStart: number, text: string, was: string) =>
       dispatch({ type: "patchCaption", srcStart, text, was }),
     patchCaptionRange: (fromSrcStart: number, toSrcStart: number, text: string, was: string) =>

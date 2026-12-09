@@ -7,6 +7,7 @@ import type {
   SceneCue,
   Segment,
   TimeMap,
+  ZoomRegion,
 } from "@ossclip/core/browser";
 import { removalSeams, type RemovalSeam } from "./cleanup";
 import type { OverlayMarker, SuggestionChip } from "./overlayLane";
@@ -169,6 +170,11 @@ export interface TimelineProps {
   resolvedRedactions?: readonly ResolvedRedaction[];
   redactionSelected?: string | null;
   onSelectRedaction?: (id: string | null) => void;
+  zoomRegions?: readonly ZoomRegion[];
+  zoomRegionSelected?: string | null;
+  onSelectZoomRegion?: (id: string | null) => void;
+  onAddZoom?: () => void;
+  onAutoZoom?: () => void;
   overlayMarkers?: readonly OverlayMarker[] | null;
   overlayWords?: readonly SfxWordAnchor[];
   overlaySelected?: string | null;

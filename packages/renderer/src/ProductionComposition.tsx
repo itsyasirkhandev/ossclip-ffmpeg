@@ -16,6 +16,7 @@ import {
   type ResolvedScreenFocus,
   type SceneCue,
   type Theme,
+  type ZoomRegion,
   type ZoomSegment,
 } from "@ossclip/core/browser";
 
@@ -46,6 +47,7 @@ export interface ProductionCompProps {
   face?: FaceCrop | null;
   /** Micro zoom punches from phrase boundaries (FINDINGS §15). */
   zoomPlan?: ZoomSegment[];
+  zoomRegions?: ZoomRegion[];
   /** Comment-CTA word — quoted+capitalized in captions at the ask (FINDINGS §16). */
   ctaKeyword?: string;
   /** When the ask is on screen; without it the keyword is never styled (§22). */
@@ -334,6 +336,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     settings,
     face,
     zoomPlan,
+    zoomRegions,
     sourceTextRegions,
     contentTimeline,
     framingTimeline,
@@ -416,6 +419,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
         theme={theme}
         face={face}
         zoomPlan={zoomPlan}
+        zoomRegions={zoomRegions}
         sourceTextRegions={sourceTextRegions}
         contentTimeline={contentTimeline}
         framingTimeline={framingTimeline}

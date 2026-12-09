@@ -7,6 +7,7 @@ import type {
   FramingSegment,
   SceneCue,
   Theme,
+  ZoomRegion,
   ZoomSegment,
 } from "@ossclip/core/browser";
 import {
@@ -14,6 +15,7 @@ import {
   frameBorderCss,
   frameGeometry,
   frameShadowCss,
+  zoomRegionTransformAt,
   zoomScaleAt,
 } from "@ossclip/core/browser";
 import { activeCueAt, backdropOpacityAt, contentTransformFor, videoSlotAt } from "./stage";
@@ -47,6 +49,8 @@ export const VideoStage: React.FC<{
   face?: FaceCrop | null;
   /** Micro zoom punches (FINDINGS §15), precomputed from phrase boundaries. */
   zoomPlan?: ZoomSegment[];
+  /** User-placed or auto-generated zoom regions with focal point & easing. */
+  zoomRegions?: ZoomRegion[];
   /**
    * Burned-in text in the source, in OUTPUT time. The crop window is nudged so
    * it never slices one of these bands in half (FINDINGS §36).
@@ -111,6 +115,7 @@ export const VideoStage: React.FC<{
   theme,
   face,
   zoomPlan,
+  zoomRegions,
   sourceTextRegions,
   contentTimeline,
   framingTimeline,
@@ -131,6 +136,7 @@ export const VideoStage: React.FC<{
     outFrame: { width, height },
     face,
     zoomPlan,
+    zoomRegions,
     sourceTextRegions,
     sourceSize,
     sourceFit,
@@ -289,6 +295,7 @@ function resolveAutoZoom(
 
 function resolveStageContentTransform(
   zoomPlan: ZoomSegment[] | undefined,
+  regionScale: number,
   slot: ReturnType<typeof videoSlotAt>,
   userVideo: SceneCue["video"],
   fitContain: boolean,
@@ -296,7 +303,7 @@ function resolveStageContentTransform(
 ): string | undefined {
   const uv = userVideo ?? {};
   const zoom = resolveAutoZoom(zoomPlan, slot, uv.autoZoom !== false, fitContain, t);
-  return contentTransformFor(zoom, uv.scale ?? 1, uv.dx ?? 0, uv.dy ?? 0);
+  return contentTransformFor(zoom * regionScale, uv.scale ?? 1, uv.dx ?? 0, uv.dy ?? 0);
 }
 
 function buildStageSlotStyle(
@@ -339,13 +346,15 @@ function buildStageMediaStyle(
   slot: ReturnType<typeof videoSlotAt>,
   gradeId: string | null,
   contentTransform: string | undefined,
+  originX = 0.5,
+  originY = 0.4,
 ): React.CSSProperties {
   return {
     position: "absolute",
     inset: 0,
     filter: stageFilterFor(gradeId, slot.blurPx),
     transform: contentTransform,
-    transformOrigin: "50% 40%",
+    transformOrigin: `${originX * 100}% ${originY * 100}%`,
     ["--ossclip-obj-y" as string]: `${slot.objectPosY * 100}%`,
     ["--ossclip-obj-x" as string]: `${slot.objectPosX * 100}%`,
   };
@@ -357,6 +366,7 @@ function computeVideoStageState(args: {
   outFrame: { width: number; height: number };
   face?: FaceCrop | null;
   zoomPlan?: ZoomSegment[];
+  zoomRegions?: ZoomRegion[];
   sourceTextRegions?: Array<{ y: number; h: number; startSec: number; endSec: number }>;
   sourceSize?: { width: number; height: number };
   sourceFit: SourceFit;
@@ -364,13 +374,14 @@ function computeVideoStageState(args: {
   frameStyle?: FrameStyle;
   themeBg: string;
 }) {
-  const { cues, t, outFrame, face, zoomPlan, sourceTextRegions, sourceSize, sourceFit, colorGrade, frameStyle, themeBg } = args;
+  const { cues, t, outFrame, face, zoomPlan, zoomRegions, sourceTextRegions, sourceSize, sourceFit, colorGrade, frameStyle, themeBg } = args;
   const { chrome, stageBox, slot, wPx, hPx } = resolveStageGeometry(
     cues, t, outFrame, face, sourceTextRegions, sourceSize, frameStyle,
   );
   const activeCue = activeCueAt(cues, t);
   const fitContain = sourceFit === "contain" && sourceSize !== undefined;
-  const contentTransform = resolveStageContentTransform(zoomPlan, slot, activeCue?.video, fitContain, t);
+  const regionZoom = zoomRegionTransformAt(zoomRegions, t);
+  const contentTransform = resolveStageContentTransform(zoomPlan, regionZoom.scale, slot, activeCue?.video, fitContain, t);
   const gradeId = colorGrade ? colorGradeFilterId(colorGrade) : null;
   return {
     chrome,
@@ -381,7 +392,7 @@ function computeVideoStageState(args: {
     fitContain,
     gradeId,
     slotStyle: buildStageSlotStyle(slot, wPx, hPx, fitContain && !chrome ? themeBg : undefined),
-    mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform),
+    mediaStyle: buildStageMediaStyle(slot, gradeId, contentTransform, regionZoom.activeId ? regionZoom.originX : 0.5, regionZoom.activeId ? regionZoom.originY : 0.4),
   };
 }
 

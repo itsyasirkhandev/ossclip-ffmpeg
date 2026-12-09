@@ -199,6 +199,8 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
     const rows = Math.max(arr(props.leftItems).length, arr(props.rightItems).length, 1);
     return (str(props.title) ? 160 : 110) + rows * 48;
   },
+  AnnotationSpotlight: (_props, _widthPx, heightPx) => (Number.isFinite(heightPx) ? heightPx * 0.9 : 480),
+  MetricChart: () => 340,
 };
 
 export function estimateHeightPx(
@@ -273,6 +275,8 @@ const MIN_WIDTH_ESTIMATORS: Partial<Record<SceneComponentId, (props: Record<stri
     return 140 + keysW + Math.max(str(props.label).length * 24, str(props.subtitle).length * 14);
   },
   SplitCompare: () => 560,
+  AnnotationSpotlight: () => 300,
+  MetricChart: () => 460,
 };
 
 export function estimateMinWidthPx(

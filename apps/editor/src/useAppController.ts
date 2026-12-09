@@ -23,6 +23,7 @@ import { identitySec, type PlayerProductionProps, type RawRenderProps } from "./
 import { useAppBaseState, type AppBaseState } from "./useAppBaseState";
 import { useAppProductionLoader } from "./useAppProductionLoader";
 import { useAppOverlayState } from "./useAppOverlayState";
+import { generateAutoZoomRegions, ZOOM_REGION_DEFAULTS, type ZoomRegion } from "@ossclip/core/browser";
 import { useAppCaptionMemos, useAppRedactionMemos } from "./useAppAuxMemos";
 import { safeSpansMap, useAppLiveMemos } from "./useAppLiveMemos";
 
@@ -93,6 +94,8 @@ function useAppSfxMemos(
     sfxSelection,
     autoRedactions,
     redactionSelection,
+    zoomRegionSelection,
+    setZoomRegionSelection,
     playerRef,
     selectRedaction,
   } = b;
@@ -130,7 +133,49 @@ function useAppSfxMemos(
     });
     selectRedaction(id);
   }, [live, clock, autoRedactions, edits, selectRedaction, playerRef]);
-  return { sfxWords, sfxSceneStarts, sfxMarkers, selectedSfx, selectedRedaction, addBlurAtPlayhead };
+  const zoomRegions = edits.doc.zoomRegions ?? [];
+  const selectedZoomRegion = useMemo(
+    () => zoomRegions.find((r) => r.id === zoomRegionSelection) ?? null,
+    [zoomRegions, zoomRegionSelection],
+  );
+  const addZoomAtPlayhead = useCallback(() => {
+    if (!live) return;
+    const tOut = (playerRef.current?.getCurrentFrame() ?? 0) / live.settings.fps;
+    const startSec = Math.max(0, Math.round(tOut * 100) / 100);
+    const endSec = Math.min(live.outputDurationSec, Math.round((startSec + 2.5) * 100) / 100);
+    if (endSec <= startSec + 0.2) return;
+    const existingIds = new Set(zoomRegions.map((r) => r.id));
+    let n = zoomRegions.length + 1;
+    while (existingIds.has(`zoom-${n}`)) n += 1;
+    const id = `zoom-${n}`;
+    edits.addZoomRegion({
+      id,
+      startSec,
+      endSec,
+      ...ZOOM_REGION_DEFAULTS,
+    });
+    setZoomRegionSelection(id);
+  }, [live, playerRef, zoomRegions, edits, setZoomRegionSelection]);
+
+  const runAutoZoom = useCallback(() => {
+    if (!live) return;
+    const generated = generateAutoZoomRegions(live.sceneCues ?? [], live.outputDurationSec);
+    if (generated.length === 0) return;
+    edits.setZoomRegions(generated);
+    setZoomRegionSelection(generated[0]!.id);
+  }, [live, edits, setZoomRegionSelection]);
+
+  return {
+    sfxWords,
+    sfxSceneStarts,
+    sfxMarkers,
+    selectedSfx,
+    selectedRedaction,
+    selectedZoomRegion,
+    addBlurAtPlayhead,
+    addZoomAtPlayhead,
+    runAutoZoom,
+  };
 }
 
 function buildAddGraphicCheck(
