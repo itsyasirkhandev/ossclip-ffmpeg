@@ -34,17 +34,17 @@ const STAGE_META_BUILDERS: Record<StageKind, (title: string, frameIndex: number)
     badge: `[${NEURAL_FRAMES[frameIndex % NEURAL_FRAMES.length] ?? "◈◇◇◇"}]`,
   }),
   whisper: (_title, frameIndex) => ({
-    label: "WHISPER ASR ENGINE // NEURAL PHONEME STREAM",
+    label: "WHISPER ASR ENGINE",
     color: "cyan",
     badge: EQUALIZER_FRAMES[frameIndex % EQUALIZER_FRAMES.length] ?? " ▂▃▅▆▇█",
   }),
   audio: (_title, frameIndex) => ({
-    label: "ANALOG SYNTH AUDIO OSCILLOSCOPE",
+    label: "AUDIO OSCILLOSCOPE",
     color: "yellow",
     badge: `[${buildWaveStrip(frameIndex, 12)}]`,
   }),
   master: (_title, frameIndex) => ({
-    label: "MASTERING AUDIO // EBU R128 DUAL-PASS LOUDNORM",
+    label: "MASTERING AUDIO",
     color: "green",
     badge: SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length] ?? "⠋",
   }),
@@ -64,24 +64,26 @@ export function StageMonitorView({
 }: StageMonitorViewProps) {
   const meta = STAGE_META_BUILDERS[type](title, frameIndex);
   const spinner = SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length] ?? "⠋";
+  const maxWidth = Math.max(20, (process.stdout.columns || 80) - 2);
 
   return (
-    <Box width={Math.min(76, Math.max(44, (process.stdout.columns || 80) - 4))} flexDirection="column" borderStyle="round" borderColor={meta.color} paddingX={2}>
-      <Box justifyContent="space-between">
-        <Box>
-          <Text bold color={meta.color}>
-            {meta.label}
-          </Text>
-          <Text> </Text>
-          <Text color={TUI_COLORS.accent}>{meta.badge}</Text>
-        </Box>
-        <Text color={TUI_COLORS.muted}>{elapsedSec.toFixed(1)}s</Text>
-      </Box>
-      <Box>
+    <Box width={maxWidth} flexDirection="row">
+      <Box flexShrink={0}>
         <Text color={meta.color}>{spinner} </Text>
+        <Text bold color={meta.color}>
+          {meta.label}
+        </Text>
+        <Text> </Text>
+        <Text color={TUI_COLORS.accent}>{meta.badge}</Text>
+        <Text color={TUI_COLORS.muted}> · </Text>
+      </Box>
+      <Box flexShrink={1}>
         <Text color={TUI_COLORS.text} wrap="truncate-end">
           {subtitle}
         </Text>
+      </Box>
+      <Box flexShrink={0}>
+        <Text color={TUI_COLORS.muted}> ({elapsedSec.toFixed(1)}s)</Text>
       </Box>
     </Box>
   );
@@ -130,8 +132,9 @@ function computeRenderMetrics(props: RenderHudViewProps) {
 
 export function RenderHudView(props: RenderHudViewProps) {
   const m = computeRenderMetrics(props);
+  const maxWidth = Math.min(76, Math.max(24, (process.stdout.columns || 80) - 2));
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={2}>
+    <Box width={maxWidth} flexDirection="column" borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={2}>
       <Box justifyContent="space-between">
         <Text bold color={TUI_COLORS.accent}>
           FFMPEG RENDER ENGINE
