@@ -177,6 +177,8 @@ describe("Ink StageMonitorView and RenderHudView", () => {
     expect(output).toContain("WHISPER ASR ENGINE");
     expect(output).toContain("Decoding audio chunks");
     expect(output).toContain("4.5s");
+    expect(output.split("\n")).toHaveLength(1);
+    expect(output).not.toContain("╭");
     unmount();
   });
 
