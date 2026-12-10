@@ -4,6 +4,7 @@ import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import sharp from "sharp";
 import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
+import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
 
 const RASTER_BATCH_SIZE = 4;
@@ -149,7 +150,7 @@ async function encodePngSequenceToMp4(
   outPath: string,
   opts?: RenderIsometricDiagramOptions,
 ): Promise<string> {
-  const ffmpegBin = opts?.ffmpegPath ?? "ffmpeg";
+  const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
   const tmpPath = `${outPath}.tmp.${process.pid}.mp4`;
   const args = buildFfmpegPipeArgs(spec.fps, tmpPath);
   const child = spawn(ffmpegBin, args, {

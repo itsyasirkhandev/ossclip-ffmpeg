@@ -133,6 +133,7 @@ async function rasterizeIsometricSceneCue(
   cue: SceneCue,
   frame: { width: number; height: number },
   outDir: string,
+  ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const slot = graphicSlotFor(cue, frame);
   const w = Math.max(2, Math.round((slot.w * frame.width) / 2) * 2);
@@ -149,7 +150,7 @@ async function rasterizeIsometricSceneCue(
   const hash = sha1Short(JSON.stringify(parsed.data));
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.mp4`);
   if (!existsSync(filePath)) {
-    await renderIsometricDiagramClip(parsed.data, filePath, { workDir: outDir });
+    await renderIsometricDiagramClip(parsed.data, filePath, { workDir: outDir, ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}) });
   }
   return {
     ...buildBaseGraphicSpec(cue, filePath, {
@@ -169,9 +170,10 @@ async function rasterizeSingleCue(
   frame: { width: number; height: number },
   publicDir: string,
   outDir: string,
+  ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
   if (cue.component === "IsometricDiagram") {
-    return rasterizeIsometricSceneCue(cue, frame, outDir);
+    return rasterizeIsometricSceneCue(cue, frame, outDir, ffmpegBin);
   }
   const screenshotDataUri = await resolveScreenshotDataUri(cue, publicDir);
   const svg = renderSceneGraphicSvg(cue, theme, frame, screenshotDataUri);
@@ -209,6 +211,7 @@ export async function rasterizeSceneGraphics(
   frame: { width: number; height: number },
   publicDir: string,
   graphicsHidden?: boolean,
+  ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec[]> {
   if (graphicsOff(graphicsHidden)) return [];
   const graphicCues = cues.filter(
@@ -220,7 +223,7 @@ export async function rasterizeSceneGraphics(
   await mkdir(outDir, { recursive: true });
 
   const results = await Promise.all(
-    graphicCues.map((cue) => rasterizeSingleCue(cue, theme, frame, publicDir, outDir)),
+    graphicCues.map((cue) => rasterizeSingleCue(cue, theme, frame, publicDir, outDir, ffmpegBin)),
   );
   return results.filter((spec): spec is FfmpegSceneGraphicSpec => spec !== null);
 }
