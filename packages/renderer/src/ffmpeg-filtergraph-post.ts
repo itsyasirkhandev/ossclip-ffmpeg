@@ -1,5 +1,5 @@
 import { escapeFilterPath } from "./ffmpeg-subtitles";
-import { parseCssColor, type ZoomRegion } from "@ossclip/core/browser";
+import type { ZoomRegion } from "@ossclip/core/browser";
 import { appendZoomRegionFilters } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
@@ -60,13 +60,6 @@ export function isValidSceneGraphic(g: FfmpegSceneGraphicSpec): boolean {
     g.w >= 2 &&
     g.h >= 2
   );
-}
-
-function toFfmpegHexColor(cssColor: string | undefined): string {
-  const parsed = cssColor ? parseCssColor(cssColor) : undefined;
-  if (!parsed) return "0x0B0B0E";
-  const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
-  return `0x${hex(parsed.r)}${hex(parsed.g)}${hex(parsed.b)}`;
 }
 
 function resolvePositiveFps(fps: number | undefined): number {
@@ -189,55 +182,6 @@ export function appendOverlayFilters(
   return { videoOutLabel: finalLabel, overlayInputs };
 }
 
-function appendSceneGraphicScrim(
-  filterParts: string[],
-  sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>,
-  curLabel: string,
-  nextIdx: number,
-  i: number,
-  g: FfmpegSceneGraphicSpec,
-  box: { x: number; y: number; w: number; h: number },
-  enable: string,
-): { videoOutLabel: string; nextIdx: number } {
-  const scrimHex = toFfmpegHexColor(g.scrimBgHex);
-  const mainSplit = `[sgsc_m${i}]`;
-  const srcSplit = `[sgsc_s${i}]`;
-  const blurLabel = `[sgsc_b${i}]`;
-  filterParts.push(`${curLabel}split=2${mainSplit}${srcSplit}`);
-  const isEvenBox = (box.x & 1) === 0 && (box.y & 1) === 0 && (box.w & 1) === 0 && (box.h & 1) === 0;
-  let cropAndRgba: string;
-  if (isEvenBox) {
-    cropAndRgba = `crop=${box.w}:${box.h}:${box.x}:${box.y},format=rgba`;
-  } else {
-    const yuvX = box.x - (box.x & 1);
-    const yuvY = box.y - (box.y & 1);
-    const offX = box.x - yuvX;
-    const offY = box.y - yuvY;
-    const yuvW = box.w + offX + ((box.w + offX) & 1);
-    const yuvH = box.h + offY + ((box.h + offY) & 1);
-    cropAndRgba = `crop=w='min(iw-${yuvX},${yuvW})':h='min(ih-${yuvY},${yuvH})':x=${yuvX}:y=${yuvY},format=rgba,crop=${box.w}:${box.h}:${offX}:${offY}`;
-  }
-  filterParts.push(
-    `${srcSplit}${cropAndRgba},` +
-      `gblur=sigma=7:enable='${enable}',` +
-      `drawbox=x=0:y=0:w=iw:h=ih:color=${scrimHex}@0.55:t=fill:enable='${enable}'${blurLabel}`,
-  );
-  let scrimReady = blurLabel;
-  let updatedIdx = nextIdx;
-  if (g.scrimMaskPath) {
-    const maskIdx = updatedIdx++;
-    sceneGraphicInputs.push({ filePath: g.scrimMaskPath, loop: false });
-    const maskedLabel = `[sgsc_k${i}]`;
-    filterParts.push(`${blurLabel}[${maskIdx}:v]alphamerge=enable='${enable}'${maskedLabel}`);
-    scrimReady = maskedLabel;
-  }
-  const afterScrim = `[sgsc_out${i}]`;
-  filterParts.push(
-    `${mainSplit}${scrimReady}overlay=x=${box.x}:y=${box.y}:enable='${enable}':eof_action=pass${afterScrim}`,
-  );
-  return { videoOutLabel: afterScrim, nextIdx: updatedIdx };
-}
-
 function appendSingleSceneGraphic(
   filterParts: string[],
   sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>,
@@ -259,13 +203,8 @@ function appendSingleSceneGraphic(
     h: Math.max(2, Math.round(g.h)),
   };
 
-  let label = curLabel;
+  const label = curLabel;
   let idx = nextIdx;
-  if (g.overVideo) {
-    const scrim = appendSceneGraphicScrim(filterParts, sceneGraphicInputs, label, idx, i, g, box, enable);
-    label = scrim.videoOutLabel;
-    idx = scrim.nextIdx;
-  }
 
   const graphicIdx = idx++;
   // Decode and scale static scene PNG once, then loop in memory for fade timing.

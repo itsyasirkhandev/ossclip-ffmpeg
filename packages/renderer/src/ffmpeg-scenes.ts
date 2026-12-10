@@ -20,19 +20,13 @@ export interface FfmpegSceneGraphicSpec {
   y: number;
   w: number;
   h: number;
-  /** True for lower-third and full-bleed (over-video frosted scrim with backdrop blur). */
-  overVideo: boolean;
   isVideo?: boolean;
-  scrimBgHex?: string;
-  scrimRadiusPx?: number;
-  scrimMaskPath?: string;
   transition?: SceneCue["transition"];
   textAnimation?: SceneCue["textAnimation"];
 }
 
 const ENTER_SEC = 0.3;
 const EXIT_SEC = 0.3;
-const OVER_VIDEO_LAYOUTS = new Set<SceneCue["layout"]>(["lower-third", "full-bleed"]);
 
 function entranceExitSec(durationSec: number): { enterSec: number; exitSec: number } {
   if (durationSec <= 0) return { enterSec: 0, exitSec: 0 };
@@ -90,23 +84,6 @@ async function writeCachedSvgPng(svg: string, outPath: string): Promise<string> 
   return outPath;
 }
 
-async function ensureScrimMaskPng(
-  outDir: string,
-  w: number,
-  h: number,
-  radiusPx: number,
-): Promise<string> {
-  const rx = Math.max(0, Math.min(radiusPx, Math.min(w, h) / 2));
-  const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">`,
-    `<rect x="0" y="0" width="${w}" height="${h}" rx="${rx}" ry="${rx}" fill="#FFFFFF"/>`,
-    `</svg>`,
-  ].join("");
-  const hash = sha1Short(svg);
-  const maskPath = join(outDir, `scrim-mask.${w}x${h}.${hash}.png`);
-  return writeCachedSvgPng(svg, maskPath);
-}
-
 function buildBaseGraphicSpec(
   cue: SceneCue,
   filePath: string,
@@ -159,7 +136,6 @@ async function rasterizeIsometricSceneCue(
       w,
       h,
     }),
-    overVideo: false,
     isVideo: true,
   };
 }
@@ -185,24 +161,12 @@ async function rasterizeSingleCue(
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${sha1Short(svg)}.png`);
   await writeCachedSvgPng(svg, filePath);
 
-  const base = buildBaseGraphicSpec(cue, filePath, {
+  return buildBaseGraphicSpec(cue, filePath, {
     x: Math.round(slot.x * frame.width),
     y: Math.round(slot.y * frame.height),
     w,
     h,
   });
-
-  if (!OVER_VIDEO_LAYOUTS.has(cue.layout)) {
-    return { ...base, overVideo: false };
-  }
-  const scrimMaskPath = await ensureScrimMaskPng(outDir, w, h, theme.radiusPx);
-  return {
-    ...base,
-    overVideo: true,
-    scrimBgHex: theme.bg,
-    scrimRadiusPx: theme.radiusPx,
-    scrimMaskPath,
-  };
 }
 
 export async function rasterizeSceneGraphics(

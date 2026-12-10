@@ -121,7 +121,7 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
     expect(graph.filterComplex).toContain("[vhead]scale=1080:1920");
     expect(graph.filterComplex).not.toContain("concat=n=");
   });
-  it("decodes static graphics/overlays/cover once before looping and gates scrim filters with enable", () => {
+  it("decodes static graphics/overlays/cover once before looping without an over-video scrim", () => {
     const graph = buildFfmpegFilterGraph({
       width: 1920,
       height: 1080,
@@ -138,9 +138,6 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
           y: 756,
           w: 1190,
           h: 194,
-          overVideo: true,
-          scrimBgHex: "#0B0B0E",
-          scrimMaskPath: "/pub/scenes/mask.png",
         },
       ],
       overlays: [
@@ -152,8 +149,9 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
 
     expect(graph.sceneGraphicInputs.every((i) => !i.loop)).toBe(true);
     expect(graph.filterComplex).toContain("loop=loop=-1:size=1:start=0,setpts=N/(30*TB)");
-    expect(graph.filterComplex).toContain("gblur=sigma=7:enable='between(t,10.000,15.000)'");
-    expect(graph.filterComplex).toContain("alphamerge=enable='between(t,10.000,15.000)'");
+    expect(graph.filterComplex).not.toContain("gblur=sigma=7");
+    expect(graph.filterComplex).not.toContain("alphamerge");
+    expect(graph.sceneGraphicInputs).toHaveLength(1);
 
     const args = buildFfmpegRenderArgs({
       inputVideo: "/pub/video.mp4",
