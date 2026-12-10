@@ -275,3 +275,21 @@ describe("captionWordsDiffer", () => {
     expect(captionWordsDiffer(w("a", "b"), w("ab"))).toBe(true);
   });
 });
+
+describe("initial-consonant mishearing tolerance", () => {
+  it("accepts parcel -> Vercel where only the initial consonant differs and the skeleton tail matches", () => {
+    const tr = {
+      language: "en",
+      words: [
+        { text: "deploy", start: 0, end: 0.4 },
+        { text: "on", start: 0.4, end: 0.6 },
+        { text: "parcel", start: 0.6, end: 1.1 },
+      ],
+    };
+    const { transcript, applied } = applyRepairs(tr, [
+      { startWord: 2, endWord: 2, heard: "parcel", correction: "Vercel" },
+    ]);
+    expect(applied[0]!.applied).toBe(true);
+    expect(transcript.words[2]!.text).toBe("Vercel");
+  });
+});

@@ -237,6 +237,10 @@ export function soundsSimilar(a: string, b: string, floor = SOUNDS_LIKE_FLOOR): 
     // empty and a non-Latin spoken word scores ~0 against it regardless.
     return textSimilarity(a, b) >= TEXT_SIMILARITY_FLOOR;
   }
-  if (ka[0] !== kb[0]) return false;
-  return soundsLike(a, b) >= floor;
+  const score = soundsLike(a, b);
+  if (ka[0] !== kb[0]) {
+    const tailMatch = ka.length >= 3 && ka.slice(1) === kb.slice(1);
+    return tailMatch && score >= Math.max(floor, 0.7);
+  }
+  return score >= floor;
 }
