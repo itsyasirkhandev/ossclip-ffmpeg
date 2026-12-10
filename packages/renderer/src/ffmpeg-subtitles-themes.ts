@@ -207,7 +207,7 @@ export function formatInactiveAssWord(
   if (isCreatorBrandLogoWord(spec, text)) return `{\alpha&HFF&}OO${resetTag}`;
   const tags = `${alpha}${color}${glow}${scale}`;
   const wordOut = tags ? `{${tags}}${text}${resetTag}` : text;
-  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
+  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
 }
 
 function resolveActiveColorTag(
@@ -270,7 +270,7 @@ export function formatActiveAssWord(args: {
   const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
   const wordOut = `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
-  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
+  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
 }
 
 export function roundedRectAssPath(width: number, height: number, radius: number): string {
@@ -420,7 +420,7 @@ function mapCreatorOverlayWords(args: {
       const popTag =
         idx === activeIndex ? `\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})` : "";
       const wordOut = `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
-      return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
+      return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
     })
     .join(" ");
 }
