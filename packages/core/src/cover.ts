@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod/v4";
+import { CoverStyleIdSchema } from "./cover-headline";
 import { run } from "./exec";
 import { extractGrayFrame } from "./gray-frame";
 
@@ -23,7 +24,14 @@ import { extractGrayFrame } from "./gray-frame";
 // `coverHeadline` at runtime through @ossclip/core/browser, which forbids a
 // node built-in anywhere in its graph. Re-exported here so `@ossclip/core`'s
 // surface is exactly what it was.
-export { COVER_MAX_WORDS, coverHeadline } from "./cover-headline";
+export {
+  COVER_MAX_WORDS,
+  COVER_STYLE_IDS,
+  CoverStyleIdSchema,
+  coverHeadline,
+  splitCoverPillHeadline,
+  type CoverStyleId,
+} from "./cover-headline";
 
 /**
  * What the cover step should emit.
@@ -357,6 +365,8 @@ export const CoverProvenanceSchema = z.object({
   /** The OUTPUT frame the cover belongs to (R16 §76) — a landscape render
    * gets a landscape cover, and a rebuild must not revert to 1080×1920. */
   size: z.object({ width: z.number(), height: z.number() }),
+  /** Cover layout style (`banner` default | `pill`). */
+  style: CoverStyleIdSchema.optional(),
   /** Absolute path of the written `.cover.jpg`. */
   out: z.string(),
 });

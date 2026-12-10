@@ -244,6 +244,8 @@ export interface OssclipConfig {
    * produce.ts), never coerced.
    */
   captionTheme?: string;
+  /** Default cover layout style (`banner` default | `pill`). */
+  coverStyle?: string;
   /**
    * Run AI caption choreography (`--choreograph-captions`) on every produce
    * run when true. `--choreograph-captions` / `--no-choreograph-captions` win

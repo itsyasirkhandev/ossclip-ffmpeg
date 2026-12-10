@@ -8,6 +8,7 @@ export const CAPTION_THEME_IDS = [
   "punch",
   "boxed",
   "minimal",
+  "creator",
 ] as const;
 
 export const CaptionThemeIdSchema = z.enum(CAPTION_THEME_IDS);

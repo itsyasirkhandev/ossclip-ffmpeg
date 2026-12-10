@@ -14,7 +14,8 @@ import {
   footNote,
   confirmBtn,
 } from "./coverPanelStyles";
-import { COVER_MAX_WORDS, type Segment } from "@ossclip/core/browser";
+import { type CoverStyleId, type Segment } from "@ossclip/core/browser";
+import { CoverHeadlineField, CoverStyleSection } from "./CoverPanelSections";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse, formatErrorMessage } from "./editorApi";
 import {
@@ -185,35 +186,11 @@ const CoverNotesAndError: React.FC<{ notes: string[]; applyError: string | null 
   </>
 );
 
-const CoverHeadlineField: React.FC<{
-  text: string;
-  headline: ReturnType<typeof headlinePreview>;
-  onTextChange: (v: string) => void;
-}> = ({ text, headline, onTextChange }) => (
-  <div style={{ marginTop: 16 }}>
-    <label htmlFor="cover-text-input" style={labelStyle}>
-      Headline (up to {COVER_MAX_WORDS} words)
-    </label>
-    <input
-      id="cover-text-input"
-      data-testid="cover-text-input"
-      type="text"
-      value={text}
-      onChange={(e) => onTextChange(e.target.value)}
-      style={textInput}
-    />
-    {headline.trimmed ? (
-      <div data-testid="cover-headline-preview" style={{ ...footNote, marginTop: 6 }}>
-        Will render as: “{headline.preview}”
-      </div>
-    ) : null}
-  </div>
-);
-
 const CoverFormBody: React.FC<{
   previewUrl: string | null;
   imageUrl: string | null;
   text: string;
+  style: CoverStyleId;
   atRaw: string;
   from: CoverFrom;
   busy: boolean;
@@ -224,6 +201,7 @@ const CoverFormBody: React.FC<{
   headline: ReturnType<typeof headlinePreview>;
   sourceOption: ReturnType<typeof sourceFrameOption>;
   onTextChange: (v: string) => void;
+  onStyleChange: (v: CoverStyleId) => void;
   onAtRawChange: (v: string) => void;
   onUsePlayhead: () => void;
   onToggleFrom: (next: CoverFrom) => void;
@@ -231,6 +209,7 @@ const CoverFormBody: React.FC<{
   previewUrl,
   imageUrl,
   text,
+  style,
   atRaw,
   from,
   busy,
@@ -241,6 +220,7 @@ const CoverFormBody: React.FC<{
   headline,
   sourceOption,
   onTextChange,
+  onStyleChange,
   onAtRawChange,
   onUsePlayhead,
   onToggleFrom,
@@ -248,6 +228,7 @@ const CoverFormBody: React.FC<{
   <>
     <CoverImagePreview previewUrl={previewUrl} imageUrl={imageUrl} />
     <CoverHeadlineField text={text} headline={headline} onTextChange={onTextChange} />
+    <CoverStyleSection style={style} onStyleChange={onStyleChange} />
     <CoverFrameSection
       atRaw={atRaw}
       from={from}
@@ -372,6 +353,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
   const [info, setInfo] = useState<CoverInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [style, setStyle] = useState<CoverStyleId>("banner");
   const [atRaw, setAtRaw] = useState("");
   const [from, setFrom] = useState<CoverFrom>("final");
   const cutlistRef = useRef<Segment[]>([]);
@@ -389,6 +371,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
         cutlistRef.current = body.cutlist ?? [];
         if (body.provenance) {
           setText(body.provenance.text);
+          setStyle(body.provenance.style ?? "banner");
           if (sourceFrameOption(body.provenance).enabled) setFrom(body.provenance.frame.source);
         }
       })
@@ -408,6 +391,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
       persistedText: info?.provenance?.text ?? null,
       atSec: at.ok ? at.atSec : undefined,
       from,
+      style,
     });
 
   const onApply = (): Promise<void> =>
@@ -454,6 +438,8 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
     loadError,
     text,
     setText,
+    style,
+    setStyle,
     atRaw,
     onAtRawChange: (v: string) => {
       setAtRaw(v);
@@ -541,6 +527,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
         previewUrl={s.previewUrl}
         imageUrl={s.imageUrl}
         text={s.text}
+        style={s.style}
         atRaw={s.atRaw}
         from={s.from}
         busy={s.busy}
@@ -551,6 +538,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
         headline={s.headline}
         sourceOption={s.sourceOption}
         onTextChange={s.setText}
+        onStyleChange={s.setStyle}
         onAtRawChange={s.onAtRawChange}
         onUsePlayhead={s.onUsePlayhead}
         onToggleFrom={s.onToggleFrom}

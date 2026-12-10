@@ -26,10 +26,10 @@ import {
   type OccupiedRegion,
 } from "@ossclip/scenes/geometry";
 import type { CoverCompProps } from "./CoverComposition";
-import { coverBannerMetrics } from "./cover-metrics";
 import {
   buildActiveWordPillDrawing,
   cssColorToAss,
+  escapeAssText,
   formatActiveAssWord,
   formatAssStyleLine,
   formatInactiveAssWord,
@@ -82,10 +82,6 @@ function formatAssTime(sec: number): string {
   const m = totalMin % 60;
   const h = Math.floor(totalMin / 60);
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
-}
-
-function escapeAssText(text: string): string {
-  return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
 }
 
 export function escapeFilterPath(p: string): string {
@@ -325,7 +321,7 @@ function renderWordsBody(
             resetTag: ctx.resetTag,
             popMs: CAPTION_POP_MS,
           })
-        : formatInactiveAssWord(text, words[idx]!, ctx.spec, ctx.resetTag),
+        : formatInactiveAssWord(text, words[idx]!, ctx.spec, ctx.resetTag, ctx.accentAss),
     )
     .join(" ");
 }
@@ -477,6 +473,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   );
 }
 
+export { generateCoverAss } from "./ffmpeg-cover-ass";
+
 export function generateAssSubtitles(
   lines: readonly CaptionLine[],
   width: number,
@@ -506,69 +504,3 @@ export function resolveCaptionFontsDir(
   return undefined;
 }
 
-function formatCoverHeadline(words: readonly string[]): string {
-  if (words.length <= 4) {
-    return escapeAssText(words.join(" ").toUpperCase());
-  }
-  const mid = Math.ceil(words.length / 2);
-  const line1 = escapeAssText(words.slice(0, mid).join(" ").toUpperCase());
-  const line2 = escapeAssText(words.slice(mid).join(" ").toUpperCase());
-  return `${line1}\\N${line2}`;
-}
-
-function coverBylineFragments(
-  byline: string | undefined,
-  fontName: string,
-  fgHex: string | undefined,
-  width: number,
-  height: number,
-  posX: number,
-  posY: number,
-  rectH: number,
-): { style: string; event: string } {
-  const trimmed = byline?.trim();
-  if (!trimmed) return { style: "", event: "" };
-  const bylineSize = Math.round(34 * (Math.min(width, height) / 1080));
-  const bylineFg = cssColorToAss(fgHex, "&H00FFFFFF&");
-  const bylineY = posY + Math.round(rectH * height * 0.35);
-  return {
-    style: `Style: Byline,${fontName},${bylineSize},${bylineFg},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,8,5,30,30,30,1\n`,
-    event: `Dialogue: 0,0:00:00.00,0:00:05.00,Byline,,0,0,0,,{\\pos(${posX},${bylineY})}${escapeAssText(trimmed.toUpperCase())}\n`,
-  };
-}
-
-/**
- * Pure generator for the cover still's ASS script (FINDINGS §31).
- */
-export function generateCoverAss(props: CoverCompProps): string {
-  const width = props.frame?.width ?? 1080;
-  const height = props.frame?.height ?? 1920;
-  const { words, fontSize, rect } = coverBannerMetrics(props.text, { width, height }, props.face);
-  const posX = Math.round((rect.x + rect.w / 2) * width);
-  const posY = Math.round((rect.y + rect.h / 2) * height);
-  const formattedText = formatCoverHeadline(words);
-
-  const theme = props.theme ?? defaultTheme;
-  const fontName =
-    theme.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Arial Black";
-  const textAss = cssColorToAss(theme.bg, "&H000E0B0B&");
-  const boxAss = cssColorToAss(theme.fg, "&H00FFFFFF&");
-  const outline = Math.round(fontSize * 0.35);
-  const byline = coverBylineFragments(props.byline, fontName, theme.fg, width, height, posX, posY, rect.h);
-
-  return `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${width}
-PlayResY: ${height}
-ScaledBorderAndShadow: yes
-WrapStyle: 2
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Banner,${fontName},${fontSize},${textAss},&H000000FF,${boxAss},${boxAss},-1,0,0,0,100,100,0,0,3,${outline},0,5,30,30,30,1
-${byline.style}
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:05.00,Banner,,0,0,0,,{\\pos(${posX},${posY})}${formattedText}
-${byline.event}`;
-}

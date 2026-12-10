@@ -2,6 +2,7 @@ import type {
   AudioEnhancePreset,
   CaptionThemeId,
   CleanupLevel,
+  CoverStyleId,
   LlmEffort,
   OcrWorkerLike,
   ProviderName,
@@ -143,6 +144,8 @@ export interface ProduceOptions {
   cover?: boolean;
   /** Explicit cover output path; `<out>.cover.jpg` when cover is on without one. */
   coverPath?: string;
+  /** Cover layout style (`banner` default | `pill`). */
+  coverStyle?: CoverStyleId;
   /**
    * `--cover-text-reset` — opt back into the GENERATED cover headline on a
    * workdir whose `cover.json` holds a user-typed one (`coverTextHold`).

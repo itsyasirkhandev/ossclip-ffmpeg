@@ -354,3 +354,16 @@ describe("estimateCaptionRows, captionBlockExtent, and overlayGeometryFor with e
     expect(geomHook.captionTopAt(0.5)!).toBeLessThan(geomDefault.captionTopAt(0.5)!);
   });
 });
+
+describe("creator caption theme spec", () => {
+  it("uses word-build, zero stroke, fade-in, and emphasis-only accent glow", () => {
+    const spec = resolveCaptionThemeSpec("creator", { accent: "#E066FF" }, "ltr", 64);
+    expect(spec.id).toBe("creator");
+    expect(spec.revealMode).toBe("word-build");
+    expect(spec.strokePx).toBe(0);
+    expect(spec.textTransform).toBe("none");
+    expect(spec.colorActiveWords).toBe("emphasis-only");
+    expect(spec.glowOnEmphasis).toBe(true);
+    expect(spec.fadeInSec).toBeGreaterThan(0);
+  });
+});

@@ -15,6 +15,11 @@ import {
   type CaptionLine,
 } from "../src/captions";
 import {
+  COVER_STYLE_IDS,
+  CoverStyleIdSchema,
+  splitCoverPillHeadline,
+} from "../src/cover-headline";
+import {
   applyCaptionEdits,
   applyCaptionRangeEdits,
   applyCaptionWordHides,
@@ -325,8 +330,8 @@ describe("CaptionThemeIdSchema & AI CaptionChoreography in buildCaptionLines", (
   const identity = (duration: number): TimeMap =>
     new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" } satisfies Segment]);
 
-  it("exposes the 5 deterministic caption theme presets", () => {
-    expect(CAPTION_THEME_IDS).toEqual(["default", "founder", "punch", "boxed", "minimal"]);
+  it("exposes the 6 deterministic caption theme presets", () => {
+    expect(CAPTION_THEME_IDS).toEqual(["default", "founder", "punch", "boxed", "minimal", "creator"]);
     for (const id of CAPTION_THEME_IDS) {
       expect(CaptionThemeIdSchema.safeParse(id).success).toBe(true);
     }
@@ -517,5 +522,26 @@ describe("CaptionThemeIdSchema & AI CaptionChoreography in buildCaptionLines", (
     expect(afterMergedRange[0]!.role).toBe("hook");
     expect(afterMergedRange[0]!.words.map((w) => w.text)).toEqual(["We", "LAUNCHED"]);
     expect(afterMergedRange[0]!.words[1]!.emphasisScale).toBeUndefined();
+  });
+});
+
+describe("CoverStyleIdSchema & splitCoverPillHeadline", () => {
+  it("exposes banner and pill cover styles", () => {
+    expect(COVER_STYLE_IDS).toEqual(["banner", "pill"]);
+    expect(CoverStyleIdSchema.safeParse("pill").success).toBe(true);
+    expect(CoverStyleIdSchema.safeParse("unknown").success).toBe(false);
+  });
+
+  it("splits headlines into top line and bottom accent pill", () => {
+    expect(splitCoverPillHeadline("")).toEqual({ top: "", pill: "" });
+    expect(splitCoverPillHeadline("WORK?")).toEqual({ top: "", pill: "WORK?" });
+    expect(splitCoverPillHeadline("Sketchy Ads WORK?")).toEqual({
+      top: "Sketchy Ads",
+      pill: "WORK?",
+    });
+    expect(splitCoverPillHeadline("How Sketchy Facebook Ads Actually Work")).toEqual({
+      top: "How Sketchy Facebook Ads",
+      pill: "Actually Work",
+    });
   });
 });

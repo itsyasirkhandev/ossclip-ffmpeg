@@ -118,6 +118,16 @@ export function resolveAssStyleMetrics(
         outline: Number((spec.strokePx * 0.5).toFixed(2)),
         shadow: Number(Math.max(1, (fontSize * 6) / 64).toFixed(2)),
       };
+    case "creator":
+      return {
+        fontSize,
+        bold,
+        borderStyle: 1,
+        outlineColorAss: "&H00000000&",
+        backColorAss: cssColorToAss("rgba(0,0,0,0.75)", "&H40000000&"),
+        outline: 0,
+        shadow: Number(((fontSize * 12) / 64 / 3).toFixed(2)),
+      };
     case "default":
       return {
         fontSize,
@@ -178,11 +188,19 @@ export function formatInactiveAssWord(
   word: CaptionWord,
   spec: CaptionThemeSpec,
   resetTag: string,
+  accentAss?: string,
 ): string {
   const emph = word.emphasisScale ?? 1;
+  const isEmphasized = emph >= 1.15;
   const alpha = inactiveAlphaTag(spec);
   const scale = emph !== 1 ? `\\fscx${Math.round(emph * 100)}\\fscy${Math.round(emph * 100)}` : "";
-  const tags = `${alpha}${scale}`;
+  const color =
+    spec.colorActiveWords === "emphasis-only" && isEmphasized && accentAss ? `\\c${accentAss}` : "";
+  const glow =
+    spec.glowOnEmphasis && isEmphasized && accentAss
+      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
+      : "";
+  const tags = `${alpha}${color}${glow}${scale}`;
   return tags ? `{${tags}}${text}${resetTag}` : text;
 }
 
@@ -196,19 +214,32 @@ export function formatActiveAssWord(args: {
 }): string {
   const { text, word, spec, accentAss, resetTag, popMs } = args;
   const emph = word.emphasisScale ?? 1;
+  const isEmphasized = emph >= 1.15;
   const pill = activePillForAss(spec, emph);
   const basePct = Math.round(emph * 100);
   const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
-  const colorAss = pill ? cssColorToAss(pill.color, "&H000C0A0A&") : accentAss;
-  const alphaReset = activeAlphaResetTag(spec);
+  const useAccent = spec.colorActiveWords !== "emphasis-only" || isEmphasized;
+  const colorTag = pill
+    ? `\\c${cssColorToAss(pill.color, "&H000C0A0A&")}`
+    : useAccent
+      ? `\\c${accentAss}`
+      : "";
+  const fadeTag =
+    spec.fadeInSec && spec.fadeInSec > 0
+      ? `\\alpha&H99&\\t(0,${Math.round(spec.fadeInSec * 1000)},\\alpha&H00&)`
+      : activeAlphaResetTag(spec);
+  const glowTag =
+    spec.glowOnEmphasis && isEmphasized
+      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
+      : "";
   const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
   const rotateTag =
     pill && pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
-  return `{\\c${colorAss}${alphaReset}${clearTags}${rotateTag}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
+  return `{${colorTag}${fadeTag}${glowTag}${clearTags}${rotateTag}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
 }
 
-function roundedRectAssPath(width: number, height: number, radius: number): string {
+export function roundedRectAssPath(width: number, height: number, radius: number): string {
   const r = Math.max(0, Math.min(radius, Math.floor(width / 2), Math.floor(height / 2)));
   const k = Math.round(r * (1 - BEZIER_KAPPA));
   const w = Math.round(width);
@@ -330,4 +361,8 @@ export function buildActiveWordPillDrawing(args: {
     pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
 
   return `{\\an5\\pos(${Math.round(located.cx)},${Math.round(located.cy)})\\p1\\bord0\\shad0\\1c${bgAss}\\1a&H00&${rotateTag}}${path}{\\p0}`;
+}
+
+export function escapeAssText(text: string): string {
+  return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
 }

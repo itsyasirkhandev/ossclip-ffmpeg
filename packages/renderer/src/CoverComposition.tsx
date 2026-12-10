@@ -1,8 +1,8 @@
 import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
-import type { Theme } from "@ossclip/core/browser";
+import type { CoverStyleId, Theme } from "@ossclip/core/browser";
 import type { Rect } from "@ossclip/scenes";
-import { coverBannerMetrics } from "./cover-metrics";
+import { coverBannerMetrics, coverPillMetrics } from "./cover-metrics";
 
 /**
  * The cover image (FINDINGS §31): a frame from the take with a short,
@@ -34,6 +34,8 @@ export interface CoverCompProps {
    * The OUTPUT frame this cover belongs to (R16 §76).
    */
   frame?: { width: number; height: number };
+  /** Cover layout style ("banner" default | "pill"). */
+  style?: CoverStyleId;
 }
 
 const CoverBannerOverlay: React.FC<{
@@ -106,6 +108,97 @@ const CoverBannerOverlay: React.FC<{
   );
 };
 
+
+const COVER_PILL_RED = "#EF231A";
+
+const CoverPillOverlay: React.FC<{
+  text: string;
+  byline?: string;
+  theme: Theme;
+  face?: { centerYFrac: number; sizeFrac: number };
+  outFrame: { width: number; height: number };
+}> = ({ text, byline, theme, face, outFrame }) => {
+  const { top, pill, topFontSize, pillFontSize, rect } = coverPillMetrics(text, outFrame, face);
+  const scale = Math.min(outFrame.width, outFrame.height) / 1080;
+  const gap = Math.round(16 * scale);
+  return (
+    <>
+      <AbsoluteFill
+        style={{
+          background: "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 100%)",
+        }}
+      />
+      <AbsoluteFill
+        style={{
+          top: `${rect.y * 100}%`,
+          height: `${rect.h * 100}%`,
+          left: `${rect.x * 100}%`,
+          width: `${rect.w * 100}%`,
+          bottom: "auto",
+          right: "auto",
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "center",
+          justifyContent: "center",
+          gap,
+        }}
+      >
+        {top ? (
+          <div
+            style={{
+              color: "#FFFFFF",
+              fontFamily: theme.fontDisplay,
+              fontSize: topFontSize,
+              fontWeight: 900,
+              lineHeight: 1.04,
+              letterSpacing: "-0.02em",
+              textAlign: "center",
+              textShadow: "0 4px 22px rgba(0,0,0,0.72), 0 1px 4px rgba(0,0,0,0.85)",
+              maxWidth: "100%",
+            }}
+          >
+            {top}
+          </div>
+        ) : null}
+        <div
+          style={{
+            backgroundColor: COVER_PILL_RED,
+            color: "#FFFFFF",
+            padding: `${Math.round(pillFontSize * 0.22)}px ${Math.round(pillFontSize * 0.56)}px`,
+            borderRadius: 999,
+            fontFamily: theme.fontDisplay,
+            fontSize: pillFontSize,
+            fontWeight: 900,
+            lineHeight: 1,
+            letterSpacing: "-0.01em",
+            textTransform: "uppercase",
+            textAlign: "center",
+            border: "1px solid rgba(255,255,255,0.22)",
+            boxShadow: "0 12px 30px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.28)",
+          }}
+        >
+          {pill}
+        </div>
+        {byline ? (
+          <div
+            style={{
+              color: theme.fg,
+              fontFamily: theme.fontDisplay,
+              fontSize: Math.round(34 * scale),
+              fontWeight: 800,
+              letterSpacing: "0.18em",
+              textTransform: "uppercase",
+              textShadow: "0 2px 18px rgba(0,0,0,0.7)",
+            }}
+          >
+            {byline}
+          </div>
+        ) : null}
+      </AbsoluteFill>
+    </>
+  );
+};
+
 export const CoverComposition: React.FC<CoverCompProps> = ({
   frameFileName,
   text,
@@ -113,6 +206,7 @@ export const CoverComposition: React.FC<CoverCompProps> = ({
   byline,
   face,
   frame: outFrame = { width: 1080, height: 1920 },
+  style = "banner",
 }) => {
   const { words, fontSize, rect } = coverBannerMetrics(text, outFrame, face);
   const frameSrc = frameFileName
@@ -127,14 +221,24 @@ export const CoverComposition: React.FC<CoverCompProps> = ({
         <Img src={frameSrc} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       ) : null}
       {words.length > 0 ? (
-        <CoverBannerOverlay
-          text={text}
-          byline={byline}
-          theme={theme}
-          rect={rect}
-          fontSize={fontSize}
-          outFrame={outFrame}
-        />
+        style === "pill" ? (
+          <CoverPillOverlay
+            text={text}
+            byline={byline}
+            theme={theme}
+            face={face}
+            outFrame={outFrame}
+          />
+        ) : (
+          <CoverBannerOverlay
+            text={text}
+            byline={byline}
+            theme={theme}
+            rect={rect}
+            fontSize={fontSize}
+            outFrame={outFrame}
+          />
+        )
       ) : null}
     </AbsoluteFill>
   );

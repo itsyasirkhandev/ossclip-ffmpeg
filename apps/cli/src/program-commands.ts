@@ -405,6 +405,7 @@ export function registerSecondaryCommands(
         "where this project's cover lives (that stays where this workdir's last cover went, " +
         "else <out>.cover.jpg)",
     )
+    .option("--style <style>", "cover layout style: banner (default) | pill")
     .action(async (workdir: string | undefined, opts) => {
       const { parseCoverFlags, regenerateCover } = await import("./cover");
       // Parsed before anything touches disk: a typo'd `--from finall` must be
@@ -425,6 +426,7 @@ export function registerSecondaryCommands(
         text: flags.text,
         atSec: flags.atSec,
         from: flags.from,
+        style: flags.style,
         // Raw: `coverDestination` owns the tilde expansion and the cwd
         // anchor, so there is one site applying `expandHome` to the user half.
         outPath: flags.outPath,

@@ -157,6 +157,7 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
         { value: "punch", label: "punch", hint: "high-contrast Hormozi / Submagic pill highlight" },
         { value: "boxed", label: "boxed", hint: "semi-opaque backdrop card behind the phrase" },
         { value: "minimal", label: "minimal", hint: "editorial sentence case with subtle highlight" },
+        { value: "creator", label: "creator", hint: "clean word-by-word fade-in with glowing emphasis" },
       ],
     }),
   ) as ProduceExtras["captionTheme"];

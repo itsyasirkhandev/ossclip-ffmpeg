@@ -15,7 +15,7 @@ const EXTRAS = [
   { value: "blooperMarker", label: "Cut flubbed takes on a spoken word", hint: "--blooper-marker" },
   { value: "sourceIsEdited", label: "Source already has burned-in text", hint: "--source-is-edited" },
   { value: "captionsOff", label: "Turn the burned-in captions off", hint: "--no-captions" },
-  { value: "captionTheme", label: "Pick a caption theme (founder, punch, boxed, minimal)", hint: "--caption-theme" },
+  { value: "captionTheme", label: "Pick a caption theme (founder, punch, boxed, minimal, creator)", hint: "--caption-theme" },
   { value: "choreographCaptions", label: "Choreograph captions into semantic phrases with AI", hint: "--choreograph-captions" },
   { value: "jumpCutsOff", label: "No punch-in zooms at cuts", hint: "--no-jump-cuts" },
   {

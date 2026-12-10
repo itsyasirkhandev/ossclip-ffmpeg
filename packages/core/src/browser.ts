@@ -99,7 +99,14 @@ export { mapFromKeptSpans, mapsClose, TimeMap, type KeptSpan } from "./timemap";
 // the one the regenerate endpoint actually renders with. Imported from
 // ./cover-headline, NOT ./cover — that module is node all the way down
 // (node:fs, ./exec), which is exactly what this surface exists to keep out.
-export { COVER_MAX_WORDS, coverHeadline } from "./cover-headline";
+export {
+  COVER_MAX_WORDS,
+  COVER_STYLE_IDS,
+  CoverStyleIdSchema,
+  coverHeadline,
+  splitCoverPillHeadline,
+  type CoverStyleId,
+} from "./cover-headline";
 // The cleanup veto layer (cut review step 3), VALUE exports and browser-safe:
 // cutlist.ts imports nothing but types from ./schema — verified before this
 // export, zero node built-ins in its graph. The editor marks vetoed seams

@@ -1,4 +1,11 @@
-import { COVER_MAX_WORDS, coverHeadline, TimeMap, type Segment } from "@ossclip/core/browser";
+import {
+  COVER_MAX_WORDS,
+  COVER_STYLE_IDS,
+  coverHeadline,
+  TimeMap,
+  type CoverStyleId,
+  type Segment,
+} from "@ossclip/core/browser";
 
 /** The frame's video: the finished render or the original take. */
 export type CoverFrom = "final" | "source";
@@ -22,6 +29,7 @@ export interface CoverProvenanceView {
     sourceVideo: string | null;
   };
   size: { width: number; height: number };
+  style?: CoverStyleId;
   out: string;
 }
 
@@ -151,11 +159,13 @@ export function coverRegenerateBody(args: {
   persistedText: string | null;
   atSec?: number;
   from: CoverFrom;
-}): { text?: string; atSec?: number; from: CoverFrom } {
+  style?: CoverStyleId;
+}): { text?: string; atSec?: number; from: CoverFrom; style?: CoverStyleId } {
   return {
     ...(args.typed === (args.persistedText ?? "") ? {} : { text: args.typed }),
     ...(args.atSec === undefined ? {} : { atSec: args.atSec }),
     from: args.from,
+    ...(args.style ? { style: args.style } : {}),
   };
 }
 

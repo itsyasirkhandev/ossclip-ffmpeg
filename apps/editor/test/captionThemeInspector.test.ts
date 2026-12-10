@@ -83,6 +83,7 @@ describe("Inspector — global Caption theme selector", () => {
       "punch",
       "boxed",
       "minimal",
+      "creator",
     ]);
     expect(select!.value).toBe("default");
     expect(doc && "captionTheme" in doc).toBe(false);

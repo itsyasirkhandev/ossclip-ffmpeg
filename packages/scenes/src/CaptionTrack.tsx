@@ -291,10 +291,16 @@ function wordTransformCss(
   pop: number,
   popScaleAmp: number,
   pill: ActiveWordPillSpec | null,
+  fadeProgress: number,
 ): string {
-  if (unspoken) return "translateY(6px) scale(0.92)";
-  const scaleVal = 1 + popScaleAmp * pop;
+  if (unspoken) return "translateY(5px) scale(0.94)";
   const rotate = pill && pill.rotateDeg !== 0 ? ` rotate(${pill.rotateDeg}deg)` : "";
+  if (fadeProgress < 1) {
+    const rise = (4 * (1 - fadeProgress)).toFixed(2);
+    const scale = (0.94 + (0.06 + popScaleAmp * pop) * fadeProgress).toFixed(4);
+    return `translateY(${rise}px) scale(${scale})${rotate}`;
+  }
+  const scaleVal = 1 + popScaleAmp * pop;
   return `scale(${scaleVal})${rotate}`;
 }
 
@@ -310,8 +316,14 @@ function emphasisCss(
   };
 }
 
-function wordOpacity(unspoken: boolean, inWindow: boolean, inactiveOpacity: number): number {
+function wordOpacity(
+  unspoken: boolean,
+  inWindow: boolean,
+  inactiveOpacity: number,
+  fadeProgress: number,
+): number {
   if (unspoken) return 0;
+  if (fadeProgress < 1) return Number((0.35 + 0.65 * fadeProgress).toFixed(3));
   return inWindow ? 1 : inactiveOpacity;
 }
 
@@ -320,8 +332,13 @@ function wordColor(
   inWindow: boolean,
   activeColor: string,
   textColor: string,
+  colorActiveWords: "all" | "emphasis-only" | undefined,
+  isEmphasized: boolean,
 ): string {
   if (pill) return pill.color;
+  if (colorActiveWords === "emphasis-only") {
+    return isEmphasized ? activeColor : textColor;
+  }
   return inWindow ? activeColor : textColor;
 }
 
@@ -338,16 +355,26 @@ function buildThemedWordStyle(args: {
   const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
   const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
   const wordEmph = w.emphasisScale ?? 1;
+  const isEmphasized = wordEmph >= 1.15;
   const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
+  const fadeProgress =
+    !unspoken && themeSpec.fadeInSec && themeSpec.fadeInSec > 0
+      ? easeOutQuad(Math.min(1, Math.max(0, (t - w.start) / themeSpec.fadeInSec)))
+      : 1;
   const pill = activePillForWord(themeSpec.activeWordPill, inWindow, wordEmph);
+  const glowShadow =
+    themeSpec.glowOnEmphasis && isEmphasized && !unspoken
+      ? { textShadow: `0 0 ${Math.round(scaledFontPx * 0.32)}px ${activeColor}, ${themeSpec.shadowStyle}` }
+      : {};
 
   return {
     display: "inline-block",
     pointerEvents: "auto",
     ...emphasisCss(wordEmph, scaledFontPx, direction),
-    transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill),
-    opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity),
-    color: wordColor(pill, inWindow, activeColor, textColor),
+    transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill, fadeProgress),
+    opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity, fadeProgress),
+    color: wordColor(pill, inWindow, activeColor, textColor, themeSpec.colorActiveWords, isEmphasized),
+    ...glowShadow,
     ...(pill ? pillCss(pill) : {}),
   };
 }

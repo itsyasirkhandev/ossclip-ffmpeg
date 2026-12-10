@@ -5,7 +5,10 @@ import { z } from "zod/v4";
 import {
   COVER_MAX_WORDS,
   COVER_PROVENANCE_BASENAME,
+  COVER_STYLE_IDS,
+  CoverStyleIdSchema,
   coverHeadline,
+  type CoverStyleId,
   type CoverFace,
   type CoverProvenance,
   type Theme,
@@ -39,6 +42,7 @@ export interface CoverRenderArgs {
   publicDir: string;
   outPath: string;
   browserExecutable?: string;
+  style?: CoverStyleId;
 }
 
 /** Exactly the pair `renderCover(props, opts)` is called with. */
@@ -55,6 +59,7 @@ export function buildCoverRender(args: CoverRenderArgs): CoverRenderPlan {
       theme: args.theme,
       face: args.face,
       frame: { width: args.frame.width, height: args.frame.height },
+      ...(args.style ? { style: args.style } : {}),
     },
     opts: {
       publicDir: args.publicDir,
@@ -169,6 +174,7 @@ export interface CoverFlags {
   atSec?: number;
   from: CoverFrom;
   outPath?: string;
+  style?: CoverStyleId;
 }
 
 /**
@@ -185,6 +191,7 @@ export function parseCoverFlags(raw: {
   at?: unknown;
   from?: unknown;
   out?: unknown;
+  style?: unknown;
 }): CoverFlags {
   const from = CoverFromSchema.safeParse(raw.from ?? "final");
   if (!from.success) {
@@ -204,9 +211,21 @@ export function parseCoverFlags(raw: {
     }
     atSec = parsed.data;
   }
+  let style: CoverStyleId | undefined;
+  if (raw.style !== undefined) {
+    const parsedStyle = CoverStyleIdSchema.safeParse(
+      typeof raw.style === "string" ? raw.style.trim() : raw.style,
+    );
+    if (!parsedStyle.success) {
+      throw new Error(
+        `--style wants ${COVER_STYLE_IDS.join(" or ")}, got ${JSON.stringify(raw.style)}`,
+      );
+    }
+    style = parsedStyle.data;
+  }
   const text = raw.text === undefined ? undefined : z.string().parse(raw.text);
   const out = raw.out === undefined ? undefined : z.string().parse(raw.out);
-  return { text, atSec, from: from.data, outPath: out };
+  return { text, atSec, from: from.data, outPath: out, style };
 }
 
 // ---- The three resolutions, pure ------------------------------------------
