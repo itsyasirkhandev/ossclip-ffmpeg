@@ -57,6 +57,7 @@ import { portraitOverridePath, resolvePortrait } from "../portrait-override";
 import { recordedProduceArgs } from "../replay-argv";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
+import { maybeRenderCoverImage, type CoverRenderStageArgs } from "./stage-post";
 import { faceSubject, resolveCaptionsHidden } from "./editorial-resolvers";
 import {
   coverInVideoCandidates,
@@ -258,27 +259,40 @@ async function buildOrLinkRenderVideo(args: {
   return { renderVideo, ...computeMezzanineScaleMeta(mezzScale, contentRect) };
 }
 
-async function stageCoverInVideoAsset(args: {
-  opts: ProduceOptions;
-  cfg: ReturnType<typeof loadConfig>;
-  work: string;
-  outPath: string;
+type CoverInVideoArgs = CoverRenderStageArgs & {
   renderPublicDirPath: string;
   captionLines: CaptionLine[];
-}): Promise<{ coverInVideoOn: boolean; coverInVideo?: { fileName: string; durationSec: number } }> {
-  const coverInVideoOn = resolveCoverInVideo(args.opts.coverInVideo, args.cfg.coverInVideo);
-  if (!coverInVideoOn) return { coverInVideoOn };
+};
+
+async function findCoverSource(work: string, outPath: string): Promise<{ source?: string; candidates: string[] }> {
   const candidates = coverInVideoCandidates({
-    provenanceOut: (await readCoverProvenance(args.work))?.out,
-    outPath: args.outPath,
+    provenanceOut: (await readCoverProvenance(work))?.out,
+    outPath,
   });
-  const source = candidates.find((p) => existsSync(p));
+  return { source: candidates.find((p) => existsSync(p)), candidates };
+}
+
+async function stageCoverInVideoAsset(args: CoverInVideoArgs): Promise<{
+  coverInVideoOn: boolean;
+  coverGenerated: boolean;
+  coverInVideo?: { fileName: string; durationSec: number };
+}> {
+  const coverInVideoOn = resolveCoverInVideo(args.opts.coverInVideo, args.cfg.coverInVideo);
+  if (!coverInVideoOn) return { coverInVideoOn, coverGenerated: false };
+  let { source, candidates } = await findCoverSource(args.work, args.outPath);
+  let coverGenerated = false;
+  if (source === undefined) {
+    coverGenerated = await maybeRenderCoverImage({ ...args, forceCover: true });
+    if (coverGenerated) {
+      ({ source, candidates } = await findCoverSource(args.work, args.outPath));
+    }
+  }
   if (source === undefined) {
     console.log(
       `  ⚠ cover in video: no cover image yet (looked for ${candidates.join(", ")}) — no overlay this run; ` +
         "it uses the cover a previous run or `ossclip cover` leaves behind",
     );
-    return { coverInVideoOn };
+    return { coverInVideoOn, coverGenerated };
   }
   const fileName = coverInVideoFileName(source);
   const dest = join(args.renderPublicDirPath, fileName);
@@ -292,7 +306,7 @@ async function stageCoverInVideoAsset(args: {
     `▸ cover in video: ${basename(source)} over the first ${durationSec.toFixed(2)}s` +
       `${args.opts.coverInVideo === undefined ? " (from config; --no-cover-in-video overrides)" : ""}`,
   );
-  return { coverInVideoOn, coverInVideo: { fileName, durationSec } };
+  return { coverInVideoOn, coverGenerated, coverInVideo: { fileName, durationSec } };
 }
 
 function stageWallpaperBackground(
@@ -400,7 +414,9 @@ export async function runVisualsAndPropsStage(args: {
   contentTimeline: Parameters<typeof scaleContentTimeline>[0];
   contentRect: ContentRect;
   content: { width: number; height: number };
-  sourceProbe: { width: number; height: number; fps: number };
+  sourceProbe: { width: number; height: number; fps: number; duration?: number };
+  beatSheet?: CoverRenderStageArgs["beatSheet"];
+  sourceTextRegions?: CoverRenderStageArgs["sourceTextRegions"];
   cropVf: string | undefined;
   mezzanineWillBuild: boolean;
   map: TimeMap;
@@ -452,8 +468,14 @@ export async function runVisualsAndPropsStage(args: {
         `${args.opts.watermark === undefined ? " (from config; --no-watermark overrides)" : ""}`,
     );
   }
-  const { coverInVideoOn, coverInVideo } = await stageCoverInVideoAsset({
-    opts: args.opts, cfg: args.cfg, work: args.work, outPath: args.outPath,
+  const { coverInVideoOn, coverGenerated, coverInVideo } = await stageCoverInVideoAsset({
+    opts: args.opts, cfg: args.cfg, tools: args.tools, input: args.input,
+    work: args.work, outPath: args.outPath,
+    sourceDuration: args.sourceProbe.duration ?? args.map.outputDuration,
+    cropVf: args.cropVf, faceBox: args.faceBox, frame: args.frame, theme: args.theme,
+    beatSheet: args.beatSheet,
+    sourceTextRegions: args.sourceTextRegions ?? [],
+    map: args.map,
     renderPublicDirPath: args.renderPublicDirPath, captionLines: args.captionLines,
   });
   const frameStyle = stageFrameStyleAssets(args.overrideDoc, args.work, args.renderPublicDirPath);
@@ -507,6 +529,6 @@ export async function runVisualsAndPropsStage(args: {
     }),
   };
   await writeFile(join(args.work, "render-props.json"), JSON.stringify(props, null, 2));
-  return { props, watermark, coverInVideoOn };
+  return { props, watermark, coverInVideoOn, coverGenerated };
 }
 

@@ -140,6 +140,27 @@ export async function loadOverridesAndApplyCuts(args: {
   };
 }
 
+function formatFaceStatusLine(
+  faceBox: Awaited<ReturnType<typeof measureFace>>,
+  faceSamples: number,
+  sourceFit: ProduceOptions["sourceFit"],
+): string {
+  if (faceBox) {
+    const rotated = faceBox.framesRotated ? `, ${faceBox.framesRotated} recovered by tilt sweep` : "";
+    return (
+      `▸ face at ${(faceBox.centerYFrac * 100).toFixed(0)}% down the frame, ` +
+      `${(faceBox.sizeFrac * 100).toFixed(0)}% tall (${faceBox.framesDetected}/${faceBox.framesSampled} frames${rotated})`
+    );
+  }
+  if (sourceFit === "contain") {
+    return `▸ no face detected in ${faceSamples} sampled frames (showing full frame via --source-fit contain)`;
+  }
+  return (
+    `▸ no face detected in ${faceSamples} sampled frames — using the ASSUMED framing; ` +
+    "the crop may be wrong, check the output"
+  );
+}
+
 function logFramingPlanStatus(
   framingPlan: NormalizePlan | null,
   contentTimelineLength: number,
@@ -198,15 +219,7 @@ export async function measureFaceAndRouteText(args: {
     samples: faceSamples,
   });
   if (faceSampleAnim) faceSampleAnim.stop();
-  console.log(
-    faceBox
-      ? `▸ face at ${(faceBox.centerYFrac * 100).toFixed(0)}% down the frame, ` +
-          `${(faceBox.sizeFrac * 100).toFixed(0)}% tall ` +
-          `(${faceBox.framesDetected}/${faceBox.framesSampled} frames` +
-          `${faceBox.framesRotated ? `, ${faceBox.framesRotated} recovered by tilt sweep` : ""})`
-      : `▸ no face detected in ${faceSamples} sampled frames — using the ASSUMED framing; ` +
-          "the crop may be wrong, check the output",
-  );
+  console.log(formatFaceStatusLine(faceBox, faceSamples, opts.sourceFit));
 
   const coverKeep = coverKeepFraction(content, frame);
   if (opts.sourceFit !== "contain" && coverKeep && coverKeep.kept < 0.95) {
