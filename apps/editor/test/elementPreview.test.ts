@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SceneCue } from "@ossclip/core/browser";
+import { emptyOverrideDoc, type SceneCue } from "@ossclip/core/browser";
 import type { RawRenderProps } from "../src/appTypes";
 import { buildBaseLiveProduction } from "../src/useAppLiveMemos";
 import { setupOverlayDragListeners, type DragListenersCtx } from "../src/overlayPointerHandlers";
 import type { ElementDragState } from "../src/overlayTypes";
-import { emptyOverrideDoc } from "../src/useEdits";
 
 const baseCue: SceneCue = {
   id: "scene-1",
