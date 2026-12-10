@@ -32,6 +32,8 @@ import {
   escapeAssText,
   formatActiveAssWord,
   formatAssStyleLine,
+  formatCreatorGradientWords,
+  formatCreatorShadowWords,
   formatInactiveAssWord,
   resolveAssStyleMetrics,
 } from "./ffmpeg-subtitles-themes";
@@ -60,6 +62,7 @@ interface ParityLineContext {
   spec: CaptionThemeSpec;
   scaledFontPx: number;
   availableWidthPx: number;
+  frame: FrameSize;
   posX: number;
   posY: number;
   linePrefix: string;
@@ -267,6 +270,7 @@ function resolveParityLineContext(args: {
     spec,
     scaledFontPx,
     availableWidthPx,
+    frame,
     posX,
     posY,
     linePrefix: `{\\an5\\pos(${posX},${posY})${scaleOverride}}`,
@@ -276,18 +280,45 @@ function resolveParityLineContext(args: {
   };
 }
 
+function emitCreatorLayers(
+  ctx: ParityLineContext,
+  seg: TimeInterval,
+  visWords: readonly CaptionWord[],
+  visFormatted: readonly string[],
+): string {
+  const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag);
+  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
+  let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
+  if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
+    const midY = ctx.posY - Math.round(ctx.scaledFontPx * 0.06);
+    const botY = ctx.posY + Math.round(ctx.scaledFontPx * 0.14);
+    const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
+    const midBody = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, "7A");
+    const botBody = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, "00");
+    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${midY},${ctx.frame.width},${maxY})}${midBody}`, ctx.styleName, 2);
+    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${botY},${ctx.frame.width},${maxY})}${botBody}`, ctx.styleName, 3);
+  }
+  return out;
+}
+
 function emitVisibleDialogues(
   ctx: ParityLineContext,
   startSec: number,
   endSec: number,
   body: string,
   pillDrawing?: string | null,
+  visWords?: readonly CaptionWord[],
+  visFormatted?: readonly string[],
 ): string {
   let out = "";
-  const textLayer = pillDrawing ? 1 : 0;
+  const isCreator = ctx.spec.id === "creator" && visWords && visFormatted;
+  const textLayer = pillDrawing || isCreator ? 1 : 0;
   for (const seg of subtractIntervals(startSec, endSec, ctx.hideDuring)) {
     if (pillDrawing) {
       out += dialogueLine(seg.start, seg.end, pillDrawing, ctx.styleName, 0);
+    }
+    if (isCreator) {
+      out += emitCreatorLayers(ctx, seg, visWords, visFormatted);
     }
     out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}${body}`, ctx.styleName, textLayer);
   }
@@ -355,7 +386,7 @@ function buildParityMultiWordDialogues(
   let out = "";
 
   if (!isWordBuild && words[0]!.start > line.start + 0.01) {
-    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx));
+    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx), null, words, formattedWords);
   }
 
   for (let i = 0; i < words.length; i++) {
@@ -366,10 +397,10 @@ function buildParityMultiWordDialogues(
     const visFormatted = isWordBuild ? formattedWords.slice(0, i + 1) : formattedWords;
 
     const activeBody = renderWordsBody(visWords, visFormatted, i, ctx);
-    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx));
+    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx), visWords, visFormatted);
 
     if (nextWord && nextWord.start > activeEnd + 0.01) {
-      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx));
+      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx), null, visWords, visFormatted);
     }
   }
   return out;
@@ -408,7 +439,7 @@ function buildParityLineDialogues(args: {
     const held = Math.max(w.end, w.start + WORD_MIN_HOLD_SEC);
     const startSec = ctx.spec.revealMode === "word-build" ? w.start : Math.min(line.start, w.start);
     const activeBody = renderWordsBody(words, formattedWords, 0, ctx);
-    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx));
+    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx), words, formattedWords);
   }
 
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);

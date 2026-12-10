@@ -405,13 +405,18 @@ describe("creator caption theme and pill cover ASS parity", () => {
     const fields = style.split(",");
     expect(Number(fields[16])).toBe(0); // zero black stroke
     const dialogues = dialogueLinesOf(ass);
-    expect(dialogues).toHaveLength(3);
-    // Normal active word stays white (no accent \c) and fades in smoothly
-    expect(dialogues[0]).toContain("\\blur8\\alpha&HAA&\\t(0,120,\\blur3.2\\alpha&H00&)");
-    expect(dialogues[0]).not.toContain("\\c&H00FF66E0&");
-    // Emphasized word gets accent color + glow blur
-    expect(dialogues[2]).toContain("\\c&H00FF66E0&");
-    expect(dialogues[2]).toContain("\\blur5");
+    // 3 shadow lines (layer 0) + 3 crisp white base lines (layer 1) + 2 gradient clip lines (layers 2 & 3)
+    expect(dialogues).toHaveLength(8);
+    const layer1 = dialogues.filter((d) => d.startsWith("Dialogue: 1,"));
+    expect(layer1).toHaveLength(3);
+    // Normal active word stays crisp white (no accent \c) and blurs/fades in to blur0
+    expect(layer1[0]).toContain("\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)");
+    expect(layer1[0]).not.toContain("\\c&H00FF66E0&");
+    // Emphasized word gets 2-stop vertical accent gradient via clipped layers 2 & 3
+    const grad = dialogues.filter((d) => d.startsWith("Dialogue: 2,") || d.startsWith("Dialogue: 3,"));
+    expect(grad).toHaveLength(2);
+    expect(grad[0]).toContain("\\clip(");
+    expect(grad[0]).toContain("\\c&H00FF66E0&");
   });
 
   it("generates pill cover ASS with white top line, red #EF231A capsule vector, and uppercase pill text", () => {

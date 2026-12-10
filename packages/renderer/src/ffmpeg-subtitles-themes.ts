@@ -124,9 +124,9 @@ export function resolveAssStyleMetrics(
         bold,
         borderStyle: 1,
         outlineColorAss: "&H00000000&",
-        backColorAss: cssColorToAss("rgba(0,0,0,0.75)", "&H40000000&"),
+        backColorAss: "&H00000000&",
         outline: 0,
-        shadow: Number(((fontSize * 12) / 64 / 4).toFixed(2)),
+        shadow: 0,
       };
     case "default":
       return {
@@ -194,13 +194,15 @@ export function formatInactiveAssWord(
   const isEmphasized = emph >= 1.15;
   const alpha = inactiveAlphaTag(spec);
   const scale = emph !== 1 ? `\\fscx${Math.round(emph * 100)}\\fscy${Math.round(emph * 100)}` : "";
+  const useGradientBase = spec.id === "creator";
   const color =
-    spec.colorActiveWords === "emphasis-only" && isEmphasized && accentAss ? `\\c${accentAss}` : "";
-  const softShadow = spec.fadeInSec && spec.fadeInSec > 0 && !isEmphasized ? "\\blur3.2" : "";
+    !useGradientBase && spec.colorActiveWords === "emphasis-only" && isEmphasized && accentAss
+      ? `\\c${accentAss}`
+      : "";
   const glow =
-    spec.glowOnEmphasis && isEmphasized && accentAss
+    !useGradientBase && spec.glowOnEmphasis && isEmphasized && accentAss
       ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
-      : softShadow;
+      : "";
   const tags = `${alpha}${color}${glow}${scale}`;
   return tags ? `{${tags}}${text}${resetTag}` : text;
 }
@@ -212,6 +214,7 @@ function resolveActiveColorTag(
   accentAss: string,
 ): string {
   if (pill) return `\\c${cssColorToAss(pill.color, "&H000C0A0A&")}`;
+  if (spec.id === "creator") return "";
   if (spec.colorActiveWords !== "emphasis-only" || isEmphasized) return `\\c${accentAss}`;
   return "";
 }
@@ -223,13 +226,12 @@ function resolveActiveExtras(
   accentAss: string,
 ): string {
   const fadeMs = spec.fadeInSec ? Math.round(spec.fadeInSec * 1000) : 0;
-  const targetBlur = isEmphasized ? 5 : 3.2;
   const fadeTag =
     fadeMs > 0
-      ? `\\blur8\\alpha&HAA&\\t(0,${fadeMs},\\blur${targetBlur}\\alpha&H00&)`
+      ? `\\blur6\\alpha&HAA&\\t(0,${fadeMs},\\blur0\\alpha&H00&)`
       : activeAlphaResetTag(spec);
   const glowTag =
-    spec.glowOnEmphasis && isEmphasized
+    spec.id !== "creator" && spec.glowOnEmphasis && isEmphasized
       ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
       : "";
   const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
@@ -384,4 +386,41 @@ export function buildActiveWordPillDrawing(args: {
 
 export function escapeAssText(text: string): string {
   return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
+}
+
+export function formatCreatorShadowWords(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  spec: CaptionThemeSpec,
+  resetTag: string,
+): string {
+  const bold = `\\b${spec.fontWeight}`;
+  return formattedWords
+    .map((text, idx) => {
+      const emph = words[idx]!.emphasisScale ?? 1;
+      const pct = Math.round(emph * 100);
+      return `{\\c&H000000&\\3c&H000000&\\bord2.6\\shad0\\blur4.5\\alpha&H58&${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
+    })
+    .join(" ");
+}
+
+export function formatCreatorGradientWords(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  spec: CaptionThemeSpec,
+  accentAss: string,
+  resetTag: string,
+  alphaHex: string,
+): string {
+  const bold = `\\b${spec.fontWeight}`;
+  return formattedWords
+    .map((text, idx) => {
+      const emph = words[idx]!.emphasisScale ?? 1;
+      const pct = Math.round(emph * 100);
+      if (emph < 1.15) {
+        return `{\\alpha&HFF&${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
+      }
+      return `{\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
+    })
+    .join(" ");
 }
