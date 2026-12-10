@@ -285,9 +285,10 @@ function emitCreatorLayers(
   seg: TimeInterval,
   visWords: readonly CaptionWord[],
   visFormatted: readonly string[],
+  activeIndex: number | null,
 ): string {
-  const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag);
-  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 4})}`;
+  const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag, activeIndex, CAPTION_POP_MS);
+  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
   let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
   if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
     const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
@@ -299,7 +300,7 @@ function emitCreatorLayers(
       [ctx.posY + Math.round(ctx.scaledFontPx * 0.16), "00", 6],
     ];
     for (const [yStart, alphaHex, layer] of bands) {
-      const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex);
+      const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex, activeIndex, CAPTION_POP_MS);
       out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${yStart},${ctx.frame.width},${maxY})}${body}`, ctx.styleName, layer);
     }
   }
@@ -314,6 +315,7 @@ function emitVisibleDialogues(
   pillDrawing?: string | null,
   visWords?: readonly CaptionWord[],
   visFormatted?: readonly string[],
+  activeIndex: number | null = null,
 ): string {
   let out = "";
   const isCreator = ctx.spec.id === "creator" && visWords && visFormatted;
@@ -323,7 +325,7 @@ function emitVisibleDialogues(
       out += dialogueLine(seg.start, seg.end, pillDrawing, ctx.styleName, 0);
     }
     if (isCreator) {
-      out += emitCreatorLayers(ctx, seg, visWords, visFormatted);
+      out += emitCreatorLayers(ctx, seg, visWords, visFormatted, activeIndex);
     }
     out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}${body}`, ctx.styleName, textLayer);
   }
@@ -402,7 +404,7 @@ function buildParityMultiWordDialogues(
     const visFormatted = isWordBuild ? formattedWords.slice(0, i + 1) : formattedWords;
 
     const activeBody = renderWordsBody(visWords, visFormatted, i, ctx);
-    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx), visWords, visFormatted);
+    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx), visWords, visFormatted, i);
 
     if (nextWord && nextWord.start > activeEnd + 0.01) {
       out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx), null, visWords, visFormatted);

@@ -398,19 +398,25 @@ export function escapeAssText(text: string): string {
   return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
 }
 
-function mapCreatorOverlayWords(
-  words: readonly CaptionWord[],
-  formattedWords: readonly string[],
-  spec: CaptionThemeSpec,
-  resetTag: string,
-  tagForEmph: (emph: number) => string,
-): string {
+function mapCreatorOverlayWords(args: {
+  words: readonly CaptionWord[];
+  formattedWords: readonly string[];
+  spec: CaptionThemeSpec;
+  resetTag: string;
+  activeIndex: number | null;
+  popMs: number;
+  tagForEmph: (emph: number) => string;
+}): string {
+  const { words, formattedWords, spec, resetTag, activeIndex, popMs, tagForEmph } = args;
   const bold = `\\b${spec.fontWeight}`;
   return formattedWords
     .map((text, idx) => {
       const emph = words[idx]!.emphasisScale ?? 1;
       const pct = Math.round(emph * 100);
-      return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
+      const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
+      const popTag =
+        idx === activeIndex ? `\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})` : "";
+      return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
     })
     .join(" ");
 }
@@ -420,14 +426,18 @@ export function formatCreatorShadowWords(
   formattedWords: readonly string[],
   spec: CaptionThemeSpec,
   resetTag: string,
+  activeIndex: number | null = null,
+  popMs = 133,
 ): string {
-  return mapCreatorOverlayWords(
+  return mapCreatorOverlayWords({
     words,
     formattedWords,
     spec,
     resetTag,
-    () => "\\c&H000000&\\3c&H000000&\\bord1.2\\shad0\\blur11\\alpha&H44&",
-  );
+    activeIndex,
+    popMs,
+    tagForEmph: () => "\\c&H000000&\\3c&H000000&\\bord2.2\\shad0\\blur7\\alpha&H34&",
+  });
 }
 
 export function formatCreatorGradientWords(
@@ -437,10 +447,19 @@ export function formatCreatorGradientWords(
   accentAss: string,
   resetTag: string,
   alphaHex: string,
+  activeIndex: number | null = null,
+  popMs = 133,
 ): string {
-  return mapCreatorOverlayWords(words, formattedWords, spec, resetTag, (emph) =>
-    emph < 1.15
-      ? "\\alpha&HFF&"
-      : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
-  );
+  return mapCreatorOverlayWords({
+    words,
+    formattedWords,
+    spec,
+    resetTag,
+    activeIndex,
+    popMs,
+    tagForEmph: (emph) =>
+      emph < 1.15
+        ? "\\alpha&HFF&"
+        : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
+  });
 }
