@@ -1,6 +1,6 @@
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor } from "../../interactive/produce-wizard-options";
-import { deleteWordBackward, moveCursorLineEdge, moveCursorVertical, type IntentEditorAction } from "./intent-editor";
+import { applyIntentEditAction, type IntentEditAction, type IntentEditorAction } from "./intent-editor";
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
@@ -203,47 +203,9 @@ function confirmStep(state: WizardState): WizardState {
   return handlers[state.step]();
 }
 
-function reduceIntentAction(
-  state: WizardState,
-  action: Exclude<IntentEditorAction, { kind: "confirm" }>,
-): WizardState {
-  switch (action.kind) {
-    case "intentInsert": {
-      const pos = Math.max(0, Math.min(state.intent.length, state.intentCursor));
-      return {
-        ...state,
-        intent: state.intent.slice(0, pos) + action.text + state.intent.slice(pos),
-        intentCursor: pos + action.text.length,
-      };
-    }
-    case "intentBackspace": {
-      const pos = Math.max(0, Math.min(state.intent.length, state.intentCursor));
-      if (pos === 0) return state;
-      return {
-        ...state,
-        intent: state.intent.slice(0, pos - 1) + state.intent.slice(pos),
-        intentCursor: pos - 1,
-      };
-    }
-    case "intentMove": {
-      const next = Math.max(0, Math.min(state.intent.length, state.intentCursor + action.delta));
-      return next === state.intentCursor ? state : { ...state, intentCursor: next };
-    }
-    case "intentMoveVertical": {
-      const next = moveCursorVertical(state.intent, state.intentCursor, action.maxWidth, action.delta);
-      return next === state.intentCursor ? state : { ...state, intentCursor: next };
-    }
-    case "intentLineEdge": {
-      const next = moveCursorLineEdge(state.intent, state.intentCursor, action.edge);
-      return next === state.intentCursor ? state : { ...state, intentCursor: next };
-    }
-    case "intentDeleteWord": {
-      const { text, cursor } = deleteWordBackward(state.intent, state.intentCursor);
-      return { ...state, intent: text, intentCursor: cursor };
-    }
-    case "intentClear":
-      return { ...state, intent: "", intentCursor: 0, intentFromCache: false };
-  }
+function reduceIntentAction(state: WizardState, action: IntentEditAction): WizardState {
+  const next = applyIntentEditAction(state, action);
+  return { ...state, ...next };
 }
 
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {

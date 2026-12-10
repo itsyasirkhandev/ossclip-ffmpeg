@@ -184,3 +184,70 @@ export function intentActionFromKey(
   const clean = sanitizeMultilineText(input);
   return clean ? { kind: "intentInsert", text: clean } : null;
 }
+
+export interface IntentBuffer {
+  intent: string;
+  intentCursor: number;
+  intentFromCache: boolean;
+}
+
+export type IntentEditAction = Exclude<IntentEditorAction, { kind: "confirm" }>;
+
+function clampPos(pos: number, len: number): number {
+  return Math.max(0, Math.min(len, pos));
+}
+
+function insertAtCursor(buf: IntentBuffer, text: string): IntentBuffer {
+  const pos = clampPos(buf.intentCursor, buf.intent.length);
+  return {
+    ...buf,
+    intent: buf.intent.slice(0, pos) + text + buf.intent.slice(pos),
+    intentCursor: pos + text.length,
+  };
+}
+
+function backspaceAtCursor(buf: IntentBuffer): IntentBuffer {
+  const pos = clampPos(buf.intentCursor, buf.intent.length);
+  if (pos === 0) return buf;
+  return {
+    ...buf,
+    intent: buf.intent.slice(0, pos - 1) + buf.intent.slice(pos),
+    intentCursor: pos - 1,
+  };
+}
+
+function moveHorizontal(buf: IntentBuffer, delta: -1 | 1): IntentBuffer {
+  const next = clampPos(buf.intentCursor + delta, buf.intent.length);
+  return next === buf.intentCursor ? buf : { ...buf, intentCursor: next };
+}
+
+function moveVertical(buf: IntentBuffer, delta: -1 | 1, maxWidth: number): IntentBuffer {
+  const next = moveCursorVertical(buf.intent, buf.intentCursor, maxWidth, delta);
+  return next === buf.intentCursor ? buf : { ...buf, intentCursor: next };
+}
+
+function moveEdge(buf: IntentBuffer, edge: "start" | "end"): IntentBuffer {
+  const next = moveCursorLineEdge(buf.intent, buf.intentCursor, edge);
+  return next === buf.intentCursor ? buf : { ...buf, intentCursor: next };
+}
+
+export function applyIntentEditAction(buf: IntentBuffer, action: IntentEditAction): IntentBuffer {
+  switch (action.kind) {
+    case "intentInsert":
+      return insertAtCursor(buf, action.text);
+    case "intentBackspace":
+      return backspaceAtCursor(buf);
+    case "intentMove":
+      return moveHorizontal(buf, action.delta);
+    case "intentMoveVertical":
+      return moveVertical(buf, action.delta, action.maxWidth);
+    case "intentLineEdge":
+      return moveEdge(buf, action.edge);
+    case "intentDeleteWord": {
+      const { text, cursor } = deleteWordBackward(buf.intent, buf.intentCursor);
+      return { ...buf, intent: text, intentCursor: cursor };
+    }
+    case "intentClear":
+      return { intent: "", intentCursor: 0, intentFromCache: false };
+  }
+}
