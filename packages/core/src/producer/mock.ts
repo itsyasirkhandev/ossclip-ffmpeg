@@ -54,6 +54,7 @@ export class MockProvider implements LlmProvider {
     if (req.schemaName === "sfx_plan") return this.sfxPlan(req.user, req.schema);
     if (req.schemaName === "logo_flags") return req.schema.parse({ names: [] });
     if (req.schemaName === "caption_choreography") return this.captionChoreography(req.user, req.schema);
+    if (req.schemaName === "FeedbackRevisionPlan") return this.feedbackRevisionPlan(req.user, req.schema);
     return this.sceneProps(req.user, req.schema, req.schemaName);
   }
 
@@ -127,5 +128,42 @@ export class MockProvider implements LlmProvider {
     const props = canned[schemaName];
     if (!props) throw new Error(`mock provider: unknown schema ${schemaName}`);
     return schema.parse(props);
+  }
+
+  private feedbackRevisionPlan<T>(user: string, schema: z.ZodType<T>): T {
+    const parsed = JSON.parse(user) as {
+      openFeedback?: Array<{
+        id: string;
+        timestampSec: number;
+        endTimestampSec?: number;
+        box: { x: number; y: number; w: number; h: number };
+        note: string;
+      }>;
+    };
+    const notes = parsed.openFeedback ?? [];
+    const redactionsToAdd = notes
+      .filter((n) => /blur|redact|hide|mask|pixelate/i.test(n.note))
+      .map((n) => ({
+        srcStart: n.timestampSec,
+        srcEnd: n.endTimestampSec ?? n.timestampSec + 2,
+        rect: n.box,
+        style: /pixelate/i.test(n.note) ? "pixelate" : "blur",
+        label: n.note.slice(0, 40),
+      }));
+    const zoomRegionsToAdd = notes
+      .filter((n) => !/blur|redact|hide|mask|pixelate/i.test(n.note))
+      .map((n) => ({
+        startSec: n.timestampSec,
+        endSec: n.endTimestampSec ?? n.timestampSec + 2,
+        x: Math.min(1, Math.max(0, n.box.x + n.box.w / 2)),
+        y: Math.min(1, Math.max(0, n.box.y + n.box.h / 2)),
+        scale: 1.5,
+      }));
+    return schema.parse({
+      summary: `Applied ${notes.length} review note(s) (mock).`,
+      redactionsToAdd,
+      zoomRegionsToAdd,
+      resolvedIds: notes.map((n) => n.id),
+    });
   }
 }

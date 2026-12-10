@@ -1,38 +1,91 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { z } from "zod/v4";
 import {
   OverrideDocSchema,
   applyFeedbackWithProvider,
   createTieredProvider,
-  defaultProviderName,
-  emptyOverrideDoc,
+  fallbackProviderName,
+  loadConfig,
   loadFeedbackFile,
   saveFeedbackFile,
   type FeedbackRenderPropsContext,
   type LlmProvider,
+  type OverrideDoc,
 } from "@ossclip/core";
+import { captionRegenProvider } from "./caption-regen-panel";
 import type { ChunkRenderWorker } from "./edit-chunk-worker";
 import type { SendFn } from "./edit-http";
 import { binOnPath } from "./llm-detect";
+import { lastFlagValue } from "./thumbnail-panel";
+
+const LlmEffortSchema = z.enum(["low", "medium", "high"]);
+
+async function readOptionalJson(filePath: string): Promise<unknown> {
+  if (!existsSync(filePath)) return null;
+  try {
+    return JSON.parse(await readFile(filePath, "utf8")) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function extractCommandArgs(cmdRaw: unknown): string[] | null {
+  if (typeof cmdRaw !== "object" || cmdRaw === null) return null;
+  const args = (cmdRaw as { args?: unknown }).args;
+  if (!Array.isArray(args)) return null;
+  return args.filter((a): a is string => typeof a === "string");
+}
+
+function buildFeedbackProviderOptions(commandArgs: readonly string[], provider: string) {
+  const cfg = loadConfig();
+  const model = lastFlagValue(commandArgs, ["--llm-model"]);
+  const fastModel = lastFlagValue(commandArgs, ["--llm-fast-model"]) ?? cfg.fastModel;
+  const effortParsed = LlmEffortSchema.safeParse(lastFlagValue(commandArgs, ["--llm-effort"]));
+  const fallback =
+    provider === "antigravity"
+      ? fallbackProviderName(provider, process.env, binOnPath)
+      : undefined;
+  return {
+    ...(model !== undefined ? { model } : {}),
+    ...(fastModel !== undefined ? { fastModel } : {}),
+    ...(effortParsed.success ? { effort: effortParsed.data } : {}),
+    ...(fallback !== undefined ? { fallback } : {}),
+  };
+}
+
+async function resolveFeedbackProvider(workdir: string): Promise<LlmProvider> {
+  const [usageLog, cmdRaw] = await Promise.all([
+    readOptionalJson(join(workdir, "usage.json")),
+    readOptionalJson(join(workdir, "command.json")),
+  ]);
+  const commandArgs = extractCommandArgs(cmdRaw);
+  const state = captionRegenProvider({
+    usageLog,
+    commandArgs,
+    env: process.env,
+    hasBin: binOnPath,
+  });
+  if (state.status === "unavailable") {
+    throw new Error(state.reason);
+  }
+  return createTieredProvider(state.provider, buildFeedbackProviderOptions(commandArgs ?? [], state.provider));
+}
 
 async function loadApplyContext(workdir: string): Promise<{
   renderProps: FeedbackRenderPropsContext;
-  overrideDoc: ReturnType<typeof emptyOverrideDoc>;
+  overrideDoc: OverrideDoc;
 }> {
   let renderProps: FeedbackRenderPropsContext = {};
-  const propsPath = join(workdir, "render-props.json");
-  if (existsSync(propsPath)) {
-    try {
-      renderProps = JSON.parse(await readFile(propsPath, "utf8")) as FeedbackRenderPropsContext;
-    } catch {
-      // ignore malformed render-props.json
-    }
+  const rawProps = await readOptionalJson(join(workdir, "render-props.json"));
+  if (typeof rawProps === "object" && rawProps !== null) {
+    renderProps = rawProps as FeedbackRenderPropsContext;
   }
-  let overrideDoc = emptyOverrideDoc();
-  const overridesPath = join(workdir, "overrides.json");
-  if (existsSync(overridesPath)) {
-    const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
+  let overrideDoc = OverrideDocSchema.parse({});
+  const rawOverrides = await readOptionalJson(join(workdir, "overrides.json"));
+  if (rawOverrides !== null) {
+    const parsed = OverrideDocSchema.safeParse(rawOverrides);
     if (parsed.success) overrideDoc = parsed.data;
   }
   return { renderProps, overrideDoc };
@@ -47,6 +100,7 @@ export async function applyOpenFeedback(
   resolvedIds: string[];
   summary: string;
   provider: string;
+  updatedDoc?: OverrideDoc;
 }> {
   const dir = resolve(workdir);
   const doc = await loadFeedbackFile(dir);
@@ -62,8 +116,7 @@ export async function applyOpenFeedback(
   }
 
   const { renderProps, overrideDoc } = await loadApplyContext(dir);
-  const provider =
-    opts.provider ?? createTieredProvider(defaultProviderName(process.env, (bin) => binOnPath(bin)));
+  const provider = opts.provider ?? (await resolveFeedbackProvider(dir));
 
   const { plan, updatedDoc, resolvedIds } = await applyFeedbackWithProvider({
     provider,
@@ -85,14 +138,23 @@ export async function applyOpenFeedback(
   }
 
   if (opts.worker !== undefined) {
-    if (plan.captionTheme !== undefined || plan.themePatch !== undefined) {
+    if (
+      plan.captionTheme !== undefined ||
+      plan.themePatch !== undefined ||
+      plan.hiddenRedactionsToAdd.length > 0
+    ) {
       await opts.worker.invalidateAllChunks();
     } else {
+      const patchedIds = new Set(plan.scenePatches.map((p) => p.sceneId));
+      const sceneRanges = (renderProps.sceneCues ?? [])
+        .filter((cue) => cue.id !== undefined && patchedIds.has(cue.id) && cue.startSec !== undefined && cue.endSec !== undefined)
+        .map((cue) => ({ startSec: cue.startSec!, endSec: cue.endSec! }));
       const ranges = [
         ...openComments
           .filter((c) => resolvedSet.has(c.id))
           .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
         ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
+        ...sceneRanges,
       ];
       await opts.worker.invalidateChunksForRanges(ranges);
     }
@@ -104,6 +166,7 @@ export async function applyOpenFeedback(
     resolvedIds,
     summary: plan.summary,
     provider: provider.name,
+    updatedDoc,
   };
 }
 

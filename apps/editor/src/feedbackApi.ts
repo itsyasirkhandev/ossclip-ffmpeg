@@ -1,3 +1,5 @@
+import type { OverrideDoc } from "@ossclip/core/browser";
+
 export interface FeedbackBox {
   x: number;
   y: number;
@@ -139,6 +141,7 @@ export interface ApplyFeedbackResult {
   resolvedIds: string[];
   summary: string;
   provider: string;
+  updatedDoc?: OverrideDoc;
 }
 
 export async function applyFeedbackWithAiApi(): Promise<ApplyFeedbackResult> {

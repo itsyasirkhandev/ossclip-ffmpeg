@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
+import type { OverrideDoc } from "@ossclip/core/browser";
 import type { PlayerRef } from "@remotion/player";
 import {
   chunkIdForTimestamp,
@@ -396,7 +397,10 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   );
 };
 
-export function useFeedbackNotes(onApplied?: () => void) {
+export function useFeedbackNotes(
+  onApplied?: (updatedDoc?: OverrideDoc) => void,
+  onBeforeApply?: () => Promise<void>,
+) {
   const [comments, setComments] = useState<FeedbackComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -453,12 +457,13 @@ export function useFeedbackNotes(onApplied?: () => void) {
     setApplying(true);
     setError(null);
     setApplySummary(null);
-    void applyFeedbackWithAiApi()
+    void Promise.resolve(onBeforeApply?.())
+      .then(() => applyFeedbackWithAiApi())
       .then((res) => {
         setApplySummary(res.summary);
         return fetchFeedbackComments().then((list) => {
           setComments(list);
-          if (res.appliedCount > 0) onApplied?.();
+          if (res.appliedCount > 0) onApplied?.(res.updatedDoc);
         });
       })
       .catch((err) => {
@@ -467,7 +472,7 @@ export function useFeedbackNotes(onApplied?: () => void) {
       .finally(() => {
         setApplying(false);
       });
-  }, [onApplied]);
+  }, [onApplied, onBeforeApply]);
 
   return { comments, loading, error, applying, applySummary, addComment, toggleResolve, removeComment, applyWithAi };
 }
