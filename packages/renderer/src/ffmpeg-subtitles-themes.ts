@@ -159,7 +159,8 @@ export function formatAssStyleLine(args: {
   const { name, font, fgAss, marginL, marginR, direction, baseFontSize, theme, captionTheme } = args;
   const spec = resolveCaptionThemeSpec(captionTheme, theme, direction, baseFontSize);
   const m = resolveAssStyleMetrics(spec, baseFontSize);
-  return `Style: ${name},${font},${m.fontSize},${fgAss},&H000000FF,${m.outlineColorAss},${m.backColorAss},${m.bold},0,0,0,100,100,0,0,${m.borderStyle},${m.outline},${m.shadow},5,${marginL},${marginR},0,1`;
+  const spacing = spec.id === "creator" && direction === "ltr" ? -1.5 : 0;
+  return `Style: ${name},${font},${m.fontSize},${fgAss},&H000000FF,${m.outlineColorAss},${m.backColorAss},${m.bold},0,0,0,100,100,${spacing},0,${m.borderStyle},${m.outline},${m.shadow},5,${marginL},${marginR},0,1`;
 }
 
 function inactiveAlphaTag(spec: CaptionThemeSpec): string {
@@ -192,8 +193,9 @@ export function formatInactiveAssWord(
 ): string {
   const emph = word.emphasisScale ?? 1;
   const isEmphasized = emph >= 1.15;
+  const displayEmph = spec.id === "creator" ? 1 : emph;
   const alpha = inactiveAlphaTag(spec);
-  const scale = emph !== 1 ? `\\fscx${Math.round(emph * 100)}\\fscy${Math.round(emph * 100)}` : "";
+  const scale = displayEmph !== 1 ? `\\fscx${Math.round(displayEmph * 100)}\\fscy${Math.round(displayEmph * 100)}` : "";
   const useGradientBase = spec.id === "creator";
   const color =
     !useGradientBase && spec.colorActiveWords === "emphasis-only" && isEmphasized && accentAss
@@ -261,8 +263,9 @@ export function formatActiveAssWord(args: {
   const emph = word.emphasisScale ?? 1;
   const isEmphasized = emph >= 1.15;
   const pill = activePillForAss(spec, emph);
-  const basePct = Math.round(emph * 100);
-  const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
+  const displayEmph = spec.id === "creator" ? 1 : emph;
+  const basePct = Math.round(displayEmph * 100);
+  const popPct = Math.round(displayEmph * (1 + spec.popScaleAmp) * 100);
   const colorTag = resolveActiveColorTag(spec, pill, isEmphasized, accentAss);
   const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
@@ -408,7 +411,7 @@ function mapCreatorOverlayWords(
   return formattedWords
     .map((text, idx) => {
       const emph = words[idx]!.emphasisScale ?? 1;
-      const pct = Math.round(emph * 100);
+      const pct = spec.id === "creator" ? 100 : Math.round(emph * 100);
       return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
     })
     .join(" ");
@@ -425,7 +428,7 @@ export function formatCreatorShadowWords(
     formattedWords,
     spec,
     resetTag,
-    () => "\\c&H000000&\\3c&H000000&\\bord3.8\\shad0\\blur6\\alpha&H24&",
+    () => "\\c&H000000&\\3c&H000000&\\bord4.2\\shad0\\blur9\\alpha&H48&",
   );
 }
 

@@ -161,7 +161,7 @@ function creatorThemeSpec(rtl: boolean, fontSizePx: number): CaptionThemeSpec {
   return {
     id: "creator",
     revealMode: "word-build",
-    fontScale: 1.24,
+    fontScale: 1.4,
     fontWeight: 800,
     textTransform: "none",
     letterSpacing: rtl ? "normal" : "-0.02em",

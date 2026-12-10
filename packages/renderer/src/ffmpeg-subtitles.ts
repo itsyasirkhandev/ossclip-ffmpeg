@@ -292,7 +292,7 @@ function emitCreatorLayers(
   if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
     const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
     const bands: readonly [number, string, number][] = [
-      [ctx.posY - Math.round(ctx.scaledFontPx * 0.12), "AA", 2],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.14), "AA", 2],
       [ctx.posY - Math.round(ctx.scaledFontPx * 0.02), "66", 3],
       [ctx.posY + Math.round(ctx.scaledFontPx * 0.09), "00", 4],
     ];
@@ -465,7 +465,9 @@ function generateParityAssSubtitles(
 
   const accentAss = cssColorToAss(theme?.accent ?? "#FFE14D", "&H004DE1FF&");
   const fgAss = cssColorToAss(theme?.fg ?? "white", "&H00FFFFFF&");
-  const fontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
+  const rawFontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
+  const fontName =
+    options.captionTheme === "creator" && rawFontName === "Inter" ? "Inter Extra Bold" : rawFontName;
   const baseStyle = { fgAss, marginL, marginR, baseFontSize, theme, captionTheme: options.captionTheme };
 
   const styles = [formatAssStyleLine({ ...baseStyle, name: "Default", font: fontName, direction: "ltr" })];
