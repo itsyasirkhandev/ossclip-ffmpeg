@@ -156,7 +156,14 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
     commitOverlayRect,
   } = s;
   const [flagMode, setFlagMode] = useState(false);
-  const feedback = useFeedbackNotes(() => window.location.reload());
+  const feedback = useFeedbackNotes(
+    (updatedDoc) => {
+      if (updatedDoc) edits.load(updatedDoc);
+    },
+    async () => {
+      if (edits.dirty) await onSave();
+    },
+  );
   return (
     <main id="editor-main" tabIndex={-1} style={stageWrap}>
       <div
