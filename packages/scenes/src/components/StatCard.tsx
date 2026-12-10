@@ -32,9 +32,9 @@ export const StatCard: React.FC<{
           justifyContent: "space-between",
           gap: 40,
           width: "100%",
-          background: inverted ? theme.fg : theme.cardBg,
-          color: inverted ? theme.bg : theme.fg,
-          border: `2px solid ${inverted ? theme.fg : theme.cardBorder}`,
+          background: inverted ? "#141B24" : theme.cardBg,
+          color: theme.fg,
+          border: `2px solid ${inverted ? theme.accent : theme.cardBorder}`,
           borderRadius: theme.radiusPx,
           padding: "44px 52px",
         }}
@@ -59,6 +59,7 @@ export const StatCard: React.FC<{
             fontSize: 110,
             fontWeight: 900,
             whiteSpace: "nowrap",
+            color: inverted ? theme.accent : theme.fg,
             ...editStyle(edits, "value"),
           }}
         >

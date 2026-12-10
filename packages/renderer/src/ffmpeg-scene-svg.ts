@@ -69,7 +69,7 @@ function renderFlowChip(opts: {
 }): string {
   const { x, y, w, h, text, emphasized, fontSize, theme } = opts;
   const palette = emphasized
-    ? { bg: theme.fg, fg: theme.bg, border: theme.fg }
+    ? { bg: "#141B24", fg: theme.accent, border: theme.accent }
     : { bg: theme.cardBg, fg: theme.fg, border: theme.cardBorder };
   const rx = theme.radiusPx / 2;
   const baselineY = y + h / 2 + fontSize * 0.35;
@@ -279,7 +279,7 @@ function renderChatBubble(
   const bubbleW = Math.min(layout.maxBubbleW, Math.max(layout.fontSize * 1.5, widest + layout.padX * 2));
   const bubbleH = lines.length * layout.fontSize * 1.2 + layout.padY * 2;
   const style = mine
-    ? { fill: theme.fg, textFill: theme.bg, stroke: theme.fg, br: 8, bl: 28, bx: layout.padSide + layout.innerW - bubbleW }
+    ? { fill: "#141D26", textFill: theme.fg, stroke: theme.accent, br: 8, bl: 28, bx: layout.padSide + layout.innerW - bubbleW }
     : { fill: theme.cardBg, textFill: theme.fg, stroke: theme.cardBorder, br: 28, bl: 8, bx: layout.padSide };
 
   const pathD = roundedRectPath(style.bx, y, bubbleW, bubbleH, 28, 28, style.br, style.bl);
@@ -359,11 +359,11 @@ function renderScreenshotLabelBadge(
   const badgeX = Math.min(width - badgeW, frameX + frameW + 8 - badgeW);
   const badgeY = frameH + 20 - badgeH;
   const badgeSvg = [
-    `<rect x="${fmt(badgeX)}" y="${fmt(badgeY)}" width="${fmt(badgeW)}" height="${fmt(badgeH)}" rx="10" ry="10" fill="${escapeXml(theme.fg)}"/>`,
+    `<rect x="${fmt(badgeX)}" y="${fmt(badgeY)}" width="${fmt(badgeW)}" height="${fmt(badgeH)}" rx="10" ry="10" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.accent)}" stroke-width="2"/>`,
     renderMultilineText({
       lines: [labelText], x: badgeX + badgeW / 2, y: badgeY + 12, fontSize: labelFont,
       lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
-      fill: theme.bg, anchor: "middle", letterSpacingEm: 0.08,
+      fill: theme.accent, anchor: "middle", letterSpacingEm: 0.08,
     }),
   ].join("");
   return { svg: wrapWithEdit(badgeSvg, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2), bottomY: badgeY + badgeH };

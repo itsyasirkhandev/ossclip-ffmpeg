@@ -20,9 +20,9 @@ const Chip: React.FC<{
       data-edit-id={editId}
       style={{
         ...pop(p),
-        background: emphasized ? theme.fg : theme.cardBg,
-        color: emphasized ? theme.bg : theme.fg,
-        border: `2px solid ${emphasized ? theme.fg : theme.cardBorder}`,
+        background: emphasized ? "#141B24" : theme.cardBg,
+        color: emphasized ? theme.accent : theme.fg,
+        border: `2px solid ${emphasized ? theme.accent : theme.cardBorder}`,
         borderRadius: theme.radiusPx / 2,
         padding: `${fontSize * 0.55}px ${fontSize * 0.8}px`,
         fontSize,
