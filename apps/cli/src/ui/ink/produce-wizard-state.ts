@@ -1,5 +1,6 @@
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor } from "../../interactive/produce-wizard-options";
+import { deleteWordBackward, moveCursorLineEdge, moveCursorVertical } from "./intent-editor";
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
@@ -72,26 +73,39 @@ export interface WizardState {
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
   intent: string;
+  intentCursor: number;
+  intentFromCache: boolean;
   selectedExtras: Set<string>;
 }
 
 export type WizardAction =
   | { kind: "move"; delta: -1 | 1; listLength: number }
   | { kind: "toggleExtra"; value: string }
-  | { kind: "intentAppend"; text: string }
+  | { kind: "intentInsert"; text: string }
   | { kind: "intentBackspace" }
+  | { kind: "intentMove"; delta: -1 | 1 }
+  | { kind: "intentMoveVertical"; delta: -1 | 1; maxWidth: number }
+  | { kind: "intentLineEdge"; edge: "start" | "end" }
+  | { kind: "intentDeleteWord" }
+  | { kind: "intentClear" }
   | { kind: "back" }
   | { kind: "confirm" };
 
-export function createInitialWizardState(initialResolution: "720" | "1080"): WizardState {
+export function createInitialWizardState(opts: {
+  initialResolution: "720" | "1080";
+  initialIntent?: string;
+}): WizardState {
+  const intent = opts.initialIntent ?? "";
   return {
     step: "aspect",
     cursor: 0,
     aspect: "9:16",
-    resolution: initialResolution,
+    resolution: opts.initialResolution,
     cleanup: "standard",
     graphics: false,
-    intent: "",
+    intent,
+    intentCursor: intent.length,
+    intentFromCache: intent.length > 0,
     selectedExtras: new Set(["sourceFit", "jumpCutsOff"]),
   };
 }
@@ -120,7 +134,7 @@ export function footerHintForStep(step: StepKind): string {
     resolution: "↑/↓ move · Enter confirm · Esc back",
     cleanup: "↑/↓ move · Enter confirm · Esc back",
     graphics: "↑/↓ move · Enter confirm · Esc back",
-    intent: "Type topic · Enter continue · Esc back",
+    intent: "Type/edit · ←/→/↑/↓ move · Ctrl+J newline · Ctrl+U clear · Enter continue · Esc back",
     extras: "↑/↓ move · Space toggle · Enter continue · Esc back",
     review: "↑/↓ move · Enter confirm · Esc back",
   };
@@ -196,6 +210,58 @@ function confirmStep(state: WizardState): WizardState {
   return handlers[state.step]();
 }
 
+function reduceIntentAction(
+  state: WizardState,
+  action: Extract<
+    WizardAction,
+    | { kind: "intentInsert" }
+    | { kind: "intentBackspace" }
+    | { kind: "intentMove" }
+    | { kind: "intentMoveVertical" }
+    | { kind: "intentLineEdge" }
+    | { kind: "intentDeleteWord" }
+    | { kind: "intentClear" }
+  >,
+): WizardState {
+  switch (action.kind) {
+    case "intentInsert": {
+      const pos = Math.max(0, Math.min(state.intent.length, state.intentCursor));
+      return {
+        ...state,
+        intent: state.intent.slice(0, pos) + action.text + state.intent.slice(pos),
+        intentCursor: pos + action.text.length,
+      };
+    }
+    case "intentBackspace": {
+      const pos = Math.max(0, Math.min(state.intent.length, state.intentCursor));
+      if (pos === 0) return state;
+      return {
+        ...state,
+        intent: state.intent.slice(0, pos - 1) + state.intent.slice(pos),
+        intentCursor: pos - 1,
+      };
+    }
+    case "intentMove": {
+      const next = Math.max(0, Math.min(state.intent.length, state.intentCursor + action.delta));
+      return next === state.intentCursor ? state : { ...state, intentCursor: next };
+    }
+    case "intentMoveVertical": {
+      const next = moveCursorVertical(state.intent, state.intentCursor, action.maxWidth, action.delta);
+      return next === state.intentCursor ? state : { ...state, intentCursor: next };
+    }
+    case "intentLineEdge": {
+      const next = moveCursorLineEdge(state.intent, state.intentCursor, action.edge);
+      return next === state.intentCursor ? state : { ...state, intentCursor: next };
+    }
+    case "intentDeleteWord": {
+      const { text, cursor } = deleteWordBackward(state.intent, state.intentCursor);
+      return { ...state, intent: text, intentCursor: cursor };
+    }
+    case "intentClear":
+      return { ...state, intent: "", intentCursor: 0, intentFromCache: false };
+  }
+}
+
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.kind) {
     case "move": {
@@ -211,10 +277,14 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       else next.add(action.value);
       return { ...state, selectedExtras: next };
     }
-    case "intentAppend":
-      return { ...state, intent: state.intent + action.text };
+    case "intentInsert":
     case "intentBackspace":
-      return { ...state, intent: state.intent.slice(0, -1) };
+    case "intentMove":
+    case "intentMoveVertical":
+    case "intentLineEdge":
+    case "intentDeleteWord":
+    case "intentClear":
+      return reduceIntentAction(state, action);
     case "back":
       return stepBack(state);
     case "confirm":

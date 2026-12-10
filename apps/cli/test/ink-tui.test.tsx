@@ -160,6 +160,58 @@ describe("Ink ProduceWizardView", () => {
     expect(lastFrame()).toContain("1 selected");
     unmount();
   });
+  it("pre-fills cached intent, supports cursor editing, Ctrl+U clear, and multiline input", async () => {
+    let result: ProduceWizardSelection | null = null;
+    const onCancel = vi.fn();
+    const { lastFrame, stdin, unmount } = render(
+      <ProduceWizardView
+        inputPath="/tmp/demo.mp4"
+        outPath="/tmp/demo-out.mp4"
+        initialIntent="Convex storage"
+        onComplete={(sel) => {
+          result = sel;
+        }}
+        onCancel={onCancel}
+      />,
+    );
+    await tick();
+
+    // Advance to graphics (Yes) -> intent step
+    await press(stdin, "\r");
+    await press(stdin, "\r");
+    await press(stdin, "\r");
+    await press(stdin, "\x1B[B");
+    await press(stdin, "\r");
+
+    const initialFrame = lastFrame() ?? "";
+    expect(initialFrame).toContain("What is the video about?");
+    expect(initialFrame).toContain("cached");
+    expect(initialFrame).toContain("Convex storage");
+
+    // Move left 7 chars (before "storage") and insert "file "
+    for (let i = 0; i < 7; i++) await press(stdin, "\x1B[D");
+    await press(stdin, "file ");
+    // Jump to end with Ctrl+E and add a newline with Ctrl+J + second line
+    await press(stdin, "\x05");
+    await press(stdin, "\x0A");
+    await press(stdin, "with Next.js uploads");
+    expect(lastFrame()).toContain("Convex file storage");
+    expect(lastFrame()).toContain("with Next.js uploads");
+
+    // Move up with UpArrow and insert at line 1, then test Ctrl+U clear and re-type
+    await press(stdin, "\x15"); // Ctrl+U clears
+    expect(lastFrame()).toContain("educational video about agents");
+
+    // Paste multiline text directly
+    await press(stdin, "Line one topic\nLine two details");
+    await press(stdin, "\r"); // Confirm intent -> extras
+    expect(lastFrame()).toContain("Extras and polish");
+    await press(stdin, "\r"); // -> review
+    await press(stdin, "\r"); // -> Launch (Review)
+
+    expect(result?.intent).toBe("Line one topic\nLine two details");
+    unmount();
+  });
 });
 
 describe("Ink StageMonitorView and RenderHudView", () => {

@@ -1,7 +1,8 @@
 import { basename } from "node:path";
 import React, { useReducer } from "react";
-import { Box, Text, useInput, type Key } from "ink";
+import { Box, Text, useInput, useStdout, type Key } from "ink";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
+import { cursorLineAndCol, intentActionFromKey, wrapIntentLines } from "./intent-editor";
 import {
   ASPECT_OPTIONS,
   buildWizardSelection,
@@ -30,21 +31,18 @@ export interface ProduceWizardViewProps {
   inputPath: string;
   outPath?: string;
   initialResolution?: "720" | "1080";
+  initialIntent?: string;
   watermarkFromConfig?: boolean;
   onComplete: (selection: ProduceWizardSelection) => void;
   onCancel: () => void;
 }
 
 const EXTRAS_WINDOW = 8;
+const INTENT_VISIBLE_LINES = 8;
+const PANEL_HORIZONTAL_CHROME = 10;
 
-function sanitizeSingleLineText(raw: string): string {
-  let out = "";
-  for (const ch of raw) {
-    const code = ch.charCodeAt(0);
-    if (ch === "\r" || ch === "\n") out += " ";
-    else if (code >= 0x20 && code !== 0x7f) out += ch;
-  }
-  return out;
+function intentMaxWidth(columns: number | undefined): number {
+  return Math.max(20, (columns ?? 80) - PANEL_HORIZONTAL_CHROME);
 }
 
 function stepDisplayIndex(step: StepKind): number {
@@ -189,22 +187,69 @@ function ExtrasMultiSelect({
   );
 }
 
-function IntentStep({ value }: { value: string }) {
+function IntentStep({
+  value,
+  cursor,
+  cached,
+  maxWidth,
+}: {
+  value: string;
+  cursor: number;
+  cached: boolean;
+  maxWidth: number;
+}) {
+  const lines = wrapIntentLines(value, maxWidth);
+  const { lineIndex, col } = cursorLineAndCol(lines, cursor);
+  const maxStart = Math.max(0, lines.length - INTENT_VISIBLE_LINES);
+  const windowStart = Math.min(
+    maxStart,
+    Math.max(0, lineIndex - Math.floor(INTENT_VISIBLE_LINES / 2)),
+  );
+  const visible = lines.slice(windowStart, windowStart + INTENT_VISIBLE_LINES);
+  const below = Math.max(0, lines.length - (windowStart + visible.length));
+
   return (
     <Box flexDirection="column">
-      <Box marginBottom={1}>
+      <Box justifyContent="space-between" marginBottom={1}>
         <Text bold color={TUI_COLORS.text}>
           What is the video about? (optional)
         </Text>
+        {cached ? <Text color={TUI_COLORS.muted}>cached · edit or Ctrl+U to clear</Text> : null}
       </Box>
-      <Box borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={1}>
-        <Text color={value ? TUI_COLORS.text : TUI_COLORS.muted}>
-          {value || "educational video about agents"}
-        </Text>
-        <Text color={TUI_COLORS.accent}>▌</Text>
+      <Box flexDirection="column" borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={1}>
+        {windowStart > 0 && <Text color={TUI_COLORS.muted}>↑ {windowStart} more above</Text>}
+        {value.length === 0 ? (
+          <Text>
+            <Text color={TUI_COLORS.accent}>▌</Text>
+            <Text color={TUI_COLORS.muted}>educational video about agents</Text>
+          </Text>
+        ) : (
+          visible.map((line, offset) => {
+            const absIdx = windowStart + offset;
+            if (absIdx !== lineIndex) {
+              return (
+                <Text key={absIdx} color={TUI_COLORS.text}>
+                  {line.text || " "}
+                </Text>
+              );
+            }
+            const before = line.text.slice(0, col);
+            const after = line.text.slice(col);
+            return (
+              <Text key={absIdx} color={TUI_COLORS.text}>
+                {before}
+                <Text color={TUI_COLORS.accent}>▌</Text>
+                {after}
+              </Text>
+            );
+          })
+        )}
+        {below > 0 && <Text color={TUI_COLORS.muted}>↓ {below} more below</Text>}
       </Box>
       <Box marginTop={1}>
-        <Text color={TUI_COLORS.muted}>Type a short topic, or press Enter to skip.</Text>
+        <Text color={TUI_COLORS.muted}>
+          Type or edit topic (Ctrl+J / Shift+Enter for new line). Enter to continue.
+        </Text>
       </Box>
     </Box>
   );
@@ -213,9 +258,11 @@ function IntentStep({ value }: { value: string }) {
 function StepBody({
   state,
   extraOptions,
+  maxIntentWidth,
 }: {
   state: WizardState;
   extraOptions: readonly { value: string; label: string; hint: string }[];
+  maxIntentWidth: number;
 }) {
   if (state.step === "aspect") {
     return <ChoiceList title="Choose video shape" options={ASPECT_OPTIONS} cursor={state.cursor} />;
@@ -235,7 +282,16 @@ function StepBody({
       />
     );
   }
-  if (state.step === "intent") return <IntentStep value={state.intent} />;
+  if (state.step === "intent") {
+    return (
+      <IntentStep
+        value={state.intent}
+        cursor={state.intentCursor}
+        cached={state.intentFromCache}
+        maxWidth={maxIntentWidth}
+      />
+    );
+  }
   if (state.step === "extras") {
     return (
       <ExtrasMultiSelect
@@ -254,19 +310,14 @@ function StepBody({
   );
 }
 
-function handleIntentKey(input: string, key: Key, dispatch: (a: WizardAction) => void): void {
-  if (key.return) {
-    dispatch({ kind: "confirm" });
-    return;
-  }
-  if (key.backspace || key.delete) {
-    dispatch({ kind: "intentBackspace" });
-    return;
-  }
-  if (input && !key.ctrl && !key.meta) {
-    const clean = sanitizeSingleLineText(input);
-    if (clean) dispatch({ kind: "intentAppend", text: clean });
-  }
+function handleIntentKey(
+  input: string,
+  key: Key,
+  maxWidth: number,
+  dispatch: (a: WizardAction) => void,
+): void {
+  const action = intentActionFromKey(input, key, maxWidth);
+  if (action) dispatch(action);
 }
 
 function handleListKey(args: {
@@ -301,13 +352,16 @@ export function ProduceWizardView({
   inputPath,
   outPath,
   initialResolution = "1080",
+  initialIntent,
   watermarkFromConfig = false,
   onComplete,
   onCancel,
 }: ProduceWizardViewProps) {
+  const { stdout } = useStdout();
+  const maxIntentWidth = intentMaxWidth(stdout?.columns);
   const [state, dispatch] = useReducer(
     wizardReducer,
-    initialResolution,
+    { initialResolution, initialIntent },
     createInitialWizardState,
   );
   const extraOptions = extrasOptionsForState(state, watermarkFromConfig);
@@ -323,7 +377,7 @@ export function ProduceWizardView({
       return;
     }
     if (state.step === "intent") {
-      handleIntentKey(input, key, dispatch);
+      handleIntentKey(input, key, maxIntentWidth, dispatch);
       return;
     }
     handleListKey({ input, key, state, extraOptions, dispatch, onComplete });
@@ -345,7 +399,7 @@ export function ProduceWizardView({
         graphics={state.graphics}
         extrasCount={state.selectedExtras.size}
       />
-      <StepBody state={state} extraOptions={extraOptions} />
+      <StepBody state={state} extraOptions={extraOptions} maxIntentWidth={maxIntentWidth} />
     </TuiPanel>
   );
 }

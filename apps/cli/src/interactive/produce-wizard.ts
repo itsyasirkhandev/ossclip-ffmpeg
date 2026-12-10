@@ -7,6 +7,7 @@ import { defaultOutPath } from "../produce";
 import { runProduceWizardInk } from "../ui/ink/ProduceWizardApp";
 import { askInput } from "./ask-input";
 import { audioWorkflowLiveDeps, runAudioWorkflow } from "./audio-workflow";
+import { loadCachedIntent, saveCachedIntent } from "./intent-cache";
 import { pickSavePath } from "./pick-save-path";
 import { produceArgv, type ProduceExtras } from "./produce-argv";
 import { assertInteractive, confirm, exitOnCancel, select, text, unwrap } from "./prompts";
@@ -271,13 +272,18 @@ export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<stri
     defaultName: basename(defaultOutPath(resolvedInput)),
   });
 
+  const cachedIntent = loadCachedIntent(resolvedInput);
   const selection = await runProduceWizardInk({
     inputPath: resolvedInput,
     outPath: out,
     initialResolution: cfg.resolution === "720" ? "720" : "1080",
+    initialIntent: cachedIntent,
     watermarkFromConfig: cfg.watermark === true,
   });
   if (selection === null) return exitOnCancel();
+  if (selection.graphics) {
+    saveCachedIntent(resolvedInput, selection.intent);
+  }
 
   const extras = await promptExtras(selection.chosenExtras, cfg, out ?? defaultOutPath(resolvedInput));
 
