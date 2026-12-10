@@ -2,6 +2,7 @@ import { basename, dirname, extname, resolve } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { loadConfig, saveConfigPatch } from "@ossclip/core";
 import { hasAudioStream } from "../media";
+import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
 import { runProduceWizardInk } from "../ui/ink/ProduceWizardApp";
 import { askInput } from "./ask-input";
@@ -137,6 +138,7 @@ const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => vo
   ["redact", (e) => { e.redact = true; }],
   ["redactPii", (e) => { e.redactPii = true; }],
   ["screenTaste", (e) => { e.screenTaste = true; }],
+  ["coverInVideo", (e) => { e.coverInVideo = true; }],
   ["watermark", (e) => { e.watermark = true; }],
 ];
 
@@ -161,6 +163,20 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
       ],
     }),
   ) as ProduceExtras["captionTheme"];
+}
+
+async function promptAudioEnhance(): Promise<ProduceExtras["audioEnhance"]> {
+  return unwrap(
+    await select({
+      message: "Speech audio enhancement",
+      initialValue: "clean",
+      options: [
+        { value: "off", label: "off", hint: "leave speech audio untouched" },
+        { value: "clean", label: "clean", hint: "remove background hiss & mic rumble" },
+        { value: "studio", label: "studio", hint: "denoise + de-ess + presence boost" },
+      ],
+    }),
+  ) as ProduceExtras["audioEnhance"];
 }
 
 async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras): Promise<void> {
@@ -199,12 +215,21 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
   }
 }
 
-async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig): Promise<ProduceExtras> {
-  const chosen = new Set(chosenList);
-  const extras: ProduceExtras = {};
-  applyToggleExtras(chosen, extras);
-  if (chosen.has("graphicsClip")) extras.clip = await promptClipSeconds();
-  if (chosen.has("youtube")) await promptYoutubeExtras(cfg, extras);
+async function promptCoverPath(outPath: string): Promise<string> {
+  const defaultCover = artifactPath(outPath, ".cover.jpg");
+  const answer = (
+    unwrap(
+      await text({
+        message: "Cover image output path",
+        placeholder: defaultCover,
+        initialValue: defaultCover,
+      }),
+    ) as string
+  ).trim();
+  return answer || defaultCover;
+}
+
+async function promptTextExtras(chosen: Set<string>, cfg: ProduceWizardConfig, extras: ProduceExtras): Promise<void> {
   if (chosen.has("speaker")) {
     extras.speaker = unwrap(
       await text({
@@ -214,13 +239,24 @@ async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig): Pro
       }),
     ) as string;
   }
-  if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
   if (chosen.has("blooperMarker")) {
     extras.blooperMarker = unwrap(
       await text({ message: "Which word marks a flubbed take?", placeholder: "blooper" }),
     ) as string;
   }
+}
+
+async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig, outPath: string): Promise<ProduceExtras> {
+  const chosen = new Set(chosenList);
+  const extras: ProduceExtras = {};
+  applyToggleExtras(chosen, extras);
+  if (chosen.has("graphicsClip")) extras.clip = await promptClipSeconds();
+  if (chosen.has("youtube")) await promptYoutubeExtras(cfg, extras);
+  await promptTextExtras(chosen, cfg, extras);
+  if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
   if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
+  if (chosen.has("cover")) extras.cover = await promptCoverPath(outPath);
+  if (chosen.has("audioEnhance")) extras.audioEnhance = await promptAudioEnhance();
   await promptSfxAndLlmExtras(chosen, extras);
   return extras;
 }
@@ -243,7 +279,7 @@ export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<stri
   });
   if (selection === null) return exitOnCancel();
 
-  const extras = await promptExtras(selection.chosenExtras, cfg);
+  const extras = await promptExtras(selection.chosenExtras, cfg, out ?? defaultOutPath(resolvedInput));
 
   return produceArgv({
     input,

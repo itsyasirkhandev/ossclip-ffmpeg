@@ -42,7 +42,10 @@ const EXTRAS = [
   // turns it ON — `--no-sfx` does not exist (program.ts declares `--sfx`
   // alone so the config's `sfx` key can still supply it), so there is no OFF
   // spelling to mirror in a second entry.
+  { value: "audioEnhance", label: "Enhance speech audio (clean / studio)", hint: "--audio-enhance" },
   { value: "sfx", label: "Add sound effects (whoosh, ding…)", hint: "--sfx" },
+  { value: "cover", label: "Generate a cover image file", hint: "--cover" },
+  { value: "coverInVideo", label: "Overlay cover image on opening frames", hint: "--cover-in-video" },
   { value: "watermark", label: 'Credit the tool with a small "made with ossclip"', hint: "--watermark" },
   // The hint says the approval part out loud (thumbnail UX, 2026-08-16):
   // ticking this adds an interactive stop before the render, and a surprise
