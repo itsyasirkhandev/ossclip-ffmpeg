@@ -7,7 +7,7 @@ import { unseenRefusal, useEdits } from "./useEdits";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
 import type { OverlayPlan, OverlayTrayRequest } from "./overlayLane";
 import type { OverlayImageBoxHandle, OverlayRectPreview } from "./OverlayImageBox";
-import type { GraphicPreview, RedactionPreview, Selection, VideoPreview } from "./Overlay";
+import type { ElementPreview, GraphicPreview, RedactionPreview, Selection, VideoPreview } from "./Overlay";
 import type { RunInfo } from "./Inspector";
 import { EMPTY_LUT_MENU, type LutMenu } from "./colorPanel";
 import type { DeletePlan } from "./deleteScene";
@@ -262,6 +262,7 @@ function useAppPickerAndRenderState() {
   const [showRenderModal, setShowRenderModal] = useState(false);
   const [defaultOutPath, setDefaultOutPath] = useState<string | undefined>();
   const [graphicPreviewState, setGraphicPreviewState] = useState<{ gen: number; val: GraphicPreview | null }>({ gen: 0, val: null });
+  const [elementPreviewState, setElementPreviewState] = useState<{ gen: number; val: ElementPreview | null }>({ gen: 0, val: null });
   return {
     showPicker,
     setShowPicker,
@@ -280,6 +281,8 @@ function useAppPickerAndRenderState() {
     setDefaultOutPath,
     graphicPreviewState,
     setGraphicPreviewState,
+    elementPreviewState,
+    setElementPreviewState,
   };
 }
 
@@ -538,6 +541,12 @@ export function useAppBaseState() {
     (val: GraphicPreview | null) => ui.setGraphicPreviewState({ gen: edits.loadCount, val }),
     [edits.loadCount, ui.setGraphicPreviewState],
   );
-  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui, videoPreview, setVideoPreview, graphicPreview, setGraphicPreview };
+  const elementPreview =
+    ui.elementPreviewState.gen === edits.loadCount ? ui.elementPreviewState.val : null;
+  const setElementPreview = useCallback(
+    (val: ElementPreview | null) => ui.setElementPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, ui.setElementPreviewState],
+  );
+  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui, videoPreview, setVideoPreview, graphicPreview, setGraphicPreview, elementPreview, setElementPreview };
 }
 export type AppBaseState = ReturnType<typeof useAppBaseState>;

@@ -24,6 +24,7 @@ import {
   round4,
   type BoxHandle,
   type CanvasBoxFn,
+  type ElementDragState,
   type ElResizeState,
   type GraphicPreview,
   type OverlayProps,
@@ -48,12 +49,13 @@ export interface MouseDownCtx {
   rectDragRef: React.MutableRefObject<RectDragState | null>;
   rectMoveAltKeyRef: React.MutableRefObject<boolean | null>;
   elResizeRef: React.MutableRefObject<ElResizeState | null>;
-  dragRef: React.MutableRefObject<{ x: number; y: number; dx: number; dy: number } | null>;
+  dragRef: React.MutableRefObject<ElementDragState | null>;
   selectionRef: React.MutableRefObject<Selection | null>;
   select: (next: Selection | null) => void;
   setRectDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setElResizeFactor: React.Dispatch<React.SetStateAction<number | null>>;
   setDragOffset: React.Dispatch<React.SetStateAction<{ dx: number; dy: number }>>;
+  onElementPreview?: OverlayProps["onElementPreview"];
   edits: OverlayProps["edits"];
   canvasBox: CanvasBoxFn;
   cues: OverlayProps["cues"];
@@ -123,7 +125,7 @@ function initElementResizeState(
   if (startDist <= 2) return;
   const prior = ctx.edits.doc.scenes[elSel.sceneId]?.elements[elSel.elementId]?.scale ?? 1;
   ctx.elResizeRef.current = { sceneId: elSel.sceneId, elementId: elSel.elementId, cx, cy, startDist, prior, factor: 1 };
-  ctx.setElResizeFactor(1);
+  if (!ctx.onElementPreview) ctx.setElResizeFactor(1);
 }
 
 function tryStartElementHandleResize(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
@@ -278,8 +280,19 @@ function handleNonEditableStageClick(
 
 function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
   if (tryStartElementHandleResize(ctx, stage, e)) return true;
-  if (ctx.selectionRef.current?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
-    ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+  const sel = ctx.selectionRef.current;
+  if (sel?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
+    const prior = ctx.edits.doc.scenes[sel.sceneId]?.elements[sel.elementId];
+    ctx.dragRef.current = {
+      sceneId: sel.sceneId,
+      elementId: sel.elementId,
+      x: e.clientX,
+      y: e.clientY,
+      dx: 0,
+      dy: 0,
+      baseDx: prior?.dx ?? 0,
+      baseDy: prior?.dy ?? 0,
+    };
     ctx.setDragOffset({ dx: 0, dy: 0 });
     return true;
   }
@@ -311,7 +324,17 @@ function handleOverlayMouseDown(ctx: MouseDownCtx, e: MouseEvent): void {
     return;
   }
   ctx.select({ sceneId: hit.sceneId, elementId: hit.elementId });
-  ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
+  const prior = ctx.edits.doc.scenes[hit.sceneId]?.elements[hit.elementId];
+  ctx.dragRef.current = {
+    sceneId: hit.sceneId,
+    elementId: hit.elementId,
+    x: e.clientX,
+    y: e.clientY,
+    dx: 0,
+    dy: 0,
+    baseDx: prior?.dx ?? 0,
+    baseDy: prior?.dy ?? 0,
+  };
   ctx.setDragOffset({ dx: 0, dy: 0 });
 }
 
@@ -334,9 +357,11 @@ export interface DragListenersCtx {
   rectRafRef: React.MutableRefObject<number>;
   rectMoveAltKeyRef: React.MutableRefObject<boolean | null>;
   elResizeRef: React.MutableRefObject<ElResizeState | null>;
-  dragRef: React.MutableRefObject<{ x: number; y: number; dx: number; dy: number } | null>;
+  dragRef: React.MutableRefObject<ElementDragState | null>;
+  elementRafRef: React.MutableRefObject<number>;
   selectionRef: React.MutableRefObject<Selection | null>;
   setRectDragging: React.Dispatch<React.SetStateAction<boolean>>;
+  setElDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setGuides: React.Dispatch<React.SetStateAction<Guide[]>>;
   setElResizeFactor: React.Dispatch<React.SetStateAction<number | null>>;
   setDragOffset: React.Dispatch<React.SetStateAction<{ dx: number; dy: number }>>;
@@ -344,6 +369,7 @@ export interface DragListenersCtx {
   settings: OverlayProps["settings"];
   onVideoPreview: OverlayProps["onVideoPreview"];
   onGraphicPreview: OverlayProps["onGraphicPreview"];
+  onElementPreview?: OverlayProps["onElementPreview"];
   onRedactionPreview: OverlayProps["onRedactionPreview"];
   canvasBox: CanvasBoxFn;
   cues: OverlayProps["cues"];
@@ -402,7 +428,22 @@ function moveElementResize(ctx: DragListenersCtx, e: MouseEvent): boolean {
   if (!elResize) return false;
   const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
   elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, d / elResize.startDist));
-  ctx.setElResizeFactor(elResize.factor);
+  if (ctx.onElementPreview) {
+    if (!ctx.elementRafRef.current) {
+      ctx.elementRafRef.current = requestAnimationFrame(() => {
+        ctx.elementRafRef.current = 0;
+        const cur = ctx.elResizeRef.current;
+        if (!cur || !ctx.onElementPreview) return;
+        ctx.onElementPreview({
+          sceneId: cur.sceneId,
+          elementId: cur.elementId,
+          patch: { scale: Math.round(cur.prior * cur.factor * 1000) / 1000 },
+        });
+      });
+    }
+  } else {
+    ctx.setElResizeFactor(elResize.factor);
+  }
   return true;
 }
 
@@ -495,12 +536,14 @@ function finishElementResizeUp(ctx: DragListenersCtx): boolean {
   const elResize = ctx.elResizeRef.current;
   if (!elResize) return false;
   ctx.elResizeRef.current = null;
+  cancelRafSlot(ctx.elementRafRef);
   ctx.setElResizeFactor(null);
   if (Math.abs(elResize.factor - 1) > 1e-3) {
     ctx.edits.patchElement(elResize.sceneId, elResize.elementId, {
       scale: Math.round(elResize.prior * elResize.factor * 1000) / 1000,
     });
   }
+  ctx.onElementPreview?.(null);
   return true;
 }
 
@@ -564,11 +607,14 @@ function finishElementDragUp(ctx: DragListenersCtx, pageToComposition: () => num
   const drag = ctx.dragRef.current;
   const sel = ctx.selectionRef.current;
   ctx.dragRef.current = null;
+  cancelRafSlot(ctx.elementRafRef);
+  ctx.setElDragging(false);
   if (!drag || !sel?.elementId) return;
   if (drag.dx !== 0 || drag.dy !== 0) {
     commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId: sel.elementId }, drag, pageToComposition());
   }
   ctx.setDragOffset({ dx: 0, dy: 0 });
+  ctx.onElementPreview?.(null);
 }
 
 export function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
@@ -586,7 +632,27 @@ export function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
     if (!drag) return;
     drag.dx = e.clientX - drag.x;
     drag.dy = e.clientY - drag.y;
-    ctx.setDragOffset({ dx: drag.dx, dy: drag.dy });
+    if (ctx.onElementPreview) {
+      ctx.setElDragging(true);
+      if (!ctx.elementRafRef.current) {
+        ctx.elementRafRef.current = requestAnimationFrame(() => {
+          ctx.elementRafRef.current = 0;
+          const cur = ctx.dragRef.current;
+          if (!cur || !ctx.onElementPreview) return;
+          const scale = pageToComposition();
+          ctx.onElementPreview({
+            sceneId: cur.sceneId,
+            elementId: cur.elementId,
+            patch: {
+              dx: round1(cur.baseDx + cur.dx * scale),
+              dy: round1(cur.baseDy + cur.dy * scale),
+            },
+          });
+        });
+      }
+    } else {
+      ctx.setDragOffset({ dx: drag.dx, dy: drag.dy });
+    }
   };
   const onUp = (e: MouseEvent) => {
     if (finishRedactionDragUp(ctx) || finishElementResizeUp(ctx)) return;

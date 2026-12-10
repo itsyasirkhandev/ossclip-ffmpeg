@@ -138,7 +138,7 @@ function estimateFlowHeight(props: Record<string, unknown>, widthPx: number, hei
   const nodes = arr(props.nodes).map((n) => str(n));
   const n = Math.max(1, nodes.length);
   const { mode, fontSize } = flowMetrics(nodes, widthPx, heightPx);
-  return mode === "row" ? fontSize * CHIP_H + 4 : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1));
+  return mode === "row" ? fontSize * CHIP_H + 4 : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1)) + 4 * n;
 }
 
 function estimateTerminalHeight(props: Record<string, unknown>): number {
@@ -503,8 +503,8 @@ export const MIN_STACK_FONT = 22;
 /** A stack of huge chips stops reading as a diagram and starts reading as a list. */
 const MAX_STACK_FONT = 76;
 
-/** Chip is ~2.1em tall; a stacked arrow row adds ~2.05em with its gaps. */
-const CHIP_H = 2.1;
+/** Chip is 1.1em line-height + 2*0.55em padding = 2.2em (+4px border); stacked arrow row adds 2.05em. */
+const CHIP_H = 2.2;
 const ARROW_ROW_H = 2.05;
 
 /**
@@ -534,13 +534,15 @@ export function flowMetrics(
   const ARROW_W = 1.8;
   const budget = widthPx - 20; // root padding "0 10px"
 
+  const rowHeightBudget = Number.isFinite(heightPx) ? Math.max(0, heightPx * FILL_TARGET - 4) : Infinity;
   const rowFont = Math.floor(
-    Math.min(budget / (CHAR_W * chars + CHIP_PAD * n + ARROW_W * (n - 1)), heightPx / CHIP_H),
+    Math.min(budget / (CHAR_W * chars + CHIP_PAD * n + ARROW_W * (n - 1)), rowHeightBudget / CHIP_H),
   );
   const longest = Math.max(...nodes.map((node) => node.length), 1);
   const stackUnits = CHIP_H * n + ARROW_ROW_H * (n - 1);
+  const stackHeightBudget = Number.isFinite(heightPx) ? Math.max(0, heightPx * FILL_TARGET - 4 * n) : Infinity;
   const stackFont = Math.floor(
-    Math.min(budget / (CHAR_W * longest + CHIP_PAD), heightPx / stackUnits, MAX_STACK_FONT),
+    Math.min(budget / (CHAR_W * longest + CHIP_PAD), stackHeightBudget / stackUnits, MAX_STACK_FONT),
   );
 
   const rowFits = rowFont >= MIN_ROW_FONT;

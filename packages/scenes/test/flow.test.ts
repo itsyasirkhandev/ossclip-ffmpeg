@@ -20,7 +20,7 @@ const rowWidth = (nodes: string[], font: number): number => {
 const stackWidth = (nodes: string[], font: number): number =>
   font * (0.78 * Math.max(...nodes.map((n) => n.length)) + 1.6);
 const stackHeight = (nodes: string[], font: number): number =>
-  font * (2.1 * nodes.length + 2.05 * (nodes.length - 1));
+  font * (2.2 * nodes.length + 2.05 * (nodes.length - 1)) + 4 * nodes.length;
 
 describe("flowLayout (FINDINGS §1/§12/§23)", () => {
   it("never overflows its slot, in either orientation", () => {
@@ -33,7 +33,7 @@ describe("flowLayout (FINDINGS §1/§12/§23)", () => {
     ]) {
       const { mode, fontSize } = flowLayout(nodes, SLOT_W, SLOT_H);
       const w = mode === "row" ? rowWidth(nodes, fontSize) : stackWidth(nodes, fontSize);
-      const h = mode === "row" ? fontSize * 2.1 : stackHeight(nodes, fontSize);
+      const h = mode === "row" ? fontSize * 2.2 + 4 : stackHeight(nodes, fontSize);
       expect(w, `${mode} too wide for ${nodes.length} nodes`).toBeLessThanOrEqual(BUDGET_W + 1);
       expect(h, `${mode} too tall for ${nodes.length} nodes`).toBeLessThanOrEqual(SLOT_H + 1);
       expect(fontSize).toBeGreaterThanOrEqual(22);
@@ -71,6 +71,15 @@ describe("flowLayout (FINDINGS §1/§12/§23)", () => {
     expect(mode).toBe("stack");
     expect(stackWidth(nodes, fontSize)).toBeLessThanOrEqual(BUDGET_W);
     expect(stackHeight(nodes, fontSize)).toBeLessThanOrEqual(SLOT_H);
+  });
+
+  it("4-node stack in landscape split-right fits with margin instead of clipping top/bottom", () => {
+    // 1920x1080 split-right slot is ~825x864; 4 chips must fit comfortably inside 864px
+    const nodes = ["USER", "NEXT.JS", "CONVEX", "STORAGE"];
+    const { mode, fontSize } = flowLayout(nodes, 825, 864);
+    expect(mode).toBe("stack");
+    expect(stackWidth(nodes, fontSize)).toBeLessThanOrEqual(825 - 20);
+    expect(stackHeight(nodes, fontSize)).toBeLessThanOrEqual(864 * 0.94);
   });
 });
 

@@ -33,6 +33,15 @@ export interface GraphicPreview {
   rect: GraphicRect;
 }
 
+/** A live, uncommitted element drag/scale preview — applied at the end of App's
+ * live memo so the Player renders the element's new position/scale in real time,
+ * keeping the yellow selection box locked 1:1 to the element during drag. */
+export interface ElementPreview {
+  sceneId: string;
+  elementId: string;
+  patch: { dx?: number; dy?: number; scale?: number };
+}
+
 export interface RedactionPreview {
   id: string;
   rect: RedactionRect;
@@ -170,6 +179,8 @@ export interface OverlayProps {
   onVideoPreview: (preview: VideoPreview | null) => void;
   /** Live graphic-box preview (R11 Task 2) — same ownership as above. */
   onGraphicPreview: (preview: GraphicPreview | null) => void;
+  /** Live element drag/scale preview — keeps the element and its yellow box locked 1:1. */
+  onElementPreview?: (preview: ElementPreview | null) => void;
   /** The currently-selected scene's LIVE (override-applied) cue, so a
    * double-click retype on an array-backed element (a FlowDiagram node, a
    * ChatMock message, …) can rewrite that element's entry in place instead
@@ -330,6 +341,17 @@ export type ElResizeState = {
   startDist: number;
   prior: number;
   factor: number;
+};
+
+export type ElementDragState = {
+  sceneId: string;
+  elementId: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  baseDx: number;
+  baseDy: number;
 };
 
 export type CaptionEditState = {

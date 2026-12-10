@@ -21,6 +21,8 @@ import {
   type BoxHandle,
   type CanvasBoxFn,
   type CaptionEditState,
+  type ElementDragState,
+  type ElementPreview,
   type ElResizeState,
   type GraphicPreview,
   type OverlayProps,
@@ -35,6 +37,7 @@ import {
 
 export type {
   BoxHandle,
+  ElementPreview,
   GraphicPreview,
   OverlayProps,
   RedactionPreview,
@@ -186,9 +189,10 @@ function useOverlayDragRefs() {
   const rectRafRef = useRef(0);
   const rectMoveAltKeyRef = useRef<boolean | null>(null);
   const elResizeRef = useRef<ElResizeState | null>(null);
-  const dragRef = useRef<{ x: number; y: number; dx: number; dy: number } | null>(null);
+  const dragRef = useRef<ElementDragState | null>(null);
+  const elementRafRef = useRef(0);
   const boxRef = useRef<HTMLDivElement>(null);
-  return { ...media, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, boxRef };
+  return { ...media, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, elementRafRef, boxRef };
 }
 
 const ZERO_OFFSET = { dx: 0, dy: 0 };
@@ -215,12 +219,13 @@ function useOverlayVisualState(loadCount: number) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const [redactionBoxRect, setRedactionBoxRect] = useState<DOMRect | null>(null);
   const [rectDragging, setRectDragging] = useGenState<boolean>(loadCount, false);
+  const [elDragging, setElDragging] = useGenState<boolean>(loadCount, false);
   const [guides, setGuides] = useGenState<Guide[]>(loadCount, EMPTY_GUIDES);
   const [elResizeFactor, setElResizeFactor] = useGenState<number | null>(loadCount, null);
   const [captionEdit, setCaptionEdit] = useState<CaptionEditState | null>(null);
   const [dragOffset, setDragOffset] = useGenState<{ dx: number; dy: number }>(loadCount, ZERO_OFFSET);
   return {
-    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging,
+    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging, elDragging, setElDragging,
     guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
     dragOffset, setDragOffset,
   };
@@ -285,6 +290,7 @@ function useOverlayState({
   onTransport,
   onVideoPreview,
   onGraphicPreview,
+  onElementPreview,
   cue,
   cues,
   onToggleHelp,
@@ -305,10 +311,10 @@ function useOverlayState({
   const {
     redactionBoxRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef,
     pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef,
-    dragRef, boxRef,
+    dragRef, elementRafRef, boxRef,
   } = useOverlayDragRefs();
   const {
-    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging,
+    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging, elDragging, setElDragging,
     guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
     dragOffset, setDragOffset,
   } = useOverlayVisualState(edits.loadCount);
@@ -360,6 +366,7 @@ function useOverlayState({
         setRectDragging,
         setElResizeFactor,
         setDragOffset,
+        onElementPreview,
         edits,
         canvasBox,
         cues,
@@ -372,7 +379,7 @@ function useOverlayState({
         playerRef,
         onClockRefused,
       }),
-    [stageRef, select, selectionRef, redactionSelectionRef, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, lookMode, cueClock, playerRef, onClockRefused, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset],
+    [stageRef, select, selectionRef, redactionSelectionRef, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, lookMode, cueClock, playerRef, onClockRefused, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset, onElementPreview],
   );
 
   useEffect(() => {
@@ -399,8 +406,10 @@ function useOverlayState({
         rectMoveAltKeyRef,
         elResizeRef,
         dragRef,
+        elementRafRef,
         selectionRef,
         setRectDragging,
+        setElDragging,
         setGuides,
         setElResizeFactor,
         setDragOffset,
@@ -408,11 +417,12 @@ function useOverlayState({
         settings,
         onVideoPreview,
         onGraphicPreview,
+        onElementPreview,
         onRedactionPreview,
         canvasBox,
         cues,
       }),
-    [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onRedactionPreview, canvasBox, cues, selectionRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setGuides, setElResizeFactor, setDragOffset],
+    [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onElementPreview, onRedactionPreview, canvasBox, cues, selectionRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, elementRafRef, setRectDragging, setElDragging, setGuides, setElResizeFactor, setDragOffset],
   );
 
   // Element INLINE editing is gone (R12 §49, the author's call): the
@@ -495,6 +505,7 @@ function useOverlayState({
     redactionBoxRect,
     redactionBoxRef,
     rectDragging,
+    elDragging,
     guides,
     elResizeFactor,
     captionEdit,
@@ -510,6 +521,7 @@ export const Overlay: React.FC<OverlayProps> = (props) => {
     redactionBoxRect,
     redactionBoxRef,
     rectDragging,
+    elDragging,
     guides,
     elResizeFactor,
     captionEdit,
@@ -518,7 +530,7 @@ export const Overlay: React.FC<OverlayProps> = (props) => {
     boxRef,
   } = useOverlayState(props);
   const { selection, edits, settings, cue, redactionSelection = null } = props;
-  const showSafeArea = dragOffset.dx !== 0 || dragOffset.dy !== 0 || rectDragging;
+  const showSafeArea = dragOffset.dx !== 0 || dragOffset.dy !== 0 || elDragging || rectDragging;
   const safeArea = showSafeArea ? safeAreaFor(settings) : null;
 
   return (

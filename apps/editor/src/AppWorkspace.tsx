@@ -136,6 +136,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
     onTransport,
     setVideoPreview,
     setGraphicPreview,
+    setElementPreview,
     setShowShortcuts,
     setDeletePlan,
     clock,
@@ -201,6 +202,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
               onTransport={onTransport}
               onVideoPreview={setVideoPreview}
               onGraphicPreview={setGraphicPreview}
+              onElementPreview={setElementPreview}
               onToggleHelp={() => setShowShortcuts((v) => !v)}
               onRequestDelete={setDeletePlan}
               fromLive={clock.fromLive}
