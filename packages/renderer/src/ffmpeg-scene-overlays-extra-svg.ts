@@ -403,13 +403,10 @@ export function renderAnnotationSpotlight({ props, theme, width, height, edits }
 }
 
 export function renderMetricChart({ props, theme, width, edits }: RenderContext): RenderedBlock {
-  const title = asString(props.title).trim();
+  const titleUpper = asString(props.title).trim().toUpperCase();
   const chartType = asString(props.chartType) === "line" ? "line" : "bar";
   const target = typeof props.counterTarget === "number" ? props.counterTarget : 0;
-  const roundedTarget = Math.round(target * 100) / 100;
-  const formattedTarget = Number.isInteger(roundedTarget)
-    ? roundedTarget.toLocaleString("en-US")
-    : roundedTarget.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const formattedTarget = (Math.round(target * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
   const counterText = `${asString(props.counterPrefix)}${formattedTarget}${asString(props.counterSuffix)}`;
   const rawData = Array.isArray(props.data) ? props.data : [];
   const items = rawData.map((d) => {
@@ -429,9 +426,8 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
   const counterFont = 42;
   const counterW = showCounter ? estimateTextWidth(counterText, counterFont, 0.66) : 0;
   const titleMaxW = Math.max(80, chartW - (showCounter ? counterW + 18 : 0));
-  const titleUpper = title.toUpperCase();
   const titleRawW = estimateTextWidth(titleUpper, 26, 0.66);
-  const titleFont = titleRawW > titleMaxW ? Math.max(15, Math.floor((26 * titleMaxW) / titleRawW)) : 26;
+  const titleFont = Math.min(26, Math.max(15, Math.floor((26 * titleMaxW) / Math.max(1, titleRawW))));
 
   const parts: string[] = [
     `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,
@@ -473,12 +469,15 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
     );
   }
 
-  if (chartType === "line" && items.length > 0) {
-    const pts = items.map((d, i) => {
-      const x = items.length === 1 ? padX + chartW / 2 : padX + (i / (items.length - 1)) * chartW;
-      const y = chartTop + chartH - (d.value / maxVal) * chartH;
-      return { x, y, label: d.label };
-    });
+  if (items.length === 0) return { body: parts.join(""), height: cardH };
+
+  if (chartType === "line") {
+    const denom = Math.max(1, items.length - 1);
+    const pts = items.map((d, i) => ({
+      x: items.length === 1 ? padX + chartW / 2 : padX + (i / denom) * chartW,
+      y: chartTop + chartH - (d.value / maxVal) * chartH,
+      label: d.label,
+    }));
     parts.push(
       `<polyline fill="none" stroke="${escapeXml(theme.accent)}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" points="${pts.map((pt) => `${fmt(pt.x)},${fmt(pt.y)}`).join(" ")}"/>`,
     );
@@ -498,30 +497,31 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
         }),
       );
     }
-  } else if (items.length > 0) {
-    const gap = 16;
-    const barW = Math.max(18, (chartW - gap * (items.length - 1)) / items.length);
-    items.forEach((d, i) => {
-      const bx = padX + i * (barW + gap);
-      const bh = Math.max(4, (d.value / maxVal) * chartH);
-      const by = chartTop + chartH - bh;
-      const fill = i === items.length - 1 ? theme.accent : "rgba(255,255,255,0.22)";
-      parts.push(
-        `<rect x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(barW)}" height="${fmt(bh)}" rx="8" fill="${escapeXml(fill)}"/>`,
-        renderMultilineText({
-          lines: [d.label],
-          x: bx + barW / 2,
-          y: chartTop + chartH + 14,
-          fontSize: 16,
-          lineHeight: 1.1,
-          fontFamily: theme.fontMono,
-          fontWeight: 700,
-          fill: theme.muted,
-          anchor: "middle",
-        }),
-      );
-    });
+    return { body: parts.join(""), height: cardH };
   }
+
+  const gap = 16;
+  const barW = Math.max(18, (chartW - gap * (items.length - 1)) / items.length);
+  items.forEach((d, i) => {
+    const bx = padX + i * (barW + gap);
+    const bh = Math.max(4, (d.value / maxVal) * chartH);
+    const by = chartTop + chartH - bh;
+    const fill = i === items.length - 1 ? theme.accent : "rgba(255,255,255,0.22)";
+    parts.push(
+      `<rect x="${fmt(bx)}" y="${fmt(by)}" width="${fmt(barW)}" height="${fmt(bh)}" rx="8" fill="${escapeXml(fill)}"/>`,
+      renderMultilineText({
+        lines: [d.label],
+        x: bx + barW / 2,
+        y: chartTop + chartH + 14,
+        fontSize: 16,
+        lineHeight: 1.1,
+        fontFamily: theme.fontMono,
+        fontWeight: 700,
+        fill: theme.muted,
+        anchor: "middle",
+      }),
+    );
+  });
 
   return { body: parts.join(""), height: cardH };
 }
