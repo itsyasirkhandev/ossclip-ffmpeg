@@ -57,9 +57,9 @@ function easeOutBack(t: number): number {
 }
 
 function computeCamera(timeSec: number): IsoCamera {
-  const yaw = Math.PI / 4 + Math.sin(timeSec * 0.72) * 0.11;
-  const pitch = 0.5236 + Math.cos(timeSec * 0.58) * 0.045;
-  const zoom = 1 + 0.045 * easeOutCubic(timeSec / 2.2);
+  const yaw = Math.PI / 4 + Math.sin(timeSec * 0.35) * 0.025;
+  const pitch = 0.5236 + Math.cos(timeSec * 0.3) * 0.01;
+  const zoom = 1 + 0.015 * easeOutCubic(timeSec / 2.2);
   return {
     cosYaw: Math.cos(yaw),
     sinYaw: Math.sin(yaw),
@@ -204,7 +204,7 @@ function renderNode(
   const reveal = computeStepReveal(timeSec, node.step, stepDurationSec);
   const pop = node.step === 0 ? 1 : easeOutBack(reveal);
   const enterY = (1 - pop) * 26;
-  const floatY = reveal > 0.2 ? Math.sin(timeSec * 2.1 + index * 1.15) * 4.2 * reveal : 0;
+  const floatY = reveal > 0.2 ? Math.sin(timeSec * 1.1 + index * 1.15) * 1.2 * reveal : 0;
   const palette = ACCENT_PALETTE[node.accent];
   const isActive = node.step === activeStep && reveal > 0.4;
 
@@ -216,7 +216,7 @@ function renderNode(
   ];
 
   const haloRing = isActive
-    ? `<polygon points="${pointsAttr(shadowPts)}" fill="none" stroke="${palette.glow}" stroke-width="2" opacity="${fmt(0.45 + 0.35 * Math.sin(timeSec * 4.2))}"/>`
+    ? `<polygon points="${pointsAttr(shadowPts)}" fill="none" stroke="${palette.glow}" stroke-width="2" opacity="${fmt(0.4 + 0.2 * Math.sin(timeSec * 2.5))}"/>`
     : "";
 
   const plinth = renderPrism(center, BLOCK_HALF_W, BLOCK_HALF_D, BLOCK_HEIGHT, cam, {

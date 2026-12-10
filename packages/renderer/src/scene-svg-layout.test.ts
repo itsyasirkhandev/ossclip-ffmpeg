@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { defaultTheme } from "@ossclip/core/browser";
+import { renderRuleCard } from "./ffmpeg-scene-cards-svg";
 import { renderMetricChart } from "./ffmpeg-scene-overlays-extra-svg";
 import { renderValidationChecklist } from "./ffmpeg-scene-overlays-svg";
 
@@ -48,5 +49,25 @@ describe("scene overlay SVG layout guards", () => {
     const titleFontMatch = /font-size="(\d+(?:\.\d+)?)"[^>]*>SERVER VALIDATION<\/text>/.exec(res.body);
     expect(titleFontMatch).not.toBeNull();
     expect(Number(titleFontMatch![1])).toBeLessThan(34);
+  });
+
+  it("scales RuleCard headline to fit a narrow split column on one line with struck text inside the card", () => {
+    const res = renderRuleCard({
+      props: {
+        kicker: "BEST PRACTICE",
+        text: "PRE-SIGNED URLS",
+        struck: "SERVER PROXY",
+      },
+      theme: defaultTheme,
+      width: 560,
+      height: 400,
+      edits: {},
+    });
+
+    expect(res.body).toContain(">PRE-SIGNED URLS</text>");
+    expect(res.body).toContain(">SERVER PROXY</text>");
+    const rectMatch = /<rect x="30" y="0" width="500" height="(\d+(?:\.\d+)?)"/.exec(res.body);
+    expect(rectMatch).not.toBeNull();
+    expect(Number(rectMatch![1])).toBeCloseTo(res.height, 1);
   });
 });

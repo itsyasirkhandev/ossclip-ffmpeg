@@ -243,59 +243,76 @@ function renderRuleField(opts: {
   return wrapWithEdit(svg, opts.edits, opts.id, opts.x + opts.innerW / 2, opts.y + opts.height / 2);
 }
 
-function renderRuleStruck(
-  struck: string, cardW: number, cardH: number, width: number, theme: Theme, edits: ElementEdits,
-): { svg: string; totalH: number } {
-  const struckLines = visibleWrappedLines(struck.toUpperCase(), edits, "struck", cardW, 44, CHAR_W_UPPER, 0.04);
-  if (struckLines.length === 0) return { svg: "", totalH: cardH };
+function fitRuleFont(text: string, maxW: number, base: number, min: number, charW: number, ls = 0): number {
+  const rawW = estimateTextWidth(text, base, charW, ls);
+  if (rawW <= maxW) return base;
+  return Math.max(min, Math.floor((base * maxW) / Math.max(1, rawW)));
+}
 
-  const lineStep = 44 * 1.2;
-  const struckY = cardH + 26;
-  const struckH = struckLines.length * lineStep;
+function renderRuleStruckInside(
+  struck: string, cardX: number, innerW: number, struckY: number, struckFont: number, theme: Theme, edits: ElementEdits,
+): { svg: string; struckH: number } {
+  const struckLines = visibleWrappedLines(struck.toUpperCase(), edits, "struck", innerW, struckFont, CHAR_W_UPPER, 0.04);
+  if (struckLines.length === 0) return { svg: "", struckH: 0 };
+
+  const lineStep = struckFont * 1.2;
+  const struckH = 22 + struckLines.length * lineStep;
+  const dividerY = struckY + 4;
+  const textY = struckY + 20;
+  const dividerSvg = `<line x1="${fmt(cardX + 44)}" y1="${fmt(dividerY)}" x2="${fmt(cardX + 44 + innerW)}" y2="${fmt(dividerY)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="1"/>`;
   const struckTextSvg = renderMultilineText({
-    lines: struckLines, x: width / 2, y: struckY, fontSize: 44, lineHeight: 1.2,
-    fontFamily: theme.fontDisplay, fontWeight: 800, fill: theme.muted, anchor: "middle", letterSpacingEm: 0.04,
+    lines: struckLines, x: cardX + 44, y: textY, fontSize: struckFont, lineHeight: 1.2,
+    fontFamily: theme.fontDisplay, fontWeight: 800, fill: theme.muted, anchor: "start", letterSpacingEm: 0.04,
   });
   const strikeLinesSvg = struckLines
     .map((line, i) => {
-      const lineW = Math.min(cardW, estimateTextWidth(line, 44, CHAR_W_UPPER, 0.04));
-      const barY = struckY + i * lineStep + lineStep / 2 - 3;
-      return `<rect x="${fmt(width / 2 - lineW / 2)}" y="${fmt(barY)}" width="${fmt(lineW)}" height="6" rx="3" fill="${escapeXml(theme.danger)}"/>`;
+      const lineW = Math.min(innerW, estimateTextWidth(line, struckFont, CHAR_W_UPPER, 0.04));
+      const barY = textY + i * lineStep + lineStep / 2 - 2.5;
+      return `<rect x="${fmt(cardX + 44)}" y="${fmt(barY)}" width="${fmt(lineW)}" height="5" rx="2.5" fill="${escapeXml(theme.danger)}"/>`;
     })
     .join("");
   return {
-    svg: wrapWithEdit(struckTextSvg + strikeLinesSvg, edits, "struck", width / 2, struckY + struckH / 2),
-    totalH: struckY + struckH,
+    svg: dividerSvg + wrapWithEdit(struckTextSvg + strikeLinesSvg, edits, "struck", cardX + 44 + innerW / 2, textY + (struckLines.length * lineStep) / 2),
+    struckH,
   };
 }
 
 export function renderRuleCard({ props, theme, width, edits }: RenderContext): RenderedBlock {
   const cardX = 30;
   const cardW = Math.max(1, width - 60);
-  const innerW = Math.max(1, cardW - 96);
-  const kickerLines = visibleWrappedLines(asString(props.kicker).toUpperCase(), edits, "kicker", innerW, 30, CHAR_W_MONO, 0.28);
-  const textLines = visibleWrappedLines(asString(props.text).toUpperCase(), edits, "text", innerW, 72, CHAR_W_UPPER);
-  const kickerH = kickerLines.length * 30 * 1.2;
-  const textH = textLines.length * 72 * 1.02;
-  const gapInside = kickerLines.length > 0 && textLines.length > 0 ? 14 : 0;
-  const cardH = 80 + kickerH + gapInside + textH;
+  const innerW = Math.max(1, cardW - 88);
+  const kickerUpper = asString(props.kicker).toUpperCase();
+  const textUpper = asString(props.text).toUpperCase();
+  const struckStr = asString(props.struck).trim();
 
-  const struckBlock = renderRuleStruck(asString(props.struck).trim(), cardW, cardH, width, theme, edits);
+  const kickerFont = fitRuleFont(kickerUpper, innerW, 28, 16, CHAR_W_MONO, 0.2);
+  const textFont = fitRuleFont(textUpper, innerW, 72, 34, CHAR_W_UPPER);
+  const struckFont = fitRuleFont(struckStr.toUpperCase(), innerW, 34, 20, CHAR_W_UPPER, 0.04);
+
+  const kickerLines = visibleWrappedLines(kickerUpper, edits, "kicker", innerW, kickerFont, CHAR_W_MONO, 0.2);
+  const textLines = visibleWrappedLines(textUpper, edits, "text", innerW, textFont, CHAR_W_UPPER);
+  const kickerH = kickerLines.length * kickerFont * 1.2;
+  const textH = textLines.length * textFont * 1.05;
+  const gapInside = kickerLines.length > 0 && textLines.length > 0 ? 14 : 0;
+  const struckY = 36 + kickerH + gapInside + textH + 10;
+  const struckBlock = renderRuleStruckInside(struckStr, cardX, innerW, struckY, struckFont, theme, edits);
+  const cardH = 36 + kickerH + gapInside + textH + (struckBlock.struckH > 0 ? 10 + struckBlock.struckH : 0) + 36;
+
   const parts = [
     `<rect x="${fmt(cardX)}" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.accent)}" stroke-width="2.5"/>`,
     renderRuleField({
-      id: "kicker", lines: kickerLines, height: kickerH, x: cardX + 48, y: 40, innerW,
-      fontSize: 30, lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
-      fill: theme.accent, letterSpacingEm: 0.28, edits,
+      id: "kicker", lines: kickerLines, height: kickerH, x: cardX + 44, y: 36, innerW,
+      fontSize: kickerFont, lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
+      fill: theme.accent, letterSpacingEm: 0.2, edits,
     }),
     renderRuleField({
-      id: "text", lines: textLines, height: textH, x: cardX + 48, y: 40 + kickerH + gapInside, innerW,
-      fontSize: 72, lineHeight: 1.02, fontFamily: theme.fontDisplay, fontWeight: 900,
+      id: "text", lines: textLines, height: textH, x: cardX + 44, y: 36 + kickerH + gapInside, innerW,
+      fontSize: textFont, lineHeight: 1.05, fontFamily: theme.fontDisplay, fontWeight: 900,
       fill: theme.fg, edits,
     }),
     struckBlock.svg,
   ];
-  return { body: parts.join(""), height: struckBlock.totalH };
+  return { body: parts.join(""), height: cardH };
 }
 
 type RevealMark = "none" | "cross" | "check";

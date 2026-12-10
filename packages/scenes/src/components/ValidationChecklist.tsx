@@ -18,16 +18,24 @@ const STATE_COLOR: Record<ItemState, (t: Theme) => string> = {
   pending: (t) => t.muted,
 };
 
+function fittedFontSize(text: string, maxW: number, baseFont: number, minFont: number, charRatio: number): number {
+  const rawW = Math.max(1, text.trim().length * baseFont * charRatio);
+  if (rawW <= maxW) return baseFont;
+  return Math.max(minFont, Math.floor((baseFont * maxW) / rawW));
+}
+
 const ChecklistRow: React.FC<{
   text: string;
   state: ItemState;
   index: number;
+  maxTextW: number;
   theme: Theme;
   edits?: ElementEdits;
-}> = ({ text, state, index, theme, edits }) => {
+}> = ({ text, state, index, maxTextW, theme, edits }) => {
   const editId = `item-${index}`;
   const p = useEnter(6 + index * 7);
   const color = STATE_COLOR[state](theme);
+  const itemFont = fittedFontSize(text, maxTextW, 32, 18, 0.62);
 
   return (
     <div
@@ -63,14 +71,12 @@ const ChecklistRow: React.FC<{
       </div>
       <div
         style={{
-          fontSize: 34,
+          fontSize: itemFont,
           fontWeight: 700,
           color: state === "cross" ? theme.muted : theme.fg,
           textDecoration: state === "cross" ? "line-through" : undefined,
           whiteSpace: "nowrap",
           minWidth: 0,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
         }}
       >
         {text}
@@ -81,9 +87,15 @@ const ChecklistRow: React.FC<{
 
 export const ValidationChecklist: React.FC<
   FittedSceneProps<z.infer<typeof ValidationChecklistProps>>
-> = ({ props, theme, edits }) => {
+> = ({ props, theme, widthPx, edits }) => {
   const cardEnter = useEnter(0);
   const statusEnter = useEnter(10);
+  const cardW = Math.max(260, widthPx ?? 720);
+  const statusText = props.status?.trim() ?? "";
+  const pillW = statusText ? Math.max(100, statusText.length * 22 * 0.62 + 28) : 0;
+  const titleMaxW = Math.max(80, cardW - 72 - (statusText ? pillW + 18 : 0));
+  const titleFont = fittedFontSize(props.title.toUpperCase(), titleMaxW, 34, 16, 0.71);
+  const rowMaxTextW = Math.max(80, cardW - 72 - 100);
 
   return (
     <div
@@ -114,7 +126,7 @@ export const ValidationChecklist: React.FC<
         <div
           data-edit-id="title"
           style={{
-            fontSize: 34,
+            fontSize: titleFont,
             fontWeight: 900,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
@@ -122,8 +134,6 @@ export const ValidationChecklist: React.FC<
             whiteSpace: "nowrap",
             minWidth: 0,
             flex: 1,
-            overflow: "hidden",
-            textOverflow: "ellipsis",
             ...editStyle(edits, "title"),
           }}
         >
@@ -159,6 +169,7 @@ export const ValidationChecklist: React.FC<
               text={item.text}
               state={item.state ?? "check"}
               index={index}
+              maxTextW={rowMaxTextW}
               theme={theme}
               edits={edits}
             />
