@@ -255,6 +255,27 @@ function buildRepairKey(args: {
     .slice(0, 8);
 }
 
+const CUT_BOUNDARY_TOLERANCE_SEC = 0.05;
+
+/**
+ * True when a repair span meaningfully overlaps or straddles a removed cut,
+ * ignoring small (<=50ms) Whisper timestamp bleed into an adjacent pause cut.
+ */
+export function isRepairSpanCut(
+  cutlist: readonly Segment[],
+  startSec: number,
+  endSec: number,
+): boolean {
+  const spanLen = Math.max(0, endSec - startSec);
+  const edgeTol = Math.min(CUT_BOUNDARY_TOLERANCE_SEC, spanLen * 0.25);
+  return cutlist.some((seg) => {
+    if (seg.kind !== "remove") return false;
+    const overlap = Math.min(endSec, seg.srcOut) - Math.max(startSec, seg.srcIn);
+    if (overlap <= edgeTol) return false;
+    return seg.srcIn > startSec || seg.srcOut < endSec || overlap >= spanLen * 0.5;
+  });
+}
+
 async function loadCachedRepairs(
   repairCache: string,
   rawTranscript: Transcript,
@@ -299,8 +320,7 @@ async function runFreshRepairs(args: {
     repairTranscript(provider, rawTranscript, {
       speaker: opts.speaker ?? cfg.speaker,
       dictionary,
-      isCut: (startSec, endSec) =>
-        cutlist.some((seg) => seg.kind === "remove" && seg.srcIn < endSec && seg.srcOut > startSec),
+      isCut: (startSec, endSec) => isRepairSpanCut(cutlist, startSec, endSec),
     }),
   );
   repairAnim?.stop();
@@ -354,8 +374,7 @@ async function runTranscriptRepairStep(args: {
   if (opts.repair === false) return { transcript: rawTranscript, repairs: [] };
 
   const speaker = opts.speaker ?? cfg.speaker;
-  const isCut = (startSec: number, endSec: number): boolean =>
-    cutlist.some((seg) => seg.kind === "remove" && seg.srcIn < endSec && seg.srcOut > startSec);
+  const isCut = (startSec: number, endSec: number): boolean => isRepairSpanCut(cutlist, startSec, endSec);
   const repairKeyFor = (p: string) =>
     buildRepairKey({
       providerName: p,

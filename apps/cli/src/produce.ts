@@ -479,6 +479,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     captionTheme: captionThemeRes.theme,
     baseCaptionTheme: captionThemeRes.baseTheme,
     captionChoreography: produced.captionChoreography,
+    beatSheet: produced.beatSheet,
+    sourceTextRegions: routedState.sourceText.regions,
     watermark,
   });
 
@@ -569,6 +571,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     transcript: produced.transcript,
     map,
     scenes: produced.scenes,
+    skipCoverRender: visuals.coverGenerated,
     phases: ingest.phases,
   });
 }

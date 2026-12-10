@@ -71,6 +71,7 @@ export interface CoverRenderStageArgs {
 }
 
 export interface PostRenderStageArgs extends CoverRenderStageArgs {
+  skipCoverRender?: boolean;
   youtube: boolean;
   portrait: string | undefined;
   audience: string | undefined;
@@ -159,8 +160,8 @@ async function extractAndRenderPickedCover(
   await writeCoverProvenanceSafe(work, bannerText, heldCover.textSource, pick, frameName, input, cropVf, frame, coverPath, coverStyle);
 }
 
-async function resolveCoverPlan(args: CoverRenderStageArgs) {
-  const coverEnabled = args.opts.cover === true;
+async function resolveCoverPlan(args: CoverRenderStageArgs & { forceCover?: boolean }) {
+  const coverEnabled = args.opts.cover === true || args.forceCover === true;
   const generatedCoverText = coverHeadline(args.beatSheet?.coverText ?? args.beatSheet?.hook ?? "");
   const heldCover = coverTextHold({
     generated: generatedCoverText,
@@ -171,9 +172,11 @@ async function resolveCoverPlan(args: CoverRenderStageArgs) {
   return { cover: coverDecision(coverEnabled, heldCover.text), heldCover };
 }
 
-async function maybeRenderCoverImage(args: CoverRenderStageArgs): Promise<void> {
+export async function maybeRenderCoverImage(
+  args: CoverRenderStageArgs & { forceCover?: boolean },
+): Promise<boolean> {
   const { cover, heldCover } = await resolveCoverPlan(args);
-  if (cover === "none") return;
+  if (cover === "none") return false;
 
   const pick = await pickCoverFrame(args.tools, args.input, args.map.outputDuration, {
     toSource: (t) => args.map.toSource(t),
@@ -184,9 +187,10 @@ async function maybeRenderCoverImage(args: CoverRenderStageArgs): Promise<void> 
   });
   if (!pick) {
     console.log("▸ no usable cover frame found — skipping cover");
-    return;
+    return false;
   }
   await extractAndRenderPickedCover(args, cover, pick, heldCover);
+  return true;
 }
 
 function resolveCoverBannerForPick(
@@ -335,7 +339,9 @@ async function runYoutubeAndThumbnailOutputs(
 
 export async function runPostRenderStage(args: PostRenderStageArgs): Promise<ProduceResult> {
   const { opts, work, outPath, sourceDuration, provider, providerName, map, scenes, phases } = args;
-  await maybeRenderCoverImage(args);
+  if (!args.skipCoverRender) {
+    await maybeRenderCoverImage(args);
+  }
   const { youtubeMdPath, thumbnailPath } = await runYoutubeAndThumbnailOutputs(args);
 
   console.log(formatPhaseLine(phases.timings(), phases.totalMs()));
