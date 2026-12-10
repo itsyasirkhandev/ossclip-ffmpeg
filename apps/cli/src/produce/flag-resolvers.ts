@@ -390,6 +390,10 @@ export function compileRedactPattern(raw: string): RegExp {
  * (disabled, none found, cut away, manual-only, active styles) stays
  * testable without running ffmpeg or OCR.
  */
+export function shouldRunOcrScan(redactEnabled: boolean, redactPii?: boolean): boolean {
+  return redactEnabled || redactPii === true;
+}
+
 export function formatRedactionStatus(opts: {
   enabled: boolean;
   autoCount: number;

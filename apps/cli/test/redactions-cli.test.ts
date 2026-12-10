@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Redaction } from "@ossclip/core";
 import { compileRedactPattern, mergeRedactions } from "../src/produce";
+import { shouldRunOcrScan } from "../src/produce/flag-resolvers";
 
 describe("redaction pure helpers", () => {
   it("compileRedactPattern validates and compiles regex strings", () => {
@@ -51,4 +52,12 @@ describe("redaction pure helpers", () => {
     expect(merged.map((r) => r.id)).toEqual(["redact-auto-1", "redact-auto-0", "manual-1"]);
     expect(merged.find((r) => r.id === "redact-auto-0")?.style).toBe("solid");
   });
+  it("shouldRunOcrScan only enables OCR when --redact or --redact-pii is selected", () => {
+    expect(shouldRunOcrScan(false, undefined)).toBe(false);
+    expect(shouldRunOcrScan(false, false)).toBe(false);
+    expect(shouldRunOcrScan(true, undefined)).toBe(true);
+    expect(shouldRunOcrScan(false, true)).toBe(true);
+    expect(shouldRunOcrScan(true, true)).toBe(true);
+  });
+
 });

@@ -49,7 +49,7 @@ import {
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
 import { faceSubject, resolveJumpCuts } from "./editorial-resolvers";
-import { formatRedactionStatus } from "./flag-resolvers";
+import { formatRedactionStatus, shouldRunOcrScan } from "./flag-resolvers";
 import {
   punchPlanFor,
   spanFaceCacheKey,
@@ -173,7 +173,7 @@ async function runScreenTastePass(args: {
     return empty;
   }
   if (args.frames.length === 0) {
-    console.log("  ⚠ screen-taste: skipped (no OCR frames available)");
+    console.log("  ⚠ screen-taste: skipped (OCR scan requires --redact or --redact-pii)");
     return empty;
   }
   const instructions = await readTasteInstructions(args.opts.instructions);
@@ -222,7 +222,7 @@ async function runRedactionDetection(args: {
   transcript: Transcript;
   sourceDuration: number;
 }) {
-  const needsOcr = args.redactEnabled || args.opts.redactPii === true || args.opts.screenTaste === true;
+  const needsOcr = shouldRunOcrScan(args.redactEnabled, args.opts.redactPii);
   const scanned = needsOcr
     ? await scanOcrRedactions({ ...args, includeDefaults: args.redactEnabled })
     : { redactions: [], frames: [] };
