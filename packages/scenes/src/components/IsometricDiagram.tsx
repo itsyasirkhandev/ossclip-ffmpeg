@@ -1,7 +1,12 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
-import { IsometricDiagramSceneProps, type IsometricAccent, type IsometricNode } from "@ossclip/core/browser";
+import {
+  IsometricDiagramSceneProps,
+  type IsometricAccent,
+  type IsometricNode,
+  type IsometricNodeKind,
+} from "@ossclip/core/browser";
 import type { Theme } from "@ossclip/core/browser";
 import type { ElementEdits } from "../editable";
 
@@ -22,7 +27,7 @@ interface Pt {
 function projectNode(x: number, y: number, z: number, yaw: number, pitch: number): Pt {
   const rx = x * Math.cos(yaw) - y * Math.sin(yaw);
   const ry = x * Math.sin(yaw) + y * Math.cos(yaw);
-  return { x: rx * 145, y: ry * Math.sin(pitch) * 145 - z * 64 * Math.cos(pitch) };
+  return { x: rx * 176, y: ry * Math.sin(pitch) * 176 - z * 68 * Math.cos(pitch) };
 }
 
 function isoOff(dx: number, dy: number, dz: number, yaw: number, pitch: number): Pt {
@@ -33,6 +38,87 @@ function isoOff(dx: number, dy: number, dz: number, yaw: number, pitch: number):
 
 function ptsStr(pts: readonly Pt[]): string {
   return pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+}
+
+const NODE_ICON_PATHS: Record<IsometricNodeKind, readonly string[]> = {
+  server: [
+    "M -8 -7 H 8 V -2 H -8 Z",
+    "M -8 0 H 8 V 5 H -8 Z",
+    "M -5 -4.5 H -4",
+    "M -5 2.5 H -4",
+  ],
+  laptop: [
+    "M -7 -6 H 7 V 3 H -7 Z",
+    "M -10 6 H 10",
+  ],
+  docker: [
+    "M -7 -5 H -2 V 0 H -7 Z",
+    "M -1 -5 H 4 V 0 H -1 Z",
+    "M -4 1 H 1 V 6 H -4 Z",
+    "M 2 1 H 7 V 6 H 2 Z",
+  ],
+  browser: [
+    "M -8 -7 H 8 V 6 H -8 Z",
+    "M -8 -3 H 8",
+    "M -5 -5 H -4",
+    "M -2 -5 H -1",
+  ],
+  mail: [
+    "M -8 -5 H 8 V 6 H -8 Z",
+    "M -8 -5 L 0 1 L 8 -5",
+  ],
+  database: [
+    "M -7 -5 C -7 -8, 7 -8, 7 -5 C 7 -2, -7 -2, -7 -5 Z",
+    "M -7 -5 V 5 C -7 8, 7 8, 7 5 V -5",
+    "M -7 0 C -7 3, 7 3, 7 0",
+  ],
+  token: [
+    "M -3 -2 A 4 4 0 1 0 -3 2 A 4 4 0 1 0 -3 -2",
+    "M 1 0 H 9 M 6 0 V 3 M 9 0 V 3",
+  ],
+  orchestrator: [
+    "M 0 -3 A 3 3 0 1 0 0 3 A 3 3 0 1 0 0 -3",
+    "M 0 -3 V -8 M 0 3 V 8 M -3 0 H -8 M 3 0 H 8",
+  ],
+  speaker: [
+    "M -7 -2 H -3 L 3 -6 V 6 L -3 2 H -7 Z",
+    "M 6 -3 C 8 -1, 8 1, 6 3",
+  ],
+  globe: [
+    "M 0 -8 A 8 8 0 1 0 0 8 A 8 8 0 1 0 0 -8",
+    "M -8 0 H 8",
+    "M 0 -8 C -4 -4, -4 4, 0 8 C 4 4, 4 -4, 0 -8",
+  ],
+};
+
+function NodeIconBadge({
+  kind,
+  x,
+  y,
+  accent,
+}: {
+  kind: IsometricNodeKind;
+  x: number;
+  y: number;
+  accent: { primary: string; glow: string; soft: string };
+}) {
+  const paths = NODE_ICON_PATHS[kind];
+  return (
+    <g transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}>
+      <circle cx={0} cy={0} r={14} fill={accent.soft} stroke={accent.glow} strokeWidth={1.6} />
+      {paths.map((d, idx) => (
+        <path
+          key={idx}
+          d={d}
+          fill="none"
+          stroke={accent.glow}
+          strokeWidth={1.6}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </g>
+  );
 }
 
 function PrismNode({
@@ -55,10 +141,10 @@ function PrismNode({
   pulseAlpha: number;
 }) {
   const accent = ACCENT_HEX[node.accent];
-  const hw = 46;
-  const hd = 46;
-  const h = 24 * Math.cos(pitch);
-  const cy = center.y + (1 - reveal) * 24 + floatY;
+  const hw = 42;
+  const hd = 42;
+  const h = 22 * Math.cos(pitch);
+  const cy = center.y + (1 - reveal) * 16 + floatY;
   const base = { x: center.x, y: cy };
 
   const add = (d: Pt): Pt => ({ x: base.x + d.x, y: base.y + d.y });
@@ -88,11 +174,10 @@ function PrismNode({
       <polygon points={ptsStr([tS, tE, bE, bS])} fill="#0e1318" stroke={isActive ? accent.primary : "#27333e"} />
       <polygon points={ptsStr([tN, tE, tS, tW])} fill="#1c242c" stroke={isActive ? accent.primary : "#27333e"} />
       <polyline points={ptsStr([tW, tS, tE])} fill="none" stroke={accent.primary} strokeWidth={2} />
-      <circle cx={base.x} cy={base.y - h - 4} r={7} fill={accent.soft} stroke={accent.glow} strokeWidth={1.6} />
-      <circle cx={base.x} cy={base.y - h - 4} r={2.8} fill={accent.glow} />
+      <NodeIconBadge kind={node.kind} x={base.x} y={base.y - h - 2} accent={accent} />
       <text
         x={base.x}
-        y={base.y + hw * Math.sin(pitch) + 22}
+        y={base.y + hw * Math.sin(pitch) + 20}
         textAnchor="middle"
         fill="#f8fafc"
         fontSize={13.5}
@@ -103,7 +188,7 @@ function PrismNode({
       {node.sublabel ? (
         <text
           x={base.x}
-          y={base.y + hw * Math.sin(pitch) + 38}
+          y={base.y + hw * Math.sin(pitch) + 36}
           textAnchor="middle"
           fill="#94a3b8"
           fontSize={11}
@@ -131,12 +216,10 @@ export const IsometricDiagram: React.FC<{
   const edges = props.edges ?? [];
   const stepSec = props.stepDurationSec ?? 1.25;
 
-  const headerEnter = spring({ frame, fps, config: { damping: 20, stiffness: 200 } });
-  const stageTiltY = Math.sin(timeSec * 0.75) * 4.5;
-  const stageTiltX = 6 + Math.cos(timeSec * 0.55) * 2;
-  const yaw = Math.PI / 4 + Math.sin(timeSec * 0.72) * 0.11;
-  const pitch = 0.5236 + Math.cos(timeSec * 0.58) * 0.04;
-  const zoom = interpolate(frame, [0, Math.max(1, Math.round(fps * 2))], [0.96, 1.03], {
+  const headerEnter = spring({ frame, fps, config: { damping: 24, stiffness: 180 } });
+  const yaw = Math.PI / 4 + Math.sin(timeSec * 0.35) * 0.025;
+  const pitch = 0.5236 + Math.cos(timeSec * 0.3) * 0.01;
+  const zoom = interpolate(frame, [0, Math.max(1, Math.round(fps * 2))], [0.985, 1.01], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -163,7 +246,7 @@ export const IsometricDiagram: React.FC<{
   const byId = new Map(projected.map((p) => [p.node.id, p]));
   const activeStep = Math.floor(timeSec / Math.max(0.2, stepSec));
   const sorted = [...projected].sort((a, b) => a.depth - b.depth);
-  const pulseAlpha = 0.45 + 0.35 * Math.sin(timeSec * 4.2);
+  const pulseAlpha = 0.4 + 0.2 * Math.sin(timeSec * 2.5);
 
   return (
     <div
@@ -187,7 +270,7 @@ export const IsometricDiagram: React.FC<{
       <div
         style={{
           opacity: headerEnter,
-          transform: `translateY(${((1 - headerEnter) * 14).toFixed(1)}px)`,
+          transform: `translateY(${((1 - headerEnter) * 10).toFixed(1)}px)`,
         }}
       >
         {props.eyebrow ? (
@@ -205,7 +288,7 @@ export const IsometricDiagram: React.FC<{
           alignItems: "center",
           justifyContent: "center",
           transformStyle: "preserve-3d",
-          transform: `rotateX(${stageTiltX.toFixed(2)}deg) rotateY(${stageTiltY.toFixed(2)}deg) scale(${zoom.toFixed(3)})`,
+          transform: `rotateX(3deg) scale(${zoom.toFixed(3)})`,
         }}
       >
         <svg width="100%" height="100%" viewBox={`${minX.toFixed(1)} ${minY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`}>
@@ -215,13 +298,13 @@ export const IsometricDiagram: React.FC<{
             if (!from || !to) return null;
             const step = Math.max(edge.step, from.node.step, to.node.step);
             const startFrame = Math.round(step * stepSec * fps);
-            const reveal = step <= 0 ? 1 : spring({ frame: Math.max(0, frame - startFrame), fps, config: { damping: 20, stiffness: 200 } });
+            const reveal = step <= 0 ? 1 : spring({ frame: Math.max(0, frame - startFrame), fps, config: { damping: 24, stiffness: 180 } });
             if (frame < startFrame && step > 0) return null;
-            const p0 = { x: from.center.x, y: from.center.y - 20 };
-            const p2 = { x: to.center.x, y: to.center.y - 20 };
+            const p0 = { x: from.center.x, y: from.center.y - 18 };
+            const p2 = { x: to.center.x, y: to.center.y - 18 };
             const p1 = { x: (p0.x + p2.x) / 2, y: (p0.y + p2.y) / 2 - 34 };
             const accent = ACCENT_HEX[edge.accent];
-            const cycle = (((timeSec - step * stepSec) * 0.7 + idx * 0.19) % 1 + 1) % 1;
+            const cycle = (((timeSec - step * stepSec) * 0.45 + idx * 0.19) % 1 + 1) % 1;
             const u = 1 - cycle;
             const px = u * u * p0.x + 2 * u * cycle * p1.x + cycle * cycle * p2.x;
             const py = u * u * p0.y + 2 * u * cycle * p1.y + cycle * cycle * p2.y;
@@ -234,8 +317,8 @@ export const IsometricDiagram: React.FC<{
                   strokeWidth={2.2}
                   strokeDasharray={edge.dashed ? "6 5" : undefined}
                 />
-                <circle cx={px} cy={py} r={6.5} fill={accent.primary} opacity={0.28} />
-                <circle cx={px} cy={py} r={3.2} fill={accent.glow} stroke="#f8fafc" strokeWidth={0.9} />
+                <circle cx={px} cy={py} r={6} fill={accent.primary} opacity={0.25} />
+                <circle cx={px} cy={py} r={3} fill={accent.glow} stroke="#f8fafc" strokeWidth={0.8} />
               </g>
             );
           })}
@@ -246,8 +329,8 @@ export const IsometricDiagram: React.FC<{
               ? 1
               : frame < startFrame
                 ? 0
-                : spring({ frame: frame - startFrame, fps, config: { damping: 16, stiffness: 180 } });
-            const floatY = reveal > 0.2 ? Math.sin(timeSec * 2.1 + index * 1.15) * 4 * reveal : 0;
+                : spring({ frame: frame - startFrame, fps, config: { damping: 20, stiffness: 170 } });
+            const floatY = reveal > 0.2 ? Math.sin(timeSec * 1.1 + index * 1.15) * 1.2 * reveal : 0;
             return (
               <PrismNode
                 key={node.id}
