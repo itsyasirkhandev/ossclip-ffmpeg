@@ -1,29 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { z } from "zod/v4";
 import {
   FeedbackBoxSchema,
   FeedbackStatusSchema,
-  OverrideDocSchema,
   addFeedbackComment,
-  applyFeedbackWithProvider,
-  createTieredProvider,
-  defaultProviderName,
   deleteFeedbackComment,
-  emptyOverrideDoc,
   loadChunkManifest,
   loadFeedbackFile,
   renderAnnotatedFrame,
   resolveFeedbackComment,
   saveChunkManifest,
-  saveFeedbackFile,
   updateFeedbackComment,
   type ChunkManifest,
   type FeedbackComment,
-  type FeedbackRenderPropsContext,
   type FeedbackStatus,
   type LlmProvider,
 } from "@ossclip/core";
@@ -33,7 +26,7 @@ import {
   createProductionChunkRenderer,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
-import { binOnPath } from "./llm-detect";
+import { applyOpenFeedback, handlePostFeedbackApply } from "./edit-feedback-apply";
 import { type EditContext } from "./edit-context";
 import { isInside, readJsonBody, zodMessage, type SendFn } from "./edit-http";
 
@@ -313,101 +306,6 @@ async function handlePostFeedback(
 }
 
 
-async function loadApplyContext(workdir: string): Promise<{
-  renderProps: FeedbackRenderPropsContext;
-  overrideDoc: ReturnType<typeof emptyOverrideDoc>;
-}> {
-  let renderProps: FeedbackRenderPropsContext = {};
-  const propsPath = join(workdir, "render-props.json");
-  if (existsSync(propsPath)) {
-    try {
-      renderProps = JSON.parse(await readFile(propsPath, "utf8")) as FeedbackRenderPropsContext;
-    } catch {
-      // ignore malformed render-props.json
-    }
-  }
-  let overrideDoc = emptyOverrideDoc();
-  const overridesPath = join(workdir, "overrides.json");
-  if (existsSync(overridesPath)) {
-    const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
-    if (parsed.success) overrideDoc = parsed.data;
-  }
-  return { renderProps, overrideDoc };
-}
-
-async function applyOpenFeedback(
-  workdir: string,
-  opts: { provider?: LlmProvider } = {},
-): Promise<{
-  ok: true;
-  appliedCount: number;
-  resolvedIds: string[];
-  summary: string;
-  provider: string;
-}> {
-  const dir = resolve(workdir);
-  const doc = await loadFeedbackFile(dir);
-  const openComments = doc.comments.filter((c) => c.status === "open");
-  if (openComments.length === 0) {
-    return { ok: true, appliedCount: 0, resolvedIds: [], summary: "No open feedback notes.", provider: "none" };
-  }
-
-  const { renderProps, overrideDoc } = await loadApplyContext(dir);
-  const provider =
-    opts.provider ?? createTieredProvider(defaultProviderName(process.env, (bin) => binOnPath(bin)));
-
-  const { plan, updatedDoc, resolvedIds } = await applyFeedbackWithProvider({
-    provider,
-    comments: openComments,
-    workdir: dir,
-    renderProps,
-    overrideDoc,
-  });
-
-  await writeFile(join(dir, "overrides.json"), `${JSON.stringify(updatedDoc, null, 2)}\n`, "utf8");
-  const resolvedSet = new Set(resolvedIds);
-  if (resolvedSet.size > 0) {
-    await saveFeedbackFile(dir, {
-      version: 1,
-      comments: doc.comments.map((c) =>
-        resolvedSet.has(c.id) ? { ...c, status: "resolved" as const } : c,
-      ),
-    });
-  }
-
-  const existingWorker = chunkWorkers.get(dir);
-  if (existingWorker !== undefined) {
-    if (plan.captionTheme !== undefined || plan.themePatch !== undefined) {
-      await existingWorker.invalidateAllChunks();
-    } else {
-      const ranges = [
-        ...openComments
-          .filter((c) => resolvedSet.has(c.id))
-          .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
-        ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
-      ];
-      await existingWorker.invalidateChunksForRanges(ranges);
-    }
-  }
-
-  return {
-    ok: true,
-    appliedCount: resolvedIds.length,
-    resolvedIds,
-    summary: plan.summary,
-    provider: provider.name,
-  };
-}
-
-async function handlePostFeedbackApply(workdir: string, send: SendFn): Promise<void> {
-  try {
-    const result = await applyOpenFeedback(workdir);
-    send(200, result);
-  } catch (err) {
-    send(500, { error: err instanceof Error ? err.message : String(err) });
-  }
-}
-
 async function handlePatchFeedback(
   workdir: string,
   id: string,
@@ -527,23 +425,11 @@ type ExactRouteHandler = (
 
 const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
   ["GET /api/feedback", (_ctx, workdir, _req, url, send) => handleGetFeedback(workdir, url, send)],
-  [
-    "POST /api/feedback",
-    (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send),
-  ],
-  [
-    "POST /api/feedback/apply",
-    (_ctx, workdir, _req, _url, send) => handlePostFeedbackApply(workdir, send),
-  ],
+  ["POST /api/feedback", (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send)],
+  ["POST /api/feedback/apply", (_ctx, workdir, _req, _url, send) => handlePostFeedbackApply(workdir, chunkWorkers.get(resolve(workdir)), send)],
   ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
-  [
-    "POST /api/chunks/start",
-    (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send),
-  ],
-  [
-    "POST /api/chunks/stop",
-    (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send),
-  ],
+  ["POST /api/chunks/start", (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send)],
+  ["POST /api/chunks/stop", (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send)],
   [
     "POST /api/chunks/priority",
     (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send),
@@ -691,7 +577,7 @@ export async function runFeedbackCommand(
     return runFeedbackListCommand(dir, opts, write);
   }
   if (opts.action === "apply") {
-    const result = await applyOpenFeedback(dir, { provider: opts.provider });
+    const result = await applyOpenFeedback(dir, { provider: opts.provider, worker: chunkWorkers.get(dir) });
     write(
       opts.json === true
         ? JSON.stringify(result, null, 2)

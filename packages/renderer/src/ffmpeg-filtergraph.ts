@@ -593,14 +593,7 @@ export function buildFfmpegRenderArgs(params: {
     "-map", "[vout]", "-map", params.audioOutLabel,
     "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k", "-progress", "pipe:1",
-    ...(params.chunkWindow
-      ? [
-          "-ss",
-          String(Math.max(0, params.chunkWindow.startSec)),
-          "-t",
-          String(Math.max(0.05, params.chunkWindow.endSec - Math.max(0, params.chunkWindow.startSec))),
-        ]
-      : []),
+    ...(params.chunkWindow ? ["-ss", String(Math.max(0, params.chunkWindow.startSec)), "-t", String(Math.max(0.05, params.chunkWindow.endSec - Math.max(0, params.chunkWindow.startSec)))] : []),
     resolve(params.outPath),
   ];
 }
