@@ -145,6 +145,7 @@ describe("regenerateCover", () => {
     expect(rendered).toHaveLength(1);
     expect(rendered[0]!.props).toEqual({
       frameFileName: COVER_FRAME_BASENAME,
+      style: "banner",
       text: "A brand new headline",
       // The RESOLVED theme from render-props.json, not defaultTheme — an
       // editor theme change flows into a regenerated cover for free.
@@ -160,7 +161,7 @@ describe("regenerateCover", () => {
     // The frame record survives untouched, so the NEXT regeneration is cheap
     // too — and the text is now user-owned.
     expect(written.frame).toEqual(before.frame);
-    expect(readProvenance()).toEqual({ ...before, text: "A brand new headline", textSource: "user" });
+    expect(readProvenance()).toEqual({ ...before, style: "banner", text: "A brand new headline", textSource: "user" });
     expect(lines.join("\n")).toContain("no frame extraction");
   });
 
