@@ -1,6 +1,7 @@
 import { tmpdir } from "node:os";
 import type { z } from "zod/v4";
 import { run } from "../exec";
+import { runAgyAcpPrompt, type AcpPromptRequest, type AcpPromptResult } from "./antigravity-acp";
 import {
   buildAttemptPrompt,
   buildJsonSchemaBasePrompt,
@@ -213,6 +214,8 @@ export class AntigravityProvider implements LlmProvider {
       effort?: LlmEffort;
       /** Removes the conversation agy saved for one call (seam for tests). */
       forgetConversation?: (id: string) => Promise<unknown>;
+      /** Overrides ACP media prompt transport (seam for tests). */
+      runAcp?: (req: AcpPromptRequest) => Promise<AcpPromptResult>;
     } = {},
   ) {}
 
@@ -263,6 +266,51 @@ export class AntigravityProvider implements LlmProvider {
     });
   }
 
+  private recordAcpUsage(
+    prompt: string,
+    responseText: string,
+    elapsed: number,
+    schemaName: string,
+    failed?: boolean,
+  ): void {
+    this.usage.push({
+      provider: this.name,
+      model: this.model ?? "antigravity-default",
+      schemaName,
+      inputTokens: estimateTokens(prompt),
+      outputTokens: estimateTokens(responseText),
+      exact: false,
+      billed: false,
+      ms: elapsed,
+      failed,
+    });
+  }
+
+  private async runAcpAttempt<T>(
+    prompt: string,
+    req: LlmCompleteRequest<T>,
+  ): Promise<AttemptOutcome<T>> {
+    const started = Date.now();
+    let result: AcpPromptResult;
+    try {
+      const runAcp = this.opts.runAcp ?? runAgyAcpPrompt;
+      result = await runAcp({ bin: this.bin, prompt, media: req.media ?? [] });
+    } catch (err) {
+      const error = errorMessage(err);
+      return { kind: "retry", error, elapsed: Date.now() - started, stop: shouldStopRetryingAgy(error) };
+    }
+    const elapsed = Date.now() - started;
+    await this.forget(result.sessionId);
+    try {
+      const value = req.schema.parse(JSON.parse(extractJsonObject(result.text)));
+      this.recordAcpUsage(prompt, result.text, elapsed, req.schemaName);
+      return { kind: "ok", value };
+    } catch (err) {
+      this.recordAcpUsage(prompt, result.text, elapsed, req.schemaName, true);
+      return { kind: "retry", error: errorMessage(err), elapsed, stop: false };
+    }
+  }
+
   private async runAttempt<T>(
     prompt: string,
     schemaText: string,
@@ -296,20 +344,15 @@ export class AntigravityProvider implements LlmProvider {
 
   async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
     const schemaText = schemaToJsonText(req.schema, stripAbsorbableCaps);
-    const mediaHeader = req.media && req.media.length > 0
-      ? `ATTACHED MEDIA FOR MULTIMODAL INSPECTION:\n` +
-        req.media.map((m) => `- ${m.mimeType}: ${m.filePath}`).join("\n") +
-        `\n\n`
-      : "";
-    const base = buildJsonSchemaBasePrompt(
-      mediaHeader ? { ...req, user: `${mediaHeader}${req.user}` } : req,
-      schemaText,
-    );
+    const base = buildJsonSchemaBasePrompt(req, schemaText);
+    const useAcp = Boolean(req.media && req.media.length > 0);
     let lastError = "";
     const attemptMs: number[] = [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const prompt = buildAttemptPrompt(base, attempt, lastError);
-      const outcome = await this.runAttempt(prompt, schemaText, req);
+      const outcome = useAcp
+        ? await this.runAcpAttempt(prompt, req)
+        : await this.runAttempt(prompt, schemaText, req);
       if (outcome.kind === "ok") return outcome.value;
       attemptMs.push(outcome.elapsed);
       lastError = outcome.error;
