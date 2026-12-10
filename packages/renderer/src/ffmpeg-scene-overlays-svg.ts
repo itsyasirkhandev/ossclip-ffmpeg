@@ -174,12 +174,20 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
     `<line x1="${fmt(padX)}" y1="${fmt(30 + headerH - 6)}" x2="${fmt(cardW - padX)}" y2="${fmt(30 + headerH - 6)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="1"/>`,
   ];
 
+  const showStatus = Boolean(status) && !isHidden(edits, "status");
+  const pillW = showStatus ? Math.max(100, estimateTextWidth(status, 22, 0.62) + 28) : 0;
+
   if (title && !isHidden(edits, "title")) {
+    const titleUpper = title.toUpperCase();
+    const titleMaxW = Math.max(80, cardW - padX * 2 - (showStatus ? pillW + 18 : 0));
+    const titleRawW = estimateTextWidth(titleUpper, 34, 0.68, 0.04);
+    const titleFont = titleRawW > titleMaxW ? Math.max(16, Math.floor((34 * titleMaxW) / titleRawW)) : 34;
+    const titleY = 36 + Math.round((34 - titleFont) * 0.45);
     const titleSvg = renderMultilineText({
-      lines: [title.toUpperCase()],
+      lines: [titleUpper],
       x: padX,
-      y: 36,
-      fontSize: 34,
+      y: titleY,
+      fontSize: titleFont,
       lineHeight: 1.15,
       fontFamily: theme.fontDisplay,
       fontWeight: 900,
@@ -187,11 +195,10 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
       anchor: "start",
       letterSpacingEm: 0.04,
     });
-    parts.push(wrapWithEdit(titleSvg, edits, "title", padX + estimateTextWidth(title, 34, 0.65) / 2, 56));
+    parts.push(wrapWithEdit(titleSvg, edits, "title", padX + Math.min(titleMaxW, titleRawW) / 2, 56));
   }
 
-  if (status && !isHidden(edits, "status")) {
-    const pillW = Math.max(100, estimateTextWidth(status, 22, 0.62) + 28);
+  if (showStatus) {
     const pillX = cardW - padX - pillW;
     const pillSvg = [
       `<rect x="${fmt(pillX)}" y="34" width="${fmt(pillW)}" height="36" rx="18" ry="18" fill="${escapeXml(theme.success)}"/>`,
@@ -238,8 +245,8 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
       renderMultilineText({
         lines: [text],
         x: padX + 76,
-        y: y + 20,
-        fontSize: 32,
+        y: y + 20 + Math.round((32 - Math.min(32, Math.max(18, Math.floor((32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)))))) * 0.4),
+        fontSize: Math.min(32, Math.max(18, Math.floor((32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62))))),
         lineHeight: 1.1,
         fontFamily: theme.fontDisplay,
         fontWeight: 700,

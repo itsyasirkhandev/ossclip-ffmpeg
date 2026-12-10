@@ -406,7 +406,11 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
   const title = asString(props.title).trim();
   const chartType = asString(props.chartType) === "line" ? "line" : "bar";
   const target = typeof props.counterTarget === "number" ? props.counterTarget : 0;
-  const counterText = `${asString(props.counterPrefix)}${Math.round(target).toLocaleString("en-US")}${asString(props.counterSuffix)}`;
+  const roundedTarget = Math.round(target * 100) / 100;
+  const formattedTarget = Number.isInteger(roundedTarget)
+    ? roundedTarget.toLocaleString("en-US")
+    : roundedTarget.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const counterText = `${asString(props.counterPrefix)}${formattedTarget}${asString(props.counterSuffix)}`;
   const rawData = Array.isArray(props.data) ? props.data : [];
   const items = rawData.map((d) => {
     const r = asRecord(d);
@@ -421,15 +425,23 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
   const chartH = 160;
   const chartW = cardW - padX * 2;
 
+  const showCounter = !isHidden(edits, "counterTarget");
+  const counterFont = 42;
+  const counterW = showCounter ? estimateTextWidth(counterText, counterFont, 0.66) : 0;
+  const titleMaxW = Math.max(80, chartW - (showCounter ? counterW + 18 : 0));
+  const titleUpper = title.toUpperCase();
+  const titleRawW = estimateTextWidth(titleUpper, 26, 0.66);
+  const titleFont = titleRawW > titleMaxW ? Math.max(15, Math.floor((26 * titleMaxW) / titleRawW)) : 26;
+
   const parts: string[] = [
     `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,
     renderEditableText({
-      text: title.toUpperCase(),
+      text: titleUpper,
       editId: "title",
       edits,
       x: padX,
-      y: 34,
-      fontSize: 26,
+      y: 36 + Math.round((26 - titleFont) * 0.4),
+      fontSize: titleFont,
       lineHeight: 1.1,
       fontFamily: theme.fontDisplay,
       fontWeight: 800,
@@ -439,14 +451,14 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
     }),
   ];
 
-  if (!isHidden(edits, "counterTarget")) {
+  if (showCounter) {
     parts.push(
       wrapWithEdit(
         renderMultilineText({
           lines: [counterText],
           x: cardW - padX,
           y: 26,
-          fontSize: 44,
+          fontSize: counterFont,
           lineHeight: 1.1,
           fontFamily: theme.fontDisplay,
           fontWeight: 900,
@@ -455,7 +467,7 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
         }),
         edits,
         "counterTarget",
-        cardW - padX - 60,
+        cardW - padX - counterW / 2,
         48,
       ),
     );

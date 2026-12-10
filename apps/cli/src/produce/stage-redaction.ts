@@ -99,18 +99,21 @@ async function scanOcrRedactions(args: {
   redactStyle: RedactionStyle;
   compiledRedactPatterns: RegExp[];
   includeDefaults: boolean;
+  includePii: boolean;
 }): Promise<{ redactions: Redaction[]; frames: OcrFrameObservation[] }> {
-  const redactAnim = isInteractive()
-    ? new StageAnimator("CREDENTIAL SCAN", "Scanning source frames for credentials, PII & screen layout...", "render").start()
-    : null;
-  const keepRedactions = args.includeDefaults || args.opts.redactPii === true;
+  const keepRedactions = args.includeDefaults || args.includePii;
+  const animTitle = keepRedactions ? "CREDENTIAL SCAN" : "SCREEN TASTE";
+  const animSub = keepRedactions
+    ? "Scanning source frames for credentials, PII & screen layout..."
+    : "Scanning source frames for screen layout & focus targets...";
+  const redactAnim = isInteractive() ? new StageAnimator(animTitle, animSub, "render").start() : null;
   try {
     const detectResult = await detectRedactions(args.tools, args.input, args.sourceProbe, {
       cacheDir: args.work,
       texts: args.opts.redactText,
       patterns: args.compiledRedactPatterns,
       includeDefaults: args.includeDefaults,
-      includePii: args.opts.redactPii === true,
+      includePii: args.includePii,
       style: args.redactStyle,
       createOcrWorker: args.opts.createOcrWorker,
     });
@@ -173,7 +176,7 @@ async function runScreenTastePass(args: {
     return empty;
   }
   if (args.frames.length === 0) {
-    console.log("  ⚠ screen-taste: skipped (OCR scan requires --redact or --redact-pii)");
+    console.log("  ⚠ screen-taste: skipped (no OCR frames available)");
     return empty;
   }
   const instructions = await readTasteInstructions(args.opts.instructions);
@@ -222,10 +225,16 @@ async function runRedactionDetection(args: {
   transcript: Transcript;
   sourceDuration: number;
 }) {
-  const needsOcr = shouldRunOcrScan(args.redactEnabled, args.opts.redactPii);
-  const scanned = needsOcr
-    ? await scanOcrRedactions({ ...args, includeDefaults: args.redactEnabled })
-    : { redactions: [], frames: [] };
+  const needsRedactionOcr = shouldRunOcrScan(args.redactEnabled, args.opts.redactPii);
+  const needsTasteOcr = args.opts.screenTaste === true && args.provider !== null;
+  const scanned =
+    needsRedactionOcr || needsTasteOcr
+      ? await scanOcrRedactions({
+          ...args,
+          includeDefaults: args.redactEnabled,
+          includePii: args.opts.redactPii === true,
+        })
+      : { redactions: [], frames: [] };
   const taste = await runScreenTastePass({
     opts: args.opts,
     work: args.work,
