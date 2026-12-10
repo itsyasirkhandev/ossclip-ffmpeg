@@ -514,18 +514,18 @@ export function estimateCreatorLogoPos(args: {
   posY: number;
 }): { x: number; y: number } {
   const { formattedWords, logoIndex, spec, fontSizePx, availableWidthPx, posX, posY } = args;
-  const boldFactor = spec.fontWeight >= 800 ? 1.12 : 1;
-  const slotEm = 0.88;
-  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx * boldFactor;
+  const wrapFactor = spec.fontWeight >= 800 ? 1.08 : 1;
+  const slotEm = 0.62;
+  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
   const wordWidths = formattedWords.map((w) => {
-    const basePx = estimateWordEm(w) * fontSizePx * boldFactor;
+    const basePx = estimateWordEm(w) * fontSizePx;
     return isCreatorBrandLogoWord(spec, w) ? slotEm * fontSizePx + gapPx + basePx : basePx;
   });
   const rows: number[][] = [[]];
   let used = 0;
   for (let i = 0; i < wordWidths.length; i++) {
-    const w = wordWidths[i]!;
-    const next = used === 0 ? w : used + gapPx + w;
+    const w = wordWidths[i]! * wrapFactor;
+    const next = used === 0 ? w : used + gapPx * wrapFactor + w;
     if (rows[rows.length - 1]!.length > 0 && next > availableWidthPx) {
       rows.push([i]);
       used = w;
