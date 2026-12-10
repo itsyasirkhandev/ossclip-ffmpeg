@@ -17,6 +17,7 @@ import {
   pillTextColorFor,
   resolveCaptionThemeSpec,
 } from "../src/caption-themes";
+import { buildThemedWordStyle } from "../src/caption-word-style";
 import { overlayGeometryFor } from "../src/overlay-room";
 import { captionFontSizeFor, LANDSCAPE_FRAME, PORTRAIT_FRAME } from "../src/stage";
 
@@ -365,5 +366,37 @@ describe("creator caption theme spec", () => {
     expect(spec.colorActiveWords).toBe("emphasis-only");
     expect(spec.glowOnEmphasis).toBe(true);
     expect(spec.fadeInSec).toBeGreaterThan(0);
+  });
+
+  it("clears inherited textShadow on emphasized gradient words so shadow does not paint over transparent text fill", () => {
+    const spec = resolveCaptionThemeSpec("creator", { accent: "#FFE14D" }, "ltr", 64);
+    const emphasized = buildThemedWordStyle({
+      w: { text: "dashboard.", start: 1.0, end: 1.6, emphasisScale: 1.35 },
+      t: 1.3,
+      themeSpec: spec,
+      scaledFontPx: 64 * spec.fontScale,
+      direction: "ltr",
+      activeColor: "#FFE14D",
+      textColor: "#FFFFFF",
+    });
+    expect(emphasized.WebkitBackgroundClip).toBe("text");
+    expect(emphasized.WebkitTextFillColor).toBe("transparent");
+    expect(emphasized.backgroundImage).toBe("linear-gradient(180deg, #FFFFFF 22%, #FFE14D 85%)");
+    expect(emphasized.textShadow).toBe("none");
+    expect(emphasized.WebkitTextStroke).toBe("0px transparent");
+    expect(emphasized.filter).toContain("drop-shadow(");
+
+    const plain = buildThemedWordStyle({
+      w: { text: "inside", start: 0.4, end: 0.8 },
+      t: 1.3,
+      themeSpec: spec,
+      scaledFontPx: 64 * spec.fontScale,
+      direction: "ltr",
+      activeColor: "#FFE14D",
+      textColor: "#FFFFFF",
+    });
+    expect(plain.WebkitTextFillColor).toBeUndefined();
+    expect(plain.textShadow).toBeUndefined();
+    expect(plain.color).toBe("#FFFFFF");
   });
 });
