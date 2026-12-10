@@ -74,6 +74,9 @@ function resolveSingleScene(
     layout: scene.layout,
     component: scene.component,
     props,
+    ...(scene.entrance ? { entrance: scene.entrance } : {}),
+    ...(scene.transition ? { transition: scene.transition } : {}),
+    ...(scene.textAnimation ? { textAnimation: scene.textAnimation } : {}),
     startSec: Math.min(...mapped.map((m) => m.start)),
     endSec: Math.max(...mapped.map((m) => m.end)),
   };

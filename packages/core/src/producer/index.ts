@@ -1,6 +1,7 @@
 import type { Segment, Transcript } from "../schema";
 import type { Scene, SceneComponentId } from "../scene-schema";
-import type { LlmProvider, ProviderName } from "./provider";
+import type { LlmMediaInput, LlmProvider, ProviderName } from "./provider";
+import type { ZoomRegion } from "../zoom-regions";
 import { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 import { AntigravityProvider, type LlmEffort } from "./antigravity";
 import { ClaudeCliProvider } from "./claude-cli";
@@ -11,6 +12,8 @@ import { FallbackProvider, type FallbackInfo } from "./fallback";
 import {
   generateBeatSheet,
   normalizeBeatSheet,
+  type AiVisualRedaction,
+  type AiZoomRegion,
   type BeatSheet,
   type BeatsValidationIssue,
 } from "./beats";
@@ -35,6 +38,7 @@ export * from "./scene-props";
 export * from "./repair";
 export * from "./screen-taste";
 export * from "./llm-sessions";
+export * from "./proxy-video";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is
@@ -219,6 +223,10 @@ export interface ProduceScenesResult {
   graphics: { asked: number; delivered: number };
   scenes: Scene[];
   failures: ScenePropsFailure[];
+  /** AI-planned zoom regions resolved to output seconds. */
+  zoomRegions?: ZoomRegion[];
+  /** AI-flagged visual redactions (word-anchored). */
+  visualRedactions?: AiVisualRedaction[];
   /**
    * Present on a `--clip` run (R19 §93): the resolved window (pre-slice index
    * space + source seconds), the transcript sliced to it — which is the space
@@ -266,6 +274,8 @@ export async function produceScenes(
     aspect?: "9:16" | "16:9";
     /** Word indices (into `transcript`) the cutlist removes (`cutWordIndices`). */
     cut?: ReadonlySet<number>;
+    /** Optional multimodal proxy media (e.g. downscaled MP4) for video-aware planning. */
+    media?: LlmMediaInput[];
   },
 ): Promise<ProduceScenesResult> {
   const framingBrief = args.framing
@@ -281,6 +291,7 @@ export async function produceScenes(
     args.clip,
     args.aspect,
     args.cut,
+    args.media,
   );
 
   // ---- Clip window (R19 §93) ----------------------------------------------
@@ -347,12 +358,48 @@ export async function produceScenes(
     cut,
   });
   const delivered = moments.filter((m) => m.sceneKind !== "none").length;
+  const zoomRegions = resolveAiZoomRegions(workingSheet.zoomRegions, transcript, args.outputDuration);
   return {
     beatSheet: { ...workingSheet, moments },
     beatIssues: issues,
     graphics: { asked, delivered },
     scenes,
     failures,
+    ...(zoomRegions.length > 0 ? { zoomRegions } : {}),
+    ...(workingSheet.visualRedactions && workingSheet.visualRedactions.length > 0
+      ? { visualRedactions: workingSheet.visualRedactions }
+      : {}),
     clip,
   };
+}
+
+export function resolveAiZoomRegions(
+  aiRegions: readonly AiZoomRegion[] | undefined,
+  transcript: Transcript,
+  outputDuration: number,
+): ZoomRegion[] {
+  if (!aiRegions || aiRegions.length === 0 || transcript.words.length === 0) return [];
+  const maxIdx = transcript.words.length - 1;
+  const baseStart = transcript.words[0]?.start ?? 0;
+  const out: ZoomRegion[] = [];
+  for (const r of aiRegions) {
+    const sw = Math.max(0, Math.min(maxIdx, r.startWord));
+    const ew = Math.max(sw, Math.min(maxIdx, r.endWord));
+    const startSec = Math.max(0, Math.round((transcript.words[sw]!.start - baseStart) * 100) / 100);
+    const rawEnd = Math.round((transcript.words[ew]!.end - baseStart) * 100) / 100;
+    const endSec = Math.min(outputDuration > 0 ? outputDuration : rawEnd, Math.max(startSec + 0.8, rawEnd));
+    if (endSec - startSec < 0.5) continue;
+    out.push({
+      id: `ai-zoom-${out.length + 1}`,
+      startSec,
+      endSec,
+      x: Math.min(1, Math.max(0, r.x)),
+      y: Math.min(1, Math.max(0, r.y)),
+      scale: Math.min(3, Math.max(1, Math.round(r.scale * 10) / 10)),
+      speed: r.speed,
+      easing: r.easing,
+      auto: true,
+    });
+  }
+  return out;
 }

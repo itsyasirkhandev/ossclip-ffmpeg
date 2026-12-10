@@ -418,6 +418,7 @@ export async function renderProductionFfmpeg(
     colorGradeLutPath: prepared.colorGradeLutPath,
     stageLayout: prepared.stageLayout,
     sceneGraphics: prepared.sceneGraphics,
+    zoomRegions: props.zoomRegions,
     overlays: prepared.overlaySpecs,
     watermark: prepared.watermark,
     coverInVideo: prepared.coverInVideo,

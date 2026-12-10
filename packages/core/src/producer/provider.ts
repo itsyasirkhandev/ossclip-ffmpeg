@@ -19,6 +19,12 @@ import type { LlmUsage } from "./usage";
  */
 export type CallTier = "editorial" | "mechanical";
 
+export interface LlmMediaInput {
+  /** Local file path to a video, audio, or image asset. */
+  filePath: string;
+  mimeType: string;
+}
+
 export interface LlmCompleteRequest<T> {
   system: string;
   user: string;
@@ -27,6 +33,8 @@ export interface LlmCompleteRequest<T> {
   maxTokens?: number;
   /** Defaults to `editorial` — a caller that says nothing gets the good model. */
   tier?: CallTier;
+  /** Optional multimodal media attachments (e.g. proxy video) for video-aware planning. */
+  media?: LlmMediaInput[];
 }
 
 export interface LlmProvider {

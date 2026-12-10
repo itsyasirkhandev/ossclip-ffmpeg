@@ -1,6 +1,5 @@
-import { z } from "zod/v4";
 import type { Transcript } from "../schema";
-import { LayoutSchema, SceneComponentIdSchema } from "../scene-schema";
+import type { LlmMediaInput } from "./provider";
 import { SCENE_REGISTRY } from "../scene-registry";
 import { MAX_SCENE_SEC } from "../assemble";
 import { COVER_MAX_WORDS, coverHeadline } from "../cover";
@@ -11,101 +10,14 @@ import type { LlmProvider } from "./provider";
  * Keeps `maxLength` in the JSON schema while truncating overshoots at the last
  * word boundary so an extra word never aborts the produce run.
  */
-export function cappedText(max: number): z.ZodType<string> {
-  return z.preprocess((v) => {
-    if (typeof v !== "string" || v.length <= max) return v;
-    const cut = v.slice(0, max);
-    const lastSpace = cut.lastIndexOf(" ");
-    // Only honour a word boundary that keeps most of the budget; a single very
-    // long word would otherwise collapse to nothing.
-    return (lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd();
-  }, z.string().max(max)) as z.ZodType<string>;
-}
+export * from "./beats-schema";
+import type { BeatSheet, ClipHighlight, Moment } from "./beats-schema";
+import { BeatSheetSchema, ClipBeatSheetSchema } from "./beats-schema";
 
-/** Call 1 — the editorial call (PHASE1 §4): moments, copy, component picks. */
-export const MomentSchema = z.object({
-  startWord: z.number().int().nonnegative(),
-  endWord: z.number().int().nonnegative(),
-  purpose: cappedText(100),
-  /** Short on-screen copy for this beat — the fallback TitleCard title. */
-  onScreenCopy: cappedText(60),
-  /** "none" = plain talking head with captions; otherwise a library component. */
-  sceneKind: z.union([SceneComponentIdSchema, z.literal("none")]),
-  /**
-   * Stage layout for this scene (PLAN Task B). Optional so an older cached
-   * beat sheet still parses; omitted means the component's registry default.
-   * Feasibility is enforced by `repairMomentLayouts` either way — the schema
-   * carries the request, the repair pass is the constraint (§35's lesson).
-   */
-  layout: LayoutSchema.optional().describe(
-    "stage layout for this scene; omit for the component default. NEVER a layout the framing brief marks UNAVAILABLE for these words",
-  ),
-  rationale: cappedText(120).optional(),
-});
-export type Moment = z.infer<typeof MomentSchema>;
-
-export const BeatSheetSchema = z.object({
-  hook: cappedText(120),
-  /**
-   * Banner text for the cover image (FINDINGS §31). Written here rather than
-   * by a second LLM call, because the producer is already choosing the hook —
-   * this is the same editorial judgement, shortened for a thumbnail.
-   */
-  coverText: cappedText(60)
-    .optional()
-    .describe(
-      `cover banner: at most ${COVER_MAX_WORDS} words, the hook compressed to a thumbnail headline`,
-    ),
-  /**
-   * Raised from 12 to 24 (§118): with the alternation policy above, a cap of
-   * 12 moments is a ceiling of ~6 graphics however long the take is. A 64s
-   * take enumerating five features needs seven graphic beats — hook, five
-   * features, payoff — and therefore ~14 moments to alternate between them.
-   * The cap was binding before the coverage budget ever was.
-   */
-  moments: z.array(MomentSchema).min(1).max(24),
-});
-export type BeatSheet = z.infer<typeof BeatSheetSchema>;
-
-/**
- * The `--clip` highlight request (R19 §93d): asked for IN THE SAME editorial
- * call as the beat sheet — the producer is already reading the whole
- * transcript and ranking moments, so the window costs approximately nothing
- * here, and a second call would let two editorial judgements disagree.
- */
-export const ClipHighlightSchema = z.object({
-  startWord: z.number().int().nonnegative(),
-  endWord: z.number().int().nonnegative(),
-  // cappedText, not a bare .max(200) (§151): this was the ONE capped string in
-  // the beat sheet that REJECTED an overshoot instead of truncating it. That
-  // asymmetry is load-bearing now — the agy request drops maxLength from the
-  // wire schema precisely because every cap can be absorbed locally, and a
-  // single rejecting field would turn a retry loop into a hard failure.
-  reason: cappedText(200).describe(
-    "one line: why THIS window is the strongest stretch of the take",
-  ),
-});
-export type ClipHighlight = z.infer<typeof ClipHighlightSchema>;
-
-export const ClipBeatSheetSchema = BeatSheetSchema.extend({
-  highlight: ClipHighlightSchema.describe(
-    "the single contiguous window to produce — every moment above must lie inside it",
-  ),
-});
-
-/**
- * Bump whenever `producerSystem`/`buildBeatsUserPrompt` change what they ask
- * for: a prompt change changes the answer, so the beat-sheet/scenes cache key
- * carries this (the §78 cache-key posture, same role as
- * YOUTUBE_PROMPT_VERSION) — an old cached sheet must not survive a new prompt.
- *
- * v2: the system prompt stopped calling every output "vertical" (see
- * `producerSystem`).
- */
 export const PRODUCER_PROMPT_VERSION = "v2";
 
 /** Editorial system prompt; only the opening frame sentence varies by aspect. */
-export function producerSystem(aspect?: "9:16" | "16:9"): string {
+export function producerSystem(aspect?: "9:16" | "16:9", hasVideo = false): string {
   const shape =
     aspect === "16:9"
       ? "a landscape video (YouTube)"
@@ -125,7 +37,15 @@ Virality grammar — follow these as hard policies:
 - Keep the face LARGE: prefer StatCard/RuleCard/ScreenshotFrame (they sit under a big face) over TitleCard (face becomes a small bubble); use FlowDiagram/TerminalMock sparingly — they remove the face entirely and only earn that when the graphic IS the point.
 - The transcript is ASR output and may contain mishearings: an unfamiliar proper noun is more likely a mistranscription of a common phrase than a real entity — write on-screen copy with the common-sense reading, never a suspected mishearing.
 - FRAMING: when the prompt carries a "Camera framing" brief, it is measured from the footage and is a HARD constraint: on words marked CLOSE, never choose a layout listed as UNAVAILABLE there — pick a \`layout\` that keeps the whole head in frame (pip-bubble, graphic-only, full-bleed) or leave the moment as "none". You may set \`layout\` on any moment; omit it to accept the component's default.
-- COVER: also write \`coverText\` — the hook compressed to a thumbnail headline, AT MOST ${COVER_MAX_WORDS} WORDS. It is read at a glance in a profile grid, so it must stand alone without the video: the claim or the number, no lead-in, no ellipsis.`;
+- COVER: also write \`coverText\` — the hook compressed to a thumbnail headline, AT MOST ${COVER_MAX_WORDS} WORDS. It is read at a glance in a profile grid, so it must stand alone without the video: the claim or the number, no lead-in, no ellipsis.` +
+    (hasVideo
+      ? `\n\nMULTIMODAL VIDEO DIRECTOR MODE:\n` +
+        `- You have the actual video attached. Inspect the frames and audio delivery alongside the word transcript.\n` +
+        `- Aim zoomRegions at exact normalized (x, y) focal points of UI elements, code, charts, or speaker emphasis beats (scale 1.2-2.2, speed slow|mellow|quick|rapid, easing smooth|balanced|dynamic|gentle-spring|bouncy-spring).\n` +
+        `- Set transition (fade|slide|wipe) and textAnimation (typewriter|pop-words) on moments where visual pacing benefits.\n` +
+        `- Avoid occluding important on-screen UI or slides when picking layout.\n` +
+        `- If any sensitive keys, emails, or private info appear in the video frames, emit visualRedactions with normalized (x, y, w, h) boxes.`
+      : "");
 }
 
 /**
@@ -533,7 +453,16 @@ export function normalizeBeatSheet(
     issues.push({ moment: -1, issue: formatGraphicsAccounting(delivered, asked, transcript) });
   }
 
-  return { sheet: { hook: sheet.hook, coverText, moments }, issues };
+  return {
+    sheet: {
+      hook: sheet.hook,
+      coverText,
+      moments,
+      ...(sheet.zoomRegions ? { zoomRegions: sheet.zoomRegions } : {}),
+      ...(sheet.visualRedactions ? { visualRedactions: sheet.visualRedactions } : {}),
+    },
+    issues,
+  };
 }
 
 export async function generateBeatSheet(
@@ -546,6 +475,7 @@ export async function generateBeatSheet(
   clip?: { targetSec: number },
   aspect?: "9:16" | "16:9",
   cut?: ReadonlySet<number>,
+  media?: LlmMediaInput[],
 ): Promise<{
   sheet: BeatSheet;
   issues: BeatsValidationIssue[];
@@ -560,20 +490,23 @@ export async function generateBeatSheet(
     clip?.targetSec ?? duration,
     countEnumeratedBeats(keptTranscript(transcript, cut)),
   );
+  const hasVideo = Boolean(media && media.length > 0);
   if (clip) {
     const raw = await provider.complete({
-      system: producerSystem(aspect),
+      system: producerSystem(aspect, hasVideo),
       user,
       schema: ClipBeatSheetSchema,
       schemaName: "clip_beat_sheet",
+      ...(hasVideo ? { media } : {}),
     });
     return { ...normalizeBeatSheet(raw, transcript, null, cut), asked, highlight: raw.highlight };
   }
   const raw = await provider.complete({
-    system: producerSystem(aspect),
+    system: producerSystem(aspect, hasVideo),
     user,
     schema: BeatSheetSchema,
     schemaName: "beat_sheet",
+    ...(hasVideo ? { media } : {}),
   });
   return { ...normalizeBeatSheet(raw, transcript, asked, cut), asked };
 }

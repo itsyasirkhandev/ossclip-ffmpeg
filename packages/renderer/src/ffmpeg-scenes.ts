@@ -26,6 +26,8 @@ export interface FfmpegSceneGraphicSpec {
   scrimBgHex?: string;
   scrimRadiusPx?: number;
   scrimMaskPath?: string;
+  transition?: SceneCue["transition"];
+  textAnimation?: SceneCue["textAnimation"];
 }
 
 const ENTER_SEC = 0.3;
@@ -116,6 +118,8 @@ function buildBaseGraphicSpec(
     filePath,
     startSec: cue.startSec,
     endSec: cue.endSec,
+    ...(cue.transition ? { transition: cue.transition } : {}),
+    ...(cue.textAnimation ? { textAnimation: cue.textAnimation } : {}),
     enterSec,
     exitSec,
     x: box.x,
