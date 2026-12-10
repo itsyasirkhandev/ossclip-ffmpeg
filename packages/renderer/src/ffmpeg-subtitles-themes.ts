@@ -219,21 +219,30 @@ function resolveActiveColorTag(
   return "";
 }
 
+function resolveActiveFadeTag(spec: CaptionThemeSpec): string {
+  const fadeMs = spec.fadeInSec ? Math.round(spec.fadeInSec * 1000) : 0;
+  return fadeMs > 0
+    ? `\\blur6\\alpha&HAA&\\t(0,${fadeMs},\\blur0\\alpha&H00&)`
+    : activeAlphaResetTag(spec);
+}
+
+function resolveActiveGlowTag(
+  spec: CaptionThemeSpec,
+  isEmphasized: boolean,
+  accentAss: string,
+): string {
+  if (spec.id === "creator" || !spec.glowOnEmphasis || !isEmphasized) return "";
+  return `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`;
+}
+
 function resolveActiveExtras(
   spec: CaptionThemeSpec,
   pill: ActiveWordPillSpec | null,
   isEmphasized: boolean,
   accentAss: string,
 ): string {
-  const fadeMs = spec.fadeInSec ? Math.round(spec.fadeInSec * 1000) : 0;
-  const fadeTag =
-    fadeMs > 0
-      ? `\\blur6\\alpha&HAA&\\t(0,${fadeMs},\\blur0\\alpha&H00&)`
-      : activeAlphaResetTag(spec);
-  const glowTag =
-    spec.id !== "creator" && spec.glowOnEmphasis && isEmphasized
-      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
-      : "";
+  const fadeTag = resolveActiveFadeTag(spec);
+  const glowTag = resolveActiveGlowTag(spec, isEmphasized, accentAss);
   const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
   const rotateTag =
     pill && pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
@@ -388,20 +397,36 @@ export function escapeAssText(text: string): string {
   return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
 }
 
-export function formatCreatorShadowWords(
+function mapCreatorOverlayWords(
   words: readonly CaptionWord[],
   formattedWords: readonly string[],
   spec: CaptionThemeSpec,
   resetTag: string,
+  tagForEmph: (emph: number) => string,
 ): string {
   const bold = `\\b${spec.fontWeight}`;
   return formattedWords
     .map((text, idx) => {
       const emph = words[idx]!.emphasisScale ?? 1;
       const pct = Math.round(emph * 100);
-      return `{\\c&H000000&\\3c&H000000&\\bord2.6\\shad0\\blur4.5\\alpha&H58&${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
+      return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
     })
     .join(" ");
+}
+
+export function formatCreatorShadowWords(
+  words: readonly CaptionWord[],
+  formattedWords: readonly string[],
+  spec: CaptionThemeSpec,
+  resetTag: string,
+): string {
+  return mapCreatorOverlayWords(
+    words,
+    formattedWords,
+    spec,
+    resetTag,
+    () => "\\c&H000000&\\3c&H000000&\\bord2.6\\shad0\\blur4.5\\alpha&H58&",
+  );
 }
 
 export function formatCreatorGradientWords(
@@ -412,15 +437,9 @@ export function formatCreatorGradientWords(
   resetTag: string,
   alphaHex: string,
 ): string {
-  const bold = `\\b${spec.fontWeight}`;
-  return formattedWords
-    .map((text, idx) => {
-      const emph = words[idx]!.emphasisScale ?? 1;
-      const pct = Math.round(emph * 100);
-      if (emph < 1.15) {
-        return `{\\alpha&HFF&${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
-      }
-      return `{\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0${bold}\\fscx${pct}\\fscy${pct}}${text}${resetTag}`;
-    })
-    .join(" ");
+  return mapCreatorOverlayWords(words, formattedWords, spec, resetTag, (emph) =>
+    emph < 1.15
+      ? "\\alpha&HFF&"
+      : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
+  );
 }

@@ -367,6 +367,16 @@ function wordVisualEffectsCss(args: {
   return filters.length > 0 ? { filter: filters.join(" ") } : {};
 }
 
+function resolveWordTiming(w: CaptionWord, t: number, themeSpec: CaptionThemeSpec) {
+  const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
+  const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
+  const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
+  const fadeSec = themeSpec.fadeInSec ?? 0;
+  const fadeProgress =
+    !unspoken && fadeSec > 0 ? easeOutQuad(Math.min(1, Math.max(0, (t - w.start) / fadeSec))) : 1;
+  return { inWindow, pop, unspoken, fadeProgress };
+}
+
 function buildThemedWordStyle(args: {
   w: CaptionWord;
   t: number;
@@ -377,15 +387,9 @@ function buildThemedWordStyle(args: {
   textColor: string;
 }): React.CSSProperties {
   const { w, t, themeSpec, scaledFontPx, direction, activeColor, textColor } = args;
-  const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
-  const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
+  const { inWindow, pop, unspoken, fadeProgress } = resolveWordTiming(w, t, themeSpec);
   const wordEmph = w.emphasisScale ?? 1;
   const isEmphasized = wordEmph >= 1.15;
-  const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
-  const fadeProgress =
-    !unspoken && themeSpec.fadeInSec && themeSpec.fadeInSec > 0
-      ? easeOutQuad(Math.min(1, Math.max(0, (t - w.start) / themeSpec.fadeInSec)))
-      : 1;
   const pill = activePillForWord(themeSpec.activeWordPill, inWindow, wordEmph);
   const effects = wordVisualEffectsCss({
     themeSpec,
