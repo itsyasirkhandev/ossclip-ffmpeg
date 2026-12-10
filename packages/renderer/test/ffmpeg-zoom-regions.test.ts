@@ -57,7 +57,6 @@ describe("ffmpeg-zoom-regions", () => {
           y: 100,
           w: 400,
           h: 200,
-          overVideo: false,
           transition: "slide",
           textAnimation: "typewriter",
         },

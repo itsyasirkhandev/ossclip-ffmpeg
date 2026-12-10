@@ -52,24 +52,11 @@ const COMPONENTS: Record<
 };
 
 /**
- * Layouts whose graphic slot sits over LIVE video (R20 §94). Everywhere else
- * the graphic lands on the stage background and the theme guarantees its
- * contrast; here the background is whatever pixels the footage happens to
- * show, and a typographic component (TitleCard, StrikethroughReveal) can land
- * white text on a bright wall. The slot gets a frosted scrim: theme-bg tint
- * over a backdrop blur. Slot-shaped rather than a broadcast bottom-gradient
- * so it FOLLOWS the box when the editor drags or resizes it.
+ * Layouts whose graphic slot sits over LIVE video. Over-video graphics render
+ * directly over the footage without a frosted scrim backdrop, while keeping a
+ * small inner inset so card borders and shadows aren't clipped at slot edges.
  */
 const OVER_VIDEO_LAYOUTS = new Set<SceneCue["layout"]>(["lower-third", "full-bleed"]);
-const SCRIM_ALPHA = 0.55;
-
-const scrimColor = (themeBg: string): string => {
-  const m = /^#([0-9a-fA-F]{6})$/.exec(themeBg.trim());
-  const [r, g, b] = m
-    ? [0, 2, 4].map((i) => Number.parseInt(m[1]!.slice(i, i + 2), 16))
-    : [0, 0, 0];
-  return `rgba(${r}, ${g}, ${b}, ${SCRIM_ALPHA})`;
-};
 
 /**
  * Uniform EXIT for every graphic, and an entrance for the SCRIM alone —
@@ -155,42 +142,6 @@ const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.React
   return <div style={ENTRANCE_STYLES[preset](p)}>{children}</div>;
 };
 
-/**
- * The scrim, carrying its own entrance. One div, deliberately: an ancestor
- * wrapper with opacity < 1 forms a Backdrop Root, which empties the
- * backdrop-filter's input — the band rendered as flat tint for the whole
- * entrance and the blur snapped on when the ease hit 1. Opacity on the
- * element itself composites the blurred band at partial alpha instead, so
- * the frost fades in WITH the tint. Positioned absolute so it stays out of
- * ExitFade's flex flow; painted before the content div in tree order, so
- * content keeps painting above it (R21 §100).
- */
-const Scrim: React.FC<{ durationInFrames: number; themeBg: string; radiusPx: number }> = ({
-  durationInFrames,
-  themeBg,
-  radiusPx,
-}) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const { enterSec } = entranceExitSec(durationInFrames / fps);
-  const p = enterSec <= 0 ? 1 : Math.min(1, Math.max(0, frame / fps / enterSec));
-  const ease = easeOutQuad(p);
-  return (
-    <div
-      style={{
-        position: "absolute",
-        inset: 0,
-        background: scrimColor(themeBg),
-        backdropFilter: "blur(14px)",
-        WebkitBackdropFilter: "blur(14px)",
-        borderRadius: radiusPx,
-        opacity: ease,
-        transform: ease < 1 ? `translateY(${(1 - ease) * 18}px)` : undefined,
-      }}
-    />
-  );
-};
-
 /** Renders each cue's graphic into its layout's graphic slot, scene-local time. */
 export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues, theme }) => {
   const { fps, width, height } = useVideoConfig();
@@ -264,15 +215,6 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
               }}
             >
               <ExitFade durationInFrames={durationInFrames}>
-                {overVideo ? (
-                  <Scrim
-                    durationInFrames={durationInFrames}
-                    themeBg={theme.bg}
-                    radiusPx={theme.radiusPx}
-                  />
-                ) : null}
-                {/* position:relative so the content paints (and hit-tests)
-                    above the positioned scrim — document order alone loses. */}
                 <div style={{ width: contentW / scale, transform: `scale(${scale})`, position: "relative" }}>
                   <TransitionWrapper transition={cue.transition}>
                     <EntranceWrapper preset={cue.entrance}>

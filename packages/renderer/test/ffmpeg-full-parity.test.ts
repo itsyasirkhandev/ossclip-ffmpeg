@@ -68,10 +68,6 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
           y: 1075,
           w: 864,
           h: 422,
-          overVideo: true,
-          scrimBgHex: "#0B0B0E",
-          scrimRadiusPx: 24,
-          scrimMaskPath: "/pub/scenes/g1.scrim.png",
         },
       ],
       overlays: [
@@ -86,7 +82,7 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
     // Verify exact ProductionComposition layering order
     expect(f).toContain("lut3d=");
     expect(f).toContain("fontsdir=");
-    expect(f).toContain("gblur=sigma=7");
+    expect(f).not.toContain("gblur=sigma=7");
     expect(f.indexOf("vred0")).toBeLessThan(f.indexOf("lut3d="));
     expect(f.indexOf("lut3d=")).toBeLessThan(f.indexOf("[bordered]"));
     expect(f.indexOf("[bordered]")).toBeLessThan(f.indexOf("[vsg0]"));
@@ -96,7 +92,7 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
     expect(f.indexOf("[vwm]")).toBeLessThan(f.indexOf("[vcov]"));
     expect(graph.watermarkInput).toBe("/pub/frame/watermark.png");
     expect(graph.coverInput).toBe("/pub/cover.png");
-    expect(graph.sceneGraphicInputs).toHaveLength(2); // scrim mask + graphic PNG
+    expect(graph.sceneGraphicInputs).toHaveLength(1); // graphic PNG only (no scrim mask)
     expect(graph.sfxInputs).toEqual(["/pub/sfx/pop.wav"]);
   });
 
