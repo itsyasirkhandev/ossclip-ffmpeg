@@ -55,7 +55,7 @@ export async function renderProduction(
   props: ProductionCompProps,
   opts: RenderJobOptions,
 ): Promise<void> {
-  if (process.env.OSSCLIP_RENDERER !== "remotion") {
+  if (opts.chunkWindow !== undefined || process.env.OSSCLIP_RENDERER !== "remotion") {
     return renderProductionFfmpeg(props, opts);
   }
   // The phase report exists because `opts.cancelSignal` only reaches

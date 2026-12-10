@@ -4,6 +4,7 @@ import {
   chunkIdForTimestamp,
   createFeedbackCommentApi,
   deleteFeedbackCommentApi,
+  applyFeedbackWithAiApi,
   fetchFeedbackComments,
   formatFeedbackTime,
   normalizeDragBox,
@@ -29,6 +30,9 @@ export interface FeedbackControlsProps {
   comments: readonly FeedbackComment[];
   loading: boolean;
   error: string | null;
+  applying?: boolean;
+  applySummary?: string | null;
+  onApplyWithAi?: () => void;
   onSeek: (timestampSec: number) => void;
   onToggleResolve: (comment: FeedbackComment) => void;
   onDelete: (id: string) => void;
@@ -399,23 +403,62 @@ const FeedbackDrawer: React.FC<{
   comments: readonly FeedbackComment[];
   loading: boolean;
   error: string | null;
+  applying?: boolean;
+  applySummary?: string | null;
+  onApplyWithAi?: () => void;
   onClose: () => void;
   onSeek: (timestampSec: number) => void;
   onToggleResolve: (comment: FeedbackComment) => void;
   onDelete: (id: string) => void;
-}> = ({ comments, loading, error, onClose, onSeek, onToggleResolve, onDelete }) => (
+}> = ({
+  comments,
+  loading,
+  error,
+  applying = false,
+  applySummary = null,
+  onApplyWithAi,
+  onClose,
+  onSeek,
+  onToggleResolve,
+  onDelete,
+}) => {
+  const openCount = comments.filter((c) => c.status === "open").length;
+  return (
   <div data-testid="feedback-drawer" style={drawerStyle}>
-    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
       <strong>Spatial Review Notes</strong>
-      <button
-        type="button"
-        aria-label="Close notes"
-        onClick={onClose}
-        style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer" }}
-      >
-        ×
-      </button>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        {openCount > 0 && onApplyWithAi ? (
+          <button
+            type="button"
+            data-testid="feedback-apply-ai"
+            className="ossclip-btn ossclip-btn-sm"
+            disabled={applying}
+            onClick={onApplyWithAi}
+            style={{
+              cursor: applying ? "not-allowed" : "pointer",
+              width: "auto",
+              height: 22,
+              padding: "0 8px",
+              fontSize: 11,
+              borderColor: "#38bdf8",
+              color: "#38bdf8",
+            }}
+          >
+            {applying ? "Applying…" : "Apply with AI"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          aria-label="Close notes"
+          onClick={onClose}
+          style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer" }}
+        >
+          ×
+        </button>
+      </div>
     </div>
+    {applySummary ? <div style={{ color: "#34d399", marginBottom: 6, fontSize: 11 }}>{applySummary}</div> : null}
     {loading ? <div style={{ color: "#94a3b8" }}>Loading notes…</div> : null}
     {error ? <div style={{ color: "#f87171" }}>{error}</div> : null}
     {!loading && !error && comments.length === 0 ? (
@@ -433,7 +476,8 @@ const FeedbackDrawer: React.FC<{
       />
     ))}
   </div>
-);
+  );
+};
 
 export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   active,
@@ -441,6 +485,9 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   comments,
   loading,
   error,
+  applying,
+  applySummary,
+  onApplyWithAi,
   onSeek,
   onToggleResolve,
   onDelete,
@@ -485,6 +532,9 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
           comments={comments}
           loading={loading}
           error={error}
+          applying={applying}
+          applySummary={applySummary}
+          onApplyWithAi={onApplyWithAi}
           onClose={() => setOpenList(false)}
           onSeek={onSeek}
           onToggleResolve={onToggleResolve}
@@ -495,10 +545,12 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   );
 };
 
-export function useFeedbackNotes() {
+export function useFeedbackNotes(onApplied?: () => void) {
   const [comments, setComments] = useState<FeedbackComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [applySummary, setApplySummary] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -546,5 +598,25 @@ export function useFeedbackNotes() {
       });
   }, []);
 
-  return { comments, loading, error, addComment, toggleResolve, removeComment };
+  const applyWithAi = useCallback(() => {
+    setApplying(true);
+    setError(null);
+    setApplySummary(null);
+    void applyFeedbackWithAiApi()
+      .then((res) => {
+        setApplySummary(res.summary);
+        return fetchFeedbackComments().then((list) => {
+          setComments(list);
+          if (res.appliedCount > 0) onApplied?.();
+        });
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not apply notes with AI");
+      })
+      .finally(() => {
+        setApplying(false);
+      });
+  }, [onApplied]);
+
+  return { comments, loading, error, applying, applySummary, addComment, toggleResolve, removeComment, applyWithAi };
 }

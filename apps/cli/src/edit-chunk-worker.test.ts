@@ -6,7 +6,9 @@ import {
   ChunkRenderWorker,
   type ChunkRenderFn,
   type ChunkWorkerSnapshot,
+  applyOverridesToChunkProps,
 } from "./edit-chunk-worker";
+import { emptyOverrideDoc } from "@ossclip/core";
 
 interface Deferred {
   promise: Promise<void>;
@@ -217,5 +219,50 @@ describe("ChunkRenderWorker", () => {
     await expect(worker.stitchAll(join(workdir, "stitched.mp4"))).rejects.toThrow(
       /not ready/,
     );
+  });
+
+  it("invalidates only chunks overlapping edited time ranges", async () => {
+    const { workdir, sourceVideoPath } = await makeTempWorkdir();
+    const mockRender: ChunkRenderFn = async ({ outPath }) => {
+      await mkdir(dirname(outPath), { recursive: true });
+      await writeFile(outPath, "chunk-bytes");
+    };
+    const worker = new ChunkRenderWorker({
+      workdir,
+      ffmpegPath: "ffmpeg",
+      sourceVideoPath,
+      durationSec: 60,
+      renderChunk: mockRender,
+    });
+
+    await worker.start();
+    await waitUntil(() => !worker.snapshot().running && worker.snapshot().readyCount === 3);
+
+    const after = await worker.invalidateChunksForRanges([{ startSec: 25, endSec: 30 }]);
+    expect(findChunk(after, "chunk-0000")?.status).toBe("ready");
+    expect(findChunk(after, "chunk-0001")?.status).toBe("stale");
+    expect(findChunk(after, "chunk-0002")?.status).toBe("ready");
+  });
+
+  it("applies overrides to chunk render props", () => {
+    const base = {
+      videoFileName: "clip.mp4",
+      outputDurationSec: 20,
+      settings: { width: 1080, height: 1920, fps: 30 },
+      theme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      captionTheme: "default",
+      sceneCues: [],
+      captions: [],
+      spans: [],
+    } as any;
+    const doc = {
+      ...emptyOverrideDoc(),
+      captionTheme: "founder" as const,
+      theme: { accent: "#22C55E" },
+    };
+    const merged = applyOverridesToChunkProps(base, doc);
+    expect(merged.captionTheme).toBe("founder");
+    expect(merged.theme.accent).toBe("#22C55E");
+    expect(merged.theme.fg).toBe("#FFFFFF");
   });
 });

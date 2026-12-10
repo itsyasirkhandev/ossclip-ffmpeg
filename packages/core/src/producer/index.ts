@@ -39,6 +39,7 @@ export * from "./repair";
 export * from "./screen-taste";
 export * from "./llm-sessions";
 export * from "./proxy-video";
+export * from "./feedback-apply";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is

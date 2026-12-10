@@ -155,7 +155,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
     commitOverlayRect,
   } = s;
   const [flagMode, setFlagMode] = useState(false);
-  const feedback = useFeedbackNotes();
+  const feedback = useFeedbackNotes(() => window.location.reload());
   return (
     <main id="editor-main" tabIndex={-1} style={stageWrap}>
       <div
@@ -248,6 +248,9 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
             comments={feedback.comments}
             loading={feedback.loading}
             error={feedback.error}
+            applying={feedback.applying}
+            applySummary={feedback.applySummary}
+            onApplyWithAi={feedback.applyWithAi}
             onSeek={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
             onToggleResolve={feedback.toggleResolve}
             onDelete={feedback.removeComment}

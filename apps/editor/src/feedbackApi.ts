@@ -133,6 +133,19 @@ export async function deleteFeedbackCommentApi(id: string): Promise<void> {
   await parseJsonOrThrow<{ ok: boolean }>(res);
 }
 
+export interface ApplyFeedbackResult {
+  ok: boolean;
+  appliedCount: number;
+  resolvedIds: string[];
+  summary: string;
+  provider: string;
+}
+
+export async function applyFeedbackWithAiApi(): Promise<ApplyFeedbackResult> {
+  const res = await fetch("/api/feedback/apply", { method: "POST" });
+  return parseJsonOrThrow<ApplyFeedbackResult>(res);
+}
+
 export type ChunkStatus = "pending" | "rendering" | "ready" | "stale";
 
 export interface RenderChunkItem {

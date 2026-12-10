@@ -66,6 +66,8 @@ export interface RenderJobOptions {
    */
   onPhase?: (phase: RenderPhase) => void;
   onProgress?: (fraction: number) => void;
+  /** Optional output time window (in seconds) for incremental chunk rendering. */
+  chunkWindow?: { startSec: number; endSec: number };
 }
 
 /**

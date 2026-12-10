@@ -1,7 +1,10 @@
 import { createHash, randomUUID } from "node:crypto";
-import { mkdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
+  OverrideDocSchema,
+  applyOverrides,
   diffChunkManifest,
   loadChunkManifest,
   planRenderChunks,
@@ -10,8 +13,10 @@ import {
   saveChunkManifest,
   stitchChunksWithFfmpeg,
   type ChunkManifest,
+  type OverrideDoc,
   type RenderChunk,
 } from "@ossclip/core";
+import { renderProductionFfmpeg, type ProductionCompProps } from "@ossclip/renderer";
 
 export interface ChunkWorkerSnapshot {
   manifest: ChunkManifest | null;
@@ -60,6 +65,49 @@ export const defaultRenderChunkWithFfmpeg: ChunkRenderFn = async ({
     outPath,
   ]);
 };
+
+export function applyOverridesToChunkProps(
+  rawProps: ProductionCompProps,
+  overrideDoc: OverrideDoc,
+): ProductionCompProps {
+  const { cues } = applyOverrides(rawProps.sceneCues ?? [], overrideDoc);
+  return {
+    ...rawProps,
+    sceneCues: cues as ProductionCompProps["sceneCues"],
+    theme: { ...(rawProps.theme ?? {}), ...overrideDoc.theme } as ProductionCompProps["theme"],
+    ...(overrideDoc.captionTheme !== undefined ? { captionTheme: overrideDoc.captionTheme } : {}),
+    ...(overrideDoc.captionsHidden !== undefined ? { captionsHidden: overrideDoc.captionsHidden } : {}),
+    ...(overrideDoc.graphicsHidden !== undefined ? { graphicsHidden: overrideDoc.graphicsHidden } : {}),
+    ...(overrideDoc.zoomRegions !== undefined ? { zoomRegions: overrideDoc.zoomRegions } : {}),
+    ...(overrideDoc.colorGrade === false ? { colorGrade: undefined } : {}),
+  };
+}
+
+export function createProductionChunkRenderer(workdir: string): ChunkRenderFn {
+  return async ({ chunk, sourceVideoPath, outPath, ffmpegPath }) => {
+    const propsPath = join(workdir, "render-props.json");
+    if (!existsSync(propsPath)) {
+      await defaultRenderChunkWithFfmpeg({ chunk, sourceVideoPath, outPath, ffmpegPath });
+      return;
+    }
+    const rawProps = JSON.parse(await readFile(propsPath, "utf8")) as ProductionCompProps;
+    const overridesPath = join(workdir, "overrides.json");
+    let effectiveProps = rawProps;
+    if (existsSync(overridesPath)) {
+      const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
+      if (parsed.success) {
+        effectiveProps = applyOverridesToChunkProps(rawProps, parsed.data);
+      }
+    }
+    await mkdir(dirname(outPath), { recursive: true });
+    await renderProductionFfmpeg(effectiveProps, {
+      publicDir: workdir,
+      outPath,
+      ffmpegPath,
+      chunkWindow: { startSec: chunk.startSec, endSec: chunk.endSec },
+    });
+  };
+}
 
 function clampPlayhead(value: number): number {
   return Number.isFinite(value) ? Math.max(0, value) : 0;
@@ -195,6 +243,53 @@ export class ChunkRenderWorker {
       hash: nextRevisionHash(target.hash),
       status: "stale",
     };
+    manifest.updatedAt = new Date().toISOString();
+    this.stitchedOutPath = null;
+    await this.persistManifest();
+    return this.snapshot();
+  }
+
+  async invalidateChunksForRanges(
+    ranges: readonly { startSec: number; endSec?: number }[],
+  ): Promise<ChunkWorkerSnapshot> {
+    const manifest = await this.ensureManifest();
+    let changed = false;
+    for (let i = 0; i < manifest.chunks.length; i++) {
+      const target = manifest.chunks[i];
+      if (target === undefined) continue;
+      const overlaps = ranges.some((r) => {
+        const rEnd = r.endSec ?? r.startSec + 0.1;
+        return target.endSec >= r.startSec && target.startSec <= rEnd;
+      });
+      if (!overlaps) continue;
+      manifest.chunks[i] = {
+        id: target.id,
+        index: target.index,
+        startSec: target.startSec,
+        endSec: target.endSec,
+        hash: nextRevisionHash(target.hash),
+        status: "stale",
+      };
+      changed = true;
+    }
+    if (changed) {
+      manifest.updatedAt = new Date().toISOString();
+      this.stitchedOutPath = null;
+      await this.persistManifest();
+    }
+    return this.snapshot();
+  }
+
+  async invalidateAllChunks(): Promise<ChunkWorkerSnapshot> {
+    const manifest = await this.ensureManifest();
+    manifest.chunks = manifest.chunks.map((target) => ({
+      id: target.id,
+      index: target.index,
+      startSec: target.startSec,
+      endSec: target.endSec,
+      hash: nextRevisionHash(target.hash),
+      status: "stale",
+    }));
     manifest.updatedAt = new Date().toISOString();
     this.stitchedOutPath = null;
     await this.persistManifest();

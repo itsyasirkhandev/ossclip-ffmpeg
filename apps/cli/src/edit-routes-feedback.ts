@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { join, resolve } from "node:path";
 import { z } from "zod/v4";
 import {
   FeedbackBoxSchema,
   FeedbackStatusSchema,
+  OverrideDocSchema,
   addFeedbackComment,
+  applyFeedbackWithProvider,
+  createTieredProvider,
+  defaultProviderName,
   deleteFeedbackComment,
+  emptyOverrideDoc,
   loadChunkManifest,
   loadFeedbackFile,
   renderAnnotatedFrame,
@@ -17,14 +22,17 @@ import {
   updateFeedbackComment,
   type ChunkManifest,
   type FeedbackComment,
+  type FeedbackRenderPropsContext,
   type FeedbackStatus,
+  type LlmProvider,
 } from "@ossclip/core";
 import { recordedOutPath } from "./cover";
 import {
   ChunkRenderWorker,
-  defaultRenderChunkWithFfmpeg,
+  createProductionChunkRenderer,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
+import { binOnPath } from "./llm-detect";
 import { type EditContext } from "./edit-context";
 import { isInside, readJsonBody, zodMessage, type SendFn } from "./edit-http";
 
@@ -197,7 +205,7 @@ async function resolveChunkWorker(
     ffmpegPath: resolveFfmpegBin(ctx),
     sourceVideoPath,
     durationSec,
-    renderChunk: defaultRenderChunkWithFfmpeg,
+    renderChunk: createProductionChunkRenderer(key),
   });
   chunkWorkers.set(key, worker);
   return worker;
@@ -301,6 +309,96 @@ async function handlePostFeedback(
     comment,
     ...(snapshotError !== undefined ? { snapshotError } : {}),
   });
+}
+
+
+async function loadApplyContext(workdir: string): Promise<{
+  renderProps: FeedbackRenderPropsContext;
+  overrideDoc: ReturnType<typeof emptyOverrideDoc>;
+}> {
+  let renderProps: FeedbackRenderPropsContext = {};
+  const propsPath = join(workdir, "render-props.json");
+  if (existsSync(propsPath)) {
+    try {
+      renderProps = JSON.parse(await readFile(propsPath, "utf8")) as FeedbackRenderPropsContext;
+    } catch {
+      // ignore malformed render-props.json
+    }
+  }
+  let overrideDoc = emptyOverrideDoc();
+  const overridesPath = join(workdir, "overrides.json");
+  if (existsSync(overridesPath)) {
+    const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
+    if (parsed.success) overrideDoc = parsed.data;
+  }
+  return { renderProps, overrideDoc };
+}
+
+export async function applyOpenFeedback(
+  workdir: string,
+  opts: { provider?: LlmProvider } = {},
+): Promise<{
+  ok: true;
+  appliedCount: number;
+  resolvedIds: string[];
+  summary: string;
+  provider: string;
+}> {
+  const dir = resolve(workdir);
+  const doc = await loadFeedbackFile(dir);
+  const openComments = doc.comments.filter((c) => c.status === "open");
+  if (openComments.length === 0) {
+    return { ok: true, appliedCount: 0, resolvedIds: [], summary: "No open feedback notes.", provider: "none" };
+  }
+
+  const { renderProps, overrideDoc } = await loadApplyContext(dir);
+  const provider =
+    opts.provider ?? createTieredProvider(defaultProviderName(process.env, (bin) => binOnPath(bin)));
+
+  const { plan, updatedDoc, resolvedIds } = await applyFeedbackWithProvider({
+    provider,
+    comments: openComments,
+    workdir: dir,
+    renderProps,
+    overrideDoc,
+  });
+
+  await writeFile(join(dir, "overrides.json"), `${JSON.stringify(updatedDoc, null, 2)}\n`, "utf8");
+  for (const id of resolvedIds) {
+    await resolveFeedbackComment(dir, id);
+  }
+
+  const existingWorker = chunkWorkers.get(dir);
+  if (existingWorker !== undefined) {
+    if (plan.captionTheme !== undefined || plan.themePatch !== undefined) {
+      await existingWorker.invalidateAllChunks();
+    } else {
+      const ranges = [
+        ...openComments
+          .filter((c) => resolvedIds.includes(c.id))
+          .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
+        ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
+      ];
+      await existingWorker.invalidateChunksForRanges(ranges);
+    }
+  }
+
+  return {
+    ok: true,
+    appliedCount: resolvedIds.length,
+    resolvedIds,
+    summary: plan.summary,
+    provider: provider.name,
+  };
+}
+
+async function handlePostFeedbackApply(workdir: string, send: SendFn): Promise<void> {
+  try {
+    const result = await applyOpenFeedback(workdir);
+    send(200, result);
+  } catch (err) {
+    send(500, { error: err instanceof Error ? err.message : String(err) });
+  }
 }
 
 async function handlePatchFeedback(
@@ -426,6 +524,10 @@ const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
     "POST /api/feedback",
     (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send),
   ],
+  [
+    "POST /api/feedback/apply",
+    (_ctx, workdir, _req, _url, send) => handlePostFeedbackApply(workdir, send),
+  ],
   ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
   [
     "POST /api/chunks/start",
@@ -502,12 +604,19 @@ export type FeedbackCommandOptions =
       id: string;
       json?: boolean;
       write?: (line: string) => void;
+    }
+  | {
+      action: "apply";
+      json?: boolean;
+      provider?: LlmProvider;
+      write?: (line: string) => void;
     };
 
 export type FeedbackCommandResult =
   | { ok: true; action: "list"; comments: FeedbackComment[] }
   | { ok: true; action: "resolve"; comment: FeedbackComment }
-  | { ok: false; action: "resolve"; error: string };
+  | { ok: false; action: "resolve"; error: string }
+  | { ok: true; action: "apply"; appliedCount: number; resolvedIds: string[]; summary: string; provider: string };
 
 function defaultWrite(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -573,6 +682,15 @@ export async function runFeedbackCommand(
   const write = opts.write ?? defaultWrite;
   if (opts.action === "list") {
     return runFeedbackListCommand(dir, opts, write);
+  }
+  if (opts.action === "apply") {
+    const result = await applyOpenFeedback(dir, { provider: opts.provider });
+    write(
+      opts.json === true
+        ? JSON.stringify(result, null, 2)
+        : `Applied ${result.appliedCount} note(s) via ${result.provider}: ${result.summary}`,
+    );
+    return { action: "apply", ...result };
   }
   return runFeedbackResolveCommand(dir, opts, write);
 }
