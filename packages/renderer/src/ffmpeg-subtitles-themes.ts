@@ -534,6 +534,22 @@ export function estimateCreatorLogoPos(args: {
       used = next;
     }
   }
+  if (rows.length === 2) {
+    // ASS WrapStyle: 0 balances two-line wraps toward equal width
+    const all = wordWidths.map((_, idx) => idx);
+    let bestSplit = rows[0]!.length;
+    let bestDiff = Infinity;
+    for (let sIdx = 1; sIdx < all.length; sIdx++) {
+      const w1 = all.slice(0, sIdx).reduce((a, idx) => a + wordWidths[idx]!, 0) + (sIdx - 1) * gapPx;
+      const w2 = all.slice(sIdx).reduce((a, idx) => a + wordWidths[idx]!, 0) + (all.length - sIdx - 1) * gapPx;
+      if (Math.abs(w1 - w2) < bestDiff && w1 <= availableWidthPx && w2 <= availableWidthPx) {
+        bestDiff = Math.abs(w1 - w2);
+        bestSplit = sIdx;
+      }
+    }
+    rows[0] = all.slice(0, bestSplit);
+    rows[1] = all.slice(bestSplit);
+  }
   const lineHeightPx = fontSizePx * 1.12;
   const totalH = rows.length * lineHeightPx;
   for (let r = 0; r < rows.length; r++) {
