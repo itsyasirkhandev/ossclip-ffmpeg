@@ -284,6 +284,9 @@ export const IsometricDiagram: React.FC<{
       <div
         style={{
           flex: 1,
+          minHeight: 0,
+          minWidth: 0,
+          width: "100%",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
@@ -291,7 +294,12 @@ export const IsometricDiagram: React.FC<{
           transform: `rotateX(3deg) scale(${zoom.toFixed(3)})`,
         }}
       >
-        <svg width="100%" height="100%" viewBox={`${minX.toFixed(1)} ${minY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`}>
+        <svg
+          width="100%"
+          height="100%"
+          preserveAspectRatio="xMidYMid meet"
+          viewBox={`${minX.toFixed(1)} ${minY.toFixed(1)} ${vbW.toFixed(1)} ${vbH.toFixed(1)}`}
+        >
           {edges.map((edge, idx) => {
             const from = byId.get(edge.from);
             const to = byId.get(edge.to);
