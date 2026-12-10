@@ -8,15 +8,15 @@
 
 <p align="center"><em>Left: the raw take. Right: what <code>ossclip produce</code> returns — cuts, word-timed captions, face-aware framing and code-rendered graphics.</em></p>
 
-**A local-first CLI that turns a talking-head take into a finished short.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, and has an LLM plan **code-rendered on-screen graphics** — title cards, stat cards, diagrams, terminal and chat mockups — from what was actually said. Transcription is local (whisper.cpp), rendering is local (Remotion); the only network calls are the LLM planning ones — on your own key or your existing Claude Code subscription — and, only when you run `ossclip publish`, the upload to a [Postiz](https://postiz.com) instance you host yourself. Vertical 9:16 by default, landscape 16:9 with `--aspect`.
+**A local-first CLI (`ossclip` / `ve`) that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, and has an LLM plan **code-rendered on-screen graphics** — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — from what was actually said. Transcription is local (whisper.cpp, or opt-in remote Whisper/Groq), rendering is local via a fast native **FFmpeg** pipeline with **Remotion** Studio parity; the only network calls are the LLM planning ones — on your own key or your existing Google Antigravity / Claude Code subscription — and, only when you run `ossclip publish`, the upload to a [Postiz](https://postiz.com) instance you host yourself. Vertical 9:16 by default, landscape 16:9 or `original` with `--aspect`.
 
-The graphics layer is the part comparable tools don't have: nine Zod-typed scene components ([`packages/core/src/scene-registry.ts`](./packages/core/src/scene-registry.ts)) each carry a `whenToUse` contract the LLM producer plans against, every planned scene validates against its schema before it renders, and a fit contract keeps every component inside the platform-safe area on real copy. Open-source alternatives stop at find → crop → caption; commercial tools gate the graphics layer behind paid tiers.
+The graphics layer is the part comparable tools don't have: **18 Zod-typed scene components** ([`packages/core/src/scene-registry.ts`](./packages/core/src/scene-registry.ts)) in a unified dark developer-friendly theme each carry a `whenToUse` contract the LLM producer plans against, every planned scene validates against its schema before it renders, and a fit contract keeps every component inside the platform-safe area on real copy. Open-source alternatives stop at find → crop → caption; commercial tools gate the graphics layer behind paid tiers.
 
 **Scope, honestly:** ossclip is at its best **polishing a take you have already cut down** — every finding in this repo came from real 30–70 s takes. For long-form input, `--clip <seconds>` selects the **single strongest window** (chosen by the producer in the same editorial call that plans the graphics, snapped to sentence boundaries) and produces only that; it is the newest part of the pipeline and has had the least real-footage mileage. It extracts one clip, not N — multi-clip is not built. Without `--clip`, feed it 20 minutes and you get a polished 20 minutes.
 
 > **Status: working end to end, pre-1.0.** Cut, captions, zoom, scene graphics, the LLM producer, cover images and a direct-manipulation editor are all built and exercised on real footage. Interfaces still move between rounds. See [`docs/PHASE1-FINDINGS.md`](./docs/PHASE1-FINDINGS.md) for the running defect log — every fix in this repo traces to a numbered finding from a real render.
 
-**Docs:** a single-page reference — install, concepts, keybinds, flags — is live at **[ahsanayaz.github.io/ossclip](https://ahsanayaz.github.io/ossclip/)** (source: [`docs/site/index.html`](./docs/site/index.html), self-contained).
+**Docs:** full CLI & `ve` agent reference in [`docs/cli-commands.md`](./docs/cli-commands.md), plus the single-page reference at **[ahsanayaz.github.io/ossclip](https://ahsanayaz.github.io/ossclip/)** (source: [`docs/site/index.html`](./docs/site/index.html), self-contained).
 
 ## Install
 
@@ -143,7 +143,8 @@ Edits land in `<workdir>/overrides.json` — a file the producer never writes. R
 | command | what it does |
 | --- | --- |
 | `produce <input>` | the full pipeline: transcribe → analyze → cut → captions → scenes → render, plus a cover image when `--cover <path>` asks for one. `<input>` can be a single video file, or a folder of clips — concatenated in order (by name, or `--sort mtime`) before anything else runs |
-| `edit [workdir]` | direct-manipulation editor; bare `edit` opens a project picker |
+| `edit [workdir]` | direct-manipulation editor (`--tunnel` exposes a Cloudflare Quick Tunnel URL for remote review); bare `edit` opens a project picker |
+| `separate <video>` / `combine <video> <audio>` | split audio for external mastering (`separate`) and mux enhanced audio back (`combine`) |
 | `cover [workdir]` | rebuild the cover image — a new headline (`--text`) or a new frame (`--at <seconds>`, `--from final \| source`) — in seconds, with no video re-render. `--at` omitted re-uses the still the last cover was built from and runs no ffmpeg at all. Your headline is remembered: a later `produce` keeps it instead of the generated one (`--cover-text-reset` opts back in). Bare `cover` resolves the run under the current directory, like `edit` |
 | `publish [workdir]` | push the finished render to your social accounts through your own self-hosted [Postiz](https://postiz.com) instance — now, or scheduled with `--at <iso>`. Captions come from the run's `--youtube` pack (LinkedIn/Instagram/TikTok/X/Facebook each get their own), pick accounts interactively or with `--platforms` / `--accounts` / `--all`, preview everything with `--dry-run`. A workdir that already published refuses to double-post without `--force`. What uploads is a **delivery encode**, not the master: ≤1080p h264/aac at ~10 Mbps, built once and cached in the workdir, because every platform re-encodes to 6–12 Mbps on ingest and the first real multi-platform run failed 5 of 6 channels on the master's size alone. A platform with a size cap of its own (Instagram, ~95 MB) gets a second encode fitted to the video's duration, with percent and ETA while it runs; a video too long to fit that cap above the quality floor is refused by name before the confirm rather than failing opaquely. `--delivery master` uploads the untouched render instead, with a warning where a cap says it shouldn't. `--youtube-privacy <public\|unlisted\|private>` sets YouTube's visibility — **private by default**, so an accidental `--all` can never blast a subscriber feed. Needs `postizUrl` in `~/.ossclip/config.json` and `OSSCLIP_POSTIZ_API_KEY` in the environment. The editor's **Publish** button is the same thing with checkboxes |
 | `setup` | install ffmpeg, whisper.cpp and the model into `~/.ossclip` — the one-command onboarding (`--model <name>`, `--skip-llm`, `--force`, `--yes`) |
@@ -151,6 +152,7 @@ Edits land in `<workdir>/overrides.json` — a file the producer never writes. R
 | `transcribe <input>` | stops after the transcript and cut report — no render |
 | `analyze <input>` | the analyzer without the renderer: exports the planned cuts as labelled span markers for your own NLE (`--format premiere-xml \| resolve-edl \| fcpxml`) — no LLM, no render. `analyse` works too. See [analyze](#analyze--cut-suggestions-in-your-own-editor) |
 | `studio <render-props.json>` | opens Remotion Studio on a produced composition, for visual debugging |
+| `ve sync` / `ve audio` / `ve schema` / `ve diagram` / `ve feedback` | deterministic agent workflow commands (GCC-PHAT audio sync, EBU R128 mastering, JSON schemas, standalone 3D isometric diagram renders, and spatial editor feedback) — see [`docs/cli-commands.md`](./docs/cli-commands.md) |
 
 ### `produce` flags worth knowing
 
@@ -160,12 +162,14 @@ Edits land in `<workdir>/overrides.json` — a file the producer never writes. R
 | `--clip <seconds>` | produce only the strongest ~N-second window of a long take, sentence-snapped (requires `--produce`; a source already at or under the target is produced whole). The report says what was chosen and why |
 | `--intent "<text>"` | what the video should be — steers the producer's editorial choices |
 | `--speaker "<who>"` | who is on camera, e.g. `"Ahsan, host of Code with Ahsan"`. Helps the repair pass recognise a mangled name and stops grounding flagging it |
-| `--cleanup <level>` | `exact` \| `light` \| `standard` \| `aggressive`. How hard to cut silence and fillers |
-| `--aspect <ratio>` | `9:16` (default) or `16:9` — landscape export with landscape-native layouts |
+| `--cleanup <level>` | `exact` \| `light` \| `standard` \| `aggressive` \| `tight`. How hard to cut silence and fillers |
+| `--aspect <ratio>` | `9:16` (default), `16:9`, or `original` — landscape export with landscape-native layouts |
 | `--resolution <height>` | `1080` (default), `1440`, `2160`, or `auto` — `auto` keeps the pixels a 4K source still has *after* the crop, snapped to a half step, never under 1080p and capped at 2160. Invisible on the platforms that cap at 1080p, real on YouTube; a folder run sizes by its smallest clip. Config key: `"resolution"` |
 | `--source-fit <mode>` | `cover` crops to fill; `contain` shows the whole frame inset — the landscape-source escape hatch |
 | `--llm <provider>` | `antigravity` \| `claude` \| `claude-cli` \| `gemini` \| `mock` |
 | `--llm-model <id>` / `--llm-fast-model <id>` | override the editorial / mechanical model. `--llm-fast-model same` disables tiering |
+| `--llm-effort <level>` | `low` \| `medium` \| `high` — reasoning effort for the `antigravity` provider |
+| `--no-llm` | disable all internal LLM calls for deterministic `--scenes` / `--screen-plan` / `--cuts` agent runs |
 | `--no-repair` | skip the ASR mishearing repair; captions then show the raw transcription |
 | `--whisper-model <name>` | transcription model for this run — a stock name, or any converted GGML model in `~/.ossclip/models` |
 | `--whisper-language <code>` | language for a multilingual model, e.g. `ur`, `de`, `auto` (whisper defaults to `en`) |
@@ -186,6 +190,14 @@ Edits land in `<workdir>/overrides.json` — a file the producer never writes. R
 | `--cover <path>` | write a cover image to `<path>` beside the video — **off by default**, so an untyped run and the produce wizard write none. `--no-cover` still parses and does nothing (old scripts and recorded replays keep working). `ossclip cover` builds one for an existing run at any time |
 | `--watermark` / `--no-watermark` | opt-in credit: a small, low-opacity "made with ossclip" wordmark in the top-left safe area. Off by default for everyone; set `"watermark": true` in `~/.ossclip/config.json` to turn it on once, and `--no-watermark` still wins per run |
 | `--cover-in-video` / `--no-cover-in-video` | overlay the cover image on the video's first frames, for the platforms that ignore an uploaded cover and use frame 1. Nothing is inserted: the overlay sits on top of frames that already exist and ends at the first spoken word (0.2–0.5s), so no audio or caption timing moves. Uses the project's current cover — the one `ossclip cover` or the editor's regenerate button last wrote — so the first ever run has none yet and says so. Off by default; set `"coverInVideo": true` in `~/.ossclip/config.json` to turn it on once, and `--no-cover-in-video` still wins per run |
+| `--screen-taste` / `--instructions <path>` | run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlights, and contextual PII blur, optionally guided by a Markdown taste file |
+| `--redact` / `--redact-pii` | opt-in OCR scan to blur/pixelate exposed API keys, secrets (`--redact-text`, `--redact-pattern`), and PII (`--redact-pii`) |
+| `--audio-enhance <preset>` | `off` (default) \| `clean` \| `studio` — deterministic denoise, EQ, de-ess, and loudness normalization |
+| `--caption-theme <preset>` | `default` \| `founder` \| `punch` \| `boxed` \| `minimal` |
+| `--choreograph-captions` | group captions into semantic phrases (`hook`, `body`, `impact`) and emphasize key words |
+| `--dictionary <terms>` | comma-separated terms of art to bias whisper and protect spelling during ASR repair |
+| `--no-jump-cuts` | disable cut-boundary punch-in zooms (recommended for screen recordings) |
+| `--review` | stop after planning (`--no-render`) and open the web editor to review cuts/graphics before rendering |
 | `--no-captions` | turn the burned-in captions off (they are on by default). The CTA keyword styling rides the caption track, so it goes too. The editor's global Captions toggle is the same switch as a saved override — either surface can hide, neither can force them back on over the other |
 | `--no-render` | stop after writing the props |
 | `--workdir <dir>` | where the cache lives |
@@ -232,7 +244,7 @@ Worth knowing:
 
 ### Which model runs
 
-Without `--llm`, ossclip picks in this order: **the Google Antigravity CLI (`agy`) → the Claude Code CLI → `GEMINI_API_KEY` → `ANTHROPIC_API_KEY` → the Claude Code CLI as the final fallback**. A logged-in CLI beats an API key on purpose: both CLI paths run on the subscription you already pay for (Antigravity, or Claude Pro/Max) rather than API credits — and the console always tells you which path it took. If you only have a key and no CLI installed, nothing changes for you. On the Antigravity path the editorial call runs whatever default model you configured `agy` with, reported as `antigravity-default` — tokens shown, no cost guess, unless you price it under `pricing` in `~/.ossclip/config.json`.
+Without `--llm`, ossclip picks in this order: **the Google Antigravity CLI (`agy`) → the Claude Code CLI → `GEMINI_API_KEY` → `ANTHROPIC_API_KEY` → the Claude Code CLI as the final fallback**. When using `antigravity` or `gemini`, ossclip builds a lightweight `director-proxy.mp4` so the model reads on-screen text and visual context directly alongside the transcript. A logged-in CLI beats an API key on purpose: both CLI paths run on the subscription you already pay for (Antigravity, or Claude Pro/Max) rather than API credits — and the console always tells you which path it took. If you only have a key and no CLI installed, nothing changes for you. On the Antigravity path the editorial call runs whatever default model you configured `agy` with, reported as `antigravity-default` — tokens shown, no cost guess, unless you price it under `pricing` in `~/.ossclip/config.json`.
 
 Calls are **tiered**: the beat sheet (the editorial judgement the video rests on) goes to the main model; mechanical calls (transcript repair aside, which is also editorial) go to a smaller sibling. Override with `--llm-fast-model`.
 
@@ -333,6 +345,9 @@ pnpm ossclip produce input.mp4 --produce -o out.mp4
 
 pnpm test              # vitest
 pnpm typecheck
+pnpm check:fallow:audit    # dead code, duplication & complexity audit
+pnpm check:react:changed   # React Doctor check on changed files
+pnpm ve --help             # run the `ve` / `ossclip` CLI from source
 node scripts/make-fixture.mjs    # regenerates the deterministic test fixtures
 ```
 
@@ -340,10 +355,10 @@ node scripts/make-fixture.mjs    # regenerates the deterministic test fixtures
 
 ```
 packages/core      framework-free pipeline: schema, ingest, transcribe, analyze, cutlist,
-                   timemap, captions, framing/normalization, the LLM producer
+                   timemap, captions, framing/normalization, OCR/redaction, LLM producer
 packages/scenes    React components shared by preview & render (EdlVideo, CaptionTrack, SceneLayer)
-packages/renderer  Remotion composition + programmatic render entry
-apps/cli           the ossclip CLI (published to npm as `ossclip`)
+packages/renderer  native FFmpeg render pipeline, Remotion composition & SVG/3D scene renderers
+apps/cli           the ossclip CLI (published to npm as `ossclip`, aliases `osscliper` & `ve`)
 apps/editor        direct-manipulation editing page over a produced workdir (`ossclip edit`)
 ```
 
