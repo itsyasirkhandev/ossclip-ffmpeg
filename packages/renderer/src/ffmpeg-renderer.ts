@@ -2,7 +2,8 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
-import { loadConfig, parseFfmpegProgress } from "@ossclip/core";
+import { parseFfmpegProgress } from "@ossclip/core";
+import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { defaultTheme, frameGeometry } from "@ossclip/core/browser";
 import {
   captionThemeFor,
@@ -171,16 +172,6 @@ function resolveInputVideo(videoFileName: string, publicDir: string): string {
   if (existsSync(mezz)) return mezz;
   const fallback = join(publicDir, "video.mp4");
   return existsSync(fallback) ? fallback : direct;
-}
-
-function resolveFfmpegBin(explicit?: string): string {
-  const envBin = explicit ?? process.env.OSSCLIP_FFMPEG;
-  if (envBin) return envBin;
-  try {
-    return loadConfig().ffmpegPath || "ffmpeg";
-  } catch {
-    return "ffmpeg";
-  }
 }
 
 async function prepareAssFile(
@@ -359,7 +350,7 @@ async function prepareRenderInputs(
       prepareConcatScript(inputVideo, spans, opts.publicDir),
       prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
       rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
-      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir, props.graphicsHidden),
+      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir, props.graphicsHidden, ffmpegBin),
       validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null),
       showWatermark(props.watermark)
         ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
