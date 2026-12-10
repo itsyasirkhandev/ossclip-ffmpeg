@@ -60,46 +60,54 @@ export interface FeedbackRenderPropsContext {
   zoomRegions?: readonly unknown[];
 }
 
-export function applyFeedbackRevisionPlan(doc: OverrideDoc, plan: FeedbackRevisionPlan): OverrideDoc {
-  const nextScenes: OverrideDoc["scenes"] = { ...doc.scenes };
-  for (const patch of plan.scenePatches) {
+function mergeScenePatches(
+  scenes: OverrideDoc["scenes"],
+  patches: FeedbackRevisionPlan["scenePatches"],
+): OverrideDoc["scenes"] {
+  const nextScenes: OverrideDoc["scenes"] = { ...scenes };
+  for (const patch of patches) {
     const existing: OverrideDoc["scenes"][string] = nextScenes[patch.sceneId] ?? { props: {}, elements: {} };
-    const mergedProps =
-      patch.propsPatch !== undefined
-        ? { ...(existing.props ?? {}), ...patch.propsPatch }
-        : existing.props;
+    const props = patch.propsPatch ? { ...existing.props, ...patch.propsPatch } : existing.props;
     nextScenes[patch.sceneId] = {
       ...existing,
       ...(patch.hidden !== undefined ? { hidden: patch.hidden } : {}),
       ...(patch.layout !== undefined ? { layout: patch.layout } : {}),
-      ...(mergedProps !== undefined ? { props: mergedProps } : {}),
+      props,
     };
   }
+  return nextScenes;
+}
 
-  const nextZooms = [...(doc.zoomRegions ?? [])];
-  for (let i = 0; i < plan.zoomRegionsToAdd.length; i++) {
-    const zItem = plan.zoomRegionsToAdd[i]!;
-    if (zItem.endSec <= zItem.startSec) continue;
-    nextZooms.push({
-      id: `zoom_fb_${Date.now().toString(36)}_${i}`,
-      startSec: zItem.startSec,
-      endSec: zItem.endSec,
-      x: zItem.x,
-      y: zItem.y,
-      scale: zItem.scale,
-      speed: zItem.speed ?? "mellow",
-      easing: zItem.easing ?? "balanced",
-    });
-  }
+function appendZoomRegions(
+  existing: OverrideDoc["zoomRegions"],
+  toAdd: FeedbackRevisionPlan["zoomRegionsToAdd"],
+): NonNullable<OverrideDoc["zoomRegions"]> {
+  const stamp = Date.now().toString(36);
+  const added = toAdd
+    .filter((z) => z.endSec > z.startSec)
+    .map((z, i) => ({
+      id: `zoom_fb_${stamp}_${i}`,
+      startSec: z.startSec,
+      endSec: z.endSec,
+      x: z.x,
+      y: z.y,
+      scale: z.scale,
+      speed: z.speed ?? ("mellow" as const),
+      easing: z.easing ?? ("balanced" as const),
+    }));
+  return [...(existing ?? []), ...added];
+}
 
+export function applyFeedbackRevisionPlan(doc: OverrideDoc, plan: FeedbackRevisionPlan): OverrideDoc {
   const candidate: Record<string, unknown> = {
     ...doc,
-    scenes: nextScenes,
+    scenes: mergeScenePatches(doc.scenes, plan.scenePatches),
     ...(plan.captionTheme !== undefined ? { captionTheme: plan.captionTheme } : {}),
     ...(plan.themePatch !== undefined ? { theme: { ...doc.theme, ...plan.themePatch } } : {}),
-    ...(plan.zoomRegionsToAdd.length > 0 ? { zoomRegions: nextZooms } : {}),
+    ...(plan.zoomRegionsToAdd.length > 0
+      ? { zoomRegions: appendZoomRegions(doc.zoomRegions, plan.zoomRegionsToAdd) }
+      : {}),
   };
-
   return OverrideDocSchema.parse(candidate);
 }
 

@@ -399,6 +399,47 @@ const FeedbackNoteRow: React.FC<{
   );
 };
 
+const FeedbackDrawerHeader: React.FC<{
+  showApply: boolean;
+  applying: boolean;
+  onApplyWithAi?: () => void;
+  onClose: () => void;
+}> = ({ showApply, applying, onApplyWithAi, onClose }) => (
+  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
+    <strong>Spatial Review Notes</strong>
+    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      {showApply ? (
+        <button
+          type="button"
+          data-testid="feedback-apply-ai"
+          className="ossclip-btn ossclip-btn-sm"
+          disabled={applying}
+          onClick={onApplyWithAi}
+          style={{
+            cursor: applying ? "not-allowed" : "pointer",
+            width: "auto",
+            height: 22,
+            padding: "0 8px",
+            fontSize: 11,
+            borderColor: "#38bdf8",
+            color: "#38bdf8",
+          }}
+        >
+          {applying ? "Applying…" : "Apply with AI"}
+        </button>
+      ) : null}
+      <button
+        type="button"
+        aria-label="Close notes"
+        onClick={onClose}
+        style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer" }}
+      >
+        ×
+      </button>
+    </div>
+  </div>
+);
+
 const FeedbackDrawer: React.FC<{
   comments: readonly FeedbackComment[];
   loading: boolean;
@@ -422,60 +463,29 @@ const FeedbackDrawer: React.FC<{
   onToggleResolve,
   onDelete,
 }) => {
-  const openCount = comments.filter((c) => c.status === "open").length;
+  const showApply = Boolean(onApplyWithAi && comments.some((c) => c.status === "open"));
+  const showEmpty = !loading && !error && comments.length === 0;
   return (
-  <div data-testid="feedback-drawer" style={drawerStyle}>
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
-      <strong>Spatial Review Notes</strong>
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        {openCount > 0 && onApplyWithAi ? (
-          <button
-            type="button"
-            data-testid="feedback-apply-ai"
-            className="ossclip-btn ossclip-btn-sm"
-            disabled={applying}
-            onClick={onApplyWithAi}
-            style={{
-              cursor: applying ? "not-allowed" : "pointer",
-              width: "auto",
-              height: 22,
-              padding: "0 8px",
-              fontSize: 11,
-              borderColor: "#38bdf8",
-              color: "#38bdf8",
-            }}
-          >
-            {applying ? "Applying…" : "Apply with AI"}
-          </button>
-        ) : null}
-        <button
-          type="button"
-          aria-label="Close notes"
-          onClick={onClose}
-          style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer" }}
-        >
-          ×
-        </button>
-      </div>
+    <div data-testid="feedback-drawer" style={drawerStyle}>
+      <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
+      {applySummary && <div style={{ color: "#34d399", marginBottom: 6, fontSize: 11 }}>{applySummary}</div>}
+      {loading && <div style={{ color: "#94a3b8" }}>Loading notes…</div>}
+      {error && <div style={{ color: "#f87171" }}>{error}</div>}
+      {showEmpty && (
+        <div style={{ color: "#94a3b8" }}>
+          No flagged frames yet. Click &ldquo;Flag frame&rdquo; and drag a box on the video.
+        </div>
+      )}
+      {comments.map((c) => (
+        <FeedbackNoteRow
+          key={c.id}
+          comment={c}
+          onSeek={onSeek}
+          onToggleResolve={onToggleResolve}
+          onDelete={onDelete}
+        />
+      ))}
     </div>
-    {applySummary ? <div style={{ color: "#34d399", marginBottom: 6, fontSize: 11 }}>{applySummary}</div> : null}
-    {loading ? <div style={{ color: "#94a3b8" }}>Loading notes…</div> : null}
-    {error ? <div style={{ color: "#f87171" }}>{error}</div> : null}
-    {!loading && !error && comments.length === 0 ? (
-      <div style={{ color: "#94a3b8" }}>
-        No flagged frames yet. Click &ldquo;Flag frame&rdquo; and drag a box on the video.
-      </div>
-    ) : null}
-    {comments.map((c) => (
-      <FeedbackNoteRow
-        key={c.id}
-        comment={c}
-        onSeek={onSeek}
-        onToggleResolve={onToggleResolve}
-        onDelete={onDelete}
-      />
-    ))}
-  </div>
   );
 };
 

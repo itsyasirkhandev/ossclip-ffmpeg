@@ -19,6 +19,7 @@ import {
   renderAnnotatedFrame,
   resolveFeedbackComment,
   saveChunkManifest,
+  saveFeedbackFile,
   updateFeedbackComment,
   type ChunkManifest,
   type FeedbackComment,
@@ -334,7 +335,7 @@ async function loadApplyContext(workdir: string): Promise<{
   return { renderProps, overrideDoc };
 }
 
-export async function applyOpenFeedback(
+async function applyOpenFeedback(
   workdir: string,
   opts: { provider?: LlmProvider } = {},
 ): Promise<{
@@ -364,8 +365,14 @@ export async function applyOpenFeedback(
   });
 
   await writeFile(join(dir, "overrides.json"), `${JSON.stringify(updatedDoc, null, 2)}\n`, "utf8");
-  for (const id of resolvedIds) {
-    await resolveFeedbackComment(dir, id);
+  const resolvedSet = new Set(resolvedIds);
+  if (resolvedSet.size > 0) {
+    await saveFeedbackFile(dir, {
+      version: 1,
+      comments: doc.comments.map((c) =>
+        resolvedSet.has(c.id) ? { ...c, status: "resolved" as const } : c,
+      ),
+    });
   }
 
   const existingWorker = chunkWorkers.get(dir);
@@ -375,7 +382,7 @@ export async function applyOpenFeedback(
     } else {
       const ranges = [
         ...openComments
-          .filter((c) => resolvedIds.includes(c.id))
+          .filter((c) => resolvedSet.has(c.id))
           .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
         ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
       ];
