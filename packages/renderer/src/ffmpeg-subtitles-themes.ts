@@ -436,7 +436,7 @@ export function formatCreatorShadowWords(
     resetTag,
     activeIndex,
     popMs,
-    tagForEmph: () => "\\c&H000000&\\3c&H000000&\\bord2.2\\shad0\\blur7\\alpha&H34&",
+    tagForEmph: () => "\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&",
   });
 }
 
