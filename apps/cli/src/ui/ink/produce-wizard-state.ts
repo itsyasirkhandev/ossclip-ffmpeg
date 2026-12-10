@@ -1,6 +1,6 @@
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor } from "../../interactive/produce-wizard-options";
-import { deleteWordBackward, moveCursorLineEdge, moveCursorVertical } from "./intent-editor";
+import { deleteWordBackward, moveCursorLineEdge, moveCursorVertical, type IntentEditorAction } from "./intent-editor";
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
@@ -81,15 +81,8 @@ export interface WizardState {
 export type WizardAction =
   | { kind: "move"; delta: -1 | 1; listLength: number }
   | { kind: "toggleExtra"; value: string }
-  | { kind: "intentInsert"; text: string }
-  | { kind: "intentBackspace" }
-  | { kind: "intentMove"; delta: -1 | 1 }
-  | { kind: "intentMoveVertical"; delta: -1 | 1; maxWidth: number }
-  | { kind: "intentLineEdge"; edge: "start" | "end" }
-  | { kind: "intentDeleteWord" }
-  | { kind: "intentClear" }
-  | { kind: "back" }
-  | { kind: "confirm" };
+  | IntentEditorAction
+  | { kind: "back" };
 
 export function createInitialWizardState(opts: {
   initialResolution: "720" | "1080";
@@ -212,16 +205,7 @@ function confirmStep(state: WizardState): WizardState {
 
 function reduceIntentAction(
   state: WizardState,
-  action: Extract<
-    WizardAction,
-    | { kind: "intentInsert" }
-    | { kind: "intentBackspace" }
-    | { kind: "intentMove" }
-    | { kind: "intentMoveVertical" }
-    | { kind: "intentLineEdge" }
-    | { kind: "intentDeleteWord" }
-    | { kind: "intentClear" }
-  >,
+  action: Exclude<IntentEditorAction, { kind: "confirm" }>,
 ): WizardState {
   switch (action.kind) {
     case "intentInsert": {
