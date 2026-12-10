@@ -356,9 +356,9 @@ function wordVisualEffectsCss(args: {
   if (blurPx > 0) filters.push(`blur(${blurPx}px)`);
 
   if (themeSpec.glowOnEmphasis && isEmphasized && !unspoken) {
-    filters.push(`drop-shadow(0 3px ${Math.round(scaledFontPx * 0.12)}px rgba(0,0,0,0.72))`);
+    filters.push(`drop-shadow(0 3px ${Math.round(scaledFontPx * 0.14)}px rgba(0,0,0,0.85))`);
     return {
-      backgroundImage: `linear-gradient(180deg, #FFFFFF 28%, ${activeColor} 82%)`,
+      backgroundImage: `linear-gradient(180deg, #FFFFFF 22%, ${activeColor} 85%)`,
       WebkitBackgroundClip: "text",
       WebkitTextFillColor: "transparent",
       filter: filters.join(" "),

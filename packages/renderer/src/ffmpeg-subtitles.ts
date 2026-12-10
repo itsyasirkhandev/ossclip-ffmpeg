@@ -290,13 +290,16 @@ function emitCreatorLayers(
   const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
   let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
   if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
-    const midY = ctx.posY - Math.round(ctx.scaledFontPx * 0.06);
-    const botY = ctx.posY + Math.round(ctx.scaledFontPx * 0.14);
     const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
-    const midBody = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, "7A");
-    const botBody = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, "00");
-    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${midY},${ctx.frame.width},${maxY})}${midBody}`, ctx.styleName, 2);
-    out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${botY},${ctx.frame.width},${maxY})}${botBody}`, ctx.styleName, 3);
+    const bands: readonly [number, string, number][] = [
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.12), "AA", 2],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.02), "66", 3],
+      [ctx.posY + Math.round(ctx.scaledFontPx * 0.09), "00", 4],
+    ];
+    for (const [yStart, alphaHex, layer] of bands) {
+      const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex);
+      out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${yStart},${ctx.frame.width},${maxY})}${body}`, ctx.styleName, layer);
+    }
   }
   return out;
 }

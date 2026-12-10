@@ -425,7 +425,7 @@ export function formatCreatorShadowWords(
     formattedWords,
     spec,
     resetTag,
-    () => "\\c&H000000&\\3c&H000000&\\bord2.6\\shad0\\blur4.5\\alpha&H58&",
+    () => "\\c&H000000&\\3c&H000000&\\bord3.8\\shad0\\blur6\\alpha&H24&",
   );
 }
 
