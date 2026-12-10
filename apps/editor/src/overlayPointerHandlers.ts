@@ -12,6 +12,14 @@ import {
 import { clampGraphicRect, layoutSlots, safeAreaFor } from "@ossclip/renderer/composition";
 import { attachWindowDragListeners } from "./editorApi";
 import { guideSnap, THRESHOLD_FRAC, type Guide } from "./guides";
+import {
+  beginElementDrag,
+  cancelRafSlot,
+  finishElementDragUp,
+  finishElementResizeUp,
+  moveElementDrag,
+  moveElementResize,
+} from "./overlayElementHandlers";
 import { findEditableFrom, findVideoFrom, rectOf } from "./hitTest";
 import { blurTypingElement, elementBelow } from "./overlayUtils";
 import type { GraphicRect } from "./useEdits";
@@ -24,6 +32,7 @@ import {
   round4,
   type BoxHandle,
   type CanvasBoxFn,
+  type ElementDragState,
   type ElResizeState,
   type GraphicPreview,
   type OverlayProps,
@@ -48,12 +57,13 @@ export interface MouseDownCtx {
   rectDragRef: React.MutableRefObject<RectDragState | null>;
   rectMoveAltKeyRef: React.MutableRefObject<boolean | null>;
   elResizeRef: React.MutableRefObject<ElResizeState | null>;
-  dragRef: React.MutableRefObject<{ x: number; y: number; dx: number; dy: number } | null>;
+  dragRef: React.MutableRefObject<ElementDragState | null>;
   selectionRef: React.MutableRefObject<Selection | null>;
   select: (next: Selection | null) => void;
   setRectDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setElResizeFactor: React.Dispatch<React.SetStateAction<number | null>>;
   setDragOffset: React.Dispatch<React.SetStateAction<{ dx: number; dy: number }>>;
+  onElementPreview?: OverlayProps["onElementPreview"];
   edits: OverlayProps["edits"];
   canvasBox: CanvasBoxFn;
   cues: OverlayProps["cues"];
@@ -123,7 +133,7 @@ function initElementResizeState(
   if (startDist <= 2) return;
   const prior = ctx.edits.doc.scenes[elSel.sceneId]?.elements[elSel.elementId]?.scale ?? 1;
   ctx.elResizeRef.current = { sceneId: elSel.sceneId, elementId: elSel.elementId, cx, cy, startDist, prior, factor: 1 };
-  ctx.setElResizeFactor(1);
+  if (!ctx.onElementPreview) ctx.setElResizeFactor(1);
 }
 
 function tryStartElementHandleResize(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
@@ -278,9 +288,9 @@ function handleNonEditableStageClick(
 
 function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
   if (tryStartElementHandleResize(ctx, stage, e)) return true;
-  if (ctx.selectionRef.current?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
-    ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-    ctx.setDragOffset({ dx: 0, dy: 0 });
+  const sel = ctx.selectionRef.current;
+  if (sel?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
+    beginElementDrag(ctx, sel.sceneId, sel.elementId, e);
     return true;
   }
   return tryStartSceneBoxDrag(ctx, stage, e) || tryStartSelectedRedactionDrag(ctx, stage, e);
@@ -311,8 +321,7 @@ function handleOverlayMouseDown(ctx: MouseDownCtx, e: MouseEvent): void {
     return;
   }
   ctx.select({ sceneId: hit.sceneId, elementId: hit.elementId });
-  ctx.dragRef.current = { x: e.clientX, y: e.clientY, dx: 0, dy: 0 };
-  ctx.setDragOffset({ dx: 0, dy: 0 });
+  beginElementDrag(ctx, hit.sceneId, hit.elementId, e);
 }
 
 export function setupOverlayMouseDown(ctx: MouseDownCtx): () => void {
@@ -334,9 +343,11 @@ export interface DragListenersCtx {
   rectRafRef: React.MutableRefObject<number>;
   rectMoveAltKeyRef: React.MutableRefObject<boolean | null>;
   elResizeRef: React.MutableRefObject<ElResizeState | null>;
-  dragRef: React.MutableRefObject<{ x: number; y: number; dx: number; dy: number } | null>;
+  dragRef: React.MutableRefObject<ElementDragState | null>;
+  elementRafRef: React.MutableRefObject<number>;
   selectionRef: React.MutableRefObject<Selection | null>;
   setRectDragging: React.Dispatch<React.SetStateAction<boolean>>;
+  setElDragging: React.Dispatch<React.SetStateAction<boolean>>;
   setGuides: React.Dispatch<React.SetStateAction<Guide[]>>;
   setElResizeFactor: React.Dispatch<React.SetStateAction<number | null>>;
   setDragOffset: React.Dispatch<React.SetStateAction<{ dx: number; dy: number }>>;
@@ -344,15 +355,10 @@ export interface DragListenersCtx {
   settings: OverlayProps["settings"];
   onVideoPreview: OverlayProps["onVideoPreview"];
   onGraphicPreview: OverlayProps["onGraphicPreview"];
+  onElementPreview?: OverlayProps["onElementPreview"];
   onRedactionPreview: OverlayProps["onRedactionPreview"];
   canvasBox: CanvasBoxFn;
   cues: OverlayProps["cues"];
-}
-
-function cancelRafSlot(ref: React.MutableRefObject<number>): void {
-  if (!ref.current) return;
-  cancelAnimationFrame(ref.current);
-  ref.current = 0;
 }
 
 function isPointerOverStageVideo(stage: HTMLElement, t: Element | null, clientY: number): boolean {
@@ -394,15 +400,6 @@ function moveRedactionDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
       ctx.onRedactionPreview({ id: drag.id, rect: next });
     });
   }
-  return true;
-}
-
-function moveElementResize(ctx: DragListenersCtx, e: MouseEvent): boolean {
-  const elResize = ctx.elResizeRef.current;
-  if (!elResize) return false;
-  const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
-  elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, d / elResize.startDist));
-  ctx.setElResizeFactor(elResize.factor);
   return true;
 }
 
@@ -491,19 +488,6 @@ function finishRedactionDragUp(ctx: DragListenersCtx): boolean {
   return true;
 }
 
-function finishElementResizeUp(ctx: DragListenersCtx): boolean {
-  const elResize = ctx.elResizeRef.current;
-  if (!elResize) return false;
-  ctx.elResizeRef.current = null;
-  ctx.setElResizeFactor(null);
-  if (Math.abs(elResize.factor - 1) > 1e-3) {
-    ctx.edits.patchElement(elResize.sceneId, elResize.elementId, {
-      scale: Math.round(elResize.prior * elResize.factor * 1000) / 1000,
-    });
-  }
-  return true;
-}
-
 function finishRectDragUp(ctx: DragListenersCtx, e: MouseEvent): boolean {
   const rectDrag = ctx.rectDragRef.current;
   if (!rectDrag) return false;
@@ -547,30 +531,6 @@ function finishPipOrVideoUp(ctx: DragListenersCtx, pageToComposition: () => numb
   return true;
 }
 
-function commitElementDragPatch(
-  ctx: DragListenersCtx,
-  sel: { sceneId: string; elementId: string },
-  drag: { dx: number; dy: number },
-  scale: number,
-): void {
-  const prior = ctx.edits.doc.scenes[sel.sceneId]?.elements[sel.elementId];
-  ctx.edits.patchElement(sel.sceneId, sel.elementId, {
-    dx: round1((prior?.dx ?? 0) + drag.dx * scale),
-    dy: round1((prior?.dy ?? 0) + drag.dy * scale),
-  });
-}
-
-function finishElementDragUp(ctx: DragListenersCtx, pageToComposition: () => number): void {
-  const drag = ctx.dragRef.current;
-  const sel = ctx.selectionRef.current;
-  ctx.dragRef.current = null;
-  if (!drag || !sel?.elementId) return;
-  if (drag.dx !== 0 || drag.dy !== 0) {
-    commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId: sel.elementId }, drag, pageToComposition());
-  }
-  ctx.setDragOffset({ dx: 0, dy: 0 });
-}
-
 export function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
   const pageToComposition = (): number => {
     const playerScale = ctx.playerRef.current?.getScale();
@@ -582,11 +542,7 @@ export function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
     updateOverlayStageCursor(ctx, e);
     if (moveRedactionDrag(ctx, e) || moveElementResize(ctx, e) || moveRectDrag(ctx, e)) return;
     if (movePipDrag(ctx, e) || moveVideoDrag(ctx, pageToComposition, e)) return;
-    const drag = ctx.dragRef.current;
-    if (!drag) return;
-    drag.dx = e.clientX - drag.x;
-    drag.dy = e.clientY - drag.y;
-    ctx.setDragOffset({ dx: drag.dx, dy: drag.dy });
+    moveElementDrag(ctx, pageToComposition, e);
   };
   const onUp = (e: MouseEvent) => {
     if (finishRedactionDragUp(ctx) || finishElementResizeUp(ctx)) return;

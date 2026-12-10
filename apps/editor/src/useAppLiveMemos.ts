@@ -63,11 +63,25 @@ function applyStagePreviews(
   cues: readonly SceneCue[],
   videoPreview: AppBaseState["videoPreview"],
   graphicPreview: AppBaseState["graphicPreview"],
+  elementPreview: AppBaseState["elementPreview"] | undefined,
   map: TimeMap | null,
 ): SceneCue[] {
   let out = withVideoPreview(cues, videoPreview, map);
   if (graphicPreview) {
     out = out.map((c) => (c.id === graphicPreview.sceneId ? { ...c, graphicRect: graphicPreview.rect } : c));
+  }
+  if (elementPreview) {
+    out = out.map((c) => {
+      if (c.id !== elementPreview.sceneId) return c;
+      const prevEl = c.elements?.[elementPreview.elementId] ?? {};
+      return {
+        ...c,
+        elements: {
+          ...c.elements,
+          [elementPreview.elementId]: { ...prevEl, ...elementPreview.patch },
+        },
+      };
+    });
   }
   return out;
 }
@@ -189,9 +203,10 @@ function buildBaseLiveProductionWithSplits(args: {
   words: readonly Word[] | null;
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
+  elementPreview?: AppBaseState["elementPreview"];
   appliedCaptionLines: CaptionLine[];
 }) {
-  const { renderProps, doc, oldClockMap, carvedRanges, words, videoPreview, graphicPreview, appliedCaptionLines } = args;
+  const { renderProps, doc, oldClockMap, carvedRanges, words, videoPreview, graphicPreview, elementPreview, appliedCaptionLines } = args;
   const { cues, postCarveSplits, previewBase, addedSkipped } = buildMergedBaseCues(
     renderProps,
     doc,
@@ -204,7 +219,7 @@ function buildBaseLiveProductionWithSplits(args: {
     doc.captionTheme ?? renderProps.baseCaptionTheme ?? renderProps.captionTheme;
   const base: PlayerProductionProps = {
     ...baseProps,
-    sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview, oldClockMap),
+    sceneCues: applyStagePreviews(cues, videoPreview, graphicPreview, elementPreview, oldClockMap),
     captionLines: appliedCaptionLines,
     theme: resolveTheme(renderProps.baseTheme ?? renderProps.theme ?? defaultTheme, doc),
     captionTheme: effectiveCaptionTheme,
@@ -224,6 +239,7 @@ export function buildBaseLiveProduction(args: {
   oldClockMap: TimeMap | null;
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
+  elementPreview?: AppBaseState["elementPreview"];
   appliedCaptionLines: CaptionLine[];
   words?: readonly Word[] | null;
 }): PlayerProductionProps {
@@ -313,6 +329,7 @@ function finishLiveProductionOnClock(args: {
   doc: OverrideDoc;
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
+  elementPreview?: AppBaseState["elementPreview"];
   transcriptDoc: AppBaseState["transcriptDoc"];
   liveRecut: { oldMap: TimeMap; newMap: TimeMap } | null;
   mergedRedactions: Redaction[];
@@ -328,7 +345,7 @@ function finishLiveProductionOnClock(args: {
 } {
   const {
     props, priorReports, oldClock, clockMap, carvedRanges, postCarveSplits,
-    previewBase, addedSkipped, renderProps, doc, videoPreview, graphicPreview,
+    previewBase, addedSkipped, renderProps, doc, videoPreview, graphicPreview, elementPreview,
     transcriptDoc, liveRecut, mergedRedactions, redactionPreview,
   } = args;
   const rebuildCaptions = shouldRebuildCaptions(transcriptDoc, carvedRanges, liveRecut);
@@ -354,7 +371,7 @@ function finishLiveProductionOnClock(args: {
   const { cues: overridden } = applyOverrides(splitCues(carved.cues, resolved.points), pinned.doc);
   const merged = doc.takeLooks !== undefined ? applyTakeLooks(overridden, doc.takeLooks, clockMap) : overridden;
   const { cues: shownFinal } = dropHiddenCues(merged, doc);
-  const finalCues = applyStagePreviews(shownFinal, videoPreview, graphicPreview, clockMap);
+  const finalCues = applyStagePreviews(shownFinal, videoPreview, graphicPreview, elementPreview, clockMap);
   const transcript = maybeRebuildLiveCaptions(transcriptDoc, rebuildCaptions, clockMap, doc, finalCues, renderProps);
   return {
     props: attachResolvedRedactions(
@@ -376,6 +393,7 @@ function computeLiveRetimedProduction(args: {
   words: readonly Word[] | null;
   videoPreview: AppBaseState["videoPreview"];
   graphicPreview: AppBaseState["graphicPreview"];
+  elementPreview: AppBaseState["elementPreview"];
   redactionPreview: AppBaseState["redactionPreview"];
   mergedRedactions: Redaction[];
   appliedCaptionLines: CaptionLine[];
@@ -435,7 +453,7 @@ export function useAppLiveMemos(
 ) {
   const {
     renderProps, edits, cleanupCutlist, transcriptDoc, sfxPlan,
-    videoPreview, graphicPreview, redactionPreview, dismissedDrops,
+    videoPreview, graphicPreview, elementPreview, redactionPreview, dismissedDrops,
   } = b;
   const { appliedCaptions, appliedCaptionRanges, appliedCaptionHides, appliedCaptionTiming, appliedCaptionWindows } = cap;
   const { mergedRedactions } = red;
@@ -458,6 +476,7 @@ export function useAppLiveMemos(
       words: sfxPlan.words,
       videoPreview,
       graphicPreview,
+      elementPreview,
       redactionPreview,
       mergedRedactions,
       appliedCaptionLines: appliedCaptionWindows.lines,
@@ -466,7 +485,7 @@ export function useAppLiveMemos(
       transcriptDoc,
     });
   }, [
-    renderProps, edits.doc, sfxPlan.words, videoPreview, graphicPreview,
+    renderProps, edits.doc, sfxPlan.words, videoPreview, graphicPreview, elementPreview,
     redactionPreview, mergedRedactions, appliedCaptionWindows, liveRecut, cleanupCutlist, transcriptDoc,
   ]);
   const live = liveRetimed === null ? null : liveRetimed.props;

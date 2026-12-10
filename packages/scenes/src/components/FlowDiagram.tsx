@@ -26,6 +26,7 @@ const Chip: React.FC<{
         borderRadius: theme.radiusPx / 2,
         padding: `${fontSize * 0.55}px ${fontSize * 0.8}px`,
         fontSize,
+        lineHeight: 1.1,
         fontWeight: 900,
         textTransform: "uppercase",
         letterSpacing: "0.04em",
