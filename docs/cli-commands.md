@@ -141,11 +141,15 @@ ossclip produce <input> [options]
 | `--clip <seconds>` | Positive float | Off | Extract and produce only the strongest `~N`-second highlight window of a long take. Requires `--produce`. Sources already at or under `N` seconds are produced whole. |
 | `--clip-window <start:end>` | Word index range | Internal | Internal replay flag written into `command.json` by `--clip` runs so re-renders replay the exact highlight window without calling the LLM again. |
 | `--scenes <path>` | JSON file path | None | Supply hand-authored `Scene[]` JSON directly, bypassing the LLM producer. |
-| `--force-component <id>` | `TitleCard` \| `StatCard` \| `RuleCard` \| `StrikethroughReveal` \| `BulletList` \| `FlowDiagram` \| `TerminalMock` \| `ChatMock` \| `ScreenshotFrame` | None | Debug option: force every planned graphic to render with the specified scene component. |
+| `--force-component <id>` | `TitleCard` \| `StatCard` \| `RuleCard` \| `StrikethroughReveal` \| `BulletList` \| `FlowDiagram` \| `TerminalMock` \| `ChatMock` \| `ScreenshotFrame` \| `IsometricDiagram` \| `TechBadge` \| `ValidationChecklist` \| `UploadProgress` \| `CodeCard` \| `KeyShortcut` \| `SplitCompare` \| `AnnotationSpotlight` \| `MetricChart` | None | Debug option: force every planned graphic to render with the specified scene component. |
 | `--sfx` | Boolean | Off (config `sfx`) | Place sound effects from the bundled pack (and `~/.ossclip/sfx`) on producer-planned beats. Requires `--produce`. |
 | `--sfx-level <level>` | `subtle` \| `normal` \| `meme` | `normal` | Sound design density (`meme` unlocks meme-tagged sounds). Implies `--sfx`. Config key: `sfxLevel`. |
 | `--audio-enhance <preset>` | `off` \| `clean` \| `studio` | `off` | Speech audio mastering: `off` (loudness normalization only), `clean` (denoise + highpass), `studio` (denoise + de-ess + presence boost). Config key: `audioEnhance`. |
-| `--screen-taste` | Boolean | `false` | Run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlight highlights, and contextual PII blur. |
+| `--screen-taste` | Boolean | `false` | Run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlight highlights, and contextual PII blur (runs OCR frame scan automatically when an LLM provider is active, without requiring `--redact`). |
+| `--no-llm` | Boolean | `false` | Disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation) for deterministic agent workflows. |
+| `--screen-plan <path>` | JSON file path | None | Supply a deterministic `screen-plan.json` (zooms, spotlights, PII/secret redactions). |
+| `--chapters <path>` | JSON file path | None | Supply a deterministic `chapters.json` for YouTube chapters and chunk boundaries. |
+| `--cuts <path>` | JSON file path | None | Supply a deterministic cut-review JSON to approve or veto candidate cuts. |
 | `--instructions <path>` | Markdown file path | None | Path to a Markdown taste/editing guide (e.g. `INSTRUCTIONS.md`) fed to the Screen Taste Director. |
 | `--library-dir <dir>` | Directory path | `~/.ossclip/library` | Hidden/internal flag to override the overlay library directory. |
 
@@ -216,6 +220,8 @@ ossclip transcribe <input> [options]
 - `--whisper-language <code>`: Language code for multilingual models (e.g. `ur`, `de`, `auto`).
 - `--whisper-translate`: Translate speech to English captions (`whisper -tr`).
 - `--whisper-backend <backend>`: `local` | `remote`.
+- `--groq`: Shorthand for Groq Whisper (`GROQ_API_KEY`, auto-chunked for >24 MB recordings).
+- `--json`: Print machine-readable JSON (`workdir`, indexed `words`, `cutCandidates`) to stdout.
 
 ---
 
@@ -296,7 +302,7 @@ ossclip combine <video> <audio> [-o <path>]
 Starts the local HTTP server and opens the interactive browser-based timeline, transcript, caption, graphic, overlay, redaction, cover, and publish editor.
 
 ```sh
-ossclip edit [workdir] [--port <n>] [--no-open]
+ossclip edit [workdir] [--port <n>] [--no-open] [--tunnel]
 ```
 
 **Arguments:**
@@ -305,6 +311,7 @@ ossclip edit [workdir] [--port <n>] [--no-open]
 **Options:**
 - `--port <n>`: Port to listen on (default: `5174`). When explicitly passed, refuses to silently switch ports if busy.
 - `--no-open`: Start the server without opening a browser window.
+- `--tunnel`: Expose the editor via a Cloudflare Quick Tunnel (`cloudflared`) and print a public review URL.
 
 *Note:* In a source checkout, run `pnpm build` (or `pnpm --filter @ossclip/editor build`) once before running `ossclip edit`.
 

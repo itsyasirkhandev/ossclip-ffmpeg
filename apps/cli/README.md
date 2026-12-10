@@ -1,8 +1,8 @@
 # ossclip
 
-**A local-first CLI that turns a talking-head take into a finished short.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, and has an LLM plan **code-rendered on-screen graphics** — title cards, stat cards, diagrams, terminal and chat mockups — from what was actually said.
+**A local-first CLI (`ossclip` / `ve`) that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, and has an LLM plan **code-rendered on-screen graphics** across 18 dark developer-friendly components — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — from what was actually said.
 
-Transcription is local (whisper.cpp — a remote server is opt-in, see below), rendering is local (Remotion); the only network calls are the LLM planning ones, on your own key or your existing Claude Code / Google Antigravity subscription. Vertical 9:16 by default, landscape 16:9 with `--aspect`.
+Transcription is local (whisper.cpp — a remote server or Groq is opt-in, see below), rendering is local via a fast native **FFmpeg** pipeline with **Remotion** Studio parity; the only network calls are the LLM planning ones, on your own key or your existing Google Antigravity / Claude Code subscription. Vertical 9:16 by default, landscape 16:9 or `original` with `--aspect`.
 
 ![Left: the raw take. Right: the same take after ossclip produce — cut down, reframed on the measured face, word-timed captions](https://raw.githubusercontent.com/AhsanAyaz/ossclip/main/docs/site/assets/before-after.gif)
 
@@ -56,7 +56,9 @@ AI can make mistakes: the cut, the captions and every graphic are generated — 
 
 **Telemetry:** ossclip sends anonymous usage events (counts, durations, provider name) — never footage, transcripts, file names or paths. Turn it off any time with `ossclip telemetry off`, `OSSCLIP_TELEMETRY=0`, or `DO_NOT_TRACK=1`. Full detail in the repo README's Telemetry section.
 
-**Full documentation, flags, keybinds and the findings log:** [github.com/AhsanAyaz/ossclip](https://github.com/AhsanAyaz/ossclip)
+**Screen recordings & privacy:** `--screen-taste` plans zooms, spotlight highlights, and contextual PII blur; `--redact` / `--redact-pii` scans frames with OCR to blur exposed API keys, secrets, and personal info. `--audio-enhance clean|studio` masters speech audio deterministically.
+
+**Full documentation, flags, keybinds and the findings log:** [github.com/itsyasirkhandev/ossclip-ffmpeg](https://github.com/itsyasirkhandev/ossclip-ffmpeg)
 
 ## Licence
 
