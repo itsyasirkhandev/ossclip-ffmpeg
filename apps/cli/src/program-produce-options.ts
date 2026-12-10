@@ -45,7 +45,7 @@ export function captionThemeFlag(v: string): CaptionThemeId {
   return parsed.data;
 }
 
-export function coverStyleFlag(v: string): CoverStyleId {
+function coverStyleFlag(v: string): CoverStyleId {
   const parsed = CoverStyleIdSchema.safeParse(v.trim());
   if (!parsed.success) {
     throw new InvalidArgumentError(

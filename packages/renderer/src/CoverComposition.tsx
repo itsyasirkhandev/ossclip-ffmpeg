@@ -38,6 +38,34 @@ export interface CoverCompProps {
   style?: CoverStyleId;
 }
 
+const CoverOverlayContainer: React.FC<{
+  rect: Rect;
+  gap: number;
+  gradient: string;
+  children: React.ReactNode;
+}> = ({ rect, gap, gradient, children }) => (
+  <>
+    <AbsoluteFill style={{ background: gradient }} />
+    <AbsoluteFill
+      style={{
+        top: `${rect.y * 100}%`,
+        height: `${rect.h * 100}%`,
+        left: `${rect.x * 100}%`,
+        width: `${rect.w * 100}%`,
+        bottom: "auto",
+        right: "auto",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap,
+      }}
+    >
+      {children}
+    </AbsoluteFill>
+  </>
+);
+
 const CoverBannerOverlay: React.FC<{
   text: string;
   byline?: string;
@@ -48,27 +76,11 @@ const CoverBannerOverlay: React.FC<{
 }> = ({ text, byline, theme, rect, fontSize, outFrame }) => {
   const landscape = outFrame.width >= outFrame.height;
   return (
-    <>
-      <AbsoluteFill
-        style={{
-          background: "linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%)",
-        }}
-      />
-      <AbsoluteFill
-        style={{
-          top: `${rect.y * 100}%`,
-          height: `${rect.h * 100}%`,
-          left: `${rect.x * 100}%`,
-          width: `${rect.w * 100}%`,
-          bottom: "auto",
-          right: "auto",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 24,
-        }}
-      >
+    <CoverOverlayContainer
+      rect={rect}
+      gap={24}
+      gradient="linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%)"
+    >
         <div
           style={{
             background: theme.fg,
@@ -103,8 +115,7 @@ const CoverBannerOverlay: React.FC<{
             {byline}
           </div>
         ) : null}
-      </AbsoluteFill>
-    </>
+    </CoverOverlayContainer>
   );
 };
 
@@ -122,27 +133,11 @@ const CoverPillOverlay: React.FC<{
   const scale = Math.min(outFrame.width, outFrame.height) / 1080;
   const gap = Math.round(16 * scale);
   return (
-    <>
-      <AbsoluteFill
-        style={{
-          background: "linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 100%)",
-        }}
-      />
-      <AbsoluteFill
-        style={{
-          top: `${rect.y * 100}%`,
-          height: `${rect.h * 100}%`,
-          left: `${rect.x * 100}%`,
-          width: `${rect.w * 100}%`,
-          bottom: "auto",
-          right: "auto",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          gap,
-        }}
-      >
+    <CoverOverlayContainer
+      rect={rect}
+      gap={gap}
+      gradient="linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 100%)"
+    >
         {top ? (
           <div
             style={{
@@ -194,8 +189,7 @@ const CoverPillOverlay: React.FC<{
             {byline}
           </div>
         ) : null}
-      </AbsoluteFill>
-    </>
+    </CoverOverlayContainer>
   );
 };
 

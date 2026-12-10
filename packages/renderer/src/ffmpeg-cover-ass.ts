@@ -38,6 +38,22 @@ function coverBylineFragments(
   };
 }
 
+function buildCoverAssScript(width: number, height: number, styles: string, events: string): string {
+  return `[Script Info]
+ScriptType: v4.00+
+PlayResX: ${width}
+PlayResY: ${height}
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+${styles}
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+${events}`;
+}
+
 function generatePillCoverAss(props: CoverCompProps, width: number, height: number): string {
   const { top, pill, topFontSize, pillFontSize, rect } = coverPillMetrics(
     props.text,
@@ -69,23 +85,15 @@ function generatePillCoverAss(props: CoverCompProps, width: number, height: numb
     ? `Dialogue: 1,0:00:00.00,0:00:05.00,PillTop,,0,0,0,,{\\pos(${posX},${topY})}${escapeAssText(top)}\n`
     : "";
 
-  return `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${width}
-PlayResY: ${height}
-ScaledBorderAndShadow: yes
-WrapStyle: 2
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: PillTop,${fontName},${topFontSize},&H00FFFFFF&,&H000000FF,&H00000000&,&H66000000&,900,0,0,0,100,100,0,0,1,0,6,5,30,30,30,1
-Style: PillText,${fontName},${pillFontSize},&H00FFFFFF&,&H000000FF,&H00000000&,&H00000000&,900,0,0,0,100,100,0,0,1,0,0,5,30,30,30,1
-${byline.style}
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-${topDialogue}Dialogue: 0,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\an7\\pos(${pillLeft},${pillTop})\\p1\\1c&H1A23EF&\\bord0\\shad6\\4c&H66000000&}${pillPath}{\\p0}
-Dialogue: 1,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\pos(${posX},${pillY})}${escapeAssText(pillUpper)}
-${byline.event}`;
+  const styles = [
+    `Style: PillTop,${fontName},${topFontSize},&H00FFFFFF&,&H000000FF,&H00000000&,&H66000000&,900,0,0,0,100,100,0,0,1,0,6,5,30,30,30,1`,
+    `Style: PillText,${fontName},${pillFontSize},&H00FFFFFF&,&H000000FF,&H00000000&,&H00000000&,900,0,0,0,100,100,0,0,1,0,0,5,30,30,30,1`,
+    byline.style.trimEnd(),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const events = `${topDialogue}Dialogue: 0,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\an7\\pos(${pillLeft},${pillTop})\\p1\\1c&H1A23EF&\\bord0\\shad6\\4c&H66000000&}${pillPath}{\\p0}\nDialogue: 1,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\pos(${posX},${pillY})}${escapeAssText(pillUpper)}\n${byline.event}`;
+  return buildCoverAssScript(width, height, styles, events);
 }
 
 /**
@@ -110,19 +118,12 @@ export function generateCoverAss(props: CoverCompProps): string {
   const outline = Math.round(fontSize * 0.35);
   const byline = coverBylineFragments(props.byline, fontName, theme.fg, width, height, posX, posY, rect.h);
 
-  return `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${width}
-PlayResY: ${height}
-ScaledBorderAndShadow: yes
-WrapStyle: 2
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Banner,${fontName},${fontSize},${textAss},&H000000FF,${boxAss},${boxAss},-1,0,0,0,100,100,0,0,3,${outline},0,5,30,30,30,1
-${byline.style}
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:05.00,Banner,,0,0,0,,{\\pos(${posX},${posY})}${formattedText}
-${byline.event}`;
+  const styles = [
+    `Style: Banner,${fontName},${fontSize},${textAss},&H000000FF,${boxAss},${boxAss},-1,0,0,0,100,100,0,0,3,${outline},0,5,30,30,30,1`,
+    byline.style.trimEnd(),
+  ]
+    .filter(Boolean)
+    .join("\n");
+  const events = `Dialogue: 0,0:00:00.00,0:00:05.00,Banner,,0,0,0,,{\\pos(${posX},${posY})}${formattedText}\n${byline.event}`;
+  return buildCoverAssScript(width, height, styles, events);
 }

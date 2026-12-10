@@ -283,6 +283,13 @@ function resolveCoverRenderer(seams: CoverSeams): NonNullable<CoverSeams["render
   };
 }
 
+function resolveCoverStyleChoice(
+  requested: CoverStyleId | undefined,
+  persisted: CoverStyleId | undefined,
+): CoverStyleId {
+  return requested ?? persisted ?? "banner";
+}
+
 export async function regenerateCover(
   workdir: string,
   opts: CoverRegenerateOptions = {},
@@ -299,7 +306,7 @@ export async function regenerateCover(
 
   const theme: Theme = renderProps.theme ?? defaultTheme;
   const frame = renderProps.settings ?? provenance?.size ?? { width: 1080, height: 1920 };
-  const style: CoverStyleId = opts.style ?? provenance?.style ?? "banner";
+  const style = resolveCoverStyleChoice(opts.style, provenance?.style);
   const from = opts.from ?? "final";
   const dest = coverDestination({ flag: opts.outPath, provenanceOut: provenance?.out, recordedOut });
   ensureParentDir(dest.render);

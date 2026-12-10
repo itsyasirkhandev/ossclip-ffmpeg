@@ -186,6 +186,19 @@ export interface CoverFlags {
  * Pure, and separate from the action, so the whole matrix is testable with no
  * commander instance and no workdir.
  */
+function parseCoverStyleFlag(rawStyle: unknown): CoverStyleId | undefined {
+  if (rawStyle === undefined) return undefined;
+  const parsed = CoverStyleIdSchema.safeParse(
+    typeof rawStyle === "string" ? rawStyle.trim() : rawStyle,
+  );
+  if (!parsed.success) {
+    throw new Error(
+      `--style wants ${COVER_STYLE_IDS.join(" or ")}, got ${JSON.stringify(rawStyle)}`,
+    );
+  }
+  return parsed.data;
+}
+
 export function parseCoverFlags(raw: {
   text?: unknown;
   at?: unknown;
@@ -211,18 +224,7 @@ export function parseCoverFlags(raw: {
     }
     atSec = parsed.data;
   }
-  let style: CoverStyleId | undefined;
-  if (raw.style !== undefined) {
-    const parsedStyle = CoverStyleIdSchema.safeParse(
-      typeof raw.style === "string" ? raw.style.trim() : raw.style,
-    );
-    if (!parsedStyle.success) {
-      throw new Error(
-        `--style wants ${COVER_STYLE_IDS.join(" or ")}, got ${JSON.stringify(raw.style)}`,
-      );
-    }
-    style = parsedStyle.data;
-  }
+  const style = parseCoverStyleFlag(raw.style);
   const text = raw.text === undefined ? undefined : z.string().parse(raw.text);
   const out = raw.out === undefined ? undefined : z.string().parse(raw.out);
   return { text, atSec, from: from.data, outPath: out, style };

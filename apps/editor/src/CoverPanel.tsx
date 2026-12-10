@@ -186,61 +186,23 @@ const CoverNotesAndError: React.FC<{ notes: string[]; applyError: string | null 
   </>
 );
 
-const CoverFormBody: React.FC<{
-  previewUrl: string | null;
-  imageUrl: string | null;
-  text: string;
-  style: CoverStyleId;
-  atRaw: string;
-  from: CoverFrom;
-  busy: boolean;
-  clockNote: string | null;
-  notes: string[];
-  applyError: string | null;
-  at: ReturnType<typeof parseAtSeconds>;
-  headline: ReturnType<typeof headlinePreview>;
-  sourceOption: ReturnType<typeof sourceFrameOption>;
-  onTextChange: (v: string) => void;
-  onStyleChange: (v: CoverStyleId) => void;
-  onAtRawChange: (v: string) => void;
-  onUsePlayhead: () => void;
-  onToggleFrom: (next: CoverFrom) => void;
-}> = ({
-  previewUrl,
-  imageUrl,
-  text,
-  style,
-  atRaw,
-  from,
-  busy,
-  clockNote,
-  notes,
-  applyError,
-  at,
-  headline,
-  sourceOption,
-  onTextChange,
-  onStyleChange,
-  onAtRawChange,
-  onUsePlayhead,
-  onToggleFrom,
-}) => (
+const CoverFormBody: React.FC<{ s: ReturnType<typeof useCoverPanelState> }> = ({ s }) => (
   <>
-    <CoverImagePreview previewUrl={previewUrl} imageUrl={imageUrl} />
-    <CoverHeadlineField text={text} headline={headline} onTextChange={onTextChange} />
-    <CoverStyleSection style={style} onStyleChange={onStyleChange} />
+    <CoverImagePreview previewUrl={s.previewUrl} imageUrl={s.imageUrl} />
+    <CoverHeadlineField text={s.text} headline={s.headline} onTextChange={s.setText} />
+    <CoverStyleSection style={s.style} onStyleChange={s.setStyle} />
     <CoverFrameSection
-      atRaw={atRaw}
-      from={from}
-      busy={busy}
-      clockNote={clockNote}
-      at={at}
-      sourceOption={sourceOption}
-      onAtRawChange={onAtRawChange}
-      onUsePlayhead={onUsePlayhead}
-      onToggleFrom={onToggleFrom}
+      atRaw={s.atRaw}
+      from={s.from}
+      busy={s.busy}
+      clockNote={s.clockNote}
+      at={s.at}
+      sourceOption={s.sourceOption}
+      onAtRawChange={s.onAtRawChange}
+      onUsePlayhead={s.onUsePlayhead}
+      onToggleFrom={s.onToggleFrom}
     />
-    <CoverNotesAndError notes={notes} applyError={applyError} />
+    <CoverNotesAndError notes={s.notes} applyError={s.applyError} />
   </>
 );
 
@@ -522,28 +484,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
       </div>
     );
   } else {
-    body = (
-      <CoverFormBody
-        previewUrl={s.previewUrl}
-        imageUrl={s.imageUrl}
-        text={s.text}
-        style={s.style}
-        atRaw={s.atRaw}
-        from={s.from}
-        busy={s.busy}
-        clockNote={s.clockNote}
-        notes={s.notes}
-        applyError={s.applyError}
-        at={s.at}
-        headline={s.headline}
-        sourceOption={s.sourceOption}
-        onTextChange={s.setText}
-        onStyleChange={s.setStyle}
-        onAtRawChange={s.onAtRawChange}
-        onUsePlayhead={s.onUsePlayhead}
-        onToggleFrom={s.onToggleFrom}
-      />
-    );
+    body = <CoverFormBody s={s} />;
   }
 
   return (

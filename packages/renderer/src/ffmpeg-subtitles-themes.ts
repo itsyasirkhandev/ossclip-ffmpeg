@@ -204,6 +204,37 @@ export function formatInactiveAssWord(
   return tags ? `{${tags}}${text}${resetTag}` : text;
 }
 
+function resolveActiveColorTag(
+  spec: CaptionThemeSpec,
+  pill: ActiveWordPillSpec | null,
+  isEmphasized: boolean,
+  accentAss: string,
+): string {
+  if (pill) return `\\c${cssColorToAss(pill.color, "&H000C0A0A&")}`;
+  if (spec.colorActiveWords !== "emphasis-only" || isEmphasized) return `\\c${accentAss}`;
+  return "";
+}
+
+function resolveActiveExtras(
+  spec: CaptionThemeSpec,
+  pill: ActiveWordPillSpec | null,
+  isEmphasized: boolean,
+  accentAss: string,
+): string {
+  const fadeTag =
+    spec.fadeInSec && spec.fadeInSec > 0
+      ? `\\alpha&H99&\\t(0,${Math.round(spec.fadeInSec * 1000)},\\alpha&H00&)`
+      : activeAlphaResetTag(spec);
+  const glowTag =
+    spec.glowOnEmphasis && isEmphasized
+      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
+      : "";
+  const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
+  const rotateTag =
+    pill && pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
+  return `${fadeTag}${glowTag}${clearTags}${rotateTag}`;
+}
+
 export function formatActiveAssWord(args: {
   text: string;
   word: CaptionWord;
@@ -218,25 +249,10 @@ export function formatActiveAssWord(args: {
   const pill = activePillForAss(spec, emph);
   const basePct = Math.round(emph * 100);
   const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
-  const useAccent = spec.colorActiveWords !== "emphasis-only" || isEmphasized;
-  const colorTag = pill
-    ? `\\c${cssColorToAss(pill.color, "&H000C0A0A&")}`
-    : useAccent
-      ? `\\c${accentAss}`
-      : "";
-  const fadeTag =
-    spec.fadeInSec && spec.fadeInSec > 0
-      ? `\\alpha&H99&\\t(0,${Math.round(spec.fadeInSec * 1000)},\\alpha&H00&)`
-      : activeAlphaResetTag(spec);
-  const glowTag =
-    spec.glowOnEmphasis && isEmphasized
-      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
-      : "";
-  const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
-  const rotateTag =
-    pill && pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
+  const colorTag = resolveActiveColorTag(spec, pill, isEmphasized, accentAss);
+  const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
-  return `{${colorTag}${fadeTag}${glowTag}${clearTags}${rotateTag}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
+  return `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
 }
 
 export function roundedRectAssPath(width: number, height: number, radius: number): string {
