@@ -1,12 +1,20 @@
 import type {
-  IsometricAccent,
   IsometricCallout,
   IsometricDiagram,
   IsometricEdge,
   IsometricNode,
-  IsometricNodeKind,
 } from "../../core/src/isometric-diagram-schema";
 import { escapeXml, fmt } from "./ffmpeg-scene-svg-utils";
+import {
+  ACCENT_PALETTE,
+  GLYPH_RENDERERS,
+  type IsoCamera,
+  isoOffset,
+  type Point2D,
+  pointsAttr,
+  renderPrism,
+  translatePoint,
+} from "./isometric-diagram-glyphs";
 
 const ISO_GRID_STEP = 165;
 const BLOCK_HALF_W = 54;
@@ -25,33 +33,6 @@ const TEXT_MUTED = "#94a3b8";
 const CALLOUT_BG = "#11181f";
 const FONT_SANS = "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif";
 
-interface AccentPalette {
-  readonly primary: string;
-  readonly soft: string;
-  readonly glow: string;
-  readonly text: string;
-}
-
-const ACCENT_PALETTE: Readonly<Record<IsometricAccent, AccentPalette>> = {
-  teal: { primary: "#2dd4bf", soft: "#134e4a", glow: "#5eead4", text: "#99f6e4" },
-  amber: { primary: "#f59e0b", soft: "#451a03", glow: "#fbbf24", text: "#fde68a" },
-  coral: { primary: "#f43f5e", soft: "#4c0519", glow: "#fb7185", text: "#fecdd3" },
-  slate: { primary: "#94a3b8", soft: "#1e293b", glow: "#cbd5e1", text: "#e2e8f0" },
-};
-
-interface Point2D {
-  readonly x: number;
-  readonly y: number;
-}
-
-interface IsoCamera {
-  readonly cosYaw: number;
-  readonly sinYaw: number;
-  readonly sinPitch: number;
-  readonly cosPitch: number;
-  readonly zoom: number;
-}
-
 interface ProjectedNode {
   readonly node: IsometricNode;
   readonly index: number;
@@ -59,8 +40,6 @@ interface ProjectedNode {
   readonly topCenter: Point2D;
   readonly depth: number;
 }
-
-type GlyphRenderer = (center: Point2D, palette: AccentPalette, camera: IsoCamera) => string;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -106,237 +85,6 @@ function projectIsoPoint(x: number, y: number, z: number, cam: IsoCamera): Point
     y: ry * cam.sinPitch * ISO_GRID_STEP - z * ELEVATION_UNIT * cam.cosPitch,
   };
 }
-
-function isoOffset(dx: number, dy: number, dz: number, cam: IsoCamera): Point2D {
-  const rx = dx * cam.cosYaw - dy * cam.sinYaw;
-  const ry = dx * cam.sinYaw + dy * cam.cosYaw;
-  return {
-    x: rx,
-    y: ry * cam.sinPitch - dz * cam.cosPitch,
-  };
-}
-
-function pointsAttr(pts: readonly Point2D[]): string {
-  return pts.map((p) => `${fmt(p.x)},${fmt(p.y)}`).join(" ");
-}
-
-function translatePoint(base: Point2D, delta: Point2D): Point2D {
-  return { x: base.x + delta.x, y: base.y + delta.y };
-}
-
-function renderPrism(
-  base: Point2D,
-  halfW: number,
-  halfD: number,
-  height: number,
-  cam: IsoCamera,
-  colors: { top: string; left: string; right: string; stroke: string; accentEdge?: string },
-): string {
-  const bN = translatePoint(base, isoOffset(-halfW, -halfD, 0, cam));
-  const bE = translatePoint(base, isoOffset(halfW, -halfD, 0, cam));
-  const bS = translatePoint(base, isoOffset(halfW, halfD, 0, cam));
-  const bW = translatePoint(base, isoOffset(-halfW, halfD, 0, cam));
-
-  const dz = height * cam.cosPitch;
-  const tN = { x: bN.x, y: bN.y - dz };
-  const tE = { x: bE.x, y: bE.y - dz };
-  const tS = { x: bS.x, y: bS.y - dz };
-  const tW = { x: bW.x, y: bW.y - dz };
-
-  const accentRim = colors.accentEdge
-    ? `<polyline points="${pointsAttr([tW, tS, tE])}" fill="none" stroke="${colors.accentEdge}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`
-    : "";
-
-  return [
-    `<polygon points="${pointsAttr([tW, tS, bS, bW])}" fill="${colors.left}" stroke="${colors.stroke}" stroke-width="1"/>`,
-    `<polygon points="${pointsAttr([tS, tE, bE, bS])}" fill="${colors.right}" stroke="${colors.stroke}" stroke-width="1"/>`,
-    `<polygon points="${pointsAttr([tN, tE, tS, tW])}" fill="${colors.top}" stroke="${colors.stroke}" stroke-width="1"/>`,
-    accentRim,
-  ].join("");
-}
-
-function renderServerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCamera): string {
-  const { x: cx, y: cy } = center;
-  return [0, 12, 24]
-    .map((dz) => {
-      const prism = renderPrism({ x: cx, y: cy - dz }, 24, 24, 9, cam, {
-        top: "#222d37",
-        left: "#172028",
-        right: "#10171d",
-        stroke: "#334155",
-        accentEdge: dz === 24 ? palette.primary : undefined,
-      });
-      const led = `<circle cx="${fmt(cx - 10)}" cy="${fmt(cy - dz + 11)}" r="2.2" fill="${palette.primary}"/>`;
-      const slit = `<line x1="${fmt(cx - 3)}" y1="${fmt(cy - dz + 14)}" x2="${fmt(cx + 9)}" y2="${fmt(cy - dz + 8)}" stroke="${palette.text}" stroke-width="1.2" opacity="0.55"/>`;
-      return `${prism}${led}${slit}`;
-    })
-    .join("");
-}
-
-function renderLaptopGlyph(center: Point2D, palette: AccentPalette, cam: IsoCamera): string {
-  const { x: cx, y: cy } = center;
-  const base = renderPrism({ x: cx, y: cy + 2 }, 26, 20, 5, cam, {
-    top: "#24303a",
-    left: "#172028",
-    right: "#10171d",
-    stroke: "#384654",
-  });
-  const sBL = translatePoint({ x: cx, y: cy - 3 }, isoOffset(-24, -18, 0, cam));
-  const sBR = translatePoint({ x: cx, y: cy - 3 }, isoOffset(24, -18, 0, cam));
-  const sTR = translatePoint(sBR, { x: -4, y: -28 });
-  const sTL = translatePoint(sBL, { x: -4, y: -28 });
-  const screenFrame = `<polygon points="${pointsAttr([sTL, sTR, sBR, sBL])}" fill="#0f172a" stroke="${palette.primary}" stroke-width="1.6"/>`;
-  const screenGlow = `<line x1="${fmt((sTL.x + sBL.x) / 2 + 6)}" y1="${fmt((sTL.y + sBL.y) / 2)}" x2="${fmt((sTR.x + sBR.x) / 2 - 6)}" y2="${fmt((sTR.y + sBR.y) / 2)}" stroke="${palette.glow}" stroke-width="2" stroke-linecap="round" opacity="0.8"/>`;
-  return `${base}${screenFrame}${screenGlow}`;
-}
-
-function renderDockerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCamera): string {
-  const { x: cx, y: cy } = center;
-  const deck = renderPrism({ x: cx, y: cy + 2 }, 28, 22, 10, cam, {
-    top: "#1e293b",
-    left: "#131c24",
-    right: "#0d141a",
-    stroke: "#334155",
-    accentEdge: palette.primary,
-  });
-  const offsets = [
-    isoOffset(-12, -6, 10, cam),
-    isoOffset(2, -6, 10, cam),
-    isoOffset(16, -6, 10, cam),
-    isoOffset(-5, 6, 10, cam),
-    isoOffset(9, 6, 10, cam),
-    isoOffset(2, -6, 21, cam),
-  ];
-  const cubes = offsets.map((offset) =>
-    renderPrism(translatePoint({ x: cx, y: cy + 2 }, offset), 6, 6, 9, cam, {
-      top: palette.primary,
-      left: palette.soft,
-      right: "#0f2930",
-      stroke: "#0b0f12",
-    }),
-  );
-  return `${deck}${cubes.join("")}`;
-}
-
-function renderBrowserGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const w = 48;
-  const h = 34;
-  const x0 = cx - w / 2;
-  const y0 = cy - h + 2;
-  return [
-    `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(w)}" height="${fmt(h)}" rx="5" fill="#111921" stroke="${palette.primary}" stroke-width="1.6"/>`,
-    `<line x1="${fmt(x0)}" y1="${fmt(y0 + 9)}" x2="${fmt(x0 + w)}" y2="${fmt(y0 + 9)}" stroke="#27333e" stroke-width="1.2"/>`,
-    `<circle cx="${fmt(x0 + 7)}" cy="${fmt(y0 + 4.5)}" r="1.6" fill="#f43f5e"/>`,
-    `<circle cx="${fmt(x0 + 13)}" cy="${fmt(y0 + 4.5)}" r="1.6" fill="#f59e0b"/>`,
-    `<circle cx="${fmt(x0 + 19)}" cy="${fmt(y0 + 4.5)}" r="1.6" fill="#2dd4bf"/>`,
-    `<rect x="${fmt(x0 + 7)}" y="${fmt(y0 + 15)}" width="16" height="4" rx="2" fill="${palette.primary}" opacity="0.9"/>`,
-    `<rect x="${fmt(x0 + 7)}" y="${fmt(y0 + 23)}" width="30" height="3.5" rx="1.5" fill="#475569"/>`,
-  ].join("");
-}
-
-function renderMailGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const w = 46;
-  const h = 30;
-  const x0 = cx - w / 2;
-  const y0 = cy - h + 4;
-  return [
-    `<rect x="${fmt(x0)}" y="${fmt(y0)}" width="${fmt(w)}" height="${fmt(h)}" rx="4" fill="#131c24" stroke="${palette.primary}" stroke-width="1.6"/>`,
-    `<polyline points="${fmt(x0 + 2)},${fmt(y0 + 3)} ${fmt(cx)},${fmt(y0 + 17)} ${fmt(x0 + w - 2)},${fmt(y0 + 3)}" fill="none" stroke="${palette.glow}" stroke-width="1.6" stroke-linejoin="round"/>`,
-    `<circle cx="${fmt(cx)}" cy="${fmt(y0 + 17)}" r="2.4" fill="${palette.primary}"/>`,
-  ].join("");
-}
-
-function renderDatabaseGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const rx = 21;
-  const ry = 9;
-  const topY = cy - 26;
-  const botY = cy + 2;
-  return [
-    `<path d="M ${fmt(cx - rx)} ${fmt(topY)} L ${fmt(cx - rx)} ${fmt(botY)} A ${fmt(rx)} ${fmt(ry)} 0 0 0 ${fmt(cx + rx)} ${fmt(botY)} L ${fmt(cx + rx)} ${fmt(topY)} Z" fill="#152028" stroke="#334155" stroke-width="1.3"/>`,
-    `<path d="M ${fmt(cx - rx)} ${fmt(topY + 10)} A ${fmt(rx)} ${fmt(ry)} 0 0 0 ${fmt(cx + rx)} ${fmt(topY + 10)}" fill="none" stroke="${palette.primary}" stroke-width="1.2" opacity="0.7"/>`,
-    `<path d="M ${fmt(cx - rx)} ${fmt(topY + 19)} A ${fmt(rx)} ${fmt(ry)} 0 0 0 ${fmt(cx + rx)} ${fmt(topY + 19)}" fill="none" stroke="${palette.primary}" stroke-width="1.2" opacity="0.55"/>`,
-    `<ellipse cx="${fmt(cx)}" cy="${fmt(topY)}" rx="${fmt(rx)}" ry="${fmt(ry)}" fill="#22303c" stroke="${palette.primary}" stroke-width="1.6"/>`,
-  ].join("");
-}
-
-function renderTokenGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const r = 18;
-  const cyHex = cy - 14;
-  const hexPts: Point2D[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    hexPts.push({ x: cx + Math.cos(angle) * r, y: cyHex + Math.sin(angle) * r });
-  }
-  return [
-    `<polygon points="${pointsAttr(hexPts)}" fill="#131d25" stroke="${palette.primary}" stroke-width="1.8"/>`,
-    `<circle cx="${fmt(cx)}" cy="${fmt(cyHex - 2)}" r="4.5" fill="none" stroke="${palette.glow}" stroke-width="1.6"/>`,
-    `<line x1="${fmt(cx)}" y1="${fmt(cyHex + 2.5)}" x2="${fmt(cx)}" y2="${fmt(cyHex + 10)}" stroke="${palette.glow}" stroke-width="1.8" stroke-linecap="round"/>`,
-    `<line x1="${fmt(cx)}" y1="${fmt(cyHex + 7)}" x2="${fmt(cx + 4)}" y2="${fmt(cyHex + 7)}" stroke="${palette.glow}" stroke-width="1.6" stroke-linecap="round"/>`,
-  ].join("");
-}
-
-function renderOrchestratorGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const hubY = cy - 14;
-  const spokes = [
-    { x: cx - 18, y: hubY - 10 },
-    { x: cx + 18, y: hubY - 10 },
-    { x: cx - 18, y: hubY + 10 },
-    { x: cx + 18, y: hubY + 10 },
-  ];
-  const spokeLines = spokes
-    .map(
-      (p) =>
-        `<line x1="${fmt(cx)}" y1="${fmt(hubY)}" x2="${fmt(p.x)}" y2="${fmt(p.y)}" stroke="${palette.primary}" stroke-width="1.4" opacity="0.8"/>` +
-        `<circle cx="${fmt(p.x)}" cy="${fmt(p.y)}" r="3.4" fill="#131c24" stroke="${palette.glow}" stroke-width="1.4"/>`,
-    )
-    .join("");
-  return [
-    spokeLines,
-    `<circle cx="${fmt(cx)}" cy="${fmt(hubY)}" r="9" fill="#131c24" stroke="${palette.primary}" stroke-width="2"/>`,
-    `<circle cx="${fmt(cx)}" cy="${fmt(hubY)}" r="3.5" fill="${palette.glow}"/>`,
-  ].join("");
-}
-
-function renderSpeakerGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const cySpk = cy - 14;
-  return [
-    `<polygon points="${fmt(cx - 18)},${fmt(cySpk - 6)} ${fmt(cx - 9)},${fmt(cySpk - 6)} ${fmt(cx + 2)},${fmt(cySpk - 14)} ${fmt(cx + 2)},${fmt(cySpk + 14)} ${fmt(cx - 9)},${fmt(cySpk + 6)} ${fmt(cx - 18)},${fmt(cySpk + 6)}" fill="#152028" stroke="${palette.primary}" stroke-width="1.6" stroke-linejoin="round"/>`,
-    `<path d="M ${fmt(cx + 8)} ${fmt(cySpk - 7)} A 10 10 0 0 1 ${fmt(cx + 8)} ${fmt(cySpk + 7)}" fill="none" stroke="${palette.glow}" stroke-width="1.8" stroke-linecap="round"/>`,
-    `<path d="M ${fmt(cx + 14)} ${fmt(cySpk - 12)} A 16 16 0 0 1 ${fmt(cx + 14)} ${fmt(cySpk + 12)}" fill="none" stroke="${palette.primary}" stroke-width="1.5" stroke-linecap="round" opacity="0.75"/>`,
-  ].join("");
-}
-
-function renderGlobeGlyph(center: Point2D, palette: AccentPalette): string {
-  const { x: cx, y: cy } = center;
-  const r = 17;
-  const cyGlobe = cy - 14;
-  return [
-    `<circle cx="${fmt(cx)}" cy="${fmt(cyGlobe)}" r="${fmt(r)}" fill="#131d25" stroke="${palette.primary}" stroke-width="1.8"/>`,
-    `<ellipse cx="${fmt(cx)}" cy="${fmt(cyGlobe)}" rx="8" ry="${fmt(r)}" fill="none" stroke="${palette.glow}" stroke-width="1.2" opacity="0.8"/>`,
-    `<line x1="${fmt(cx - r)}" y1="${fmt(cyGlobe)}" x2="${fmt(cx + r)}" y2="${fmt(cyGlobe)}" stroke="${palette.glow}" stroke-width="1.2" opacity="0.75"/>`,
-    `<path d="M ${fmt(cx - r * 0.85)} ${fmt(cyGlobe - 8)} Q ${fmt(cx)} ${fmt(cyGlobe - 4)} ${fmt(cx + r * 0.85)} ${fmt(cyGlobe - 8)}" fill="none" stroke="${palette.primary}" stroke-width="1.1" opacity="0.65"/>`,
-    `<path d="M ${fmt(cx - r * 0.85)} ${fmt(cyGlobe + 8)} Q ${fmt(cx)} ${fmt(cyGlobe + 4)} ${fmt(cx + r * 0.85)} ${fmt(cyGlobe + 8)}" fill="none" stroke="${palette.primary}" stroke-width="1.1" opacity="0.65"/>`,
-  ].join("");
-}
-
-const GLYPH_RENDERERS: Readonly<Record<IsometricNodeKind, GlyphRenderer>> = {
-  server: renderServerGlyph,
-  laptop: renderLaptopGlyph,
-  docker: renderDockerGlyph,
-  browser: renderBrowserGlyph,
-  mail: renderMailGlyph,
-  database: renderDatabaseGlyph,
-  token: renderTokenGlyph,
-  orchestrator: renderOrchestratorGlyph,
-  speaker: renderSpeakerGlyph,
-  globe: renderGlobeGlyph,
-};
 
 function evalQuadBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
   const u = 1 - t;

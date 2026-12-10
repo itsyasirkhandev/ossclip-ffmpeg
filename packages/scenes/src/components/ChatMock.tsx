@@ -22,9 +22,9 @@ const Bubble: React.FC<{
       style={{
         ...pop(p),
         alignSelf: mine ? "flex-end" : "flex-start",
-        background: mine ? theme.fg : theme.cardBg,
-        color: mine ? theme.bg : theme.fg,
-        border: `2px solid ${mine ? theme.fg : theme.cardBorder}`,
+        background: mine ? "#141D26" : theme.cardBg,
+        color: theme.fg,
+        border: `2px solid ${mine ? theme.accent : theme.cardBorder}`,
         borderRadius: 28,
         [mine ? "borderBottomRightRadius" : "borderBottomLeftRadius"]: 8,
         // Padding is a HARD boundary, not a suggestion: the type is sized so

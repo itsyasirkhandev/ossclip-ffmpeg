@@ -199,14 +199,14 @@ export function renderStatCard({ props, theme, width, edits }: RenderContext): R
   const valueH = showValue ? 110 * 1.15 : 0;
   const cardH = 88 + Math.max(labelH, valueH, 42);
   const palette = inverted
-    ? { card: theme.fg, text: theme.bg, border: theme.fg }
-    : { card: theme.cardBg, text: theme.fg, border: theme.cardBorder };
+    ? { card: "#141B24", text: theme.fg, valueText: theme.accent, border: theme.accent }
+    : { card: theme.cardBg, text: theme.fg, valueText: theme.fg, border: theme.cardBorder };
 
   const cap = renderStatCaption(caption, cardW, cardH, width, theme, edits);
   const parts = [
     `<rect x="${fmt(cardX)}" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(palette.card)}" stroke="${escapeXml(palette.border)}" stroke-width="2"/>`,
     renderStatLabel(labelLines, labelH, cardX, cardH, innerW, theme, palette.text, edits),
-    renderStatValue(value, valueH, cardX, cardW, cardH, theme, palette.text, edits),
+    renderStatValue(value, valueH, cardX, cardW, cardH, theme, palette.valueText, edits),
     cap.svg,
   ];
   return { body: parts.join(""), height: cap.totalH };
@@ -282,16 +282,16 @@ export function renderRuleCard({ props, theme, width, edits }: RenderContext): R
 
   const struckBlock = renderRuleStruck(asString(props.struck).trim(), cardW, cardH, width, theme, edits);
   const parts = [
-    `<rect x="${fmt(cardX)}" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.fg)}"/>`,
+    `<rect x="${fmt(cardX)}" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.accent)}" stroke-width="2.5"/>`,
     renderRuleField({
       id: "kicker", lines: kickerLines, height: kickerH, x: cardX + 48, y: 40, innerW,
       fontSize: 30, lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
-      fill: "#55555E", letterSpacingEm: 0.28, edits,
+      fill: theme.accent, letterSpacingEm: 0.28, edits,
     }),
     renderRuleField({
       id: "text", lines: textLines, height: textH, x: cardX + 48, y: 40 + kickerH + gapInside, innerW,
       fontSize: 72, lineHeight: 1.02, fontFamily: theme.fontDisplay, fontWeight: 900,
-      fill: theme.bg, edits,
+      fill: theme.fg, edits,
     }),
     struckBlock.svg,
   ];
