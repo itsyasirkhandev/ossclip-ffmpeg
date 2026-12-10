@@ -1,23 +1,36 @@
 import React from "react";
 import { z } from "zod/v4";
-import { RuleCardProps, type Theme } from "@ossclip/core/browser";
+import { RuleCardProps } from "@ossclip/core/browser";
 import { pop, rise, useEnter } from "../anim";
-import { editStyle, type ElementEdits } from "../editable";
+import { editStyle, type FittedSceneProps } from "../editable";
 
-export const RuleCard: React.FC<{
-  props: z.infer<typeof RuleCardProps>;
-  theme: Theme;
-  edits?: ElementEdits;
-}> = ({ props, theme, edits }) => {
+function fitFontSize(text: string, maxW: number, baseFont: number, minFont: number, charRatio: number): number {
+  const rawW = Math.max(1, text.trim().length * baseFont * charRatio);
+  if (rawW <= maxW) return baseFont;
+  return Math.max(minFont, Math.floor((baseFont * maxW) / rawW));
+}
+
+export const RuleCard: React.FC<FittedSceneProps<z.infer<typeof RuleCardProps>>> = ({
+  props,
+  theme,
+  widthPx,
+  edits,
+}) => {
   const p0 = useEnter(0);
   const p1 = useEnter(8);
+  const innerW = Math.max(160, (widthPx ?? 720) - 60 - 96);
+  const kickerFont = fitFontSize(props.kicker.toUpperCase(), innerW, 28, 16, 0.8);
+  const textFont = fitFontSize(props.text.toUpperCase(), innerW, 72, 34, 0.68);
+  const struckFont = props.struck
+    ? fitFontSize(props.struck.toUpperCase(), innerW, 34, 20, 0.68)
+    : 34;
+
   return (
     <div
       style={{
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
-        gap: 26,
         fontFamily: theme.fontDisplay,
         width: "100%",
         padding: "0 30px",
@@ -31,20 +44,24 @@ export const RuleCard: React.FC<{
           color: theme.fg,
           border: `2.5px solid ${theme.accent}`,
           borderRadius: theme.radiusPx,
-          padding: "40px 48px",
+          padding: "36px 44px",
           textAlign: "left",
+          boxShadow: "0 24px 64px rgba(0,0,0,0.5)",
+          display: "flex",
+          flexDirection: "column",
+          gap: 14,
         }}
       >
         <div
           data-edit-id="kicker"
           style={{
-            fontSize: 30,
+            fontSize: kickerFont,
             fontWeight: 800,
-            letterSpacing: "0.28em",
+            letterSpacing: "0.2em",
             textTransform: "uppercase",
             color: theme.accent,
-            marginBottom: 14,
             fontFamily: theme.fontMono,
+            whiteSpace: "nowrap",
             ...editStyle(edits, "kicker"),
           }}
         >
@@ -53,35 +70,38 @@ export const RuleCard: React.FC<{
         <div
           data-edit-id="text"
           style={{
-            fontSize: 72,
+            fontSize: textFont,
             fontWeight: 900,
-            lineHeight: 1.02,
+            lineHeight: 1.05,
             textTransform: "uppercase",
             ...editStyle(edits, "text"),
           }}
         >
           {props.text}
         </div>
+        {props.struck ? (
+          <div
+            data-edit-id="struck"
+            style={{
+              ...rise(p1),
+              marginTop: 6,
+              paddingTop: 16,
+              borderTop: `1px solid ${theme.cardBorder}`,
+              fontSize: struckFont,
+              fontWeight: 800,
+              color: theme.muted,
+              textDecoration: "line-through",
+              textDecorationThickness: 5,
+              textDecorationColor: theme.danger,
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              ...editStyle(edits, "struck"),
+            }}
+          >
+            {props.struck}
+          </div>
+        ) : null}
       </div>
-      {props.struck ? (
-        <div
-          data-edit-id="struck"
-          style={{
-            ...rise(p1),
-            fontSize: 44,
-            fontWeight: 800,
-            color: theme.muted,
-            textDecoration: "line-through",
-            textDecorationThickness: 6,
-            textDecorationColor: theme.danger,
-            textTransform: "uppercase",
-            letterSpacing: "0.04em",
-            ...editStyle(edits, "struck"),
-          }}
-        >
-          {props.struck}
-        </div>
-      ) : null}
     </div>
   );
 };
