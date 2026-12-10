@@ -5,7 +5,10 @@ import { pop, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type FittedSceneProps } from "../editable";
 
 function formatCounter(value: number, prefix?: string, suffix?: string): string {
-  const formatted = Math.round(value).toLocaleString("en-US");
+  const rounded = Math.round(value * 100) / 100;
+  const formatted = Number.isInteger(rounded)
+    ? rounded.toLocaleString("en-US")
+    : rounded.toLocaleString("en-US", { maximumFractionDigits: 2 });
   return `${prefix ?? ""}${formatted}${suffix ?? ""}`;
 }
 
@@ -80,15 +83,19 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
 
   return (
     <div style={cardBoxStyle}>
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
         <div
           data-edit-id="title"
           style={{
-            fontSize: 28,
+            fontSize: 26,
             fontWeight: 800,
             color: theme.muted,
             textTransform: "uppercase",
             letterSpacing: "0.06em",
+            minWidth: 0,
+            flex: 1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
             ...editStyle(edits, "title"),
           }}
         >
@@ -97,10 +104,12 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
         <div
           data-edit-id="counterTarget"
           style={{
-            fontSize: 48,
+            fontSize: 44,
             fontWeight: 900,
             color: theme.accent,
             fontVariantNumeric: "tabular-nums",
+            whiteSpace: "nowrap",
+            flexShrink: 0,
             ...editStyle(edits, "counterTarget"),
           }}
         >

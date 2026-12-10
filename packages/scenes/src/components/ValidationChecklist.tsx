@@ -68,6 +68,9 @@ const ChecklistRow: React.FC<{
           color: state === "cross" ? theme.muted : theme.fg,
           textDecoration: state === "cross" ? "line-through" : undefined,
           whiteSpace: "nowrap",
+          minWidth: 0,
+          overflow: "hidden",
+          textOverflow: "ellipsis",
         }}
       >
         {text}
@@ -111,12 +114,16 @@ export const ValidationChecklist: React.FC<
         <div
           data-edit-id="title"
           style={{
-            fontSize: 36,
+            fontSize: 34,
             fontWeight: 900,
             letterSpacing: "0.04em",
             textTransform: "uppercase",
             color: theme.fg,
             whiteSpace: "nowrap",
+            minWidth: 0,
+            flex: 1,
+            overflow: "hidden",
+            textOverflow: "ellipsis",
             ...editStyle(edits, "title"),
           }}
         >
@@ -135,6 +142,7 @@ export const ValidationChecklist: React.FC<
               padding: "6px 14px",
               borderRadius: 999,
               whiteSpace: "nowrap",
+              flexShrink: 0,
               ...editStyle(edits, "status"),
             }}
           >
