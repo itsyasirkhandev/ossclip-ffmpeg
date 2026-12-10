@@ -8,7 +8,7 @@ import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
 import { runSyncCommand } from "./sync";
 
-export function registerVcCommands(program: Command): void {
+export function registerVeCommands(program: Command): void {
   program
     .command("sync")
     .description("deterministically sync external audio to video via GCC-PHAT cross-correlation")
@@ -70,7 +70,7 @@ export function registerVcCommands(program: Command): void {
         await runFeedbackCommand(resolved, { action: "list", json: opts.json === true });
         return;
       }
-      if (!target) throw new Error("missing comment id: vc feedback resolve <id> [workdir]");
+      if (!target) throw new Error("missing comment id: ve feedback resolve <id> [workdir]");
       const resolved = await resolveWorkdirArgument(workdir ?? ".", "feedback resolve");
       await runFeedbackCommand(resolved, { action: "resolve", id: target, json: opts.json === true });
     });
