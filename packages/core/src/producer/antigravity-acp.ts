@@ -6,14 +6,14 @@ import { pathToFileURL } from "node:url";
 import { errorMessage } from "./cli-common";
 import type { LlmMediaInput } from "./provider";
 
-export const AGY_ACP_TIMEOUT_MS = 120_000;
+const AGY_ACP_TIMEOUT_MS = 120_000;
 
-export interface AcpTextBlock {
+interface AcpTextBlock {
   type: "text";
   text: string;
 }
 
-export interface AcpResourceBlock {
+interface AcpResourceBlock {
   type: "resource";
   resource: {
     uri: string;
@@ -22,7 +22,7 @@ export interface AcpResourceBlock {
   };
 }
 
-export type AcpContentBlock = AcpTextBlock | AcpResourceBlock;
+type AcpContentBlock = AcpTextBlock | AcpResourceBlock;
 
 export interface AcpPromptRequest {
   bin: string;
@@ -68,7 +68,7 @@ function defaultSpawnAcp(
   });
 }
 
-export async function buildMediaResourceBlock(media: LlmMediaInput): Promise<AcpResourceBlock> {
+async function buildMediaResourceBlock(media: LlmMediaInput): Promise<AcpResourceBlock> {
   const bytes = await readFile(media.filePath);
   const uri = pathToFileURL(path.resolve(media.filePath)).href;
   return {
@@ -81,32 +81,26 @@ export async function buildMediaResourceBlock(media: LlmMediaInput): Promise<Acp
   };
 }
 
-function textFromContentArray(items: unknown[]): string {
-  let out = "";
-  for (const item of items) {
-    if (item && typeof item === "object") {
-      const rec = item as Record<string, unknown>;
-      if (rec.type === "text" && typeof rec.text === "string") {
-        out += rec.text;
-      }
-    }
+function textFromContent(content: unknown): string {
+  if (Array.isArray(content)) {
+    return content
+      .map((item) => (item && typeof item === "object" ? (item as Record<string, unknown>) : undefined))
+      .filter((rec): rec is Record<string, unknown> => rec?.type === "text" && typeof rec.text === "string")
+      .map((rec) => rec.text as string)
+      .join("");
   }
-  return out;
-}
-
-export function extractAcpChunkText(params: unknown): string {
-  if (!params || typeof params !== "object") return "";
-  const update = (params as Record<string, unknown>).update;
-  if (!update || typeof update !== "object") return "";
-  const rec = update as Record<string, unknown>;
-  if (rec.sessionUpdate !== "agent_message_chunk") return "";
-  const content = rec.content;
-  if (Array.isArray(content)) return textFromContentArray(content);
   if (content && typeof content === "object") {
     const text = (content as Record<string, unknown>).text;
     return typeof text === "string" ? text : "";
   }
   return "";
+}
+
+function extractAcpChunkText(params: unknown): string {
+  const update = params && typeof params === "object" ? (params as Record<string, unknown>).update : undefined;
+  if (!update || typeof update !== "object") return "";
+  const rec = update as Record<string, unknown>;
+  return rec.sessionUpdate === "agent_message_chunk" ? textFromContent(rec.content) : "";
 }
 
 function handleServerRequest(
@@ -148,18 +142,20 @@ function settlePendingResponse(
   entry.resolve(result);
 }
 
-function handleAcpLine(state: AcpSessionState, line: string): void {
+function parseJsonRecord(line: string): Record<string, unknown> | undefined {
   const trimmed = line.trim();
-  if (!trimmed) return;
-  let parsed: unknown;
+  if (!trimmed) return undefined;
   try {
-    parsed = JSON.parse(trimmed);
+    const parsed: unknown = JSON.parse(trimmed);
+    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : undefined;
   } catch {
-    return;
+    return undefined;
   }
-  if (!parsed || typeof parsed !== "object") return;
-  const msg = parsed as Record<string, unknown>;
+}
 
+function handleAcpLine(state: AcpSessionState, line: string): void {
+  const msg = parseJsonRecord(line);
+  if (!msg) return;
   if (typeof msg.method === "string" && msg.id !== undefined) {
     handleServerRequest(state, msg.id as number | string, msg.method);
     return;
@@ -169,9 +165,7 @@ function handleAcpLine(state: AcpSessionState, line: string): void {
     if (chunk) state.chunks.push(chunk);
     return;
   }
-  if (typeof msg.id === "number") {
-    settlePendingResponse(state, msg);
-  }
+  if (typeof msg.id === "number") settlePendingResponse(state, msg);
 }
 
 function rejectAllPending(state: AcpSessionState, err: Error): void {

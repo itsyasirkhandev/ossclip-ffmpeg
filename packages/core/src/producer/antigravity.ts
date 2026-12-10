@@ -199,6 +199,11 @@ function parseAgyOutput<T>(envelope: AgyEnvelope, stdout: string, schema: z.ZodT
   return schema.parse(JSON.parse(extractJsonObject(envelope.response ?? stdout)));
 }
 
+function retryFromError<T>(err: unknown, started: number): AttemptOutcome<T> {
+  const error = errorMessage(err);
+  return { kind: "retry", error, elapsed: Date.now() - started, stop: shouldStopRetryingAgy(error) };
+}
+
 type AttemptOutcome<T> =
   | { kind: "ok"; value: T }
   | { kind: "retry"; error: string; elapsed: number; stop: boolean };
@@ -296,8 +301,7 @@ export class AntigravityProvider implements LlmProvider {
       const runAcp = this.opts.runAcp ?? runAgyAcpPrompt;
       result = await runAcp({ bin: this.bin, prompt, media: req.media ?? [] });
     } catch (err) {
-      const error = errorMessage(err);
-      return { kind: "retry", error, elapsed: Date.now() - started, stop: shouldStopRetryingAgy(error) };
+      return retryFromError(err, started);
     }
     const elapsed = Date.now() - started;
     await this.forget(result.sessionId);
@@ -324,8 +328,7 @@ export class AntigravityProvider implements LlmProvider {
     try {
       ({ stdout, stderr } = await this.invokeAgy(prompt, promptBytes, schemaText));
     } catch (err) {
-      const error = errorMessage(err);
-      return { kind: "retry", error, elapsed: Date.now() - started, stop: shouldStopRetryingAgy(error) };
+      return retryFromError(err, started);
     }
     const elapsed = Date.now() - started;
     const envelope = parseAgyEnvelope(stdout);
