@@ -14,7 +14,8 @@ import {
   footNote,
   confirmBtn,
 } from "./coverPanelStyles";
-import { COVER_MAX_WORDS, type Segment } from "@ossclip/core/browser";
+import { type CoverStyleId, type Segment } from "@ossclip/core/browser";
+import { CoverHeadlineField, CoverStyleSection } from "./CoverPanelSections";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse, formatErrorMessage } from "./editorApi";
 import {
@@ -185,81 +186,23 @@ const CoverNotesAndError: React.FC<{ notes: string[]; applyError: string | null 
   </>
 );
 
-const CoverHeadlineField: React.FC<{
-  text: string;
-  headline: ReturnType<typeof headlinePreview>;
-  onTextChange: (v: string) => void;
-}> = ({ text, headline, onTextChange }) => (
-  <div style={{ marginTop: 16 }}>
-    <label htmlFor="cover-text-input" style={labelStyle}>
-      Headline (up to {COVER_MAX_WORDS} words)
-    </label>
-    <input
-      id="cover-text-input"
-      data-testid="cover-text-input"
-      type="text"
-      value={text}
-      onChange={(e) => onTextChange(e.target.value)}
-      style={textInput}
-    />
-    {headline.trimmed ? (
-      <div data-testid="cover-headline-preview" style={{ ...footNote, marginTop: 6 }}>
-        Will render as: “{headline.preview}”
-      </div>
-    ) : null}
-  </div>
-);
-
-const CoverFormBody: React.FC<{
-  previewUrl: string | null;
-  imageUrl: string | null;
-  text: string;
-  atRaw: string;
-  from: CoverFrom;
-  busy: boolean;
-  clockNote: string | null;
-  notes: string[];
-  applyError: string | null;
-  at: ReturnType<typeof parseAtSeconds>;
-  headline: ReturnType<typeof headlinePreview>;
-  sourceOption: ReturnType<typeof sourceFrameOption>;
-  onTextChange: (v: string) => void;
-  onAtRawChange: (v: string) => void;
-  onUsePlayhead: () => void;
-  onToggleFrom: (next: CoverFrom) => void;
-}> = ({
-  previewUrl,
-  imageUrl,
-  text,
-  atRaw,
-  from,
-  busy,
-  clockNote,
-  notes,
-  applyError,
-  at,
-  headline,
-  sourceOption,
-  onTextChange,
-  onAtRawChange,
-  onUsePlayhead,
-  onToggleFrom,
-}) => (
+const CoverFormBody: React.FC<{ s: ReturnType<typeof useCoverPanelState> }> = ({ s }) => (
   <>
-    <CoverImagePreview previewUrl={previewUrl} imageUrl={imageUrl} />
-    <CoverHeadlineField text={text} headline={headline} onTextChange={onTextChange} />
+    <CoverImagePreview previewUrl={s.previewUrl} imageUrl={s.imageUrl} />
+    <CoverHeadlineField text={s.text} headline={s.headline} onTextChange={s.setText} />
+    <CoverStyleSection style={s.style} onStyleChange={s.setStyle} />
     <CoverFrameSection
-      atRaw={atRaw}
-      from={from}
-      busy={busy}
-      clockNote={clockNote}
-      at={at}
-      sourceOption={sourceOption}
-      onAtRawChange={onAtRawChange}
-      onUsePlayhead={onUsePlayhead}
-      onToggleFrom={onToggleFrom}
+      atRaw={s.atRaw}
+      from={s.from}
+      busy={s.busy}
+      clockNote={s.clockNote}
+      at={s.at}
+      sourceOption={s.sourceOption}
+      onAtRawChange={s.onAtRawChange}
+      onUsePlayhead={s.onUsePlayhead}
+      onToggleFrom={s.onToggleFrom}
     />
-    <CoverNotesAndError notes={notes} applyError={applyError} />
+    <CoverNotesAndError notes={s.notes} applyError={s.applyError} />
   </>
 );
 
@@ -372,6 +315,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
   const [info, setInfo] = useState<CoverInfo | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  const [style, setStyle] = useState<CoverStyleId>("banner");
   const [atRaw, setAtRaw] = useState("");
   const [from, setFrom] = useState<CoverFrom>("final");
   const cutlistRef = useRef<Segment[]>([]);
@@ -389,6 +333,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
         cutlistRef.current = body.cutlist ?? [];
         if (body.provenance) {
           setText(body.provenance.text);
+          setStyle(body.provenance.style ?? "banner");
           if (sourceFrameOption(body.provenance).enabled) setFrom(body.provenance.frame.source);
         }
       })
@@ -408,6 +353,7 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
       persistedText: info?.provenance?.text ?? null,
       atSec: at.ok ? at.atSec : undefined,
       from,
+      style,
     });
 
   const onApply = (): Promise<void> =>
@@ -454,6 +400,8 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
     loadError,
     text,
     setText,
+    style,
+    setStyle,
     atRaw,
     onAtRawChange: (v: string) => {
       setAtRaw(v);
@@ -536,26 +484,7 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
       </div>
     );
   } else {
-    body = (
-      <CoverFormBody
-        previewUrl={s.previewUrl}
-        imageUrl={s.imageUrl}
-        text={s.text}
-        atRaw={s.atRaw}
-        from={s.from}
-        busy={s.busy}
-        clockNote={s.clockNote}
-        notes={s.notes}
-        applyError={s.applyError}
-        at={s.at}
-        headline={s.headline}
-        sourceOption={s.sourceOption}
-        onTextChange={s.setText}
-        onAtRawChange={s.onAtRawChange}
-        onUsePlayhead={s.onUsePlayhead}
-        onToggleFrom={s.onToggleFrom}
-      />
-    );
+    body = <CoverFormBody s={s} />;
   }
 
   return (

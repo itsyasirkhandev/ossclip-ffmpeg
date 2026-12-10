@@ -1,7 +1,7 @@
 import { existsSync, statSync } from "node:fs";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod/v4";
-import { SegmentSchema, readCoverProvenance, type Segment } from "@ossclip/core";
+import { CoverStyleIdSchema, SegmentSchema, readCoverProvenance, type Segment } from "@ossclip/core";
 import { CoverAtSecondsSchema, CoverFromSchema, regenerateCover } from "./cover";
 import { readProductionJson, readRequestJson, sendNoStoreImage, type SendFn } from "./edit-http";
 import { type EditContext } from "./edit-context";
@@ -10,6 +10,7 @@ const CoverBodySchema = z.object({
   text: z.string().optional(),
   atSec: CoverAtSecondsSchema.optional(),
   from: CoverFromSchema.optional(),
+  style: CoverStyleIdSchema.optional(),
 });
 
 async function readCoverCutlist(workdir: string): Promise<Segment[]> {
@@ -70,6 +71,7 @@ async function handleCoverRender(
         text: parsed.data.text,
         atSec: parsed.data.atSec,
         from: parsed.data.from,
+        style: parsed.data.style,
         ...(preview ? { outPath: ctx.coverPreviewPath() } : {}),
       },
       { renderCover: ctx.opts.renderCover, log: (line) => notes.push(line) },

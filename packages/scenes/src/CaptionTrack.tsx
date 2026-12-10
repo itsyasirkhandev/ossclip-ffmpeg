@@ -276,6 +276,26 @@ function activePillForWord(
   return pillSpec;
 }
 
+function isCreatorFacebookWord(spec: CaptionThemeSpec, text: string): boolean {
+  return spec.id === "creator" && text.trim().replace(/[.,!?]+$/g, "").toLowerCase() === "facebook";
+}
+
+const CreatorFacebookLogo: React.FC = () => (
+  <svg
+    viewBox="0 0 96 96"
+    width="1.05em"
+    height="1.05em"
+    aria-label="Facebook"
+    style={{ display: "inline-block", verticalAlign: "-0.16em", marginRight: "0.06em" }}
+  >
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      d="M48 0C74.5 0 96 21.5 96 48S74.5 96 48 96 0 74.5 0 48 21.5 0 48 0ZM41 96H55V60H67L69 46H55V37C55 32 57 29 63 29H70V17C67 16 61 16 56 16C45 16 41 23 41 36V46H30V60H41V96Z"
+    />
+  </svg>
+);
+
 function pillCss(pill: ActiveWordPillSpec): React.CSSProperties {
   const clear = pill.clearStroke ? { WebkitTextStroke: "0px transparent", textShadow: "none" } : {};
   return {
@@ -291,10 +311,16 @@ function wordTransformCss(
   pop: number,
   popScaleAmp: number,
   pill: ActiveWordPillSpec | null,
+  fadeProgress: number,
 ): string {
-  if (unspoken) return "translateY(6px) scale(0.92)";
-  const scaleVal = 1 + popScaleAmp * pop;
+  if (unspoken) return "translateY(5px) scale(0.94)";
   const rotate = pill && pill.rotateDeg !== 0 ? ` rotate(${pill.rotateDeg}deg)` : "";
+  if (fadeProgress < 1) {
+    const rise = (4 * (1 - fadeProgress)).toFixed(2);
+    const scale = (0.94 + (0.06 + popScaleAmp * pop) * fadeProgress).toFixed(4);
+    return `translateY(${rise}px) scale(${scale})${rotate}`;
+  }
+  const scaleVal = 1 + popScaleAmp * pop;
   return `scale(${scaleVal})${rotate}`;
 }
 
@@ -310,8 +336,14 @@ function emphasisCss(
   };
 }
 
-function wordOpacity(unspoken: boolean, inWindow: boolean, inactiveOpacity: number): number {
+function wordOpacity(
+  unspoken: boolean,
+  inWindow: boolean,
+  inactiveOpacity: number,
+  fadeProgress: number,
+): number {
   if (unspoken) return 0;
+  if (fadeProgress < 1) return Number((0.35 + 0.65 * fadeProgress).toFixed(3));
   return inWindow ? 1 : inactiveOpacity;
 }
 
@@ -320,9 +352,49 @@ function wordColor(
   inWindow: boolean,
   activeColor: string,
   textColor: string,
+  colorActiveWords: "all" | "emphasis-only" | undefined,
+  isEmphasized: boolean,
 ): string {
   if (pill) return pill.color;
+  if (colorActiveWords === "emphasis-only") {
+    return isEmphasized ? activeColor : textColor;
+  }
   return inWindow ? activeColor : textColor;
+}
+
+function wordVisualEffectsCss(args: {
+  themeSpec: CaptionThemeSpec;
+  isEmphasized: boolean;
+  unspoken: boolean;
+  fadeProgress: number;
+  scaledFontPx: number;
+  activeColor: string;
+}): React.CSSProperties {
+  const { themeSpec, isEmphasized, unspoken, fadeProgress, scaledFontPx, activeColor } = args;
+  const blurPx = !unspoken && fadeProgress < 1 ? Number(((1 - fadeProgress) * 6).toFixed(2)) : 0;
+  const filters: string[] = [];
+  if (blurPx > 0) filters.push(`blur(${blurPx}px)`);
+
+  if (themeSpec.glowOnEmphasis && isEmphasized && !unspoken) {
+    filters.push(`drop-shadow(0 3px ${Math.round(scaledFontPx * 0.14)}px rgba(0,0,0,0.85))`);
+    return {
+      backgroundImage: `linear-gradient(180deg, #FFFFFF 22%, ${activeColor} 85%)`,
+      WebkitBackgroundClip: "text",
+      WebkitTextFillColor: "transparent",
+      filter: filters.join(" "),
+    };
+  }
+  return filters.length > 0 ? { filter: filters.join(" ") } : {};
+}
+
+function resolveWordTiming(w: CaptionWord, t: number, themeSpec: CaptionThemeSpec) {
+  const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
+  const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
+  const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
+  const fadeSec = themeSpec.fadeInSec ?? 0;
+  const fadeProgress =
+    !unspoken && fadeSec > 0 ? easeOutQuad(Math.min(1, Math.max(0, (t - w.start) / fadeSec))) : 1;
+  return { inWindow, pop, unspoken, fadeProgress };
 }
 
 function buildThemedWordStyle(args: {
@@ -335,19 +407,27 @@ function buildThemedWordStyle(args: {
   textColor: string;
 }): React.CSSProperties {
   const { w, t, themeSpec, scaledFontPx, direction, activeColor, textColor } = args;
-  const inWindow = t >= w.start && t <= Math.max(w.end, w.start + 0.12);
-  const pop = inWindow ? easeOutQuad(Math.min(1, (t - w.start) / CAPTION_POP_SEC)) : 0;
+  const { inWindow, pop, unspoken, fadeProgress } = resolveWordTiming(w, t, themeSpec);
   const wordEmph = w.emphasisScale ?? 1;
-  const unspoken = themeSpec.revealMode === "word-build" && t < w.start;
+  const isEmphasized = wordEmph >= 1.15;
   const pill = activePillForWord(themeSpec.activeWordPill, inWindow, wordEmph);
+  const effects = wordVisualEffectsCss({
+    themeSpec,
+    isEmphasized,
+    unspoken,
+    fadeProgress,
+    scaledFontPx,
+    activeColor,
+  });
 
   return {
     display: "inline-block",
     pointerEvents: "auto",
     ...emphasisCss(wordEmph, scaledFontPx, direction),
-    transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill),
-    opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity),
-    color: wordColor(pill, inWindow, activeColor, textColor),
+    transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill, fadeProgress),
+    opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity, fadeProgress),
+    color: wordColor(pill, inWindow, activeColor, textColor, themeSpec.colorActiveWords, isEmphasized),
+    ...effects,
     ...(pill ? pillCss(pill) : {}),
   };
 }
@@ -401,7 +481,14 @@ const ThemedLineView: React.FC<ThemedLineViewProps> = ({
                 textColor,
               })}
             >
-              {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
+              {isCreatorFacebookWord(themeSpec, w.text) ? (
+                <>
+                  <CreatorFacebookLogo />{" "}
+                  {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
+                </>
+              ) : (
+                ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)
+              )}
             </span>
           ),
         )}

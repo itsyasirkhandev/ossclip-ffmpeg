@@ -5,7 +5,9 @@ import {
   AUDIO_ENHANCE_PRESETS,
   AudioEnhancePresetSchema,
   CAPTION_THEME_IDS,
+  COVER_STYLE_IDS,
   CaptionThemeIdSchema,
+  CoverStyleIdSchema,
   CleanupLevelSchema,
   COVER_MAX_WORDS,
   REDACTION_STYLES,
@@ -14,6 +16,7 @@ import {
   SceneComponentIdSchema,
   SfxLevelSchema,
   type CaptionThemeId,
+  type CoverStyleId,
 } from "@ossclip/core";
 import { expandHome } from "./paths";
 import {
@@ -37,6 +40,16 @@ export function captionThemeFlag(v: string): CaptionThemeId {
   if (!parsed.success) {
     throw new InvalidArgumentError(
       `--caption-theme wants one of ${CAPTION_THEME_IDS.join(", ")}, got "${v}"`,
+    );
+  }
+  return parsed.data;
+}
+
+function coverStyleFlag(v: string): CoverStyleId {
+  const parsed = CoverStyleIdSchema.safeParse(v.trim());
+  if (!parsed.success) {
+    throw new InvalidArgumentError(
+      `--cover-style wants one of ${COVER_STYLE_IDS.join(", ")}, got "${v}"`,
     );
   }
   return parsed.data;
@@ -321,7 +334,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--caption-theme <preset>",
-      'visual caption preset: default | founder | punch | boxed | minimal (config key: "captionTheme")',
+      'visual caption preset: default | founder | punch | boxed | minimal | creator (config key: "captionTheme")',
       captionThemeFlag,
     )
     .option(
@@ -375,6 +388,7 @@ export function registerProduceOptions(cmd: Command): Command {
         "any motion crops the head. Per-scene control stays in the editor (autoZoom)",
     )
     .option("--cover <path>", "write the cover image to <path>, e.g. --cover reel.cover.jpg")
+    .option("--cover-style <style>", 'cover layout style: banner (default) | pill (config key: "coverStyle")', coverStyleFlag)
     .option(
       "--cover-text-reset",
       "use this run's generated cover headline even if `ossclip cover --text` set one — " +
@@ -552,6 +566,7 @@ export function parseProduceCommandOpts(
     subjectTracking: opts.subjectTracking === true,
     cover: opts.cover !== false,
     coverPath: typeof opts.cover === "string" ? opts.cover : undefined,
+    coverStyle: opts.coverStyle,
     coverTextReset: opts.coverTextReset === true,
     clip: opts.clip,
     clipWindow: opts.clipWindow,

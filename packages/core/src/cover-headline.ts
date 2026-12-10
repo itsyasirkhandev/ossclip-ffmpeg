@@ -66,3 +66,27 @@ export function coverHeadline(text: string, maxWords = COVER_MAX_WORDS): string 
   // A clause that ended on its own punctuation keeps it; a cut does not.
   return out.join(" ").replace(/[,;:—–-]+$/, "");
 }
+
+import { z } from "zod/v4";
+
+export const COVER_STYLE_IDS = ["banner", "pill"] as const;
+export const CoverStyleIdSchema = z.enum(COVER_STYLE_IDS);
+export type CoverStyleId = z.infer<typeof CoverStyleIdSchema>;
+
+/**
+ * Split a cover headline into a top white line and a bottom accent pill.
+ * - 0 words -> { top: "", pill: "" }
+ * - 1 word -> { top: "", pill: word }
+ * - 2-4 words -> last word in pill, rest on top (e.g. "Sketchy Ads" / "WORK?")
+ * - 5+ words -> last 2 words in pill, rest on top
+ */
+export function splitCoverPillHeadline(text: string): { top: string; pill: string } {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return { top: "", pill: "" };
+  if (words.length === 1) return { top: "", pill: words[0]! };
+  const pillCount = words.length <= 4 ? 1 : 2;
+  return {
+    top: words.slice(0, -pillCount).join(" "),
+    pill: words.slice(-pillCount).join(" "),
+  };
+}

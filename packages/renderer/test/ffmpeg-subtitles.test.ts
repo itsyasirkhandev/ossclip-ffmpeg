@@ -21,6 +21,7 @@ import {
 import { defaultProductionProps } from "../src/defaults";
 import {
   generateAssSubtitles,
+  generateCoverAss,
   resolveCaptionFontsDir,
 } from "../src/ffmpeg-subtitles";
 
@@ -371,7 +372,7 @@ describe("ffmpeg-subtitles caption themes, emphasisScale, and choreography", () 
   });
 
   it("accepts captionTheme, baseCaptionTheme, and captionChoreography on ProductionCompProps", () => {
-    const themes: CaptionThemeId[] = ["default", "founder", "punch", "boxed", "minimal"];
+    const themes: CaptionThemeId[] = ["default", "founder", "punch", "boxed", "minimal", "creator"];
     for (const captionTheme of themes) {
       const props: ProductionCompProps = {
         ...defaultProductionProps,
@@ -383,5 +384,71 @@ describe("ffmpeg-subtitles caption themes, emphasisScale, and choreography", () 
       expect(props.captionTheme).toBe(captionTheme);
       expect(typeof ProductionComposition).toBe("function");
     }
+  });
+});
+
+describe("creator caption theme and pill cover ASS parity", () => {
+  it("renders creator theme with zero outline, word-build fade-in, and emphasis-only accent glow", () => {
+    const line: CaptionLine = {
+      start: 0,
+      end: 1.5,
+      words: [
+        { text: "you", start: 0, end: 0.3, srcStart: 0 },
+        { text: "get", start: 0.3, end: 0.6, srcStart: 0.3 },
+        { text: "weird", start: 0.6, end: 1.0, srcStart: 0.6, emphasisScale: 1.25 },
+      ],
+    };
+    const ass = generateAssSubtitles([line], 1080, 1920, { ...defaultTheme, accent: "#E066FF" }, {
+      captionTheme: "creator",
+    });
+    const style = styleLineOf(ass, "Default");
+    const fields = style.split(",");
+    expect(Number(fields[16])).toBe(0); // zero black stroke
+    const dialogues = dialogueLinesOf(ass);
+    // 3 shadow lines (layer 0) + 3 crisp white base lines (layer 1) + 2 gradient clip lines (layers 2 & 3)
+    expect(dialogues).toHaveLength(11);
+    const layer1 = dialogues.filter((d) => d.startsWith("Dialogue: 1,"));
+    expect(layer1).toHaveLength(3);
+    // Normal active word stays crisp white (no accent \c) and blurs/fades in to blur0
+    expect(layer1[0]).toContain("\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)");
+    expect(layer1[0]).not.toContain("\\c&H00FF66E0&");
+    // Emphasized word gets 2-stop vertical accent gradient via clipped layers 2 & 3
+    const grad = dialogues.filter((d) => /^Dialogue: [2-6],/.test(d));
+    expect(grad).toHaveLength(5);
+    expect(grad[0]).toContain("\\clip(");
+    expect(grad[0]).toContain("\\c&H00FF66E0&");
+  });
+
+  it("generates pill cover ASS with white top line, red #EF231A capsule vector, and uppercase pill text", () => {
+    const ass = generateCoverAss({
+      frameFileName: "cover-frame.png",
+      text: "Sketchy Ads WORK?",
+      theme: defaultTheme,
+      style: "pill",
+      frame: { width: 1080, height: 1920 },
+    });
+    expect(ass).toContain("Style: PillTop,");
+    expect(ass).toContain("Style: PillText,");
+    expect(ass).toContain("\\1c&H1A23EF&");
+    expect(ass).toContain("Sketchy Ads");
+    expect(ass).toContain("WORK?");
+  });
+
+  it("renders inline Facebook vector logo in creator theme", () => {
+    const line: CaptionLine = {
+      start: 0,
+      end: 1.0,
+      words: [
+        { text: "look", start: 0, end: 0.4, srcStart: 0 },
+        { text: "at", start: 0.4, end: 0.6, srcStart: 0.4 },
+        { text: "Facebook", start: 0.6, end: 1.0, srcStart: 0.6 },
+      ],
+    };
+    const ass = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "creator",
+    });
+    expect(ass).toContain("\\p1");
+    expect(ass).toContain("{\\alpha&HFF&\\fscx155}O{\\r} ");
+    expect(ass).toContain("Facebook");
   });
 });

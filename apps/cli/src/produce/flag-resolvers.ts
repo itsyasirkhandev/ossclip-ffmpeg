@@ -4,7 +4,9 @@ import {
   AudioEnhancePreset,
   AudioEnhancePresetSchema,
   CAPTION_THEME_IDS,
+  COVER_STYLE_IDS,
   CaptionThemeIdSchema,
+  CoverStyleIdSchema,
   CONFIG_DIR,
   REDACTION_STYLES,
   RedactionStyleSchema,
@@ -15,6 +17,7 @@ import {
   wallpaperFile,
   wallpaperIndex,
   type CaptionThemeId,
+  type CoverStyleId,
   type ColorGrade,
   type RedactionStyle,
   type ResolutionChoice,
@@ -425,3 +428,18 @@ export function formatRedactionStatus(opts: {
  * default, never a coerced effort level. Pure so the flag × config matrix is
  * testable without a config file on disk.
  */
+
+export function resolveCoverStyle(
+  flag: CoverStyleId | undefined,
+  config: string | undefined,
+): CoverStyleId {
+  if (flag !== undefined) return flag;
+  if (config !== undefined) {
+    const parsed = CoverStyleIdSchema.safeParse(config);
+    if (parsed.success) return parsed.data;
+    console.log(
+      `⚠ config coverStyle ignored — expected one of ${COVER_STYLE_IDS.join(", ")}, using banner`,
+    );
+  }
+  return "banner";
+}

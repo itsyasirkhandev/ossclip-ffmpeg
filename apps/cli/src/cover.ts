@@ -16,6 +16,7 @@ import {
   writeCoverProvenance,
   type CoverFace,
   type CoverProvenance,
+  type CoverStyleId,
   type Theme,
 } from "@ossclip/core";
 import type { CoverCompProps } from "@ossclip/renderer";
@@ -102,6 +103,7 @@ export interface CoverRegenerateOptions {
    * the tilde expansion and the cwd anchor, and deliberately does not let it
    * change where this project's cover lives. */
   outPath?: string;
+  style?: CoverStyleId;
 }
 
 /** What a measured still came back with — the grabber's half of a pick. */
@@ -281,6 +283,13 @@ function resolveCoverRenderer(seams: CoverSeams): NonNullable<CoverSeams["render
   };
 }
 
+function resolveCoverStyleChoice(
+  requested: CoverStyleId | undefined,
+  persisted: CoverStyleId | undefined,
+): CoverStyleId {
+  return requested ?? persisted ?? "banner";
+}
+
 export async function regenerateCover(
   workdir: string,
   opts: CoverRegenerateOptions = {},
@@ -297,6 +306,7 @@ export async function regenerateCover(
 
   const theme: Theme = renderProps.theme ?? defaultTheme;
   const frame = renderProps.settings ?? provenance?.size ?? { width: 1080, height: 1920 };
+  const style = resolveCoverStyleChoice(opts.style, provenance?.style);
   const from = opts.from ?? "final";
   const dest = coverDestination({ flag: opts.outPath, provenanceOut: provenance?.out, recordedOut });
   ensureParentDir(dest.render);
@@ -326,6 +336,7 @@ export async function regenerateCover(
     publicDir: work,
     outPath: dest.render,
     browserExecutable: resolveCoverBrowser(seams, cfg),
+    style,
   });
   await resolveCoverRenderer(seams)(plan.props, plan.opts);
 
@@ -335,6 +346,7 @@ export async function regenerateCover(
     textSource: chosenText.textSource,
     frame: frameRecord,
     size: frame,
+    style,
     out: dest.canonical,
   };
   await writeCoverProvenance(work, written);

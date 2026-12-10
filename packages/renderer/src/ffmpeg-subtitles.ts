@@ -26,13 +26,18 @@ import {
   type OccupiedRegion,
 } from "@ossclip/scenes/geometry";
 import type { CoverCompProps } from "./CoverComposition";
-import { coverBannerMetrics } from "./cover-metrics";
 import {
   buildActiveWordPillDrawing,
+  buildFacebookLogoAssPath,
+  estimateCreatorLogoPos,
   cssColorToAss,
+  escapeAssText,
   formatActiveAssWord,
   formatAssStyleLine,
+  formatCreatorGradientWords,
+  formatCreatorShadowWords,
   formatInactiveAssWord,
+  isCreatorBrandLogoWord,
   resolveAssStyleMetrics,
 } from "./ffmpeg-subtitles-themes";
 
@@ -60,6 +65,7 @@ interface ParityLineContext {
   spec: CaptionThemeSpec;
   scaledFontPx: number;
   availableWidthPx: number;
+  frame: FrameSize;
   posX: number;
   posY: number;
   linePrefix: string;
@@ -82,10 +88,6 @@ function formatAssTime(sec: number): string {
   const m = totalMin % 60;
   const h = Math.floor(totalMin / 60);
   return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
-}
-
-function escapeAssText(text: string): string {
-  return text.replace(/\r?\n/g, "\\N").replace(/[{}]/g, "");
 }
 
 export function escapeFilterPath(p: string): string {
@@ -271,6 +273,7 @@ function resolveParityLineContext(args: {
     spec,
     scaledFontPx,
     availableWidthPx,
+    frame,
     posX,
     posY,
     linePrefix: `{\\an5\\pos(${posX},${posY})${scaleOverride}}`,
@@ -280,18 +283,80 @@ function resolveParityLineContext(args: {
   };
 }
 
+function emitCreatorLogoLayers(
+  ctx: ParityLineContext,
+  seg: TimeInterval,
+  visFormatted: readonly string[],
+  activeIndex: number | null,
+): string {
+  let out = "";
+  const diameter = Math.round(ctx.scaledFontPx * 0.88);
+  const path = buildFacebookLogoAssPath(diameter);
+  for (let idx = 0; idx < visFormatted.length; idx++) {
+    if (!isCreatorBrandLogoWord(ctx.spec, visFormatted[idx]!)) continue;
+    const { x: iconX, y: iconY } = estimateCreatorLogoPos({
+      formattedWords: visFormatted,
+      logoIndex: idx,
+      spec: ctx.spec,
+      fontSizePx: ctx.scaledFontPx,
+      availableWidthPx: ctx.availableWidthPx,
+      posX: ctx.posX,
+      posY: ctx.posY,
+    });
+    const fade = idx === activeIndex ? `\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)` : "";
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`, ctx.styleName, 0);
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`, ctx.styleName, 1);
+  }
+  return out;
+}
+
+function emitCreatorLayers(
+  ctx: ParityLineContext,
+  seg: TimeInterval,
+  visWords: readonly CaptionWord[],
+  visFormatted: readonly string[],
+  activeIndex: number | null,
+): string {
+  const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag, activeIndex, CAPTION_POP_MS);
+  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
+  let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
+  out += emitCreatorLogoLayers(ctx, seg, visFormatted, activeIndex);
+  if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
+    const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
+    const bands: readonly [number, string, number][] = [
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.22), "CC", 2],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.12), "99", 3],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.02), "66", 4],
+      [ctx.posY + Math.round(ctx.scaledFontPx * 0.07), "33", 5],
+      [ctx.posY + Math.round(ctx.scaledFontPx * 0.16), "00", 6],
+    ];
+    for (const [yStart, alphaHex, layer] of bands) {
+      const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex, activeIndex, CAPTION_POP_MS);
+      out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${yStart},${ctx.frame.width},${maxY})}${body}`, ctx.styleName, layer);
+    }
+  }
+  return out;
+}
+
 function emitVisibleDialogues(
   ctx: ParityLineContext,
   startSec: number,
   endSec: number,
   body: string,
   pillDrawing?: string | null,
+  visWords?: readonly CaptionWord[],
+  visFormatted?: readonly string[],
+  activeIndex: number | null = null,
 ): string {
   let out = "";
-  const textLayer = pillDrawing ? 1 : 0;
+  const isCreator = ctx.spec.id === "creator" && visWords && visFormatted;
+  const textLayer = pillDrawing || isCreator ? 1 : 0;
   for (const seg of subtractIntervals(startSec, endSec, ctx.hideDuring)) {
     if (pillDrawing) {
       out += dialogueLine(seg.start, seg.end, pillDrawing, ctx.styleName, 0);
+    }
+    if (isCreator) {
+      out += emitCreatorLayers(ctx, seg, visWords, visFormatted, activeIndex);
     }
     out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}${body}`, ctx.styleName, textLayer);
   }
@@ -325,7 +390,7 @@ function renderWordsBody(
             resetTag: ctx.resetTag,
             popMs: CAPTION_POP_MS,
           })
-        : formatInactiveAssWord(text, words[idx]!, ctx.spec, ctx.resetTag),
+        : formatInactiveAssWord(text, words[idx]!, ctx.spec, ctx.resetTag, ctx.accentAss),
     )
     .join(" ");
 }
@@ -359,7 +424,7 @@ function buildParityMultiWordDialogues(
   let out = "";
 
   if (!isWordBuild && words[0]!.start > line.start + 0.01) {
-    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx));
+    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx), null, words, formattedWords);
   }
 
   for (let i = 0; i < words.length; i++) {
@@ -370,10 +435,10 @@ function buildParityMultiWordDialogues(
     const visFormatted = isWordBuild ? formattedWords.slice(0, i + 1) : formattedWords;
 
     const activeBody = renderWordsBody(visWords, visFormatted, i, ctx);
-    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx));
+    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx), visWords, visFormatted, i);
 
     if (nextWord && nextWord.start > activeEnd + 0.01) {
-      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx));
+      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx), null, visWords, visFormatted);
     }
   }
   return out;
@@ -412,7 +477,7 @@ function buildParityLineDialogues(args: {
     const held = Math.max(w.end, w.start + WORD_MIN_HOLD_SEC);
     const startSec = ctx.spec.revealMode === "word-build" ? w.start : Math.min(line.start, w.start);
     const activeBody = renderWordsBody(words, formattedWords, 0, ctx);
-    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx));
+    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx), words, formattedWords);
   }
 
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);
@@ -435,7 +500,9 @@ function generateParityAssSubtitles(
 
   const accentAss = cssColorToAss(theme?.accent ?? "#FFE14D", "&H004DE1FF&");
   const fgAss = cssColorToAss(theme?.fg ?? "white", "&H00FFFFFF&");
-  const fontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
+  const rawFontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
+  const fontName =
+    options.captionTheme === "creator" && rawFontName === "Inter" ? "Inter Extra Bold" : rawFontName;
   const baseStyle = { fgAss, marginL, marginR, baseFontSize, theme, captionTheme: options.captionTheme };
 
   const styles = [formatAssStyleLine({ ...baseStyle, name: "Default", font: fontName, direction: "ltr" })];
@@ -477,6 +544,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   );
 }
 
+export { generateCoverAss } from "./ffmpeg-cover-ass";
+
 export function generateAssSubtitles(
   lines: readonly CaptionLine[],
   width: number,
@@ -506,69 +575,3 @@ export function resolveCaptionFontsDir(
   return undefined;
 }
 
-function formatCoverHeadline(words: readonly string[]): string {
-  if (words.length <= 4) {
-    return escapeAssText(words.join(" ").toUpperCase());
-  }
-  const mid = Math.ceil(words.length / 2);
-  const line1 = escapeAssText(words.slice(0, mid).join(" ").toUpperCase());
-  const line2 = escapeAssText(words.slice(mid).join(" ").toUpperCase());
-  return `${line1}\\N${line2}`;
-}
-
-function coverBylineFragments(
-  byline: string | undefined,
-  fontName: string,
-  fgHex: string | undefined,
-  width: number,
-  height: number,
-  posX: number,
-  posY: number,
-  rectH: number,
-): { style: string; event: string } {
-  const trimmed = byline?.trim();
-  if (!trimmed) return { style: "", event: "" };
-  const bylineSize = Math.round(34 * (Math.min(width, height) / 1080));
-  const bylineFg = cssColorToAss(fgHex, "&H00FFFFFF&");
-  const bylineY = posY + Math.round(rectH * height * 0.35);
-  return {
-    style: `Style: Byline,${fontName},${bylineSize},${bylineFg},&H000000FF,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,2,8,5,30,30,30,1\n`,
-    event: `Dialogue: 0,0:00:00.00,0:00:05.00,Byline,,0,0,0,,{\\pos(${posX},${bylineY})}${escapeAssText(trimmed.toUpperCase())}\n`,
-  };
-}
-
-/**
- * Pure generator for the cover still's ASS script (FINDINGS §31).
- */
-export function generateCoverAss(props: CoverCompProps): string {
-  const width = props.frame?.width ?? 1080;
-  const height = props.frame?.height ?? 1920;
-  const { words, fontSize, rect } = coverBannerMetrics(props.text, { width, height }, props.face);
-  const posX = Math.round((rect.x + rect.w / 2) * width);
-  const posY = Math.round((rect.y + rect.h / 2) * height);
-  const formattedText = formatCoverHeadline(words);
-
-  const theme = props.theme ?? defaultTheme;
-  const fontName =
-    theme.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Arial Black";
-  const textAss = cssColorToAss(theme.bg, "&H000E0B0B&");
-  const boxAss = cssColorToAss(theme.fg, "&H00FFFFFF&");
-  const outline = Math.round(fontSize * 0.35);
-  const byline = coverBylineFragments(props.byline, fontName, theme.fg, width, height, posX, posY, rect.h);
-
-  return `[Script Info]
-ScriptType: v4.00+
-PlayResX: ${width}
-PlayResY: ${height}
-ScaledBorderAndShadow: yes
-WrapStyle: 2
-
-[V4+ Styles]
-Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Banner,${fontName},${fontSize},${textAss},&H000000FF,${boxAss},${boxAss},-1,0,0,0,100,100,0,0,3,${outline},0,5,30,30,30,1
-${byline.style}
-[Events]
-Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-Dialogue: 0,0:00:00.00,0:00:05.00,Banner,,0,0,0,,{\\pos(${posX},${posY})}${formattedText}
-${byline.event}`;
-}

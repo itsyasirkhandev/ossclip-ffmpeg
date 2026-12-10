@@ -34,6 +34,9 @@ export interface CaptionThemeSpec {
   activeWordPill?: ActiveWordPillSpec;
   inactiveOpacity: number;
   popScaleAmp: number;
+  colorActiveWords?: "all" | "emphasis-only";
+  glowOnEmphasis?: boolean;
+  fadeInSec?: number;
 }
 
 /**
@@ -114,6 +117,7 @@ function punchThemeSpec(accent: string, rtl: boolean, fontSizePx: number): Capti
     },
     inactiveOpacity: 1.0,
     popScaleAmp: 0.14,
+    fadeInSec: 0.1,
   };
 }
 
@@ -152,6 +156,26 @@ function minimalThemeSpec(rtl: boolean, fontSizePx: number): CaptionThemeSpec {
   };
 }
 
+function creatorThemeSpec(rtl: boolean, fontSizePx: number): CaptionThemeSpec {
+  const blurLg = Number(((fontSizePx * 14) / 64).toFixed(2));
+  const blurSm = Number(((fontSizePx * 4) / 64).toFixed(2));
+  return {
+    id: "creator",
+    revealMode: "word-build",
+    fontScale: 1.4,
+    fontWeight: 800,
+    textTransform: "none",
+    letterSpacing: rtl ? "normal" : "-0.02em",
+    strokePx: 0,
+    shadowStyle: `0 3px ${blurLg}px rgba(0,0,0,0.68), 0 0 ${blurSm}px rgba(0,0,0,0.85)`,
+    inactiveOpacity: 1.0,
+    popScaleAmp: 0.05,
+    colorActiveWords: "emphasis-only",
+    glowOnEmphasis: true,
+    fadeInSec: 0.12,
+  };
+}
+
 function defaultThemeSpec(fontSizePx: number): CaptionThemeSpec {
   return {
     id: "default",
@@ -186,6 +210,8 @@ export function resolveCaptionThemeSpec(
       return boxedThemeSpec(rtl);
     case "minimal":
       return minimalThemeSpec(rtl, fontSizePx);
+    case "creator":
+      return creatorThemeSpec(rtl, fontSizePx);
     case "default":
     default:
       return defaultThemeSpec(fontSizePx);

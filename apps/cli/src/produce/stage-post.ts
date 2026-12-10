@@ -24,6 +24,7 @@ import {
   type LlmProvider,
   type ProviderName,
   type Scene,
+  type CoverStyleId,
   type Theme,
   type TimeMap,
   type Transcript,
@@ -49,6 +50,7 @@ import { actualProvider } from "./cache-keys";
 import { faceSubject } from "./editorial-resolvers";
 import { readApprovedYoutubePack, thumbnailStep } from "./thumbnail-step";
 import type { MediaTools, ProduceOptions, ProduceResult } from "./types";
+import { resolveCoverStyle } from "./flag-resolvers";
 
 
 export interface CoverRenderStageArgs {
@@ -94,6 +96,7 @@ async function writeCoverProvenanceSafe(
   cropVf: string | undefined,
   frame: { width: number; height: number },
   coverPath: string,
+  coverStyle: CoverStyleId,
 ): Promise<void> {
   try {
     await writeCoverProvenance(work, {
@@ -111,6 +114,7 @@ async function writeCoverProvenanceSafe(
         cropVf: cropVf || null,
       },
       size: { width: frame.width, height: frame.height },
+      style: coverStyle,
       out: coverPath,
     });
   } catch (err) {
@@ -138,6 +142,7 @@ async function extractAndRenderPickedCover(
     opts.coverPath !== undefined ? expandHome(opts.coverPath) : artifactPath(outPath, ".cover.jpg"),
   );
   const bannerText = resolveCoverBannerForPick(cover, pick, heldCover, args.sourceTextRegions, frame);
+  const coverStyle = resolveCoverStyle(opts.coverStyle, cfg.coverStyle);
   const coverRender = buildCoverRender({
     frameFileName: frameName,
     text: bannerText,
@@ -147,10 +152,11 @@ async function extractAndRenderPickedCover(
     publicDir: work,
     outPath: coverPath,
     browserExecutable: cfg.browserExecutable,
+    style: coverStyle,
   });
   await renderCover(coverRender.props, coverRender.opts);
   console.log(`✓ cover → ${coverPath}`);
-  await writeCoverProvenanceSafe(work, bannerText, heldCover.textSource, pick, frameName, input, cropVf, frame, coverPath);
+  await writeCoverProvenanceSafe(work, bannerText, heldCover.textSource, pick, frameName, input, cropVf, frame, coverPath, coverStyle);
 }
 
 async function resolveCoverPlan(args: CoverRenderStageArgs) {
