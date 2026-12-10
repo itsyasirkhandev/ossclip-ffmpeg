@@ -436,11 +436,14 @@ export async function renderProductionFfmpeg(
     coverInput: graph.coverInput,
     sfxInputs: graph.sfxInputs,
     fps: dims.fps,
+    chunkWindow: opts.chunkWindow,
   });
 
   return spawnFfmpegProcess(dims.ffmpegBin, ffmpegArgs, {
     errorPrefix: "ffmpeg render failed",
-    totalDurationSec: props.outputDurationSec || 1,
+    totalDurationSec: opts.chunkWindow
+      ? Math.max(0.05, opts.chunkWindow.endSec - Math.max(0, opts.chunkWindow.startSec))
+      : props.outputDurationSec || 1,
     onProgress: opts.onProgress,
     cancelSignal: opts.cancelSignal,
   });

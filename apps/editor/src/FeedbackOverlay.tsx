@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { FeedbackDrawer } from "./FeedbackDrawer";
 import type { PlayerRef } from "@remotion/player";
 import {
   chunkIdForTimestamp,
   createFeedbackCommentApi,
   deleteFeedbackCommentApi,
+  applyFeedbackWithAiApi,
   fetchFeedbackComments,
   formatFeedbackTime,
   normalizeDragBox,
@@ -29,6 +31,9 @@ export interface FeedbackControlsProps {
   comments: readonly FeedbackComment[];
   loading: boolean;
   error: string | null;
+  applying?: boolean;
+  applySummary?: string | null;
+  onApplyWithAi?: () => void;
   onSeek: (timestampSec: number) => void;
   onToggleResolve: (comment: FeedbackComment) => void;
   onDelete: (id: string) => void;
@@ -90,23 +95,6 @@ const badgeRowStyle: React.CSSProperties = {
   color: "#fbbf24",
   fontWeight: 600,
   fontSize: 11,
-};
-
-const drawerStyle: React.CSSProperties = {
-  position: "absolute",
-  top: 38,
-  left: 0,
-  width: 320,
-  maxHeight: 280,
-  overflowY: "auto",
-  background: "#12171d",
-  border: "1px solid #2d3748",
-  borderRadius: 8,
-  padding: 10,
-  zIndex: 35,
-  boxShadow: "0 12px 30px rgba(0, 0, 0, 0.55)",
-  color: "#e6edf3",
-  fontSize: 12,
 };
 
 function boxPercentStyle(box: FeedbackBox, borderColor: string, dashed: boolean): React.CSSProperties {
@@ -342,105 +330,15 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
   );
 };
 
-const FeedbackNoteRow: React.FC<{
-  comment: FeedbackComment;
-  onSeek: (timestampSec: number) => void;
-  onToggleResolve: (comment: FeedbackComment) => void;
-  onDelete: (id: string) => void;
-}> = ({ comment, onSeek, onToggleResolve, onDelete }) => {
-  const isResolved = comment.status === "resolved";
-  return (
-    <div style={{ borderTop: "1px solid #1e293b", paddingTop: 6, marginTop: 6, opacity: isResolved ? 0.6 : 1 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-        <button
-          type="button"
-          onClick={() => onSeek(comment.timestampSec)}
-          style={{
-            background: "none",
-            border: "none",
-            color: "#38bdf8",
-            padding: 0,
-            cursor: "pointer",
-            fontSize: 11,
-            fontWeight: 600,
-          }}
-        >
-          {formatFeedbackTime(comment.timestampSec)} · {comment.chunkId}
-        </button>
-        <div style={{ display: "flex", gap: 6 }}>
-          <button
-            type="button"
-            onClick={() => onToggleResolve(comment)}
-            style={{
-              background: "none",
-              border: "none",
-              color: isResolved ? "#94a3b8" : "#34d399",
-              cursor: "pointer",
-              fontSize: 11,
-            }}
-          >
-            {isResolved ? "Reopen" : "Resolve"}
-          </button>
-          <button
-            type="button"
-            onClick={() => onDelete(comment.id)}
-            style={{ background: "none", border: "none", color: "#f87171", cursor: "pointer", fontSize: 11 }}
-          >
-            Delete
-          </button>
-        </div>
-      </div>
-      <div style={{ marginTop: 3, color: "#e2e8f0" }}>{comment.note}</div>
-    </div>
-  );
-};
-
-const FeedbackDrawer: React.FC<{
-  comments: readonly FeedbackComment[];
-  loading: boolean;
-  error: string | null;
-  onClose: () => void;
-  onSeek: (timestampSec: number) => void;
-  onToggleResolve: (comment: FeedbackComment) => void;
-  onDelete: (id: string) => void;
-}> = ({ comments, loading, error, onClose, onSeek, onToggleResolve, onDelete }) => (
-  <div data-testid="feedback-drawer" style={drawerStyle}>
-    <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
-      <strong>Spatial Review Notes</strong>
-      <button
-        type="button"
-        aria-label="Close notes"
-        onClick={onClose}
-        style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer" }}
-      >
-        ×
-      </button>
-    </div>
-    {loading ? <div style={{ color: "#94a3b8" }}>Loading notes…</div> : null}
-    {error ? <div style={{ color: "#f87171" }}>{error}</div> : null}
-    {!loading && !error && comments.length === 0 ? (
-      <div style={{ color: "#94a3b8" }}>
-        No flagged frames yet. Click &ldquo;Flag frame&rdquo; and drag a box on the video.
-      </div>
-    ) : null}
-    {comments.map((c) => (
-      <FeedbackNoteRow
-        key={c.id}
-        comment={c}
-        onSeek={onSeek}
-        onToggleResolve={onToggleResolve}
-        onDelete={onDelete}
-      />
-    ))}
-  </div>
-);
-
 export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   active,
   onToggle,
   comments,
   loading,
   error,
+  applying,
+  applySummary,
+  onApplyWithAi,
   onSeek,
   onToggleResolve,
   onDelete,
@@ -485,6 +383,9 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
           comments={comments}
           loading={loading}
           error={error}
+          applying={applying}
+          applySummary={applySummary}
+          onApplyWithAi={onApplyWithAi}
           onClose={() => setOpenList(false)}
           onSeek={onSeek}
           onToggleResolve={onToggleResolve}
@@ -495,10 +396,12 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
   );
 };
 
-export function useFeedbackNotes() {
+export function useFeedbackNotes(onApplied?: () => void) {
   const [comments, setComments] = useState<FeedbackComment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
+  const [applySummary, setApplySummary] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -546,5 +449,25 @@ export function useFeedbackNotes() {
       });
   }, []);
 
-  return { comments, loading, error, addComment, toggleResolve, removeComment };
+  const applyWithAi = useCallback(() => {
+    setApplying(true);
+    setError(null);
+    setApplySummary(null);
+    void applyFeedbackWithAiApi()
+      .then((res) => {
+        setApplySummary(res.summary);
+        return fetchFeedbackComments().then((list) => {
+          setComments(list);
+          if (res.appliedCount > 0) onApplied?.();
+        });
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : "Could not apply notes with AI");
+      })
+      .finally(() => {
+        setApplying(false);
+      });
+  }, [onApplied]);
+
+  return { comments, loading, error, applying, applySummary, addComment, toggleResolve, removeComment, applyWithAi };
 }

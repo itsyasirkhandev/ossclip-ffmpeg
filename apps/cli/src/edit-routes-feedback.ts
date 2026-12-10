@@ -18,13 +18,15 @@ import {
   type ChunkManifest,
   type FeedbackComment,
   type FeedbackStatus,
+  type LlmProvider,
 } from "@ossclip/core";
 import { recordedOutPath } from "./cover";
 import {
   ChunkRenderWorker,
-  defaultRenderChunkWithFfmpeg,
+  createProductionChunkRenderer,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
+import { applyOpenFeedback, handlePostFeedbackApply } from "./edit-feedback-apply";
 import { type EditContext } from "./edit-context";
 import { isInside, readJsonBody, zodMessage, type SendFn } from "./edit-http";
 
@@ -197,7 +199,7 @@ async function resolveChunkWorker(
     ffmpegPath: resolveFfmpegBin(ctx),
     sourceVideoPath,
     durationSec,
-    renderChunk: defaultRenderChunkWithFfmpeg,
+    renderChunk: createProductionChunkRenderer(key),
   });
   chunkWorkers.set(key, worker);
   return worker;
@@ -302,6 +304,7 @@ async function handlePostFeedback(
     ...(snapshotError !== undefined ? { snapshotError } : {}),
   });
 }
+
 
 async function handlePatchFeedback(
   workdir: string,
@@ -422,19 +425,11 @@ type ExactRouteHandler = (
 
 const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
   ["GET /api/feedback", (_ctx, workdir, _req, url, send) => handleGetFeedback(workdir, url, send)],
-  [
-    "POST /api/feedback",
-    (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send),
-  ],
+  ["POST /api/feedback", (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send)],
+  ["POST /api/feedback/apply", (_ctx, workdir, _req, _url, send) => handlePostFeedbackApply(workdir, chunkWorkers.get(resolve(workdir)), send)],
   ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
-  [
-    "POST /api/chunks/start",
-    (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send),
-  ],
-  [
-    "POST /api/chunks/stop",
-    (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send),
-  ],
+  ["POST /api/chunks/start", (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send)],
+  ["POST /api/chunks/stop", (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send)],
   [
     "POST /api/chunks/priority",
     (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send),
@@ -502,12 +497,19 @@ export type FeedbackCommandOptions =
       id: string;
       json?: boolean;
       write?: (line: string) => void;
+    }
+  | {
+      action: "apply";
+      json?: boolean;
+      provider?: LlmProvider;
+      write?: (line: string) => void;
     };
 
 export type FeedbackCommandResult =
   | { ok: true; action: "list"; comments: FeedbackComment[] }
   | { ok: true; action: "resolve"; comment: FeedbackComment }
-  | { ok: false; action: "resolve"; error: string };
+  | { ok: false; action: "resolve"; error: string }
+  | { ok: true; action: "apply"; appliedCount: number; resolvedIds: string[]; summary: string; provider: string };
 
 function defaultWrite(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -573,6 +575,15 @@ export async function runFeedbackCommand(
   const write = opts.write ?? defaultWrite;
   if (opts.action === "list") {
     return runFeedbackListCommand(dir, opts, write);
+  }
+  if (opts.action === "apply") {
+    const result = await applyOpenFeedback(dir, { provider: opts.provider, worker: chunkWorkers.get(dir) });
+    write(
+      opts.json === true
+        ? JSON.stringify(result, null, 2)
+        : `Applied ${result.appliedCount} note(s) via ${result.provider}: ${result.summary}`,
+    );
+    return { action: "apply", ...result };
   }
   return runFeedbackResolveCommand(dir, opts, write);
 }

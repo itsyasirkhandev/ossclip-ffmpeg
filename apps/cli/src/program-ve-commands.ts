@@ -59,15 +59,20 @@ export function registerVeCommands(program: Command): void {
   program
     .command("feedback")
     .description("list or resolve spatial frame-pinned review comments from the web editor")
-    .argument("<action>", "list | resolve")
+    .argument("<action>", "list | resolve | apply")
     .argument("[target]", "comment id (for resolve) or workdir (for list)")
     .argument("[workdir]", "workdir path (for resolve; default: current directory)")
     .option("--json", "output JSON to stdout", false)
     .action(async (action: string, target: string | undefined, workdir: string | undefined, opts) => {
-      const parsedAction = z.enum(["list", "resolve"]).parse(action);
+      const parsedAction = z.enum(["list", "resolve", "apply"]).parse(action);
       if (parsedAction === "list") {
         const resolved = await resolveWorkdirArgument(target ?? ".", "feedback list");
         await runFeedbackCommand(resolved, { action: "list", json: opts.json === true });
+        return;
+      }
+      if (parsedAction === "apply") {
+        const resolved = await resolveWorkdirArgument(target ?? ".", "feedback apply");
+        await runFeedbackCommand(resolved, { action: "apply", json: opts.json === true });
         return;
       }
       if (!target) throw new Error("missing comment id: ve feedback resolve <id> [workdir]");
