@@ -504,6 +504,54 @@ export function buildFacebookLogoAssPath(diameterPx: number): string {
   return `${circle} ${fCutout}`;
 }
 
+function rowSpanWidth(indices: readonly number[], wordWidths: readonly number[], gapPx: number): number {
+  return indices.reduce((sum, idx) => sum + wordWidths[idx]!, 0) + Math.max(0, indices.length - 1) * gapPx;
+}
+
+function balanceTwoCreatorRows(
+  rows: number[][],
+  wordWidths: readonly number[],
+  gapPx: number,
+  availableWidthPx: number,
+): number[][] {
+  const all = wordWidths.map((_, idx) => idx);
+  let bestSplit = rows[0]!.length;
+  let bestDiff = Infinity;
+  for (let sIdx = 1; sIdx < all.length; sIdx++) {
+    const w1 = rowSpanWidth(all.slice(0, sIdx), wordWidths, gapPx);
+    const w2 = rowSpanWidth(all.slice(sIdx), wordWidths, gapPx);
+    const diff = Math.abs(w1 - w2);
+    if (diff < bestDiff && w1 <= availableWidthPx && w2 <= availableWidthPx) {
+      bestDiff = diff;
+      bestSplit = sIdx;
+    }
+  }
+  return [all.slice(0, bestSplit), all.slice(bestSplit)];
+}
+
+function wrapCreatorRows(
+  wordWidths: readonly number[],
+  gapPx: number,
+  wrapFactor: number,
+  availableWidthPx: number,
+): number[][] {
+  const rows: number[][] = [[]];
+  let used = 0;
+  for (let i = 0; i < wordWidths.length; i++) {
+    const w = wordWidths[i]! * wrapFactor;
+    const next = used === 0 ? w : used + gapPx * wrapFactor + w;
+    const last = rows[rows.length - 1]!;
+    if (last.length > 0 && next > availableWidthPx) {
+      rows.push([i]);
+      used = w;
+    } else {
+      last.push(i);
+      used = next;
+    }
+  }
+  return rows.length === 2 ? balanceTwoCreatorRows(rows, wordWidths, gapPx, availableWidthPx) : rows;
+}
+
 export function estimateCreatorLogoPos(args: {
   formattedWords: readonly string[];
   logoIndex: number;
@@ -514,53 +562,23 @@ export function estimateCreatorLogoPos(args: {
   posY: number;
 }): { x: number; y: number } {
   const { formattedWords, logoIndex, spec, fontSizePx, availableWidthPx, posX, posY } = args;
-  const wrapFactor = spec.fontWeight >= 800 ? 1.16 : 1;
   const slotEm = 0.96;
   const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
   const wordWidths = formattedWords.map((w) => {
     const basePx = estimateWordEm(w) * fontSizePx;
     return isCreatorBrandLogoWord(spec, w) ? slotEm * fontSizePx + gapPx + basePx : basePx;
   });
-  const rows: number[][] = [[]];
-  let used = 0;
-  for (let i = 0; i < wordWidths.length; i++) {
-    const w = wordWidths[i]! * wrapFactor;
-    const next = used === 0 ? w : used + gapPx * wrapFactor + w;
-    if (rows[rows.length - 1]!.length > 0 && next > availableWidthPx) {
-      rows.push([i]);
-      used = w;
-    } else {
-      rows[rows.length - 1]!.push(i);
-      used = next;
-    }
-  }
-  if (rows.length === 2) {
-    // ASS WrapStyle: 0 balances two-line wraps toward equal width
-    const all = wordWidths.map((_, idx) => idx);
-    let bestSplit = rows[0]!.length;
-    let bestDiff = Infinity;
-    for (let sIdx = 1; sIdx < all.length; sIdx++) {
-      const w1 = all.slice(0, sIdx).reduce((a, idx) => a + wordWidths[idx]!, 0) + (sIdx - 1) * gapPx;
-      const w2 = all.slice(sIdx).reduce((a, idx) => a + wordWidths[idx]!, 0) + (all.length - sIdx - 1) * gapPx;
-      if (Math.abs(w1 - w2) < bestDiff && w1 <= availableWidthPx && w2 <= availableWidthPx) {
-        bestDiff = Math.abs(w1 - w2);
-        bestSplit = sIdx;
-      }
-    }
-    rows[0] = all.slice(0, bestSplit);
-    rows[1] = all.slice(bestSplit);
-  }
+  const rows = wrapCreatorRows(wordWidths, gapPx, spec.fontWeight >= 800 ? 1.16 : 1, availableWidthPx);
   const lineHeightPx = fontSizePx * 1.12;
   const totalH = rows.length * lineHeightPx;
-  for (let r = 0; r < rows.length; r++) {
-    const row = rows[r]!;
-    const hit = row.indexOf(logoIndex);
-    if (hit < 0) continue;
-    const rowW = row.reduce((s, idx) => s + wordWidths[idx]!, 0) + Math.max(0, row.length - 1) * gapPx;
-    const prefixW = row.slice(0, hit).reduce((s, idx) => s + wordWidths[idx]!, 0) + hit * gapPx;
-    const x = Math.round(posX - rowW / 2 + prefixW + (slotEm * fontSizePx) / 2);
-    const y = Math.round(posY - totalH / 2 + (r + 0.5) * lineHeightPx);
-    return { x, y };
-  }
-  return { x: posX, y: posY };
+  const r = rows.findIndex((row) => row.includes(logoIndex));
+  if (r < 0) return { x: posX, y: posY };
+  const row = rows[r]!;
+  const hit = row.indexOf(logoIndex);
+  const rowW = rowSpanWidth(row, wordWidths, gapPx);
+  const prefixW = rowSpanWidth(row.slice(0, hit), wordWidths, gapPx) + (hit > 0 ? gapPx : 0);
+  return {
+    x: Math.round(posX - rowW / 2 + prefixW + (slotEm * fontSizePx) / 2),
+    y: Math.round(posY - totalH / 2 + (r + 0.5) * lineHeightPx),
+  };
 }

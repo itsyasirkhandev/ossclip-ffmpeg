@@ -117,6 +117,7 @@ function punchThemeSpec(accent: string, rtl: boolean, fontSizePx: number): Capti
     },
     inactiveOpacity: 1.0,
     popScaleAmp: 0.14,
+    fadeInSec: 0.1,
   };
 }
 
