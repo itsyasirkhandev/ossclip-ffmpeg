@@ -287,14 +287,16 @@ function emitCreatorLayers(
   visFormatted: readonly string[],
 ): string {
   const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag);
-  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
+  const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 4})}`;
   let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
   if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
     const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
     const bands: readonly [number, string, number][] = [
-      [ctx.posY - Math.round(ctx.scaledFontPx * 0.14), "AA", 2],
-      [ctx.posY - Math.round(ctx.scaledFontPx * 0.02), "66", 3],
-      [ctx.posY + Math.round(ctx.scaledFontPx * 0.09), "00", 4],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.22), "CC", 2],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.12), "99", 3],
+      [ctx.posY - Math.round(ctx.scaledFontPx * 0.02), "66", 4],
+      [ctx.posY + Math.round(ctx.scaledFontPx * 0.07), "33", 5],
+      [ctx.posY + Math.round(ctx.scaledFontPx * 0.16), "00", 6],
     ];
     for (const [yStart, alphaHex, layer] of bands) {
       const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex);
