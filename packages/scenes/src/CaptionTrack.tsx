@@ -342,6 +342,31 @@ function wordColor(
   return inWindow ? activeColor : textColor;
 }
 
+function wordVisualEffectsCss(args: {
+  themeSpec: CaptionThemeSpec;
+  isEmphasized: boolean;
+  unspoken: boolean;
+  fadeProgress: number;
+  scaledFontPx: number;
+  activeColor: string;
+}): React.CSSProperties {
+  const { themeSpec, isEmphasized, unspoken, fadeProgress, scaledFontPx, activeColor } = args;
+  const blurPx = !unspoken && fadeProgress < 1 ? Number(((1 - fadeProgress) * 6).toFixed(2)) : 0;
+  const filters: string[] = [];
+  if (blurPx > 0) filters.push(`blur(${blurPx}px)`);
+
+  if (themeSpec.glowOnEmphasis && isEmphasized && !unspoken) {
+    filters.push(`drop-shadow(0 0 ${Math.round(scaledFontPx * 0.16)}px ${activeColor})`);
+    return {
+      backgroundImage: `linear-gradient(180deg, #FFFFFF 12%, ${activeColor} 100%)`,
+      WebkitBackgroundClip: "text",
+      WebkitTextFillColor: "transparent",
+      filter: filters.join(" "),
+    };
+  }
+  return filters.length > 0 ? { filter: filters.join(" ") } : {};
+}
+
 function buildThemedWordStyle(args: {
   w: CaptionWord;
   t: number;
@@ -362,10 +387,14 @@ function buildThemedWordStyle(args: {
       ? easeOutQuad(Math.min(1, Math.max(0, (t - w.start) / themeSpec.fadeInSec)))
       : 1;
   const pill = activePillForWord(themeSpec.activeWordPill, inWindow, wordEmph);
-  const glowShadow =
-    themeSpec.glowOnEmphasis && isEmphasized && !unspoken
-      ? { textShadow: `0 0 ${Math.round(scaledFontPx * 0.32)}px ${activeColor}, ${themeSpec.shadowStyle}` }
-      : {};
+  const effects = wordVisualEffectsCss({
+    themeSpec,
+    isEmphasized,
+    unspoken,
+    fadeProgress,
+    scaledFontPx,
+    activeColor,
+  });
 
   return {
     display: "inline-block",
@@ -374,7 +403,7 @@ function buildThemedWordStyle(args: {
     transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill, fadeProgress),
     opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity, fadeProgress),
     color: wordColor(pill, inWindow, activeColor, textColor, themeSpec.colorActiveWords, isEmphasized),
-    ...glowShadow,
+    ...effects,
     ...(pill ? pillCss(pill) : {}),
   };
 }

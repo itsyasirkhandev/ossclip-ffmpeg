@@ -407,11 +407,11 @@ describe("creator caption theme and pill cover ASS parity", () => {
     const dialogues = dialogueLinesOf(ass);
     expect(dialogues).toHaveLength(3);
     // Normal active word stays white (no accent \c) and fades in smoothly
-    expect(dialogues[0]).toContain("\\alpha&H99&\\t(0,100,\\alpha&H00&)");
+    expect(dialogues[0]).toContain("\\blur8\\alpha&HAA&\\t(0,120,\\blur3.2\\alpha&H00&)");
     expect(dialogues[0]).not.toContain("\\c&H00FF66E0&");
     // Emphasized word gets accent color + glow blur
     expect(dialogues[2]).toContain("\\c&H00FF66E0&");
-    expect(dialogues[2]).toContain("\\blur4");
+    expect(dialogues[2]).toContain("\\blur5");
   });
 
   it("generates pill cover ASS with white top line, red #EF231A capsule vector, and uppercase pill text", () => {

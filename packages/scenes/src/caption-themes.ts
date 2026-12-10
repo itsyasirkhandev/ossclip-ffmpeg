@@ -161,17 +161,17 @@ function creatorThemeSpec(rtl: boolean, fontSizePx: number): CaptionThemeSpec {
   return {
     id: "creator",
     revealMode: "word-build",
-    fontScale: 0.94,
-    fontWeight: 800,
+    fontScale: 1.12,
+    fontWeight: 700,
     textTransform: "none",
     letterSpacing: rtl ? "normal" : "-0.02em",
     strokePx: 0,
-    shadowStyle: `0 2px ${blurLg}px rgba(0,0,0,0.75), 0 1px ${blurSm}px rgba(0,0,0,0.88)`,
-    inactiveOpacity: 0.96,
-    popScaleAmp: 0.08,
+    shadowStyle: `0 3px ${blurLg}px rgba(0,0,0,0.68), 0 0 ${blurSm}px rgba(0,0,0,0.85)`,
+    inactiveOpacity: 1.0,
+    popScaleAmp: 0.04,
     colorActiveWords: "emphasis-only",
     glowOnEmphasis: true,
-    fadeInSec: 0.1,
+    fadeInSec: 0.12,
   };
 }
 

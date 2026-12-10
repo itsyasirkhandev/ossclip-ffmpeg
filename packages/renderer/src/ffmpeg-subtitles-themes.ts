@@ -126,7 +126,7 @@ export function resolveAssStyleMetrics(
         outlineColorAss: "&H00000000&",
         backColorAss: cssColorToAss("rgba(0,0,0,0.75)", "&H40000000&"),
         outline: 0,
-        shadow: Number(((fontSize * 12) / 64 / 3).toFixed(2)),
+        shadow: Number(((fontSize * 12) / 64 / 4).toFixed(2)),
       };
     case "default":
       return {
@@ -196,10 +196,11 @@ export function formatInactiveAssWord(
   const scale = emph !== 1 ? `\\fscx${Math.round(emph * 100)}\\fscy${Math.round(emph * 100)}` : "";
   const color =
     spec.colorActiveWords === "emphasis-only" && isEmphasized && accentAss ? `\\c${accentAss}` : "";
+  const softShadow = spec.fadeInSec && spec.fadeInSec > 0 && !isEmphasized ? "\\blur3.2" : "";
   const glow =
     spec.glowOnEmphasis && isEmphasized && accentAss
-      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
-      : "";
+      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
+      : softShadow;
   const tags = `${alpha}${color}${glow}${scale}`;
   return tags ? `{${tags}}${text}${resetTag}` : text;
 }
@@ -221,13 +222,15 @@ function resolveActiveExtras(
   isEmphasized: boolean,
   accentAss: string,
 ): string {
+  const fadeMs = spec.fadeInSec ? Math.round(spec.fadeInSec * 1000) : 0;
+  const targetBlur = isEmphasized ? 5 : 3.2;
   const fadeTag =
-    spec.fadeInSec && spec.fadeInSec > 0
-      ? `\\alpha&H99&\\t(0,${Math.round(spec.fadeInSec * 1000)},\\alpha&H00&)`
+    fadeMs > 0
+      ? `\\blur8\\alpha&HAA&\\t(0,${fadeMs},\\blur${targetBlur}\\alpha&H00&)`
       : activeAlphaResetTag(spec);
   const glowTag =
     spec.glowOnEmphasis && isEmphasized
-      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 4).toFixed(1))}\\blur4`
+      ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
       : "";
   const clearTags = pill?.clearStroke ? "\\bord0\\shad0" : "";
   const rotateTag =
