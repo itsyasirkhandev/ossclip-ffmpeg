@@ -276,6 +276,26 @@ function activePillForWord(
   return pillSpec;
 }
 
+function isCreatorFacebookWord(spec: CaptionThemeSpec, text: string): boolean {
+  return spec.id === "creator" && text.trim().replace(/[.,!?]+$/g, "").toLowerCase() === "facebook";
+}
+
+const CreatorFacebookLogo: React.FC = () => (
+  <svg
+    viewBox="0 0 96 96"
+    width="1.05em"
+    height="1.05em"
+    aria-label="Facebook"
+    style={{ display: "inline-block", verticalAlign: "-0.16em" }}
+  >
+    <path
+      fill="currentColor"
+      fillRule="evenodd"
+      d="M48 0C74.5 0 96 21.5 96 48S74.5 96 48 96 0 74.5 0 48 21.5 0 48 0ZM41 96H55V60H67L69 46H55V37C55 32 57 29 63 29H70V17C67 16 61 16 56 16C45 16 41 23 41 36V46H30V60H41V96Z"
+    />
+  </svg>
+);
+
 function pillCss(pill: ActiveWordPillSpec): React.CSSProperties {
   const clear = pill.clearStroke ? { WebkitTextStroke: "0px transparent", textShadow: "none" } : {};
   return {
@@ -461,7 +481,11 @@ const ThemedLineView: React.FC<ThemedLineViewProps> = ({
                 textColor,
               })}
             >
-              {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
+              {isCreatorFacebookWord(themeSpec, w.text) ? (
+                <CreatorFacebookLogo />
+              ) : (
+                ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)
+              )}
             </span>
           ),
         )}

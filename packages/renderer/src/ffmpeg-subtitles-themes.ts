@@ -204,6 +204,8 @@ export function formatInactiveAssWord(
     !useGradientBase && spec.glowOnEmphasis && isEmphasized && accentAss
       ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
       : "";
+  if (isCreatorBrandLogoWord(spec, text)) return `{\alpha&HFF&}OO${resetTag}`;
+  if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
   const tags = `${alpha}${color}${glow}${scale}`;
   return tags ? `{${tags}}${text}${resetTag}` : text;
 }
@@ -267,6 +269,7 @@ export function formatActiveAssWord(args: {
   const colorTag = resolveActiveColorTag(spec, pill, isEmphasized, accentAss);
   const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
+  if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
   return `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
 }
 
@@ -416,6 +419,7 @@ function mapCreatorOverlayWords(args: {
       const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
       const popTag =
         idx === activeIndex ? `\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})` : "";
+      if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
       return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
     })
     .join(" ");
@@ -462,4 +466,57 @@ export function formatCreatorGradientWords(
         ? "\\alpha&HFF&"
         : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
   });
+}
+
+export function isCreatorBrandLogoWord(spec: CaptionThemeSpec, text: string): boolean {
+  return spec.id === "creator" && text.trim().replace(/[.,!?]+$/g, "").toLowerCase() === "facebook";
+}
+
+function scaleAssPath(coords: readonly number[], scale: number): string {
+  return coords.map((v) => Math.round(v * scale)).join(" ");
+}
+
+export function buildFacebookLogoAssPath(diameterPx: number): string {
+  const s = diameterPx / 96;
+  const r = Math.round(48 * s);
+  const k = Math.round(r * BEZIER_KAPPA);
+  const d = r * 2;
+  const circle = `m ${r} 0 b ${r + k} 0 ${d} ${r - k} ${d} ${r} b ${d} ${r + k} ${r + k} ${d} ${r} ${d} b ${r - k} ${d} 0 ${r + k} 0 ${r} b 0 ${r - k} ${r - k} 0 ${r} 0`;
+  const fCutout = [
+    `m ${scaleAssPath([41, 96], s)}`,
+    `l ${scaleAssPath([55, 96], s)}`,
+    `l ${scaleAssPath([55, 60], s)}`,
+    `l ${scaleAssPath([67, 60], s)}`,
+    `l ${scaleAssPath([69, 46], s)}`,
+    `l ${scaleAssPath([55, 46], s)}`,
+    `l ${scaleAssPath([55, 37], s)}`,
+    `b ${scaleAssPath([55, 32, 57, 29, 63, 29], s)}`,
+    `l ${scaleAssPath([70, 29], s)}`,
+    `l ${scaleAssPath([70, 17], s)}`,
+    `b ${scaleAssPath([67, 16, 61, 16, 56, 16], s)}`,
+    `b ${scaleAssPath([45, 16, 41, 23, 41, 36], s)}`,
+    `l ${scaleAssPath([41, 46], s)}`,
+    `l ${scaleAssPath([30, 46], s)}`,
+    `l ${scaleAssPath([30, 60], s)}`,
+    `l ${scaleAssPath([41, 60], s)}`,
+    `l ${scaleAssPath([41, 96], s)}`,
+  ].join(" ");
+  return `${circle} ${fCutout}`;
+}
+
+export function estimateCreatorLogoCenterX(args: {
+  formattedWords: readonly string[];
+  logoIndex: number;
+  spec: CaptionThemeSpec;
+  fontSizePx: number;
+  posX: number;
+}): number {
+  const { formattedWords, logoIndex, spec, fontSizePx, posX } = args;
+  const widths = formattedWords.map((w) =>
+    isCreatorBrandLogoWord(spec, w) ? 1.1 : estimateWordEm(w),
+  );
+  const totalEm = widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * CAPTION_WORD_GAP_EM;
+  const prefixEm = widths.slice(0, logoIndex).reduce((a, b) => a + b, 0) + logoIndex * CAPTION_WORD_GAP_EM;
+  const centerEm = prefixEm + widths[logoIndex]! / 2 - totalEm / 2;
+  return Math.round(posX + centerEm * fontSizePx);
 }

@@ -28,6 +28,8 @@ import {
 import type { CoverCompProps } from "./CoverComposition";
 import {
   buildActiveWordPillDrawing,
+  buildFacebookLogoAssPath,
+  estimateCreatorLogoCenterX,
   cssColorToAss,
   escapeAssText,
   formatActiveAssWord,
@@ -35,6 +37,7 @@ import {
   formatCreatorGradientWords,
   formatCreatorShadowWords,
   formatInactiveAssWord,
+  isCreatorBrandLogoWord,
   resolveAssStyleMetrics,
 } from "./ffmpeg-subtitles-themes";
 
@@ -280,6 +283,31 @@ function resolveParityLineContext(args: {
   };
 }
 
+function emitCreatorLogoLayers(
+  ctx: ParityLineContext,
+  seg: TimeInterval,
+  visFormatted: readonly string[],
+  activeIndex: number | null,
+): string {
+  let out = "";
+  const diameter = Math.round(ctx.scaledFontPx * 1.05);
+  const path = buildFacebookLogoAssPath(diameter);
+  for (let idx = 0; idx < visFormatted.length; idx++) {
+    if (!isCreatorBrandLogoWord(ctx.spec, visFormatted[idx]!)) continue;
+    const iconX = estimateCreatorLogoCenterX({
+      formattedWords: visFormatted,
+      logoIndex: idx,
+      spec: ctx.spec,
+      fontSizePx: ctx.scaledFontPx,
+      posX: ctx.posX,
+    });
+    const fade = idx === activeIndex ? `\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)` : "";
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${ctx.posY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`, ctx.styleName, 0);
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${ctx.posY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`, ctx.styleName, 1);
+  }
+  return out;
+}
+
 function emitCreatorLayers(
   ctx: ParityLineContext,
   seg: TimeInterval,
@@ -290,6 +318,7 @@ function emitCreatorLayers(
   const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag, activeIndex, CAPTION_POP_MS);
   const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
   let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
+  out += emitCreatorLogoLayers(ctx, seg, visFormatted, activeIndex);
   if (visWords.some((w) => (w.emphasisScale ?? 1) >= 1.15)) {
     const maxY = ctx.posY + Math.round(ctx.scaledFontPx * 1.4);
     const bands: readonly [number, string, number][] = [

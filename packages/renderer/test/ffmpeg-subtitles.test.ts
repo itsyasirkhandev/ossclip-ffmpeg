@@ -433,4 +433,21 @@ describe("creator caption theme and pill cover ASS parity", () => {
     expect(ass).toContain("Sketchy Ads");
     expect(ass).toContain("WORK?");
   });
+
+  it("renders inline Facebook vector logo in creator theme", () => {
+    const line: CaptionLine = {
+      start: 0,
+      end: 1.0,
+      words: [
+        { text: "look", start: 0, end: 0.4, srcStart: 0 },
+        { text: "at", start: 0.4, end: 0.6, srcStart: 0.4 },
+        { text: "Facebook", start: 0.6, end: 1.0, srcStart: 0.6 },
+      ],
+    };
+    const ass = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "creator",
+    });
+    expect(ass).toContain("\\p1");
+    expect(ass).toContain("{\\alpha&HFF&}OO");
+  });
 });
