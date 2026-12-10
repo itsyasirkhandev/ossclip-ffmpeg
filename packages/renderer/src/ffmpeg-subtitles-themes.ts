@@ -514,10 +514,11 @@ export function estimateCreatorLogoPos(args: {
   posY: number;
 }): { x: number; y: number } {
   const { formattedWords, logoIndex, spec, fontSizePx, availableWidthPx, posX, posY } = args;
-  const slotEm = 0.78;
-  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
+  const boldFactor = spec.fontWeight >= 800 ? 1.12 : 1;
+  const slotEm = 0.88;
+  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx * boldFactor;
   const wordWidths = formattedWords.map((w) => {
-    const basePx = estimateWordEm(w) * fontSizePx;
+    const basePx = estimateWordEm(w) * fontSizePx * boldFactor;
     return isCreatorBrandLogoWord(spec, w) ? slotEm * fontSizePx + gapPx + basePx : basePx;
   });
   const rows: number[][] = [[]];
