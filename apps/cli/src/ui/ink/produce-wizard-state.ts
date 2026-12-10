@@ -1,5 +1,6 @@
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor } from "../../interactive/produce-wizard-options";
+import { applyIntentEditAction, type IntentEditAction, type IntentEditorAction } from "./intent-editor";
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
@@ -72,26 +73,32 @@ export interface WizardState {
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
   intent: string;
+  intentCursor: number;
+  intentFromCache: boolean;
   selectedExtras: Set<string>;
 }
 
 export type WizardAction =
   | { kind: "move"; delta: -1 | 1; listLength: number }
   | { kind: "toggleExtra"; value: string }
-  | { kind: "intentAppend"; text: string }
-  | { kind: "intentBackspace" }
-  | { kind: "back" }
-  | { kind: "confirm" };
+  | IntentEditorAction
+  | { kind: "back" };
 
-export function createInitialWizardState(initialResolution: "720" | "1080"): WizardState {
+export function createInitialWizardState(opts: {
+  initialResolution: "720" | "1080";
+  initialIntent?: string;
+}): WizardState {
+  const intent = opts.initialIntent ?? "";
   return {
     step: "aspect",
     cursor: 0,
     aspect: "9:16",
-    resolution: initialResolution,
+    resolution: opts.initialResolution,
     cleanup: "standard",
     graphics: false,
-    intent: "",
+    intent,
+    intentCursor: intent.length,
+    intentFromCache: intent.length > 0,
     selectedExtras: new Set(["sourceFit", "jumpCutsOff"]),
   };
 }
@@ -120,7 +127,7 @@ export function footerHintForStep(step: StepKind): string {
     resolution: "↑/↓ move · Enter confirm · Esc back",
     cleanup: "↑/↓ move · Enter confirm · Esc back",
     graphics: "↑/↓ move · Enter confirm · Esc back",
-    intent: "Type topic · Enter continue · Esc back",
+    intent: "Type/edit · ←/→/↑/↓ move · Ctrl+J newline · Ctrl+U clear · Enter continue · Esc back",
     extras: "↑/↓ move · Space toggle · Enter continue · Esc back",
     review: "↑/↓ move · Enter confirm · Esc back",
   };
@@ -196,6 +203,11 @@ function confirmStep(state: WizardState): WizardState {
   return handlers[state.step]();
 }
 
+function reduceIntentAction(state: WizardState, action: IntentEditAction): WizardState {
+  const next = applyIntentEditAction(state, action);
+  return { ...state, ...next };
+}
+
 export function wizardReducer(state: WizardState, action: WizardAction): WizardState {
   switch (action.kind) {
     case "move": {
@@ -211,10 +223,14 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
       else next.add(action.value);
       return { ...state, selectedExtras: next };
     }
-    case "intentAppend":
-      return { ...state, intent: state.intent + action.text };
+    case "intentInsert":
     case "intentBackspace":
-      return { ...state, intent: state.intent.slice(0, -1) };
+    case "intentMove":
+    case "intentMoveVertical":
+    case "intentLineEdge":
+    case "intentDeleteWord":
+    case "intentClear":
+      return reduceIntentAction(state, action);
     case "back":
       return stepBack(state);
     case "confirm":
