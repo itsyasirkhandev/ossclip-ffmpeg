@@ -66,7 +66,7 @@ export function StageMonitorView({
   const spinner = SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length] ?? "⠋";
 
   return (
-    <Box flexDirection="column" borderStyle="round" borderColor={meta.color} paddingX={2}>
+    <Box width={Math.min(76, Math.max(44, (process.stdout.columns || 80) - 4))} flexDirection="column" borderStyle="round" borderColor={meta.color} paddingX={2}>
       <Box justifyContent="space-between">
         <Box>
           <Text bold color={meta.color}>

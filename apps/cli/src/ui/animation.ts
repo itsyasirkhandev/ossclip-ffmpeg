@@ -91,7 +91,7 @@ export class StageAnimator {
     };
   }
 
-  public start(intervalMs = 80): this {
+  public start(intervalMs = 160): this {
     this.session.begin(mountStageMonitor, () => this.currentProps(), intervalMs, () => {
       this.frameIndex++;
     });
