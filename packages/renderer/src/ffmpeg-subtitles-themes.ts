@@ -205,9 +205,9 @@ export function formatInactiveAssWord(
       ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
       : "";
   if (isCreatorBrandLogoWord(spec, text)) return `{\alpha&HFF&}OO${resetTag}`;
-  if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
   const tags = `${alpha}${color}${glow}${scale}`;
-  return tags ? `{${tags}}${text}${resetTag}` : text;
+  const wordOut = tags ? `{${tags}}${text}${resetTag}` : text;
+  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
 }
 
 function resolveActiveColorTag(
@@ -269,8 +269,8 @@ export function formatActiveAssWord(args: {
   const colorTag = resolveActiveColorTag(spec, pill, isEmphasized, accentAss);
   const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
-  if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
-  return `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
+  const wordOut = `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
+  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
 }
 
 export function roundedRectAssPath(width: number, height: number, radius: number): string {
@@ -419,8 +419,8 @@ function mapCreatorOverlayWords(args: {
       const popPct = Math.round(emph * (1 + spec.popScaleAmp) * 100);
       const popTag =
         idx === activeIndex ? `\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})` : "";
-      if (isCreatorBrandLogoWord(spec, text)) return `{\\alpha&HFF&}OO${resetTag}`;
-      return `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
+      const wordOut = `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
+      return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&}O${resetTag} ${wordOut}` : wordOut;
     })
     .join(" ");
 }
@@ -504,19 +504,46 @@ export function buildFacebookLogoAssPath(diameterPx: number): string {
   return `${circle} ${fCutout}`;
 }
 
-export function estimateCreatorLogoCenterX(args: {
+export function estimateCreatorLogoPos(args: {
   formattedWords: readonly string[];
   logoIndex: number;
   spec: CaptionThemeSpec;
   fontSizePx: number;
+  availableWidthPx: number;
   posX: number;
-}): number {
-  const { formattedWords, logoIndex, spec, fontSizePx, posX } = args;
-  const widths = formattedWords.map((w) =>
-    isCreatorBrandLogoWord(spec, w) ? 1.1 : estimateWordEm(w),
-  );
-  const totalEm = widths.reduce((a, b) => a + b, 0) + Math.max(0, widths.length - 1) * CAPTION_WORD_GAP_EM;
-  const prefixEm = widths.slice(0, logoIndex).reduce((a, b) => a + b, 0) + logoIndex * CAPTION_WORD_GAP_EM;
-  const centerEm = prefixEm + widths[logoIndex]! / 2 - totalEm / 2;
-  return Math.round(posX + centerEm * fontSizePx);
+  posY: number;
+}): { x: number; y: number } {
+  const { formattedWords, logoIndex, spec, fontSizePx, availableWidthPx, posX, posY } = args;
+  const slotEm = 0.78;
+  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
+  const wordWidths = formattedWords.map((w) => {
+    const basePx = estimateWordEm(w) * fontSizePx;
+    return isCreatorBrandLogoWord(spec, w) ? slotEm * fontSizePx + gapPx + basePx : basePx;
+  });
+  const rows: number[][] = [[]];
+  let used = 0;
+  for (let i = 0; i < wordWidths.length; i++) {
+    const w = wordWidths[i]!;
+    const next = used === 0 ? w : used + gapPx + w;
+    if (rows[rows.length - 1]!.length > 0 && next > availableWidthPx) {
+      rows.push([i]);
+      used = w;
+    } else {
+      rows[rows.length - 1]!.push(i);
+      used = next;
+    }
+  }
+  const lineHeightPx = fontSizePx * 1.12;
+  const totalH = rows.length * lineHeightPx;
+  for (let r = 0; r < rows.length; r++) {
+    const row = rows[r]!;
+    const hit = row.indexOf(logoIndex);
+    if (hit < 0) continue;
+    const rowW = row.reduce((s, idx) => s + wordWidths[idx]!, 0) + Math.max(0, row.length - 1) * gapPx;
+    const prefixW = row.slice(0, hit).reduce((s, idx) => s + wordWidths[idx]!, 0) + hit * gapPx;
+    const x = Math.round(posX - rowW / 2 + prefixW + (slotEm * fontSizePx) / 2);
+    const y = Math.round(posY - totalH / 2 + (r + 0.5) * lineHeightPx);
+    return { x, y };
+  }
+  return { x: posX, y: posY };
 }

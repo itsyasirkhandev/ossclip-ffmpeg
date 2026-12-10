@@ -482,7 +482,10 @@ const ThemedLineView: React.FC<ThemedLineViewProps> = ({
               })}
             >
               {isCreatorFacebookWord(themeSpec, w.text) ? (
-                <CreatorFacebookLogo />
+                <>
+                  <CreatorFacebookLogo />{" "}
+                  {ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)}
+                </>
               ) : (
                 ctaDisplay(w.text, inCtaWindow(w.start, ctaWindow) ? ctaKeyword : undefined)
               )}

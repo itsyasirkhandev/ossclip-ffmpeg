@@ -29,7 +29,7 @@ import type { CoverCompProps } from "./CoverComposition";
 import {
   buildActiveWordPillDrawing,
   buildFacebookLogoAssPath,
-  estimateCreatorLogoCenterX,
+  estimateCreatorLogoPos,
   cssColorToAss,
   escapeAssText,
   formatActiveAssWord,
@@ -290,20 +290,22 @@ function emitCreatorLogoLayers(
   activeIndex: number | null,
 ): string {
   let out = "";
-  const diameter = Math.round(ctx.scaledFontPx * 1.05);
+  const diameter = Math.round(ctx.scaledFontPx * 0.88);
   const path = buildFacebookLogoAssPath(diameter);
   for (let idx = 0; idx < visFormatted.length; idx++) {
     if (!isCreatorBrandLogoWord(ctx.spec, visFormatted[idx]!)) continue;
-    const iconX = estimateCreatorLogoCenterX({
+    const { x: iconX, y: iconY } = estimateCreatorLogoPos({
       formattedWords: visFormatted,
       logoIndex: idx,
       spec: ctx.spec,
       fontSizePx: ctx.scaledFontPx,
+      availableWidthPx: ctx.availableWidthPx,
       posX: ctx.posX,
+      posY: ctx.posY,
     });
     const fade = idx === activeIndex ? `\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)` : "";
-    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${ctx.posY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`, ctx.styleName, 0);
-    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${ctx.posY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`, ctx.styleName, 1);
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`, ctx.styleName, 0);
+    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`, ctx.styleName, 1);
   }
   return out;
 }
