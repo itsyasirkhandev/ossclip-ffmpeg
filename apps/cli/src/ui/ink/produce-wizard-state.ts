@@ -92,7 +92,7 @@ export function createInitialWizardState(initialResolution: "720" | "1080"): Wiz
     cleanup: "standard",
     graphics: false,
     intent: "",
-    selectedExtras: new Set(),
+    selectedExtras: new Set(["sourceFit", "jumpCutsOff"]),
   };
 }
 

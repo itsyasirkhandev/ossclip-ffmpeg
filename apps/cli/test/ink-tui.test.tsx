@@ -98,9 +98,11 @@ describe("Ink ProduceWizardView", () => {
     await press(stdin, "\r");
     expect(lastFrame()).toContain("Extras and polish");
 
-    // Step 5: Extras -> toggle first item (graphicsClip) with Space, then Enter
+    // Step 5: Extras -> sourceFit and jumpCutsOff are selected by default (2 selected);
+    // toggle first item (graphicsClip) with Space -> 3 selected, then Enter
+    expect(lastFrame()).toContain("2 selected");
     await press(stdin, " ");
-    expect(lastFrame()).toContain("1 selected");
+    expect(lastFrame()).toContain("3 selected");
     await press(stdin, "\r");
     expect(lastFrame()).toContain("Render now, or review the cut first?");
 
@@ -115,7 +117,7 @@ describe("Ink ProduceWizardView", () => {
       cleanup: "tight",
       graphics: true,
       intent: "agents demo",
-      chosenExtras: ["graphicsClip"],
+      chosenExtras: ["sourceFit", "jumpCutsOff", "graphicsClip"],
       review: false,
     });
     unmount();
@@ -151,6 +153,11 @@ describe("Ink ProduceWizardView", () => {
     expect(extrasFrame).toContain("Extras and polish");
     expect(extrasFrame).not.toContain("--clip");
     expect(extrasFrame).toContain("--source-fit contain");
+    expect(extrasFrame).toContain("2 selected");
+
+    // Toggling the first item (sourceFit) unchecks it -> 1 selected
+    await press(stdin, " ");
+    expect(lastFrame()).toContain("1 selected");
     unmount();
   });
 });

@@ -202,6 +202,46 @@ describe("wizard argv survives the real commander parse", () => {
     expect(opts.choreographCaptions).toBe(true);
   });
 
+  it("lists audioEnhance in the extras menu and round-trips --audio-enhance", async () => {
+    for (const graphics of [false, true]) {
+      const entry = extrasFor(graphics).find((e) => e.value === "audioEnhance");
+      expect(entry?.hint).toBe("--audio-enhance");
+    }
+    expect(produceArgv(answers({ extras: { audioEnhance: "off" } }))).toEqual([
+      "produce",
+      "./take.mp4",
+    ]);
+    expect(produceArgv(answers({ extras: { audioEnhance: "studio" } }))).toEqual([
+      "produce",
+      "./take.mp4",
+      "--audio-enhance",
+      "studio",
+    ]);
+    const opts = await parse(produceArgv(answers({ extras: { audioEnhance: "studio" } })));
+    expect(opts.audioEnhance).toBe("studio");
+  });
+
+  it("lists cover and coverInVideo in extras and round-trips --cover and --cover-in-video", async () => {
+    for (const graphics of [false, true]) {
+      const coverEntry = extrasFor(graphics).find((e) => e.value === "cover");
+      expect(coverEntry?.hint).toBe("--cover");
+      const overlayEntry = extrasFor(graphics).find((e) => e.value === "coverInVideo");
+      expect(overlayEntry?.hint).toBe("--cover-in-video");
+    }
+    const argv = produceArgv(
+      answers({
+        extras: {
+          cover: "./take.cover.jpg",
+          coverInVideo: true,
+        },
+      }),
+    );
+    expect(argv).toEqual(["produce", "./take.mp4", "--cover", "./take.cover.jpg", "--cover-in-video"]);
+    const opts = await parse(argv);
+    expect(opts.cover).toBe("./take.cover.jpg");
+    expect(opts.coverInVideo).toBe(true);
+  });
+
   it("rejects an argv containing a flag the CLI does not define", async () => {
     // Proves the harness would actually catch drift rather than silently
     // accepting anything — and that it fails as a test instead of exiting the

@@ -1,4 +1,4 @@
-import type { CaptionThemeId, ProviderName, SfxLevel } from "@ossclip/core";
+import type { AudioEnhancePreset, CaptionThemeId, ProviderName, SfxLevel } from "@ossclip/core";
 
 /**
  * Wizard answers → the argv a user could have typed.
@@ -81,6 +81,13 @@ export interface ProduceExtras {
   captionTheme?: CaptionThemeId;
   /** Opt-in AI caption phrase choreography (`--choreograph-captions`). */
   choreographCaptions?: boolean;
+  /** Built-in speech audio enhancement preset (`off | clean | studio`).
+   * `"off"` is the CLI's default, so `produceArgv` elides it. */
+  audioEnhance?: AudioEnhancePreset;
+  /** Output path for a generated cover image (`--cover <path>`). */
+  cover?: string;
+  /** Overlay the cover image on opening frames (`--cover-in-video`). */
+  coverInVideo?: boolean;
 }
 
 export interface ProduceAnswers {
@@ -119,6 +126,8 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
   pushVal(argv, "--whisper-language", e.whisperLanguage);
   pushVal(argv, "--blooper-marker", e.blooperMarker);
   pushIf(argv, e.sourceIsEdited === true, "--source-is-edited");
+  pushVal(argv, "--cover", e.cover);
+  pushIf(argv, e.coverInVideo === true, "--cover-in-video");
   pushIf(argv, e.watermark === true, "--watermark");
   pushIf(argv, e.captions === false, "--no-captions");
   pushIf(argv, e.jumpCuts === false, "--no-jump-cuts");
@@ -137,6 +146,9 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
     argv.push("--caption-theme", e.captionTheme);
   }
   pushIf(argv, e.choreographCaptions === true, "--choreograph-captions");
+  if (e.audioEnhance && e.audioEnhance !== "off") {
+    argv.push("--audio-enhance", e.audioEnhance);
+  }
   pushVal(argv, "--llm", e.llm);
 }
 
