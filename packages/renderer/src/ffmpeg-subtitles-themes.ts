@@ -515,7 +515,7 @@ export function estimateCreatorLogoPos(args: {
 }): { x: number; y: number } {
   const { formattedWords, logoIndex, spec, fontSizePx, availableWidthPx, posX, posY } = args;
   const wrapFactor = spec.fontWeight >= 800 ? 1.16 : 1;
-  const slotEm = 0.62;
+  const slotEm = 0.96;
   const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
   const wordWidths = formattedWords.map((w) => {
     const basePx = estimateWordEm(w) * fontSizePx;

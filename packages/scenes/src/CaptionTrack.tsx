@@ -286,7 +286,7 @@ const CreatorFacebookLogo: React.FC = () => (
     width="1.05em"
     height="1.05em"
     aria-label="Facebook"
-    style={{ display: "inline-block", verticalAlign: "-0.16em" }}
+    style={{ display: "inline-block", verticalAlign: "-0.16em", marginRight: "0.06em" }}
   >
     <path
       fill="currentColor"

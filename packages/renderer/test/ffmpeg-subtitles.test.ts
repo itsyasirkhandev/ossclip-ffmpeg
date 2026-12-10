@@ -448,7 +448,7 @@ describe("creator caption theme and pill cover ASS parity", () => {
       captionTheme: "creator",
     });
     expect(ass).toContain("\\p1");
-    expect(ass).toContain("{\\alpha&HFF&}O{\\r} ");
+    expect(ass).toContain("{\\alpha&HFF&\\fscx155}O{\\r} ");
     expect(ass).toContain("Facebook");
   });
 });
