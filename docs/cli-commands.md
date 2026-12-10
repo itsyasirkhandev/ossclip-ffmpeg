@@ -537,16 +537,16 @@ Key environment variables:
 
 ---
 
-## `vc` Deterministic Agent Workflow (Zero Internal LLM)
+## `ve` Deterministic Agent Workflow (Zero Internal LLM)
 
-The CLI is also available as `vc` (`pnpm vc ...` in a checkout, or `vc` when installed globally). When an external AI agent handles editorial taste (transcript repair, cut verification, highlight selection, graphics, screen focus, chapters, and 3D diagrams), use `--no-llm` and the deterministic JSON contracts below:
+The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when installed globally). When an external AI agent handles editorial taste (transcript repair, cut verification, highlight selection, graphics, screen focus, chapters, and 3D diagrams), use `--no-llm` and the deterministic JSON contracts below:
 
 | Command / Flag | Purpose |
 | :--- | :--- |
-| `vc sync <video> <audio> [-o <out>] [--max-offset <sec>] [--dry-run] [--audio-enhance <preset>] [--json]` | Cross-correlate external audio against scratch video audio (GCC-PHAT) and mux in sync. |
-| `vc audio <input> [-o <out>] [--preset clean\|studio\|off] [--json]` | Deterministic audio mastering (denoise, EQ, de-ess, EBU R128 loudness normalization). |
-| `vc transcribe <input> --groq --json` | Fast Groq Whisper (`GROQ_API_KEY`, `whisper-large-v3-turbo`) with automatic long-audio chunking and JSON output (`workdir`, indexed `words`, `cutCandidates`). |
-| `vc schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
-| `vc diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
-| `vc feedback list [workdir] [--json]` / `vc feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `vc edit` (includes annotated frame PNGs). |
-| `vc produce <input> --no-llm --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path> --clip-window <start:end>` | Fully deterministic render with zero internal LLM calls. |
+| `ve sync <video> <audio> [-o <out>] [--max-offset <sec>] [--dry-run] [--audio-enhance <preset>] [--json]` | Cross-correlate external audio against scratch video audio (GCC-PHAT) and mux in sync. |
+| `ve audio <input> [-o <out>] [--preset clean\|studio\|off] [--json]` | Deterministic audio mastering (denoise, EQ, de-ess, EBU R128 loudness normalization). |
+| `ve transcribe <input> --groq --json` | Fast Groq Whisper (`GROQ_API_KEY`, `whisper-large-v3-turbo`) with automatic long-audio chunking and JSON output (`workdir`, indexed `words`, `cutCandidates`). |
+| `ve schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
+| `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
+| `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
+| `ve produce <input> --no-llm --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path> --clip-window <start:end>` | Fully deterministic render with zero internal LLM calls. |

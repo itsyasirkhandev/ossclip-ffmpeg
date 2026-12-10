@@ -6,7 +6,7 @@ import { z } from "zod/v4";
 import { CleanupLevelSchema, COVER_MAX_WORDS, buildCutCandidates } from "@ossclip/core";
 import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@ossclip/renderer";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
-import { registerVcCommands } from "./program-vc-commands";
+import { registerVeCommands } from "./program-ve-commands";
 import { expandHome } from "./paths";
 import { phaseBucketProps } from "./phase-timing";
 import { produce } from "./produce";
@@ -588,5 +588,5 @@ export function registerSecondaryCommands(
       console.log(`anonymous id: ${state.anonymousId}`);
     });
 
-  registerVcCommands(program);
+  registerVeCommands(program);
 }

@@ -23,7 +23,7 @@
     "node": ">=22"
   },
   "bin": {
-    "vc": "./bin/ossclip.mjs",
+    "ve": "./bin/ossclip.mjs",
     "ossclip": "./bin/ossclip.mjs",
     "osscliper": "./bin/ossclip.mjs"
   },
@@ -34,7 +34,7 @@
     "editor-dist"
   ],
   "scripts": {
-    "vc": "tsx src/index.ts",
+    "ve": "tsx src/index.ts",
     "ossclip": "tsx src/index.ts",
     "osscliper": "tsx src/index.ts",
     "prepack": "pnpm --filter @ossclip/editor build && node scripts/prepack.mjs"

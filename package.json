@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "description": "ossclip \u2014 local-first CLI video producer (monorepo)",
   "scripts": {
-    "vc": "tsx apps/cli/src/index.ts",
+    "ve": "tsx apps/cli/src/index.ts",
     "test": "vitest run",
     "ossclip": "tsx apps/cli/src/index.ts",
     "osscliper": "tsx apps/cli/src/index.ts",
