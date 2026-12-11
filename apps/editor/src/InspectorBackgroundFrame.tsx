@@ -333,6 +333,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
             type="checkbox"
             role="switch"
             {...({ switch: "" } as Record<string, string>)}
+            aria-label="Enable background"
             data-testid="frame-enable-toggle"
             aria-checked={active}
             checked={active}
@@ -346,6 +347,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
             }}
           />
           <span
+            aria-hidden="true"
             className="ossclip-switch-track"
             style={{
               background: active ? "var(--accent-select)" : "var(--bg-input)",

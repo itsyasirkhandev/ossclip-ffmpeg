@@ -29,7 +29,7 @@ export const GRAPHIC_EDITOR_ICONS = {
 export const modalPanelStyle: React.CSSProperties = {
   width: "min(1140px, calc(100vw - 32px))",
   maxWidth: "calc(100vw - 32px)",
-  height: "min(760px, calc(100vh - 32px))",
+  height: "min(760px, calc(100dvh - 32px))",
   maxHeight: "calc(100dvh - 32px)",
   padding: 0,
   overflow: "hidden",

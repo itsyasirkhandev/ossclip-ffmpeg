@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { onImeSafeEnter } from "./editorApi";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import { logoCandidateUrl, type SuggestionChip } from "./overlayLane";
 import { addLibraryOverlay, stageOverlayEntry } from "./overlayTrayApi";
@@ -79,9 +80,7 @@ const SuggestionFormFields: React.FC<{
         type="text"
         value={name}
         onChange={(e) => onNameChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onSubmit();
-        }}
+        onKeyDown={(e) => onImeSafeEnter(e, onSubmit)}
         style={textInput}
       />
     </label>
