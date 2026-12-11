@@ -9,8 +9,13 @@ import {
   fallbackProviderName,
   loadConfig,
   loadFeedbackFile,
+  mapFromKeptSpans,
   saveFeedbackFile,
+  type FeedbackComment,
+  type FeedbackProductionContext,
   type FeedbackRenderPropsContext,
+  type FeedbackRevisionPlan,
+  type FeedbackTranscriptContext,
   type LlmProvider,
   type OverrideDoc,
 } from "@ossclip/core";
@@ -73,22 +78,140 @@ async function resolveFeedbackProvider(workdir: string): Promise<LlmProvider> {
   return createTieredProvider(state.provider, buildFeedbackProviderOptions(commandArgs ?? [], state.provider));
 }
 
+function asObject<T>(raw: unknown): T | undefined {
+  return typeof raw === "object" && raw !== null ? (raw as T) : undefined;
+}
+
 async function loadApplyContext(workdir: string): Promise<{
   renderProps: FeedbackRenderPropsContext;
   overrideDoc: OverrideDoc;
+  transcript: FeedbackTranscriptContext | undefined;
+  production: FeedbackProductionContext | undefined;
 }> {
-  let renderProps: FeedbackRenderPropsContext = {};
-  const rawProps = await readOptionalJson(join(workdir, "render-props.json"));
-  if (typeof rawProps === "object" && rawProps !== null) {
-    renderProps = rawProps as FeedbackRenderPropsContext;
+  const [rawProps, rawOverrides, rawTranscript, rawProduction] = await Promise.all([
+    readOptionalJson(join(workdir, "render-props.json")),
+    readOptionalJson(join(workdir, "overrides.json")),
+    readOptionalJson(join(workdir, "transcript.json")),
+    readOptionalJson(join(workdir, "production.json")),
+  ]);
+  const renderProps = asObject<FeedbackRenderPropsContext>(rawProps) ?? {};
+  const parsedOverrides = rawOverrides !== null ? OverrideDocSchema.safeParse(rawOverrides) : null;
+  const overrideDoc = parsedOverrides?.success ? parsedOverrides.data : OverrideDocSchema.parse({});
+  return {
+    renderProps,
+    overrideDoc,
+    transcript: asObject<FeedbackTranscriptContext>(rawTranscript),
+    production: asObject<FeedbackProductionContext>(rawProduction),
+  };
+}
+
+function hasGlobalVisualChange(plan: FeedbackRevisionPlan): boolean {
+  return [
+    plan.captionTheme,
+    plan.captionsHidden,
+    plan.graphicsHidden,
+    plan.colorGrade,
+    plan.frameStylePatch,
+    plan.themePatch,
+  ].some((v) => v !== undefined);
+}
+
+function hasTimelineStructureChange(plan: FeedbackRevisionPlan): boolean {
+  if (plan.cleanupPatch !== undefined) return true;
+  return [
+    plan.hiddenRedactionsToAdd,
+    plan.hiddenScreenFocusToAdd,
+    plan.cutsToAdd,
+    plan.cutsToRemoveIndices,
+    plan.splitsToAdd,
+    plan.takeLooksToAdd,
+    plan.sfxAdded,
+    plan.sfxEdits,
+    plan.overlayAdded,
+    plan.overlayEdits,
+    plan.captionRangeEditsToAdd,
+    plan.captionLineTimingPatches,
+  ].some((arr) => arr.length > 0);
+}
+
+function shouldInvalidateAllChunks(plan: FeedbackRevisionPlan): boolean {
+  return hasGlobalVisualChange(plan) || hasTimelineStructureChange(plan);
+}
+
+function mapSourceWindowsToOutput(
+  windows: readonly { srcStart: number; srcEnd: number }[],
+  spans: FeedbackRenderPropsContext["spans"],
+): { startSec: number; endSec: number }[] {
+  if (windows.length === 0) return [];
+  const map = spans && spans.length > 0 ? mapFromKeptSpans(spans) : null;
+  return windows.map((w) =>
+    map === null
+      ? { startSec: w.srcStart, endSec: w.srcEnd }
+      : { startSec: map.toOutputClamped(w.srcStart), endSec: map.toOutputClamped(w.srcEnd) },
+  );
+}
+
+function captionKeyWindows(
+  edits: readonly { key: string }[],
+): { srcStart: number; srcEnd: number }[] {
+  const out: { srcStart: number; srcEnd: number }[] = [];
+  for (const item of edits) {
+    const ms = Number(item.key.slice(1));
+    if (!Number.isFinite(ms) || ms < 0) continue;
+    const sec = ms / 1000;
+    out.push({ srcStart: Math.max(0, sec - 0.5), srcEnd: sec + 0.5 });
   }
-  let overrideDoc = OverrideDocSchema.parse({});
-  const rawOverrides = await readOptionalJson(join(workdir, "overrides.json"));
-  if (rawOverrides !== null) {
-    const parsed = OverrideDocSchema.safeParse(rawOverrides);
-    if (parsed.success) overrideDoc = parsed.data;
-  }
-  return { renderProps, overrideDoc };
+  return out;
+}
+
+function removedZoomRanges(
+  removeIds: readonly string[],
+  overrideDoc: OverrideDoc,
+  renderProps: FeedbackRenderPropsContext,
+): { startSec: number; endSec: number }[] {
+  if (removeIds.length === 0) return [];
+  const removeSet = new Set(removeIds);
+  const existing = (overrideDoc.zoomRegions ?? renderProps.zoomRegions ?? []) as readonly {
+    id?: string;
+    startSec?: number;
+    endSec?: number;
+  }[];
+  return existing
+    .filter((z) => z.id !== undefined && removeSet.has(z.id) && z.startSec !== undefined && z.endSec !== undefined)
+    .map((z) => ({ startSec: z.startSec!, endSec: z.endSec! }));
+}
+
+function collectInvalidationRanges(
+  plan: FeedbackRevisionPlan,
+  openComments: readonly FeedbackComment[],
+  resolvedSet: ReadonlySet<string>,
+  renderProps: FeedbackRenderPropsContext,
+  overrideDoc: OverrideDoc,
+): { startSec: number; endSec?: number }[] {
+  const patchedIds = new Set(plan.scenePatches.map((p) => p.sceneId));
+  const sceneRanges = (renderProps.sceneCues ?? [])
+    .filter((cue) => cue.id !== undefined && patchedIds.has(cue.id) && cue.startSec !== undefined && cue.endSec !== undefined)
+    .map((cue) => ({ startSec: cue.startSec!, endSec: cue.endSec! }));
+  const movedSceneWindows = plan.scenePatches
+    .map((p) => p.timing)
+    .filter((t): t is { srcStart: number; srcEnd: number } => t !== undefined && t.srcEnd > t.srcStart);
+  const srcWindows = [
+    ...plan.redactionsToAdd,
+    ...plan.screenFocusToAdd,
+    ...plan.addedScenesToAdd,
+    ...movedSceneWindows,
+    ...captionKeyWindows(plan.captionEditsToAdd),
+    ...captionKeyWindows(plan.captionWordsToHide),
+  ];
+  return [
+    ...openComments
+      .filter((c) => resolvedSet.has(c.id))
+      .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
+    ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
+    ...removedZoomRanges(plan.zoomRegionIdsToRemove, overrideDoc, renderProps),
+    ...sceneRanges,
+    ...mapSourceWindowsToOutput(srcWindows, renderProps.spans),
+  ];
 }
 
 export async function applyOpenFeedback(
@@ -115,8 +238,10 @@ export async function applyOpenFeedback(
     };
   }
 
-  const { renderProps, overrideDoc } = await loadApplyContext(dir);
-  const provider = opts.provider ?? (await resolveFeedbackProvider(dir));
+  const [{ renderProps, overrideDoc, transcript, production }, provider] = await Promise.all([
+    loadApplyContext(dir),
+    opts.provider ? Promise.resolve(opts.provider) : resolveFeedbackProvider(dir),
+  ]);
 
   const { plan, updatedDoc, resolvedIds } = await applyFeedbackWithProvider({
     provider,
@@ -124,6 +249,8 @@ export async function applyOpenFeedback(
     workdir: dir,
     renderProps,
     overrideDoc,
+    ...(transcript !== undefined ? { transcript } : {}),
+    ...(production !== undefined ? { production } : {}),
   });
 
   await writeFile(join(dir, "overrides.json"), `${JSON.stringify(updatedDoc, null, 2)}\n`, "utf8");
@@ -138,25 +265,12 @@ export async function applyOpenFeedback(
   }
 
   if (opts.worker !== undefined) {
-    if (
-      plan.captionTheme !== undefined ||
-      plan.themePatch !== undefined ||
-      plan.hiddenRedactionsToAdd.length > 0
-    ) {
+    if (shouldInvalidateAllChunks(plan)) {
       await opts.worker.invalidateAllChunks();
     } else {
-      const patchedIds = new Set(plan.scenePatches.map((p) => p.sceneId));
-      const sceneRanges = (renderProps.sceneCues ?? [])
-        .filter((cue) => cue.id !== undefined && patchedIds.has(cue.id) && cue.startSec !== undefined && cue.endSec !== undefined)
-        .map((cue) => ({ startSec: cue.startSec!, endSec: cue.endSec! }));
-      const ranges = [
-        ...openComments
-          .filter((c) => resolvedSet.has(c.id))
-          .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
-        ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
-        ...sceneRanges,
-      ];
-      await opts.worker.invalidateChunksForRanges(ranges);
+      await opts.worker.invalidateChunksForRanges(
+        collectInvalidationRanges(plan, openComments, resolvedSet, renderProps, overrideDoc),
+      );
     }
   }
 

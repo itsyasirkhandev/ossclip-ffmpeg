@@ -89,7 +89,88 @@ describe("feedback-apply", () => {
     expect(updated.captionWordsHidden.w6000).toEqual({ was: "uh" });
   });
 
-  it("calls LlmProvider with open feedback and snapshot media and returns resolvedIds", async () => {
+  it("applies global look, cuts, splits, cleanup, screen focus, take looks, sfx, overlays, and expanded scene/caption edits", () => {
+    const doc = {
+      ...emptyOverrideDoc(),
+      zoomRegions: [{ id: "zoom-old", startSec: 1, endSec: 3, x: 0.5, y: 0.5, scale: 1.3, speed: "mellow" as const, easing: "balanced" as const }],
+      cuts: [{ startSec: 1, endSec: 2, src: { startSec: 1, endSec: 2 } }],
+    };
+    const spans = [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }];
+    const plan = FeedbackRevisionPlanSchema.parse({
+      summary: "Full timeline edit",
+      captionsHidden: true,
+      graphicsHidden: true,
+      colorGrade: { enabled: true, preset: "warm", exposure: 0.15, saturation: 1.1 },
+      frameStylePatch: { backgroundType: "gradient", gradientStart: "#111111", gradientEnd: "#222222", padding: 20, radius: 16 },
+      scenePatches: [
+        {
+          sceneId: "scene-2",
+          hidden: false,
+          component: "StatCard",
+          timing: { srcStart: 5, srcEnd: 9 },
+          graphicRect: { x: 0.1, y: 0.1, w: 0.8, h: 0.6 },
+          video: { scale: 1.2, dx: 10, dy: -5, volume: 0.8 },
+          pip: { cornerRadius: 0.25, x: 0.7, y: 0.7 },
+          entrance: "pop",
+          transition: "fade",
+          textAnimation: "typewriter",
+          elementPatches: [{ elementId: "title", dx: 12, dy: -8, scale: 1.1 }],
+        },
+      ],
+      zoomRegionIdsToRemove: ["zoom-old"],
+      screenFocusToAdd: [
+        { srcStart: 3, srcEnd: 6, rect: { x: 0.2, y: 0.2, w: 0.4, h: 0.3 }, kind: "zoom+highlight", zoomScale: 1.8 },
+      ],
+      hiddenScreenFocusToAdd: ["auto-focus-1"],
+      takeLooksToAdd: [{ srcIn: 10, srcOut: 14, layout: "pip-bubble", captionY: 0.85 }],
+      cutsToRemoveIndices: [0],
+      cutsToAdd: [{ startSec: 15, endSec: 17 }],
+      splitsToAdd: [{ src: 12, ownFraming: true }],
+      cleanupPatch: {
+        reasons: [{ reason: "filler", keep: true }],
+        keepRanges: [{ srcIn: 6, srcOut: 7.5 }],
+        dismissRanges: [{ srcIn: 18, srcOut: 19 }],
+      },
+      sfxAdded: [{ soundId: "pop", word: 4, gain: 0.9 }],
+      sfxEdits: [{ placementKey: "whoosh@2", muted: true }],
+      overlayAdded: [{ entryId: "ov-1", word: 5, look: "card", durationSec: 2.5 }],
+      overlayEdits: [{ placementId: "ov-p-1", removed: true }],
+      captionRangeEditsToAdd: [{ fromKey: "w2000", toKey: "w3000", text: "Hello world", was: "helo world" }],
+      captionLineTimingPatches: [{ lineKey: "2.000-3.000", lead: -0.1, tail: 0.2 }],
+      resolvedIds: ["fb_1"],
+    });
+
+    const updated = applyFeedbackRevisionPlan(doc, plan, spans);
+    expect(updated.captionsHidden).toBe(true);
+    expect(updated.graphicsHidden).toBe(true);
+    expect(updated.colorGrade).toEqual({ preset: "warm", exposure: 0.15, saturation: 1.1 });
+    expect(updated.frameStyle?.padding).toBe(20);
+    expect(updated.frameStyle?.background).toMatchObject({ type: "gradient", start: "#111111", end: "#222222" });
+    expect(updated.scenes["scene-2"]?.component).toBe("StatCard");
+    expect(updated.scenes["scene-2"]?.timing).toEqual({ srcStart: 5, srcEnd: 9 });
+    expect(updated.scenes["scene-2"]?.video).toEqual({ scale: 1.2, dx: 10, dy: -5, volume: 0.8 });
+    expect(updated.scenes["scene-2"]?.pip).toEqual({ cornerRadius: 0.25, x: 0.7, y: 0.7 });
+    expect(updated.scenes["scene-2"]?.elements.title).toEqual({ dx: 12, dy: -8, scale: 1.1 });
+    expect(updated.zoomRegions).toEqual([]);
+    expect(updated.screenFocus).toHaveLength(1);
+    expect(updated.hiddenScreenFocus).toEqual(["auto-focus-1"]);
+    expect(updated.takeLooks).toHaveLength(1);
+    expect(updated.cuts).toEqual([{ startSec: 15, endSec: 17, src: { startSec: 15, endSec: 17 } }]);
+    expect(updated.splits).toHaveLength(1);
+    expect(updated.splits[0]?.src).toBe(12);
+    expect(updated.splits[0]?.ownFraming).toBe(true);
+    expect(updated.cleanup.reasons.filler).toBe(false);
+    expect(updated.cleanup.kept).toEqual([{ srcIn: 6, srcOut: 7.5 }]);
+    expect(updated.cleanup.dismissed).toEqual([{ srcIn: 18, srcOut: 19 }]);
+    expect(updated.sfx?.added).toHaveLength(1);
+    expect(updated.sfx?.edits["whoosh@2"]?.muted).toBe(true);
+    expect(updated.overlays?.added).toHaveLength(1);
+    expect(updated.overlays?.edits["ov-p-1"]?.removed).toBe(true);
+    expect(updated.captionRangeEdits).toHaveLength(1);
+    expect(updated.captionLineTiming["2.000-3.000"]).toEqual({ lead: -0.1, tail: 0.2 });
+  });
+
+  it("passes targeted transcript, removed spans, and compact scene cues to LlmProvider", async () => {
     const dir = await mkdtemp(join(tmpdir(), "ossclip-fb-apply-"));
     await mkdir(join(dir, "feedback"), { recursive: true });
     await writeFile(join(dir, "feedback", "fb_1.png"), "png-bytes");
@@ -136,7 +217,25 @@ describe("feedback-apply", () => {
           createdAt: new Date().toISOString(),
         },
       ],
-      renderProps: { captionTheme: "default", sceneCues: [] },
+      renderProps: {
+        captionTheme: "default",
+        spans: [{ srcIn: 0, srcOut: 100, outIn: 0, outOut: 100 }],
+        sceneCues: [
+          { id: "scene-near", kind: "graphic", component: "TitleCard", startSec: 4, endSec: 8, props: { title: "Near" } },
+          { id: "scene-far-plain", kind: "plain", startSec: 60, endSec: 80, props: { text: "Far" } },
+        ],
+      },
+      transcript: {
+        words: [
+          { text: "hello", start: 5.2, end: 5.6 },
+          { text: "far", start: 70, end: 70.5 },
+        ],
+      },
+      production: {
+        cutlist: [{ srcIn: 4.5, srcOut: 4.9, kind: "remove", reason: "filler" }],
+        sfx: { placements: [{ soundId: "pop", word: 0 }] },
+        overlays: { entries: [{ id: "ov1", name: "chart.png", kind: "image" }], placements: [] },
+      },
       overrideDoc: emptyOverrideDoc(),
     });
 
@@ -144,6 +243,11 @@ describe("feedback-apply", () => {
     expect(capturedReq!.media).toEqual([
       { filePath: join(dir, "feedback", "fb_1.png"), mimeType: "image/png" },
     ]);
+    expect(capturedReq!.user).toContain("nearbyTranscriptWords");
+    expect(capturedReq!.user).toContain("nearbyRemovedSpans");
+    expect(capturedReq!.user).toContain('"title": "Near"');
+    expect(capturedReq!.user).not.toContain('"text": "Far"');
+    expect(capturedReq!.user).toContain("chart.png");
     expect(result.resolvedIds).toEqual(["fb_1"]);
     expect(result.updatedDoc.zoomRegions).toHaveLength(1);
   });
