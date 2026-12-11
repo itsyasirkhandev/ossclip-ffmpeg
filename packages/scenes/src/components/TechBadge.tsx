@@ -89,7 +89,7 @@ export const TechBadge: React.FC<FittedSceneProps<z.infer<typeof TechBadgeProps>
   const icon = props.icon ?? "sparkles";
   const logoUrl = props.logoUrl?.trim();
   const resolvedLogoSrc = logoUrl
-    ? /^(https?:\/\/|data:)/.test(logoUrl)
+    ? /^(https?:\/\/|data:|\/)/.test(logoUrl)
       ? logoUrl
       : staticFile(logoUrl)
     : null;

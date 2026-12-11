@@ -56,3 +56,30 @@ export function rectOf(root: HTMLElement, sceneId: string, elementId: string): D
   });
   return new DOMRect(left, top, right - left, bottom - top);
 }
+
+export function sceneRectOf(root: HTMLElement, sceneId: string): DOMRect | null {
+  const wrap = root.querySelector<HTMLElement>(
+    `[data-edit-scene="${sceneId}"] [data-edit-graphic-wrap="${sceneId}"]`,
+  );
+  if (wrap && wrap.children.length > 0) {
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const child of Array.from(wrap.children)) {
+      const r = child.getBoundingClientRect();
+      if (r.width <= 0 && r.height <= 0) continue;
+      left = Math.min(left, r.left);
+      top = Math.min(top, r.top);
+      right = Math.max(right, r.right);
+      bottom = Math.max(bottom, r.bottom);
+    }
+    if (Number.isFinite(left) && right > left && bottom > top) {
+      return new DOMRect(left, top, right - left, bottom - top);
+    }
+  }
+  return (
+    root.querySelector<HTMLElement>(`[data-edit-scene="${sceneId}"]`)?.getBoundingClientRect() ??
+    null
+  );
+}

@@ -182,6 +182,53 @@ export function appendOverlayFilters(
   return { videoOutLabel: finalLabel, overlayInputs };
 }
 
+function sceneGraphicFadeFilters(
+  ent: FfmpegSceneGraphicSpec["entrance"],
+  tr: FfmpegSceneGraphicSpec["transition"],
+  enterDur: number,
+  fadeOutStart: number,
+  exitDur: number,
+): string {
+  const hasEnt = ent !== undefined && ent !== "default" && ent !== "none";
+  const hasEnterFade = hasEnt || (tr !== "none" && tr !== "wipe");
+  const hasExitFade = !(tr === "none" && !hasEnt);
+  const parts: string[] = [];
+  if (hasEnterFade) parts.push(`fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1`);
+  if (hasExitFade) parts.push(`fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1`);
+  return parts.length > 0 ? `${parts.join(",")},` : "";
+}
+
+function sceneGraphicPopScale(ent: FfmpegSceneGraphicSpec["entrance"], enterDur: number): string {
+  if (ent !== "pop") return "";
+  const d = enterDur.toFixed(3);
+  return `scale=w='trunc((iw*(0.88+0.12*min(1,t/${d})))/2)*2':h='trunc((ih*(0.88+0.12*min(1,t/${d})))/2)*2':eval=frame,`;
+}
+
+function sceneGraphicOverlayPos(
+  g: FfmpegSceneGraphicSpec,
+  box: { x: number; y: number; w: number; h: number },
+  enterDur: number,
+  exitDur: number,
+): { ox: string; oy: string } {
+  const ent = g.entrance;
+  const tr = g.transition;
+  const enterFrac = `max(0,1-(t-${g.startSec.toFixed(3)})/${enterDur.toFixed(3)})`;
+  const exitFrac = `max(0,1-(${g.endSec.toFixed(3)}-t)/${exitDur.toFixed(3)})`;
+  const xTerms: string[] = [String(box.x)];
+  if (ent === "pop") xTerms.push(`(${box.w}-w)/2`);
+  if (tr === "slide") xTerms.push(`round(48*pow(${enterFrac},2))`);
+  if (ent === "slide-left") xTerms.push(`round(36*pow(${enterFrac},2))`);
+
+  const yTerms: string[] = [String(box.y)];
+  if (ent === "pop") yTerms.push(`(${box.h}-h)/2`);
+  if (ent === "slide-up") {
+    yTerms.push(`round(28*pow(${enterFrac},2))`);
+  } else if (tr !== "none" && tr !== "fade" && tr !== "wipe") {
+    yTerms.push(`round(18*pow(${enterFrac},2)+18*pow(${exitFrac},2))`);
+  }
+  return { ox: xTerms.join("+"), oy: yTerms.join("+") };
+}
+
 function appendSingleSceneGraphic(
   filterParts: string[],
   sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>,
@@ -203,42 +250,27 @@ function appendSingleSceneGraphic(
     h: Math.max(2, Math.round(g.h)),
   };
 
-  const label = curLabel;
   let idx = nextIdx;
-
   const graphicIdx = idx++;
-  // Decode and scale static scene PNG once, then loop in memory for fade timing.
   sceneGraphicInputs.push({ filePath: g.filePath, loop: false });
   const gLabel = `[sgimg${i}]`;
   const sourcePrefix = g.isVideo === true ? "" : `${staticImageLoopPrefix(fps, dur)},`;
-  const tr = g.transition;
-  const fadeFilters =
-    tr === "none"
-      ? ""
-      : `fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1,fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1,`;
+  const fadeFilters = sceneGraphicFadeFilters(g.entrance, g.transition, enterDur, fadeOutStart, exitDur);
+  const popFilter = sceneGraphicPopScale(g.entrance, enterDur);
   const wipeDur = g.textAnimation === "typewriter" ? Math.min(1.2, dur * 0.5) : enterDur;
   const wipeFilter =
-    tr === "wipe" || g.textAnimation === "typewriter"
+    g.transition === "wipe" || g.textAnimation === "typewriter"
       ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*min(1,T/${Math.max(0.05, wipeDur).toFixed(3)})),alpha(X,Y),0)',`
       : "";
   filterParts.push(
     `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${sourcePrefix}` +
-      `${fadeFilters}${wipeFilter}` +
+      `${fadeFilters}${wipeFilter}${popFilter}` +
       `setpts=PTS+${g.startSec.toFixed(3)}/TB${gLabel}`,
   );
-  const enterRise = `18*pow(max(0,1-(t-${g.startSec.toFixed(3)})/${enterDur.toFixed(3)}),2)`;
-  const exitDrop = `18*pow(max(0,1-(${g.endSec.toFixed(3)}-t)/${exitDur.toFixed(3)}),2)`;
-  const slideX =
-    tr === "slide"
-      ? `${box.x}+round(48*pow(max(0,1-(t-${g.startSec.toFixed(3)})/${enterDur.toFixed(3)}),2))`
-      : String(box.x);
-  const oy =
-    tr === "none" || tr === "fade" || tr === "wipe"
-      ? String(box.y)
-      : `${box.y}+round(${enterRise}+${exitDrop})`;
+  const { ox, oy } = sceneGraphicOverlayPos(g, box, enterDur, exitDur);
   const nextLabel = `[vsg${i}]`;
   filterParts.push(
-    `${label}${gLabel}overlay=x='${slideX}':y='${oy}':enable='${enable}':eof_action=pass${nextLabel}`,
+    `${curLabel}${gLabel}overlay=x='${ox}':y='${oy}':enable='${enable}':eof_action=pass${nextLabel}`,
   );
   return { videoOutLabel: nextLabel, nextIdx: idx };
 }

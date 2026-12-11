@@ -17,3 +17,19 @@ $FF -y -f lavfi -i "aevalsrc='0.35*sin(2*PI*(180+520*t*t)*t)*min(1,2.5*t)':d=1.1
 $FF -y -f lavfi -i "aevalsrc='0.95*sin(2*PI*55*t)*exp(-2.5*t)+0.3*sin(2*PI*110*t)*exp(-4*t)':d=1.6" -af "alimiter=limit=0.9" "$OUT/boom-dramatic.wav"
 # tape-stop: 440->0 pitch slide via falling-rate expression
 $FF -y -f lavfi -i "aevalsrc='0.5*sin(2*PI*330*(t-2.2*t*t/2/1.1))*(1-t/1.1)':d=1.1" -af "lowpass=f=3000" "$OUT/tape-stop.wav"
+# vine-boom: punchy sub-bass thump with transient click
+$FF -y -f lavfi -i "aevalsrc='0.95*sin(2*PI*(62-22*t)*t)*exp(-3.2*t)+0.25*sin(2*PI*125*t)*exp(-9*t)':d=1.4" -af "alimiter=limit=0.92" "$OUT/vine-boom.wav"
+# swoosh-whip: crisp fast whip-pan swoosh
+$FF -y -f lavfi -i "anoisesrc=color=white:duration=0.35:seed=23" -af "highpass=f=700,lowpass=f=6500,afade=t=in:d=0.04,afade=t=out:st=0.12:d=0.23,volume=1.35" "$OUT/swoosh-whip.wav"
+# notification-ping: dual-tone social notification chime
+$FF -y -f lavfi -i "aevalsrc='0.45*sin(2*PI*987.77*t)*exp(-6*t)*(lt(t,0.12))+0.5*sin(2*PI*1318.5*t)*exp(-5*(t-0.11))*gte(t,0.11)':d=0.55" -af "alimiter=limit=0.9" "$OUT/notification-ping.wav"
+# camera-shutter: snappy mechanical shutter click
+$FF -y -f lavfi -i "anoisesrc=color=white:duration=0.25:seed=31" -af "highpass=f=1200,lowpass=f=8000,volume='if(lt(t,0.03),1.8,if(between(t,0.06,0.10),1.4,0.05))':eval=frame,afade=t=out:st=0.12:d=0.13" "$OUT/camera-shutter.wav"
+# glitch-burst: short digital stutter burst
+$FF -y -f lavfi -i "anoisesrc=color=pink:duration=0.35:seed=37" -af "highpass=f=400,lowpass=f=5000,volume='if(lt(mod(t,0.07),0.035),1.6,0.1)':eval=frame,afade=t=out:st=0.22:d=0.13" "$OUT/glitch-burst.wav"
+# coin-bling: rising two-note coin/reward chime
+$FF -y -f lavfi -i "aevalsrc='0.45*sin(2*PI*987.77*t)*exp(-8*t)*lt(t,0.09)+0.5*sin(2*PI*1318.51*t)*exp(-5*(t-0.08))*gte(t,0.08)':d=0.55" -af "alimiter=limit=0.9" "$OUT/coin-bling.wav"
+# success-chime: warm major-triad arpeggio chime
+$FF -y -f lavfi -i "aevalsrc='0.35*sin(2*PI*523.25*t)*exp(-4*t)+0.35*sin(2*PI*659.25*t)*exp(-4*max(0,t-0.08))*gte(t,0.08)+0.4*sin(2*PI*783.99*t)*exp(-3.5*max(0,t-0.16))*gte(t,0.16)':d=0.7" -af "alimiter=limit=0.9" "$OUT/success-chime.wav"
+# bass-drop: punchy pitch-dropping sub impact
+$FF -y -f lavfi -i "aevalsrc='0.9*sin(2*PI*(110-70*min(1,t/0.45))*t)*exp(-2.2*t)':d=1.1" -af "alimiter=limit=0.92" "$OUT/bass-drop.wav"

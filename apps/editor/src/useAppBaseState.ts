@@ -117,6 +117,19 @@ function useAppDismissals() {
   return { dismissedDrops, setDismissedDrops, dismissedMigration, setDismissedMigration };
 }
 
+function useSfxLibraryState() {
+  const [sfxLibrary, setSfxLibrary] = useState<SfxLibrarySound[]>([]);
+  useEffect(() => {
+    const onSfxChanged = (e: Event) => {
+      const detail = (e as CustomEvent<SfxLibrarySound[] | undefined>).detail;
+      if (Array.isArray(detail)) setSfxLibrary(detail);
+    };
+    window.addEventListener("ossclip:sfx-library-changed", onSfxChanged);
+    return () => window.removeEventListener("ossclip:sfx-library-changed", onSfxChanged);
+  }, []);
+  return [sfxLibrary, setSfxLibrary] as const;
+}
+
 function useAppProjectData() {
   const [renderProps, setRenderProps] = useState<RawRenderProps | null>(null);
   const [runInfo, setRunInfo] = useState<RunInfo | null>(null);
@@ -129,7 +142,7 @@ function useAppProjectData() {
     sfx: SfxPlan | null;
     words: { text: string; start: number; end: number }[] | null;
   }>({ sfx: null, words: null });
-  const [sfxLibrary, setSfxLibrary] = useState<SfxLibrarySound[]>([]);
+  const [sfxLibrary, setSfxLibrary] = useSfxLibraryState();
   const [lutMenu, setLutMenu] = useState<LutMenu>(EMPTY_LUT_MENU);
   const [sfxSelection, setSfxSelection] = useState<string | null>(null);
   const [autoRedactions, setAutoRedactions] = useState<Redaction[]>([]);

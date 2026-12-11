@@ -31,6 +31,7 @@ import {
   findRestorableScenes,
   resolveClockCallbacks,
 } from "./inspectorHelpers";
+import { InspectorIconPicker } from "./InspectorIconPicker";
 import { SceneVideoAudioSection } from "./InspectorSceneSections";
 
 const SceneHiddenElementsSection: React.FC<{
@@ -466,15 +467,25 @@ export const SceneInspectorView: React.FC<{
           </div>
         ) : null}
         {!isPlain && cue.component
-          ? scalarPropControls(cue.component).map((control) => (
-              <SceneScalarPropControlRow
-                key={control.key}
-                sceneId={selection.sceneId}
-                control={control}
-                rawValue={cue.props?.[control.key]}
-                edits={edits}
-              />
-            ))
+          ? scalarPropControls(cue.component).map((control) =>
+              cue.component === "TechBadge" && control.key === "icon" ? (
+                <InspectorIconPicker
+                  key={control.key}
+                  sceneId={selection.sceneId}
+                  iconValue={String(cue.props?.icon ?? control.fallback ?? "sparkles")}
+                  logoUrl={typeof cue.props?.logoUrl === "string" ? cue.props.logoUrl : ""}
+                  edits={edits}
+                />
+              ) : (
+                <SceneScalarPropControlRow
+                  key={control.key}
+                  sceneId={selection.sceneId}
+                  control={control}
+                  rawValue={cue.props?.[control.key]}
+                  edits={edits}
+                />
+              ),
+            )
           : null}
         <div style={row}>
           <span style={label}>Layout</span>

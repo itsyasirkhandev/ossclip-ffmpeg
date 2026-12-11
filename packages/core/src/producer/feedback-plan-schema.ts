@@ -263,6 +263,14 @@ export const FeedbackRevisionPlanSchema = z.object({
   captionRangeEditsToAdd: z.array(FeedbackCaptionRangeEditAddSchema).default([]),
   captionLineTimingPatches: z.array(FeedbackCaptionLineTimingPatchSchema).default([]),
   resolvedIds: z.array(z.string().trim().min(1)).default([]),
+  unresolvedNotes: z
+    .array(
+      z.object({
+        id: z.string().trim().min(1),
+        reason: z.string().trim().min(1),
+      }),
+    )
+    .default([]),
 });
 
 export type FeedbackRevisionPlan = z.infer<typeof FeedbackRevisionPlanSchema>;

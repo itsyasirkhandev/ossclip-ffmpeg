@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { captionKeyFor } from "../captions";
 import { GRADE_PRESETS } from "../color-grade";
+import { loadSfxLibrary } from "../sfx-pack";
 import type { FeedbackComment } from "../feedback";
 import type { OverrideDoc } from "../overrides-doc-schema";
 import { mapFromKeptSpans, type TimeMap } from "../timemap";
@@ -348,8 +349,6 @@ function collectTargetedElements(
     });
 }
 
-const AVAILABLE_SFX_IDS = ["pop", "ding", "click", "whoosh-soft", "whoosh-fast", "scratch", "error-buzz"];
-
 function buildGlobalProductionState(renderProps: FeedbackRenderPropsContext, overrideDoc: OverrideDoc) {
   return {
     captionTheme: overrideDoc.captionTheme ?? renderProps.captionTheme,
@@ -363,9 +362,15 @@ function buildGlobalProductionState(renderProps: FeedbackRenderPropsContext, ove
 
 function buildTrackAssetsContext(overrideDoc: OverrideDoc, production?: FeedbackProductionContext) {
   const entries = [...(production?.overlays?.entries ?? []), ...(overrideDoc.overlays?.entries ?? [])];
+  const sfxSounds = loadSfxLibrary().sounds;
   return {
     sfx: {
-      availableSoundIds: AVAILABLE_SFX_IDS,
+      availableSoundIds: sfxSounds.map((s) => s.id),
+      availableSounds: sfxSounds.map((s) => ({
+        id: s.id,
+        whenToUse: s.whenToUse,
+        tags: s.tags,
+      })),
       placements: production?.sfx?.placements ?? [],
       overrides: overrideDoc.sfx,
     },
@@ -442,6 +447,7 @@ function buildFeedbackPrompt(args: {
     "- captionEditsToAdd / captionWordsToHide / captionRangeEditsToAdd / captionLineTimingPatches / captionTheme / captionsHidden / graphicsHidden: edit/hide/re-time captions or toggle tracks.",
     `- colorGrade / frameStylePatch / themePatch: adjust global look (colorGrade presets: ${gradePresets}; frameStyle padding/radius/border/shadow/background/wallpaperNumber 1..17; theme colors/fonts).`,
     "Use spans to convert between output seconds and source seconds accurately. Only reference existing sceneIds, wordIndex values, and entryIds from currentProduction.",
+    "Only include a note's id in resolvedIds when you actually applied a fix for it. If a note cannot be resolved (for example missing asset, unsupported feature, or unclear request), omit its id from resolvedIds and add { id, reason } to unresolvedNotes explaining why it could not be resolved.",
   ].join(" ");
 
   const user = JSON.stringify(buildFeedbackUserPayload(args), null, 2);
@@ -460,6 +466,7 @@ export async function applyFeedbackWithProvider(args: {
   plan: FeedbackRevisionPlan;
   updatedDoc: OverrideDoc;
   resolvedIds: string[];
+  unresolvedNotes: Array<{ id: string; reason: string }>;
 }> {
   const openComments = args.comments.filter((c) => c.status === "open");
   if (openComments.length === 0) {
@@ -467,6 +474,7 @@ export async function applyFeedbackWithProvider(args: {
       plan: FeedbackRevisionPlanSchema.parse({ summary: "No open feedback notes to apply." }),
       updatedDoc: args.overrideDoc,
       resolvedIds: [],
+      unresolvedNotes: [],
     };
   }
 
@@ -489,10 +497,44 @@ export async function applyFeedbackWithProvider(args: {
 
   const updatedDoc = applyFeedbackRevisionPlan(args.overrideDoc, plan, args.renderProps.spans);
   const openSet = new Set(openComments.map((c) => c.id));
+  const unresolvedNotes = plan.unresolvedNotes.filter((u) => openSet.has(u.id));
+  const unresolvedSet = new Set(unresolvedNotes.map((u) => u.id));
+  const hasAnyPlanEdits =
+    plan.captionTheme !== undefined ||
+    plan.captionsHidden !== undefined ||
+    plan.graphicsHidden !== undefined ||
+    plan.colorGrade !== undefined ||
+    plan.frameStylePatch !== undefined ||
+    plan.themePatch !== undefined ||
+    plan.cleanupPatch !== undefined ||
+    [
+      plan.scenePatches,
+      plan.zoomRegionsToAdd,
+      plan.zoomRegionIdsToRemove,
+      plan.redactionsToAdd,
+      plan.hiddenRedactionsToAdd,
+      plan.screenFocusToAdd,
+      plan.hiddenScreenFocusToAdd,
+      plan.addedScenesToAdd,
+      plan.takeLooksToAdd,
+      plan.cutsToAdd,
+      plan.cutsToRemoveIndices,
+      plan.splitsToAdd,
+      plan.sfxAdded,
+      plan.sfxEdits,
+      plan.overlayAdded,
+      plan.overlayEdits,
+      plan.captionEditsToAdd,
+      plan.captionWordsToHide,
+      plan.captionRangeEditsToAdd,
+      plan.captionLineTimingPatches,
+    ].some((arr) => arr.length > 0);
   const resolvedIds =
     plan.resolvedIds.length > 0
-      ? plan.resolvedIds.filter((id) => openSet.has(id))
-      : openComments.map((c) => c.id);
+      ? plan.resolvedIds.filter((id) => openSet.has(id) && !unresolvedSet.has(id))
+      : unresolvedNotes.length === 0 && hasAnyPlanEdits
+        ? openComments.map((c) => c.id)
+        : [];
 
-  return { plan, updatedDoc, resolvedIds };
+  return { plan, updatedDoc, resolvedIds, unresolvedNotes };
 }

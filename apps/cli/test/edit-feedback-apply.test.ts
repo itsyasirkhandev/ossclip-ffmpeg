@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { FeedbackRevisionPlanSchema, addFeedbackComment, loadFeedbackFile } from "@ossclip/core";
+import { applyOpenFeedback } from "../src/edit-feedback-apply";
 import {
   SHARED_RECENTS,
   fixtureWorkdir,
@@ -76,4 +78,47 @@ describe("edit server feedback apply loop", () => {
     expect(overridesOnDisk).toBeDefined();
     expect(created.comment.id).toMatch(/^fb_/);
   });
+  it("keeps open feedback open and records aiNote when AI reports unresolvedNotes", async () => {
+    const dir = await fixtureWorkdir();
+    await writeFile(
+      join(dir, "render-props.json"),
+      JSON.stringify({
+        captionTheme: "default",
+        spans: [{ srcIn: 0, srcOut: 10, outIn: 0, outOut: 10 }],
+        sceneCues: [],
+      }),
+    );
+    const created = await addFeedbackComment(dir, {
+      chunkId: "chunk-0000",
+      timestampSec: 1,
+      frame: 30,
+      box: { x: 0.1, y: 0.1, w: 0.2, h: 0.2 },
+      note: "change icon to missing convex asset",
+    });
+
+    const mockUnresolvedProvider = {
+      name: "mock-unresolved",
+      complete: async () =>
+        FeedbackRevisionPlanSchema.parse({
+          summary: "Cannot resolve missing logo asset.",
+          resolvedIds: [],
+          unresolvedNotes: [
+            { id: created.id, reason: "Missing Convex logo asset in library." },
+          ],
+        }),
+    };
+
+    const result = await applyOpenFeedback(dir, { provider: mockUnresolvedProvider as never });
+    expect(result.appliedCount).toBe(0);
+    expect(result.resolvedIds).toEqual([]);
+    expect(result.unresolvedNotes).toEqual([
+      { id: created.id, reason: "Missing Convex logo asset in library." },
+    ]);
+
+    const saved = await loadFeedbackFile(dir);
+    expect(saved.comments).toHaveLength(1);
+    expect(saved.comments[0]?.status).toBe("open");
+    expect(saved.comments[0]?.aiNote).toBe("Missing Convex logo asset in library.");
+  });
+
 });

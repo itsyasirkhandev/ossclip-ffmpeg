@@ -20,7 +20,7 @@ import {
   moveElementDrag,
   moveElementResize,
 } from "./overlayElementHandlers";
-import { findEditableFrom, findVideoFrom, rectOf } from "./hitTest";
+import { findEditableFrom, findVideoFrom, rectOf, sceneRectOf } from "./hitTest";
 import { blurTypingElement, elementBelow } from "./overlayUtils";
 import type { GraphicRect } from "./useEdits";
 import {
@@ -149,10 +149,9 @@ function tryStartSceneBoxDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEve
     e.target instanceof Element ? e.target.closest<HTMLElement>("[data-box-handle]") : null;
   const handleSel = ctx.selectionRef.current;
   if (!handleEl || !handleSel || handleSel.elementId) return false;
-  const node = stage.querySelector<HTMLElement>(`[data-edit-scene="${handleSel.sceneId}"]`);
+  const r = sceneRectOf(stage, handleSel.sceneId);
   const canvas = ctx.canvasBox();
-  if (node && canvas) {
-    const r = node.getBoundingClientRect();
+  if (r && canvas) {
     ctx.rectMoveAltKeyRef.current = null;
     ctx.rectDragRef.current = {
       sceneId: handleSel.sceneId,

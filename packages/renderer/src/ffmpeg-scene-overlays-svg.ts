@@ -105,11 +105,11 @@ function renderTechBadgeIcon(
   return wrapWithEdit(badgeSvg, edits, "icon", iconBoxX + 35, iconBoxY + 35);
 }
 
-export function renderTechBadge({ props, theme, width, edits }: RenderContext): RenderedBlock {
+export function renderTechBadge({ props, theme, width, edits, screenshotDataUri }: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
   const icon = asString(props.icon) || "sparkles";
-  const logoUrl = asString(props.logoUrl).trim();
+  const logoUrl = screenshotDataUri ?? asString(props.logoUrl).trim();
   const accent = badgeToneColor(asString(props.tone) || "accent", theme);
 
   const hasIcon = (Boolean(logoUrl) || icon !== "none") && !isHidden(edits, "icon");

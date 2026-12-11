@@ -10,6 +10,9 @@ import {
   ProductionOverlaysSchema,
   ProductionSfxSchema,
   addLibraryEntry,
+  addUserSfxSound,
+  deleteUserSfxSound,
+  updateUserSfxSound,
   imageSize,
   loadConfig,
   loadLutLibrary,
@@ -91,6 +94,78 @@ async function handleGetSfxPlan(ctx: EditContext, send: SendFn): Promise<void> {
     sfx: parsedSfx.success ? parsedSfx.data : null,
     words: words === null ? null : words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
   });
+}
+
+
+const SfxAddBodySchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  whenToUse: z.string().min(1).max(200),
+  tags: z.array(z.string()).optional(),
+  gain: z.number().min(0).max(2).optional(),
+  data: z.string().min(1),
+  ext: z.string().optional(),
+});
+
+const SfxUpdateBodySchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]+$/),
+  whenToUse: z.string().min(1).max(200).optional(),
+  tags: z.array(z.string()).optional(),
+  gain: z.number().min(0).max(2).optional(),
+});
+
+function formatSfxSoundMeta(sound: ReturnType<EditContext["sfxLibrary"]>["sounds"][number]) {
+  return {
+    id: sound.id,
+    whenToUse: sound.whenToUse,
+    tags: sound.tags,
+    gain: sound.gain,
+    ...(sound.durationSec !== undefined ? { durationSec: sound.durationSec } : {}),
+    packName: sound.packName,
+  };
+}
+
+async function handlePostSfxLibrary(req: IncomingMessage, send: SendFn): Promise<void> {
+  const data = await readValidatedJson(req, send, SfxAddBodySchema, 8 * 1024 * 1024, "audio file too large");
+  if (data === null) return;
+  try {
+    const audioBytes = Buffer.from(data.data, "base64");
+    const sound = addUserSfxSound({
+      id: data.id,
+      whenToUse: data.whenToUse,
+      tags: data.tags,
+      gain: data.gain,
+      audioBytes,
+      ext: data.ext,
+    });
+    send(201, { sound: formatSfxSoundMeta(sound) });
+  } catch (err) {
+    send(400, { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+async function handlePatchSfxLibrary(req: IncomingMessage, send: SendFn): Promise<void> {
+  const data = await readValidatedJson(req, send, SfxUpdateBodySchema, 64 * 1024);
+  if (data === null) return;
+  try {
+    const sound = updateUserSfxSound({
+      id: data.id,
+      whenToUse: data.whenToUse,
+      tags: data.tags,
+      gain: data.gain,
+    });
+    if (!sound) return send(404, { error: `no sound "${data.id}" in the library` });
+    send(200, { sound: formatSfxSoundMeta(sound) });
+  } catch (err) {
+    send(400, { error: err instanceof Error ? err.message : String(err) });
+  }
+}
+
+function handleDeleteSfxLibrary(url: URL, send: SendFn): void {
+  const id = url.searchParams.get("id") ?? "";
+  if (!id) return send(400, { error: "missing id" });
+  const removed = deleteUserSfxSound({ id });
+  if (!removed) return send(404, { error: `no sound "${id}" in the library` });
+  send(200, { ok: true });
 }
 
 function handleGetSfxLibrary(ctx: EditContext, send: SendFn): void {
@@ -381,6 +456,9 @@ type MediaHandler = (
 const MEDIA_ROUTES: Record<string, MediaHandler> = {
   "GET /api/sfx/plan": (ctx, _req, _res, _url, send) => handleGetSfxPlan(ctx, send),
   "GET /api/sfx/library": (ctx, _req, _res, _url, send) => handleGetSfxLibrary(ctx, send),
+  "POST /api/sfx/library": (_ctx, req, _res, _url, send) => handlePostSfxLibrary(req, send),
+  "PATCH /api/sfx/library": (_ctx, req, _res, _url, send) => handlePatchSfxLibrary(req, send),
+  "DELETE /api/sfx/library": (_ctx, _req, _res, url, send) => handleDeleteSfxLibrary(url, send),
   "GET /api/luts": (ctx, _req, _res, _url, send) => handleGetLuts(ctx, send),
   "GET /api/sfx/audio": (ctx, req, res, url, send) => handleGetSfxAudio(ctx, req, res, url, send),
   "GET /api/library": (ctx, _req, _res, _url, send) => send(200, { entries: ctx.overlayLibrary().map(ctx.libraryEntryMeta) }),

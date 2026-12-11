@@ -20,7 +20,9 @@ export const StatCard: React.FC<{
         alignItems: "center",
         gap: 30,
         fontFamily: theme.fontDisplay,
-        width: "100%",
+        width: "fit-content",
+        maxWidth: "100%",
+        margin: "0 auto",
         padding: "0 30px",
       }}
     >
@@ -31,7 +33,7 @@ export const StatCard: React.FC<{
           alignItems: "center",
           justifyContent: "space-between",
           gap: 40,
-          width: "100%",
+          maxWidth: "100%",
           background: inverted ? "#141B24" : theme.cardBg,
           color: theme.fg,
           border: `2px solid ${inverted ? theme.accent : theme.cardBorder}`,

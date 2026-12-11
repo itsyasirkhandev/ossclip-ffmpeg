@@ -36,6 +36,7 @@ export interface FeedbackComment {
   box: FeedbackBox;
   note: string;
   status: "open" | "resolved";
+  aiNote?: string;
   createdAt: string;
   snapshotPath?: string;
   target?: FeedbackTarget;
@@ -170,6 +171,7 @@ export interface ApplyFeedbackResult {
   ok: boolean;
   appliedCount: number;
   resolvedIds: string[];
+  unresolvedNotes?: Array<{ id: string; reason: string }>;
   summary: string;
   provider: string;
   updatedDoc?: OverrideDoc;

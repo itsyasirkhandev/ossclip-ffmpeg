@@ -221,6 +221,7 @@ export async function applyOpenFeedback(
   ok: true;
   appliedCount: number;
   resolvedIds: string[];
+  unresolvedNotes: Array<{ id: string; reason: string }>;
   summary: string;
   provider: string;
   updatedDoc?: OverrideDoc;
@@ -233,6 +234,7 @@ export async function applyOpenFeedback(
       ok: true,
       appliedCount: 0,
       resolvedIds: [],
+      unresolvedNotes: [],
       summary: "No open feedback notes.",
       provider: "none",
     };
@@ -243,7 +245,7 @@ export async function applyOpenFeedback(
     opts.provider ? Promise.resolve(opts.provider) : resolveFeedbackProvider(dir),
   ]);
 
-  const { plan, updatedDoc, resolvedIds } = await applyFeedbackWithProvider({
+  const { plan, updatedDoc, resolvedIds, unresolvedNotes } = await applyFeedbackWithProvider({
     provider,
     comments: openComments,
     workdir: dir,
@@ -255,14 +257,25 @@ export async function applyOpenFeedback(
 
   await writeFile(join(dir, "overrides.json"), `${JSON.stringify(updatedDoc, null, 2)}\n`, "utf8");
   const resolvedSet = new Set(resolvedIds);
-  if (resolvedSet.size > 0) {
-    await saveFeedbackFile(dir, {
-      version: 1,
-      comments: doc.comments.map((c) =>
-        resolvedSet.has(c.id) ? { ...c, status: "resolved" as const } : c,
-      ),
-    });
-  }
+  const unresolvedMap = new Map(unresolvedNotes.map((u) => [u.id, u.reason]));
+  const fallbackNote =
+    resolvedSet.size === 0 && unresolvedMap.size === 0 && plan.summary.trim().length > 0
+      ? plan.summary.trim()
+      : undefined;
+  const nextComments = doc.comments.map((c) => {
+    if (resolvedSet.has(c.id)) {
+      const { aiNote: _cleared, ...rest } = c;
+      return { ...rest, status: "resolved" as const };
+    }
+    if (c.status === "open") {
+      const reason = unresolvedMap.get(c.id) ?? fallbackNote;
+      if (reason !== undefined) {
+        return { ...c, status: "open" as const, aiNote: reason };
+      }
+    }
+    return c;
+  });
+  await saveFeedbackFile(dir, { version: 1, comments: nextComments });
 
   if (opts.worker !== undefined) {
     if (shouldInvalidateAllChunks(plan)) {
@@ -278,6 +291,7 @@ export async function applyOpenFeedback(
     ok: true,
     appliedCount: resolvedIds.length,
     resolvedIds,
+    unresolvedNotes,
     summary: plan.summary,
     provider: provider.name,
     updatedDoc,

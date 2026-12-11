@@ -1,6 +1,6 @@
 import type { OverlayCue, Redaction, ResolvedRedaction, SceneCue, ZoomRegion } from "@ossclip/core/browser";
 import type { FeedbackBox, FeedbackTarget } from "./feedbackApi";
-import { findEditableFrom, rectOf } from "./hitTest";
+import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";
 import type { OverlayMarker } from "./overlayLane";
 import type { SfxMarker } from "./sfxLane";
 
@@ -166,15 +166,25 @@ function seedFromRedaction(
   };
 }
 
-function seedFromScene(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackDraftSeed {
+function seedSceneBox(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackBox {
   const stageRect = stageEl?.getBoundingClientRect() ?? null;
-  const elBox = elementId && stageEl ? boxFromDomRect(rectOf(stageEl, cue.id, elementId), stageRect) : null;
-  const sceneBox = cue.graphicRect ? boxFromRect(cue.graphicRect) : DEFAULT_CENTER_BOX;
+  if (elementId && stageEl) {
+    const elBox = boxFromDomRect(rectOf(stageEl, cue.id, elementId), stageRect);
+    if (elBox) return elBox;
+  }
+  if (!elementId && stageEl) {
+    const domSceneBox = boxFromDomRect(sceneRectOf(stageEl, cue.id), stageRect);
+    if (domSceneBox) return domSceneBox;
+  }
+  return cue.graphicRect ? boxFromRect(cue.graphicRect) : DEFAULT_CENTER_BOX;
+}
+
+function seedFromScene(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackDraftSeed {
   const baseLabel = cue.kind !== "plain" ? (cue.component ?? "Graphic") : "Scene";
   return {
     timestampSec: Math.max(0, cue.startSec),
     endTimestampSec: Math.max(cue.startSec + 0.2, cue.endSec),
-    box: elBox ?? sceneBox,
+    box: seedSceneBox(cue, elementId, stageEl),
     target: {
       kind: elementId ? "element" : "scene",
       id: cue.id,
