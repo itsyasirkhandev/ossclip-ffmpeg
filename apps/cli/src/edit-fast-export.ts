@@ -132,8 +132,10 @@ export async function needsCutsReplan(
   }
 
   const cutsHash = hashCutsAndCleanup(overrideDoc);
-  const propsHash = await hashFileText(propsPath);
-  const recorded = await readCutsSyncRecord(workdir);
+  const [propsHash, recorded] = await Promise.all([
+    hashFileText(propsPath),
+    readCutsSyncRecord(workdir),
+  ]);
 
   if (recorded !== null) {
     const inSync = recorded.cutsHash === cutsHash && recorded.propsHash === propsHash;
