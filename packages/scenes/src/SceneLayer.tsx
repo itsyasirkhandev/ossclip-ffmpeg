@@ -142,7 +142,7 @@ const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.React
   return <div style={ENTRANCE_STYLES[preset](p)}>{children}</div>;
 };
 
-export function resolveContainerEntrance(cue: Pick<SceneCue, "transition" | "entrance">): {
+function resolveContainerEntrance(cue: Pick<SceneCue, "transition" | "entrance">): {
   gated: boolean;
   preset: EntrancePreset | undefined;
 } {
