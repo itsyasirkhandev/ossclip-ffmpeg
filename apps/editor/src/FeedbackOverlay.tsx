@@ -1,20 +1,26 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
+import { FeedbackNotePopover, type PendingFeedbackDraft } from "./FeedbackNotePopover";
 import type { OverrideDoc } from "@ossclip/core/browser";
 import type { PlayerRef } from "@remotion/player";
 import {
-  chunkIdForTimestamp,
-  createFeedbackCommentApi,
   deleteFeedbackCommentApi,
   applyFeedbackWithAiApi,
   fetchFeedbackComments,
-  formatFeedbackTime,
+  isCommentVisibleAtTime,
   normalizeDragBox,
   updateFeedbackStatusApi,
   type DragPoint,
   type FeedbackBox,
   type FeedbackComment,
 } from "./feedbackApi";
+import {
+  detectStageTargetAtPointOrBox,
+  seedFromCurrentSelection,
+  selectionSignature,
+  type FeedbackDraftSeed,
+  type FeedbackTargetSource,
+} from "./feedbackTarget";
 
 export interface FeedbackOverlayProps {
   stageRef: React.RefObject<HTMLDivElement | null>;
@@ -24,6 +30,7 @@ export interface FeedbackOverlayProps {
   onExitMode: () => void;
   comments: readonly FeedbackComment[];
   onCommentCreated: (comment: FeedbackComment) => void;
+  targetSource?: FeedbackTargetSource;
 }
 
 export interface FeedbackControlsProps {
@@ -38,12 +45,6 @@ export interface FeedbackControlsProps {
   onSeek: (timestampSec: number) => void;
   onToggleResolve: (comment: FeedbackComment) => void;
   onDelete: (id: string) => void;
-}
-
-interface PendingDraft {
-  box: FeedbackBox;
-  timestampSec: number;
-  frame: number;
 }
 
 const overlayLayerStyle: React.CSSProperties = {
@@ -61,41 +62,24 @@ const passiveLayerStyle: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-const popoverStyle: React.CSSProperties = {
+const hintBannerStyle: React.CSSProperties = {
   position: "absolute",
-  zIndex: 30,
-  width: 280,
+  top: 10,
+  left: "50%",
+  transform: "translateX(-50%)",
+  zIndex: 28,
+  display: "inline-flex",
+  alignItems: "center",
+  gap: 8,
+  padding: "5px 10px",
+  borderRadius: "var(--radius-md)",
   background: "var(--bg-modal)",
   border: "1px solid var(--accent-brand)",
-  borderRadius: "var(--radius-lg)",
-  padding: 12,
-  boxShadow: "var(--shadow-modal)",
+  boxShadow: "var(--shadow-menu)",
   color: "var(--text-primary)",
-  fontSize: 12,
-  cursor: "default",
-};
-
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  background: "var(--bg-input)",
-  border: "1px solid var(--border-input)",
-  borderRadius: "var(--radius-md)",
-  color: "var(--text-primary)",
-  padding: "6px 8px",
-  fontSize: 12,
-  fontFamily: "inherit",
-  resize: "vertical",
-};
-
-const badgeRowStyle: React.CSSProperties = {
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  marginBottom: 6,
-  color: "var(--accent-brand)",
-  fontWeight: 600,
   fontSize: 11,
+  whiteSpace: "nowrap",
+  maxWidth: "92%",
 };
 
 function boxPercentStyle(box: FeedbackBox, borderColor: string, dashed: boolean): React.CSSProperties {
@@ -112,142 +96,61 @@ function boxPercentStyle(box: FeedbackBox, borderColor: string, dashed: boolean)
   };
 }
 
-function popoverPositionFor(box: FeedbackBox): React.CSSProperties {
-  const leftPct = Math.min(Math.max(box.x * 100, 2), 48);
-  const belowPct = (box.y + box.h) * 100 + 2;
-  const topPct = belowPct < 68 ? belowPct : Math.max(2, box.y * 100 - 30);
-  return { left: `${leftPct}%`, top: `${topPct}%` };
-}
-
-function resolveEndTimestamp(timestampSec: number, durationText: string): number | undefined {
-  const parsed = Number.parseFloat(durationText);
-  return Number.isFinite(parsed) && parsed > 0 ? timestampSec + parsed : undefined;
-}
-
-const FeedbackNotePopover: React.FC<{
-  draft: PendingDraft;
-  onCancel: () => void;
-  onExitMode: () => void;
-  onCreated: (comment: FeedbackComment) => void;
-}> = ({ draft, onCancel, onExitMode, onCreated }) => {
-  const [note, setNote] = useState("");
-  const [durationSec, setDurationSec] = useState("2");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const canSubmit = !saving && note.trim().length > 0;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSubmit) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const endTimestampSec = resolveEndTimestamp(draft.timestampSec, durationSec);
-      const created = await createFeedbackCommentApi({
-        chunkId: chunkIdForTimestamp(draft.timestampSec),
-        timestampSec: draft.timestampSec,
-        ...(endTimestampSec !== undefined ? { endTimestampSec } : {}),
-        frame: draft.frame,
-        box: draft.box,
-        note: note.trim(),
-      });
-      onCreated(created);
-      onCancel();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save note");
-    } finally {
-      setSaving(false);
-    }
+function boxTagStyle(borderColor: string): React.CSSProperties {
+  return {
+    position: "absolute",
+    top: -18,
+    left: -2,
+    padding: "1px 5px",
+    borderRadius: 3,
+    background: borderColor,
+    color: "#0b0b0e",
+    fontSize: 10,
+    fontWeight: 700,
+    whiteSpace: "nowrap",
+    pointerEvents: "none",
   };
+}
 
-  return (
-    <form
-      data-testid="feedback-note-form"
-      style={{ ...popoverStyle, ...popoverPositionFor(draft.box) }}
-      onPointerDown={(e) => e.stopPropagation()}
-      onSubmit={(e) => {
-        void submit(e);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onCancel();
-        }
-      }}
-    >
-      <div style={badgeRowStyle}>
-        <span>
-          {formatFeedbackTime(draft.timestampSec)} · f{draft.frame}
-        </span>
-        <button
-          type="button"
-          aria-label="Cancel flag"
-          onClick={onCancel}
-          style={{ background: "none", border: "none", color: "#94a3b8", cursor: "pointer", fontSize: 13 }}
-        >
-          ×
-        </button>
-      </div>
-      <label style={{ display: "block", marginBottom: 6 }}>
-        <span style={{ display: "block", marginBottom: 3, color: "#94a3b8" }}>Fix note for AI agent</span>
-        <textarea
-          data-testid="feedback-note-input"
-          rows={2}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          placeholder="e.g. zoom closer on this diagram"
-          style={inputStyle}
-        />
-      </label>
-      <label style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8 }}>
-        <span style={{ color: "#94a3b8" }}>Span (s):</span>
-        <input
-          type="number"
-          min={0}
-          step={0.5}
-          value={durationSec}
-          onChange={(e) => setDurationSec(e.target.value)}
-          style={{ ...inputStyle, width: 70 }}
-        />
-      </label>
-      {error ? (
-        <div role="alert" style={{ color: "#f87171", marginBottom: 6, fontSize: 11 }}>
-          {error}
-        </div>
-      ) : null}
-      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <button type="button" className="ossclip-btn ossclip-btn-sm" onClick={onExitMode} style={{ cursor: "pointer" }}>
-          Done
-        </button>
-        <button
-          type="submit"
-          data-testid="feedback-note-submit"
-          className="ossclip-btn ossclip-btn-sm"
-          disabled={!canSubmit}
-          style={{
-            cursor: canSubmit ? "pointer" : "not-allowed",
-            width: "auto",
-            height: 26,
-            padding: "0 10px",
-            whiteSpace: "nowrap",
-            borderColor: "#f59e0b",
-            color: "var(--accent-brand)",
-          }}
-        >
-          {saving ? "Saving…" : "Save Note"}
-        </button>
-      </div>
-    </form>
-  );
-};
+function buildDraftFromSeed(seed: FeedbackDraftSeed, safeFps: number): PendingFeedbackDraft {
+  const span = seed.endTimestampSec !== undefined ? Math.max(0.5, seed.endTimestampSec - seed.timestampSec) : 2;
+  return {
+    box: seed.box,
+    timestampSec: seed.timestampSec,
+    frame: Math.max(0, Math.round(seed.timestampSec * safeFps)),
+    defaultDurationSec: span.toFixed(1).replace(/\.0$/, ""),
+    ...(seed.target ? { target: seed.target } : {}),
+  };
+}
 
-const OpenFeedbackBoxes: React.FC<{ comments: readonly FeedbackComment[] }> = ({ comments }) => {
+const OpenFeedbackBoxes: React.FC<{
+  comments: readonly FeedbackComment[];
+  playerRef: React.RefObject<PlayerRef | null>;
+  fps: number;
+}> = ({ comments, playerRef, fps }) => {
   const open = comments.filter((c) => c.status === "open");
+  const [frame, setFrame] = useState(() => playerRef.current?.getCurrentFrame() ?? 0);
+
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || open.length === 0) return;
+    setFrame(player.getCurrentFrame());
+    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    player.addEventListener("frameupdate", onFrame);
+    return () => player.removeEventListener("frameupdate", onFrame);
+  }, [playerRef, open.length]);
+
   if (open.length === 0) return null;
+  const currentTimeSec = frame / (fps > 0 ? fps : 30);
+  const visible = open.filter((c) => isCommentVisibleAtTime(c, currentTimeSec));
+  if (visible.length === 0) return null;
+
   return (
-    <div style={passiveLayerStyle} aria-hidden="true">
-      {open.map((c) => (
-        <div key={c.id} style={boxPercentStyle(c.box, "#f43f5e", false)} />
+    <div data-testid="open-feedback-boxes" style={passiveLayerStyle} aria-hidden="true">
+      {visible.map((c) => (
+        <div key={c.id} data-testid={`feedback-box-${c.id}`} style={boxPercentStyle(c.box, "#f43f5e", false)}>
+          {c.target ? <span style={boxTagStyle("#f43f5e")}>{c.target.label}</span> : null}
+        </div>
       ))}
     </div>
   );
@@ -261,14 +164,49 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
   onExitMode,
   comments,
   onCommentCreated,
+  targetSource,
 }) => {
   const dragStartRef = useRef<DragPoint | null>(null);
+  const prevSigRef = useRef<string>("none");
   const [dragBox, setDragBox] = useState<FeedbackBox | null>(null);
-  const [draft, setDraft] = useState<PendingDraft | null>(null);
+  const [draft, setDraft] = useState<PendingFeedbackDraft | null>(null);
+  const safeFps = fps > 0 ? fps : 30;
 
-  const cancelActiveDrag = () => {
+  const cancelActiveDrag = useCallback(() => {
     dragStartRef.current = null;
     setDragBox(null);
+  }, []);
+
+  useEffect(() => {
+    if (!active) {
+      cancelActiveDrag();
+      setDraft(null);
+      prevSigRef.current = "none";
+      return;
+    }
+    prevSigRef.current = targetSource ? selectionSignature(targetSource) : "none";
+  }, [active, cancelActiveDrag]);
+
+  const currentSig = active && targetSource ? selectionSignature(targetSource) : "none";
+  useEffect(() => {
+    if (!active || !targetSource || currentSig === prevSigRef.current) return;
+    prevSigRef.current = currentSig;
+    if (currentSig === "none") return;
+    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
+    const seed = seedFromCurrentSelection(targetSource, currentSec);
+    if (!seed) return;
+    playerRef.current?.pause();
+    playerRef.current?.seekTo(Math.round(seed.timestampSec * safeFps));
+    setDraft(buildDraftFromSeed(seed, safeFps));
+  }, [active, currentSig, targetSource, playerRef, safeFps]);
+
+  const flagSelectedElement = () => {
+    if (!targetSource) return;
+    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
+    const seed = seedFromCurrentSelection(targetSource, currentSec);
+    if (!seed) return;
+    playerRef.current?.pause();
+    setDraft(buildDraftFromSeed(seed, safeFps));
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -295,17 +233,35 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
     const start = dragStartRef.current;
     if (!start) return;
     const rect = stageRef.current?.getBoundingClientRect();
-    const finalBox = rect ? normalizeDragBox(start, { x: e.clientX, y: e.clientY }, rect) : dragBox;
+    const endPt = { x: e.clientX, y: e.clientY };
+    const finalBox = rect ? normalizeDragBox(start, endPt, rect) : dragBox;
     cancelActiveDrag();
     if (!finalBox) return;
     const frame = Math.max(0, Math.round(playerRef.current?.getCurrentFrame() ?? 0));
-    setDraft({ box: finalBox, timestampSec: frame / (fps > 0 ? fps : 30), frame });
+    const timeSec = frame / safeFps;
+    const target = targetSource ? detectStageTargetAtPointOrBox(targetSource, finalBox, timeSec, endPt) : undefined;
+    const span =
+      target?.startSec !== undefined && target?.endSec !== undefined && target.endSec > target.startSec
+        ? (target.endSec - target.startSec).toFixed(1).replace(/\.0$/, "")
+        : "2";
+    setDraft({
+      box: finalBox,
+      timestampSec: timeSec,
+      frame,
+      defaultDurationSec: span,
+      ...(target ? { target } : {}),
+    });
   };
 
   const activeBox = dragBox ?? draft?.box ?? null;
+  const existingSeed =
+    active && !draft && targetSource
+      ? seedFromCurrentSelection(targetSource, Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps))
+      : null;
+
   return (
     <>
-      <OpenFeedbackBoxes comments={comments} />
+      <OpenFeedbackBoxes comments={comments} playerRef={playerRef} fps={safeFps} />
       {active ? (
         <div
           data-testid="feedback-drag-layer"
@@ -316,12 +272,37 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
           onPointerCancel={cancelActiveDrag}
           onLostPointerCapture={cancelActiveDrag}
         >
+          {!draft ? (
+            <div style={hintBannerStyle} onPointerDown={(e) => e.stopPropagation()}>
+              <span>Drag a box or click an element on the stage / timeline</span>
+              {existingSeed?.target ? (
+                <button
+                  type="button"
+                  data-testid="feedback-flag-selected-btn"
+                  className="ossclip-btn ossclip-btn-sm"
+                  onClick={flagSelectedElement}
+                  style={{ height: 22, padding: "0 8px", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
+                >
+                  Flag {existingSeed.target.label}
+                </button>
+              ) : null}
+              <button
+                type="button"
+                className="ossclip-btn ossclip-btn-sm"
+                onClick={onExitMode}
+                style={{ height: 22, padding: "0 7px" }}
+              >
+                Cancel
+              </button>
+            </div>
+          ) : null}
           {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
           {draft ? (
             <FeedbackNotePopover
               draft={draft}
               onCancel={() => setDraft(null)}
               onExitMode={onExitMode}
+              onClearTarget={() => setDraft((prev) => (prev ? { ...prev, target: undefined } : null))}
               onCreated={onCommentCreated}
             />
           ) : null}
@@ -355,7 +336,7 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
         className="ossclip-btn ossclip-btn-sm"
         onClick={onToggle}
         aria-pressed={active}
-        title="Draw a box on the video frame to leave a spatial fix note for the AI agent"
+        title="Draw a box on the video or click a timeline element (graphic, SFX, logo, zoom) to leave a fix note for the AI"
         style={{
           cursor: "pointer",
           width: "auto",
@@ -375,10 +356,42 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
         className="ossclip-btn ossclip-btn-sm"
         onClick={() => setOpenList((v) => !v)}
         aria-expanded={openList}
-        style={{ cursor: "pointer", width: "auto", height: 24, padding: "0 10px", whiteSpace: "nowrap", flexShrink: 0 }}
+        style={{
+          cursor: "pointer",
+          width: "auto",
+          height: 24,
+          padding: "0 10px",
+          whiteSpace: "nowrap",
+          flexShrink: 0,
+          ...(applying ? { borderColor: "var(--accent-select)", color: "var(--focus-ring)" } : {}),
+        }}
       >
         Notes ({openCount})
       </button>
+      {applying ? (
+        <span
+          data-testid="feedback-ai-working-pill"
+          role="status"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: 5,
+            height: 24,
+            padding: "0 9px",
+            borderRadius: "var(--radius-md)",
+            background: "rgba(91, 140, 255, 0.14)",
+            border: "1px solid var(--accent-select)",
+            color: "var(--focus-ring)",
+            fontSize: 11,
+            fontWeight: 600,
+            whiteSpace: "nowrap",
+            flexShrink: 0,
+          }}
+        >
+          <span className="ossclip-ai-working-dot" aria-hidden="true" />
+          AI working on {openCount} {openCount === 1 ? "fix" : "fixes"}…
+        </span>
+      ) : null}
       {openList ? (
         <FeedbackDrawer
           comments={comments}
@@ -418,7 +431,7 @@ export function useFeedbackNotes(
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Could not load notes");
+        setError(err instanceof Error ? err.message : "Failed to load feedback");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -432,46 +445,33 @@ export function useFeedbackNotes(
     setComments((prev) => [...prev, comment]);
   }, []);
 
-  const toggleResolve = useCallback((comment: FeedbackComment) => {
-    const nextStatus = comment.status === "resolved" ? "open" : "resolved";
-    void updateFeedbackStatusApi(comment.id, nextStatus)
-      .then((updated) => {
-        setComments((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Could not update note");
-      });
+  const toggleResolve = useCallback(async (comment: FeedbackComment) => {
+    const nextStatus = comment.status === "open" ? "resolved" : "open";
+    const updated = await updateFeedbackStatusApi(comment.id, nextStatus);
+    setComments((prev) => prev.map((c) => (c.id === updated.id ? updated : c)));
   }, []);
 
-  const removeComment = useCallback((id: string) => {
-    void deleteFeedbackCommentApi(id)
-      .then(() => {
-        setComments((prev) => prev.filter((c) => c.id !== id));
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Could not delete note");
-      });
+  const removeComment = useCallback(async (id: string) => {
+    await deleteFeedbackCommentApi(id);
+    setComments((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
-  const applyWithAi = useCallback(() => {
+  const applyWithAi = useCallback(async () => {
     setApplying(true);
     setError(null);
     setApplySummary(null);
-    void Promise.resolve(onBeforeApply?.())
-      .then(() => applyFeedbackWithAiApi())
-      .then((res) => {
-        setApplySummary(res.summary);
-        return fetchFeedbackComments().then((list) => {
-          setComments(list);
-          if (res.appliedCount > 0) onApplied?.(res.updatedDoc);
-        });
-      })
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : "Could not apply notes with AI");
-      })
-      .finally(() => {
-        setApplying(false);
-      });
+    try {
+      await onBeforeApply?.();
+      const res = await applyFeedbackWithAiApi();
+      const resolved = new Set(res.resolvedIds);
+      setComments((prev) => prev.map((c) => (resolved.has(c.id) ? { ...c, status: "resolved" } : c)));
+      setApplySummary(res.summary);
+      onApplied?.(res.updatedDoc);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to apply feedback with AI");
+    } finally {
+      setApplying(false);
+    }
   }, [onApplied, onBeforeApply]);
 
   return { comments, loading, error, applying, applySummary, addComment, toggleResolve, removeComment, applyWithAi };

@@ -7,6 +7,7 @@ import { z } from "zod/v4";
 import {
   FeedbackBoxSchema,
   FeedbackStatusSchema,
+  FeedbackTargetSchema,
   addFeedbackComment,
   deleteFeedbackComment,
   loadChunkManifest,
@@ -42,6 +43,7 @@ const CreateFeedbackBodySchema = z.object({
   box: FeedbackBoxSchema,
   note: z.string().trim().min(1),
   videoPath: z.string().trim().min(1).optional(),
+  target: FeedbackTargetSchema.optional(),
 });
 
 const UpdateFeedbackBodySchema = z
@@ -301,6 +303,7 @@ async function handlePostFeedback(
     box: data.box,
     note: data.note,
     ...(snapshotPath !== undefined ? { snapshotPath } : {}),
+    ...(data.target !== undefined ? { target: data.target } : {}),
   });
 
   const existingWorker = chunkWorkers.get(resolve(workdir));

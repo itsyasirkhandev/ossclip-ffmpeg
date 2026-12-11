@@ -82,3 +82,10 @@
     }
   }
 }
+
+@keyframes ossclip-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+.ossclip-ai-working-dot {
+  display: inline-block; width: 7px; height: 7px; border-radius: 999px;
+  background: var(--focus-ring); animation: ossclip-pulse 1.2s ease-in-out infinite; flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) { .ossclip-ai-working-dot { animation: none; } }

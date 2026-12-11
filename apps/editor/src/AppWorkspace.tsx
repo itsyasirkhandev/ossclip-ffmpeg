@@ -5,6 +5,7 @@ import { ProductionComposition, safeAreaFor } from "@ossclip/renderer/compositio
 import { nearestSfxWord } from "./sfxLane";
 import { Overlay } from "./Overlay";
 import { FeedbackBarControls, FeedbackOverlay, useFeedbackNotes } from "./FeedbackOverlay";
+import type { FeedbackTargetSource } from "./feedbackTarget";
 import { ChunkPipelineBar } from "./ChunkPipelineBar";
 import { OverlayImageBox } from "./OverlayImageBox";
 import { Inspector } from "./Inspector";
@@ -143,6 +144,11 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
     setDeletePlan,
     clock,
     setClockRefusedNotice,
+    selectedZoomRegion,
+    selectedSfx,
+    selectedOverlay,
+    overlayMarkers,
+    selectedRedaction,
     redactionSelection,
     selectRedaction,
     mergedRedactions,
@@ -166,6 +172,21 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
       if (edits.dirty) await onSave();
     },
   );
+  const targetSource: FeedbackTargetSource = {
+    selection,
+    selectedCue,
+    selectedZoomRegion,
+    sfxMarker: selectedSfx,
+    overlayMarker: selectedOverlay,
+    overlayCues: (playerProps ?? live).overlayCues ?? [],
+    overlayMarkers,
+    selectedRedaction,
+    resolvedRedactions: live.redactions ?? [],
+    sceneCues: live.sceneCues,
+    zoomRegions: live.zoomRegions ?? edits.doc.zoomRegions ?? [],
+    stageEl: stageRef.current,
+    toLiveSec: clock.toLive,
+  };
   return (
     <main id="editor-main" tabIndex={-1} style={stageWrap}>
       <div
@@ -244,6 +265,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
               onExitMode={() => setFlagMode(false)}
               comments={feedback.comments}
               onCommentCreated={feedback.addComment}
+              targetSource={targetSource}
             />
             <StageRateChip rate={rate} onCycle={() => onTransport("L")} />
           </div>
@@ -429,7 +451,6 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     sfxLibrary,
     lutMenu,
     redactionSelection,
-    setRedactionPreview,
     selection,
     sidebarW,
     setSidebarW,

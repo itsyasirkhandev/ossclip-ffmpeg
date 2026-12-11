@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chunkIdForTimestamp, formatFeedbackTime, normalizeDragBox } from "../src/feedbackApi";
+import {
+  chunkIdForTimestamp,
+  formatFeedbackTime,
+  isCommentVisibleAtTime,
+  normalizeDragBox,
+  type FeedbackComment,
+} from "../src/feedbackApi";
 
 describe("feedbackApi helpers", () => {
   const stage = { left: 100, top: 50, width: 400, height: 200 };
@@ -29,5 +35,26 @@ describe("feedbackApi helpers", () => {
     expect(chunkIdForTimestamp(0)).toBe("chunk-0000");
     expect(chunkIdForTimestamp(25.4)).toBe("chunk-0001");
     expect(formatFeedbackTime(72.5)).toBe("1:12.50");
+  });
+
+  it("shows open feedback boxes only inside their flagged time window", () => {
+    const base: FeedbackComment = {
+      id: "fb_1",
+      chunkId: "chunk-0000",
+      timestampSec: 10,
+      endTimestampSec: 13,
+      frame: 300,
+      box: { x: 0.2, y: 0.2, w: 0.3, h: 0.3 },
+      note: "fix title",
+      status: "open",
+      createdAt: "2026-12-11T00:00:00Z",
+    };
+    expect(isCommentVisibleAtTime(base, 2)).toBe(false);
+    expect(isCommentVisibleAtTime(base, 11.5)).toBe(true);
+    expect(isCommentVisibleAtTime(base, 18)).toBe(false);
+
+    const noEnd = { ...base, endTimestampSec: undefined };
+    expect(isCommentVisibleAtTime(noEnd, 11)).toBe(true);
+    expect(isCommentVisibleAtTime(noEnd, 15)).toBe(false);
   });
 });
