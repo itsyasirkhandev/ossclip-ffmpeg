@@ -41,8 +41,10 @@ export async function buildProducerDirectorContext(args: {
   choreographCaptionsOn: boolean;
 }) {
   const { opts, cfg, work, landscape, sfxOn, sfxLevel, choreographCaptionsOn } = args;
-  const initialOverrideDoc = await loadOverrideDoc(join(work, "overrides.json"));
-  const instructionsText = await readInstructionsFile(opts.instructions);
+  const [initialOverrideDoc, instructionsText] = await Promise.all([
+    loadOverrideDoc(join(work, "overrides.json")),
+    readInstructionsFile(opts.instructions),
+  ]);
   const instructionsHash = hashInstructionsText(instructionsText);
   const captionThemeRes = resolveProductionCaptionTheme({
     override: initialOverrideDoc.captionTheme,
