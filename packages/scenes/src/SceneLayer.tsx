@@ -215,19 +215,21 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
               }}
             >
               <ExitFade durationInFrames={durationInFrames}>
-                <div style={{ width: contentW / scale, transform: `scale(${scale})`, position: "relative" }}>
+                <div style={{ width: contentW / scale, flexShrink: 0, transform: `scale(${scale})`, position: "relative" }}>
                   <TransitionWrapper transition={cue.transition}>
                     <EntranceWrapper preset={cue.entrance}>
-                      <Component
-                        props={cue.props}
-                        theme={theme}
-                        widthPx={contentW / scale}
-                        heightPx={contentH / scale}
-                        edits={compensateEdits(cue.elements, scale)}
-                        {...(cue.component === "TitleCard" && cue.textAnimation
-                          ? { textAnimation: cue.textAnimation }
-                          : {})}
-                      />
+                      <div data-edit-graphic-wrap={cue.id} style={{ display: "contents" }}>
+                        <Component
+                          props={cue.props}
+                          theme={theme}
+                          widthPx={contentW / scale}
+                          heightPx={contentH / scale}
+                          edits={compensateEdits(cue.elements, scale)}
+                          {...(cue.component === "TitleCard" && cue.textAnimation
+                            ? { textAnimation: cue.textAnimation }
+                            : {})}
+                        />
+                      </div>
                     </EntranceWrapper>
                   </TransitionWrapper>
                 </div>

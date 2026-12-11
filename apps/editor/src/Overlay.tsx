@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { safeAreaFor } from "@ossclip/renderer/composition";
 import { captionSrcFromAttribute } from "./captionAnchors";
 import { type Guide } from "./guides";
-import { findEditableFrom, rectOf } from "./hitTest";
+import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";
 import { setupOverlayKeyDown } from "./overlayKeyboardHandlers";
 import { setupOverlayDragListeners, setupOverlayMouseDown } from "./overlayPointerHandlers";
 import { elementBelow } from "./overlayUtils";
@@ -91,8 +91,7 @@ function trackSelectionRect(
     if (!stage) return null;
     return selection.elementId
       ? rectOf(stage, selection.sceneId, selection.elementId)
-      : stage.querySelector<HTMLElement>(`[data-edit-scene="${selection.sceneId}"]`)
-          ?.getBoundingClientRect() ?? null;
+      : sceneRectOf(stage, selection.sceneId);
   }, setRect);
 }
 

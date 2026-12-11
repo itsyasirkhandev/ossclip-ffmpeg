@@ -41,6 +41,7 @@ export interface FeedbackControlsProps {
   error: string | null;
   applying?: boolean;
   applySummary?: string | null;
+  applyOutcome?: "resolved" | "partial" | "unresolved" | null;
   onApplyWithAi?: () => void;
   onSeek: (timestampSec: number) => void;
   onToggleResolve: (comment: FeedbackComment) => void;
@@ -194,7 +195,7 @@ const FlagHintBanner: React.FC<{
         data-testid="feedback-flag-selected-btn"
         className="ossclip-btn ossclip-btn-sm"
         onClick={onFlagSelected}
-        style={{ height: 22, padding: "0 8px", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
+        style={{ width: "auto", height: 22, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
       >
         Flag {targetLabel}
       </button>
@@ -203,7 +204,7 @@ const FlagHintBanner: React.FC<{
       type="button"
       className="ossclip-btn ossclip-btn-sm"
       onClick={onExitMode}
-      style={{ height: 22, padding: "0 7px" }}
+      style={{ width: "auto", height: 22, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer" }}
     >
       Cancel
     </button>
@@ -485,6 +486,7 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = (props) => {
           error={props.error}
           applying={props.applying}
           applySummary={props.applySummary}
+          applyOutcome={props.applyOutcome}
           onApplyWithAi={props.onApplyWithAi}
           onClose={() => setOpenList(false)}
           onSeek={props.onSeek}
@@ -505,6 +507,7 @@ export function useFeedbackNotes(
   const [error, setError] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [applySummary, setApplySummary] = useState<string | null>(null);
+  const [applyOutcome, setApplyOutcome] = useState<"resolved" | "partial" | "unresolved" | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -546,11 +549,32 @@ export function useFeedbackNotes(
     setApplying(true);
     setError(null);
     setApplySummary(null);
+    setApplyOutcome(null);
     try {
       await onBeforeApply?.();
       const res = await applyFeedbackWithAiApi();
       const resolved = new Set(res.resolvedIds);
-      setComments((prev) => prev.map((c) => (resolved.has(c.id) ? { ...c, status: "resolved" } : c)));
+      const unresolvedMap = new Map((res.unresolvedNotes ?? []).map((u) => [u.id, u.reason]));
+      const fallbackNote =
+        res.resolvedIds.length === 0 && unresolvedMap.size === 0 && res.summary.trim().length > 0
+          ? res.summary.trim()
+          : undefined;
+      let anyRemainingOpen = false;
+      setComments((prev) =>
+        prev.map((c) => {
+          if (resolved.has(c.id)) return { ...c, status: "resolved", aiNote: undefined };
+          if (c.status === "open") {
+            anyRemainingOpen = true;
+            const reason = unresolvedMap.get(c.id) ?? fallbackNote;
+            if (reason !== undefined) return { ...c, status: "open", aiNote: reason };
+          }
+          return c;
+        }),
+      );
+      const hasUnresolved = unresolvedMap.size > 0 || anyRemainingOpen || res.resolvedIds.length === 0;
+      setApplyOutcome(
+        res.resolvedIds.length > 0 ? (hasUnresolved ? "partial" : "resolved") : "unresolved",
+      );
       setApplySummary(res.summary);
       onApplied?.(res.updatedDoc);
     } catch (err) {
@@ -560,5 +584,5 @@ export function useFeedbackNotes(
     }
   }, [onApplied, onBeforeApply]);
 
-  return { comments, loading, error, applying, applySummary, addComment, toggleResolve, removeComment, applyWithAi };
+  return { comments, loading, error, applying, applySummary, applyOutcome, addComment, toggleResolve, removeComment, applyWithAi };
 }

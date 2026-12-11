@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
 import { CONFIG_DIR } from "./config";
@@ -230,6 +230,21 @@ function mergeUserPackSounds(
   }
 }
 
+function mergeBundledSounds(
+  disabled: ReadonlySet<string>,
+  byId: Map<string, LoadedSfxSound>,
+  owner: Map<string, { pack: string; user: boolean }>,
+  issues: SfxPackIssue[],
+): void {
+  const bundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL);
+  issues.push(...bundled.issues);
+  for (const s of bundled.sounds) {
+    if (disabled.has(s.id)) continue;
+    byId.set(s.id, s);
+    owner.set(s.id, { pack: s.packName, user: false });
+  }
+}
+
 export function loadSfxLibrary(
   opts: { userDir?: string; includeBundled?: boolean } = {},
 ): SfxLibrary {
@@ -240,12 +255,7 @@ export function loadSfxLibrary(
   const owner = new Map<string, { pack: string; user: boolean }>();
 
   if (includeBundled) {
-    const bundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL);
-    issues.push(...bundled.issues);
-    for (const s of bundled.sounds) {
-      byId.set(s.id, s);
-      owner.set(s.id, { pack: s.packName, user: false });
-    }
+    mergeBundledSounds(readDisabledBundledIds(userDir), byId, owner, issues);
   }
 
   for (const name of listUserPackDirs(userDir)) {
@@ -287,4 +297,162 @@ export function sfxLibraryHash(sounds: readonly SfxSound[]): string {
     }))
     .sort((a, b) => a.id.localeCompare(b.id));
   return createHash("sha256").update(JSON.stringify(material)).digest("hex");
+}
+
+const CUSTOM_PACK_NAME = "custom";
+const DISABLED_FILE = ".disabled.json";
+const ALLOWED_AUDIO_EXTS = new Set([".mp3", ".wav", ".ogg", ".m4a", ".aac"]);
+
+function readDisabledBundledIds(userDir: string): Set<string> {
+  const file = join(userDir, DISABLED_FILE);
+  try {
+    const raw = JSON.parse(readFileSync(file, "utf8")) as { disabledIds?: unknown };
+    if (!Array.isArray(raw.disabledIds)) return new Set();
+    return new Set(raw.disabledIds.filter((id): id is string => typeof id === "string"));
+  } catch {
+    return new Set();
+  }
+}
+
+function writeDisabledBundledIds(userDir: string, ids: ReadonlySet<string>): void {
+  mkdirSync(userDir, { recursive: true });
+  writeFileSync(join(userDir, DISABLED_FILE), `${JSON.stringify({ disabledIds: [...ids].sort() }, null, 2)}\n`, "utf8");
+}
+
+function readRawPack(dir: string, fallbackName: string): SfxPack {
+  const manifestPath = join(dir, "pack.json");
+  if (!existsSync(manifestPath)) return { name: fallbackName, sounds: [] };
+  try {
+    const parsed = SfxPackSchema.safeParse(JSON.parse(readFileSync(manifestPath, "utf8")));
+    return parsed.success ? parsed.data : { name: fallbackName, sounds: [] };
+  } catch {
+    return { name: fallbackName, sounds: [] };
+  }
+}
+
+function writeRawPack(dir: string, pack: SfxPack): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "pack.json"), `${JSON.stringify(pack, null, 2)}\n`, "utf8");
+}
+
+export function addUserSfxSound(opts: {
+  id: string;
+  whenToUse: string;
+  tags?: string[];
+  gain?: number;
+  durationSec?: number;
+  audioBytes: Uint8Array;
+  ext?: string;
+  userDir?: string;
+}): LoadedSfxSound {
+  const userDir = opts.userDir ?? userSfxDir();
+  const ext = (opts.ext ?? ".mp3").toLowerCase();
+  const safeExt = ALLOWED_AUDIO_EXTS.has(ext) ? ext : ".mp3";
+  const file = `${opts.id}${safeExt}`;
+  const sound = SfxSoundSchema.parse({
+    id: opts.id,
+    kind: "sound",
+    file,
+    whenToUse: opts.whenToUse,
+    tags: opts.tags ?? [],
+    gain: opts.gain ?? 1,
+    ...(opts.durationSec !== undefined ? { durationSec: opts.durationSec } : {}),
+  });
+  const packDir = join(userDir, CUSTOM_PACK_NAME);
+  mkdirSync(packDir, { recursive: true });
+  const absPath = join(packDir, file);
+  writeFileSync(absPath, opts.audioBytes);
+  const pack = readRawPack(packDir, CUSTOM_PACK_NAME);
+  pack.sounds = [...pack.sounds.filter((s) => s.id !== sound.id), sound];
+  writeRawPack(packDir, pack);
+  const disabled = readDisabledBundledIds(userDir);
+  if (disabled.delete(sound.id)) writeDisabledBundledIds(userDir, disabled);
+  return { ...sound, absPath, packName: pack.name };
+}
+
+function mergeSoundPatch(
+  prev: SfxSound,
+  opts: { whenToUse?: string; tags?: string[]; gain?: number },
+): SfxSound {
+  return SfxSoundSchema.parse({
+    ...prev,
+    whenToUse: opts.whenToUse ?? prev.whenToUse,
+    tags: opts.tags ?? prev.tags,
+    gain: opts.gain ?? prev.gain,
+  });
+}
+
+function copyBundledSoundToCustom(
+  userDir: string,
+  opts: { id: string; whenToUse?: string; tags?: string[]; gain?: number },
+): LoadedSfxSound | null {
+  const bundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.find((s) => s.id === opts.id);
+  if (!bundled) return null;
+  const customDir = join(userDir, CUSTOM_PACK_NAME);
+  mkdirSync(customDir, { recursive: true });
+  const file = `${bundled.id}${extname(bundled.absPath) || ".mp3"}`;
+  const absPath = join(customDir, file);
+  copyFileSync(bundled.absPath, absPath);
+  const next = SfxSoundSchema.parse({
+    id: bundled.id,
+    kind: "sound",
+    file,
+    whenToUse: opts.whenToUse ?? bundled.whenToUse,
+    tags: opts.tags ?? bundled.tags,
+    gain: opts.gain ?? bundled.gain,
+    ...(bundled.durationSec !== undefined ? { durationSec: bundled.durationSec } : {}),
+  });
+  const pack = readRawPack(customDir, CUSTOM_PACK_NAME);
+  pack.sounds = [...pack.sounds.filter((s) => s.id !== next.id), next];
+  writeRawPack(customDir, pack);
+  return { ...next, absPath, packName: pack.name };
+}
+
+export function updateUserSfxSound(opts: {
+  id: string;
+  whenToUse?: string;
+  tags?: string[];
+  gain?: number;
+  userDir?: string;
+}): LoadedSfxSound | null {
+  const userDir = opts.userDir ?? userSfxDir();
+  for (const name of listUserPackDirs(userDir)) {
+    const dir = join(userDir, name);
+    const pack = readRawPack(dir, name);
+    const idx = pack.sounds.findIndex((s) => s.id === opts.id);
+    if (idx === -1) continue;
+    const next = mergeSoundPatch(pack.sounds[idx]!, opts);
+    pack.sounds[idx] = next;
+    writeRawPack(dir, pack);
+    return { ...next, absPath: join(dir, next.file), packName: pack.name };
+  }
+  return copyBundledSoundToCustom(userDir, opts);
+}
+
+export function deleteUserSfxSound(opts: { id: string; userDir?: string }): boolean {
+  const userDir = opts.userDir ?? userSfxDir();
+  let removed = false;
+  for (const name of listUserPackDirs(userDir)) {
+    const dir = join(userDir, name);
+    const pack = readRawPack(dir, name);
+    const match = pack.sounds.find((s) => s.id === opts.id);
+    if (!match) continue;
+    pack.sounds = pack.sounds.filter((s) => s.id !== opts.id);
+    writeRawPack(dir, pack);
+    if (name === CUSTOM_PACK_NAME) {
+      const f = join(dir, match.file);
+      if (existsSync(f)) unlinkSync(f);
+    }
+    removed = true;
+  }
+  const isBundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.some((s) => s.id === opts.id);
+  if (isBundled) {
+    const disabled = readDisabledBundledIds(userDir);
+    if (!disabled.has(opts.id)) {
+      disabled.add(opts.id);
+      writeDisabledBundledIds(userDir, disabled);
+    }
+    removed = true;
+  }
+  return removed;
 }

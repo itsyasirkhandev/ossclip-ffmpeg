@@ -283,6 +283,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
             error={feedback.error}
             applying={feedback.applying}
             applySummary={feedback.applySummary}
+            applyOutcome={feedback.applyOutcome}
             onApplyWithAi={feedback.applyWithAi}
             onSeek={(sec) => playerRef.current?.seekTo(Math.round(sec * live.settings.fps))}
             onToggleResolve={feedback.toggleResolve}

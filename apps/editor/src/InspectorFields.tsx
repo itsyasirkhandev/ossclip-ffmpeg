@@ -1,6 +1,6 @@
 import React from "react";
-import { parseCssColor } from "@ossclip/core/browser";
 import type { SfxLibrarySound } from "./sfxLane";
+import { SfxManagerModal } from "./SfxManagerModal";
 import type { useEdits } from "./useEdits";
 import { button, label, numberInput, row, section, textInput } from "./inspectorTypes";
 import {
@@ -20,10 +20,24 @@ export const SfxAddSection: React.FC<{
 }> = ({ edits, library, wordAtPlayhead }) => {
   const [soundId, setSoundId] = React.useState<string>("");
   const [refused, setRefused] = React.useState(false);
+  const [managing, setManaging] = React.useState(false);
   const chosen = soundId || library[0]?.id || "";
   return (
     <div style={section} data-testid="sfx-add-section">
-      <span style={label}>Add a sound</span>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <span style={label}>Add a sound</span>
+        <button
+          type="button"
+          data-testid="sfx-manage-btn"
+          onClick={() => {
+            blurActive();
+            setManaging(true);
+          }}
+          style={{ ...button, width: "auto", padding: "2px 8px", fontSize: 11 }}
+        >
+          Manage SFX
+        </button>
+      </div>
       {library.length === 0 ? (
         <div style={{ fontSize: 12, color: "#9A9AA3" }}>
           No sounds installed. Drop a pack in ~/.ossclip/sfx.
@@ -75,6 +89,13 @@ export const SfxAddSection: React.FC<{
           ) : null}
         </>
       )}
+      {managing ? (
+        <SfxManagerModal
+          library={library}
+          onClose={() => setManaging(false)}
+          onChanged={(sounds) => window.dispatchEvent(new CustomEvent("ossclip:sfx-library-changed", { detail: sounds }))}
+        />
+      ) : null}
     </div>
   );
 };

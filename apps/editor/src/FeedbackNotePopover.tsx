@@ -191,7 +191,7 @@ export const FeedbackNotePopover: React.FC<{
         </div>
       ) : null}
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <button type="button" className="ossclip-btn ossclip-btn-sm" onClick={onExitMode} style={{ cursor: "pointer" }}>
+        <button type="button" className="ossclip-btn ossclip-btn-sm" onClick={onExitMode} style={{ cursor: "pointer", width: "auto", height: 26, padding: "0 10px", whiteSpace: "nowrap" }}>
           Cancel
         </button>
         <button

@@ -51,6 +51,7 @@ export const FeedbackCommentSchema = z.object({
   frame: z.number().int().nonnegative(),
   box: FeedbackBoxSchema,
   note: z.string().min(1),
+  aiNote: z.string().min(1).optional(),
   status: FeedbackStatusSchema,
   createdAt: z.string().min(1),
   snapshotPath: z.string().min(1).optional(),
@@ -81,6 +82,7 @@ export interface UpdateFeedbackCommentPatch {
   status?: FeedbackStatus;
   note?: string;
   snapshotPath?: string;
+  aiNote?: string | null;
 }
 
 function feedbackFilePath(workDir: string): string {
@@ -150,12 +152,18 @@ export async function updateFeedbackComment(
   const existing = doc.comments[idx];
   if (existing === undefined) return null;
 
-  const updated = FeedbackCommentSchema.parse({
+  const base = {
     ...existing,
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     ...(patch.note !== undefined ? { note: patch.note } : {}),
     ...(patch.snapshotPath !== undefined ? { snapshotPath: patch.snapshotPath } : {}),
-  });
+  };
+  if (patch.aiNote === null) {
+    delete base.aiNote;
+  } else if (patch.aiNote !== undefined) {
+    base.aiNote = patch.aiNote;
+  }
+  const updated = FeedbackCommentSchema.parse(base);
 
   const comments = [...doc.comments];
   comments[idx] = updated;

@@ -162,6 +162,23 @@ const FeedbackNoteRow: React.FC<{
       </div>
       {comment.target ? <span style={targetChipStyle}>{comment.target.label}</span> : null}
       <div style={{ marginTop: 4, color: "var(--text-secondary)" }}>{comment.note}</div>
+      {!isResolved && comment.aiNote ? (
+        <div
+          data-testid="feedback-ai-unresolved"
+          style={{
+            marginTop: 5,
+            padding: "4px 7px",
+            borderRadius: "var(--radius-sm)",
+            background: "rgba(245, 158, 11, 0.12)",
+            border: "1px solid rgba(245, 158, 11, 0.45)",
+            color: "#fbbf24",
+            fontSize: 11,
+            lineHeight: 1.35,
+          }}
+        >
+          <strong>AI could not resolve:</strong> {comment.aiNote}
+        </div>
+      ) : null}
     </div>
   );
 };
@@ -229,14 +246,24 @@ const FeedbackDrawerStatus: React.FC<{
   applying: boolean;
   openCount: number;
   applySummary: string | null;
+  applyOutcome: "resolved" | "partial" | "unresolved" | null;
   loading: boolean;
   error: string | null;
   isEmpty: boolean;
-}> = ({ applying, openCount, applySummary, loading, error, isEmpty }) => (
+}> = ({ applying, openCount, applySummary, applyOutcome, loading, error, isEmpty }) => {
+  const summaryColor =
+    applyOutcome === "unresolved"
+      ? "#fbbf24"
+      : applyOutcome === "partial"
+        ? "#fbbf24"
+        : "var(--accent-success)";
+  return (
   <>
     {applying ? <AiWorkingBanner openCount={openCount} /> : null}
     {applySummary && !applying ? (
-      <div style={{ color: "var(--accent-success)", marginBottom: 6, fontSize: 11 }}>{applySummary}</div>
+      <div data-testid="feedback-apply-summary" style={{ color: summaryColor, marginBottom: 6, fontSize: 11 }}>
+        {applySummary}
+      </div>
     ) : null}
     {loading ? <div style={{ color: "var(--text-muted)" }}>Loading notes…</div> : null}
     {error ? <div style={{ color: "var(--accent-danger)" }}>{error}</div> : null}
@@ -246,7 +273,8 @@ const FeedbackDrawerStatus: React.FC<{
       </div>
     ) : null}
   </>
-);
+  );
+};
 
 export const FeedbackDrawer: React.FC<{
   comments: readonly FeedbackComment[];
@@ -254,6 +282,7 @@ export const FeedbackDrawer: React.FC<{
   error: string | null;
   applying?: boolean;
   applySummary?: string | null;
+  applyOutcome?: "resolved" | "partial" | "unresolved" | null;
   onApplyWithAi?: () => void;
   onClose: () => void;
   onSeek: (timestampSec: number) => void;
@@ -265,6 +294,7 @@ export const FeedbackDrawer: React.FC<{
   error,
   applying = false,
   applySummary = null,
+  applyOutcome = null,
   onApplyWithAi,
   onClose,
   onSeek,
@@ -281,6 +311,7 @@ export const FeedbackDrawer: React.FC<{
         applying={applying}
         openCount={openCount}
         applySummary={applySummary}
+        applyOutcome={applyOutcome}
         loading={loading}
         error={error}
         isEmpty={isEmpty}

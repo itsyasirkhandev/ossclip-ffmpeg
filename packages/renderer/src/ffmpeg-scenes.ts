@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
 import sharp from "sharp";
+import { loadOverlayLibrary } from "@ossclip/core";
 import { IsometricDiagramSchema, type SceneCue, type Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "@ossclip/scenes/geometry";
 import { renderSceneGraphicSvg } from "./ffmpeg-scene-svg";
@@ -21,6 +22,7 @@ export interface FfmpegSceneGraphicSpec {
   w: number;
   h: number;
   isVideo?: boolean;
+  entrance?: SceneCue["entrance"];
   transition?: SceneCue["transition"];
   textAnimation?: SceneCue["textAnimation"];
 }
@@ -66,13 +68,34 @@ async function encodeImageAsPngDataUri(filePath: string): Promise<string | undef
   }
 }
 
-async function resolveScreenshotDataUri(
+function extractTechBadgeLogoUrl(cue: SceneCue): string {
+  if (cue.component !== "TechBadge" || !cue.props) return "";
+  return typeof cue.props.logoUrl === "string" ? cue.props.logoUrl.trim() : "";
+}
+
+function resolveLibraryFilePath(rawUrl: string): string | null {
+  if (!rawUrl.startsWith("/api/library/file")) return null;
+  try {
+    const parsed = new URL(rawUrl, "http://localhost");
+    const id = parsed.searchParams.get("id") ?? "";
+    if (!id) return null;
+    const entry = loadOverlayLibrary().entries.find((e) => e.id === id);
+    return entry && existsSync(entry.absPath) ? entry.absPath : null;
+  } catch {
+    return null;
+  }
+}
+
+async function resolveCueImageDataUri(
   cue: SceneCue,
   publicDir: string,
 ): Promise<string | undefined> {
-  const rawSrc = extractScreenshotSrc(cue);
-  if (!rawSrc || /^https?:\/\//i.test(rawSrc)) return undefined;
+  const rawSrc = extractScreenshotSrc(cue) || extractTechBadgeLogoUrl(cue);
+  if (!rawSrc) return undefined;
   if (rawSrc.startsWith("data:")) return rawSrc;
+  const libraryPath = resolveLibraryFilePath(rawSrc);
+  if (libraryPath) return encodeImageAsPngDataUri(libraryPath);
+  if (/^https?:\/\//i.test(rawSrc)) return undefined;
   const candidate = resolveLocalScreenshotPath(rawSrc, publicDir);
   return candidate ? encodeImageAsPngDataUri(candidate) : undefined;
 }
@@ -95,6 +118,7 @@ function buildBaseGraphicSpec(
     filePath,
     startSec: cue.startSec,
     endSec: cue.endSec,
+    ...(cue.entrance ? { entrance: cue.entrance } : {}),
     ...(cue.transition ? { transition: cue.transition } : {}),
     ...(cue.textAnimation ? { textAnimation: cue.textAnimation } : {}),
     enterSec,
@@ -151,7 +175,7 @@ async function rasterizeSingleCue(
   if (cue.component === "IsometricDiagram") {
     return rasterizeIsometricSceneCue(cue, frame, outDir, ffmpegBin);
   }
-  const screenshotDataUri = await resolveScreenshotDataUri(cue, publicDir);
+  const screenshotDataUri = await resolveCueImageDataUri(cue, publicDir);
   const svg = renderSceneGraphicSvg(cue, theme, frame, screenshotDataUri);
   if (!svg) return null;
 
