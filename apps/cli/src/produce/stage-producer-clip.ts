@@ -26,6 +26,7 @@ import {
   type FramingContext,
   type LlmEffort,
   type LlmProvider,
+  type ProducerDirectorContext,
   type ProviderName,
   type Segment,
   type Transcript,
@@ -104,6 +105,7 @@ export async function resolveClipWindowStep(args: {
   sourceDuration: number;
   retakesEnabled: boolean;
   takeWav: Wav16Mono | null;
+  directorContext?: ProducerDirectorContext;
   phases: PhaseTimer;
 }) {
   const { opts, cfg, work, provider, providerName, llmEffort, clipTargetSec, framingCtx, landscape, phases } = args;
@@ -142,6 +144,7 @@ export async function resolveClipWindowStep(args: {
         clip: { targetSec: clipTargetSec, cutlist: args.cutlist },
         aspect: landscape ? "16:9" : "9:16",
         cut: selectCut,
+        directorContext: args.directorContext,
       }),
     );
     clipWindow = clipFresh.clip!.window;

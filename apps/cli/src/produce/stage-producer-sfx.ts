@@ -10,6 +10,7 @@ import {
   sfxLibraryHash,
   type BeatSheet,
   type LlmProvider,
+  type ProducerDirectorContext,
   type LoadedSfxSound,
   type SfxLevel,
   type SfxPlacement,
@@ -58,6 +59,8 @@ export async function runSfxPlacementStep(args: {
   transcript: Transcript;
   fullSheet: BeatSheet | undefined;
   map: TimeMap;
+  directorContext?: ProducerDirectorContext;
+  instructionsHash?: string;
   phases: PhaseTimer;
 }) {
   const sounds = loadUsableSfxLibrary(args.sfxLoad);
@@ -70,6 +73,8 @@ export async function runSfxPlacementStep(args: {
     level: args.sfxLevel,
     libraryHash: sfxLibraryHash(sounds),
     words: args.words,
+    intent: args.directorContext?.intent,
+    instructionsHash: args.instructionsHash,
   });
   const sfxCache = join(args.work, `sfx-${sfxKey}.json`);
   let sfxPlan: { level: SfxLevel; placements: SfxPlacement[] } | undefined;
@@ -93,7 +98,7 @@ export async function runSfxPlacementStep(args: {
   } else if (!sfxPlan) {
     console.log(`▸ placing sound effects (level ${args.sfxLevel})…`);
     const result = await args.phases.time("llm", () =>
-      generateSfxPlan(args.provider, args.transcript, args.fullSheet!, sounds, args.sfxLevel, args.map),
+      generateSfxPlan(args.provider, args.transcript, args.fullSheet!, sounds, args.sfxLevel, args.map, args.directorContext),
     );
     sfxPlan = { level: args.sfxLevel, placements: result.plan.placements };
     sfxPlanned = result.planned;

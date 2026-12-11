@@ -18,6 +18,7 @@ import {
   type BeatsValidationIssue,
 } from "./beats";
 import { generateScenes, type ScenePropsFailure } from "./scene-props";
+import type { ProducerDirectorContext } from "./director-context";
 import { buildFramingBrief, repairMomentLayouts, type FramingContext } from "../framing";
 import {
   resolveClipWindow,
@@ -40,6 +41,7 @@ export * from "./screen-taste";
 export * from "./llm-sessions";
 export * from "./proxy-video";
 export * from "./feedback-apply";
+export * from "./director-context";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is
@@ -277,6 +279,8 @@ export async function produceScenes(
     cut?: ReadonlySet<number>;
     /** Optional multimodal proxy media (e.g. downscaled MP4) for video-aware planning. */
     media?: LlmMediaInput[];
+    /** Structured user context & locked CLI/config/override decisions. */
+    directorContext?: ProducerDirectorContext;
   },
 ): Promise<ProduceScenesResult> {
   const framingBrief = args.framing
@@ -293,6 +297,7 @@ export async function produceScenes(
     args.aspect,
     args.cut,
     args.media,
+    args.directorContext,
   );
 
   // ---- Clip window (R19 §93) ----------------------------------------------
@@ -354,12 +359,25 @@ export async function produceScenes(
     moments = repaired.moments;
     issues.push(...repaired.issues);
   }
+  const effectiveContext: ProducerDirectorContext = {
+    ...args.directorContext,
+    intent: args.directorContext?.intent ?? args.intent,
+    speaker: args.directorContext?.speaker ?? args.speaker,
+    aspect: args.directorContext?.aspect ?? args.aspect,
+  };
   const { scenes, failures } = await generateScenes(provider, moments, transcript, {
     framing: args.framing,
     cut,
+    directorContext: effectiveContext,
+    media: args.media,
   });
   const delivered = moments.filter((m) => m.sceneKind !== "none").length;
   const zoomRegions = resolveAiZoomRegions(workingSheet.zoomRegions, transcript, args.outputDuration);
+  const redactionsAllowed = args.directorContext?.locked?.redactionsEnabled !== false;
+  const visualRedactions =
+    redactionsAllowed && workingSheet.visualRedactions && workingSheet.visualRedactions.length > 0
+      ? workingSheet.visualRedactions
+      : undefined;
   return {
     beatSheet: { ...workingSheet, moments },
     beatIssues: issues,
@@ -367,9 +385,7 @@ export async function produceScenes(
     scenes,
     failures,
     ...(zoomRegions.length > 0 ? { zoomRegions } : {}),
-    ...(workingSheet.visualRedactions && workingSheet.visualRedactions.length > 0
-      ? { visualRedactions: workingSheet.visualRedactions }
-      : {}),
+    ...(visualRedactions ? { visualRedactions } : {}),
     clip,
   };
 }

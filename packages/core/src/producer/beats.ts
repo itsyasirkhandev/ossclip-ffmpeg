@@ -4,6 +4,7 @@ import { SCENE_REGISTRY } from "../scene-registry";
 import { MAX_SCENE_SEC } from "../assemble";
 import { COVER_MAX_WORDS, coverHeadline } from "../cover";
 import type { LlmProvider } from "./provider";
+import { formatDirectorContext, type ProducerDirectorContext } from "./director-context";
 
 /**
  * Free text from the model, capped rather than refused (R27 §123, §151).
@@ -95,6 +96,7 @@ export function buildBeatsUserPrompt(
   clip?: { targetSec: number },
   aspect?: "9:16" | "16:9",
   cut?: ReadonlySet<number>,
+  directorContext?: ProducerDirectorContext,
 ): string {
   const hasCut = cut !== undefined && cut.size > 0;
   const words = transcript.words
@@ -126,6 +128,14 @@ export function buildBeatsUserPrompt(
     `Scene components available (sceneKind values; "none" = talking head only):\n${menu}\n\n` +
     (framingBrief ? `${framingBrief}\n\n` : "") +
     (hasCut ? CUT_WORDS_RULE : "") +
+    (() => {
+      const ctxBlock = formatDirectorContext(directorContext, {
+        includeIntentAndSpeaker: false,
+        includeAspect: false,
+        includeLocks: true,
+      });
+      return ctxBlock ? `${ctxBlock}\n\n` : "";
+    })() +
     `Word-indexed transcript (word indices refer to THIS list):\n${words}` +
     (clip ? buildClipAddendum(clip.targetSec) : "")
   );
@@ -476,6 +486,7 @@ export async function generateBeatSheet(
   aspect?: "9:16" | "16:9",
   cut?: ReadonlySet<number>,
   media?: LlmMediaInput[],
+  directorContext?: ProducerDirectorContext,
 ): Promise<{
   sheet: BeatSheet;
   issues: BeatsValidationIssue[];
@@ -485,7 +496,7 @@ export async function generateBeatSheet(
 }> {
   const user =
     (speaker ? `The speaker: ${speaker}\n\n` : "") +
-    buildBeatsUserPrompt(transcript, duration, intent, framingBrief, clip, aspect, cut);
+    buildBeatsUserPrompt(transcript, duration, intent, framingBrief, clip, aspect, cut, directorContext);
   const asked = graphicsTarget(
     clip?.targetSec ?? duration,
     countEnumeratedBeats(keptTranscript(transcript, cut)),

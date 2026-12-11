@@ -111,6 +111,12 @@ export function transcriptCacheReusable(
  *    the collision is one workdir-naming change away, and the key should not
  *    depend on a different module's directory scheme to stay correct.
  */
+export function hashInstructionsText(instructions: string | undefined): string {
+  const trimmed = instructions?.trim();
+  if (!trimmed) return "";
+  return createHash("sha1").update(trimmed).digest("hex").slice(0, 8);
+}
+
 export function beatSheetCacheKey(parts: {
   promptVersion: string;
   providerName: string;
@@ -125,6 +131,8 @@ export function beatSheetCacheKey(parts: {
   words: readonly string[];
   aspect: "9:16" | "16:9" | "original";
   cutWords?: readonly number[];
+  instructionsHash?: string;
+  redactionsEnabled?: boolean;
 }): string {
   return hashCacheTuple([
     parts.promptVersion,
@@ -137,6 +145,8 @@ export function beatSheetCacheKey(parts: {
     parts.clipTargetSec ?? null,
     parts.clipWindow ? `${parts.clipWindow.startWord}:${parts.clipWindow.endWord}` : null,
     ...producerKeyTail(parts),
+    ...(parts.instructionsHash ? [parts.instructionsHash] : []),
+    ...(parts.redactionsEnabled ? ["redact"] : []),
   ]);
 }
 
@@ -228,6 +238,8 @@ export function captionChoreographyCacheKey(parts: {
   providerName: string;
   fastModel?: string;
   words: ReadonlyArray<{ text: string; srcStartMs: number }>;
+  intent?: string;
+  instructionsHash?: string;
 }): string {
   return hashCacheTuple([
     parts.version,
@@ -235,6 +247,8 @@ export function captionChoreographyCacheKey(parts: {
     parts.providerName,
     parts.fastModel ?? "",
     parts.words.map((w) => [w.text, w.srcStartMs]),
+    ...(parts.intent ? [parts.intent] : []),
+    ...(parts.instructionsHash ? [parts.instructionsHash] : []),
   ]);
 }
 
@@ -335,6 +349,8 @@ export function sfxCacheKey(parts: {
   libraryHash: string;
   /** The repaired transcript's TEXT — the beat key's rule, for the same reason. */
   words: readonly string[];
+  intent?: string;
+  instructionsHash?: string;
 }): string {
   return createHash("sha1")
     .update(
@@ -344,6 +360,8 @@ export function sfxCacheKey(parts: {
         parts.level,
         parts.libraryHash,
         parts.words,
+        ...(parts.intent ? [parts.intent] : []),
+        ...(parts.instructionsHash ? [parts.instructionsHash] : []),
       ]),
     )
     .digest("hex")

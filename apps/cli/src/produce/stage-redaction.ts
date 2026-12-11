@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 import {
   TimeMap,
+  aiVisualRedactionsToRedactions,
   buildZoomPlan,
   captionWordsDiffer,
   detectRedactions,
@@ -22,6 +23,7 @@ import {
   SCREEN_TASTE_PROMPT_VERSION,
   type OcrFrameObservation,
   type ScreenFocusCue,
+  type AiVisualRedaction,
   type Analysis,
   type AppliedRepair,
   type BeatsValidationIssue,
@@ -224,6 +226,7 @@ async function runRedactionDetection(args: {
   provider: LlmProvider | null;
   transcript: Transcript;
   sourceDuration: number;
+  aiVisualRedactions?: readonly AiVisualRedaction[];
 }) {
   const needsRedactionOcr = shouldRunOcrScan(args.redactEnabled, args.opts.redactPii);
   const needsTasteOcr = args.opts.screenTaste === true && args.provider !== null;
@@ -244,7 +247,12 @@ async function runRedactionDetection(args: {
     sourceDuration: args.sourceDuration,
     redactStyle: args.redactStyle,
   });
-  const autoRedactions = [...scanned.redactions, ...taste.piiRedactions];
+  const redactionsAllowed =
+    args.redactEnabled || args.opts.redactPii === true || args.opts.screenTaste === true;
+  const aiDirectorRedactions = redactionsAllowed
+    ? aiVisualRedactionsToRedactions(args.aiVisualRedactions, args.transcript, args.redactStyle)
+    : [];
+  const autoRedactions = [...scanned.redactions, ...taste.piiRedactions, ...aiDirectorRedactions];
   const mergedRedactions = mergeRedactions(
     autoRedactions,
     args.overrideDoc.redactions,
@@ -442,6 +450,7 @@ export async function runRedactionReportAndMotionStage(
     captionChoreography?: CaptionChoreography;
     output: { width: number; height: number };
     framingPlan: NormalizePlan | null;
+    aiVisualRedactions?: readonly AiVisualRedaction[];
   },
 ) {
   const { opts, tools, work, map, framingPlan, faceBox } = args;
@@ -450,6 +459,7 @@ export async function runRedactionReportAndMotionStage(
     redactEnabled: args.redactEnabled, redactStyle: args.redactStyle,
     compiledRedactPatterns: args.compiledRedactPatterns, overrideDoc: args.overrideDoc, map,
     provider: args.provider, transcript: args.transcript, sourceDuration: args.sourceDuration,
+    aiVisualRedactions: args.aiVisualRedactions,
   });
 
   const production: Production = {

@@ -7,6 +7,7 @@ import {
   type CaptionPhraseRole,
 } from "../captions";
 import type { LlmProvider } from "./provider";
+import { formatDirectorContext, type ProducerDirectorContext } from "./director-context";
 
 export const CAPTION_CHOREOGRAPHY_PROMPT_VERSION = 1;
 
@@ -53,11 +54,19 @@ Rules:
 export function buildCaptionChoreographyPrompt(
   words: readonly ChoreographyInputWord[],
   aspect: "9:16" | "16:9",
+  directorContext?: ProducerDirectorContext,
 ): string {
   const lines = words.map((w, i) => `[${i}|${w.start.toFixed(2)}s] ${w.text}`);
+  const ctxBlock = formatDirectorContext(directorContext, {
+    includeIntentAndSpeaker: true,
+    includeAspect: false,
+    includeLocks: false,
+    maxInstructionsChars: 800,
+  });
   return [
     `Aspect ratio: ${aspect}`,
     `Total words: ${words.length}`,
+    ...(ctxBlock ? [ctxBlock] : []),
     `Transcript words ([index|outputStartSec] word):`,
     lines.join("\n"),
   ].join("\n\n");
@@ -313,12 +322,13 @@ export async function generateCaptionChoreography(
   args: {
     words: readonly ChoreographyInputWord[];
     aspect: "9:16" | "16:9";
+    directorContext?: ProducerDirectorContext;
   },
 ): Promise<CaptionChoreography> {
   if (args.words.length === 0) {
     return { phrases: [], words: {} };
   }
-  const userPrompt = buildCaptionChoreographyPrompt(args.words, args.aspect);
+  const userPrompt = buildCaptionChoreographyPrompt(args.words, args.aspect, args.directorContext);
   const raw = await provider.complete({
     system: SYSTEM_PROMPT,
     user: userPrompt,
