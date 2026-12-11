@@ -7,7 +7,7 @@ export const panel: React.CSSProperties = {
   flexShrink: 0,
   display: "flex",
   flexDirection: "column",
-  background: "#111116",
+  background: "var(--bg-panel)",
   minHeight: 0,
 };
 
@@ -16,7 +16,7 @@ export const header: React.CSSProperties = {
   flexDirection: "column",
   gap: 8,
   padding: "14px 14px 10px",
-  borderBottom: "1px solid #1E1E24",
+  borderBottom: "1px solid var(--border-subtle)",
 };
 
 export const title: React.CSSProperties = {
@@ -24,20 +24,20 @@ export const title: React.CSSProperties = {
   fontWeight: 600,
   letterSpacing: "0.06em",
   textTransform: "uppercase",
-  color: "#9A9AA3",
+  color: "var(--text-muted)",
 };
 
 export const scopeNote: React.CSSProperties = {
   fontSize: 11,
   lineHeight: 1.45,
-  color: "#85858F",
+  color: "var(--text-faint)",
 };
 
 export const search: React.CSSProperties = {
   fontFamily: "var(--font-sans)",
   fontSize: 13,
-  background: "#0F0F14",
-  border: "1px solid #2A2A33",
+  background: "var(--bg-input)",
+  border: "1px solid var(--border-default)",
   borderRadius: 6,
   color: "#fff",
   padding: "6px 8px",
@@ -63,7 +63,7 @@ export const body: React.CSSProperties = {
   padding: "10px 14px 16px",
   fontSize: 13,
   lineHeight: 2,
-  color: "#C9C9D4",
+  color: "var(--text-secondary)",
 };
 
 export const word: React.CSSProperties = {
@@ -100,16 +100,16 @@ export const chevron: React.CSSProperties = {
   height: 30,
   fontSize: 16,
   lineHeight: 1,
-  color: "#EDEDF2",
-  background: "#1A1A21",
-  border: "1px solid #2A2A33",
+  color: "var(--text-primary)",
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-default)",
   borderRadius: 6,
   cursor: "pointer",
   padding: 0,
 };
 
 export const editedStyle: React.CSSProperties = {
-  color: "#FFE14D",
+  color: "var(--accent-brand)",
 };
 
 /**
@@ -177,7 +177,7 @@ export const selectedStyle: React.CSSProperties = {
  * the audio), only the caption stream loses it. */
 export const hiddenStyle: React.CSSProperties = {
   textDecoration: "line-through",
-  color: "#85858F",
+  color: "var(--text-faint)",
 };
 
 /** A word carrying a stored timing nudge — a dotted BORDER, deliberately not
@@ -250,9 +250,9 @@ export const helpToggle: React.CSSProperties = {
   height: 20,
   fontSize: 11,
   lineHeight: 1,
-  color: "#9A9AA3",
-  background: "#1A1A21",
-  border: "1px solid #2A2A33",
+  color: "var(--text-muted)",
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-default)",
   borderRadius: 6,
   cursor: "pointer",
   padding: 0,
@@ -307,7 +307,7 @@ export const deleteFlyout: React.CSSProperties = {
 
 export const menuLabel: React.CSSProperties = {
   fontSize: 11,
-  color: "#9A9AA3",
+  color: "var(--text-muted)",
   // LOGICAL, not the physical `0 8px 0 6px` it was: the count sits at the
   // END of the row, and under an rtl base the physical padding put its
   // breathing room on the wrong side of the label.
@@ -322,7 +322,7 @@ export const menuLabel: React.CSSProperties = {
 export const menuItem: React.CSSProperties = {
   fontSize: 12,
   fontWeight: 600,
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   background: "transparent",
   border: "none",
   borderRadius: 6,
@@ -338,7 +338,7 @@ export const rangeTextarea: React.CSSProperties = {
   fontFamily: "var(--font-sans-arabic)",
   fontSize: 13,
   width: 280,
-  background: "#0F0F14",
+  background: "var(--bg-input)",
   border: "1px solid #FFE14D",
   borderRadius: 4,
   color: "#fff",
@@ -352,7 +352,7 @@ export const rangeTextarea: React.CSSProperties = {
  * the Apply of a destructive-ish edit is the wrong thing to be invisible. */
 export const toolbarButton: React.CSSProperties = {
   fontSize: 11,
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   background: "#34343F",
   border: "1px solid #45454F",
   borderRadius: 6,
@@ -377,7 +377,7 @@ export const editInput: React.CSSProperties = {
   fontFamily: "var(--font-sans-arabic)",
   fontSize: 13,
   width: 110,
-  background: "#0F0F14",
+  background: "var(--bg-input)",
   border: "1px solid #FFE14D",
   borderRadius: 4,
   color: "#fff",

@@ -41,7 +41,7 @@ const CleanupReasonsSection: React.FC<{
               aria-hidden="true"
               style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }}
             />
-            <span style={{ ...rowLabel, ...(enabled ? {} : { color: "#8B8B9E" }) }}>
+            <span style={{ ...rowLabel, ...(enabled ? {} : { color: "var(--text-muted)" }) }}>
               {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"}{" "}
               · {s.seconds.toFixed(1)}s
             </span>
@@ -127,7 +127,7 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
 
 const subtitleRest: React.CSSProperties = {
   fontSize: 13,
-  color: "#85858F",
+  color: "var(--text-faint)",
   marginTop: 6,
   lineHeight: 1.4,
 };
@@ -144,7 +144,7 @@ const row: React.CSSProperties = {
   padding: "8px 10px",
   border: "1px solid var(--border-input)",
   borderRadius: 6,
-  background: "#09090D",
+  background: "var(--bg-input-deep)",
   marginBottom: 8,
   cursor: "pointer",
 };
@@ -163,19 +163,20 @@ const swatch: React.CSSProperties = {
 
 const rowLabel: React.CSSProperties = {
   fontSize: 13,
-  color: "#EDEDF2",
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--text-primary)",
   flex: 1,
   minWidth: 0,
 };
 
 const declinedNote: React.CSSProperties = {
   fontSize: 11,
-  color: "#FFE14D",
+  color: "var(--accent-brand)",
   whiteSpace: "nowrap",
 };
 
 const footNote: React.CSSProperties = {
   fontSize: 12,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   lineHeight: 1.4,
 };

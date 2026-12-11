@@ -54,6 +54,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
   return (
     <div
       data-testid="context-menu"
+      className="ossclip-popover"
       role="menu"
       style={{ ...menu, left, top: y }}
       onMouseDown={(e) => e.stopPropagation()}
@@ -62,6 +63,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
       {items.map((item) => (
         <button
           key={item.label}
+          className="ossclip-menu-item"
           role="menuitem"
           data-testid={`context-menu-item-${item.label}`}
           style={row}
@@ -69,12 +71,6 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
           onClick={() => {
             item.onPick();
             onClose();
-          }}
-          onMouseEnter={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = "#22222c";
-          }}
-          onMouseLeave={(e) => {
-            (e.currentTarget as HTMLButtonElement).style.background = "transparent";
           }}
         >
           {item.label}
@@ -88,24 +84,16 @@ const menu: React.CSSProperties = {
   position: "fixed",
   zIndex: 80,
   minWidth: 180,
-  background: "#16161d",
-  border: "1px solid #2C2C38",
-  borderRadius: 6,
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-default)",
+  borderRadius: "var(--radius-md)",
   padding: 4,
-  boxShadow: "0 10px 32px rgba(0,0,0,0.55)",
+  boxShadow: "var(--shadow-menu)",
 };
 
 const row: React.CSSProperties = {
   display: "block",
   width: "100%",
-  textAlign: "left",
-  background: "transparent",
-  border: "none",
-  borderRadius: 4,
-  padding: "7px 10px",
-  color: "#EDEDF2",
-  fontSize: 12,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-  cursor: "pointer",
+  fontFamily: "var(--font-mono)",
   whiteSpace: "nowrap",
 };

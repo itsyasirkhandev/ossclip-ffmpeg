@@ -54,7 +54,7 @@ const RecentProjectsSection: React.FC<{
             onClick={() => onOpen(p)}
             title={p}
           >
-            <span style={{ color: "#FFE14D", flexShrink: 0 }}>▸</span>
+            <span style={{ color: "var(--accent-brand)", flexShrink: 0 }}>▸</span>
             <span style={recentText}>
               <span style={recentTail}>{tail}</span>
               {head ? <span style={recentHead}>{head}</span> : null}
@@ -77,9 +77,9 @@ const DirectoryBrowseSection: React.FC<{
 }> = ({ listing, busy, listRef, overflows, onScroll, onBrowse, onOpen }) => (
   <div style={browseSection}>
     <div style={sectionTitle}>browse</div>
-    <div style={{ color: "#85858F", fontSize: 12, marginBottom: 6 }}>
+    <div style={{ color: "var(--text-faint)", fontSize: 12, marginBottom: 6 }}>
       Folders only. Hidden ones are omitted, and any projects produced inside a folder
-      show up directly as <span style={{ color: "#FFE14D" }}>▸ .ossclip/…</span> entries.
+      show up directly as <span style={{ color: "var(--accent-brand)" }}>▸ .ossclip/…</span> entries.
     </div>
     {listing ? (
       <>
@@ -115,7 +115,7 @@ const DirectoryBrowseSection: React.FC<{
               disabled={busy}
               onClick={() => onBrowse(listing.parent!)}
             >
-              <span style={{ color: "#85858F", flexShrink: 0 }}>↑</span>
+              <span style={{ color: "var(--text-faint)", flexShrink: 0 }}>↑</span>
               <span style={entryName}>..</span>
             </button>
           ) : null}
@@ -129,25 +129,25 @@ const DirectoryBrowseSection: React.FC<{
               onClick={() => (e.isWorkdir ? onOpen(e.path) : onBrowse(e.path))}
               title={e.path}
             >
-              <span style={{ flexShrink: 0, color: e.isWorkdir ? "#FFE14D" : "#85858F" }}>
+              <span style={{ flexShrink: 0, color: e.isWorkdir ? "var(--accent-brand)" : "var(--text-faint)" }}>
                 {e.isWorkdir ? "▸" : "▪"}
               </span>
               <span style={entryName}>
                 {e.name}
-                {e.isWorkdir ? null : <span style={{ color: "#85858F" }}>/</span>}
+                {e.isWorkdir ? null : <span style={{ color: "var(--text-faint)" }}>/</span>}
               </span>
               {e.isWorkdir ? <span style={workdirBadge}>project</span> : null}
             </button>
           ))}
           {listing.entries.length === 0 ? (
-            <div style={{ color: "#85858F", fontSize: 12, padding: "6px 8px" }}>
+            <div style={{ color: "var(--text-faint)", fontSize: 12, padding: "6px 8px" }}>
               no folders here
             </div>
           ) : null}
         </div>
       </>
     ) : (
-      <div style={{ color: "#85858F", fontSize: 13 }}>loading…</div>
+      <div style={{ color: "var(--text-faint)", fontSize: 13 }}>loading…</div>
     )}
   </div>
 );
@@ -314,7 +314,9 @@ const pathRow: React.CSSProperties = {
 
 const pathText: React.CSSProperties = {
   fontSize: 12,
-  color: "#9A9AA3",
+  fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--text-muted)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
@@ -324,8 +326,8 @@ const openHereButton: React.CSSProperties = {
   flexShrink: 0,
   fontSize: 12,
   fontWeight: 700,
-  color: "#0B0B0E",
-  background: "#FFE14D",
+  color: "var(--bg-app)",
+  background: "var(--accent-brand)",
   border: "1px solid #FFE14D",
   borderRadius: 6,
   padding: "4px 10px",
@@ -401,7 +403,7 @@ const recentText: React.CSSProperties = {
 };
 
 const recentTail: React.CSSProperties = {
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
@@ -409,7 +411,7 @@ const recentTail: React.CSSProperties = {
 
 const recentHead: React.CSSProperties = {
   fontSize: 11,
-  color: "#85858F",
+  color: "var(--text-faint)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
@@ -419,5 +421,5 @@ const workdirBadge: React.CSSProperties = {
   marginLeft: 10,
   fontSize: 11,
   fontWeight: 700,
-  color: "#FFE14D",
+  color: "var(--accent-brand)",
 };

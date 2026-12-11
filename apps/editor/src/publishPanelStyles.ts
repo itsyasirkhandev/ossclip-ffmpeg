@@ -2,19 +2,20 @@ import type React from "react";
 
 export const subtitle: React.CSSProperties = {
   fontSize: 13,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   marginTop: 6,
   lineHeight: 1.4,
 };
 
 export const chipStyle: React.CSSProperties = {
   background: "transparent",
-  border: "1px solid #3a3a44",
+  border: "1px solid var(--border-default)",
   borderRadius: 999,
-  color: "#c9c9d4",
+  color: "var(--text-secondary)",
   cursor: "pointer",
   fontSize: 12,
   padding: "4px 10px",
+  transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
 };
 
 export const chipOverCapStyle: React.CSSProperties = {
@@ -23,31 +24,31 @@ export const chipOverCapStyle: React.CSSProperties = {
 };
 
 export const chipOnStyle: React.CSSProperties = {
-  background: "#5b8cff",
-  borderColor: "#5b8cff",
-  color: "#0b0b0f",
+  background: "var(--accent-select)",
+  borderColor: "var(--accent-select)",
+  color: "var(--bg-app)",
   fontWeight: 700,
 };
 
 export const labelStyle: React.CSSProperties = {
   display: "block",
-  fontSize: 12,
+  fontSize: 11,
   fontWeight: 600,
-  color: "#C9C9D4",
+  color: "var(--text-secondary)",
   marginBottom: 8,
   textTransform: "uppercase",
-  letterSpacing: "0.04em",
+  letterSpacing: "0.06em",
 };
 
 export const textInput: React.CSSProperties = {
   boxSizing: "border-box",
-  background: "#09090D",
-  border: "1px solid #2C2C38",
+  background: "var(--bg-input-deep)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
   padding: "10px 14px",
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontFamily: "var(--font-mono)",
 };
 
 // The modal palette's `textInput`, sized for a three-option dropdown sitting
@@ -62,9 +63,9 @@ export const selectStyle: React.CSSProperties = {
 };
 
 export const accountBox: React.CSSProperties = {
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
-  background: "#09090D",
+  background: "var(--bg-input-deep)",
   padding: "10px 14px",
   marginBottom: 8,
 };
@@ -79,8 +80,8 @@ export const accountRow: React.CSSProperties = {
 export const providerTag: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
-  color: "#8B8B9E",
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  color: "var(--text-muted)",
+  fontFamily: "var(--font-mono)",
   textTransform: "uppercase",
   letterSpacing: "0.04em",
   minWidth: 72,
@@ -90,13 +91,13 @@ export const captionArea: React.CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
   marginTop: 8,
-  background: "#121218",
-  border: "1px solid #2C2C38",
+  background: "var(--bg-input)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
   padding: "8px 12px",
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontFamily: "var(--font-mono)",
   resize: "vertical",
 };
 
@@ -108,28 +109,29 @@ export const notesToggle: React.CSSProperties = {
   cursor: "pointer",
   textAlign: "left",
   fontSize: 12,
-  color: "#E5B300",
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  color: "var(--accent-brand)",
+  fontFamily: "var(--font-mono)",
 };
 
 export const counterText: React.CSSProperties = {
   marginTop: 4,
   fontSize: 12,
-  color: "#8B8B9E",
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  color: "var(--text-muted)",
+  fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
 };
 
 export const errorText: React.CSSProperties = {
   marginTop: 12,
-  color: "#FF5C5C",
+  color: "var(--accent-danger)",
   fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontFamily: "var(--font-mono)",
   whiteSpace: "pre-wrap",
 };
 
 export const footNote: React.CSSProperties = {
   fontSize: 12,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   lineHeight: 1.4,
 };
 

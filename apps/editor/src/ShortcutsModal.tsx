@@ -80,13 +80,17 @@ export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =
 );
 
 const sectionTitle: React.CSSProperties = {
-  margin: "0 0 6px",
-  fontSize: 14,
+  margin: "0 0 8px",
+  paddingBottom: 6,
+  borderBottom: "1px solid var(--border-subtle)",
+  fontSize: 11,
   fontWeight: 700,
-  color: "#8ab4f8",
+  letterSpacing: "0.06em",
+  textTransform: "uppercase",
+  color: "var(--focus-ring)",
 };
 
 const actionText: React.CSSProperties = {
-  color: "#C9C9D4",
+  color: "var(--text-secondary)",
   fontSize: 13,
 };

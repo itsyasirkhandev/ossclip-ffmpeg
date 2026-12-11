@@ -59,6 +59,7 @@ export const headerMeta: React.CSSProperties = {
 export const headerTimes: React.CSSProperties = {
   color: GRAPHIC_EDITOR_TOKENS.soft,
   fontFamily: GRAPHIC_EDITOR_TOKENS.mono,
+  fontVariantNumeric: "tabular-nums",
   fontWeight: 500,
 };
 
@@ -385,6 +386,7 @@ export const fieldInput: React.CSSProperties = {
 
 export const countText: React.CSSProperties = {
   fontFamily: GRAPHIC_EDITOR_TOKENS.mono,
+  fontVariantNumeric: "tabular-nums",
   fontSize: 12,
   color: GRAPHIC_EDITOR_TOKENS.muted,
   whiteSpace: "nowrap",
@@ -434,6 +436,7 @@ export const landsWord: React.CSSProperties = {
 export const landsTime: React.CSSProperties = {
   marginLeft: "auto",
   fontFamily: GRAPHIC_EDITOR_TOKENS.mono,
+  fontVariantNumeric: "tabular-nums",
   fontSize: 11.5,
   color: GRAPHIC_EDITOR_TOKENS.muted,
   flex: "none",
