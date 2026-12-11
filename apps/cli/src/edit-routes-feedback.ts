@@ -25,6 +25,7 @@ import {
   ChunkRenderWorker,
   createProductionChunkRenderer,
   readChunkHashExtra,
+  resolveFastExportOutPath,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
 import { applyOpenFeedback, handlePostFeedbackApply } from "./edit-feedback-apply";
@@ -414,8 +415,12 @@ async function handlePostChunksStitch(
 
   try {
     const cmd = await ctx.readCommandRecord();
-    const targetOutPath =
-      ctx.lastRenderOut ?? (cmd === null ? null : recordedOutPath(cmd)) ?? join(workdir, "stitched.mp4");
+    const targetOutPath = resolveFastExportOutPath({
+      workdir,
+      lastRenderOut: ctx.lastRenderOut,
+      cmd,
+      recordedOut: cmd === null ? null : recordedOutPath(cmd),
+    });
     const outPath = await worker.stitchAll(targetOutPath);
     ctx.lastRenderOut = outPath;
     send(200, { outPath, snapshot: worker.snapshot() });
