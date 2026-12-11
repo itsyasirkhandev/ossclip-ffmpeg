@@ -31,11 +31,11 @@ export const topBar: React.CSSProperties = {
 
 export const wordmark: React.CSSProperties = {
   margin: 0,
-  fontWeight: 800,
-  fontSize: 14,
-  letterSpacing: "0.02em",
+  fontWeight: 700,
+  fontSize: 15,
+  letterSpacing: "-0.02em",
   color: "var(--accent-brand)",
-  marginRight: 8,
+  marginRight: 6,
 };
 
 export const workdirLabel: React.CSSProperties = {
@@ -54,6 +54,7 @@ export const workdirLabel: React.CSSProperties = {
 export const statusText: React.CSSProperties = {
   fontSize: 12,
   fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
   marginLeft: "auto",
 };
 
@@ -150,10 +151,12 @@ export const viewZoomBar: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 6,
-  padding: "4px 6px",
-  background: "rgba(17,17,22,0.85)",
+  padding: "4px 8px",
+  background: "rgba(17, 17, 22, 0.86)",
+  backdropFilter: "blur(8px)",
   border: "1px solid var(--border-default)",
-  borderRadius: 6,
+  borderRadius: "var(--radius-lg)",
+  boxShadow: "var(--shadow-hud)",
 };
 
 export const viewZoomButton: React.CSSProperties = {
@@ -163,10 +166,11 @@ export const viewZoomButton: React.CSSProperties = {
 };
 
 export const viewZoomLabel: React.CSSProperties = {
-  fontSize: 10,
+  fontSize: 11,
   fontFamily: "var(--font-mono)",
-  color: "var(--text-muted)",
-  minWidth: 34,
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--text-secondary)",
+  minWidth: 36,
   textAlign: "center",
 };
 
@@ -255,10 +259,13 @@ export const rateChip: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
   fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
   color: "var(--accent-brand)",
-  background: "rgba(11,11,14,0.75)",
+  background: "rgba(11, 11, 14, 0.82)",
+  backdropFilter: "blur(8px)",
   border: "1px solid var(--border-default)",
-  borderRadius: 6,
+  borderRadius: "var(--radius-md)",
+  boxShadow: "var(--shadow-hud)",
   padding: "3px 8px",
   cursor: "pointer",
 };

@@ -37,6 +37,10 @@
 
   --shadow-menu: 0 10px 24px rgba(0, 0, 0, 0.5);
   --shadow-modal: 0 20px 40px rgba(0, 0, 0, 0.6);
+  --shadow-hud: 0 6px 20px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
   --z-menu: 30;
   --z-modal: 40;
@@ -140,10 +144,19 @@ textarea {
   outline-color: transparent;
 }
 
+.ossclip-topbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-subtle);
+  margin: 0 2px;
+  flex-shrink: 0;
+}
+
 .ossclip-btn {
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
   background: var(--bg-elevated);
   border: 1px solid var(--border-default);
@@ -152,9 +165,11 @@ textarea {
   cursor: pointer;
 }
 
-.ossclip-btn:hover:not(:disabled) {
-  background: #22222c;
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-btn:hover:not(:disabled) {
+    background: #22222c;
+    border-color: var(--border-strong);
+  }
 }
 
 .ossclip-btn:active:not(:disabled) {
@@ -287,7 +302,7 @@ textarea {
   border-radius: 50%;
   background: var(--text-muted);
   box-sizing: border-box;
-  transition: transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease;
+  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
 .ossclip-switch input:checked + .ossclip-switch-track .ossclip-switch-thumb {
@@ -349,6 +364,7 @@ textarea {
   font-family: var(--font-sans);
   color: var(--text-primary);
 }
+
 
 .ossclip-modal-panel-flex[open] {
   display: flex;

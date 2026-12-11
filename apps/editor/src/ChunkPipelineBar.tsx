@@ -28,11 +28,13 @@ const barContainerStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   gap: 8,
-  padding: "5px 8px",
-  background: "rgba(17, 17, 22, 0.88)",
+  padding: "5px 10px",
+  background: "rgba(17, 17, 22, 0.86)",
+  backdropFilter: "blur(8px)",
   border: "1px solid var(--border-default)",
-  borderRadius: 6,
-  color: "#e6edf3",
+  borderRadius: "var(--radius-lg)",
+  boxShadow: "var(--shadow-hud)",
+  color: "var(--text-primary)",
   fontSize: 11,
 };
 
@@ -47,15 +49,16 @@ const stripStyle: React.CSSProperties = {
 
 const counterStyle: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
   fontSize: 11,
-  color: "#cbd5e1",
+  color: "var(--text-secondary)",
   whiteSpace: "nowrap",
   flexShrink: 0,
 };
 
 const statusNoteStyle: React.CSSProperties = {
   fontSize: 11,
-  color: "#94a3b8",
+  color: "var(--text-muted)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -63,7 +66,7 @@ const statusNoteStyle: React.CSSProperties = {
 
 const errorTextStyle: React.CSSProperties = {
   fontSize: 11,
-  color: "#f87171",
+  color: "var(--accent-danger)",
   maxWidth: 200,
   whiteSpace: "nowrap",
   overflow: "hidden",

@@ -65,12 +65,12 @@ const popoverStyle: React.CSSProperties = {
   position: "absolute",
   zIndex: 30,
   width: 280,
-  background: "#12171d",
-  border: "1px solid #f59e0b",
-  borderRadius: 8,
-  padding: 10,
-  boxShadow: "0 10px 28px rgba(0, 0, 0, 0.55)",
-  color: "#e6edf3",
+  background: "var(--bg-modal)",
+  border: "1px solid var(--accent-brand)",
+  borderRadius: "var(--radius-lg)",
+  padding: 12,
+  boxShadow: "var(--shadow-modal)",
+  color: "var(--text-primary)",
   fontSize: 12,
   cursor: "default",
 };
@@ -78,10 +78,10 @@ const popoverStyle: React.CSSProperties = {
 const inputStyle: React.CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
-  background: "#0b0f14",
-  border: "1px solid #2d3748",
-  borderRadius: 6,
-  color: "#f1f5f9",
+  background: "var(--bg-input)",
+  border: "1px solid var(--border-input)",
+  borderRadius: "var(--radius-md)",
+  color: "var(--text-primary)",
   padding: "6px 8px",
   fontSize: 12,
   fontFamily: "inherit",
@@ -93,7 +93,7 @@ const badgeRowStyle: React.CSSProperties = {
   justifyContent: "space-between",
   alignItems: "center",
   marginBottom: 6,
-  color: "#fbbf24",
+  color: "var(--accent-brand)",
   fontWeight: 600,
   fontSize: 11,
 };
@@ -231,7 +231,7 @@ const FeedbackNotePopover: React.FC<{
             padding: "0 10px",
             whiteSpace: "nowrap",
             borderColor: "#f59e0b",
-            color: "#fbbf24",
+            color: "var(--accent-brand)",
           }}
         >
           {saving ? "Saving…" : "Save Note"}

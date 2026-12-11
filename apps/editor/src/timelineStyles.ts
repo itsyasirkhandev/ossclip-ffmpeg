@@ -52,8 +52,8 @@ export const tickFmt = (sec: number): string => {
 
 export const strip: React.CSSProperties = {
   flexShrink: 0,
-  borderTop: "1px solid #1E1E24",
-  background: "#111116",
+  borderTop: "1px solid var(--border-subtle)",
+  background: "var(--bg-panel)",
   padding: "6px 20px 8px",
 };
 
@@ -95,8 +95,9 @@ export const zoomButton: React.CSSProperties = {
 
 export const zoomLabel: React.CSSProperties = {
   fontSize: 10,
-  fontFamily: "ui-monospace, 'SF Mono', monospace",
-  color: "#9A9AA3",
+  fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--text-muted)",
   minWidth: 26,
   textAlign: "center",
 };
@@ -129,8 +130,9 @@ export const ruler: React.CSSProperties = {
 
 export const rulerLabel: React.CSSProperties = {
   fontSize: 10,
-  fontFamily: "ui-monospace, 'SF Mono', monospace",
-  color: "#9A9AA3",
+  fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
+  color: "var(--text-muted)",
 };
 
 export const track: React.CSSProperties = {
@@ -549,7 +551,8 @@ export const dragReadout: React.CSSProperties = {
   transform: "translateX(-4px)",
   whiteSpace: "nowrap",
   fontSize: 10,
-  fontFamily: "ui-monospace, 'SF Mono', monospace",
+  fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
   color: "#0B0B0E",
   background: "#FFE14D",
   padding: "1px 5px",

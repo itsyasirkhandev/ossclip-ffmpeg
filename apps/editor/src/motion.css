@@ -1,0 +1,84 @@
+/* UI motion rules: CSS transitions and @starting-style entrances gated by reduced-motion and fine-pointer hover. */
+
+.ossclip-btn {
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out),
+    transform 100ms var(--ease-out);
+}
+
+.ossclip-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.ossclip-modal-panel {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+}
+
+@starting-style {
+  .ossclip-modal-panel[open] {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+}
+
+.ossclip-popover {
+  transform-origin: top left;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition:
+    opacity 160ms var(--ease-out),
+    transform 160ms var(--ease-out);
+}
+
+@starting-style {
+  .ossclip-popover {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.ossclip-resize-handle {
+  transition: background-color 150ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-resize-handle:hover {
+    background-color: var(--accent-select);
+  }
+}
+
+.ossclip-resize-handle:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -1px;
+  background-color: var(--accent-select);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ossclip-btn,
+  .ossclip-resize-handle {
+    transition: none;
+  }
+
+  .ossclip-btn:active:not(:disabled) {
+    transform: none;
+  }
+
+  .ossclip-modal-panel,
+  .ossclip-popover {
+    transition: opacity 120ms linear;
+  }
+
+  @starting-style {
+    .ossclip-modal-panel[open],
+    .ossclip-popover {
+      opacity: 0;
+      transform: none;
+    }
+  }
+}

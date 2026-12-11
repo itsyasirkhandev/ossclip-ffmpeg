@@ -46,10 +46,11 @@
   width: 260px;
   max-width: 100%;
   flex-shrink: 0;
-  color: #c5a3ff;
+  color: var(--focus-ring);
   font-weight: 600;
-  font-size: 13px;
-  font-family: inherit;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 960px) {
