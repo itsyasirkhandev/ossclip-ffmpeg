@@ -1,9 +1,111 @@
 import { readFile, stat } from "node:fs/promises";
 import { z } from "zod/v4";
+import type { LlmEffort } from "./antigravity";
+import type { FallbackInfo } from "./fallback";
 import type { LlmCompleteRequest, LlmMediaInput, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
 
-export const DEFAULT_GEMINI_MODEL = "gemini-3.7-flash";
+export const GEMINI_HYDROGEN_MODEL = "gemini-4-hydrogen";
+export const GEMINI_FLASH_LITE_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_MODEL = GEMINI_HYDROGEN_MODEL;
+
+export interface GeminiRateLimit {
+  readonly rpm: number;
+  readonly tpm: number;
+  readonly rpd: number;
+}
+
+export const GEMINI_MODEL_RATE_LIMITS: Readonly<Record<string, GeminiRateLimit>> = {
+  [GEMINI_HYDROGEN_MODEL]: { rpm: 5, tpm: 250_000, rpd: 20 },
+  [GEMINI_FLASH_LITE_MODEL]: { rpm: 15, tpm: 250_000, rpd: 500 },
+};
+
+const ONE_MINUTE_MS = 60_000;
+const ONE_DAY_MS = 86_400_000;
+
+export class GeminiRateLimitError extends Error {
+  constructor(
+    readonly model: string,
+    readonly detail: string,
+    readonly status?: number,
+  ) {
+    super(`gemini rate limit reached for ${model}: ${detail}`);
+    this.name = "GeminiRateLimitError";
+  }
+}
+
+interface RateSample {
+  at: number;
+  tokens: number;
+}
+
+export class GeminiRateLimiter {
+  private readonly samples = new Map<string, RateSample[]>();
+  private readonly cooldownUntil = new Map<string, number>();
+
+  constructor(private readonly now: () => number = () => Date.now()) {}
+
+  private prune(model: string, current: number): RateSample[] {
+    const list = this.samples.get(model);
+    if (!list) return [];
+    const kept = list.filter((s) => current - s.at < ONE_DAY_MS);
+    this.samples.set(model, kept);
+    return kept;
+  }
+
+  checkLimit(model: string, estimatedInputTokens = 0): string | null {
+    const limits = GEMINI_MODEL_RATE_LIMITS[model];
+    const current = this.now();
+    const blockedUntil = this.cooldownUntil.get(model);
+    if (blockedUntil !== undefined && current < blockedUntil) {
+      return `cooldown active after rate limit`;
+    }
+    if (!limits) return null;
+    const history = this.prune(model, current);
+    if (history.length >= limits.rpd) {
+      return `RPD limit reached (${history.length}/${limits.rpd})`;
+    }
+    const recent = history.filter((s) => current - s.at < ONE_MINUTE_MS);
+    if (recent.length >= limits.rpm) {
+      return `RPM limit reached (${recent.length}/${limits.rpm})`;
+    }
+    const recentTokens = recent.reduce((sum, s) => sum + s.tokens, 0);
+    if (recentTokens + estimatedInputTokens > limits.tpm) {
+      return `TPM limit reached (${recentTokens + estimatedInputTokens}/${limits.tpm})`;
+    }
+    return null;
+  }
+
+  recordUsage(model: string, totalTokens: number): void {
+    const current = this.now();
+    const history = this.prune(model, current);
+    history.push({ at: current, tokens: Math.max(0, totalTokens) });
+    this.samples.set(model, history);
+  }
+
+  markRateLimited(model: string, durationMs = ONE_MINUTE_MS): void {
+    this.cooldownUntil.set(model, this.now() + durationMs);
+  }
+}
+
+export interface GeminiProviderOptions {
+  effort?: LlmEffort;
+  fallbackModel?: string;
+  onFallback?: (info: FallbackInfo) => void;
+  rateLimiter?: GeminiRateLimiter;
+}
+
+function isHydrogenModel(model: string): boolean {
+  return model.toLowerCase().includes("hydrogen");
+}
+
+function isRateLimitStatus(status: number, bodyText: string): boolean {
+  if (status === 429) return true;
+  if (status >= 400 && /resource_exhausted|rate[_\s-]?limit|quota/i.test(bodyText)) {
+    return true;
+  }
+  return false;
+}
 
 interface GeminiApiResponse {
   candidates?: Array<{ finishReason?: string; content?: { parts?: Array<{ text?: string }> } }>;
@@ -120,6 +222,7 @@ function buildGeminiRequestBody(
   responseSchema: Record<string, unknown> | null,
   maxOutputTokens: number,
   mediaParts: Array<Record<string, unknown>> = [],
+  thinkingLevel?: string,
 ): Record<string, unknown> {
   return {
     system_instruction: { parts: [{ text: req.system }] },
@@ -140,6 +243,7 @@ function buildGeminiRequestBody(
     generationConfig: {
       responseMimeType: "application/json",
       ...(responseSchema ? { responseSchema } : {}),
+      ...(thinkingLevel ? { thinkingConfig: { thinkingLevel } } : {}),
       maxOutputTokens,
     },
   };
@@ -203,47 +307,71 @@ function parseGeminiCandidateJson(
 export class GeminiProvider implements LlmProvider {
   readonly name = "gemini";
   readonly usage: LlmUsage[] = [];
+  private readonly rateLimiter: GeminiRateLimiter;
+  private readonly fallbackModel: string | undefined;
 
   constructor(
     private model: string = DEFAULT_GEMINI_MODEL,
     private apiKey: string | undefined = process.env.GEMINI_API_KEY,
     private baseUrl = "https://generativelanguage.googleapis.com/v1beta",
-  ) {}
+    private opts: GeminiProviderOptions = {},
+  ) {
+    this.rateLimiter = opts.rateLimiter ?? new GeminiRateLimiter();
+    if (opts.fallbackModel !== undefined) {
+      this.fallbackModel = opts.fallbackModel || undefined;
+    } else {
+      this.fallbackModel = isHydrogenModel(model) ? GEMINI_FLASH_LITE_MODEL : undefined;
+    }
+  }
 
-  async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
-    if (!this.apiKey) throw new Error("GEMINI_API_KEY is not set");
-    const jsonSchema = z.toJSONSchema(req.schema);
-    const maxOutputTokens = req.maxTokens ?? 16000;
-    const mediaParts = await loadGeminiMediaParts(req.media);
+  private thinkingLevelFor(model: string): string | undefined {
+    if (!isHydrogenModel(model)) return undefined;
+    return (this.opts.effort ?? "low").toUpperCase();
+  }
+
+  private async callModel<T>(
+    targetModel: string,
+    req: LlmCompleteRequest<T>,
+    schemaText: string,
+    responseSchema: Record<string, unknown> | null,
+    maxOutputTokens: number,
+    mediaParts: Array<Record<string, unknown>>,
+  ): Promise<T> {
     const body = buildGeminiRequestBody(
       req,
-      JSON.stringify(jsonSchema),
-      tryToGeminiSchema(jsonSchema),
+      schemaText,
+      responseSchema,
       maxOutputTokens,
       mediaParts,
+      this.thinkingLevelFor(targetModel),
     );
     const started = Date.now();
     const res = await fetch(
-      `${this.baseUrl}/models/${this.model}:generateContent?key=${this.apiKey}`,
+      `${this.baseUrl}/models/${targetModel}:generateContent?key=${this.apiKey}`,
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
     );
     if (!res.ok) {
-      throw new Error(`gemini request failed: ${res.status} ${(await res.text()).slice(0, 300)}`);
+      const errText = (await res.text()).slice(0, 300);
+      if (isRateLimitStatus(res.status, errText)) {
+        this.rateLimiter.markRateLimited(targetModel);
+        throw new GeminiRateLimitError(targetModel, `${res.status} ${errText}`, res.status);
+      }
+      throw new Error(`gemini request failed: ${res.status} ${errText}`);
     }
     const data = (await res.json()) as GeminiApiResponse;
     const candidate = data.candidates?.[0];
     const text = candidate?.content?.parts?.map((p) => p.text ?? "").join("");
-    this.usage.push(
-      buildGeminiUsageRecord({
-        provider: this.name,
-        model: this.model,
-        schemaName: req.schemaName,
-        promptFallback: `${req.system}${req.user}`,
-        text,
-        meta: data.usageMetadata,
-        ms: Date.now() - started,
-      }),
-    );
+    const record = buildGeminiUsageRecord({
+      provider: this.name,
+      model: targetModel,
+      schemaName: req.schemaName,
+      promptFallback: `${req.system}${req.user}`,
+      text,
+      meta: data.usageMetadata,
+      ms: Date.now() - started,
+    });
+    this.usage.push(record);
+    this.rateLimiter.recordUsage(targetModel, record.inputTokens + record.outputTokens);
     const parsed = parseGeminiCandidateJson(
       text,
       candidate?.finishReason,
@@ -251,5 +379,48 @@ export class GeminiProvider implements LlmProvider {
       data.usageMetadata?.thoughtsTokenCount,
     );
     return req.schema.parse(parsed);
+  }
+
+  private runFallback<T>(
+    req: LlmCompleteRequest<T>,
+    detail: string,
+    schemaText: string,
+    responseSchema: Record<string, unknown> | null,
+    maxOutputTokens: number,
+    mediaParts: Array<Record<string, unknown>>,
+  ): Promise<T> {
+    const target = this.fallbackModel!;
+    this.opts.onFallback?.({
+      from: this.model,
+      to: target,
+      schemaName: req.schemaName,
+      detail,
+      reason: "rate_limit",
+    });
+    return this.callModel(target, req, schemaText, responseSchema, maxOutputTokens, mediaParts);
+  }
+
+  async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
+    if (!this.apiKey) throw new Error("GEMINI_API_KEY is not set");
+    const jsonSchema = z.toJSONSchema(req.schema);
+    const schemaText = JSON.stringify(jsonSchema);
+    const responseSchema = tryToGeminiSchema(jsonSchema);
+    const maxOutputTokens = req.maxTokens ?? 16000;
+    const mediaParts = await loadGeminiMediaParts(req.media);
+    const estimatedInput = estimateTokens(`${req.system}${req.user}${schemaText}`);
+
+    const preflightBlock = this.rateLimiter.checkLimit(this.model, estimatedInput);
+    if (preflightBlock && this.fallbackModel) {
+      return this.runFallback(req, preflightBlock, schemaText, responseSchema, maxOutputTokens, mediaParts);
+    }
+
+    try {
+      return await this.callModel(this.model, req, schemaText, responseSchema, maxOutputTokens, mediaParts);
+    } catch (err) {
+      if (err instanceof GeminiRateLimitError && this.fallbackModel) {
+        return this.runFallback(req, err.detail, schemaText, responseSchema, maxOutputTokens, mediaParts);
+      }
+      throw err;
+    }
   }
 }

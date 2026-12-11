@@ -250,4 +250,22 @@ describe("wizard argv survives the real commander parse", () => {
       /unknown option/,
     );
   });
+
+  it("gemini model and low reasoning effort flags survive commander parse", async () => {
+    const opts = await parse(
+      produceArgv(
+        answers({
+          graphics: true,
+          extras: {
+            llm: "gemini",
+            llmModel: "gemini-4-hydrogen",
+            llmEffort: "low",
+          },
+        }),
+      ),
+    );
+    expect(opts.llm).toBe("gemini");
+    expect(opts.llmModel).toBe("gemini-4-hydrogen");
+    expect(opts.llmEffort).toBe("low");
+  });
 });

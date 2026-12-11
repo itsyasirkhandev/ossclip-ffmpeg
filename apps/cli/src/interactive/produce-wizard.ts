@@ -1,6 +1,6 @@
 import { basename, dirname, extname, resolve } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { loadConfig, saveConfigPatch } from "@ossclip/core";
+import { GEMINI_FLASH_LITE_MODEL, GEMINI_HYDROGEN_MODEL, loadConfig, saveConfigPatch } from "@ossclip/core";
 import { hasAudioStream } from "../media";
 import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
@@ -213,6 +213,30 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
         ],
       }),
     ) as ProduceExtras["llm"];
+    if (extras.llm === "gemini") {
+      const geminiModel = unwrap(
+        await select({
+          message: "Gemini model",
+          initialValue: GEMINI_HYDROGEN_MODEL,
+          options: [
+            {
+              value: GEMINI_HYDROGEN_MODEL,
+              label: "Gemini 4 Hydrogen (low reasoning)",
+              hint: "default · 5 RPM / 250K TPM / 20 RPD · fallback to 3.5 Flash Lite",
+            },
+            {
+              value: GEMINI_FLASH_LITE_MODEL,
+              label: "Gemini 3.5 Flash Lite",
+              hint: "15 RPM / 250K TPM / 500 RPD",
+            },
+          ],
+        }),
+      ) as string;
+      extras.llmModel = geminiModel;
+      if (geminiModel === GEMINI_HYDROGEN_MODEL) {
+        extras.llmEffort = "low";
+      }
+    }
   }
 }
 
