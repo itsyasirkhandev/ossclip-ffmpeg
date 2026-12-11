@@ -49,7 +49,17 @@ export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // rather than restated in the CLI so the number cannot drift from the flag.
 export { AntigravityProvider, AGY_PRINT_TIMEOUT, type LlmEffort } from "./antigravity";
 export { ClaudeCliProvider } from "./claude-cli";
-export { GeminiProvider, DEFAULT_GEMINI_MODEL } from "./gemini";
+export {
+  GeminiProvider,
+  GeminiRateLimitError,
+  GeminiRateLimiter,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_HYDROGEN_MODEL,
+  GEMINI_FLASH_LITE_MODEL,
+  GEMINI_MODEL_RATE_LIMITS,
+  type GeminiProviderOptions,
+  type GeminiRateLimit,
+} from "./gemini";
 export { MockProvider } from "./mock";
 export { TieredProvider } from "./tiered";
 export { FallbackProvider, type FallbackInfo } from "./fallback";
@@ -58,10 +68,8 @@ export function createProvider(
   name: ProviderName,
   model?: string,
   // A trailing bag, not a third positional per knob: every existing
-  // (name, model) call site keeps compiling. Only antigravity reads `effort`
-  // today (§143) — the other providers have no such flag, and inventing a
-  // mapping for them would be a coercion of intent.
-  opts: { effort?: LlmEffort } = {},
+  // (name, model) call site keeps compiling.
+  opts: { effort?: LlmEffort; onFallback?: (info: FallbackInfo) => void } = {},
 ): LlmProvider {
   switch (name) {
     case "claude":
@@ -70,7 +78,10 @@ export function createProvider(
       // Rides the Claude Code subscription (Pro/Max) — no API key involved.
       return new ClaudeCliProvider(model);
     case "gemini":
-      return new GeminiProvider(model ?? DEFAULT_GEMINI_MODEL);
+      return new GeminiProvider(model ?? DEFAULT_GEMINI_MODEL, undefined, undefined, {
+        effort: opts.effort,
+        onFallback: opts.onFallback,
+      });
     case "antigravity":
       // Rides agy's cached subscription sign-in. No default model on purpose:
       // the editorial tier runs whatever the user configured agy itself to
@@ -143,7 +154,10 @@ export function createTieredProvider(
   let editorial = createProvider(
     name,
     opts.model ?? (name === "antigravity" ? agyModel : undefined),
-    { effort: opts.effort ?? (name === "antigravity" ? "low" : undefined) },
+    {
+      effort: opts.effort ?? (name === "antigravity" ? "low" : undefined),
+      onFallback: opts.onFallback,
+    },
   );
   // Timeout fallback (2026-08-22, FINDINGS §143): only the editorial tier
   // wraps — the beat-sheet call is the one measured to outrun agy's print

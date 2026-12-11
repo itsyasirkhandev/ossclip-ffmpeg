@@ -68,6 +68,12 @@ export function detectionLine(name: ProviderName): string {
  * because a silent substitution would be worse than the hang: the user must
  * know which model planned their video.
  */
-export function fallbackLine(from: string, to: string, schemaName: string): string {
-  return `⚠ ${from} timed out on ${schemaName} — falling back to ${to}`;
+export function fallbackLine(
+  from: string,
+  to: string,
+  schemaName: string,
+  reason: "timeout" | "rate_limit" = "timeout",
+): string {
+  const why = reason === "rate_limit" ? "hit rate limit on" : "timed out on";
+  return `⚠ ${from} ${why} ${schemaName} — falling back to ${to}`;
 }

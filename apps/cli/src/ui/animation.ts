@@ -193,8 +193,8 @@ export interface ProductionCompleteSummary {
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
-  gemini: "Gemini 3.7 Flash API",
-  antigravity: "Google Antigravity (Gemini 3.7 Flash)",
+  gemini: "Gemini 4 Hydrogen API",
+  antigravity: "Google Antigravity (Gemini 4 Hydrogen)",
 };
 
 function formatProviderLabel(llmProvider?: string): string {

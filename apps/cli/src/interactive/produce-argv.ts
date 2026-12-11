@@ -1,4 +1,4 @@
-import type { AudioEnhancePreset, CaptionThemeId, ProviderName, SfxLevel } from "@ossclip/core";
+import type { AudioEnhancePreset, CaptionThemeId, LlmEffort, ProviderName, SfxLevel } from "@ossclip/core";
 
 /**
  * Wizard answers → the argv a user could have typed.
@@ -76,6 +76,8 @@ export interface ProduceExtras {
    * not be silently unofferable here (the pre-§132 union had already
    * drifted: it never listed "antigravity"). */
   llm?: ProviderName;
+  llmModel?: string;
+  llmEffort?: LlmEffort;
   /** Caption visual theme preset (`default | founder | punch | boxed | minimal`).
    * `"default"` is the CLI's default, so `produceArgv` elides it. */
   captionTheme?: CaptionThemeId;
@@ -150,6 +152,8 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
     argv.push("--audio-enhance", e.audioEnhance);
   }
   pushVal(argv, "--llm", e.llm);
+  pushVal(argv, "--llm-model", e.llmModel);
+  pushVal(argv, "--llm-effort", e.llmEffort);
 }
 
 export function produceArgv(a: ProduceAnswers): string[] {

@@ -105,7 +105,7 @@ async function runFreshProduceScenes(args: {
   const aiAnim = isInteractive()
     ? new StageAnimator(
         "AI SCENE SYNTHESIZER",
-        `Planning editorial beats & graphics with ${providerName === "gemini" ? "Gemini 3.7 Flash" : providerName}...`,
+        `Planning editorial beats & graphics with ${providerName === "gemini" ? (opts.llmModel ?? "Gemini 4 Hydrogen (low)") : providerName}...`,
         "ai",
       ).start()
     : null;

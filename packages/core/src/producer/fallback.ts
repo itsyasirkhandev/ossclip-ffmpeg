@@ -6,6 +6,7 @@ export interface FallbackInfo {
   to: string;
   schemaName: string;
   detail: string;
+  reason?: "timeout" | "rate_limit";
 }
 
 export class FallbackProvider extends DelegatingLlmProvider {
@@ -33,6 +34,7 @@ export class FallbackProvider extends DelegatingLlmProvider {
           to: this.fallback.name,
           schemaName: req.schemaName,
           detail: err.message.split("\n")[0]!.trim(),
+          reason: "timeout",
         });
         return await this.fallback.complete(req);
       }

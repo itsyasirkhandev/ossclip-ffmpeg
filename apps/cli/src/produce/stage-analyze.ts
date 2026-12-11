@@ -223,7 +223,7 @@ function createLlmProviderIfNeeded(args: {
       model: opts.llmModel,
       fastModel: opts.llmFastModel ?? cfg.fastModel,
       fallback: llmFallbackName,
-      onFallback: (info) => console.log(fallbackLine(info.from, info.to, info.schemaName)),
+      onFallback: (info) => console.log(fallbackLine(info.from, info.to, info.schemaName, info.reason)),
       effort: llmEffort,
     });
   }
@@ -312,7 +312,7 @@ async function runFreshRepairs(args: {
   phases: PhaseTimer;
 }): Promise<{ transcript: Transcript; repairs: AppliedRepair[] }> {
   const { opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases } = args;
-  const label = providerName === "gemini" ? "Gemini 3.7 Flash" : providerName;
+  const label = providerName === "gemini" ? (opts.llmModel ?? "Gemini 4 Hydrogen (low)") : providerName;
   const repairAnim = isInteractive()
     ? new StageAnimator("PHONETIC REPAIR", `Correcting ASR mishearings with ${label}...`, "ai").start()
     : null;

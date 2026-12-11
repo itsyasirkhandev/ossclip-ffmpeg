@@ -191,7 +191,7 @@ export function registerProduceOptions(cmd: Command): Command {
     .option("--llm-model <id>", "override the provider's default model")
     .option(
       "--llm-effort <level>",
-      "reasoning effort for the antigravity provider (low|medium|high)",
+      "reasoning effort for antigravity or gemini hydrogen (low|medium|high)",
     )
     .option(
       "--llm-fast-model <id>",
