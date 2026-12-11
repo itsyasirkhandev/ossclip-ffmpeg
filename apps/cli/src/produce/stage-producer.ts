@@ -544,6 +544,44 @@ async function loadInitialOverridesAndAddedScenes(
   return { overridesPath, initialOverrideDoc, addedSceneIssues };
 }
 
+async function executeProducerAndChoreography(input: {
+  args: ProducerStageArgs;
+  state: ProducerMediaState;
+  effectiveProvider: LlmProvider | null;
+  skipLlm: boolean;
+  sfxConfig: { sfxOn: boolean; sfxLevel: SfxLevel; sfxLoad: { includeBundled: boolean } };
+  directorContext: ProducerDirectorContext;
+  instructionsHash: string;
+}) {
+  const { args, effectiveProvider, skipLlm, sfxConfig, directorContext, instructionsHash } = input;
+  const { opts, cfg, work, providerName, landscape } = args;
+  let state = input.state;
+  const runChoreo = (s: ProducerMediaState) =>
+    skipLlm && !opts.scenes
+      ? Promise.resolve(undefined)
+      : resolveCaptionChoreographyStep({
+          opts, cfg, work, provider: effectiveProvider, providerName,
+          llmFallbackName: args.llmFallbackName, choreographCaptionsOn: args.choreographCaptionsOn,
+          landscape, transcript: s.transcript, map: s.map, directorContext, instructionsHash, phases: args.phases,
+        });
+
+  if (opts.scenes) {
+    state = await loadInjectedScenesStep(args, state, opts.scenes);
+    return { state, captionChoreography: await runChoreo(state) };
+  }
+  if (effectiveProvider && opts.produce === true && args.clipTargetSec === undefined) {
+    const [nextState, captionChoreography] = await Promise.all([
+      runAiProducerStep(args, state, effectiveProvider, sfxConfig, directorContext, instructionsHash),
+      runChoreo(state),
+    ]);
+    return { state: nextState, captionChoreography };
+  }
+  if (effectiveProvider && opts.produce === true) {
+    state = await runAiProducerStep(args, state, effectiveProvider, sfxConfig, directorContext, instructionsHash);
+  }
+  return { state, captionChoreography: await runChoreo(state) };
+}
+
 export async function runProducerStage(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -598,42 +636,17 @@ export async function runProducerStage(args: {
     sfxLevel,
     choreographCaptionsOn: args.choreographCaptionsOn,
   });
-  const runChoreo = (s: ProducerMediaState) =>
-    skipLlm && !opts.scenes
-      ? Promise.resolve(undefined)
-      : resolveCaptionChoreographyStep({
-          opts,
-          cfg,
-          work,
-          provider: effectiveProvider,
-          providerName,
-          llmFallbackName: args.llmFallbackName,
-          choreographCaptionsOn: args.choreographCaptionsOn,
-          landscape,
-          transcript: s.transcript,
-          map: s.map,
-          directorContext,
-          instructionsHash,
-          phases: args.phases,
-        });
-
-  let captionChoreography: Awaited<ReturnType<typeof resolveCaptionChoreographyStep>>;
-  if (opts.scenes) {
-    state = await loadInjectedScenesStep(args, state, opts.scenes);
-    captionChoreography = await runChoreo(state);
-  } else if (effectiveProvider && opts.produce === true && args.clipTargetSec === undefined) {
-    const [nextState, choreo] = await Promise.all([
-      runAiProducerStep(args, state, effectiveProvider, { sfxOn, sfxLevel, sfxLoad }, directorContext, instructionsHash),
-      runChoreo(state),
-    ]);
-    state = nextState;
-    captionChoreography = choreo;
-  } else {
-    if (effectiveProvider && opts.produce === true) {
-      state = await runAiProducerStep(args, state, effectiveProvider, { sfxOn, sfxLevel, sfxLoad }, directorContext, instructionsHash);
-    }
-    captionChoreography = await runChoreo(state);
-  }
+  const executed = await executeProducerAndChoreography({
+    args,
+    state,
+    effectiveProvider,
+    skipLlm,
+    sfxConfig: { sfxOn, sfxLevel, sfxLoad },
+    directorContext,
+    instructionsHash,
+  });
+  state = executed.state;
+  const captionChoreography = executed.captionChoreography;
   if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
 
   const producerStamp = effectiveProvider

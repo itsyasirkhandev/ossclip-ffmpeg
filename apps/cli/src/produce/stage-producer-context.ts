@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   loadConfig,
+  type OverrideDoc,
   type ProducerDirectorContext,
   type SfxLevel,
 } from "@ossclip/core";
@@ -11,6 +12,24 @@ import { hashInstructionsText } from "./cache-keys";
 import { resolveProductionCaptionTheme, resolveProductionColorGrade } from "./flag-resolvers";
 import { loadOverrideDoc } from "./stage-edit-scenes";
 import type { ProduceOptions } from "./types";
+
+async function readInstructionsFile(path: string | undefined): Promise<string | undefined> {
+  if (!path) return undefined;
+  const resolvedPath = resolve(expandHome(path));
+  if (existsSync(resolvedPath)) return readFile(resolvedPath, "utf8");
+  console.log(`  ⚠ instructions file not found: ${path}`);
+  return undefined;
+}
+
+function resolveColorGradeLabel(
+  override: OverrideDoc["colorGrade"],
+  flag: ProduceOptions["colorGrade"],
+  config: unknown,
+): string | undefined {
+  if (override === false || flag === false) return "off";
+  const resolved = resolveProductionColorGrade({ override, flag, config });
+  return resolved.grade?.preset ?? resolved.grade?.lut;
+}
 
 export async function buildProducerDirectorContext(args: {
   opts: ProduceOptions;
@@ -23,30 +42,18 @@ export async function buildProducerDirectorContext(args: {
 }) {
   const { opts, cfg, work, landscape, sfxOn, sfxLevel, choreographCaptionsOn } = args;
   const initialOverrideDoc = await loadOverrideDoc(join(work, "overrides.json"));
-  let instructionsText: string | undefined;
-  if (opts.instructions) {
-    const resolvedInstructions = resolve(expandHome(opts.instructions));
-    if (existsSync(resolvedInstructions)) {
-      instructionsText = await readFile(resolvedInstructions, "utf8");
-    } else {
-      console.log(`  ⚠ instructions file not found: ${opts.instructions}`);
-    }
-  }
+  const instructionsText = await readInstructionsFile(opts.instructions);
   const instructionsHash = hashInstructionsText(instructionsText);
   const captionThemeRes = resolveProductionCaptionTheme({
     override: initialOverrideDoc.captionTheme,
     flag: opts.captionTheme,
     config: cfg.captionTheme,
   });
-  const colorGradeRes = resolveProductionColorGrade({
-    override: initialOverrideDoc.colorGrade,
-    flag: opts.colorGrade,
-    config: cfg.colorGrade,
-  });
-  const colorGradeLabel =
-    initialOverrideDoc.colorGrade === false || opts.colorGrade === false
-      ? "off"
-      : colorGradeRes.grade?.preset ?? colorGradeRes.grade?.lut;
+  const colorGradeLabel = resolveColorGradeLabel(
+    initialOverrideDoc.colorGrade,
+    opts.colorGrade,
+    cfg.colorGrade,
+  );
   const directorContext: ProducerDirectorContext = {
     intent: opts.intent,
     speaker: opts.speaker ?? cfg.speaker,
