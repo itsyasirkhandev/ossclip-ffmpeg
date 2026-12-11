@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
@@ -179,6 +179,31 @@ async function resolveDurationSec(workdir: string, info: RenderPropsChunkInfo): 
   return existing.chunks.reduce((max, c) => Math.max(max, c.endSec), 0);
 }
 
+async function hashFileOrMissing(filePath: string): Promise<string> {
+  if (!existsSync(filePath)) return "missing";
+  try {
+    const content = await readFile(filePath);
+    return createHash("sha256").update(content).digest("hex");
+  } catch {
+    return "unreadable";
+  }
+}
+
+async function readChunkHashExtra(workdir: string): Promise<{ props: string; overrides: string }> {
+  const [props, overrides] = await Promise.all([
+    hashFileOrMissing(join(workdir, "render-props.json")),
+    hashFileOrMissing(join(workdir, "overrides.json")),
+  ]);
+  return { props, overrides };
+}
+
+export async function invalidateChunksForWorkdir(workdir: string): Promise<void> {
+  const worker = chunkWorkers.get(resolve(workdir));
+  if (worker !== undefined) {
+    await worker.invalidateAllChunks();
+  }
+}
+
 async function resolveChunkWorker(
   ctx: EditContext,
   workdir: string,
@@ -200,6 +225,7 @@ async function resolveChunkWorker(
     sourceVideoPath,
     durationSec,
     renderChunk: createProductionChunkRenderer(key),
+    getHashExtra: () => readChunkHashExtra(key),
   });
   chunkWorkers.set(key, worker);
   return worker;
@@ -405,7 +431,11 @@ async function handlePostChunksStitch(
   if (worker === null) return;
 
   try {
-    const outPath = await worker.stitchAll(join(workdir, "stitched.mp4"));
+    const cmd = await ctx.readCommandRecord();
+    const targetOutPath =
+      ctx.lastRenderOut ?? (cmd === null ? null : recordedOutPath(cmd)) ?? join(workdir, "stitched.mp4");
+    const outPath = await worker.stitchAll(targetOutPath);
+    ctx.lastRenderOut = outPath;
     send(200, { outPath, snapshot: worker.snapshot() });
   } catch (err) {
     send(409, {

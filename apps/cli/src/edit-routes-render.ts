@@ -10,6 +10,7 @@ import { RecordedCommandSchema, recordedOutPath, type RecordedCommand } from "./
 import { expandHome } from "./paths";
 import { atomicWriteJson, readRawBody, readRequestJson, type SendFn } from "./edit-http";
 import { type EditContext } from "./edit-context";
+import { invalidateChunksForWorkdir } from "./edit-routes-feedback";
 
 async function parseRenderBody(req: IncomingMessage): Promise<{ customOut?: string; replan: boolean }> {
   let customOut: string | undefined;
@@ -163,6 +164,7 @@ async function handlePutOverrides(ctx: EditContext, req: IncomingMessage, send: 
   const parsed = OverrideDocSchema.safeParse(await readRequestJson(req, false));
   if (!parsed.success) return send(400, { error: parsed.error.message });
   await atomicWriteJson(ctx.overridesPath(), parsed.data);
+  await invalidateChunksForWorkdir(ctx.workdir);
   send(200, { ok: true });
 }
 

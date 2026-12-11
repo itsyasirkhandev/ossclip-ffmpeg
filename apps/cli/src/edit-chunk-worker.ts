@@ -4,7 +4,6 @@ import { mkdir, readFile, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import {
   OverrideDocSchema,
-  applyOverrides,
   diffChunkManifest,
   loadChunkManifest,
   planRenderChunks,
@@ -13,10 +12,13 @@ import {
   saveChunkManifest,
   stitchChunksWithFfmpeg,
   type ChunkManifest,
-  type OverrideDoc,
   type RenderChunk,
+  type Transcript,
 } from "@ossclip/core";
-import { renderProductionFfmpeg, type ProductionCompProps } from "@ossclip/renderer";
+import { renderProductionFfmpeg } from "@ossclip/renderer";
+import { applyOverridesToChunkProps, type ChunkRawProps } from "./edit-chunk-props";
+
+export { applyOverridesToChunkProps };
 
 export interface ChunkWorkerSnapshot {
   manifest: ChunkManifest | null;
@@ -66,21 +68,14 @@ export const defaultRenderChunkWithFfmpeg: ChunkRenderFn = async ({
   ]);
 };
 
-export function applyOverridesToChunkProps(
-  rawProps: ProductionCompProps,
-  overrideDoc: OverrideDoc,
-): ProductionCompProps {
-  const { cues } = applyOverrides(rawProps.sceneCues ?? [], overrideDoc);
-  return {
-    ...rawProps,
-    sceneCues: cues as ProductionCompProps["sceneCues"],
-    theme: { ...(rawProps.theme ?? {}), ...overrideDoc.theme } as ProductionCompProps["theme"],
-    ...(overrideDoc.captionTheme !== undefined ? { captionTheme: overrideDoc.captionTheme } : {}),
-    ...(overrideDoc.captionsHidden !== undefined ? { captionsHidden: overrideDoc.captionsHidden } : {}),
-    ...(overrideDoc.graphicsHidden !== undefined ? { graphicsHidden: overrideDoc.graphicsHidden } : {}),
-    ...(overrideDoc.zoomRegions !== undefined ? { zoomRegions: overrideDoc.zoomRegions } : {}),
-    ...(overrideDoc.colorGrade === false ? { colorGrade: undefined } : {}),
-  };
+async function readOptionalTranscript(workdir: string): Promise<Transcript | null> {
+  const transcriptPath = join(workdir, "transcript.json");
+  if (!existsSync(transcriptPath)) return null;
+  try {
+    return JSON.parse(await readFile(transcriptPath, "utf8")) as Transcript;
+  } catch {
+    return null;
+  }
 }
 
 export function createProductionChunkRenderer(workdir: string): ChunkRenderFn {
@@ -90,13 +85,14 @@ export function createProductionChunkRenderer(workdir: string): ChunkRenderFn {
       await defaultRenderChunkWithFfmpeg({ chunk, sourceVideoPath, outPath, ffmpegPath });
       return;
     }
-    const rawProps = JSON.parse(await readFile(propsPath, "utf8")) as ProductionCompProps;
+    const rawProps = JSON.parse(await readFile(propsPath, "utf8")) as ChunkRawProps;
     const overridesPath = join(workdir, "overrides.json");
     let effectiveProps = rawProps;
     if (existsSync(overridesPath)) {
       const parsed = OverrideDocSchema.safeParse(JSON.parse(await readFile(overridesPath, "utf8")));
       if (parsed.success) {
-        effectiveProps = applyOverridesToChunkProps(rawProps, parsed.data);
+        const transcript = await readOptionalTranscript(workdir);
+        effectiveProps = applyOverridesToChunkProps(rawProps, parsed.data, { workdir, transcript });
       }
     }
     await mkdir(dirname(outPath), { recursive: true });
@@ -148,6 +144,7 @@ export class ChunkRenderWorker {
   private readonly sourceVideoPath: string;
   private readonly durationSec: number;
   private readonly renderChunk: ChunkRenderFn;
+  private readonly getHashExtra?: () => Promise<unknown> | unknown;
 
   private manifest: ChunkManifest | null = null;
   private running = false;
@@ -164,12 +161,14 @@ export class ChunkRenderWorker {
     sourceVideoPath: string;
     durationSec: number;
     renderChunk?: ChunkRenderFn;
+    getHashExtra?: () => Promise<unknown> | unknown;
   }) {
     this.workdir = opts.workdir;
     this.ffmpegPath = opts.ffmpegPath;
     this.sourceVideoPath = opts.sourceVideoPath;
     this.durationSec = opts.durationSec;
     this.renderChunk = opts.renderChunk ?? defaultRenderChunkWithFfmpeg;
+    this.getHashExtra = opts.getHashExtra;
   }
 
   async ensureManifest(): Promise<ChunkManifest> {
@@ -180,12 +179,14 @@ export class ChunkRenderWorker {
       this.playheadSec = clampPlayhead(existing.playheadSec);
     }
 
+    const hashExtra = this.getHashExtra ? await this.getHashExtra() : undefined;
     const planned = planRenderChunks({
       durationSec: this.durationSec,
       hashInputForRange: (startSec, endSec) => ({
         sourceVideoPath: this.sourceVideoPath,
         startSec,
         endSec,
+        ...(hashExtra !== undefined ? { hashExtra } : {}),
       }),
     });
 
