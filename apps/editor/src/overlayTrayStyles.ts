@@ -9,7 +9,7 @@ export const overlayTabsRowStyle: React.CSSProperties = {
   display: "flex",
   gap: 6,
   marginTop: 10,
-  borderBottom: "1px solid #2C2C38",
+  borderBottom: "1px solid var(--border-subtle)",
   paddingBottom: 8,
 };
 
@@ -17,18 +17,19 @@ export const overlayTabBtnStyle: React.CSSProperties = {
   background: "transparent",
   border: "1px solid transparent",
   borderRadius: 6,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   fontSize: 12,
   fontWeight: 600,
   padding: "5px 10px",
   cursor: "pointer",
+  transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
 };
 
 export const overlayTabBtnActiveStyle: React.CSSProperties = {
   ...overlayTabBtnStyle,
-  background: "#1A1A24",
-  border: "1px solid #3A3A48",
-  color: "#EDEDF2",
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-default)",
+  color: "var(--text-primary)",
 };
 
 export const SVG_TINT_SWATCHES = [

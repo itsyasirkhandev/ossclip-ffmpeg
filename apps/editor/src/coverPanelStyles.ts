@@ -2,16 +2,16 @@ import type React from "react";
 
 export const subtitle: React.CSSProperties = {
   fontSize: 13,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   marginTop: 6,
-  lineHeight: 1.4,
+  lineHeight: 1.5,
 };
 
 export const imageBox: React.CSSProperties = {
   marginTop: 16,
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
-  background: "#09090D",
+  background: "var(--bg-input-deep)",
   // Tall, because a cover is the 9:16 output frame — but capped in height so
   // a portrait cover cannot push the controls off the dialog.
   maxHeight: 320,
@@ -40,11 +40,11 @@ export const previewBadge: React.CSSProperties = {
   color: "#FFC400",
   fontSize: 12,
   fontWeight: 600,
-  lineHeight: 1.4,
+  lineHeight: 1.5,
 };
 
 export const placeholder: React.CSSProperties = {
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   fontSize: 13,
   padding: 16,
   textAlign: "center",
@@ -52,24 +52,24 @@ export const placeholder: React.CSSProperties = {
 
 export const labelStyle: React.CSSProperties = {
   display: "block",
-  fontSize: 12,
+  fontSize: 11,
   fontWeight: 600,
-  color: "#C9C9D4",
+  color: "var(--text-secondary)",
   marginBottom: 8,
   textTransform: "uppercase",
-  letterSpacing: "0.04em",
+  letterSpacing: "0.06em",
 };
 
 export const textInput: React.CSSProperties = {
   width: "100%",
   boxSizing: "border-box",
-  background: "#09090D",
-  border: "1px solid #2C2C38",
+  background: "var(--bg-input-deep)",
+  border: "1px solid var(--border-subtle)",
   borderRadius: 6,
   padding: "10px 14px",
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontFamily: "var(--font-mono)",
 };
 
 export const rowStyle: React.CSSProperties = {
@@ -80,9 +80,9 @@ export const rowStyle: React.CSSProperties = {
 
 export const ghostBtn: React.CSSProperties = {
   background: "transparent",
-  border: "1px solid #3A3A48",
+  border: "1px solid var(--border-default)",
   borderRadius: 6,
-  color: "#C9C9D4",
+  color: "var(--text-secondary)",
   padding: "9px 12px",
   fontSize: 12,
   fontWeight: 600,
@@ -91,22 +91,22 @@ export const ghostBtn: React.CSSProperties = {
 };
 
 export const selectedBtn: React.CSSProperties = {
-  borderColor: "#5b8cff",
-  color: "#EDEDF2",
+  borderColor: "var(--accent-select)",
+  color: "var(--text-primary)",
 };
 
 export const errorText: React.CSSProperties = {
   marginTop: 12,
-  color: "#FF5C5C",
+  color: "var(--accent-danger)",
   fontSize: 13,
-  fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontFamily: "var(--font-mono)",
   whiteSpace: "pre-wrap",
 };
 
 export const footNote: React.CSSProperties = {
   fontSize: 12,
-  color: "#8B8B9E",
-  lineHeight: 1.4,
+  color: "var(--text-muted)",
+  lineHeight: 1.5,
   wordBreak: "break-all",
 };
 

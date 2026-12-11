@@ -102,6 +102,7 @@ export const label: React.CSSProperties = {
 };
 export const numberInput: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
+  fontVariantNumeric: "tabular-nums",
   fontSize: 13,
   background: "var(--bg-input)",
   border: "1px solid var(--border-default)",
@@ -131,7 +132,7 @@ export const section: React.CSSProperties = {
   flexDirection: "column",
   gap: 14,
   padding: "16px 18px",
-  borderBottom: "1px solid #22222a",
+  borderBottom: "1px solid var(--border-subtle)",
 };
 export const button: React.CSSProperties = {
   fontSize: 12,

@@ -34,7 +34,14 @@ export {
 } from "./AppRenderStatusRows";
 
 function activeBorderStyle(active: boolean): React.CSSProperties {
-  return active ? { ...ghostButton, borderColor: "#5b8cff" } : ghostButton;
+  return active
+    ? {
+        ...ghostButton,
+        borderColor: "var(--accent-select)",
+        background: "rgba(91, 140, 255, 0.14)",
+        color: "#eef3ff",
+      }
+    : ghostButton;
 }
 
 const YoutubeMenuPopover: React.FC<{
@@ -45,6 +52,7 @@ const YoutubeMenuPopover: React.FC<{
   <>
     <div role="presentation" style={menuBackdrop} onMouseDown={onClose} />
     <div
+      className="ossclip-popover"
       style={menuPopover}
       role="menu"
       onKeyDown={(e) => {
@@ -252,6 +260,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         <RedoIcon />
       </button>
+      <span className="ossclip-topbar-divider" aria-hidden="true" />
       <button
         className="ossclip-btn"
         type="button"
@@ -301,6 +310,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         + Blur
       </button>
+      <span className="ossclip-topbar-divider" aria-hidden="true" />
       <AppYoutubeMenu s={s} />
     </div>
   );

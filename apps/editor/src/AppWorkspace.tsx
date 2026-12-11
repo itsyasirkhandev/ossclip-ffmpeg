@@ -106,6 +106,8 @@ const StageViewZoomBar: React.FC<{
       +
     </button>
     <button
+      type="button"
+      className="ossclip-btn ossclip-btn-sm"
       data-testid="view-zoom-fit"
       style={{ ...viewZoomButton, width: "auto", padding: "0 8px" }}
       onClick={() => applyViewZoom(1)}
