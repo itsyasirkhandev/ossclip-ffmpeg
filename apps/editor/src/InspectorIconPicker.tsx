@@ -183,6 +183,7 @@ const IconifySearchPanel: React.FC<{
       <div style={{ display: "flex", gap: 4 }}>
         <input
           type="text"
+          aria-label="Search Iconify icons"
           value={query}
           placeholder="e.g. convex, nextjs, cloud"
           data-testid="iconify-search-input"
@@ -399,6 +400,7 @@ const IconPickerDropdown: React.FC<{
       </div>
       <input
         type="text"
+        aria-label="Filter library logos"
         value={libFilter}
         placeholder="Filter library logos…"
         onChange={(e) => setLibFilter(e.target.value)}

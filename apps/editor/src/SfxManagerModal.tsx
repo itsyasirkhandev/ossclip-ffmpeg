@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { previewSound } from "./inspectorHelpers";
 import { button, numberInput, textInput } from "./inspectorTypes";
 import type { SfxLibrarySound } from "./sfxLane";
@@ -73,7 +73,7 @@ const SfxRowEditor: React.FC<{
   const [editing, setEditing] = useState(false);
   const [whenToUse, setWhenToUse] = useState(sound.whenToUse);
   const [gain, setGain] = useState(String(sound.gain));
-  const [tags, setTags] = useState(sound.tags.join(", "));
+  const [tags, setTags] = useState(() => sound.tags.join(", "));
 
   return (
     <div
@@ -114,6 +114,7 @@ const SfxRowEditor: React.FC<{
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
           <button
             type="button"
+            aria-label={`Preview ${sound.id}`}
             onClick={() => previewSound(sound.id)}
             style={{ ...button, width: "auto", padding: "3px 8px", fontSize: 11 }}
           >
@@ -150,6 +151,7 @@ const SfxRowEditor: React.FC<{
         <div style={{ display: "flex", flexDirection: "column", gap: 6, paddingLeft: 4 }}>
           <input
             type="text"
+            aria-label={`When to use ${sound.id}`}
             value={whenToUse}
             placeholder="When AI should use this sound"
             onChange={(e) => setWhenToUse(e.target.value)}
@@ -170,6 +172,7 @@ const SfxRowEditor: React.FC<{
             </label>
             <input
               type="text"
+              aria-label={`Tags for ${sound.id}`}
               value={tags}
               placeholder="Tags (comma-separated, e.g. viral)"
               onChange={(e) => setTags(e.target.value)}
@@ -215,7 +218,8 @@ export const SfxManagerModal: React.FC<{
   const [whenToUse, setWhenToUse] = useState("");
   const [tags, setTags] = useState("viral");
   const [gain, setGain] = useState("0.9");
-  const [file, setFile] = useState<File | null>(null);
+  const fileRef = useRef<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -229,11 +233,12 @@ export const SfxManagerModal: React.FC<{
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!file) {
+    const chosenFile = fileRef.current;
+    if (!chosenFile) {
       setError("Choose an audio file (.mp3, .wav, .ogg, .m4a).");
       return;
     }
-    const cleanId = slugifySfxId(id || file.name);
+    const cleanId = slugifySfxId(id || chosenFile.name);
     if (!cleanId) {
       setError("Enter a valid sound ID (letters, numbers, hyphens).");
       return;
@@ -245,8 +250,8 @@ export const SfxManagerModal: React.FC<{
     setBusy(true);
     setError(null);
     try {
-      const data = await fileToBase64(file);
-      const extMatch = /\.[^.]+$/.exec(file.name);
+      const data = await fileToBase64(chosenFile);
+      const extMatch = /\.[^.]+$/.exec(chosenFile.name);
       const res = await fetch("/api/sfx/library", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -262,7 +267,8 @@ export const SfxManagerModal: React.FC<{
       await throwIfNotOk(res, "Failed to add sound");
       setId("");
       setWhenToUse("");
-      setFile(null);
+      fileRef.current = null;
+      if (fileInputRef.current) fileInputRef.current.value = "";
       await refreshLibrary();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add sound");
@@ -349,18 +355,21 @@ export const SfxManagerModal: React.FC<{
           <div style={{ fontSize: 11, fontWeight: 600, color: "#C9C9D4" }}>Add New Sound Effect</div>
           <div style={{ display: "flex", gap: 6 }}>
             <input
+              ref={fileInputRef}
               type="file"
+              aria-label="Audio file"
               accept="audio/*"
               data-testid="sfx-upload-file"
               onChange={(e) => {
                 const chosen = e.target.files?.[0] ?? null;
-                setFile(chosen);
+                fileRef.current = chosen;
                 if (chosen && !id) setId(slugifySfxId(chosen.name));
               }}
               style={{ fontSize: 11, color: "#C9C9D4", flex: 1 }}
             />
             <input
               type="text"
+              aria-label="Sound ID"
               value={id}
               placeholder="sound-id"
               data-testid="sfx-upload-id"
@@ -370,6 +379,7 @@ export const SfxManagerModal: React.FC<{
           </div>
           <input
             type="text"
+            aria-label="When AI should pick this sound"
             value={whenToUse}
             placeholder="When AI should pick this sound (e.g. Dramatic zoom on a big reveal)"
             data-testid="sfx-upload-when"
@@ -379,6 +389,7 @@ export const SfxManagerModal: React.FC<{
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <input
               type="text"
+              aria-label="New sound tags"
               value={tags}
               placeholder="Tags (e.g. viral)"
               onChange={(e) => setTags(e.target.value)}
