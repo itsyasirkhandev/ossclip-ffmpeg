@@ -166,11 +166,7 @@ function seedFromRedaction(
   };
 }
 
-function seedFromScene(
-  cue: SceneCue,
-  elementId: string | null,
-  stageEl: HTMLElement | null,
-): FeedbackDraftSeed {
+function seedFromScene(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackDraftSeed {
   const stageRect = stageEl?.getBoundingClientRect() ?? null;
   const elBox = elementId && stageEl ? boxFromDomRect(rectOf(stageEl, cue.id, elementId), stageRect) : null;
   const sceneBox = cue.graphicRect ? boxFromRect(cue.graphicRect) : DEFAULT_CENTER_BOX;
@@ -208,83 +204,93 @@ export function seedFromCurrentSelection(
   return null;
 }
 
+function detectDomElementTarget(
+  src: FeedbackTargetSource,
+  clientPt?: { x: number; y: number },
+): FeedbackTarget | undefined {
+  if (!src.stageEl || !clientPt) return undefined;
+  const hit = hitTestStageAtPoint(src.stageEl, clientPt.x, clientPt.y);
+  if (!hit) return undefined;
+  const cue = src.sceneCues.find((c) => c.id === hit.sceneId);
+  return {
+    kind: "element",
+    id: hit.sceneId,
+    subId: hit.elementId,
+    label: `${cue?.component ?? "Graphic"} · ${hit.elementId}`,
+    ...(cue ? { startSec: cue.startSec, endSec: cue.endSec } : {}),
+    details: { component: cue?.component, layout: cue?.layout, elementId: hit.elementId },
+  };
+}
+
+function detectOverlayTarget(src: FeedbackTargetSource, box: FeedbackBox, timeSec: number): FeedbackTarget | undefined {
+  const active = src.overlayCues.find(
+    (c) => timeSec >= c.atSec && timeSec <= c.endSec && boxesOverlap(box, boxFromRect(c.rect)),
+  );
+  if (!active) return undefined;
+  const marker = src.overlayMarkers?.find((m) => m.id === active.id);
+  return {
+    kind: "overlay",
+    id: active.id,
+    label: `Logo · ${marker?.name ?? active.kind}`,
+    startSec: active.atSec,
+    endSec: active.endSec,
+    details: {
+      ...(marker ? { entryId: marker.entryId, name: marker.name } : {}),
+      kind: active.kind,
+      look: active.look,
+    },
+  };
+}
+
+function detectRedactionTarget(src: FeedbackTargetSource, box: FeedbackBox, timeSec: number): FeedbackTarget | undefined {
+  const active = src.resolvedRedactions.find(
+    (r) => timeSec >= r.outStart && timeSec <= r.outEnd && boxesOverlap(box, boxFromRect(r.rect)),
+  );
+  if (!active) return undefined;
+  return {
+    kind: "redaction",
+    id: active.id,
+    label: `Blur · ${active.style}`,
+    startSec: active.outStart,
+    endSec: active.outEnd,
+    details: { style: active.style },
+  };
+}
+
+function detectGraphicOrZoomTarget(src: FeedbackTargetSource, timeSec: number): FeedbackTarget | undefined {
+  const graphic = src.sceneCues.find((c) => c.kind !== "plain" && timeSec >= c.startSec && timeSec <= c.endSec);
+  if (graphic) {
+    return {
+      kind: "scene",
+      id: graphic.id,
+      label: `${graphic.component ?? "Graphic"} · ${graphic.id}`,
+      startSec: graphic.startSec,
+      endSec: graphic.endSec,
+      details: { component: graphic.component, layout: graphic.layout },
+    };
+  }
+  const zoom = src.zoomRegions.find((z) => timeSec >= z.startSec && timeSec <= z.endSec);
+  if (!zoom) return undefined;
+  return {
+    kind: "zoom",
+    id: zoom.id,
+    label: `Zoom · ${zoom.scale.toFixed(1)}x`,
+    startSec: zoom.startSec,
+    endSec: zoom.endSec,
+    details: { scale: zoom.scale, x: zoom.x, y: zoom.y },
+  };
+}
+
 export function detectStageTargetAtPointOrBox(
   src: FeedbackTargetSource,
   box: FeedbackBox,
   timeSec: number,
   clientPt?: { x: number; y: number },
 ): FeedbackTarget | undefined {
-  if (src.stageEl && clientPt) {
-    const hit = hitTestStageAtPoint(src.stageEl, clientPt.x, clientPt.y);
-    if (hit) {
-      const cue = src.sceneCues.find((c) => c.id === hit.sceneId);
-      return {
-        kind: "element",
-        id: hit.sceneId,
-        subId: hit.elementId,
-        label: `${cue?.component ?? "Graphic"} · ${hit.elementId}`,
-        ...(cue ? { startSec: cue.startSec, endSec: cue.endSec } : {}),
-        details: { component: cue?.component, layout: cue?.layout, elementId: hit.elementId },
-      };
-    }
-  }
-
-  const activeOverlay = src.overlayCues.find(
-    (c) => timeSec >= c.atSec && timeSec <= c.endSec && boxesOverlap(box, boxFromRect(c.rect)),
+  return (
+    detectDomElementTarget(src, clientPt) ??
+    detectOverlayTarget(src, box, timeSec) ??
+    detectRedactionTarget(src, box, timeSec) ??
+    detectGraphicOrZoomTarget(src, timeSec)
   );
-  if (activeOverlay) {
-    const marker = src.overlayMarkers?.find((m) => m.id === activeOverlay.id);
-    return {
-      kind: "overlay",
-      id: activeOverlay.id,
-      label: `Logo · ${marker?.name ?? activeOverlay.kind}`,
-      startSec: activeOverlay.atSec,
-      endSec: activeOverlay.endSec,
-      details: {
-        ...(marker ? { entryId: marker.entryId, name: marker.name } : {}),
-        kind: activeOverlay.kind,
-        look: activeOverlay.look,
-      },
-    };
-  }
-
-  const activeRedaction = src.resolvedRedactions.find(
-    (r) => timeSec >= r.outStart && timeSec <= r.outEnd && boxesOverlap(box, boxFromRect(r.rect)),
-  );
-  if (activeRedaction) {
-    return {
-      kind: "redaction",
-      id: activeRedaction.id,
-      label: `Blur · ${activeRedaction.style}`,
-      startSec: activeRedaction.outStart,
-      endSec: activeRedaction.outEnd,
-      details: { style: activeRedaction.style },
-    };
-  }
-
-  const activeGraphic = src.sceneCues.find((c) => c.kind !== "plain" && timeSec >= c.startSec && timeSec <= c.endSec);
-  if (activeGraphic) {
-    return {
-      kind: "scene",
-      id: activeGraphic.id,
-      label: `${activeGraphic.component ?? "Graphic"} · ${activeGraphic.id}`,
-      startSec: activeGraphic.startSec,
-      endSec: activeGraphic.endSec,
-      details: { component: activeGraphic.component, layout: activeGraphic.layout },
-    };
-  }
-
-  const activeZoom = src.zoomRegions.find((z) => timeSec >= z.startSec && timeSec <= z.endSec);
-  if (activeZoom) {
-    return {
-      kind: "zoom",
-      id: activeZoom.id,
-      label: `Zoom · ${activeZoom.scale.toFixed(1)}x`,
-      startSec: activeZoom.startSec,
-      endSec: activeZoom.endSec,
-      details: { scale: activeZoom.scale, x: activeZoom.x, y: activeZoom.y },
-    };
-  }
-
-  return undefined;
 }

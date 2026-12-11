@@ -57,6 +57,56 @@ const rowWorkingChipStyle: React.CSSProperties = {
   fontWeight: 600,
 };
 
+const FeedbackNoteActions: React.FC<{
+  comment: FeedbackComment;
+  isResolved: boolean;
+  isWorking: boolean;
+  applying: boolean;
+  onToggleResolve: (comment: FeedbackComment) => void;
+  onDelete: (id: string) => void;
+}> = ({ comment, isResolved, isWorking, applying, onToggleResolve, onDelete }) => {
+  if (isWorking) {
+    return (
+      <span data-testid="feedback-row-working" style={rowWorkingChipStyle}>
+        <span className="ossclip-ai-working-dot" aria-hidden="true" />
+        AI working…
+      </span>
+    );
+  }
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <button
+        type="button"
+        disabled={applying}
+        onClick={() => onToggleResolve(comment)}
+        style={{
+          background: "none",
+          border: "none",
+          color: isResolved ? "var(--text-muted)" : "var(--accent-success)",
+          cursor: applying ? "not-allowed" : "pointer",
+          fontSize: 11,
+        }}
+      >
+        {isResolved ? "Reopen" : "Resolve"}
+      </button>
+      <button
+        type="button"
+        disabled={applying}
+        onClick={() => onDelete(comment.id)}
+        style={{
+          background: "none",
+          border: "none",
+          color: "var(--accent-danger)",
+          cursor: applying ? "not-allowed" : "pointer",
+          fontSize: 11,
+        }}
+      >
+        Delete
+      </button>
+    </div>
+  );
+};
+
 const FeedbackNoteRow: React.FC<{
   comment: FeedbackComment;
   applying: boolean;
@@ -66,6 +116,14 @@ const FeedbackNoteRow: React.FC<{
 }> = ({ comment, applying, onSeek, onToggleResolve, onDelete }) => {
   const isResolved = comment.status === "resolved";
   const isWorking = applying && !isResolved;
+  const rowHighlight: React.CSSProperties = isWorking
+    ? {
+        background: "rgba(91, 140, 255, 0.08)",
+        borderRadius: "var(--radius-md)",
+        padding: "6px 8px",
+        border: "1px solid rgba(91, 140, 255, 0.35)",
+      }
+    : {};
   return (
     <div
       style={{
@@ -73,14 +131,7 @@ const FeedbackNoteRow: React.FC<{
         paddingTop: 7,
         marginTop: 7,
         opacity: isResolved ? 0.6 : 1,
-        ...(isWorking
-          ? {
-              background: "rgba(91, 140, 255, 0.08)",
-              borderRadius: "var(--radius-md)",
-              padding: "6px 8px",
-              border: "1px solid rgba(91, 140, 255, 0.35)",
-            }
-          : {}),
+        ...rowHighlight,
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
@@ -100,45 +151,14 @@ const FeedbackNoteRow: React.FC<{
         >
           {formatFeedbackTime(comment.timestampSec)} · {comment.chunkId}
         </button>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          {isWorking ? (
-            <span data-testid="feedback-row-working" style={rowWorkingChipStyle}>
-              <span className="ossclip-ai-working-dot" aria-hidden="true" />
-              AI working…
-            </span>
-          ) : (
-            <>
-              <button
-                type="button"
-                disabled={applying}
-                onClick={() => onToggleResolve(comment)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: isResolved ? "var(--text-muted)" : "var(--accent-success)",
-                  cursor: applying ? "not-allowed" : "pointer",
-                  fontSize: 11,
-                }}
-              >
-                {isResolved ? "Reopen" : "Resolve"}
-              </button>
-              <button
-                type="button"
-                disabled={applying}
-                onClick={() => onDelete(comment.id)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  color: "var(--accent-danger)",
-                  cursor: applying ? "not-allowed" : "pointer",
-                  fontSize: 11,
-                }}
-              >
-                Delete
-              </button>
-            </>
-          )}
-        </div>
+        <FeedbackNoteActions
+          comment={comment}
+          isResolved={isResolved}
+          isWorking={isWorking}
+          applying={applying}
+          onToggleResolve={onToggleResolve}
+          onDelete={onDelete}
+        />
       </div>
       {comment.target ? <span style={targetChipStyle}>{comment.target.label}</span> : null}
       <div style={{ marginTop: 4, color: "var(--text-secondary)" }}>{comment.note}</div>
@@ -191,6 +211,43 @@ const FeedbackDrawerHeader: React.FC<{
   </div>
 );
 
+const AiWorkingBanner: React.FC<{ openCount: number }> = ({ openCount }) => (
+  <div data-testid="feedback-ai-working-banner" role="status" style={workingBannerStyle}>
+    <span className="ossclip-ai-working-dot" style={{ marginTop: 4 }} aria-hidden="true" />
+    <div>
+      <div style={{ fontWeight: 600 }}>
+        AI is working on {openCount} open {openCount === 1 ? "fix" : "fixes"}…
+      </div>
+      <div style={{ color: "var(--text-secondary)", marginTop: 2 }}>
+        Inspecting flagged frames, selected timeline elements, and transcript context.
+      </div>
+    </div>
+  </div>
+);
+
+const FeedbackDrawerStatus: React.FC<{
+  applying: boolean;
+  openCount: number;
+  applySummary: string | null;
+  loading: boolean;
+  error: string | null;
+  isEmpty: boolean;
+}> = ({ applying, openCount, applySummary, loading, error, isEmpty }) => (
+  <>
+    {applying ? <AiWorkingBanner openCount={openCount} /> : null}
+    {applySummary && !applying ? (
+      <div style={{ color: "var(--accent-success)", marginBottom: 6, fontSize: 11 }}>{applySummary}</div>
+    ) : null}
+    {loading ? <div style={{ color: "var(--text-muted)" }}>Loading notes…</div> : null}
+    {error ? <div style={{ color: "var(--accent-danger)" }}>{error}</div> : null}
+    {isEmpty ? (
+      <div style={{ color: "var(--text-muted)" }}>
+        No flagged frames yet. Click &ldquo;Flag frame&rdquo;, then drag a box on the video or click any timeline element.
+      </div>
+    ) : null}
+  </>
+);
+
 export const FeedbackDrawer: React.FC<{
   comments: readonly FeedbackComment[];
   loading: boolean;
@@ -216,33 +273,18 @@ export const FeedbackDrawer: React.FC<{
 }) => {
   const openCount = comments.filter((c) => c.status === "open").length;
   const showApply = Boolean(onApplyWithAi && openCount > 0);
-  const showEmpty = !loading && !error && comments.length === 0;
+  const isEmpty = !loading && !error && comments.length === 0;
   return (
     <div data-testid="feedback-drawer" className="ossclip-popover ossclip-scroll-list" style={drawerStyle}>
       <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
-      {applying ? (
-        <div data-testid="feedback-ai-working-banner" role="status" style={workingBannerStyle}>
-          <span className="ossclip-ai-working-dot" style={{ marginTop: 4 }} aria-hidden="true" />
-          <div>
-            <div style={{ fontWeight: 600 }}>
-              AI is working on {openCount} open {openCount === 1 ? "fix" : "fixes"}…
-            </div>
-            <div style={{ color: "var(--text-secondary)", marginTop: 2 }}>
-              Inspecting flagged frames, selected timeline elements, and transcript context.
-            </div>
-          </div>
-        </div>
-      ) : null}
-      {applySummary && !applying ? (
-        <div style={{ color: "var(--accent-success)", marginBottom: 6, fontSize: 11 }}>{applySummary}</div>
-      ) : null}
-      {loading && <div style={{ color: "var(--text-muted)" }}>Loading notes…</div>}
-      {error && <div style={{ color: "var(--accent-danger)" }}>{error}</div>}
-      {showEmpty && (
-        <div style={{ color: "var(--text-muted)" }}>
-          No flagged frames yet. Click &ldquo;Flag frame&rdquo;, then drag a box on the video or click any timeline element.
-        </div>
-      )}
+      <FeedbackDrawerStatus
+        applying={applying}
+        openCount={openCount}
+        applySummary={applySummary}
+        loading={loading}
+        error={error}
+        isEmpty={isEmpty}
+      />
       {comments.map((c) => (
         <FeedbackNoteRow
           key={c.id}

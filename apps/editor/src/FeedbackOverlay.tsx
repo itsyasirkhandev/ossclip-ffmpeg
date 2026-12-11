@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
 import { FeedbackNotePopover, type PendingFeedbackDraft } from "./FeedbackNotePopover";
 import type { OverrideDoc } from "@ossclip/core/browser";
@@ -123,24 +123,27 @@ function buildDraftFromSeed(seed: FeedbackDraftSeed, safeFps: number): PendingFe
   };
 }
 
+function usePlayerFrame(playerRef: React.RefObject<PlayerRef | null>, enabled: boolean): number {
+  const [frame, setFrame] = useState(() => playerRef.current?.getCurrentFrame() ?? 0);
+  useEffect(() => {
+    const player = playerRef.current;
+    if (!player || !enabled) return;
+    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
+    player.addEventListener("frameupdate", onFrame);
+    return () => player.removeEventListener("frameupdate", onFrame);
+  }, [playerRef, enabled]);
+  return frame;
+}
+
 const OpenFeedbackBoxes: React.FC<{
   comments: readonly FeedbackComment[];
   playerRef: React.RefObject<PlayerRef | null>;
   fps: number;
 }> = ({ comments, playerRef, fps }) => {
   const open = comments.filter((c) => c.status === "open");
-  const [frame, setFrame] = useState(() => playerRef.current?.getCurrentFrame() ?? 0);
-
-  useEffect(() => {
-    const player = playerRef.current;
-    if (!player || open.length === 0) return;
-    setFrame(player.getCurrentFrame());
-    const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
-    player.addEventListener("frameupdate", onFrame);
-    return () => player.removeEventListener("frameupdate", onFrame);
-  }, [playerRef, open.length]);
-
+  const frame = usePlayerFrame(playerRef, open.length > 0);
   if (open.length === 0) return null;
+
   const currentTimeSec = frame / (fps > 0 ? fps : 30);
   const visible = open.filter((c) => isCommentVisibleAtTime(c, currentTimeSec));
   if (visible.length === 0) return null;
@@ -156,61 +159,76 @@ const OpenFeedbackBoxes: React.FC<{
   );
 };
 
-export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
-  stageRef,
-  playerRef,
-  fps,
-  active,
-  onExitMode,
-  comments,
-  onCommentCreated,
-  targetSource,
-}) => {
+function buildPointerDraft(
+  box: FeedbackBox,
+  frame: number,
+  safeFps: number,
+  targetSource: FeedbackTargetSource | undefined,
+  endPt: DragPoint,
+): PendingFeedbackDraft {
+  const timeSec = frame / safeFps;
+  const target = targetSource ? detectStageTargetAtPointOrBox(targetSource, box, timeSec, endPt) : undefined;
+  const span =
+    target?.startSec !== undefined && target?.endSec !== undefined && target.endSec > target.startSec
+      ? (target.endSec - target.startSec).toFixed(1).replace(/\.0$/, "")
+      : "2";
+  return {
+    box,
+    timestampSec: timeSec,
+    frame,
+    defaultDurationSec: span,
+    ...(target ? { target } : {}),
+  };
+}
+
+const FlagHintBanner: React.FC<{
+  targetLabel?: string;
+  onFlagSelected: () => void;
+  onExitMode: () => void;
+}> = ({ targetLabel, onFlagSelected, onExitMode }) => (
+  <div style={hintBannerStyle} onPointerDown={(e) => e.stopPropagation()}>
+    <span>Drag a box or click an element on the stage / timeline</span>
+    {targetLabel ? (
+      <button
+        type="button"
+        data-testid="feedback-flag-selected-btn"
+        className="ossclip-btn ossclip-btn-sm"
+        onClick={onFlagSelected}
+        style={{ height: 22, padding: "0 8px", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
+      >
+        Flag {targetLabel}
+      </button>
+    ) : null}
+    <button
+      type="button"
+      className="ossclip-btn ossclip-btn-sm"
+      onClick={onExitMode}
+      style={{ height: 22, padding: "0 7px" }}
+    >
+      Cancel
+    </button>
+  </div>
+);
+
+function useStageBoxDrag(args: {
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  playerRef: React.RefObject<PlayerRef | null>;
+  safeFps: number;
+  hasDraft: boolean;
+  targetSource?: FeedbackTargetSource;
+  onDraft: (draft: PendingFeedbackDraft) => void;
+}) {
+  const { stageRef, playerRef, safeFps, hasDraft, targetSource, onDraft } = args;
   const dragStartRef = useRef<DragPoint | null>(null);
-  const prevSigRef = useRef<string>("none");
   const [dragBox, setDragBox] = useState<FeedbackBox | null>(null);
-  const [draft, setDraft] = useState<PendingFeedbackDraft | null>(null);
-  const safeFps = fps > 0 ? fps : 30;
 
   const cancelActiveDrag = useCallback(() => {
     dragStartRef.current = null;
     setDragBox(null);
   }, []);
 
-  useEffect(() => {
-    if (!active) {
-      cancelActiveDrag();
-      setDraft(null);
-      prevSigRef.current = "none";
-      return;
-    }
-    prevSigRef.current = targetSource ? selectionSignature(targetSource) : "none";
-  }, [active, cancelActiveDrag]);
-
-  const currentSig = active && targetSource ? selectionSignature(targetSource) : "none";
-  useEffect(() => {
-    if (!active || !targetSource || currentSig === prevSigRef.current) return;
-    prevSigRef.current = currentSig;
-    if (currentSig === "none") return;
-    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
-    const seed = seedFromCurrentSelection(targetSource, currentSec);
-    if (!seed) return;
-    playerRef.current?.pause();
-    playerRef.current?.seekTo(Math.round(seed.timestampSec * safeFps));
-    setDraft(buildDraftFromSeed(seed, safeFps));
-  }, [active, currentSig, targetSource, playerRef, safeFps]);
-
-  const flagSelectedElement = () => {
-    if (!targetSource) return;
-    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
-    const seed = seedFromCurrentSelection(targetSource, currentSec);
-    if (!seed) return;
-    playerRef.current?.pause();
-    setDraft(buildDraftFromSeed(seed, safeFps));
-  };
-
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!active || e.button !== 0 || draft !== null) return;
+    if (e.button !== 0 || hasDraft) return;
     const rect = stageRef.current?.getBoundingClientRect();
     if (!rect) return;
     e.preventDefault();
@@ -238,172 +256,219 @@ export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
     cancelActiveDrag();
     if (!finalBox) return;
     const frame = Math.max(0, Math.round(playerRef.current?.getCurrentFrame() ?? 0));
-    const timeSec = frame / safeFps;
-    const target = targetSource ? detectStageTargetAtPointOrBox(targetSource, finalBox, timeSec, endPt) : undefined;
-    const span =
-      target?.startSec !== undefined && target?.endSec !== undefined && target.endSec > target.startSec
-        ? (target.endSec - target.startSec).toFixed(1).replace(/\.0$/, "")
-        : "2";
-    setDraft({
-      box: finalBox,
-      timestampSec: timeSec,
-      frame,
-      defaultDurationSec: span,
-      ...(target ? { target } : {}),
-    });
+    onDraft(buildPointerDraft(finalBox, frame, safeFps, targetSource, endPt));
+  };
+
+  return { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp };
+}
+
+const ActiveFeedbackLayer: React.FC<{
+  stageRef: React.RefObject<HTMLDivElement | null>;
+  playerRef: React.RefObject<PlayerRef | null>;
+  fps: number;
+  onExitMode: () => void;
+  onCommentCreated: (comment: FeedbackComment) => void;
+  targetSource?: FeedbackTargetSource;
+}> = ({ stageRef, playerRef, fps, onExitMode, onCommentCreated, targetSource }) => {
+  const safeFps = fps > 0 ? fps : 30;
+  const initialSigRef = useRef<string>(targetSource ? selectionSignature(targetSource) : "none");
+  const [dismissedSig, setDismissedSig] = useState<string | null>(null);
+  const [manualDraft, setManualDraft] = useState<PendingFeedbackDraft | null>(null);
+
+  const currentSig = targetSource ? selectionSignature(targetSource) : "none";
+  const timelineDraft = useMemo(() => {
+    if (!targetSource || currentSig === "none") return null;
+    if (currentSig === initialSigRef.current || currentSig === dismissedSig) return null;
+    const seed = seedFromCurrentSelection(targetSource, 0);
+    return seed ? buildDraftFromSeed(seed, safeFps) : null;
+  }, [targetSource, currentSig, dismissedSig, safeFps]);
+
+  const draft = manualDraft ?? timelineDraft;
+  const { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp } = useStageBoxDrag({
+    stageRef,
+    playerRef,
+    safeFps,
+    hasDraft: draft !== null,
+    targetSource,
+    onDraft: setManualDraft,
+  });
+
+  const flagSelectedElement = () => {
+    if (!targetSource) return;
+    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
+    const seed = seedFromCurrentSelection(targetSource, currentSec);
+    if (!seed) return;
+    playerRef.current?.pause();
+    setManualDraft(buildDraftFromSeed(seed, safeFps));
   };
 
   const activeBox = dragBox ?? draft?.box ?? null;
   const existingSeed =
-    active && !draft && targetSource
+    !draft && targetSource
       ? seedFromCurrentSelection(targetSource, Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps))
       : null;
 
   return (
-    <>
-      <OpenFeedbackBoxes comments={comments} playerRef={playerRef} fps={safeFps} />
-      {active ? (
-        <div
-          data-testid="feedback-drag-layer"
-          style={overlayLayerStyle}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={cancelActiveDrag}
-          onLostPointerCapture={cancelActiveDrag}
-        >
-          {!draft ? (
-            <div style={hintBannerStyle} onPointerDown={(e) => e.stopPropagation()}>
-              <span>Drag a box or click an element on the stage / timeline</span>
-              {existingSeed?.target ? (
-                <button
-                  type="button"
-                  data-testid="feedback-flag-selected-btn"
-                  className="ossclip-btn ossclip-btn-sm"
-                  onClick={flagSelectedElement}
-                  style={{ height: 22, padding: "0 8px", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
-                >
-                  Flag {existingSeed.target.label}
-                </button>
-              ) : null}
-              <button
-                type="button"
-                className="ossclip-btn ossclip-btn-sm"
-                onClick={onExitMode}
-                style={{ height: 22, padding: "0 7px" }}
-              >
-                Cancel
-              </button>
-            </div>
-          ) : null}
-          {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
-          {draft ? (
-            <FeedbackNotePopover
-              draft={draft}
-              onCancel={() => setDraft(null)}
-              onExitMode={onExitMode}
-              onClearTarget={() => setDraft((prev) => (prev ? { ...prev, target: undefined } : null))}
-              onCreated={onCommentCreated}
-            />
-          ) : null}
-        </div>
+    <div
+      data-testid="feedback-drag-layer"
+      style={overlayLayerStyle}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={cancelActiveDrag}
+      onLostPointerCapture={cancelActiveDrag}
+    >
+      {!draft ? (
+        <FlagHintBanner
+          targetLabel={existingSeed?.target?.label}
+          onFlagSelected={flagSelectedElement}
+          onExitMode={onExitMode}
+        />
       ) : null}
-    </>
+      {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
+      {draft ? (
+        <FeedbackNotePopover
+          key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
+          draft={draft}
+          onCancel={() => {
+            setManualDraft(null);
+            if (timelineDraft) setDismissedSig(currentSig);
+          }}
+          onExitMode={onExitMode}
+          onClearTarget={() => setManualDraft({ ...draft, target: undefined })}
+          onCreated={onCommentCreated}
+        />
+      ) : null}
+    </div>
   );
 };
 
-export const FeedbackBarControls: React.FC<FeedbackControlsProps> = ({
+export const FeedbackOverlay: React.FC<FeedbackOverlayProps> = ({
+  stageRef,
+  playerRef,
+  fps,
   active,
-  onToggle,
+  onExitMode,
   comments,
-  loading,
-  error,
-  applying,
-  applySummary,
-  onApplyWithAi,
-  onSeek,
-  onToggleResolve,
-  onDelete,
-}) => {
+  onCommentCreated,
+  targetSource,
+}) => (
+  <>
+    <OpenFeedbackBoxes comments={comments} playerRef={playerRef} fps={fps} />
+    {active ? (
+      <ActiveFeedbackLayer
+        stageRef={stageRef}
+        playerRef={playerRef}
+        fps={fps}
+        onExitMode={onExitMode}
+        onCommentCreated={onCommentCreated}
+        targetSource={targetSource}
+      />
+    ) : null}
+  </>
+);
+
+const AiWorkingPill: React.FC<{ openCount: number }> = ({ openCount }) => (
+  <span
+    data-testid="feedback-ai-working-pill"
+    role="status"
+    style={{
+      display: "inline-flex",
+      alignItems: "center",
+      gap: 5,
+      height: 24,
+      padding: "0 9px",
+      borderRadius: "var(--radius-md)",
+      background: "rgba(91, 140, 255, 0.14)",
+      border: "1px solid var(--accent-select)",
+      color: "var(--focus-ring)",
+      fontSize: 11,
+      fontWeight: 600,
+      whiteSpace: "nowrap",
+      flexShrink: 0,
+    }}
+  >
+    <span className="ossclip-ai-working-dot" aria-hidden="true" />
+    AI working on {openCount} {openCount === 1 ? "fix" : "fixes"}…
+  </span>
+);
+
+const FeedbackBarButtons: React.FC<{
+  active: boolean;
+  applying?: boolean;
+  openCount: number;
+  openList: boolean;
+  onToggleFlag: () => void;
+  onToggleList: () => void;
+}> = ({ active, applying, openCount, openList, onToggleFlag, onToggleList }) => (
+  <>
+    <button
+      type="button"
+      data-testid="feedback-flag-toggle"
+      className="ossclip-btn ossclip-btn-sm"
+      onClick={onToggleFlag}
+      aria-pressed={active}
+      title="Draw a box on the video or click a timeline element (graphic, SFX, logo, zoom) to leave a fix note for the AI"
+      style={{
+        cursor: "pointer",
+        width: "auto",
+        height: 24,
+        padding: "0 10px",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        ...(active ? { borderColor: "#f59e0b", color: "#fbbf24" } : {}),
+      }}
+    >
+      {active ? "Flagging…" : "Flag frame"}
+    </button>
+    <button
+      type="button"
+      data-testid="feedback-list-toggle"
+      className="ossclip-btn ossclip-btn-sm"
+      onClick={onToggleList}
+      aria-expanded={openList}
+      style={{
+        cursor: "pointer",
+        width: "auto",
+        height: 24,
+        padding: "0 10px",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        ...(applying ? { borderColor: "var(--accent-select)", color: "var(--focus-ring)" } : {}),
+      }}
+    >
+      Notes ({openCount})
+    </button>
+  </>
+);
+
+export const FeedbackBarControls: React.FC<FeedbackControlsProps> = (props) => {
   const [openList, setOpenList] = useState(false);
-  const openCount = comments.filter((c) => c.status === "open").length;
+  const openCount = props.comments.filter((c) => c.status === "open").length;
 
   return (
     <>
-      <button
-        type="button"
-        data-testid="feedback-flag-toggle"
-        className="ossclip-btn ossclip-btn-sm"
-        onClick={onToggle}
-        aria-pressed={active}
-        title="Draw a box on the video or click a timeline element (graphic, SFX, logo, zoom) to leave a fix note for the AI"
-        style={{
-          cursor: "pointer",
-          width: "auto",
-          height: 24,
-          padding: "0 10px",
-          whiteSpace: "nowrap",
-          flexShrink: 0,
-          borderColor: active ? "#f59e0b" : undefined,
-          color: active ? "#fbbf24" : undefined,
-        }}
-      >
-        {active ? "Flagging…" : "Flag frame"}
-      </button>
-      <button
-        type="button"
-        data-testid="feedback-list-toggle"
-        className="ossclip-btn ossclip-btn-sm"
-        onClick={() => setOpenList((v) => !v)}
-        aria-expanded={openList}
-        style={{
-          cursor: "pointer",
-          width: "auto",
-          height: 24,
-          padding: "0 10px",
-          whiteSpace: "nowrap",
-          flexShrink: 0,
-          ...(applying ? { borderColor: "var(--accent-select)", color: "var(--focus-ring)" } : {}),
-        }}
-      >
-        Notes ({openCount})
-      </button>
-      {applying ? (
-        <span
-          data-testid="feedback-ai-working-pill"
-          role="status"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 5,
-            height: 24,
-            padding: "0 9px",
-            borderRadius: "var(--radius-md)",
-            background: "rgba(91, 140, 255, 0.14)",
-            border: "1px solid var(--accent-select)",
-            color: "var(--focus-ring)",
-            fontSize: 11,
-            fontWeight: 600,
-            whiteSpace: "nowrap",
-            flexShrink: 0,
-          }}
-        >
-          <span className="ossclip-ai-working-dot" aria-hidden="true" />
-          AI working on {openCount} {openCount === 1 ? "fix" : "fixes"}…
-        </span>
-      ) : null}
+      <FeedbackBarButtons
+        active={props.active}
+        applying={props.applying}
+        openCount={openCount}
+        openList={openList}
+        onToggleFlag={props.onToggle}
+        onToggleList={() => setOpenList((v) => !v)}
+      />
+      {props.applying ? <AiWorkingPill openCount={openCount} /> : null}
       {openList ? (
         <FeedbackDrawer
-          comments={comments}
-          loading={loading}
-          error={error}
-          applying={applying}
-          applySummary={applySummary}
-          onApplyWithAi={onApplyWithAi}
+          comments={props.comments}
+          loading={props.loading}
+          error={props.error}
+          applying={props.applying}
+          applySummary={props.applySummary}
+          onApplyWithAi={props.onApplyWithAi}
           onClose={() => setOpenList(false)}
-          onSeek={onSeek}
-          onToggleResolve={onToggleResolve}
-          onDelete={onDelete}
+          onSeek={props.onSeek}
+          onToggleResolve={props.onToggleResolve}
+          onDelete={props.onDelete}
         />
       ) : null}
     </>

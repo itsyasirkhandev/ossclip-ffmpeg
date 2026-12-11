@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import {
   chunkIdForTimestamp,
   createFeedbackCommentApi,
@@ -80,6 +80,23 @@ function resolveEndTimestamp(timestampSec: number, durationText: string): number
   return Number.isFinite(parsed) && parsed > 0 ? timestampSec + parsed : undefined;
 }
 
+const FeedbackTargetChip: React.FC<{ target?: FeedbackTarget; onClear: () => void }> = ({ target, onClear }) => {
+  if (!target) return null;
+  return (
+    <div data-testid="feedback-target-pill" style={targetPillStyle}>
+      <span>Target: {target.label}</span>
+      <button
+        type="button"
+        aria-label="Clear selected target"
+        onClick={onClear}
+        style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 0, fontSize: 11 }}
+      >
+        ×
+      </button>
+    </div>
+  );
+};
+
 export const FeedbackNotePopover: React.FC<{
   draft: PendingFeedbackDraft;
   onCancel: () => void;
@@ -92,10 +109,6 @@ export const FeedbackNotePopover: React.FC<{
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const canSubmit = !saving && note.trim().length > 0;
-
-  useEffect(() => {
-    setDurationSec(draft.defaultDurationSec ?? "2");
-  }, [draft.defaultDurationSec]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,9 +141,7 @@ export const FeedbackNotePopover: React.FC<{
       data-testid="feedback-note-form"
       style={{ ...popoverStyle, ...popoverPositionFor(draft.box) }}
       onPointerDown={(e) => e.stopPropagation()}
-      onSubmit={(e) => {
-        void submit(e);
-      }}
+      onSubmit={(e) => void submit(e)}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
@@ -151,19 +162,7 @@ export const FeedbackNotePopover: React.FC<{
           ×
         </button>
       </div>
-      {draft.target ? (
-        <div data-testid="feedback-target-pill" style={targetPillStyle}>
-          <span>Target: {draft.target.label}</span>
-          <button
-            type="button"
-            aria-label="Clear selected target"
-            onClick={onClearTarget}
-            style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 0, fontSize: 11 }}
-          >
-            ×
-          </button>
-        </div>
-      ) : null}
+      <FeedbackTargetChip target={draft.target} onClear={onClearTarget} />
       <label style={{ display: "block", marginBottom: 6 }}>
         <span style={{ display: "block", marginBottom: 3, color: "var(--text-muted)" }}>Fix note for AI agent</span>
         <textarea
