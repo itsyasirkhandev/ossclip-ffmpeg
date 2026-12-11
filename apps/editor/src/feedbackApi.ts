@@ -7,6 +7,26 @@ export interface FeedbackBox {
   h: number;
 }
 
+export type FeedbackTargetKind =
+  | "scene"
+  | "element"
+  | "sfx"
+  | "overlay"
+  | "zoom"
+  | "redaction"
+  | "caption"
+  | "frame";
+
+export interface FeedbackTarget {
+  kind: FeedbackTargetKind;
+  id: string;
+  subId?: string;
+  label: string;
+  startSec?: number;
+  endSec?: number;
+  details?: Record<string, unknown>;
+}
+
 export interface FeedbackComment {
   id: string;
   chunkId: string;
@@ -18,6 +38,7 @@ export interface FeedbackComment {
   status: "open" | "resolved";
   createdAt: string;
   snapshotPath?: string;
+  target?: FeedbackTarget;
 }
 
 export interface DragPoint {
@@ -79,6 +100,15 @@ export function chunkIdForTimestamp(timestampSec: number): string {
   return `chunk-${String(index).padStart(4, "0")}`;
 }
 
+export function isCommentVisibleAtTime(comment: FeedbackComment, timeSec: number): boolean {
+  const start = comment.timestampSec;
+  const end =
+    comment.endTimestampSec !== undefined && comment.endTimestampSec > start
+      ? comment.endTimestampSec
+      : start + 2;
+  return timeSec >= start - 0.15 && timeSec <= end + 0.15;
+}
+
 export function formatFeedbackTime(sec: number): string {
   const safe = Math.max(0, sec);
   const mins = Math.floor(safe / 60);
@@ -107,6 +137,7 @@ export async function createFeedbackCommentApi(input: {
   frame: number;
   box: FeedbackBox;
   note: string;
+  target?: FeedbackTarget;
 }): Promise<FeedbackComment> {
   const res = await fetch("/api/feedback", {
     method: "POST",

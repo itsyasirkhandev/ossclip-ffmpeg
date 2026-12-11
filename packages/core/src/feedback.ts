@@ -20,6 +20,29 @@ export type FeedbackBox = z.infer<typeof FeedbackBoxSchema>;
 export const FeedbackStatusSchema = z.enum(["open", "resolved"]);
 export type FeedbackStatus = z.infer<typeof FeedbackStatusSchema>;
 
+export const FeedbackTargetKindSchema = z.enum([
+  "scene",
+  "element",
+  "sfx",
+  "overlay",
+  "zoom",
+  "redaction",
+  "caption",
+  "frame",
+]);
+export type FeedbackTargetKind = z.infer<typeof FeedbackTargetKindSchema>;
+
+export const FeedbackTargetSchema = z.object({
+  kind: FeedbackTargetKindSchema,
+  id: z.string().min(1),
+  subId: z.string().min(1).optional(),
+  label: z.string().min(1),
+  startSec: z.number().nonnegative().optional(),
+  endSec: z.number().nonnegative().optional(),
+  details: z.record(z.string(), z.unknown()).optional(),
+});
+export type FeedbackTarget = z.infer<typeof FeedbackTargetSchema>;
+
 export const FeedbackCommentSchema = z.object({
   id: z.string().min(1),
   chunkId: z.string().min(1),
@@ -31,6 +54,7 @@ export const FeedbackCommentSchema = z.object({
   status: FeedbackStatusSchema,
   createdAt: z.string().min(1),
   snapshotPath: z.string().min(1).optional(),
+  target: FeedbackTargetSchema.optional(),
 });
 export type FeedbackComment = z.infer<typeof FeedbackCommentSchema>;
 
@@ -50,6 +74,7 @@ export interface AddFeedbackCommentInput {
   note: string;
   createdAt?: string;
   snapshotPath?: string;
+  target?: FeedbackTarget;
 }
 
 export interface UpdateFeedbackCommentPatch {
@@ -101,6 +126,7 @@ export async function addFeedbackComment(
     status: "open",
     createdAt: input.createdAt ?? new Date().toISOString(),
     ...(input.snapshotPath !== undefined ? { snapshotPath: input.snapshotPath } : {}),
+    ...(input.target !== undefined ? { target: input.target } : {}),
   });
 
   const doc = await loadFeedbackFile(workDir);

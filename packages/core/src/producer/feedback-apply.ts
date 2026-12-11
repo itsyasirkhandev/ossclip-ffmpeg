@@ -63,6 +63,11 @@ export interface FeedbackRenderPropsContext {
     pip?: unknown;
     captionY?: number;
     captionScale?: number;
+    graphicRect?: unknown;
+    entrance?: string;
+    transition?: string;
+    textAnimation?: string;
+    elements?: Record<string, unknown>;
     props?: Record<string, unknown>;
   }[];
   zoomRegions?: readonly unknown[];
@@ -213,30 +218,134 @@ function collectNearbyRemovedSpans(
   return out;
 }
 
+function targetedSceneIdSet(comments: readonly FeedbackComment[]): Set<string> {
+  const ids = new Set<string>();
+  for (const c of comments) {
+    if ((c.target?.kind === "scene" || c.target?.kind === "element") && c.target.id) {
+      ids.add(c.target.id);
+    }
+  }
+  return ids;
+}
+
+type SceneCueItem = NonNullable<FeedbackRenderPropsContext["sceneCues"]>[number];
+
+function optionalCueDetails(cue: SceneCueItem, near: boolean) {
+  const base = {
+    ...(cue.video !== undefined ? { video: cue.video } : {}),
+    ...(cue.pip !== undefined ? { pip: cue.pip } : {}),
+    ...(cue.captionY !== undefined ? { captionY: cue.captionY } : {}),
+    ...(cue.captionScale !== undefined ? { captionScale: cue.captionScale } : {}),
+  };
+  if (!near) return base;
+  return {
+    ...base,
+    ...(cue.graphicRect !== undefined ? { graphicRect: cue.graphicRect } : {}),
+    ...(cue.entrance !== undefined ? { entrance: cue.entrance } : {}),
+    ...(cue.transition !== undefined ? { transition: cue.transition } : {}),
+    ...(cue.textAnimation !== undefined ? { textAnimation: cue.textAnimation } : {}),
+    ...(cue.elements !== undefined ? { elements: cue.elements } : {}),
+    ...(cue.props !== undefined ? { props: cue.props } : {}),
+  };
+}
+
+function compactSingleCue(
+  cue: SceneCueItem,
+  comments: readonly FeedbackComment[],
+  targetedIds: ReadonlySet<string>,
+) {
+  const targeted = cue.id !== undefined && targetedIds.has(cue.id);
+  const near =
+    targeted ||
+    cue.kind !== "plain" ||
+    (cue.startSec !== undefined &&
+      cue.endSec !== undefined &&
+      isWindowNearComments(cue.startSec, cue.endSec, comments, 15));
+  return {
+    id: cue.id,
+    kind: cue.kind,
+    component: cue.component,
+    startSec: cue.startSec,
+    endSec: cue.endSec,
+    layout: cue.layout,
+    ...optionalCueDetails(cue, near),
+  };
+}
+
 function compactSceneCues(
   comments: readonly FeedbackComment[],
   sceneCues: FeedbackRenderPropsContext["sceneCues"],
 ) {
-  return (sceneCues ?? []).map((cue) => {
-    const near =
-      cue.kind !== "plain" ||
-      (cue.startSec !== undefined &&
-        cue.endSec !== undefined &&
-        isWindowNearComments(cue.startSec, cue.endSec, comments, 15));
-    return {
-      id: cue.id,
-      kind: cue.kind,
-      component: cue.component,
-      startSec: cue.startSec,
-      endSec: cue.endSec,
-      layout: cue.layout,
-      ...(cue.video !== undefined ? { video: cue.video } : {}),
-      ...(cue.pip !== undefined ? { pip: cue.pip } : {}),
-      ...(cue.captionY !== undefined ? { captionY: cue.captionY } : {}),
-      ...(cue.captionScale !== undefined ? { captionScale: cue.captionScale } : {}),
-      ...(near && cue.props !== undefined ? { props: cue.props } : {}),
-    };
-  });
+  const targetedIds = targetedSceneIdSet(comments);
+  return (sceneCues ?? []).map((cue) => compactSingleCue(cue, comments, targetedIds));
+}
+
+function resolveOverlayTarget(
+  id: string,
+  placements: readonly Record<string, unknown>[],
+  entries: readonly { id: string; name?: string; kind?: string }[],
+): unknown {
+  const placement = placements.find((o) => o.id === id) ?? null;
+  if (!placement) return null;
+  const entryId = (placement as { entryId?: string }).entryId;
+  const entry = entryId ? entries.find((e) => e.id === entryId) ?? null : null;
+  return { placement, ...(entry ? { entry } : {}) };
+}
+
+function resolveTargetedElement(
+  target: NonNullable<FeedbackComment["target"]>,
+  sources: {
+    cues: readonly SceneCueItem[];
+    zooms: readonly Record<string, unknown>[];
+    redactions: readonly Record<string, unknown>[];
+    sfxPlacements: readonly Record<string, unknown>[];
+    overlayPlacements: readonly Record<string, unknown>[];
+    overlayEntries: readonly { id: string; name?: string; kind?: string }[];
+  },
+): unknown {
+  switch (target.kind) {
+    case "scene":
+    case "element":
+      return sources.cues.find((cue) => cue.id === target.id) ?? null;
+    case "zoom":
+      return sources.zooms.find((z) => z.id === target.id) ?? null;
+    case "redaction":
+      return sources.redactions.find((r) => r.id === target.id) ?? null;
+    case "sfx":
+      return sources.sfxPlacements.find((s) => s.key === target.id || s.id === target.id) ?? null;
+    case "overlay":
+      return resolveOverlayTarget(target.id, sources.overlayPlacements, sources.overlayEntries);
+    default:
+      return null;
+  }
+}
+
+function collectTargetedElements(
+  comments: readonly FeedbackComment[],
+  renderProps: FeedbackRenderPropsContext,
+  overrideDoc: OverrideDoc,
+  production?: FeedbackProductionContext,
+) {
+  const sources = {
+    cues: renderProps.sceneCues ?? [],
+    zooms: (overrideDoc.zoomRegions ?? renderProps.zoomRegions ?? []) as readonly Record<string, unknown>[],
+    redactions: [...(renderProps.redactions ?? []), ...overrideDoc.redactions] as readonly Record<string, unknown>[],
+    sfxPlacements: (production?.sfx?.placements ?? []) as readonly Record<string, unknown>[],
+    overlayPlacements: (production?.overlays?.placements ?? []) as readonly Record<string, unknown>[],
+    overlayEntries: [...(production?.overlays?.entries ?? []), ...(overrideDoc.overlays?.entries ?? [])],
+  };
+
+  return comments
+    .filter((c) => c.target !== undefined)
+    .map((c) => {
+      const target = c.target!;
+      const matched = resolveTargetedElement(target, sources);
+      return {
+        commentId: c.id,
+        target,
+        ...(matched !== null ? { resolved: matched } : {}),
+      };
+    });
 }
 
 const AVAILABLE_SFX_IDS = ["pop", "ding", "click", "whoosh-soft", "whoosh-fast", "scratch", "error-buzz"];
@@ -286,7 +395,9 @@ function buildFeedbackUserPayload(args: {
       endTimestampSec: c.endTimestampSec,
       box: c.box,
       note: c.note,
+      ...(c.target !== undefined ? { target: c.target } : {}),
     })),
+    targetedElements: collectTargetedElements(comments, renderProps, overrideDoc, production),
     currentProduction: {
       ...buildGlobalProductionState(renderProps, overrideDoc),
       spans,
@@ -319,7 +430,7 @@ function buildFeedbackPrompt(args: {
   const gradePresets = Object.keys(GRADE_PRESETS).join(", ");
   const system = [
     "You are an expert AI video editor revising an ossclip production from spatial and timeline review notes.",
-    "Each feedback note includes output timestampSec/endTimestampSec (seconds), normalized bounding box {x, y, w, h} (0..1), and user instruction.",
+    "Each feedback note includes output timestampSec/endTimestampSec (seconds), normalized bounding box {x, y, w, h} (0..1), optional target ({kind, id, subId, label, startSec, endSec, details} for a specific clicked/selected timeline or stage element), and user instruction. When comment.target or targetedElements is present, prioritize editing that exact targeted element.",
     "Return minimal, accurate patches covering any requested edit:",
     "- scenePatches: edit existing sceneIds (hidden, component, layout, timing {srcStart, srcEnd}, graphicRect, video {scale, dx, dy, autoZoom, volume}, pip {cornerRadius, x, y}, captionY, captionScale, entrance, transition, textAnimation, elementPatches, propsEntries [{key, valueJson}]).",
     "- addedScenesToAdd / takeLooksToAdd: add new graphics or adjust camera/layout/volume over any source range (srcIn..srcOut).",

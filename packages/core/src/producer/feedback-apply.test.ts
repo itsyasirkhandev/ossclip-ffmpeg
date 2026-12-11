@@ -251,4 +251,58 @@ describe("feedback-apply", () => {
     expect(result.resolvedIds).toEqual(["fb_1"]);
     expect(result.updatedDoc.zoomRegions).toHaveLength(1);
   });
+
+  it("passes targeted timeline elements and resolved properties to the AI provider", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "ossclip-fb-target-"));
+    let capturedUser = "";
+    const provider: LlmProvider = {
+      name: "mock",
+      usage: [],
+      async complete(req) {
+        capturedUser = req.user;
+        return req.schema.parse({
+          summary: "Adjusted targeted zoom",
+          resolvedCommentIds: ["fb_zoom"],
+        });
+      },
+    };
+
+    await applyFeedbackWithProvider({
+      provider,
+      workdir: dir,
+      comments: [
+        {
+          id: "fb_zoom",
+          chunkId: "chunk-0000",
+          timestampSec: 4,
+          endTimestampSec: 7,
+          frame: 120,
+          box: { x: 0.3, y: 0.3, w: 0.3, h: 0.3 },
+          note: "make this zoom tighter",
+          status: "open",
+          createdAt: new Date().toISOString(),
+          target: {
+            kind: "zoom",
+            id: "z-1",
+            label: "Zoom · 1.4x",
+            startSec: 4,
+            endSec: 7,
+          },
+        },
+      ],
+      renderProps: {
+        spans: [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }],
+        zoomRegions: [{ id: "z-1", startSec: 4, endSec: 7, scale: 1.4, x: 0.5, y: 0.5 }],
+      },
+      overrideDoc: emptyOverrideDoc(),
+    });
+
+    const parsed = JSON.parse(capturedUser) as {
+      openFeedback: Array<{ target?: { kind: string; id: string } }>;
+      targetedElements: Array<{ commentId: string; resolved?: { id: string; scale: number } }>;
+    };
+    expect(parsed.openFeedback[0]?.target).toMatchObject({ kind: "zoom", id: "z-1" });
+    expect(parsed.targetedElements).toHaveLength(1);
+    expect(parsed.targetedElements[0]?.resolved).toMatchObject({ id: "z-1", scale: 1.4 });
+  });
 });
