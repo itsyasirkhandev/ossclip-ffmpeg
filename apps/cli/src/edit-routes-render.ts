@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { type IncomingMessage } from "node:http";
-import { join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { OverrideDocSchema, outInsideInputFolderMessage, outPathInsideInput } from "@ossclip/core";
 import { revealInFileManager } from "./open";
-import { REVIEWED_SCENES_BASENAME, renderReplayArgs } from "./render-replay-args";
+import { pinReviewedScenes, renderReplayArgs } from "./render-replay-args";
 import { RecordedCommandSchema, recordedOutPath, type RecordedCommand } from "./cover";
 import { expandHome } from "./paths";
 import { atomicWriteJson, readRawBody, readRequestJson, type SendFn } from "./edit-http";
@@ -64,23 +64,6 @@ async function applyCustomOut(
     // best effort
   }
   return filteredArgs;
-}
-
-async function pinReviewedScenes(workdir: string, replan: boolean): Promise<string | undefined> {
-  if (replan) return undefined;
-  try {
-    const production = JSON.parse(await readFile(join(workdir, "production.json"), "utf8")) as {
-      scenes?: unknown;
-    };
-    if (Array.isArray(production.scenes) && production.scenes.length > 0) {
-      const scenesPath = join(workdir, REVIEWED_SCENES_BASENAME);
-      await writeFile(scenesPath, `${JSON.stringify(production.scenes, null, 2)}\n`);
-      return scenesPath;
-    }
-  } catch {
-    // no production.json or unwritable workdir
-  }
-  return undefined;
 }
 
 function spawnRenderChild(ctx: EditContext, cmd: RecordedCommand, args: string[]): void {

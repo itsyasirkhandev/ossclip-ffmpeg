@@ -142,7 +142,7 @@ export class ChunkRenderWorker {
   private readonly workdir: string;
   private readonly ffmpegPath: string;
   private readonly sourceVideoPath: string;
-  private readonly durationSec: number;
+  private durationSec: number;
   private readonly renderChunk: ChunkRenderFn;
   private readonly getHashExtra?: () => Promise<unknown> | unknown;
 
@@ -299,6 +299,38 @@ export class ChunkRenderWorker {
     manifest.updatedAt = new Date().toISOString();
     this.stitchedOutPath = null;
     await this.persistManifest();
+    return this.snapshot();
+  }
+
+  getFfmpegPath(): string {
+    return this.ffmpegPath;
+  }
+
+  updateDuration(durationSec: number): void {
+    if (durationSec > 0 && Math.abs(durationSec - this.durationSec) > 1e-6) {
+      this.durationSec = durationSec;
+      this.lastHashExtraKey = undefined;
+    }
+  }
+
+  setStitchedOutPath(outPath: string): void {
+    this.stitchedOutPath = outPath;
+  }
+
+  async ensureAllReady(): Promise<ChunkWorkerSnapshot> {
+    const manifest = await this.ensureManifest();
+    const allReady =
+      manifest.chunks.length > 0 &&
+      manifest.chunks.every((c) => c.status === "ready" && c.outputPath !== undefined);
+    if (!allReady) {
+      await this.start();
+      if (this.loopPromise !== null) {
+        await this.loopPromise;
+      }
+      if (this.lastError !== null) {
+        throw new Error(this.lastError);
+      }
+    }
     return this.snapshot();
   }
 

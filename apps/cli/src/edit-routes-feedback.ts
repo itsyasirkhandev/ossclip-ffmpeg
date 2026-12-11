@@ -25,9 +25,9 @@ import {
   ChunkRenderWorker,
   createProductionChunkRenderer,
   readChunkHashExtra,
-  resolveFastExportOutPath,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
+import { runFastExport } from "./edit-fast-export";
 import { applyOpenFeedback, handlePostFeedbackApply } from "./edit-feedback-apply";
 import { type EditContext } from "./edit-context";
 import { isInside, readJsonBody, zodMessage, type SendFn } from "./edit-http";
@@ -415,13 +415,12 @@ async function handlePostChunksStitch(
 
   try {
     const cmd = await ctx.readCommandRecord();
-    const targetOutPath = resolveFastExportOutPath({
+    const outPath = await runFastExport({
       workdir,
-      lastRenderOut: ctx.lastRenderOut,
+      worker,
       cmd,
-      recordedOut: cmd === null ? null : recordedOutPath(cmd),
+      lastRenderOut: ctx.lastRenderOut,
     });
-    const outPath = await worker.stitchAll(targetOutPath);
     ctx.lastRenderOut = outPath;
     send(200, { outPath, snapshot: worker.snapshot() });
   } catch (err) {
