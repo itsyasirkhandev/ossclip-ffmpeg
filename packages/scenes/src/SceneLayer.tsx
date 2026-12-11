@@ -142,6 +142,17 @@ const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.React
   return <div style={ENTRANCE_STYLES[preset](p)}>{children}</div>;
 };
 
+export function resolveContainerEntrance(cue: Pick<SceneCue, "transition" | "entrance">): {
+  gated: boolean;
+  preset: EntrancePreset | undefined;
+} {
+  const hasTransition = cue.transition !== undefined && cue.transition !== "none";
+  if (hasTransition) return { gated: true, preset: undefined };
+  const hasPreset =
+    cue.entrance !== undefined && cue.entrance !== "default" && cue.entrance !== "none";
+  return { gated: hasPreset, preset: cue.entrance };
+}
+
 const CueGraphic: React.FC<{
   cue: SceneCue;
   Component: React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits; textAnimation?: SceneCue["textAnimation"] }>;
@@ -150,13 +161,12 @@ const CueGraphic: React.FC<{
   heightPx: number;
   scale: number;
 }> = ({ cue, Component, theme, widthPx, heightPx, scale }) => {
-  const hasTransition = Boolean(cue.transition && cue.transition !== "none");
-  const hasPreset = Boolean(!hasTransition && cue.entrance && cue.entrance !== "default" && cue.entrance !== "none");
-  const titleAnim = cue.component === "TitleCard" && cue.textAnimation ? { textAnimation: cue.textAnimation } : {};
+  const { gated, preset } = resolveContainerEntrance(cue);
+  const titleAnim = cue.component === "TitleCard" ? { textAnimation: cue.textAnimation } : undefined;
   return (
-    <EnterGateContext.Provider value={hasTransition || hasPreset}>
+    <EnterGateContext.Provider value={gated}>
       <TransitionWrapper transition={cue.transition}>
-        <EntranceWrapper preset={hasTransition ? undefined : cue.entrance}>
+        <EntranceWrapper preset={preset}>
           <div data-edit-graphic-wrap={cue.id} style={{ display: "contents" }}>
             <Component
               props={cue.props}
