@@ -262,6 +262,54 @@ function useStageBoxDrag(args: {
   return { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp };
 }
 
+function useActiveFeedbackDraft(
+  playerRef: React.RefObject<PlayerRef | null>,
+  safeFps: number,
+  targetSource?: FeedbackTargetSource,
+) {
+  const initialSigRef = useRef<string>(targetSource ? selectionSignature(targetSource) : "none");
+  const [dismissedSig, setDismissedSig] = useState<string | null>(null);
+  const [manualDraft, setManualDraft] = useState<PendingFeedbackDraft | null>(null);
+  const currentSig = targetSource ? selectionSignature(targetSource) : "none";
+
+  const timelineDraft = useMemo(() => {
+    if (!targetSource || currentSig === "none") return null;
+    if (currentSig === initialSigRef.current || currentSig === dismissedSig) return null;
+    const seed = seedFromCurrentSelection(targetSource, 0);
+    return seed ? buildDraftFromSeed(seed, safeFps) : null;
+  }, [targetSource, currentSig, dismissedSig, safeFps]);
+
+  const draft = manualDraft ?? timelineDraft;
+  const existingSeed =
+    !draft && targetSource
+      ? seedFromCurrentSelection(targetSource, Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps))
+      : null;
+
+  const flagSelectedElement = () => {
+    if (!existingSeed) return;
+    playerRef.current?.pause();
+    setManualDraft(buildDraftFromSeed(existingSeed, safeFps));
+  };
+
+  const cancelDraft = () => {
+    setManualDraft(null);
+    if (timelineDraft) setDismissedSig(currentSig);
+  };
+
+  const clearDraftTarget = () => {
+    if (draft) setManualDraft({ ...draft, target: undefined });
+  };
+
+  return {
+    draft,
+    existingTargetLabel: existingSeed?.target?.label,
+    setManualDraft,
+    flagSelectedElement,
+    cancelDraft,
+    clearDraftTarget,
+  };
+}
+
 const ActiveFeedbackLayer: React.FC<{
   stageRef: React.RefObject<HTMLDivElement | null>;
   playerRef: React.RefObject<PlayerRef | null>;
@@ -271,19 +319,8 @@ const ActiveFeedbackLayer: React.FC<{
   targetSource?: FeedbackTargetSource;
 }> = ({ stageRef, playerRef, fps, onExitMode, onCommentCreated, targetSource }) => {
   const safeFps = fps > 0 ? fps : 30;
-  const initialSigRef = useRef<string>(targetSource ? selectionSignature(targetSource) : "none");
-  const [dismissedSig, setDismissedSig] = useState<string | null>(null);
-  const [manualDraft, setManualDraft] = useState<PendingFeedbackDraft | null>(null);
-
-  const currentSig = targetSource ? selectionSignature(targetSource) : "none";
-  const timelineDraft = useMemo(() => {
-    if (!targetSource || currentSig === "none") return null;
-    if (currentSig === initialSigRef.current || currentSig === dismissedSig) return null;
-    const seed = seedFromCurrentSelection(targetSource, 0);
-    return seed ? buildDraftFromSeed(seed, safeFps) : null;
-  }, [targetSource, currentSig, dismissedSig, safeFps]);
-
-  const draft = manualDraft ?? timelineDraft;
+  const { draft, existingTargetLabel, setManualDraft, flagSelectedElement, cancelDraft, clearDraftTarget } =
+    useActiveFeedbackDraft(playerRef, safeFps, targetSource);
   const { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp } = useStageBoxDrag({
     stageRef,
     playerRef,
@@ -293,20 +330,7 @@ const ActiveFeedbackLayer: React.FC<{
     onDraft: setManualDraft,
   });
 
-  const flagSelectedElement = () => {
-    if (!targetSource) return;
-    const currentSec = Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps);
-    const seed = seedFromCurrentSelection(targetSource, currentSec);
-    if (!seed) return;
-    playerRef.current?.pause();
-    setManualDraft(buildDraftFromSeed(seed, safeFps));
-  };
-
   const activeBox = dragBox ?? draft?.box ?? null;
-  const existingSeed =
-    !draft && targetSource
-      ? seedFromCurrentSelection(targetSource, Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps))
-      : null;
 
   return (
     <div
@@ -320,7 +344,7 @@ const ActiveFeedbackLayer: React.FC<{
     >
       {!draft ? (
         <FlagHintBanner
-          targetLabel={existingSeed?.target?.label}
+          targetLabel={existingTargetLabel}
           onFlagSelected={flagSelectedElement}
           onExitMode={onExitMode}
         />
@@ -330,12 +354,9 @@ const ActiveFeedbackLayer: React.FC<{
         <FeedbackNotePopover
           key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
           draft={draft}
-          onCancel={() => {
-            setManualDraft(null);
-            if (timelineDraft) setDismissedSig(currentSig);
-          }}
+          onCancel={cancelDraft}
           onExitMode={onExitMode}
-          onClearTarget={() => setManualDraft({ ...draft, target: undefined })}
+          onClearTarget={clearDraftTarget}
           onCreated={onCommentCreated}
         />
       ) : null}
