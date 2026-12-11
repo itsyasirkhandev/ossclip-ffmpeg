@@ -1,7 +1,7 @@
 import React from "react";
 import { z } from "zod/v4";
 import { BulletListProps, withStableKeys, type Theme } from "@ossclip/core/browser";
-import { rise, useEnter } from "../anim";
+import { rise, staggerFrames, useEnter } from "../anim";
 import { bulletMetrics } from "../fit";
 import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
@@ -19,7 +19,7 @@ const Item: React.FC<{
   edits?: ElementEdits;
 }> = ({ text, index, fontSize, theme, edits }) => {
   const editId = `item-${index}`;
-  const p = useEnter(index * 7);
+  const p = useEnter(staggerFrames(index, 2));
   return (
     <div
       data-edit-id={editId}

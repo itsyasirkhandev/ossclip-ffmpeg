@@ -1,7 +1,7 @@
 import React from "react";
 import { z } from "zod/v4";
 import { SplitCompareProps, type Theme } from "@ossclip/core/browser";
-import { pop, rise, useEnter } from "../anim";
+import { pop, rise, staggerFrames, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type ElementEdits, type FittedSceneProps } from "../editable";
 
 const CompareItemRow: React.FC<{
@@ -11,7 +11,7 @@ const CompareItemRow: React.FC<{
   accent: string;
   fg: string;
 }> = ({ item, index, glyph, accent, fg }) => {
-  const p = useEnter(3 + index * 3);
+  const p = useEnter(staggerFrames(index, 3));
   return (
     <div
       style={{

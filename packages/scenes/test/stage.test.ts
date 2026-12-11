@@ -164,6 +164,17 @@ describe("videoSlotAt", () => {
     expect(justBeforeBoundary.opacity).toBeLessThan(0.2);
     expect(justBeforeBoundary.rect.w).toBeCloseTo(layoutSlots("pip-bubble").video.rect.w, 5);
   });
+
+  it("does not snap back at the exact boundary between adjacent cues", () => {
+    const chained = [cue("full-bleed", 0, 3), cue("split-left", 3, 6)];
+    const before = videoSlotAt(chained, 3 - 0.01);
+    const atBoundary = videoSlotAt(chained, 3);
+    const splitW = layoutSlots("split-left").video.rect.w;
+    expect(before.rect.w).toBeCloseTo(splitW, 1);
+    expect(atBoundary.rect.w).toBeCloseTo(splitW, 5);
+    expect(backdropOpacityAt(chained, 3 - 0.01)).toBeGreaterThan(0.9);
+    expect(backdropOpacityAt(chained, 3)).toBe(1);
+  });
 });
 
 describe("caption + backdrop timelines", () => {

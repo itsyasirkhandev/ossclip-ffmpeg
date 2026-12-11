@@ -1,5 +1,5 @@
 import React from "react";
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
 import {
   IsometricDiagramSceneProps,
@@ -220,6 +220,7 @@ export const IsometricDiagram: React.FC<{
   const yaw = Math.PI / 4 + Math.sin(timeSec * 0.35) * 0.025;
   const pitch = 0.5236 + Math.cos(timeSec * 0.3) * 0.01;
   const zoom = interpolate(frame, [0, Math.max(1, Math.round(fps * 2))], [0.985, 1.01], {
+    easing: Easing.out(Easing.cubic),
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });

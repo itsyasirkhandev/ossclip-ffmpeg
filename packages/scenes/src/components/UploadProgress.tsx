@@ -1,5 +1,5 @@
 import React from "react";
-import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
 import { UploadProgressProps } from "@ossclip/core/browser";
 import { pop, useEnter } from "../anim";
@@ -17,6 +17,7 @@ export const UploadProgress: React.FC<FittedSceneProps<z.infer<typeof UploadProg
   const target = Math.max(0, Math.min(100, props.percent ?? 100));
   const fillFrames = Math.max(12, Math.round(fps * 1.1));
   const animatedPct = interpolate(frame, [4, 4 + fillFrames], [0, target], {
+    easing: Easing.out(Easing.quad),
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });

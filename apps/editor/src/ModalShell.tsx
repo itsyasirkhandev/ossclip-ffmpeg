@@ -19,6 +19,7 @@ export interface ModalShellProps {
   mono?: boolean;
   layout?: "default" | "flex";
   panelStyle?: React.CSSProperties;
+  instant?: boolean;
 }
 
 const FOCUSABLE_SELECTOR =
@@ -91,10 +92,12 @@ function buildDialogStyle(
   };
 }
 
-function dialogPanelClass(layout: "default" | "flex" | undefined): string {
-  return layout === "flex"
-    ? "ossclip-modal-panel ossclip-modal-panel-flex"
-    : "ossclip-modal-panel";
+function dialogPanelClass(layout: "default" | "flex" | undefined, instant?: boolean): string {
+  const base =
+    layout === "flex"
+      ? "ossclip-modal-panel ossclip-modal-panel-flex"
+      : "ossclip-modal-panel";
+  return instant ? `${base} ossclip-modal-instant` : base;
 }
 
 const ModalHeaderClose: React.FC<{
@@ -193,7 +196,7 @@ export const ModalShell: React.FC<ModalShellProps> = (props) => {
   return (
     <dialog
       ref={dialogRef}
-      className={dialogPanelClass(props.layout)}
+      className={dialogPanelClass(props.layout, props.instant)}
       data-testid={props.testId}
       {...resolveDialogAria(props.ariaLabel, titleId, dismissable)}
       style={buildDialogStyle(props.width, props.mono === true, props.panelStyle)}

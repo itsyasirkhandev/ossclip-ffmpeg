@@ -22,7 +22,7 @@ import { KeyShortcut } from "./components/KeyShortcut";
 import { SplitCompare } from "./components/SplitCompare";
 import { AnnotationSpotlight } from "./components/AnnotationSpotlight";
 import { MetricChart } from "./components/MetricChart";
-import { enterProgress } from "./anim";
+import { EnterGateContext, enterProgress } from "./anim";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
 
@@ -142,6 +142,47 @@ const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.React
   return <div style={ENTRANCE_STYLES[preset](p)}>{children}</div>;
 };
 
+function resolveContainerEntrance(cue: Pick<SceneCue, "transition" | "entrance">): {
+  gated: boolean;
+  preset: EntrancePreset | undefined;
+} {
+  const hasTransition = cue.transition !== undefined && cue.transition !== "none";
+  if (hasTransition) return { gated: true, preset: undefined };
+  const hasPreset =
+    cue.entrance !== undefined && cue.entrance !== "default" && cue.entrance !== "none";
+  return { gated: hasPreset, preset: cue.entrance };
+}
+
+const CueGraphic: React.FC<{
+  cue: SceneCue;
+  Component: React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits; textAnimation?: SceneCue["textAnimation"] }>;
+  theme: Theme;
+  widthPx: number;
+  heightPx: number;
+  scale: number;
+}> = ({ cue, Component, theme, widthPx, heightPx, scale }) => {
+  const { gated, preset } = resolveContainerEntrance(cue);
+  const titleAnim = cue.component === "TitleCard" ? { textAnimation: cue.textAnimation } : undefined;
+  return (
+    <EnterGateContext.Provider value={gated}>
+      <TransitionWrapper transition={cue.transition}>
+        <EntranceWrapper preset={preset}>
+          <div data-edit-graphic-wrap={cue.id} style={{ display: "contents" }}>
+            <Component
+              props={cue.props}
+              theme={theme}
+              widthPx={widthPx}
+              heightPx={heightPx}
+              edits={compensateEdits(cue.elements, scale)}
+              {...titleAnim}
+            />
+          </div>
+        </EntranceWrapper>
+      </TransitionWrapper>
+    </EnterGateContext.Provider>
+  );
+};
+
 /** Renders each cue's graphic into its layout's graphic slot, scene-local time. */
 export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues, theme }) => {
   const { fps, width, height } = useVideoConfig();
@@ -216,22 +257,14 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
             >
               <ExitFade durationInFrames={durationInFrames}>
                 <div style={{ width: contentW / scale, flexShrink: 0, transform: `scale(${scale})`, position: "relative" }}>
-                  <TransitionWrapper transition={cue.transition}>
-                    <EntranceWrapper preset={cue.entrance}>
-                      <div data-edit-graphic-wrap={cue.id} style={{ display: "contents" }}>
-                        <Component
-                          props={cue.props}
-                          theme={theme}
-                          widthPx={contentW / scale}
-                          heightPx={contentH / scale}
-                          edits={compensateEdits(cue.elements, scale)}
-                          {...(cue.component === "TitleCard" && cue.textAnimation
-                            ? { textAnimation: cue.textAnimation }
-                            : {})}
-                        />
-                      </div>
-                    </EntranceWrapper>
-                  </TransitionWrapper>
+                  <CueGraphic
+                    cue={cue}
+                    Component={Component}
+                    theme={theme}
+                    widthPx={contentW / scale}
+                    heightPx={contentH / scale}
+                    scale={scale}
+                  />
                 </div>
               </ExitFade>
             </div>

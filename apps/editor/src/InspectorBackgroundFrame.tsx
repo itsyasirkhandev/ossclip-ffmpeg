@@ -410,7 +410,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
                       border: isSelected ? "1px solid var(--border-strong)" : "1px solid transparent",
                       boxShadow: isSelected ? "0 1px 3px rgba(0, 0, 0, 0.4)" : "none",
                       cursor: "pointer",
-                      transition: "background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
+
                     }}
                     onClick={() => selectBackground(id)}
                   >

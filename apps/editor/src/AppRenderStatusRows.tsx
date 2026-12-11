@@ -1,7 +1,7 @@
 import React from "react";
 import { formatElapsed, renderProgress } from "./renderStatus";
 import type { AppState } from "./useAppController";
-import { ghostButton, progressInner, progressOuter, renderStatusRow, spinner } from "./appStyles";
+import { ghostButton, progressInner, progressOuter, renderStatusRow } from "./appStyles";
 
 function formatRunningLabel(render: NonNullable<AppState["render"]>, pct: number | null): string {
   const elapsed = render.startedAt != null ? ` · ${formatElapsed(render.startedAt, Date.now())}` : "";
@@ -17,11 +17,11 @@ export const AppRenderRunningRow: React.FC<{
   const pct = renderProgress(render.lines);
   return (
     <div data-testid="render-status" style={renderStatusRow}>
-      <span style={spinner} aria-hidden />
+      <span className="ossclip-spin" aria-hidden />
       <span style={{ color: "var(--text-primary)" }}>{formatRunningLabel(render, pct)}</span>
       {pct !== null ? (
         <div style={progressOuter}>
-          <div data-testid="render-progress-bar" style={{ ...progressInner, width: `${pct}%` }} />
+          <div data-testid="render-progress-bar" className="ossclip-progress-fill" style={{ ...progressInner, transform: `scaleX(${pct / 100})` }} />
         </div>
       ) : null}
       <button

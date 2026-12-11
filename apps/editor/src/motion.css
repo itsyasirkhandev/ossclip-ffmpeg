@@ -27,8 +27,20 @@
   }
 }
 
+.ossclip-modal-instant,
+.ossclip-modal-instant[open] {
+  transition: none;
+}
+
+@starting-style {
+  .ossclip-modal-instant[open] {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
 .ossclip-popover {
-  transform-origin: top left;
+  transform-origin: var(--transform-origin, top left);
   opacity: 1;
   transform: translateY(0) scale(1);
   transition:
@@ -59,9 +71,19 @@
   background-color: var(--accent-select);
 }
 
+.ossclip-progress-fill {
+  transition: transform 240ms var(--ease-out);
+}
+
+.ossclip-swatch-btn {
+  transition: transform 120ms var(--ease-out);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ossclip-btn,
-  .ossclip-resize-handle {
+  .ossclip-resize-handle,
+  .ossclip-progress-fill,
+  .ossclip-swatch-btn {
     transition: none;
   }
 
