@@ -496,8 +496,8 @@ const BlurBlockItem: React.FC<{
       <span style={blurBlockLabel}>
         {labelText} · {r.style}
       </span>
-      <div role="button" tabIndex={0} aria-label={`Trim start of ${labelText} (${r.style})`} data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} onKeyDown={onKeyDown("start")} style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }} />
-      <div role="button" tabIndex={0} aria-label={`Trim end of ${labelText} (${r.style})`} data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} onKeyDown={onKeyDown("end")} style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }} />
+      <button type="button" aria-label={`Trim start of ${labelText} (${r.style})`} data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} onKeyDown={onKeyDown("start")} style={{ ...edgeHandle, border: "none", padding: 0, background: "transparent", left: 0, cursor: "ew-resize" }} />
+      <button type="button" aria-label={`Trim end of ${labelText} (${r.style})`} data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} onKeyDown={onKeyDown("end")} style={{ ...edgeHandle, border: "none", padding: 0, background: "transparent", right: 0, cursor: "ew-resize" }} />
     </div>
   );
 };

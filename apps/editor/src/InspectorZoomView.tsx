@@ -203,8 +203,7 @@ export const ZoomRegionInspectorView: React.FC<{
         <div
           role="button"
           tabIndex={0}
-          aria-label="Select zoom focus area"
-          aria-valuetext={`${Math.round(region.x * 100)}%, ${Math.round(region.y * 100)}%`}
+          aria-label={`Select zoom focus area (${Math.round(region.x * 100)}%, ${Math.round(region.y * 100)}%)`}
           data-testid="zoom-focus-pad"
           onClick={pickFocusArea}
           onKeyDown={(e) => handleZoomFocusKeyDown(e, region, patch)}
