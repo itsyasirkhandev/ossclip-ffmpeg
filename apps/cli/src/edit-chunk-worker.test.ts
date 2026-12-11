@@ -368,4 +368,64 @@ describe("ChunkRenderWorker", () => {
     const manifest2 = await worker2.ensureManifest();
     expect(manifest2.chunks.every((c) => c.status === "stale")).toBe(true);
   });
+
+  it("clears ctaKeyword when CTA scene is hidden and filters hiddenRedactions", () => {
+    const base = {
+      videoFileName: "clip.mp4",
+      outputDurationSec: 20,
+      settings: { width: 1080, height: 1920, fps: 30 },
+      theme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      ctaKeyword: "subscribe",
+      ctaWindow: { startSec: 1, endSec: 4 },
+      baseSceneCues: [
+        {
+          id: "scene-1",
+          kind: "TitleCard" as const,
+          startSec: 1,
+          endSec: 4,
+          layout: "full-bleed" as const,
+          props: { title: "Hello", keyword: "subscribe" },
+        },
+      ],
+      sceneCues: [],
+      captionLines: [],
+      redactions: [
+        { id: "redact-auto", outStart: 1, outEnd: 3, rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 }, style: "blur" as const },
+      ],
+      spans: [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }],
+    } as any;
+
+    const doc = {
+      ...emptyOverrideDoc(),
+      scenes: { "scene-1": { hidden: true, props: {}, elements: {} } },
+      hiddenRedactions: ["redact-auto"],
+    };
+
+    const merged = applyOverridesToChunkProps(base, doc);
+    expect(merged.ctaKeyword).toBeUndefined();
+    expect(merged.ctaWindow).toBeUndefined();
+    expect(merged.redactions).toEqual([]);
+  });
+
+  it("re-evaluates getHashExtra on an already-initialized worker", async () => {
+    const { workdir, sourceVideoPath } = await makeTempWorkdir();
+    let revision = "v1";
+    const worker = new ChunkRenderWorker({
+      workdir,
+      ffmpegPath: "ffmpeg",
+      sourceVideoPath,
+      durationSec: 20,
+      renderChunk: async ({ outPath }) => {
+        await mkdir(dirname(outPath), { recursive: true });
+        await writeFile(outPath, revision);
+      },
+      getHashExtra: () => ({ revision }),
+    });
+    await worker.start();
+    await waitUntil(() => !worker.snapshot().running && worker.snapshot().readyCount === 1);
+
+    revision = "v2";
+    const updated = await worker.ensureManifest();
+    expect(updated.chunks[0]?.status).toBe("stale");
+  });
 });

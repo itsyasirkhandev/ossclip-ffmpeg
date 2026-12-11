@@ -147,6 +147,7 @@ export class ChunkRenderWorker {
   private readonly getHashExtra?: () => Promise<unknown> | unknown;
 
   private manifest: ChunkManifest | null = null;
+  private lastHashExtraKey: string | undefined = undefined;
   private running = false;
   private playheadSec = 0;
   private activeChunkId: string | null = null;
@@ -172,14 +173,17 @@ export class ChunkRenderWorker {
   }
 
   async ensureManifest(): Promise<ChunkManifest> {
-    if (this.manifest !== null) return this.manifest;
+    const hashExtra = this.getHashExtra ? await this.getHashExtra() : undefined;
+    const hashExtraKey = hashExtra === undefined ? undefined : JSON.stringify(hashExtra);
+    if (this.manifest !== null && hashExtraKey === this.lastHashExtraKey) {
+      return this.manifest;
+    }
 
-    const existing = await loadChunkManifest(this.workdir);
+    const existing = this.manifest ?? (await loadChunkManifest(this.workdir));
     if (existing?.playheadSec !== undefined && this.playheadSec === 0) {
       this.playheadSec = clampPlayhead(existing.playheadSec);
     }
 
-    const hashExtra = this.getHashExtra ? await this.getHashExtra() : undefined;
     const planned = planRenderChunks({
       durationSec: this.durationSec,
       hashInputForRange: (startSec, endSec) => ({
@@ -199,6 +203,7 @@ export class ChunkRenderWorker {
     };
 
     this.manifest = manifest;
+    this.lastHashExtraKey = hashExtraKey;
     await this.persistManifest();
     return manifest;
   }
@@ -442,4 +447,22 @@ export class ChunkRenderWorker {
     };
     this.manifest.updatedAt = new Date().toISOString();
   }
+}
+
+async function hashFileOrMissing(filePath: string): Promise<string> {
+  if (!existsSync(filePath)) return "missing";
+  try {
+    const content = await readFile(filePath);
+    return createHash("sha256").update(content).digest("hex");
+  } catch {
+    return "unreadable";
+  }
+}
+
+export async function readChunkHashExtra(workdir: string): Promise<{ props: string; overrides: string }> {
+  const [props, overrides] = await Promise.all([
+    hashFileOrMissing(join(workdir, "render-props.json")),
+    hashFileOrMissing(join(workdir, "overrides.json")),
+  ]);
+  return { props, overrides };
 }

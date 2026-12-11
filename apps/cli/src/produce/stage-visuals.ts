@@ -73,6 +73,7 @@ import {
   isRemoteScreenshotSrc,
   linkRenderSource,
 } from "./fs-helpers";
+import { stageFrameStyleAssets } from "./frame-style-stage";
 import { buildFaceRenderProp, buildOptionalFeatureProps, buildOptionalVisualProps } from "./stage-render-props";
 import type { MediaTools, ProduceOptions } from "./types";
 
@@ -309,50 +310,7 @@ async function stageCoverInVideoAsset(args: CoverInVideoArgs): Promise<{
   return { coverInVideoOn, coverGenerated, coverInVideo: { fileName, durationSec } };
 }
 
-function stageWallpaperBackground(
-  bg: Extract<NonNullable<OverrideDoc["frameStyle"]>["background"], { type: "wallpaper" }>,
-  renderPublicDirPath: string,
-): NonNullable<OverrideDoc["frameStyle"]>["background"] {
-  const n = wallpaperIndex(bg.file);
-  const source = frameWallpaperSource(bg.file, resolveEditorPageDir());
-  if (source === undefined || !existsSync(source)) {
-    console.log(`  ⚠ frame background: wallpaper #${n} not bundled — using the theme backdrop instead`);
-    return { type: "none" };
-  }
-  copyIfChanged(source, join(renderPublicDirPath, bg.file));
-  return { ...bg, file: wallpaperFile(n) };
-}
 
-function stageImageBackground(
-  bg: Extract<NonNullable<OverrideDoc["frameStyle"]>["background"], { type: "image" }>,
-  work: string,
-  renderPublicDirPath: string,
-): NonNullable<OverrideDoc["frameStyle"]>["background"] {
-  if (isRemoteScreenshotSrc(bg.file)) return bg;
-  const source = isAbsolute(bg.file) ? bg.file : resolve(work, bg.file);
-  if (!existsSync(source)) {
-    console.log(`  ⚠ frame background: ${bg.file} not found — using the theme backdrop instead`);
-    return { type: "none" };
-  }
-  const destRel = `${SIDE_IMAGE_SUBDIR}/${basename(source)}`;
-  copyIfChanged(source, join(renderPublicDirPath, destRel));
-  return { ...bg, file: destRel };
-}
-
-function stageFrameStyleAssets(
-  overrideDoc: OverrideDoc,
-  work: string,
-  renderPublicDirPath: string,
-): OverrideDoc["frameStyle"] | undefined {
-  if (!overrideDoc.frameStyle) return undefined;
-  const frameStyle = { ...overrideDoc.frameStyle };
-  if (frameStyle.background.type === "wallpaper") {
-    frameStyle.background = stageWallpaperBackground(frameStyle.background, renderPublicDirPath);
-  } else if (frameStyle.background.type === "image") {
-    frameStyle.background = stageImageBackground(frameStyle.background, work, renderPublicDirPath);
-  }
-  return frameStyle;
-}
 
 function findLastCtaCue(
   graphicCues: Array<{ startSec: number; endSec: number; props?: Record<string, unknown> }>,

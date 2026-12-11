@@ -1,5 +1,3 @@
-import { existsSync } from "node:fs";
-import { basename, isAbsolute, join, resolve } from "node:path";
 import {
   applyCaptionLayers,
   applyOverrides,
@@ -18,8 +16,6 @@ import {
   resolveSrcTimingPins,
   sceneKeyRoot,
   splitCues,
-  wallpaperFile,
-  wallpaperIndex,
   type CaptionLine,
   type CaptionThemeId,
   type KeptSpan,
@@ -31,10 +27,7 @@ import {
   type Transcript,
 } from "@ossclip/core";
 import type { ProductionCompProps } from "@ossclip/renderer";
-import { resolveEditorPageDir } from "./edit-http";
-import { SIDE_IMAGE_SUBDIR } from "./paths";
-import { frameWallpaperSource } from "./produce/flag-resolvers";
-import { copyIfChanged, isRemoteScreenshotSrc } from "./produce/fs-helpers";
+import { stageFrameStyleAssets } from "./produce/frame-style-stage";
 
 export interface ChunkRawProps extends ProductionCompProps {
   baseSceneCues?: SceneCue[];
@@ -50,48 +43,6 @@ export interface ApplyChunkOverridesOptions {
   transcript?: Transcript | null;
 }
 
-function stageChunkWallpaperBackground(
-  bg: Extract<NonNullable<OverrideDoc["frameStyle"]>["background"], { type: "wallpaper" }>,
-  workdir: string,
-): NonNullable<OverrideDoc["frameStyle"]>["background"] {
-  const n = wallpaperIndex(bg.file);
-  const source = frameWallpaperSource(bg.file, resolveEditorPageDir());
-  if (source === undefined || !existsSync(source)) {
-    return { type: "none" };
-  }
-  copyIfChanged(source, join(workdir, bg.file));
-  return { ...bg, file: wallpaperFile(n) };
-}
-
-function stageChunkImageBackground(
-  bg: Extract<NonNullable<OverrideDoc["frameStyle"]>["background"], { type: "image" }>,
-  workdir: string,
-): NonNullable<OverrideDoc["frameStyle"]>["background"] {
-  if (isRemoteScreenshotSrc(bg.file)) return bg;
-  const source = isAbsolute(bg.file) ? bg.file : resolve(workdir, bg.file);
-  if (!existsSync(source)) {
-    return { type: "none" };
-  }
-  const destRel = `${SIDE_IMAGE_SUBDIR}/${basename(source)}`;
-  copyIfChanged(source, join(workdir, destRel));
-  return { ...bg, file: destRel };
-}
-
-function stageChunkFrameStyle(
-  frameStyle: OverrideDoc["frameStyle"],
-  workdir: string | undefined,
-): ProductionCompProps["frameStyle"] {
-  if (!frameStyle) return undefined;
-  if (!workdir) return frameStyle;
-  const next = { ...frameStyle };
-  if (next.background.type === "wallpaper") {
-    next.background = stageChunkWallpaperBackground(next.background, workdir);
-  } else if (next.background.type === "image") {
-    next.background = stageChunkImageBackground(next.background, workdir);
-  }
-  return next;
-}
-
 function resolveChunkColorGrade(
   docGrade: OverrideDoc["colorGrade"],
   baseGrade: ProductionCompProps["colorGrade"],
@@ -99,10 +50,7 @@ function resolveChunkColorGrade(
   if (docGrade === false) return undefined;
   if (docGrade === undefined) return baseGrade;
   const resolved = resolveGradeToLook(docGrade);
-  if (resolved.kind === "preset") {
-    return gradeToSvgFilterSpec(resolved);
-  }
-  return baseGrade;
+  return resolved.kind === "preset" ? gradeToSvgFilterSpec(resolved) : baseGrade;
 }
 
 function extractClipStartsFromSpans(spans: readonly KeptSpan[]): number[] {
@@ -140,6 +88,42 @@ function resolveBaseGraphicCues(
   }).cues;
 }
 
+function applyTakeLooksIfPresent(
+  cues: SceneCue[],
+  takeLooks: OverrideDoc["takeLooks"],
+  clockMap: TimeMap | null,
+): SceneCue[] {
+  return takeLooks !== undefined && clockMap !== null
+    ? applyTakeLooks(cues, takeLooks, clockMap)
+    : cues;
+}
+
+function splitCuesIfNeeded(cues: SceneCue[], points: Parameters<typeof splitCues>[1]): SceneCue[] {
+  return points.length > 0 ? splitCues(cues, points) : cues;
+}
+
+function buildSceneCuesFromBase(
+  rawProps: ChunkRawProps,
+  pinnedDoc: OverrideDoc,
+  clockMap: TimeMap | null,
+  transcript: Transcript | null | undefined,
+): SceneCue[] {
+  const baseGraphics = resolveBaseGraphicCues(rawProps, pinnedDoc, clockMap, transcript);
+  const { cues: overriddenGraphics } = applyOverrides(baseGraphics, pinnedDoc);
+  const splitPoints = clockMap
+    ? resolveSplitPoints(pinnedDoc.splits, clockMap).points
+    : atSplitPoints(pinnedDoc.splits);
+  const splitGraphics = splitCuesIfNeeded(overriddenGraphics, splitPoints);
+  const visibleGraphics = dropOverlappingAdded(dropHiddenCues(splitGraphics, pinnedDoc).cues).cues;
+  const filled = fillPlainCues(visibleGraphics, {
+    outputDurationSec: rawProps.outputDurationSec,
+    clipStarts: extractClipStartsFromSpans(rawProps.spans),
+  });
+  const splitTakes = splitCuesIfNeeded(filled, splitPoints);
+  const { cues: merged } = applyOverrides(splitTakes, pinnedDoc);
+  return applyTakeLooksIfPresent(dropHiddenCues(merged, pinnedDoc).cues, pinnedDoc.takeLooks, clockMap);
+}
+
 function buildSceneCuesWithOverrides(
   rawProps: ChunkRawProps,
   overrideDoc: OverrideDoc,
@@ -149,66 +133,48 @@ function buildSceneCuesWithOverrides(
   const pinnedDoc = clockMap ? resolveSrcTimingPins(overrideDoc, clockMap).doc : overrideDoc;
   if (rawProps.baseSceneCues === undefined) {
     const { cues } = applyOverrides(rawProps.sceneCues ?? [], pinnedDoc);
-    const visible = dropHiddenCues(cues, pinnedDoc).cues;
-    return overrideDoc.takeLooks !== undefined && clockMap !== null
-      ? applyTakeLooks(visible, overrideDoc.takeLooks, clockMap)
-      : visible;
+    return applyTakeLooksIfPresent(dropHiddenCues(cues, pinnedDoc).cues, pinnedDoc.takeLooks, clockMap);
   }
-
-  const baseGraphics = resolveBaseGraphicCues(rawProps, overrideDoc, clockMap, transcript);
-  const { cues: overriddenGraphics } = applyOverrides(baseGraphics, pinnedDoc);
-  const splitPoints = clockMap
-    ? resolveSplitPoints(pinnedDoc.splits, clockMap).points
-    : atSplitPoints(pinnedDoc.splits);
-  const splitGraphics = splitPoints.length > 0 ? splitCues(overriddenGraphics, splitPoints) : overriddenGraphics;
-  const visibleGraphics = dropOverlappingAdded(dropHiddenCues(splitGraphics, pinnedDoc).cues).cues;
-
-  const filled = fillPlainCues(visibleGraphics, {
-    outputDurationSec: rawProps.outputDurationSec,
-    clipStarts: extractClipStartsFromSpans(rawProps.spans),
-  });
-  const splitTakes = splitPoints.length > 0 ? splitCues(filled, splitPoints) : filled;
-  const { cues: merged } = applyOverrides(splitTakes, pinnedDoc);
-  const shown = dropHiddenCues(merged, pinnedDoc).cues;
-
-  return overrideDoc.takeLooks !== undefined && clockMap !== null
-    ? applyTakeLooks(shown, overrideDoc.takeLooks, clockMap)
-    : shown;
+  return buildSceneCuesFromBase(rawProps, pinnedDoc, clockMap, transcript);
 }
 
 function mergeChunkRedactions(
   baseRedactions: readonly ResolvedRedaction[] | undefined,
-  docRedactions: OverrideDoc["redactions"],
-  clockMap: TimeMap | null,
+  overrideDoc: OverrideDoc,
+  redactionMap: TimeMap,
 ): ResolvedRedaction[] | undefined {
-  if (!docRedactions || docRedactions.length === 0 || !clockMap) {
+  const hiddenIds = new Set(overrideDoc.hiddenRedactions);
+  const docRedactions = overrideDoc.redactions;
+  if (docRedactions.length === 0 && hiddenIds.size === 0) {
     return baseRedactions ? [...baseRedactions] : undefined;
   }
-  const resolvedOverride = resolveRedactions(docRedactions, clockMap);
+  const resolvedOverride = docRedactions.length > 0 ? resolveRedactions(docRedactions, redactionMap) : [];
   const overrideIds = new Set(resolvedOverride.map((r) => r.id));
-  const keptBase = (baseRedactions ?? []).filter((r) => !overrideIds.has(r.id));
-  return [...keptBase, ...resolvedOverride].sort(
+  const keptBase = (baseRedactions ?? []).filter(
+    (r) => !hiddenIds.has(r.id) && !overrideIds.has(r.id),
+  );
+  const visibleOverride = resolvedOverride.filter((r) => !hiddenIds.has(r.id));
+  return [...keptBase, ...visibleOverride].sort(
     (a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd,
   );
 }
 
 function findCtaFromCues(cues: readonly SceneCue[]): {
-  ctaKeyword?: string;
-  ctaWindow?: { startSec: number; endSec: number };
+  ctaKeyword: string | undefined;
+  ctaWindow: { startSec: number; endSec: number } | undefined;
 } {
-  const ctaCue = [...cues]
-    .reverse()
-    .find(
-      (c) =>
-        c.kind !== "plain" &&
-        typeof c.props?.keyword === "string" &&
-        c.props.keyword.length > 0,
-    );
-  if (!ctaCue) return {};
-  return {
-    ctaKeyword: ctaCue.props!.keyword as string,
-    ctaWindow: { startSec: ctaCue.startSec, endSec: ctaCue.endSec },
-  };
+  for (let i = cues.length - 1; i >= 0; i--) {
+    const cue = cues[i]!;
+    if (cue.kind === "plain") continue;
+    const kw = cue.props?.keyword;
+    if (typeof kw === "string" && kw.length > 0) {
+      return {
+        ctaKeyword: kw,
+        ctaWindow: { startSec: cue.startSec, endSec: cue.endSec },
+      };
+    }
+  }
+  return { ctaKeyword: undefined, ctaWindow: undefined };
 }
 
 export function applyOverridesToChunkProps(
@@ -217,7 +183,7 @@ export function applyOverridesToChunkProps(
   opts?: ApplyChunkOverridesOptions,
 ): ProductionCompProps {
   const clockMap = rawProps.spans.length > 0 ? mapFromKeptSpans(rawProps.spans) : null;
-  const captionMap =
+  const fallbackMap =
     clockMap ??
     mapFromKeptSpans([
       {
@@ -234,10 +200,12 @@ export function applyOverridesToChunkProps(
     opts?.transcript,
   );
   const baseLines: CaptionLine[] = rawProps.baseCaptionLines ?? rawProps.captionLines ?? [];
-  const captionLines = applyCaptionLayers(baseLines, overrideDoc, captionMap).lines;
-  const redactions = mergeChunkRedactions(rawProps.redactions, overrideDoc.redactions, clockMap);
+  const captionLines = applyCaptionLayers(baseLines, overrideDoc, fallbackMap).lines;
+  const redactions = mergeChunkRedactions(rawProps.redactions, overrideDoc, fallbackMap);
   const { ctaKeyword, ctaWindow } = findCtaFromCues(sceneCues);
-  const frameStyle = stageChunkFrameStyle(overrideDoc.frameStyle, opts?.workdir);
+  const frameStyle = opts?.workdir
+    ? stageFrameStyleAssets(overrideDoc, opts.workdir, opts.workdir, true)
+    : overrideDoc.frameStyle;
 
   return {
     ...rawProps,
@@ -253,7 +221,8 @@ export function applyOverridesToChunkProps(
     zoomRegions: overrideDoc.zoomRegions !== undefined ? overrideDoc.zoomRegions : rawProps.zoomRegions,
     colorGrade: resolveChunkColorGrade(overrideDoc.colorGrade, rawProps.colorGrade),
     frameStyle,
+    ctaKeyword,
+    ctaWindow,
     ...(redactions !== undefined ? { redactions } : {}),
-    ...(ctaKeyword !== undefined ? { ctaKeyword, ctaWindow } : {}),
   };
 }
