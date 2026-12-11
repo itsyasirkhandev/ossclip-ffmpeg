@@ -18,6 +18,7 @@ import {
   type BeatsValidationIssue,
 } from "./beats";
 import { generateScenes, type ScenePropsFailure } from "./scene-props";
+import type { ProducerDirectorContext } from "./director-context";
 import { buildFramingBrief, repairMomentLayouts, type FramingContext } from "../framing";
 import {
   resolveClipWindow,
@@ -40,6 +41,7 @@ export * from "./screen-taste";
 export * from "./llm-sessions";
 export * from "./proxy-video";
 export * from "./feedback-apply";
+export * from "./director-context";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is
@@ -237,47 +239,118 @@ export interface ProduceScenesResult {
   clip?: { window: ClipWindow; transcript: Transcript; notes: string[] };
 }
 
+export interface ProduceScenesArgs {
+  transcript: Transcript;
+  outputDuration: number;
+  intent?: string;
+  /** Who is on camera — see `--speaker`. */
+  speaker?: string;
+  /**
+   * Debug: render every graphic moment with this component instead of the
+   * one the producer picked. Exists because a component the producer never
+   * chooses is a component never tested on real copy — FlowDiagram went
+   * three rounds unexercised (FINDINGS §20).
+   */
+  forceComponent?: SceneComponentId;
+  /**
+   * Camera-framing constraints (PLAN Tasks A+B), present when the source
+   * went through normalization. Feeds the beat-sheet prompt (the brief) AND
+   * the repair pass that enforces it — ship both, trust neither alone.
+   */
+  framing?: FramingContext;
+  /**
+   * `--clip` (R19 §93): select ONE ~targetSec window and plan only inside
+   * it. The window request rides the beat-sheet call (§93d); the returned
+   * moments/scenes are re-anchored to the sliced transcript, and the caller
+   * slices the rest of its pipeline state to `clip.window`.
+   */
+  clip?: {
+    targetSec: number;
+    /** The take's cutlist, so the window's length is its cut runtime. */
+    cutlist?: readonly Segment[];
+  };
+  /** Output frame shape (R21 §101) — landscape gets layout-variety
+   * guidance in the beat prompt. Omitted = portrait, no extra text. */
+  aspect?: "9:16" | "16:9";
+  /** Word indices (into `transcript`) the cutlist removes (`cutWordIndices`). */
+  cut?: ReadonlySet<number>;
+  /** Optional multimodal proxy media (e.g. downscaled MP4) for video-aware planning. */
+  media?: LlmMediaInput[];
+  /** Structured user context & locked CLI/config/override decisions. */
+  directorContext?: ProducerDirectorContext;
+}
+
+function applyClipWindowToBeatSheet(
+  args: ProduceScenesArgs,
+  sheet: BeatSheet,
+  highlight: { startWord: number; endWord: number; reason: string } | undefined,
+  asked: number,
+  issues: BeatsValidationIssue[],
+): {
+  transcript: Transcript;
+  workingSheet: BeatSheet;
+  cut: ReadonlySet<number> | undefined;
+  clip: ProduceScenesResult["clip"];
+} {
+  if (!args.clip) {
+    return { transcript: args.transcript, workingSheet: sheet, cut: args.cut, clip: undefined };
+  }
+  const resolved = resolveClipWindow(
+    args.transcript,
+    highlight,
+    args.clip.targetSec,
+    args.clip.cutlist,
+  );
+  const transcript = sliceTranscript(args.transcript, resolved.window);
+  const { startWord, endWord } = resolved.window;
+  const cut = args.cut
+    ? new Set([...args.cut].filter((i) => i >= startWord && i <= endWord).map((i) => i - startWord))
+    : undefined;
+  const anchored = sliceMoments(sheet.moments, resolved.window);
+  if (anchored.length === 0) {
+    issues.push({
+      moment: -1,
+      issue: "no moments inside the highlight — the clip renders as a plain captioned take",
+    });
+  }
+  const renorm = normalizeBeatSheet(
+    { hook: sheet.hook, coverText: sheet.coverText, moments: anchored },
+    transcript,
+    asked,
+    cut,
+  );
+  issues.push(...renorm.issues);
+  return {
+    transcript,
+    workingSheet: renorm.sheet,
+    cut,
+    clip: { window: resolved.window, transcript, notes: resolved.notes },
+  };
+}
+
+function resolveMomentsForGeneration(
+  workingSheet: BeatSheet,
+  transcript: Transcript,
+  args: ProduceScenesArgs,
+  issues: BeatsValidationIssue[],
+) {
+  let moments = args.forceComponent
+    ? workingSheet.moments.map((m) =>
+        m.sceneKind === "none" ? m : { ...m, sceneKind: args.forceComponent!, layout: undefined },
+      )
+    : workingSheet.moments;
+  if (args.framing) {
+    const repaired = repairMomentLayouts(moments, transcript, args.framing);
+    moments = repaired.moments;
+    issues.push(...repaired.issues);
+  }
+  return moments;
+}
+
 /** The full producer-brain pipeline: beat sheet → per-moment scene props. */
 export async function produceScenes(
   provider: LlmProvider,
-  args: {
-    transcript: Transcript;
-    outputDuration: number;
-    intent?: string;
-    /** Who is on camera — see `--speaker`. */
-    speaker?: string;
-    /**
-     * Debug: render every graphic moment with this component instead of the
-     * one the producer picked. Exists because a component the producer never
-     * chooses is a component never tested on real copy — FlowDiagram went
-     * three rounds unexercised (FINDINGS §20).
-     */
-    forceComponent?: SceneComponentId;
-    /**
-     * Camera-framing constraints (PLAN Tasks A+B), present when the source
-     * went through normalization. Feeds the beat-sheet prompt (the brief) AND
-     * the repair pass that enforces it — ship both, trust neither alone.
-     */
-    framing?: FramingContext;
-    /**
-     * `--clip` (R19 §93): select ONE ~targetSec window and plan only inside
-     * it. The window request rides the beat-sheet call (§93d); the returned
-     * moments/scenes are re-anchored to the sliced transcript, and the caller
-     * slices the rest of its pipeline state to `clip.window`.
-     */
-    clip?: {
-      targetSec: number;
-      /** The take's cutlist, so the window's length is its cut runtime. */
-      cutlist?: readonly Segment[];
-    };
-    /** Output frame shape (R21 §101) — landscape gets layout-variety
-     * guidance in the beat prompt. Omitted = portrait, no extra text. */
-    aspect?: "9:16" | "16:9";
-    /** Word indices (into `transcript`) the cutlist removes (`cutWordIndices`). */
-    cut?: ReadonlySet<number>;
-    /** Optional multimodal proxy media (e.g. downscaled MP4) for video-aware planning. */
-    media?: LlmMediaInput[];
-  },
+  args: ProduceScenesArgs,
 ): Promise<ProduceScenesResult> {
   const framingBrief = args.framing
     ? buildFramingBrief(args.framing, args.transcript)
@@ -293,73 +366,35 @@ export async function produceScenes(
     args.aspect,
     args.cut,
     args.media,
+    args.directorContext,
   );
 
-  // ---- Clip window (R19 §93) ----------------------------------------------
-  // Resolve (validate + sentence-snap) the highlight, slice the transcript,
-  // and re-anchor the moments into the slice. Then re-run normalization
-  // against the SLICED transcript: the coverage budget and variety passes
-  // were computed against the full take's runtime above, and a 60s window
-  // deserves a 60s window's graphics schedule.
-  let transcript = args.transcript;
-  let workingSheet = sheet;
-  let cut = args.cut;
-  let clip: ProduceScenesResult["clip"];
-  if (args.clip) {
-    const resolved = resolveClipWindow(
-      args.transcript,
-      highlight,
-      args.clip.targetSec,
-      args.clip.cutlist,
-    );
-    transcript = sliceTranscript(args.transcript, resolved.window);
-    if (cut) {
-      const { startWord, endWord } = resolved.window;
-      cut = new Set([...cut].filter((i) => i >= startWord && i <= endWord).map((i) => i - startWord));
-    }
-    const anchored = sliceMoments(sheet.moments, resolved.window);
-    if (anchored.length === 0) {
-      issues.push({
-        moment: -1,
-        issue: "no moments inside the highlight — the clip renders as a plain captioned take",
-      });
-    }
-    const renorm = normalizeBeatSheet(
-      { hook: sheet.hook, coverText: sheet.coverText, moments: anchored },
-      transcript,
-      // The ask the prompt stated — NOT re-derived from the slice, which
-      // would compare the model against a number it was never given (§118b).
-      asked,
-      cut,
-    );
-    workingSheet = renorm.sheet;
-    issues.push(...renorm.issues);
-    clip = { window: resolved.window, transcript, notes: resolved.notes };
-  }
-
-  // Applied AFTER normalization: the coverage budget and variety passes may
-  // demote moments to "none", and forcing before them can leave nothing to
-  // render — the flag would appear to work and produce no scenes at all.
-  // The forced component drops the producer's layout too: it was chosen for
-  // a different component and may not even be in the forced one's repertoire.
-  let moments = args.forceComponent
-    ? workingSheet.moments.map((m) =>
-        m.sceneKind === "none" ? m : { ...m, sceneKind: args.forceComponent!, layout: undefined },
-      )
-    : workingSheet.moments;
-  // The safety net (Task B): whatever the prompt did, no moment leaves here
-  // with a layout that would crop the head at its own moment's framing.
-  if (args.framing) {
-    const repaired = repairMomentLayouts(moments, transcript, args.framing);
-    moments = repaired.moments;
-    issues.push(...repaired.issues);
-  }
+  const { transcript, workingSheet, cut, clip } = applyClipWindowToBeatSheet(
+    args,
+    sheet,
+    highlight,
+    asked,
+    issues,
+  );
+  const moments = resolveMomentsForGeneration(workingSheet, transcript, args, issues);
+  const effectiveContext: ProducerDirectorContext = {
+    ...args.directorContext,
+    intent: args.directorContext?.intent ?? args.intent,
+    speaker: args.directorContext?.speaker ?? args.speaker,
+    aspect: args.directorContext?.aspect ?? args.aspect,
+  };
   const { scenes, failures } = await generateScenes(provider, moments, transcript, {
     framing: args.framing,
     cut,
+    directorContext: effectiveContext,
+    media: args.media,
   });
   const delivered = moments.filter((m) => m.sceneKind !== "none").length;
   const zoomRegions = resolveAiZoomRegions(workingSheet.zoomRegions, transcript, args.outputDuration);
+  const visualRedactions =
+    args.directorContext?.locked?.redactionsEnabled !== false && workingSheet.visualRedactions?.length
+      ? workingSheet.visualRedactions
+      : undefined;
   return {
     beatSheet: { ...workingSheet, moments },
     beatIssues: issues,
@@ -367,9 +402,7 @@ export async function produceScenes(
     scenes,
     failures,
     ...(zoomRegions.length > 0 ? { zoomRegions } : {}),
-    ...(workingSheet.visualRedactions && workingSheet.visualRedactions.length > 0
-      ? { visualRedactions: workingSheet.visualRedactions }
-      : {}),
+    ...(visualRedactions ? { visualRedactions } : {}),
     clip,
   };
 }

@@ -1,26 +1,21 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { z } from "zod/v4";
 import {
   AGY_PRINT_TIMEOUT,
-  BeatSheetSchema,
   PRODUCER_PROMPT_VERSION,
   SceneSchema,
   TimeMap,
   ZOOM_MAX_SCALE,
   addedSceneToScene,
   analyze,
-  appendUsageRun,
   buildDirectorProxyVideo,
   canonicalizeDictionaryCasing,
   cutWordIndices,
   findBloopSpans,
   findRetakeGroups,
-  formatGraphicsAccounting,
-  formatUsageLine,
   isAddedKey,
-  landscapeLayout,
   loadConfig,
   measureLevels,
   parseClipWindowPin,
@@ -28,6 +23,7 @@ import {
   reconcileCopy,
   type Analysis,
   type AppliedRepair,
+  type AiVisualRedaction,
   type BeatSheet,
   type BeatsValidationIssue,
   type ClipWindow,
@@ -37,7 +33,7 @@ import {
   type LoadedSfxSound,
   type NormalizePlan,
   type OverrideDoc,
-  type Production,
+  type ProducerDirectorContext,
   type ProviderName,
   type Scene,
   type Segment,
@@ -56,8 +52,14 @@ import {
   actualProvider,
   beatCacheKeyCandidates,
   beatSheetCacheKey,
-  existingProducerStamp,
 } from "./cache-keys";
+import {
+  adoptAndCacheScenesResult,
+  applyLandscapeLayoutVariety,
+  loadCachedBeatSheet,
+  recordUsageAndStamp,
+} from "./stage-producer-cache";
+import { buildProducerDirectorContext } from "./stage-producer-context";
 import { retakeCutsFor } from "./editorial-resolvers";
 import { layoutSlotAspects } from "./fs-helpers";
 import { AGY_SLOW_NOTICE_MS } from "./render-signals";
@@ -84,139 +86,6 @@ function buildFramingCtx(
   };
 }
 
-async function adoptAndCacheScenesResult(args: {
-  result: Awaited<ReturnType<typeof produceScenes>>;
-  transcript: Transcript;
-  work: string;
-  cacheKey: string;
-}) {
-  const { result, transcript, work, cacheKey } = args;
-  const scenes = result.scenes;
-  const beatSheet = { hook: result.beatSheet.hook, coverText: result.beatSheet.coverText };
-  const fullSheet = result.beatSheet;
-  console.log(`▸ hook: ${result.beatSheet.hook}`);
-  console.log(
-    `▸ planned ${result.beatSheet.moments.length} moments, ${scenes.length} scenes` +
-      (result.failures.length > 0 ? ` (${result.failures.length} fell back to TitleCard)` : ""),
-  );
-  for (const issue of result.beatIssues) console.log(`  ⚠ moment ${issue.moment}: ${issue.issue}`);
-  const beatIssues = result.beatIssues;
-  const graphicsLine = formatGraphicsAccounting(result.graphics.delivered, result.graphics.asked, transcript);
-  await writeFile(join(work, `scenes-${cacheKey}.json`), JSON.stringify(scenes, null, 2));
-  await writeFile(
-    join(work, `beatsheet-${cacheKey}.json`),
-    JSON.stringify({ ...beatSheet, moments: fullSheet.moments, graphics: graphicsLine, issues: beatIssues }, null, 2),
-  );
-  return { scenes, beatSheet, fullSheet, beatIssues, graphicsLine, aiZoomRegions: result.zoomRegions };
-}
-
-async function loadCachedBeatSheet(
-  beatCache: string,
-): Promise<{
-  beatSheet?: { hook: string; coverText?: string };
-  fullSheet?: BeatSheet;
-  graphicsLine?: string;
-  beatIssues: BeatsValidationIssue[];
-}> {
-  if (!existsSync(beatCache)) return { beatIssues: [] };
-  const cached = JSON.parse(await readFile(beatCache, "utf8")) as {
-    hook: string;
-    coverText?: string;
-    moments?: unknown;
-    graphics?: string;
-    issues?: BeatsValidationIssue[];
-  };
-  const sheet = BeatSheetSchema.safeParse({
-    hook: cached.hook,
-    coverText: cached.coverText,
-    moments: cached.moments,
-  });
-  return {
-    beatSheet: { hook: cached.hook, coverText: cached.coverText },
-    fullSheet: sheet.success ? sheet.data : undefined,
-    graphicsLine: cached.graphics,
-    beatIssues: cached.issues ?? [],
-  };
-}
-
-async function recordUsageAndStamp(
-  work: string,
-  provider: LlmProvider,
-  providerName: ProviderName,
-  cfg: ReturnType<typeof loadConfig>,
-): Promise<Production["producer"]> {
-  console.log(
-    provider.usage.length === 0
-      ? "▸ llm: no calls — repairs and scenes came from the workdir cache"
-      : formatUsageLine(provider.usage, cfg.pricing),
-  );
-  const logPath = join(work, "usage.json");
-  let existing: unknown = {};
-  try {
-    existing = JSON.parse(await readFile(logPath, "utf8"));
-  } catch {
-    existing = {};
-  }
-  const log = appendUsageRun(
-    existing,
-    { at: new Date().toISOString(), records: provider.usage, provider: providerName },
-    cfg.pricing,
-  );
-  await writeFile(logPath, JSON.stringify(log, null, 2));
-  const last = log.runs[log.runs.length - 1]!;
-  const answered = provider.usage.filter((r) => !r.failed);
-  const priorStamp = existingProducerStamp(work);
-  if (answered.length === 0 && priorStamp) return priorStamp;
-  const providersSeen = [...new Set(answered.map((r) => r.provider))];
-  return {
-    provider:
-      providersSeen.length > 1
-        ? providersSeen.join(" → ")
-        : providersSeen[0] ?? last.provider ?? providerName,
-    models: last.models,
-    cached: last.cached,
-    at: last.at,
-  };
-}
-
-const STACK_COMPONENTS = new Set<string>(["BulletList", "ChatMock", "TerminalMock"]);
-const VARIETY_CYCLE: Array<Scene["layout"]> = ["lower-third", "split-right", "blurred-behind", "split-left"];
-
-function pickVariedLandscapeLayout(
-  sc: Scene,
-  prevLayout: Scene["layout"] | null,
-): Scene["layout"] {
-  let want = STACK_COMPONENTS.has(sc.component) && sc.layout === "lower-third" ? "split-right" : sc.layout;
-  if (want !== prevLayout) return want;
-  const alternatives = VARIETY_CYCLE.filter(
-    (l) => l !== prevLayout && !(STACK_COMPONENTS.has(sc.component) && l === "lower-third"),
-  );
-  return alternatives[Math.max(0, VARIETY_CYCLE.indexOf(want)) % alternatives.length]!;
-}
-
-function applyLandscapeLayoutVariety(scenes: Scene[]): void {
-  const remapped = scenes.filter((sc) => landscapeLayout(sc.layout) !== sc.layout);
-  for (const sc of remapped) {
-    console.log(`  ▸ ${sc.id}: ${sc.layout} → ${landscapeLayout(sc.layout)} (landscape)`);
-    sc.layout = landscapeLayout(sc.layout);
-  }
-  if (remapped.length > 0) console.log(`▸ ${remapped.length} scene(s) re-laid out for the 16:9 frame`);
-
-  let prevLayout: Scene["layout"] | null = null;
-  let varied = 0;
-  for (const sc of scenes) {
-    if (isAddedKey(sc.id)) continue;
-    const want = pickVariedLandscapeLayout(sc, prevLayout);
-    if (want !== sc.layout) {
-      console.log(`  ▸ ${sc.id}: ${sc.layout} → ${want} (landscape variety)`);
-      sc.layout = want;
-      varied++;
-    }
-    prevLayout = want;
-  }
-  if (varied > 0) console.log(`▸ ${varied} scene(s) re-laid out for variety`);
-}
-
 async function runFreshProduceScenes(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -229,9 +98,10 @@ async function runFreshProduceScenes(args: {
   framingCtx: FramingContext | undefined;
   landscape: boolean;
   planCut: ReadonlySet<number>;
+  directorContext: ProducerDirectorContext;
   phases: PhaseTimer;
 }) {
-  const { opts, cfg, work, inputPath, provider, providerName, transcript, outputDuration, framingCtx, landscape, planCut, phases } = args;
+  const { opts, cfg, work, inputPath, provider, providerName, transcript, outputDuration, framingCtx, landscape, planCut, directorContext, phases } = args;
   const aiAnim = isInteractive()
     ? new StageAnimator(
         "AI SCENE SYNTHESIZER",
@@ -262,6 +132,7 @@ async function runFreshProduceScenes(args: {
           framing: framingCtx,
           aspect: landscape ? "16:9" : "9:16",
           cut: planCut,
+          directorContext,
           ...(proxyPath ? { media: [{ filePath: proxyPath, mimeType: "video/mp4" }] } : {}),
         });
       })(),
@@ -288,6 +159,7 @@ async function loadOrPlanBeatSheet(args: {
   cacheKey: string;
   hitKey: string;
   planCut: ReadonlySet<number>;
+  directorContext: ProducerDirectorContext;
   phases: PhaseTimer;
 }) {
   const { work, provider, providerName, llmFallbackName, clipFresh, transcript, beatKeyParts, cacheKey, hitKey } = args;
@@ -306,17 +178,47 @@ async function loadOrPlanBeatSheet(args: {
         ? `▸ scenes cached (${scenes.length})`
         : `▸ scenes cached (${scenes.length}) — planned by ${llmFallbackName}, which ${providerName} fell back to`,
     );
-    return { scenes, ...(await loadCachedBeatSheet(join(work, `beatsheet-${hitKey}.json`))) };
+    return { scenes, ...(await loadCachedBeatSheet(join(work, `beatsheet-${hitKey}.json`), args.directorContext.locked?.redactionsEnabled === true)) };
   }
   const fresh = await runFreshProduceScenes({
     opts: args.opts, cfg: args.cfg, work, inputPath: args.inputPath, provider, providerName, transcript,
-    outputDuration: args.outputDuration, framingCtx: args.framingCtx, landscape: args.landscape, planCut: args.planCut, phases: args.phases,
+    outputDuration: args.outputDuration, framingCtx: args.framingCtx, landscape: args.landscape, planCut: args.planCut, directorContext: args.directorContext, phases: args.phases,
   });
   const freshKey = beatSheetCacheKey({
     ...beatKeyParts,
     providerName: actualProvider(provider.usage, "beat_sheet", providerName),
   });
   return adoptAndCacheScenesResult({ result: fresh, transcript, work, cacheKey: freshKey });
+}
+
+function buildBeatKeyParts(args: {
+  opts: ProduceOptions;
+  llmEffort: LlmEffort | undefined;
+  framingCtx: FramingContext | undefined;
+  clipTargetSec: number | undefined;
+  clipWindow: ClipWindow | null;
+  words: string[];
+  landscape: boolean;
+  planCut: ReadonlySet<number>;
+  instructionsHash: string;
+  redactionsEnabled: boolean;
+}) {
+  return {
+    promptVersion: PRODUCER_PROMPT_VERSION,
+    llmModel: args.opts.llmModel ?? null,
+    llmEffort: args.llmEffort,
+    intent: args.opts.intent ?? "",
+    cleanup: args.opts.cleanup,
+    forceComponent: args.opts.forceComponent,
+    framing: args.framingCtx,
+    clipTargetSec: args.clipTargetSec,
+    clipWindow: args.clipWindow,
+    words: [...args.words],
+    aspect: args.opts.aspect ?? (args.landscape ? "16:9" : "9:16"),
+    cutWords: [...args.planCut],
+    ...(args.instructionsHash ? { instructionsHash: args.instructionsHash } : {}),
+    ...(args.redactionsEnabled ? { redactionsEnabled: true } : {}),
+  };
 }
 
 async function resolveProducedScenesAndSfx(args: {
@@ -340,25 +242,25 @@ async function resolveProducedScenesAndSfx(args: {
   sfxOn: boolean;
   sfxLevel: SfxLevel;
   sfxLoad: { includeBundled: boolean };
+  directorContext: ProducerDirectorContext;
+  instructionsHash: string;
   phases: PhaseTimer;
 }) {
   const { opts, work, provider, providerName, llmFallbackName, llmEffort, framingPlan, frame, landscape, clipTargetSec, clipWindow, transcript, cutlist, map, sfxOn, sfxLevel, sfxLoad, phases } = args;
   const framingCtx = buildFramingCtx(framingPlan, frame);
   const planCut = cutWordIndices(transcript.words, cutlist);
-  const beatKeyParts = {
-    promptVersion: PRODUCER_PROMPT_VERSION,
-    llmModel: opts.llmModel ?? null,
+  const beatKeyParts = buildBeatKeyParts({
+    opts,
     llmEffort,
-    intent: opts.intent ?? "",
-    cleanup: opts.cleanup,
-    forceComponent: opts.forceComponent,
-    framing: framingCtx,
+    framingCtx,
     clipTargetSec,
     clipWindow,
     words: transcript.words.map((w) => w.text),
-    aspect: opts.aspect ?? (landscape ? "16:9" : "9:16"),
-    cutWords: [...planCut],
-  };
+    landscape,
+    planCut,
+    instructionsHash: args.instructionsHash,
+    redactionsEnabled: args.directorContext.locked?.redactionsEnabled === true,
+  });
   const cacheKeys = beatCacheKeyCandidates(beatKeyParts, providerName, llmFallbackName);
   const cacheKey = cacheKeys[0]!;
   const hitKey = cacheKeys.find((k) => existsSync(join(work, `scenes-${k}.json`))) ?? cacheKey;
@@ -367,7 +269,20 @@ async function resolveProducedScenesAndSfx(args: {
     ...args, outputDuration: map.outputDuration, framingCtx, beatKeyParts, cacheKey, hitKey, planCut,
   });
   const sfxOut = sfxOn
-    ? await runSfxPlacementStep({ work, hitKey, sfxLevel, sfxLoad, words: beatKeyParts.words, provider, transcript, fullSheet: planned.fullSheet, map, phases })
+    ? await runSfxPlacementStep({
+        work,
+        hitKey,
+        sfxLevel,
+        sfxLoad,
+        words: beatKeyParts.words,
+        provider,
+        transcript,
+        fullSheet: planned.fullSheet,
+        map,
+        directorContext: args.directorContext,
+        instructionsHash: args.instructionsHash,
+        phases,
+      })
     : { sfxSounds: [] as LoadedSfxSound[], sfxPlan: undefined, sfxPlanned: 0, sfxIssues: [] as SfxValidationIssue[] };
 
   return { ...planned, ...sfxOut };
@@ -397,6 +312,7 @@ interface ProducerMediaState {
   sfxAttempted: boolean;
   clipWindow: ClipWindow | null;
   aiZoomRegions?: ZoomRegion[];
+  aiVisualRedactions?: AiVisualRedaction[];
 }
 
 async function loadInjectedScenesStep(
@@ -422,6 +338,8 @@ async function runAiProducerStep(
   state: ProducerMediaState,
   provider: LlmProvider,
   sfxConfig: { sfxOn: boolean; sfxLevel: SfxLevel; sfxLoad: { includeBundled: boolean } },
+  directorContext: ProducerDirectorContext,
+  instructionsHash: string,
 ): Promise<ProducerMediaState> {
   let next = state;
   let clipFresh: Awaited<ReturnType<typeof produceScenes>> | null = null;
@@ -433,7 +351,7 @@ async function runAiProducerStep(
       transcript: next.transcript, rawTranscript: next.rawTranscript, repairs: next.repairs,
       silences: args.silences, levels: args.levels, cutlist: next.cutlist,
       sourceDuration: args.sourceDuration, retakesEnabled: args.retakesEnabled,
-      takeWav: args.takeWav, phases: args.phases,
+      takeWav: args.takeWav, directorContext, phases: args.phases,
     });
     clipFresh = clipped.clipFresh;
     next = { ...next, ...clipped };
@@ -444,7 +362,7 @@ async function runAiProducerStep(
     framingPlan: args.framingPlan, frame: args.frame, landscape: args.landscape,
     clipTargetSec: args.clipTargetSec, clipFresh, clipWindow: next.clipWindow,
     transcript: next.transcript, cutlist: next.cutlist, map: next.map,
-    ...sfxConfig, phases: args.phases,
+    ...sfxConfig, directorContext, instructionsHash, phases: args.phases,
   });
   return { ...next, ...produced, sfxAttempted: sfxConfig.sfxOn };
 }
@@ -489,6 +407,44 @@ async function loadInitialOverridesAndAddedScenes(
     for (const issue of addedSceneIssues) console.log(`  ⚠ added graphic ${issue.id} not shown: ${issue.reason}`);
   }
   return { overridesPath, initialOverrideDoc, addedSceneIssues };
+}
+
+async function executeProducerAndChoreography(input: {
+  args: ProducerStageArgs;
+  state: ProducerMediaState;
+  effectiveProvider: LlmProvider | null;
+  skipLlm: boolean;
+  sfxConfig: { sfxOn: boolean; sfxLevel: SfxLevel; sfxLoad: { includeBundled: boolean } };
+  directorContext: ProducerDirectorContext;
+  instructionsHash: string;
+}) {
+  const { args, effectiveProvider, skipLlm, sfxConfig, directorContext, instructionsHash } = input;
+  const { opts, cfg, work, providerName, landscape } = args;
+  let state = input.state;
+  const runChoreo = (s: ProducerMediaState) =>
+    skipLlm && !opts.scenes
+      ? Promise.resolve(undefined)
+      : resolveCaptionChoreographyStep({
+          opts, cfg, work, provider: effectiveProvider, providerName,
+          llmFallbackName: args.llmFallbackName, choreographCaptionsOn: args.choreographCaptionsOn,
+          landscape, transcript: s.transcript, map: s.map, directorContext, instructionsHash, phases: args.phases,
+        });
+
+  if (opts.scenes) {
+    state = await loadInjectedScenesStep(args, state, opts.scenes);
+    return { state, captionChoreography: await runChoreo(state) };
+  }
+  if (effectiveProvider && opts.produce === true && args.clipTargetSec === undefined) {
+    const [nextState, captionChoreography] = await Promise.all([
+      runAiProducerStep(args, state, effectiveProvider, sfxConfig, directorContext, instructionsHash),
+      runChoreo(state),
+    ]);
+    return { state: nextState, captionChoreography };
+  }
+  if (effectiveProvider && opts.produce === true) {
+    state = await runAiProducerStep(args, state, effectiveProvider, sfxConfig, directorContext, instructionsHash);
+  }
+  return { state, captionChoreography: await runChoreo(state) };
 }
 
 export async function runProducerStage(args: {
@@ -536,34 +492,33 @@ export async function runProducerStage(args: {
   const skipReconcile = skipLlm || opts.noRepair === true || opts.repair === false;
   const effectiveProvider = skipLlm ? null : provider;
 
-  if (opts.scenes) state = await loadInjectedScenesStep(args, state, opts.scenes);
-  else if (effectiveProvider && opts.produce === true) {
-    state = await runAiProducerStep(args, state, effectiveProvider, { sfxOn, sfxLevel, sfxLoad });
-  }
+  const { initialOverrideDoc, directorContext, instructionsHash } = await buildProducerDirectorContext({
+    opts,
+    cfg,
+    work,
+    landscape,
+    sfxOn,
+    sfxLevel,
+    choreographCaptionsOn: args.choreographCaptionsOn,
+  });
+  const executed = await executeProducerAndChoreography({
+    args,
+    state,
+    effectiveProvider,
+    skipLlm,
+    sfxConfig: { sfxOn, sfxLevel, sfxLoad },
+    directorContext,
+    instructionsHash,
+  });
+  state = executed.state;
+  const captionChoreography = executed.captionChoreography;
   if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
-
-  const captionChoreography =
-    skipLlm && !opts.scenes
-      ? undefined
-      : await resolveCaptionChoreographyStep({
-        opts,
-        cfg,
-        work,
-        provider: effectiveProvider,
-        providerName,
-        llmFallbackName: args.llmFallbackName,
-        choreographCaptionsOn: args.choreographCaptionsOn,
-        landscape,
-        transcript: state.transcript,
-        map: state.map,
-        phases: args.phases,
-      });
 
   const producerStamp = effectiveProvider
     ? await recordUsageAndStamp(work, effectiveProvider, providerName, cfg)
     : undefined;
   const copy = reconcileSceneCopy(state.transcript, state.scenes, state.repairs, args.dictionary, skipReconcile);
-  const { overridesPath, initialOverrideDoc, addedSceneIssues } = await loadInitialOverridesAndAddedScenes(work, copy.transcript, copy.scenes);
+  const { overridesPath, initialOverrideDoc: _loadedOverrideDoc, addedSceneIssues } = await loadInitialOverridesAndAddedScenes(work, copy.transcript, copy.scenes);
   if (landscape) applyLandscapeLayoutVariety(copy.scenes);
 
   return {
@@ -574,6 +529,10 @@ export async function runProducerStage(args: {
     beatIssues: state.beatIssues, sfxOn, sfxLevel, sfxLoad, sfxPlan: state.sfxPlan,
     sfxSounds: state.sfxSounds, sfxIssues: state.sfxIssues, sfxPlanned: state.sfxPlanned,
     audioEnhance, producerStamp, captionChoreography, clipWindow: state.clipWindow,
-    overridesPath, initialOverrideDoc, addedSceneIssues, aiZoomRegions: state.aiZoomRegions,
+    overridesPath,
+    initialOverrideDoc,
+    addedSceneIssues,
+    aiZoomRegions: state.aiZoomRegions,
+    aiVisualRedactions: state.aiVisualRedactions,
   };
 }

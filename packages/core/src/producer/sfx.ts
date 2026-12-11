@@ -3,6 +3,7 @@ import { ProductionSfxSchema, type Transcript, type Word } from "../schema";
 import { SFX_MEME_TAG, type LoadedSfxSound } from "../sfx-pack";
 import { cappedText, type BeatSheet } from "./beats";
 import { momentSceneId } from "./scene-props";
+import { formatDirectorContext, type ProducerDirectorContext } from "./director-context";
 import type { LlmProvider } from "./provider";
 
 export const SfxLevelSchema = z.enum(["subtle", "normal", "meme"]);
@@ -126,6 +127,7 @@ export function buildSfxUserPrompt(
   sounds: readonly LoadedSfxSound[],
   level: SfxLevel,
   timeline?: SfxTimeline,
+  directorContext?: ProducerDirectorContext,
 ): string {
   const eligible = eligibleSfxSounds(sounds, level);
   const menu = eligible.map((s) => `- ${s.id}: ${s.whenToUse}`).join("\n");
@@ -144,8 +146,15 @@ export function buildSfxUserPrompt(
         ` — ${m.purpose}`,
     )
     .join("\n");
+  const ctxBlock = formatDirectorContext(directorContext, {
+    includeIntentAndSpeaker: true,
+    includeAspect: false,
+    includeLocks: false,
+    maxInstructionsChars: 1000,
+  });
   return (
     `Level: ${level}\n${LEVEL_GUIDANCE[level]}\n\n` +
+    (ctxBlock ? `${ctxBlock}\n\n` : "") +
     `Runtime: ${runtimeSec.toFixed(1)}s. Place AT MOST ${max} sound effects.\n\n` +
     `Sound library (use these ids and nothing else):\n${menu}\n\n` +
     `Graphics plan (hook: "${sheet.hook}") — a graphic ENTERS at its first word, ` +
@@ -369,10 +378,11 @@ export async function generateSfxPlan(
   sounds: readonly LoadedSfxSound[],
   level: SfxLevel,
   timeline?: SfxTimeline,
+  directorContext?: ProducerDirectorContext,
 ): Promise<{ plan: SfxPlan; issues: SfxValidationIssue[]; planned: number }> {
   const raw = await provider.complete({
     system: SFX_SYSTEM,
-    user: buildSfxUserPrompt(transcript, sheet, sounds, level, timeline),
+    user: buildSfxUserPrompt(transcript, sheet, sounds, level, timeline, directorContext),
     schema: SfxPlanSchema,
     schemaName: "sfx_plan",
     tier: "mechanical",

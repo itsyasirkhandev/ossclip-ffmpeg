@@ -2,7 +2,8 @@ import { z } from "zod/v4";
 import type { Transcript } from "../schema";
 import type { Layout, Scene, SceneComponentId } from "../scene-schema";
 import { SCENE_REGISTRY } from "../scene-registry";
-import type { LlmProvider } from "./provider";
+import type { LlmMediaInput, LlmProvider } from "./provider";
+import { formatDirectorContext, type ProducerDirectorContext } from "./director-context";
 import type { Moment } from "./beats";
 import {
   layoutFeasible,
@@ -79,6 +80,8 @@ async function generateScenePropsBatch(
   indices: readonly number[],
   transcript: Transcript,
   cut?: ReadonlySet<number>,
+  directorContext?: ProducerDirectorContext,
+  media?: LlmMediaInput[],
 ): Promise<Map<number, Record<string, unknown>>> {
   const out = new Map<number, Record<string, unknown>>();
   if (indices.length < 2) return out; // nothing to amortise
@@ -94,6 +97,12 @@ async function generateScenePropsBatch(
       `Props schema: ${JSON.stringify(z.toJSONSchema(meta.propsSchema as z.ZodType))}`
     );
   });
+  const ctxBlock = formatDirectorContext(directorContext, {
+    includeIntentAndSpeaker: true,
+    includeAspect: true,
+    includeLocks: false,
+    maxInstructionsChars: 1200,
+  });
   let raw: z.infer<typeof schema>;
   try {
     raw = await provider.complete({
@@ -101,9 +110,11 @@ async function generateScenePropsBatch(
       user:
         `Fill the props for EACH moment below. Reply with one entry per moment, ` +
         `echoing its index. Each entry's props must satisfy that moment's own schema.\n\n` +
+        (ctxBlock ? `${ctxBlock}\n\n` : "") +
         blocks.join("\n\n"),
       schema,
       schemaName: "scene_props_batch",
+      ...(media && media.length > 0 ? { media } : {}),
       // Mechanical: filling a schema from a transcript slice, with every
       // field validated on the way out.
       tier: "mechanical",
@@ -156,9 +167,17 @@ async function fetchPropsWithRetry(
   component: SceneComponentId,
   transcript: Transcript,
   cut?: ReadonlySet<number>,
+  directorContext?: ProducerDirectorContext,
 ): Promise<{ props: Record<string, unknown> | null; lastError: string }> {
   const schema = SCENE_REGISTRY[component].propsSchema as z.ZodType<Record<string, unknown>>;
-  const basePrompt = buildPropsPrompt(moment, transcript, cut);
+  const ctxBlock = formatDirectorContext(directorContext, {
+    includeIntentAndSpeaker: true,
+    includeAspect: true,
+    includeLocks: false,
+    maxInstructionsChars: 800,
+  });
+  const basePrompt =
+    (ctxBlock ? `${ctxBlock}\n\n` : "") + buildPropsPrompt(moment, transcript, cut);
   let lastError = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const user =
@@ -222,6 +241,10 @@ export async function generateScenes(
     framing?: FramingContext;
     /** Word indices the cutlist removes (`cutWordIndices`), in `transcript`'s space. */
     cut?: ReadonlySet<number>;
+    /** User context (`intent`, `speaker`, `aspect`, `instructions`) for tone & audience alignment. */
+    directorContext?: ProducerDirectorContext;
+    /** Optional multimodal proxy media for visual grounding in batch prop generation. */
+    media?: LlmMediaInput[];
   } = {},
 ): Promise<{ scenes: Scene[]; failures: ScenePropsFailure[] }> {
   const scenes: Scene[] = [];
@@ -229,7 +252,7 @@ export async function generateScenes(
   const seen = new Map<SceneComponentId, number>();
 
   const graphicIndices = moments.flatMap((m, i) => (m.sceneKind === "none" ? [] : [i]));
-  const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript, opts.cut);
+  const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript, opts.cut, opts.directorContext, opts.media);
 
   for (let i = 0; i < moments.length; i++) {
     const moment = moments[i]!;
@@ -240,7 +263,7 @@ export async function generateScenes(
     let props: Record<string, unknown> | null = batched.get(i) ?? null;
     let lastError = "";
     if (props === null) {
-      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript, opts.cut));
+      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript, opts.cut, opts.directorContext));
     }
     if (props === null) {
       failures.push({ momentIndex: i, component, error: lastError, fellBackTo: "TitleCard" });

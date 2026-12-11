@@ -9,6 +9,7 @@ import {
   type CaptionChoreography,
   type ChoreographyInputWord,
   type LlmProvider,
+  type ProducerDirectorContext,
   type ProviderName,
   type TimeMap,
   type Transcript,
@@ -26,6 +27,8 @@ interface ChoreographyKeyParts {
   aspect: "9:16" | "16:9";
   fastModel?: string;
   words: ReadonlyArray<{ text: string; srcStartMs: number }>;
+  intent?: string;
+  instructionsHash?: string;
 }
 
 async function readCachedChoreography(
@@ -53,6 +56,7 @@ async function generateAndCacheChoreography(args: {
   aspect: "9:16" | "16:9";
   choreoWords: ChoreographyInputWord[];
   keyParts: ChoreographyKeyParts;
+  directorContext?: ProducerDirectorContext;
   phases: PhaseTimer;
 }): Promise<CaptionChoreography | undefined> {
   try {
@@ -61,6 +65,7 @@ async function generateAndCacheChoreography(args: {
       generateCaptionChoreography(args.provider, {
         words: args.choreoWords,
         aspect: args.aspect,
+        directorContext: args.directorContext,
       }),
     );
     const actual = actualProvider(args.provider.usage, "caption_choreography", args.providerName);
@@ -94,6 +99,8 @@ export async function resolveCaptionChoreographyStep(args: {
   landscape: boolean;
   transcript: Transcript;
   map: TimeMap;
+  directorContext?: ProducerDirectorContext;
+  instructionsHash?: string;
   phases: PhaseTimer;
 }): Promise<CaptionChoreography | undefined> {
   if (args.opts.scenes) {
@@ -118,6 +125,8 @@ export async function resolveCaptionChoreographyStep(args: {
     aspect,
     fastModel: args.opts.llmFastModel ?? args.cfg.fastModel,
     words: choreoWords.map((w) => ({ text: w.text, srcStartMs: Math.round(w.srcStart * 1000) })),
+    intent: args.directorContext?.intent,
+    instructionsHash: args.instructionsHash,
   };
   const candidates = [
     args.providerName,
@@ -135,6 +144,7 @@ export async function resolveCaptionChoreographyStep(args: {
     aspect,
     choreoWords,
     keyParts,
+    directorContext: args.directorContext,
     phases: args.phases,
   });
 }

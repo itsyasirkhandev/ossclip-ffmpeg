@@ -412,6 +412,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     captionTheme: captionThemeRes.theme,
     captionChoreography: produced.captionChoreography,
     output: ingest.output,
+    aiVisualRedactions: produced.aiVisualRedactions,
     bloops: produced.bloops,
     retakeGroups: produced.retakeGroups,
     cutResult,
