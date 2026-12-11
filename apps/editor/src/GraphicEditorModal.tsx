@@ -326,7 +326,7 @@ export const GraphicEditorModal: React.FC<GraphicEditorModalProps> = (p) => {
 
   const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const canSubmit = e.key === "Enter" && e.target instanceof HTMLInputElement && ctrl.derived.blocker === null && meta.refusal === null;
+    const canSubmit = e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && e.target instanceof HTMLInputElement && ctrl.derived.blocker === null && meta.refusal === null;
     if (canSubmit) {
       e.preventDefault();
       ctrl.handlePrimary();

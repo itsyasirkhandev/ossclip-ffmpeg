@@ -500,6 +500,7 @@ export const InspectorToggleRow: React.FC<{
         type="checkbox"
         role="switch"
         {...({ switch: "" } as Record<string, string>)}
+        aria-label={labelText}
         data-testid={inputTestId}
         aria-checked={checked}
         checked={checked}
@@ -507,6 +508,7 @@ export const InspectorToggleRow: React.FC<{
         onChange={(e) => onChange(e.target.checked)}
       />
       <span
+        aria-hidden="true"
         className="ossclip-switch-track"
         style={{
           background: checked ? "var(--accent-select)" : "var(--bg-input)",

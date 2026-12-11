@@ -50,3 +50,10 @@ export function runAbortableEffect(fn: (signal: AbortSignal) => Promise<void>): 
   void fn(controller.signal);
   return () => controller.abort();
 }
+
+export function onImeSafeEnter(e: React.KeyboardEvent, action: () => void): void {
+  if (e.key !== "Enter") return;
+  if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+  e.preventDefault();
+  action();
+}

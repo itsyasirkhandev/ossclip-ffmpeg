@@ -1,4 +1,5 @@
 import React, { useRef } from "react";
+import { onImeSafeEnter } from "./editorApi";
 import { previewCaption } from "./overlayTrayModel";
 import type { PreviewState } from "./useOverlayTrayController";
 
@@ -52,9 +53,7 @@ const TrayTextField: React.FC<{
       value={value}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") onEnter();
-      }}
+      onKeyDown={(e) => onImeSafeEnter(e, onEnter)}
       style={textInput}
     />
   </label>
@@ -158,9 +157,7 @@ export const OverlayTrayPasteDrop: React.FC<{
         placeholder="https://… or /Users/you/logo.png"
         value={paste}
         onChange={(e) => onPasteChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onEnter();
-        }}
+        onKeyDown={(e) => onImeSafeEnter(e, onEnter)}
         style={{ ...textInput, width: "100%", boxSizing: "border-box" }}
       />
       {pasteError !== null ? (

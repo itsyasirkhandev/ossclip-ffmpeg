@@ -39,7 +39,7 @@ const round3 = (s: number): number => Math.round(s * 1000) / 1000;
 function planStartSeamTrim(a: SeamTrimInput, cutLen: number): SeamTrimResult {
   const { src } = a;
   if (a.deltaSec < 0) {
-    const prev = [...a.spans].reverse().find((s) => s.srcIn < src.startSec - 1e-6);
+    const prev = a.spans.findLast((s) => s.srcIn < src.startSec - 1e-6);
     if (prev === undefined) return NONE;
     const anchor = Math.min(src.startSec, prev.srcOut);
     const room = Math.max(0, anchor - prev.srcIn - SEAM_MIN_PIECE_SEC);

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { onImeSafeEnter } from "./editorApi";
 import { blurActive } from "./inspectorHelpers";
 import { button, label, numberInput, row, type InspectorProps } from "./inspectorTypes";
 import {
@@ -188,12 +189,7 @@ const IconifySearchPanel: React.FC<{
           placeholder="e.g. convex, nextjs, cloud"
           data-testid="iconify-search-input"
           onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void runSearch();
-            }
-          }}
+          onKeyDown={(e) => onImeSafeEnter(e, () => void runSearch())}
           style={{ ...numberInput, flex: 1, minWidth: 0, textAlign: "left" }}
         />
         <select

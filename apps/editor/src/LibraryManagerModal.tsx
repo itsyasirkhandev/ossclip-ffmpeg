@@ -1,4 +1,5 @@
 import React from "react";
+import { onImeSafeEnter } from "./editorApi";
 import { ModalShell } from "./ModalShell";
 import { LibraryEditSvgColors } from "./LibraryEditSvgColors";
 import { OverlayTrayIconify } from "./OverlayTrayIconify";
@@ -65,9 +66,7 @@ const EditEntryForm: React.FC<{
         type="text"
         value={draft.name}
         onChange={(e) => onChange({ ...draft, name: e.target.value })}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") onSave();
-        }}
+        onKeyDown={(e) => onImeSafeEnter(e, onSave)}
         style={textInput}
       />
     </label>

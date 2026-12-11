@@ -294,7 +294,7 @@ export const mediaEditHandlers: EditHandlerMap<
     const fields = Object.keys(sent) as (keyof typeof sent)[];
     if (fields.length === 0) return state;
     const coalesce = action.coalesce
-      ? `overlay:${action.id}:${[...fields].sort().join(",")}`
+      ? `overlay:${action.id}:${fields.toSorted().join(",")}`
       : undefined;
     const unchanged = (prev: Partial<Record<keyof typeof sent, unknown>>): boolean =>
       fields.every((k) => overlayValuesEqual(prev[k], sent[k]));

@@ -75,7 +75,7 @@ function handleDialogKeyDown(
 ): void {
   if (e.key === "Escape") {
     handleDialogEscape(e, dialog, dismissable, onClose);
-  } else if (e.key === "Tab") {
+  } else if (e.key === "Tab" && typeof dialog?.showModal !== "function") {
     handleDialogTab(e, dialog);
   }
 }
