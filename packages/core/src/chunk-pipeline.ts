@@ -286,6 +286,8 @@ export async function stitchChunksWithFfmpeg(
     listPath,
     "-c",
     "copy",
+    "-movflags",
+    "+faststart",
     outPath,
   ]);
 }

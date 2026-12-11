@@ -24,6 +24,7 @@ import { recordedOutPath } from "./cover";
 import {
   ChunkRenderWorker,
   createProductionChunkRenderer,
+  readChunkHashExtra,
   type ChunkWorkerSnapshot,
 } from "./edit-chunk-worker";
 import { applyOpenFeedback, handlePostFeedbackApply } from "./edit-feedback-apply";
@@ -179,6 +180,13 @@ async function resolveDurationSec(workdir: string, info: RenderPropsChunkInfo): 
   return existing.chunks.reduce((max, c) => Math.max(max, c.endSec), 0);
 }
 
+export async function invalidateChunksForWorkdir(workdir: string): Promise<void> {
+  const worker = chunkWorkers.get(resolve(workdir));
+  if (worker !== undefined) {
+    await worker.invalidateAllChunks();
+  }
+}
+
 async function resolveChunkWorker(
   ctx: EditContext,
   workdir: string,
@@ -200,6 +208,7 @@ async function resolveChunkWorker(
     sourceVideoPath,
     durationSec,
     renderChunk: createProductionChunkRenderer(key),
+    getHashExtra: () => readChunkHashExtra(key),
   });
   chunkWorkers.set(key, worker);
   return worker;
@@ -305,7 +314,6 @@ async function handlePostFeedback(
   });
 }
 
-
 async function handlePatchFeedback(
   workdir: string,
   id: string,
@@ -405,7 +413,11 @@ async function handlePostChunksStitch(
   if (worker === null) return;
 
   try {
-    const outPath = await worker.stitchAll(join(workdir, "stitched.mp4"));
+    const cmd = await ctx.readCommandRecord();
+    const targetOutPath =
+      ctx.lastRenderOut ?? (cmd === null ? null : recordedOutPath(cmd)) ?? join(workdir, "stitched.mp4");
+    const outPath = await worker.stitchAll(targetOutPath);
+    ctx.lastRenderOut = outPath;
     send(200, { outPath, snapshot: worker.snapshot() });
   } catch (err) {
     send(409, {
@@ -430,18 +442,9 @@ const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
   ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
   ["POST /api/chunks/start", (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send)],
   ["POST /api/chunks/stop", (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send)],
-  [
-    "POST /api/chunks/priority",
-    (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send),
-  ],
-  [
-    "POST /api/chunks/invalidate",
-    (ctx, workdir, req, _url, send) => handlePostChunksInvalidate(ctx, workdir, req, send),
-  ],
-  [
-    "POST /api/chunks/stitch",
-    (ctx, workdir, _req, _url, send) => handlePostChunksStitch(ctx, workdir, send),
-  ],
+  ["POST /api/chunks/priority", (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send)],
+  ["POST /api/chunks/invalidate", (ctx, workdir, req, _url, send) => handlePostChunksInvalidate(ctx, workdir, req, send)],
+  ["POST /api/chunks/stitch", (ctx, workdir, _req, _url, send) => handlePostChunksStitch(ctx, workdir, send)],
 ]);
 
 async function handleFeedbackItemRoute(

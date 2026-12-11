@@ -8,7 +8,7 @@ import {
   type ChunkWorkerSnapshot,
   applyOverridesToChunkProps,
 } from "./edit-chunk-worker";
-import { emptyOverrideDoc } from "@ossclip/core";
+import { FrameStyleSchema, emptyOverrideDoc } from "@ossclip/core";
 
 interface Deferred {
   promise: Promise<void>;
@@ -264,5 +264,168 @@ describe("ChunkRenderWorker", () => {
     expect(merged.captionTheme).toBe("founder");
     expect(merged.theme.accent).toBe("#22C55E");
     expect(merged.theme.fg).toBe("#FFFFFF");
+  });
+
+  it("applies colorGrade presets, frameStyle, caption layers, redactions, and baseSceneCues", () => {
+    const base = {
+      videoFileName: "clip.mp4",
+      outputDurationSec: 20,
+      settings: { width: 1080, height: 1920, fps: 30 },
+      baseTheme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      theme: { accent: "#000000", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      baseCaptionTheme: "default" as const,
+      captionTheme: "punch" as const,
+      baseSceneCues: [
+        {
+          id: "scene-1",
+          kind: "TitleCard" as const,
+          startSec: 1,
+          endSec: 4,
+          layout: "full-bleed" as const,
+          props: { title: "Hello", keyword: "subscribe" },
+        },
+      ],
+      sceneCues: [],
+      baseCaptionLines: [
+        {
+          start: 0.5,
+          end: 2.0,
+          text: "hello world",
+          words: [
+            { text: "hello", start: 0.5, end: 1.0, srcStart: 0.5 },
+            { text: "world", start: 1.0, end: 2.0, srcStart: 1.0 },
+          ],
+        },
+      ],
+      captionLines: [],
+      spans: [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }],
+    } as any;
+
+    const doc = {
+      ...emptyOverrideDoc(),
+      colorGrade: { preset: "filmic" as const, intensity: 0.8 },
+      frameStyle: FrameStyleSchema.parse({
+        background: { type: "color", color: "#112233" },
+        padding: 16,
+        radius: 16,
+        borderWidth: 2,
+        borderColor: "#ffffff",
+      }),
+      captions: { "w500": { text: "hi", was: "hello" } },
+      captionWordsHidden: { "w1000": { was: "world" } },
+      redactions: [
+        {
+          id: "redact-1",
+          srcStart: 2,
+          srcEnd: 5,
+          rect: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 },
+          style: "blur" as const,
+        },
+      ],
+    };
+
+    const merged = applyOverridesToChunkProps(base, doc);
+    expect(merged.theme.accent).toBe("#FFE14D");
+    expect(merged.captionTheme).toBe("default");
+    expect(merged.colorGrade).toBeDefined();
+    expect(merged.frameStyle).toEqual(doc.frameStyle);
+    expect(merged.captionLines[0]?.words.map((w) => w.text)).toEqual(["hi"]);
+    expect(merged.redactions).toHaveLength(1);
+    expect(merged.redactions?.[0]?.outStart).toBe(2);
+    expect(merged.ctaKeyword).toBe("subscribe");
+    expect(merged.sceneCues.some((c) => c.id === "scene-1")).toBe(true);
+    expect(merged.sceneCues.some((c) => c.kind === "plain")).toBe(true);
+  });
+
+  it("marks cached chunks stale when getHashExtra changes across worker restarts", async () => {
+    const { workdir, sourceVideoPath } = await makeTempWorkdir();
+    let revision = "rev-1";
+    const mockRender: ChunkRenderFn = async ({ outPath }) => {
+      await mkdir(dirname(outPath), { recursive: true });
+      await writeFile(outPath, `bytes:${revision}`);
+    };
+
+    const worker1 = new ChunkRenderWorker({
+      workdir,
+      ffmpegPath: "ffmpeg",
+      sourceVideoPath,
+      durationSec: 40,
+      renderChunk: mockRender,
+      getHashExtra: () => ({ revision }),
+    });
+    await worker1.start();
+    await waitUntil(() => !worker1.snapshot().running && worker1.snapshot().readyCount === 2);
+
+    revision = "rev-2";
+    const worker2 = new ChunkRenderWorker({
+      workdir,
+      ffmpegPath: "ffmpeg",
+      sourceVideoPath,
+      durationSec: 40,
+      renderChunk: mockRender,
+      getHashExtra: () => ({ revision }),
+    });
+    const manifest2 = await worker2.ensureManifest();
+    expect(manifest2.chunks.every((c) => c.status === "stale")).toBe(true);
+  });
+
+  it("clears ctaKeyword when CTA scene is hidden and filters hiddenRedactions", () => {
+    const base = {
+      videoFileName: "clip.mp4",
+      outputDurationSec: 20,
+      settings: { width: 1080, height: 1920, fps: 30 },
+      theme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      ctaKeyword: "subscribe",
+      ctaWindow: { startSec: 1, endSec: 4 },
+      baseSceneCues: [
+        {
+          id: "scene-1",
+          kind: "TitleCard" as const,
+          startSec: 1,
+          endSec: 4,
+          layout: "full-bleed" as const,
+          props: { title: "Hello", keyword: "subscribe" },
+        },
+      ],
+      sceneCues: [],
+      captionLines: [],
+      redactions: [
+        { id: "redact-auto", outStart: 1, outEnd: 3, rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 }, style: "blur" as const },
+      ],
+      spans: [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }],
+    } as any;
+
+    const doc = {
+      ...emptyOverrideDoc(),
+      scenes: { "scene-1": { hidden: true, props: {}, elements: {} } },
+      hiddenRedactions: ["redact-auto"],
+    };
+
+    const merged = applyOverridesToChunkProps(base, doc);
+    expect(merged.ctaKeyword).toBeUndefined();
+    expect(merged.ctaWindow).toBeUndefined();
+    expect(merged.redactions).toEqual([]);
+  });
+
+  it("re-evaluates getHashExtra on an already-initialized worker", async () => {
+    const { workdir, sourceVideoPath } = await makeTempWorkdir();
+    let revision = "v1";
+    const worker = new ChunkRenderWorker({
+      workdir,
+      ffmpegPath: "ffmpeg",
+      sourceVideoPath,
+      durationSec: 20,
+      renderChunk: async ({ outPath }) => {
+        await mkdir(dirname(outPath), { recursive: true });
+        await writeFile(outPath, revision);
+      },
+      getHashExtra: () => ({ revision }),
+    });
+    await worker.start();
+    await waitUntil(() => !worker.snapshot().running && worker.snapshot().readyCount === 1);
+
+    revision = "v2";
+    const updated = await worker.ensureManifest();
+    expect(updated.chunks[0]?.status).toBe("stale");
   });
 });
