@@ -49,14 +49,21 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
 
   // Clamp into the viewport so a chip near the right edge doesn't open a
   // half-off-screen menu; 180px matches the menu's min-width below.
-  const left = Math.min(x, (typeof window !== "undefined" ? window.innerWidth : 1280) - 200);
+  const maxLeft = (typeof window !== "undefined" ? window.innerWidth : 1280) - 200;
+  const clampedRight = x > maxLeft;
+  const left = Math.min(x, maxLeft);
 
   return (
     <div
       data-testid="context-menu"
       className="ossclip-popover"
       role="menu"
-      style={{ ...menu, left, top: y }}
+      style={{
+        ...menu,
+        left,
+        top: y,
+        ["--transform-origin" as string]: clampedRight ? "top right" : "top left",
+      }}
       onMouseDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >

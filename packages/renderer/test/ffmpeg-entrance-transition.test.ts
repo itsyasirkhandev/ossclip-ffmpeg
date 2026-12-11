@@ -27,7 +27,7 @@ describe("FFmpeg scene entrance, transition, and TechBadge logo parity", () => {
       ],
     });
     expect(graph.filterComplex).toContain("fade=t=in:st=0:d=0.300:alpha=1");
-    expect(graph.filterComplex).toContain("scale=w='trunc((iw*(0.88+0.12*min(1,t/0.300)))/2)*2'");
+    expect(graph.filterComplex).toContain("scale=w='trunc((iw*(0.88+0.12*(1-pow(max(0,1-t/0.300),2))))/2)*2'");
     expect(graph.filterComplex).toContain("overlay=x='100+(400-w)/2':y='200+(200-h)/2'");
   });
 

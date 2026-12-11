@@ -265,10 +265,11 @@ export function videoSlotAt(
 
   const prev = activeCueAt(cues, cue.startSec - 1e-3);
   const next = activeCueAt(cues, cue.endSec + 1e-3);
+  const prevAdjacent = prev !== null && prev.endSec >= cue.startSec - 1e-3;
   const from = prev ? cueVideoSlot(prev, face, bands, frame) : base;
   const to = next ? cueVideoSlot(next, face, bands, frame) : base;
 
-  if (sinceStart < T) return lerpVideo(from, target, easeInOut(sinceStart / T));
+  if (!prevAdjacent && sinceStart < T) return lerpVideo(from, target, easeInOut(sinceStart / T));
   if (untilEnd < T) return lerpVideo(target, to, easeInOut(1 - untilEnd / T));
   return target;
 }
@@ -326,11 +327,12 @@ export function backdropOpacityAt(allCues: readonly SceneCue[], tSec: number): n
   const T = Math.min(LAYOUT_TRANSITION_SEC, (cue.endSec - cue.startSec) / 2);
   const prev = activeCueAt(cues, cue.startSec - 1e-3);
   const next = activeCueAt(cues, cue.endSec + 1e-3);
+  const prevAdjacent = prev !== null && prev.endSec >= cue.startSec - 1e-3;
   const from = prev ? backdropTarget(prev.layout) : 0;
   const to = next ? backdropTarget(next.layout) : 0;
   const sinceStart = tSec - cue.startSec;
   const untilEnd = cue.endSec - tSec;
-  if (sinceStart < T) return lerp(from, target, easeInOut(sinceStart / T));
+  if (!prevAdjacent && sinceStart < T) return lerp(from, target, easeInOut(sinceStart / T));
   if (untilEnd < T) return lerp(target, to, easeInOut(1 - untilEnd / T));
   return target;
 }

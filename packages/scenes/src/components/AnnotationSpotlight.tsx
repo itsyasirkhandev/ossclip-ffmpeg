@@ -129,11 +129,11 @@ export const AnnotationSpotlight: React.FC<
         <div
           data-edit-id="label"
           style={{
-            ...rise(labelEnter, 12),
+            opacity: labelEnter,
             position: "absolute",
             left: `${cx}%`,
             top: `${Math.max(6, top - 8)}%`,
-            transform: "translate(-50%, -100%)",
+            transform: `translate(-50%, -100%) translateY(${(1 - labelEnter) * 12}px)`,
             background: theme.cardBg,
             border: `2px solid ${accent}`,
             color: theme.fg,

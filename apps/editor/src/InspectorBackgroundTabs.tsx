@@ -87,6 +87,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                         type="button"
                         data-testid={`frame-color-preset-${hex.replace("#", "")}`}
                         aria-label={`Color ${hex}`}
+                        className="ossclip-swatch-btn"
                         aria-pressed={isSelected}
                         onClick={() => write({ background: { type: "color", color: hex } }, "frame:bg-color")}
                         style={{
@@ -104,7 +105,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                             ? "0 0 0 2px var(--bg-panel), 0 0 0 4px var(--accent-select)"
                             : "0 1px 2px rgba(0, 0, 0, 0.2)",
                           cursor: "pointer",
-                          transition: "transform 0.1s ease, box-shadow 0.15s ease",
+                          
                         }}
                       />
                     );
@@ -220,7 +221,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                               background: directionThumbnailCss(dir),
                               cursor: "pointer",
                               boxShadow: isSelected ? "0 0 0 1px var(--accent-select)" : "none",
-                              transition: "background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
+
                             }}
                           />
                         );
@@ -409,7 +410,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                     gap: 8,
                     cursor: "pointer",
                     background: dragging ? "rgba(91, 140, 255, 0.12)" : "rgba(91, 140, 255, 0.04)",
-                    transition: "background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
+
                   }}
                 >
                   <div

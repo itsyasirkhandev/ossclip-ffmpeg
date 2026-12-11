@@ -3,26 +3,36 @@ import { useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
 import { TitleCardProps, type TextAnimation, type Theme } from "@ossclip/core/browser";
 import { rise, useEnter } from "../anim";
+import { CAPTION_POP_SEC, easeOutQuad } from "../motion";
 import { editStyle, keyByOccurrence, type ElementEdits } from "../editable";
 
-const PopWordsText: React.FC<{ text: string; activeIdx: number; accent: string }> = ({
+const WORDS_PER_SEC = 4.5;
+
+const PopWordsText: React.FC<{ text: string; timeSec: number; accent: string }> = ({
   text,
-  activeIdx,
+  timeSec,
   accent,
 }) => {
   const words = keyByOccurrence(text.split(/\s+/).filter(Boolean), (w) => w);
+  const activeIdx = Math.floor(timeSec * WORDS_PER_SEC);
   return (
     <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: "0 0.28em" }}>
       {words.map(({ item: word, key, pos }) => {
+        const wordStart = pos / WORDS_PER_SEC;
+        const elapsed = timeSec - wordStart;
         const visible = pos <= activeIdx;
         const isCurrent = pos === activeIdx;
+        const popFrac = isCurrent ? easeOutQuad(Math.min(1, Math.max(0, elapsed / CAPTION_POP_SEC))) : 0;
+        const enterOpacity = visible
+          ? 0.14 + 0.86 * easeOutQuad(Math.min(1, Math.max(0, elapsed / CAPTION_POP_SEC)))
+          : 0.14;
         return (
           <span
             key={key}
             style={{
-              opacity: visible ? 1 : 0.14,
+              opacity: enterOpacity,
               color: isCurrent ? accent : "inherit",
-              transform: isCurrent ? "scale(1.08)" : "scale(1)",
+              transform: popFrac > 0 ? `scale(${1 + 0.08 * popFrac})` : "scale(1)",
               display: "inline-block",
             }}
           >
@@ -41,9 +51,10 @@ function renderAnimatedTitle(
   fps: number,
   accent: string,
 ): React.ReactNode {
+  const timeSec = frame / Math.max(1, fps);
   if (mode === "typewriter") {
-    const chars = Math.max(1, Math.min(text.length, Math.floor((frame / Math.max(1, fps)) * 22)));
-    const showCursor = frame % 18 < 10 && chars < text.length;
+    const chars = Math.max(1, Math.min(text.length, Math.floor(timeSec * 22)));
+    const showCursor = Math.floor(timeSec / 0.3) % 2 === 0 && chars < text.length;
     return (
       <>
         {text.slice(0, chars)}
@@ -52,8 +63,7 @@ function renderAnimatedTitle(
     );
   }
   if (mode === "pop-words") {
-    const activeIdx = Math.floor((frame / Math.max(1, fps)) * 4.5);
-    return <PopWordsText text={text} activeIdx={activeIdx} accent={accent} />;
+    return <PopWordsText text={text} timeSec={timeSec} accent={accent} />;
   }
   return text;
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { z } from "zod/v4";
 import { ValidationChecklistProps, withStableKeys, type Theme } from "@ossclip/core/browser";
-import { pop, rise, useEnter } from "../anim";
+import { pop, rise, staggerFrames, useEnter } from "../anim";
 import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 
 type ItemState = "check" | "cross" | "pending";
@@ -33,7 +33,7 @@ const ChecklistRow: React.FC<{
   edits?: ElementEdits;
 }> = ({ text, state, index, maxTextW, theme, edits }) => {
   const editId = `item-${index}`;
-  const p = useEnter(6 + index * 7);
+  const p = useEnter(staggerFrames(index, 4));
   const color = STATE_COLOR[state](theme);
   const itemFont = fittedFontSize(text, maxTextW, 32, 18, 0.62);
 
@@ -89,7 +89,7 @@ export const ValidationChecklist: React.FC<
   FittedSceneProps<z.infer<typeof ValidationChecklistProps>>
 > = ({ props, theme, widthPx, edits }) => {
   const cardEnter = useEnter(0);
-  const statusEnter = useEnter(10);
+  const statusEnter = useEnter(staggerFrames(Math.max(0, (props.items?.length ?? 1) - 1), 4) + 2);
   const cardW = Math.max(260, widthPx ?? 720);
   const statusText = props.status?.trim() ?? "";
   const pillW = statusText ? Math.max(100, statusText.length * 22 * 0.62 + 28) : 0;

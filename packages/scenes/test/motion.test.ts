@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CAPTION_POP_SEC, ENTER_SEC, EXIT_SEC, easeOutQuad, entranceExitSec } from "../src/motion";
+import { staggerFrames } from "../src/anim";
 
 describe("easeOutQuad", () => {
   it("is the exit's existing curve: 0→0, 1→1, fast start", () => {
@@ -83,5 +84,13 @@ describe("no CSS transitions in the render path", () => {
     };
     walk(fileURLToPath(new URL("../src", import.meta.url)));
     expect(offenders).toEqual([]);
+  });
+});
+
+describe("staggerFrames", () => {
+  it("uses shrinking non-uniform steps and caps long lists", () => {
+    const delays = [0, 1, 2, 3, 4, 5, 6].map((i) => staggerFrames(i));
+    expect(delays).toEqual([0, 3, 5, 7, 8, 8, 8]);
+    expect(delays[1]! - delays[0]!).toBeGreaterThan(delays[4]! - delays[3]!);
   });
 });

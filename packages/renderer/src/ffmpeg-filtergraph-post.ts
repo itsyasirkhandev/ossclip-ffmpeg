@@ -201,7 +201,8 @@ function sceneGraphicFadeFilters(
 function sceneGraphicPopScale(ent: FfmpegSceneGraphicSpec["entrance"], enterDur: number): string {
   if (ent !== "pop") return "";
   const d = enterDur.toFixed(3);
-  return `scale=w='trunc((iw*(0.88+0.12*min(1,t/${d})))/2)*2':h='trunc((ih*(0.88+0.12*min(1,t/${d})))/2)*2':eval=frame,`;
+  const easeOut = `(1-pow(max(0,1-t/${d}),2))`;
+  return `scale=w='trunc((iw*(0.88+0.12*${easeOut}))/2)*2':h='trunc((ih*(0.88+0.12*${easeOut}))/2)*2':eval=frame,`;
 }
 
 function sceneGraphicOverlayPos(
@@ -219,13 +220,12 @@ function sceneGraphicOverlayPos(
   if (tr === "slide") xTerms.push(`round(48*pow(${enterFrac},2))`);
   if (ent === "slide-left") xTerms.push(`round(36*pow(${enterFrac},2))`);
 
+  const hasEnt = ent !== undefined && ent !== "default" && ent !== "none";
+  const hasExitFade = !(tr === "none" && !hasEnt);
   const yTerms: string[] = [String(box.y)];
   if (ent === "pop") yTerms.push(`(${box.h}-h)/2`);
-  if (ent === "slide-up") {
-    yTerms.push(`round(28*pow(${enterFrac},2))`);
-  } else if (tr !== "none" && tr !== "fade" && tr !== "wipe") {
-    yTerms.push(`round(18*pow(${enterFrac},2)+18*pow(${exitFrac},2))`);
-  }
+  if (ent === "slide-up") yTerms.push(`round(28*pow(${enterFrac},2))`);
+  if (hasExitFade) yTerms.push(`round(18*pow(${exitFrac},2))`);
   return { ox: xTerms.join("+"), oy: yTerms.join("+") };
 }
 
@@ -258,9 +258,10 @@ function appendSingleSceneGraphic(
   const fadeFilters = sceneGraphicFadeFilters(g.entrance, g.transition, enterDur, fadeOutStart, exitDur);
   const popFilter = sceneGraphicPopScale(g.entrance, enterDur);
   const wipeDur = g.textAnimation === "typewriter" ? Math.min(1.2, dur * 0.5) : enterDur;
+  const wipeSec = Math.max(0.05, wipeDur).toFixed(3);
   const wipeFilter =
     g.transition === "wipe" || g.textAnimation === "typewriter"
-      ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*min(1,T/${Math.max(0.05, wipeDur).toFixed(3)})),alpha(X,Y),0)',`
+      ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*(1-pow(max(0,1-T/${wipeSec}),2))),alpha(X,Y),0)',`
       : "";
   filterParts.push(
     `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${sourcePrefix}` +

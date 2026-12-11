@@ -245,10 +245,11 @@ export const progressOuter: React.CSSProperties = {
 };
 
 export const progressInner: React.CSSProperties = {
+  width: "100%",
   height: "100%",
   background: "var(--accent-brand)",
   borderRadius: 2,
-  transition: "width 0.6s ease",
+  transformOrigin: "left",
 };
 
 export const rateChip: React.CSSProperties = {

@@ -55,6 +55,7 @@ const SECTIONS: Array<{ title: string; rows: Array<[keys: string, action: string
 
 export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) => (
   <ModalShell
+    instant
     onClose={onClose}
     title="Keyboard shortcuts"
     subtitle="Available commands and configured shortcuts"

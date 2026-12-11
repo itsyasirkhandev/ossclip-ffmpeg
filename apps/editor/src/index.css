@@ -187,9 +187,11 @@ textarea {
   color: var(--bg-app);
 }
 
-.ossclip-btn-primary:hover:not(:disabled) {
-  background: #ffe66a;
-  border-color: #ffe66a;
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-btn-primary:hover:not(:disabled) {
+    background: #ffe66a;
+    border-color: #ffe66a;
+  }
 }
 
 .ossclip-btn-danger {
@@ -198,9 +200,11 @@ textarea {
   border-color: #9e4444;
 }
 
-.ossclip-btn-danger:hover:not(:disabled) {
-  background: #2a1616;
-  border-color: #c95959;
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-btn-danger:hover:not(:disabled) {
+    background: #2a1616;
+    border-color: #c95959;
+  }
 }
 
 .ossclip-btn-success {
@@ -209,8 +213,10 @@ textarea {
   color: var(--bg-app);
 }
 
-.ossclip-btn-success:hover:not(:disabled) {
-  background: #6ecf87;
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-btn-success:hover:not(:disabled) {
+    background: #6ecf87;
+  }
 }
 
 .ossclip-btn-ghost {
@@ -219,10 +225,12 @@ textarea {
   color: var(--text-secondary);
 }
 
-.ossclip-btn-ghost:hover:not(:disabled) {
-  background: var(--bg-elevated);
-  border-color: var(--border-strong);
-  color: var(--text-primary);
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-btn-ghost:hover:not(:disabled) {
+    background: var(--bg-elevated);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
+  }
 }
 
 .ossclip-btn-sm {
@@ -243,8 +251,10 @@ textarea {
   cursor: pointer;
 }
 
-.ossclip-frame-card-toggle:hover {
-  background: #1f1f28;
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-frame-card-toggle:hover {
+    background: #1f1f28;
+  }
 }
 
 .ossclip-range {
@@ -281,11 +291,13 @@ textarea {
   background: var(--bg-input);
   border: 1px solid var(--border-input);
   box-sizing: border-box;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
 }
 
-.ossclip-switch:hover .ossclip-switch-track {
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-switch:hover .ossclip-switch-track {
+    border-color: var(--border-strong);
+  }
 }
 
 .ossclip-switch input:checked + .ossclip-switch-track {
@@ -328,9 +340,14 @@ textarea {
   text-align: left;
 }
 
-.ossclip-menu-item:hover,
 .ossclip-menu-item:focus-visible {
   background: #22222c;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-menu-item:hover {
+    background: #22222c;
+  }
 }
 
 .ossclip-input {
@@ -412,9 +429,11 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-.ossclip-modal-close:hover {
-  color: var(--text-primary);
-  background: var(--bg-elevated);
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-modal-close:hover {
+    color: var(--text-primary);
+    background: var(--bg-elevated);
+  }
 }
 
 .ossclip-modal-chip {
@@ -517,9 +536,11 @@ textarea {
   opacity: 0.5;
 }
 
-.ossclip-picker-row:hover:not(:disabled) {
-  background: #1f1f28;
-  border-color: var(--border-strong);
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-picker-row:hover:not(:disabled) {
+    background: #1f1f28;
+    border-color: var(--border-strong);
+  }
 }
 
 .ossclip-picker-row:focus {
@@ -577,8 +598,10 @@ textarea {
   opacity: 0.8;
 }
 
-.ossclip-edge:hover > .ossclip-grip {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .ossclip-edge:hover > .ossclip-grip {
+    opacity: 1;
+  }
 }
 
 .ossclip-edge.is-selected > .ossclip-grip {
