@@ -254,7 +254,7 @@ async function uploadThumbnailPortrait(
 ): Promise<{ portrait: PortraitInfo | null; error: string | null }> {
   const dataUrl = await readFileAsDataUrl(file);
   const parsed = parsePortraitDataUrl(dataUrl);
-  if (parsed === null) return { portrait: null, error: "could not read the image file" };
+  if (parsed === null) return { portrait: null, error: "Unable to read that image. Choose a valid PNG or JPEG and try again." };
   return requestPortraitMutation(
     {
       method: "POST",
@@ -450,6 +450,8 @@ const imageStyle: React.CSSProperties = {
   width: "100%",
   height: "100%",
   objectFit: "contain",
+  outline: "1px solid oklch(1 0 0 / 0.1)",
+  outlineOffset: -1,
 };
 
 const placeholder: React.CSSProperties = {
@@ -477,6 +479,8 @@ const portraitImg: React.CSSProperties = {
   objectFit: "cover",
   flexShrink: 0,
   border: "1px solid #2C2C38",
+  outline: "1px solid oklch(1 0 0 / 0.1)",
+  outlineOffset: -1,
 };
 
 const portraitSourceStyle: React.CSSProperties = {

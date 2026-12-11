@@ -319,27 +319,27 @@ const FrameGlyph: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 export const GlyphBackground: React.FC = () => (
   <FrameGlyph>
-    <rect x={2.25} y={3} width={11.5} height={10} rx={1.5} />
-    <circle cx={5.75} cy={6.5} r={1.1} />
-    <path d="M3 12l3-3 2.25 2.25L10.75 8l2.75 2.75" />
+    <rect vectorEffect="non-scaling-stroke" x={2.25} y={3} width={11.5} height={10} rx={1.5} />
+    <circle vectorEffect="non-scaling-stroke" cx={5.75} cy={6.5} r={1.1} />
+    <path vectorEffect="non-scaling-stroke" d="M3 12l3-3 2.25 2.25L10.75 8l2.75 2.75" />
   </FrameGlyph>
 );
 export const GlyphPadding: React.FC = () => (
   <FrameGlyph>
-    <rect x={2.25} y={3} width={11.5} height={10} rx={1.5} strokeDasharray="2.4 2" />
-    <rect x={5.5} y={6} width={5} height={4} rx={0.8} />
+    <rect vectorEffect="non-scaling-stroke" x={2.25} y={3} width={11.5} height={10} rx={1.5} strokeDasharray="2.4 2" />
+    <rect vectorEffect="non-scaling-stroke" x={5.5} y={6} width={5} height={4} rx={0.8} />
   </FrameGlyph>
 );
 export const GlyphShadow: React.FC = () => (
   <FrameGlyph>
-    <rect x={2.5} y={2.5} width={7} height={7} rx={1.5} />
-    <path d="M13.5 7v4a2 2 0 0 1-2 2H7" />
+    <rect vectorEffect="non-scaling-stroke" x={2.5} y={2.5} width={7} height={7} rx={1.5} />
+    <path vectorEffect="non-scaling-stroke" d="M13.5 7v4a2 2 0 0 1-2 2H7" />
   </FrameGlyph>
 );
 export const GlyphBorder: React.FC = () => (
   <FrameGlyph>
-    <rect x={2.25} y={3.25} width={11.5} height={9.5} rx={2.5} strokeWidth={1.8} />
-    <rect x={5} y={6} width={6} height={4} rx={1.2} />
+    <rect vectorEffect="non-scaling-stroke" x={2.25} y={3.25} width={11.5} height={9.5} rx={2.5} strokeWidth={1.8} />
+    <rect vectorEffect="non-scaling-stroke" x={5} y={6} width={6} height={4} rx={1.2} />
   </FrameGlyph>
 );
 
@@ -366,8 +366,8 @@ export const FrameCard: React.FC<{
     data-testid={testId}
     style={{
       background: "var(--bg-elevated)",
-      border: "1px solid var(--border-default)",
-      borderRadius: 8,
+      border: "1px solid var(--border-input)",
+      borderRadius: 12,
       padding: "12px 14px",
       display: "flex",
       flexDirection: "column",
@@ -384,7 +384,7 @@ export const FrameCard: React.FC<{
           blurActive();
           onToggle();
         }}
-        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, textAlign: "left" }}
+        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, textAlign: "start" }}
       >
         <span
           style={{
@@ -409,7 +409,7 @@ export const FrameCard: React.FC<{
         </span>
         <span
           aria-hidden="true"
-          style={{ marginLeft: "auto", fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}
+          style={{ marginInlineStart: "auto", fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}
         >
           {open ? "▾" : "▸"}
         </span>

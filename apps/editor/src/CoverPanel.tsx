@@ -52,7 +52,7 @@ const CoverImagePreview: React.FC<{ previewUrl: string | null; imageUrl: string 
             data-testid="cover-image"
             src={src}
             alt={previewUrl ? "Cover preview" : "Current cover"}
-            style={imageStyle}
+            style={{ ...imageStyle, outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }}
           />
         ) : (
           <div data-testid="cover-placeholder" style={placeholder}>
@@ -120,7 +120,7 @@ const CoverFrameSection: React.FC<{
         data-testid="cover-at-input"
         type="text"
         inputMode="decimal"
-        placeholder="seconds (blank keeps current still)"
+        placeholder="e.g. 12.5"
         value={atRaw}
         onChange={(e) => onAtRawChange(e.target.value)}
         style={{ ...textInput, flex: 1 }}

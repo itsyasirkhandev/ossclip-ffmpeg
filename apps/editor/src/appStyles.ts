@@ -35,7 +35,7 @@ export const wordmark: React.CSSProperties = {
   fontSize: 15,
   letterSpacing: "-0.02em",
   color: "var(--accent-brand)",
-  marginRight: 6,
+  marginInlineEnd: 6,
 };
 
 export const workdirLabel: React.CSSProperties = {
@@ -55,7 +55,7 @@ export const statusText: React.CSSProperties = {
   fontSize: 12,
   fontFamily: "var(--font-mono)",
   fontVariantNumeric: "tabular-nums",
-  marginLeft: "auto",
+  marginInlineStart: "auto",
 };
 
 /** Layout-only: color/hover/focus come from `.ossclip-btn` (inline
@@ -178,7 +178,6 @@ export const viewZoomHint: React.CSSProperties = {
   fontSize: 10,
   // was #55555f — 2.7:1 on the app background, failed AA even as large text
   color: "var(--text-faint)",
-  userSelect: "none",
 };
 
 export const sidebar: React.CSSProperties = {
@@ -223,16 +222,6 @@ export const renderStatusRow: React.CSSProperties = {
   alignItems: "center",
   gap: 10,
   marginBottom: 4,
-};
-
-export const spinner: React.CSSProperties = {
-  width: 12,
-  height: 12,
-  flexShrink: 0,
-  border: "2px solid var(--border-default)",
-  borderTopColor: "var(--accent-brand)",
-  borderRadius: "50%",
-  animation: "ossclip-spin 0.8s linear infinite",
 };
 
 export const progressOuter: React.CSSProperties = {

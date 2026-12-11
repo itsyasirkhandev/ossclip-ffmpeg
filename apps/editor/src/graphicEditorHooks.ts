@@ -52,7 +52,7 @@ function resolveStartPin(args: {
   cueEndSec: number;
 }): { pin: { srcStart: number; srcEnd: number } } | { error: string } {
   const kept = keptSpanStartOf(args.word, args.liveMap);
-  if (kept === null) return { error: "That word is cut from the video." };
+  if (kept === null) return { error: "That word is cut from the video. Pick a kept word or restore it in the transcript." };
   const pin = whenRowPin(args.word, args.liveMap, kept, args.prevGraphicEndSec, args.cueEndSec);
   if (pin === null) return { error: "The graphic would end before it starts there. Pick an earlier word." };
   return { pin };

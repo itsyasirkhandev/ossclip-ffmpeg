@@ -294,7 +294,7 @@ export const OverlayTrayIconify: React.FC<OverlayTrayIconifyProps> = ({
 
 const textInput: React.CSSProperties = {
   background: "#1A1A24",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   padding: "7px 10px",
   color: "#EDEDF2",
@@ -317,7 +317,7 @@ const scopeGroup: React.CSSProperties = {
 
 const scopeBtn: React.CSSProperties = {
   background: "#1A1A24",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 5,
   color: "#A5A5B6",
   fontSize: 11,
@@ -339,7 +339,7 @@ const swatchGroup: React.CSSProperties = {
 
 const swatchLabel: React.CSSProperties = {
   fontSize: 11,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   marginRight: 2,
 };
 
@@ -369,11 +369,12 @@ const grid: React.CSSProperties = {
   marginTop: 10,
   maxHeight: 210,
   overflowY: "auto",
+  overscrollBehavior: "contain",
 };
 
 const tile: React.CSSProperties = {
   background: "#1A1A24",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   padding: 8,
   display: "flex",
@@ -407,7 +408,7 @@ const tileName: React.CSSProperties = {
 
 const tilePrefix: React.CSSProperties = {
   fontSize: 10,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   overflow: "hidden",
   textOverflow: "ellipsis",
   whiteSpace: "nowrap",
@@ -416,7 +417,7 @@ const tilePrefix: React.CSSProperties = {
 
 const muted: React.CSSProperties = {
   fontSize: 12,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
   padding: "10px 0",
 };
 

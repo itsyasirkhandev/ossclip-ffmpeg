@@ -8,6 +8,7 @@ const drawerStyle: React.CSSProperties = {
   width: 340,
   maxHeight: 320,
   overflowY: "auto",
+  overscrollBehavior: "contain",
   background: "var(--bg-modal)",
   border: "1px solid var(--border-strong)",
   borderRadius: "var(--radius-lg)",
@@ -305,7 +306,7 @@ export const FeedbackDrawer: React.FC<{
   const showApply = Boolean(onApplyWithAi && openCount > 0);
   const isEmpty = !loading && !error && comments.length === 0;
   return (
-    <div data-testid="feedback-drawer" className="ossclip-popover ossclip-scroll-list" style={drawerStyle}>
+    <div data-testid="feedback-drawer" className="ossclip-drawer ossclip-popover ossclip-scroll-list" style={drawerStyle}>
       <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
       <FeedbackDrawerStatus
         applying={applying}

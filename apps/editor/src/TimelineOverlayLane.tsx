@@ -74,7 +74,7 @@ const TimelineOverlayChip: React.FC<{
       }}
       style={overlayChipStyle(m, atSec, durationSec, selected, dragging)}
     >
-      <img src={overlayMediaUrl(m.file)} alt="" width={40} height={20} draggable={false} style={overlayThumb} />
+      <img src={overlayMediaUrl(m.file)} alt="" width={40} height={20} draggable={false} style={{ ...overlayThumb, outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }} />
     </div>
   );
 };

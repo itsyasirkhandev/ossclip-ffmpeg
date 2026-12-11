@@ -183,7 +183,7 @@ const ProjectRedactionsSection: React.FC<{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "space-between",
-                textAlign: "left",
+                textAlign: "start",
                 borderColor: selected ? "#5b8cff" : "var(--border-default)",
               }}
               onClick={() => {
@@ -195,7 +195,7 @@ const ProjectRedactionsSection: React.FC<{
               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                 {r.label || r.id}
               </span>
-              <span style={{ fontSize: 11, color: "#9A9AA3", marginLeft: 8, flexShrink: 0 }}>
+              <span style={{ fontSize: 11, color: "#9A9AA3", marginInlineStart: 8, flexShrink: 0 }}>
                 {r.style} · {isAuto ? "auto" : "manual"}
               </span>
             </button>

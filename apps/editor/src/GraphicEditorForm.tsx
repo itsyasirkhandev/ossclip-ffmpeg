@@ -65,7 +65,7 @@ const ChoiceFieldInput: React.FC<{
     value={typeof value === "string" ? value : ""}
     onChange={(e) => onChange(e.target.value === "" ? undefined : e.target.value)}
   >
-    <option value="">Choose...</option>
+    <option value="">Choose…</option>
     {options.map((opt) => (
       <option key={opt} value={opt}>
         {opt}
@@ -96,7 +96,7 @@ const NumberFieldInput: React.FC<{
       onChange={(e) => onChange(e.target.value === "" ? undefined : Number(e.target.value))}
     />
     <span id={`${id}-range`} style={countText}>
-      {min} to {max}
+      {min}–{max}
     </span>
   </>
 );

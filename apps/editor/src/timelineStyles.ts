@@ -76,7 +76,7 @@ export const laneControls: React.CSSProperties = {
 /** The find-matches report: readable, unlike the zoom hint's whisper grey. */
 export const laneStatus: React.CSSProperties = {
   fontSize: 10,
-  color: "#9A9AA3",
+  color: "var(--text-muted)",
   userSelect: "none",
 };
 
@@ -85,9 +85,9 @@ export const zoomButton: React.CSSProperties = {
   height: 18,
   fontSize: 12,
   lineHeight: 1,
-  color: "#EDEDF2",
-  background: "#1A1A21",
-  border: "1px solid #2A2A33",
+  color: "var(--text-primary)",
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-input)",
   borderRadius: 4,
   cursor: "pointer",
   padding: 0,
@@ -138,8 +138,8 @@ export const rulerLabel: React.CSSProperties = {
 export const track: React.CSSProperties = {
   position: "relative",
   height: TRACK_HEIGHT,
-  background: "#0F0F14",
-  border: "1px solid #2A2A33",
+  background: "var(--bg-input)",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   overflow: "visible",
   userSelect: "none",
@@ -159,7 +159,7 @@ export const blockLabel: React.CSSProperties = {
   fontFamily: "ui-monospace, 'SF Mono', monospace",
   textTransform: "uppercase",
   letterSpacing: "0.04em",
-  color: "#9A9AA3",
+  color: "var(--text-muted)",
   padding: "0 8px",
   whiteSpace: "nowrap",
   overflow: "hidden",
@@ -173,12 +173,12 @@ export const pinBadge: React.CSSProperties = {
   position: "absolute",
   top: 3,
   right: 3,
-  fontSize: 9,
+  fontSize: 11,
   fontFamily: "ui-monospace, 'SF Mono', monospace",
   letterSpacing: "0.04em",
   textTransform: "uppercase",
-  color: "#0B0B0E",
-  background: "#ffe14d",
+  color: "var(--bg-app)",
+  background: "var(--accent-brand)",
   padding: "1px 5px",
   borderRadius: 3,
   pointerEvents: "none",
@@ -238,7 +238,7 @@ export const footageStrip: React.CSSProperties = {
   right: 0,
   ...V1_BOX,
   boxSizing: "border-box",
-  background: "#1a1a21",
+  background: "var(--bg-elevated)",
   border: "1px solid #2e2e38",
   borderRadius: 4,
   zIndex: 0,
@@ -261,7 +261,7 @@ export const hatch: React.CSSProperties = {
 
 export const hatchLabel: React.CSSProperties = {
   ...blockLabel,
-  color: "#9A9AA3",
+  color: "var(--text-muted)",
   fontWeight: 400,
   textTransform: "none",
   background: "#15151bcc",
@@ -288,10 +288,10 @@ export const seamGrip: React.CSSProperties = {
   zIndex: 5,
   cursor: "ew-resize",
   pointerEvents: "auto",
-  background: "#FF5C5C",
-  color: "#fff",
+  background: "var(--accent-danger)",
+  color: "var(--bg-app)",
   fontSize: 11,
-  lineHeight: "17px",
+  lineHeight: 1.4,
   textAlign: "center",
   userSelect: "none",
 };
@@ -344,7 +344,7 @@ export const cutSeamLine: React.CSSProperties = {
   top: 0,
   bottom: 0,
   width: 2,
-  background: "#FF5C5C",
+  background: "var(--accent-danger)",
   pointerEvents: "none",
 };
 
@@ -376,7 +376,7 @@ export const markerChip: React.CSSProperties = {
   padding: "0 6px",
   borderRadius: 4,
   fontSize: 10,
-  lineHeight: "16px",
+  lineHeight: 1.4,
   fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
   whiteSpace: "nowrap",
   maxWidth: 140,
@@ -471,7 +471,7 @@ export const blurBlock: React.CSSProperties = {
 export const blurBlockLabel: React.CSSProperties = {
   fontSize: 10,
   fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
@@ -538,7 +538,7 @@ export const snapTick: React.CSSProperties = {
   bottom: -4,
   width: 1,
   zIndex: 6,
-  background: "#FFE14D",
+  background: "var(--accent-brand)",
   pointerEvents: "none",
 };
 
@@ -553,8 +553,8 @@ export const dragReadout: React.CSSProperties = {
   fontSize: 10,
   fontFamily: "var(--font-mono)",
   fontVariantNumeric: "tabular-nums",
-  color: "#0B0B0E",
-  background: "#FFE14D",
+  color: "var(--bg-app)",
+  background: "var(--accent-brand)",
   padding: "1px 5px",
   borderRadius: 3,
   zIndex: 6,
@@ -570,7 +570,7 @@ export const playhead: React.CSSProperties = {
   width: 2,
   // Top of the timeline's stacking levels — the needle reads over any block.
   zIndex: 5,
-  background: "#FFE14D",
+  background: "var(--accent-brand)",
   // The needle paints but doesn't intercept; its grab zone (child) does.
   pointerEvents: "none",
 };

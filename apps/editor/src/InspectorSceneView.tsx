@@ -90,7 +90,7 @@ const SceneTimingActionsSection: React.FC<{
         <span style={label}>Timing</span>
         <div
           data-testid="timing-range"
-          style={{ fontSize: 13, fontFamily: "ui-monospace, 'SF Mono', monospace" }}
+          style={{ fontSize: 13, fontFamily: "ui-monospace, 'SF Mono', monospace", fontVariantNumeric: "tabular-nums" }}
         >
           {cue.startSec.toFixed(2)}s – {cue.endSec.toFixed(2)}s
           <span style={{ color: "#9A9AA3" }}>
@@ -99,7 +99,7 @@ const SceneTimingActionsSection: React.FC<{
         </div>
         <div style={{ fontSize: 12, color: cue.pinned ? "#FFE14D" : "#9A9AA3" }}>{timingStatus}</div>
         {!cue.pinned && anchorText ? (
-          <div style={{ fontSize: 12, color: "#9A9AA3", fontStyle: "italic" }}>“{anchorText}”</div>
+          <div style={{ fontSize: 12, color: "#9A9AA3", fontStyle: "italic", fontFamily: "var(--font-sans-arabic)" }}>“<bdi>{anchorText}</bdi>”</div>
         ) : null}
         {cue.pinned ? (
           <button

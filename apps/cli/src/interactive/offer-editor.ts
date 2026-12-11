@@ -39,10 +39,10 @@ export async function offerEditor(
       await select({
         message: "Open the editor on this project?",
         options: [
-          { value: "yes", label: "Yes" },
-          { value: "no", label: "No" },
-          { value: "always", label: "Yes, and stop asking" },
-          { value: "never", label: "No, and stop asking" },
+          { value: "yes", label: "Open editor" },
+          { value: "no", label: "Skip" },
+          { value: "always", label: "Open editor, and stop asking" },
+          { value: "never", label: "Skip, and stop asking" },
         ],
       }),
     ) as OpenEditorAnswer;

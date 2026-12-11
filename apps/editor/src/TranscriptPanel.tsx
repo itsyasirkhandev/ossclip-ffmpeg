@@ -3,13 +3,89 @@ import { ContextMenu } from "./ContextMenu";
 import { createTranscriptEditActions, handleTranscriptBodyKeyDown } from "./transcriptPanelActions";
 import { useTranscriptCore } from "./transcriptPanelCore";
 import type { TranscriptPanelProps } from "./transcriptPanelState";
-import { body, panel } from "./transcriptPanelStyles";
+import { body, IDENTITY_SEC, panel } from "./transcriptPanelStyles";
 import { useTranscriptTiming } from "./transcriptPanelTiming";
 import { TranscriptHeader, TranscriptWordItem } from "./TranscriptPanelHeader";
 import { TranscriptRangePopover, TranscriptSelectionMenu } from "./TranscriptPanelMenus";
 import { TranscriptTimingSection } from "./TranscriptPanelTimingSection";
 
 export type { TranscriptPanelProps };
+
+interface ListboxKeyCtx {
+  words: ReturnType<typeof useTranscriptCore>["words"];
+  panelDir: "ltr" | "rtl";
+  activeWordIndex: number | null;
+  sel: ReturnType<typeof useTranscriptCore>["sel"];
+  currentIndex: number | null;
+  bodyRef: ReturnType<typeof useTranscriptCore>["bodyRef"];
+  toPlayerSec?: (sec: number) => number;
+  playerRef: TranscriptPanelProps["playerRef"];
+  fps: number;
+  setActiveWordIndex: (idx: number | null) => void;
+  setSel: ReturnType<typeof useTranscriptCore>["setSel"];
+  openRangeEdit: () => void;
+  openRetype: (w: ReturnType<typeof useTranscriptCore>["words"][number]) => void;
+}
+
+function scrollWordIntoView(bodyEl: HTMLDivElement | null, index: number): void {
+  const el = bodyEl?.querySelector<HTMLElement>(`[data-testid="transcript-word-${index}"]`);
+  el?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+}
+
+function resolveBaseWordIndex(ctx: ListboxKeyCtx): number {
+  if (ctx.activeWordIndex !== null) return ctx.activeWordIndex;
+  if (ctx.sel !== null) return ctx.sel.focus;
+  return ctx.currentIndex ?? 0;
+}
+
+function handleListboxArrow(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
+  e.preventDefault();
+  e.stopPropagation();
+  const dir = ctx.panelDir === "rtl" ? -1 : 1;
+  const delta = e.key === "ArrowRight" ? dir : -dir;
+  const base = resolveBaseWordIndex(ctx);
+  const next = Math.max(0, Math.min(ctx.words.length - 1, base + delta));
+  ctx.setActiveWordIndex(next);
+  if (e.shiftKey) {
+    ctx.setSel({ anchor: ctx.sel ? ctx.sel.anchor : base, focus: next });
+  }
+  scrollWordIntoView(ctx.bodyRef.current, next);
+}
+
+function handleListboxSpace(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
+  e.preventDefault();
+  e.stopPropagation();
+  const idx = ctx.activeWordIndex ?? ctx.sel?.focus ?? 0;
+  const w = ctx.words[idx];
+  if (!w) return;
+  ctx.setActiveWordIndex(idx);
+  if (e.shiftKey) {
+    ctx.setSel((prev) => (prev === null ? { anchor: idx, focus: idx } : { anchor: prev.anchor, focus: idx }));
+    return;
+  }
+  const toPlayerSec = ctx.toPlayerSec ?? IDENTITY_SEC;
+  ctx.playerRef.current?.seekTo(Math.ceil(toPlayerSec(w.start) * ctx.fps));
+  ctx.setSel({ anchor: idx, focus: idx });
+}
+
+function handleListboxEnter(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
+  e.preventDefault();
+  e.stopPropagation();
+  if (ctx.sel !== null && ctx.sel.anchor !== ctx.sel.focus) {
+    ctx.openRangeEdit();
+    return;
+  }
+  const idx = ctx.activeWordIndex ?? ctx.sel?.focus;
+  if (idx !== null && idx !== undefined && ctx.words[idx]) {
+    ctx.openRetype(ctx.words[idx]);
+  }
+}
+
+function handleTranscriptListboxKeyDown(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") return handleListboxArrow(e, ctx);
+  if (e.key === " ") return handleListboxSpace(e, ctx);
+  if (e.key === "Enter") return handleListboxEnter(e, ctx);
+}
 
 export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   const { width } = props;
@@ -36,6 +112,7 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   const { requestDelete, restoreSelection } = editActions;
 
   const [wordMenu, setWordMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
+  const [activeWordIndex, setActiveWordIndex] = useState<number | null>(null);
   return (
     <div data-testid="transcript-panel" ref={rootRef} style={{ ...panel, width }}>
       {wordMenu !== null && props.onAddOverlayAt ? (
@@ -103,21 +180,48 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
             with captions enabled, then reopen this panel.
           </div>
         ) : null}
-        {words.map((w, i) => (
-          <TranscriptWordItem
-            key={w.index}
-            w={w}
-            i={i}
-            props={props}
-            core={core}
-            timingState={timingState}
-            onWordContextMenu={
-              props.onAddOverlayAt
-                ? (e, sec) => setWordMenu({ x: e.clientX, y: e.clientY, sec })
-                : undefined
-            }
-          />
-        ))}
+        <div
+          role="listbox"
+          aria-label="Transcript words"
+          aria-multiselectable="true"
+          aria-activedescendant={activeWordIndex !== null ? `transcript-word-${activeWordIndex}` : undefined}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (editing !== null || rangeEditing !== null || timing !== null || words.length === 0) return;
+            handleTranscriptListboxKeyDown(e, {
+              words,
+              panelDir,
+              activeWordIndex,
+              sel,
+              currentIndex: core.currentIndex,
+              bodyRef,
+              toPlayerSec: props.toPlayerSec,
+              playerRef: props.playerRef,
+              fps: props.fps,
+              setActiveWordIndex,
+              setSel,
+              openRangeEdit: editActions.openRangeEdit,
+              openRetype: core.openRetype,
+            });
+          }}
+        >
+          {words.map((w, i) => (
+            <TranscriptWordItem
+              key={w.index}
+              w={w}
+              i={i}
+              props={props}
+              core={core}
+              timingState={timingState}
+              onFocusWord={setActiveWordIndex}
+              onWordContextMenu={
+                props.onAddOverlayAt
+                  ? (e, sec) => setWordMenu({ x: e.clientX, y: e.clientY, sec })
+                  : undefined
+              }
+            />
+          ))}
+        </div>
         <TranscriptSelectionMenu
           props={props}
           core={core}

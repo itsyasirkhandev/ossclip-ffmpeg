@@ -91,15 +91,19 @@ function SummaryStrip(props: {
       marginBottom={1}
       flexDirection="column"
     >
-      <Box justifyContent="space-between">
-        <Text color={TUI_COLORS.muted}>
-          In: <Text color={TUI_COLORS.text}>{props.inputName}</Text>
-        </Text>
-        <Text color={TUI_COLORS.muted}>
-          Out: <Text color={TUI_COLORS.text}>{props.outName}</Text>
-        </Text>
+      <Box justifyContent="space-between" flexWrap="wrap">
+        <Box flexShrink={1} marginRight={2}>
+          <Text color={TUI_COLORS.muted} wrap="truncate-middle">
+            In: <Text color={TUI_COLORS.text}>{props.inputName}</Text>
+          </Text>
+        </Box>
+        <Box flexShrink={1}>
+          <Text color={TUI_COLORS.muted} wrap="truncate-middle">
+            Out: <Text color={TUI_COLORS.text}>{props.outName}</Text>
+          </Text>
+        </Box>
       </Box>
-      <Box>
+      <Box flexWrap="wrap">
         <Text color={TUI_COLORS.muted}>
           {props.aspect} · {props.resolution}p · cut:{props.cleanup} · graphics:
           {props.graphics ? "on" : "off"} · extras:{props.extrasCount}
@@ -128,12 +132,20 @@ function ChoiceList<T extends string>({
       {options.map((opt, idx) => {
         const active = idx === cursor;
         return (
-          <Box key={opt.value}>
-            <Text bold={active} color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
-              {active ? "▸ " : "  "}
-              {opt.label}
-            </Text>
-            {opt.hint ? <Text color={TUI_COLORS.muted}>  {opt.hint}</Text> : null}
+          <Box key={opt.value} flexWrap="wrap">
+            <Box flexShrink={0}>
+              <Text bold={active} color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
+                {active ? "▸ " : "  "}
+                {opt.label}
+              </Text>
+            </Box>
+            {opt.hint ? (
+              <Box flexShrink={1}>
+                <Text color={TUI_COLORS.muted} wrap="truncate-end">
+                  {"  "}{opt.hint}
+                </Text>
+              </Box>
+            ) : null}
           </Box>
         );
       })}
@@ -168,17 +180,23 @@ function ExtrasMultiSelect({
         const active = windowStart + offset === cursor;
         const checked = selected.has(opt.value);
         return (
-          <Box key={opt.value}>
-            <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
-              {active ? "▸ " : "  "}
-            </Text>
-            <Text color={checked ? TUI_COLORS.success : TUI_COLORS.muted} bold={checked}>
-              {checked ? "[✓] " : "[ ] "}
-            </Text>
-            <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
-              {opt.label}
-            </Text>
-            <Text color={TUI_COLORS.muted}>  {opt.hint}</Text>
+          <Box key={opt.value} flexWrap="wrap">
+            <Box flexShrink={0}>
+              <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
+                {active ? "▸ " : "  "}
+              </Text>
+              <Text color={checked ? TUI_COLORS.success : TUI_COLORS.muted} bold={checked}>
+                {checked ? "[✓] " : "[ ] "}
+              </Text>
+              <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
+                {opt.label}
+              </Text>
+            </Box>
+            <Box flexShrink={1}>
+              <Text color={TUI_COLORS.muted} wrap="truncate-end">
+                {"  "}{opt.hint}
+              </Text>
+            </Box>
           </Box>
         );
       })}
@@ -386,7 +404,7 @@ export function ProduceWizardView({
   return (
     <TuiPanel
       title="ossclip produce"
-      subtitle="Studio Wizard"
+      subtitle="Studio wizard"
       footer={footerHintForStep(state.step)}
     >
       <StepBreadcrumb step={state.step} />

@@ -22,7 +22,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
   {
     value: "combine",
     key: "2",
-    label: "Combine & Produce",
+    label: "Combine & produce",
     hint: "Merge silent video with enhanced audio, then produce",
   },
   {
@@ -34,7 +34,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
   {
     value: "setup",
     key: "4",
-    label: "Set up my install",
+    label: "Set up your install",
     hint: "Install or verify FFmpeg, Whisper, and models",
   },
   {
@@ -80,7 +80,7 @@ function handleMenuInput(args: {
 
 function MenuRow({ item, active }: { item: MenuItem; active: boolean }) {
   return (
-    <Box flexDirection="row">
+    <Box flexDirection="row" flexWrap="wrap">
       <Box flexShrink={0}>
         <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted} bold={active}>
           {active ? "▸ " : "  "}
@@ -90,7 +90,11 @@ function MenuRow({ item, active }: { item: MenuItem; active: boolean }) {
           {item.label}
         </Text>
       </Box>
-      <Text color={TUI_COLORS.muted}>  {item.hint}</Text>
+      <Box flexShrink={1}>
+        <Text color={TUI_COLORS.muted} wrap="truncate-end">
+          {"  "}{item.hint}
+        </Text>
+      </Box>
     </Box>
   );
 }
@@ -113,7 +117,7 @@ export function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
     <TuiPanel
       title="ossclip"
       subtitle="Local-first video producer"
-      footer="↑/↓ move · 1-5 quick pick · Enter confirm · Esc quit"
+      footer="↑/↓ move · 1–5 quick pick · Enter confirm · Esc quit"
     >
       <Box marginBottom={1}>
         <Text bold color={TUI_COLORS.text}>

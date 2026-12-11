@@ -210,6 +210,7 @@ export const stripHead: React.CSSProperties = {
 
 export const pickChip: React.CSSProperties = {
   display: "inline-flex",
+  border: "1px solid transparent",
   alignItems: "center",
   gap: 8,
   padding: "3px 6px 3px 10px",

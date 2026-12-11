@@ -15,14 +15,35 @@ export interface OverlayTrayProps {
   previewDelayMs?: number;
 }
 
+const OVERLAY_TRAY_TABS: readonly OverlayTrayTab[] = ["library", "iconify"];
+
 const OverlayTrayTabs: React.FC<{
   tab: OverlayTrayTab;
   onChange: (tab: OverlayTrayTab) => void;
 }> = ({ tab, onChange }) => (
-  <div style={tabsRow} role="tablist" aria-label="Overlay source">
+  <div
+    style={tabsRow}
+    role="tablist"
+    aria-label="Overlay source"
+    onKeyDown={(e) => {
+      const idx = OVERLAY_TRAY_TABS.indexOf(tab);
+      let nextIdx: number | null = null;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % OVERLAY_TRAY_TABS.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + OVERLAY_TRAY_TABS.length) % OVERLAY_TRAY_TABS.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = OVERLAY_TRAY_TABS.length - 1;
+      if (nextIdx === null) return;
+      e.preventDefault();
+      const nextTab = OVERLAY_TRAY_TABS[nextIdx];
+      if (!nextTab) return;
+      onChange(nextTab);
+      e.currentTarget.querySelector<HTMLElement>(`[data-testid="overlay-tray-tab-${nextTab}"]`)?.focus();
+    }}
+  >
     <button
       type="button"
       role="tab"
+      tabIndex={tab === "library" ? 0 : -1}
       aria-selected={tab === "library"}
       data-testid="overlay-tray-tab-library"
       onClick={() => onChange("library")}
@@ -33,6 +54,7 @@ const OverlayTrayTabs: React.FC<{
     <button
       type="button"
       role="tab"
+      tabIndex={tab === "iconify" ? 0 : -1}
       aria-selected={tab === "iconify"}
       data-testid="overlay-tray-tab-iconify"
       onClick={() => onChange("iconify")}
@@ -155,10 +177,10 @@ export const OverlayTray: React.FC<OverlayTrayProps> = ({
   );
 };
 
-const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: "7px 10px", color: "#EDEDF2", fontSize: 13 };
-const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 12, maxHeight: 220, overflowY: "auto" };
-const tile: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", color: "#EDEDF2" };
+const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, padding: "7px 10px", color: "#EDEDF2", fontSize: 13 };
+const grid: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(96px, 1fr))", gap: 8, marginTop: 12, maxHeight: 220, overflowY: "auto", overscrollBehavior: "contain" };
+const tile: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, padding: 8, display: "flex", flexDirection: "column", alignItems: "center", gap: 6, cursor: "pointer", color: "#EDEDF2" };
 const tileImg: React.CSSProperties = { width: 56, height: 56, objectFit: "contain" };
 const tileLabel: React.CSSProperties = { fontSize: 11, color: "#C5C5D2", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: "100%" };
-const muted: React.CSSProperties = { fontSize: 12, color: "#8B8B9E", padding: "8px 0" };
+const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)", padding: "8px 0" };
 const errorStyle: React.CSSProperties = { marginTop: 10, fontSize: 12, color: "#FF6B6B" };

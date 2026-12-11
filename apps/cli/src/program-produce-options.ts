@@ -100,7 +100,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--crf <value>",
-      "video quality CRF (Constant Rate Factor, 0-51). Lower means higher quality. Default: 18 (visually near-lossless). Config key: \"crf\"",
+      "video quality CRF (Constant Rate Factor, 0–51). Lower means higher quality. Default: 18 (visually near-lossless). Config key: \"crf\"",
       (v: string) => {
         const n = Number.parseInt(v.trim(), 10);
         if (!Number.isFinite(n) || n < 0 || n > 51) {

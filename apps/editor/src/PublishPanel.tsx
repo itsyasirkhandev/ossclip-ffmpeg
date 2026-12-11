@@ -442,8 +442,18 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
             <button
               data-testid="publish-send"
               style={confirmBtn}
-              disabled={s.busy || s.pickedIds.length === 0 || s.scheduleInvalid}
-              onClick={() => void s.onPublish()}
+              disabled={s.busy}
+              onClick={() => {
+                if (s.pickedIds.length === 0) {
+                  s.setSendError("Select at least one account to publish to.");
+                  return;
+                }
+                if (s.scheduleInvalid) {
+                  s.setSendError("Enter a valid schedule date and time, or clear it to publish now.");
+                  return;
+                }
+                void s.onPublish();
+              }}
             >
               {publishBtnLabel}
             </button>

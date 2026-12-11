@@ -20,7 +20,7 @@ import {
 import { blurActive } from "./inspectorHelpers";
 
 const cardContainer: React.CSSProperties = {
-  border: "1px solid #2c2d35",
+  border: "1px solid var(--border-input)",
   borderRadius: 12,
   padding: 12,
   background: "#17181d",
@@ -31,10 +31,10 @@ const cardContainer: React.CSSProperties = {
 
 const speedTabsTrack: React.CSSProperties = {
   display: "grid",
-  gridTemplateColumns: "repeat(4, 1fr)",
+  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
   gap: 4,
   padding: 4,
-  borderRadius: 10,
+  borderRadius: 12,
   background: "#101115",
   border: "1px solid #24262e",
 };
@@ -92,6 +92,37 @@ const ZoomSecInput: React.FC<{
   </div>
 );
 
+const ZOOM_ARROW_DELTAS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+function clampZoomCoord(v: number): number {
+  return Math.round(Math.max(0, Math.min(1, v)) * 100) / 100;
+}
+
+function handleZoomFocusKeyDown(
+  e: React.KeyboardEvent,
+  region: { x: number; y: number },
+  patch: (next: { x?: number; y?: number }) => void,
+): void {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    patch({ x: 0.5, y: 0.5 });
+    return;
+  }
+  const delta = ZOOM_ARROW_DELTAS[e.key];
+  if (!delta) return;
+  e.preventDefault();
+  const step = e.shiftKey ? 0.1 : 0.02;
+  patch({
+    x: clampZoomCoord(region.x + delta[0] * step),
+    y: clampZoomCoord(region.y + delta[1] * step),
+  });
+}
+
 export const ZoomRegionInspectorView: React.FC<{
   region: ZoomRegion;
   edits: InspectorProps["edits"];
@@ -123,7 +154,7 @@ export const ZoomRegionInspectorView: React.FC<{
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>Zoom Region</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>Zoom region</span>
         <button type="button" style={button} onClick={onClose}>
           Done
         </button>
@@ -173,11 +204,10 @@ export const ZoomRegionInspectorView: React.FC<{
           role="button"
           tabIndex={0}
           aria-label="Select zoom focus area"
+          aria-valuetext={`${Math.round(region.x * 100)}%, ${Math.round(region.y * 100)}%`}
           data-testid="zoom-focus-pad"
           onClick={pickFocusArea}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" || e.key === " ") patch({ x: 0.5, y: 0.5 });
-          }}
+          onKeyDown={(e) => handleZoomFocusKeyDown(e, region, patch)}
           style={{
             position: "relative",
             width: "100%",
@@ -214,7 +244,7 @@ export const ZoomRegionInspectorView: React.FC<{
               ⇄
             </span>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>Animation &amp; Level</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>Animation &amp; level</div>
               <div style={{ fontSize: 11, color: "#9a9aa3" }}>Adjust transition and zoom level</div>
             </div>
           </div>
@@ -231,7 +261,7 @@ export const ZoomRegionInspectorView: React.FC<{
             <button
               type="button"
               data-testid="zoom-toggle-expand"
-              aria-label={expanded ? "Collapse Animation & Level" : "Expand Animation & Level"}
+              aria-label={expanded ? "Collapse Animation & level" : "Expand Animation & level"}
               style={{ ...button, padding: "2px 7px", fontSize: 12 }}
               onClick={() => setExpanded((v) => !v)}
             >
@@ -244,20 +274,43 @@ export const ZoomRegionInspectorView: React.FC<{
           <>
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
               <span style={label}>Speed</span>
-              <div style={speedTabsTrack} role="tablist" aria-label="Zoom animation speed">
-                {ZoomSpeedSchema.options.map((sp: ZoomSpeed) => (
-                  <button
-                    key={sp}
-                    type="button"
-                    role="tab"
-                    aria-selected={region.speed === sp}
-                    data-testid={`zoom-speed-${sp}`}
-                    style={speedTabBtn(region.speed === sp)}
-                    onClick={() => patch({ speed: sp })}
-                  >
-                    {ZOOM_SPEED_LABELS[sp]}
-                  </button>
-                ))}
+              <div
+                style={speedTabsTrack}
+                role="tablist"
+                aria-label="Zoom animation speed"
+                onKeyDown={(e) => {
+                  const opts = ZoomSpeedSchema.options;
+                  const idx = opts.indexOf(region.speed);
+                  let nextIdx: number | null = null;
+                  if (e.key === "ArrowRight") nextIdx = (idx + 1) % opts.length;
+                  else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + opts.length) % opts.length;
+                  else if (e.key === "Home") nextIdx = 0;
+                  else if (e.key === "End") nextIdx = opts.length - 1;
+                  if (nextIdx === null) return;
+                  e.preventDefault();
+                  const nextSpeed = opts[nextIdx];
+                  if (nextSpeed === undefined) return;
+                  patch({ speed: nextSpeed });
+                  e.currentTarget.querySelector<HTMLElement>(`[data-testid="zoom-speed-${nextSpeed}"]`)?.focus();
+                }}
+              >
+                {ZoomSpeedSchema.options.map((sp: ZoomSpeed) => {
+                  const active = region.speed === sp;
+                  return (
+                    <button
+                      key={sp}
+                      type="button"
+                      role="tab"
+                      tabIndex={active ? 0 : -1}
+                      aria-selected={active}
+                      data-testid={`zoom-speed-${sp}`}
+                      style={speedTabBtn(active)}
+                      onClick={() => patch({ speed: sp })}
+                    >
+                      {ZOOM_SPEED_LABELS[sp]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 

@@ -11,20 +11,58 @@ import {
 /**
  * ANSI Color & Style Helpers for final static summary banners.
  */
-const ansi = {
-  reset: "\x1b[0m",
-  bold: "\x1b[1m",
-  green: "\x1b[32m",
-  yellow: "\x1b[33m",
-  blue: "\x1b[34m",
-  white: "\x1b[37m",
-  brightRed: "\x1b[91m",
-  brightGreen: "\x1b[92m",
-  brightYellow: "\x1b[93m",
-  brightMagenta: "\x1b[95m",
-  brightCyan: "\x1b[96m",
-  brightWhite: "\x1b[97m",
-};
+function isColorEnabled(): boolean {
+  if (process.stdout.isTTY !== true) return false;
+  if (process.env.TERM === "dumb") return false;
+  if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") return false;
+  return true;
+}
+
+function getAnsi() {
+  if (!isColorEnabled()) {
+    return {
+      reset: "",
+      bold: "",
+      green: "",
+      yellow: "",
+      cyan: "",
+      white: "",
+      brightGreen: "",
+      brightYellow: "",
+      brightMagenta: "",
+      brightCyan: "",
+      brightWhite: "",
+    };
+  }
+  return {
+    reset: "\x1b[0m",
+    bold: "\x1b[1m",
+    green: "\x1b[32m",
+    yellow: "\x1b[33m",
+    cyan: "\x1b[36m",
+    white: "\x1b[37m",
+    brightGreen: "\x1b[92m",
+    brightYellow: "\x1b[93m",
+    brightMagenta: "\x1b[95m",
+    brightCyan: "\x1b[96m",
+    brightWhite: "\x1b[97m",
+  };
+}
+
+function isTruthyEnv(val: string | undefined): boolean {
+  if (!val) return false;
+  const normalized = val.trim().toLowerCase();
+  return normalized !== "0" && normalized !== "false" && normalized !== "no" && normalized !== "off";
+}
+
+function isReducedMotion(): boolean {
+  return (
+    isTruthyEnv(process.env.REDUCE_MOTION) ||
+    isTruthyEnv(process.env.PREFERS_REDUCED_MOTION) ||
+    isTruthyEnv(process.env.OSSCLIP_REDUCE_MOTION) ||
+    process.env.TERM === "dumb"
+  );
+}
 
 export type StageAnimatorType = StageKind;
 
@@ -44,11 +82,13 @@ class InkTimerSession<P> {
     this.end();
     this.startedAt = Date.now();
     this.handle = mount(readProps());
-    this.timer = setInterval(() => {
-      onTick();
-      this.handle?.update(readProps());
-    }, intervalMs);
-    this.timer.unref?.();
+    if (!isReducedMotion()) {
+      this.timer = setInterval(() => {
+        onTick();
+        this.handle?.update(readProps());
+      }, intervalMs);
+      this.timer.unref?.();
+    }
   }
 
   public push(props: P): void {
@@ -123,6 +163,7 @@ export class RenderTimelineHUD {
   private sceneNames: string[];
   private fps: number;
   private frameCount = 0;
+  private lastPushAt = 0;
   private aspect: string;
 
   constructor(opts: {
@@ -138,8 +179,8 @@ export class RenderTimelineHUD {
   }
 
   private currentProps(): RenderHudViewProps {
-    const termCols = Math.min(76, Math.max(50, (process.stdout.columns || 80) - 4));
-    const barWidth = Math.max(12, Math.min(24, termCols - 32));
+    const maxWidth = Math.min(76, Math.max(24, (process.stdout.columns || 80) - 2));
+    const barWidth = Math.max(6, Math.min(24, maxWidth - 36));
     return {
       progress: this.currentProgress,
       totalDurationSec: this.totalDurationSec,
@@ -153,8 +194,10 @@ export class RenderTimelineHUD {
   }
 
   public start(): this {
+    this.lastPushAt = Date.now();
     this.session.begin(mountRenderHud, () => this.currentProps(), 100, () => {
       this.frameCount++;
+      this.lastPushAt = Date.now();
     });
     return this;
   }
@@ -162,11 +205,16 @@ export class RenderTimelineHUD {
   // fallow-ignore-next-line unused-class-member -- called via onProgress callback in stage-render.ts
   public setProgress(progress: number): void {
     this.currentProgress = Math.max(0, Math.min(1, progress));
-    this.session.push(this.currentProps());
+    const now = Date.now();
+    if (now - this.lastPushAt >= 100 || this.currentProgress >= 1) {
+      this.lastPushAt = now;
+      this.session.push(this.currentProps());
+    }
   }
 
   public stop(): void {
     this.session.end(() => {
+      const ansi = getAnsi();
       const elapsed = Math.max(0.1, (Date.now() - this.session.startedAt) / 1000);
       const totalSec = ((Date.now() - this.session.startedAt) / 1000).toFixed(1);
       const multiplier = (this.totalDurationSec / elapsed).toFixed(2);
@@ -202,13 +250,16 @@ function formatProviderLabel(llmProvider?: string): string {
   return PROVIDER_LABELS[llmProvider] ?? llmProvider;
 }
 
-function optionalSummaryOutputLines(summary: ProductionCompleteSummary): string[] {
+function optionalSummaryOutputLines(
+  summary: ProductionCompleteSummary,
+  ansi: ReturnType<typeof getAnsi>,
+): string[] {
   const rows: string[] = [];
   if (summary.coverPath) {
     rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightMagenta}▸ Cover:${ansi.reset}   ${ansi.white}${summary.coverPath}${ansi.reset}`);
   }
   if (summary.youtubePath) {
-    rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightRed}▸ YouTube:${ansi.reset} ${ansi.white}${summary.youtubePath}${ansi.reset}`);
+    rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightCyan}▸ YouTube:${ansi.reset} ${ansi.white}${summary.youtubePath}${ansi.reset}`);
   }
   if (summary.thumbnailPath) {
     rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightYellow}▸ Thumb:${ansi.reset}   ${ansi.white}${summary.thumbnailPath}${ansi.reset}`);
@@ -220,6 +271,7 @@ function optionalSummaryOutputLines(summary: ProductionCompleteSummary): string[
  * Render the celebration & project stats banner.
  */
 export function printProductionCompleteBanner(summary: ProductionCompleteSummary): void {
+  const ansi = getAnsi();
   const savedSec = Math.max(0, summary.sourceDurationSec - summary.outputDurationSec);
   const cutPct = summary.sourceDurationSec > 0
     ? Math.round((savedSec / summary.sourceDurationSec) * 100)
@@ -231,13 +283,13 @@ export function printProductionCompleteBanner(summary: ProductionCompleteSummary
 
   const box = [
     `${ansi.bold}${ansi.brightCyan}╔════════════════════════════════════════════════════════════════════════════════╗${ansi.reset}`,
-    `${ansi.bold}║${ansi.reset}   ${ansi.bold}${ansi.brightYellow}🎬  MASTER REEL PRODUCED SUCCESSFULLY${ansi.reset}                                 ${ansi.bold}║${ansi.reset}`,
+    `${ansi.bold}║${ansi.reset}   ${ansi.bold}${ansi.brightYellow}🎬  MASTER REEL PRODUCED${ansi.reset}                                              ${ansi.bold}║${ansi.reset}`,
     `${ansi.bold}╠════════════════════════════════════════════════════════════════════════════════╣${ansi.reset}`,
     `${ansi.bold}║${ansi.reset}  ${ansi.brightCyan}▸ Video:${ansi.reset}   ${ansi.bold}${ansi.brightWhite}${summary.outPath}${ansi.reset}`,
-    ...optionalSummaryOutputLines(summary),
+    ...optionalSummaryOutputLines(summary, ansi),
     `${ansi.bold}║${ansi.reset}  ${ansi.green}▸ Engine:${ansi.reset}  ${ansi.bold}${ansi.brightCyan}${providerLabel}${ansi.reset} + ${ansi.brightWhite}FFmpeg${ansi.reset} + ${ansi.brightWhite}Whisper.cpp${ansi.reset}`,
     `${ansi.bold}║${ansi.reset}  ${ansi.yellow}▸ Cut:${ansi.reset}     ${ansi.bold}${summary.outputDurationSec.toFixed(1)}s${ansi.reset} (trimmed from ${summary.sourceDurationSec.toFixed(1)}s · ${ansi.green}-${cutPct}% dead air/flubs${ansi.reset})`,
-    `${ansi.bold}║${ansi.reset}  ${ansi.blue}▸ Scenes:${ansi.reset}  ${ansi.bold}${summary.sceneCount}${ansi.reset} dynamic AI graphic overlay${summary.sceneCount === 1 ? "" : "s"} placed`,
+    `${ansi.bold}║${ansi.reset}  ${ansi.cyan}▸ Scenes:${ansi.reset}  ${ansi.bold}${summary.sceneCount}${ansi.reset} dynamic AI graphic overlay${summary.sceneCount === 1 ? "" : "s"} placed`,
     ...renderRows,
     `${ansi.bold}╚════════════════════════════════════════════════════════════════════════════════╝${ansi.reset}`,
   ];

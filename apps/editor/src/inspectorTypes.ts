@@ -92,7 +92,7 @@ export interface InspectorProps {
 }
 
 export const row: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6 };
-export const pairGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 };
+export const pairGrid: React.CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)", gap: 8 };
 export const label: React.CSSProperties = {
   fontSize: 11,
   fontWeight: 600,

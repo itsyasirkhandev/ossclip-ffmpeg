@@ -28,17 +28,17 @@ import {
 async function resolveSeparateVideoPath(video: string | undefined): Promise<string> {
   if (video) {
     const resolved = resolve(expandHome(video));
-    if (!existsSync(resolved)) throw new Error(`no such file: ${resolved}`);
+    if (!existsSync(resolved)) throw new Error(`File not found: ${resolved}. Check the path and try again.`);
     return resolved;
   }
   const { isInteractive } = await import("./interactive/tty");
   if (!isInteractive()) {
-    throw new Error("missing required argument 'video' — the video file to separate");
+    throw new Error("Missing required argument 'video'. Pass the video file path to separate.");
   }
   const { scanVideos } = await import("./media");
   const candidateDirs = [process.cwd(), "E:\\Youtube", resolve(process.cwd(), "..")];
   const videos = scanVideos(candidateDirs);
-  if (videos.length === 0) throw new Error("no video files found in the current directory");
+  if (videos.length === 0) throw new Error("No video files found in this folder. Pass a file path or change directory.");
   const { select, unwrap } = await import("./interactive/prompts");
   const chosen = unwrap(
     await select({
@@ -250,8 +250,8 @@ export function registerSecondaryCommands(
       if (video !== undefined && audio !== undefined) {
         const videoPath = resolve(expandHome(video));
         const audioPath = resolve(expandHome(audio));
-        if (!existsSync(videoPath)) throw new Error(`no such file: ${videoPath}`);
-        if (!existsSync(audioPath)) throw new Error(`no such file: ${audioPath}`);
+        if (!existsSync(videoPath)) throw new Error(`File not found: ${videoPath}. Check the path and try again.`);
+        if (!existsSync(audioPath)) throw new Error(`File not found: ${audioPath}. Check the path and try again.`);
         const outPath = opts.out
           ? resolve(expandHome(opts.out))
           : defaultCombinePath(videoPath);
@@ -267,8 +267,8 @@ export function registerSecondaryCommands(
 
       if (!isInteractive()) {
         throw new Error(
-          "ossclip combine needs both <video> and <audio> when non-interactive " +
-            "(or run it on a TTY for the interactive wizard)",
+          "Missing <video> and <audio> arguments. Pass both paths when non-interactive, " +
+            "or run in an interactive terminal for the wizard.",
         );
       }
       const { combineWizard } = await import("./interactive/combine-wizard");
@@ -301,11 +301,11 @@ export function registerSecondaryCommands(
           bin: string | Record<string, string>;
         };
         const binRel = typeof cliPkg.bin === "string" ? cliPkg.bin : cliPkg.bin.remotion;
-        if (!binRel) throw new Error("no remotion bin entry");
+        if (!binRel) throw new Error("Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `pnpm install`.");
         remotionCliJs = join(dirname(cliPkgPath), binRel);
       } catch {
         throw new Error(
-          "couldn't resolve @remotion/cli — in a clone, run `pnpm install` first",
+          "Couldn't resolve @remotion/cli. In a clone, run `pnpm install` first.",
         );
       }
       const child = spawn(
@@ -314,7 +314,7 @@ export function registerSecondaryCommands(
         { stdio: "inherit" },
       );
       child.on("error", (e) => {
-        console.error(`✗ failed to start studio: ${e.message}`);
+        console.error(`✗ Failed to start Studio: ${e.message}. Verify dependencies with \`pnpm install\`.`);
         process.exit(1);
       });
       child.on("exit", (code) => process.exit(code ?? 0));
@@ -332,7 +332,7 @@ export function registerSecondaryCommands(
       const pageDir = resolveEditorPageDir();
       if (pageDir === null) {
         throw new Error(
-          "editor UI isn't built yet — run `pnpm build` " +
+          "Editor UI isn't built yet. Run `pnpm build` " +
             "(or `pnpm --filter @ossclip/editor build`) once, then re-run `ossclip edit`.",
         );
       }

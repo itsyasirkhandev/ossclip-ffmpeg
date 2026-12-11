@@ -18,7 +18,7 @@ export const AppRenderRunningRow: React.FC<{
   return (
     <div data-testid="render-status" style={renderStatusRow}>
       <span className="ossclip-spin" aria-hidden />
-      <span style={{ color: "var(--text-primary)" }}>{formatRunningLabel(render, pct)}</span>
+      <span style={{ color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{formatRunningLabel(render, pct)}</span>
       {pct !== null ? (
         <div style={progressOuter}>
           <div data-testid="render-progress-bar" className="ossclip-progress-fill" style={{ ...progressInner, transform: `scaleX(${pct / 100})` }} />
@@ -49,7 +49,7 @@ export const AppRenderSucceededRow: React.FC<{
       : "";
   return (
     <div data-testid="render-succeeded" style={renderStatusRow}>
-      <span style={{ color: "var(--accent-success)" }}>✓ done{elapsed}</span>
+      <span style={{ color: "var(--accent-success)", fontVariantNumeric: "tabular-nums" }}>✓ done{elapsed}</span>
       <button
         className="ossclip-btn"
         data-testid="render-open-folder"

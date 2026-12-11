@@ -101,7 +101,7 @@ export async function approveThumbnailConcept(
       // loops back to the display so the user confirms what they typed.
       concept = editedConcept({
         overlayText: await prompts.text({
-          message: "Overlay text (3-6 punchy words)",
+          message: "Overlay text (3–6 punchy words)",
           initialValue: concept.overlayText,
         }),
         scene: await prompts.text({ message: "Scene", initialValue: concept.scene }),

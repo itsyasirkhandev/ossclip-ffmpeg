@@ -74,7 +74,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(6, 1fr)",
+                    gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
                     gap: 6,
                   }}
                 >
@@ -264,7 +264,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                   style={{
                     width: "100%",
                     background: "var(--accent-select)",
-                    color: "#ffffff",
+                    color: "var(--bg-app)",
                     border: "none",
                     borderRadius: 8,
                     padding: "9px 16px",
@@ -279,9 +279,9 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                   }}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="m14 12-8.5 8.5a2.12 2.12 0 1 1-3-3L11 9" />
-                    <path d="M15 13 9 7l4-4 6 6-4 4Z" />
-                    <path d="m18 10 2-2" />
+                    <path vectorEffect="non-scaling-stroke" d="m14 12-8.5 8.5a2.12 2.12 0 1 1-3-3L11 9" />
+                    <path vectorEffect="non-scaling-stroke" d="M15 13 9 7l4-4 6 6-4 4Z" />
+                    <path vectorEffect="non-scaling-stroke" d="m18 10 2-2" />
                   </svg>
                   Apply Colors
                 </button>
@@ -302,7 +302,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
 }) => (
   <>
             {currentTab === "wallpaper" && bg.type === "wallpaper" ? (
-              <div data-testid="frame-wallpaper-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6 }}>
+              <div data-testid="frame-wallpaper-grid" style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
                 {Array.from({ length: WALLPAPER_COUNT }, (_, i) => i + 1).map((n) => {
                   const selected = bg.file === wallpaperFile(n);
                   return (
@@ -324,7 +324,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                       <img
                         src={`/${wallpaperThumb(n)}`}
                         alt={`Wallpaper ${n}`}
-                        style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
+                        style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }}
                       />
                     </button>
                   );
@@ -345,12 +345,14 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                         height: 120,
                         objectFit: "cover",
                         borderRadius: 8,
-                        border: "1px solid var(--border-default)",
+                        outline: "1px solid oklch(1 0 0 / 0.1)",
+                        outlineOffset: -1,
                       }}
                     />
                     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, minWidth: 0 }}>
                       <span
                         data-testid="frame-image-note"
+                        title={bg.file}
                         style={{
                           fontSize: 12,
                           color: "var(--text-muted)",
@@ -376,17 +378,10 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                 ) : null}
 
                 {/* Upload dropzone from image.png */}
-                <div
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   aria-label="Upload background image"
                   data-testid="frame-image-dropzone"
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      (e.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null)?.click();
-                    }
-                  }}
                   onDragOver={(e) => {
                     e.preventDefault();
                     setDragging(true);
@@ -400,6 +395,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                   }}
                   onClick={() => document.getElementById("frame-image-input")?.click()}
                   style={{
+                    width: "100%",
                     border: dragging ? "2px dashed var(--accent-select)" : "2px dashed rgba(91, 140, 255, 0.4)",
                     borderRadius: 12,
                     padding: "24px 16px",
@@ -410,7 +406,6 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                     gap: 8,
                     cursor: "pointer",
                     background: dragging ? "rgba(91, 140, 255, 0.12)" : "rgba(91, 140, 255, 0.04)",
-
                   }}
                 >
                   <div
@@ -434,9 +429,9 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     >
-                      <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
-                      <path d="M12 12v9" />
-                      <path d="m16 16-4-4-4 4" />
+                      <path vectorEffect="non-scaling-stroke" d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242" />
+                      <path vectorEffect="non-scaling-stroke" d="M12 12v9" />
+                      <path vectorEffect="non-scaling-stroke" d="m16 16-4-4-4 4" />
                     </svg>
                   </div>
                   <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
@@ -445,7 +440,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                   <span style={{ fontSize: 11, color: "var(--text-muted)" }}>
                     PNG, JPG, GIF up to 10MB
                   </span>
-                </div>
+                </button>
               </div>
             ) : null}
   </>

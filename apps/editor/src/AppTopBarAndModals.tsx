@@ -334,7 +334,7 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
   return (
     <header className="ossclip-topbar" style={topBar}>
-      <h1 style={wordmark}>ossclip</h1>
+      <span style={wordmark}>ossclip</span>
       {workdirPath ? (
         <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
           {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
@@ -567,14 +567,14 @@ export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
 );
 
 const UndoIcon: React.FC = () => (
-  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
     <path d="M9 14 4 9l5-5" />
     <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   </svg>
 );
 
 const RedoIcon: React.FC = () => (
-  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
     <path d="m15 14 5-5-5-5" />
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </svg>

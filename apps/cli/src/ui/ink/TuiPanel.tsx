@@ -19,14 +19,20 @@ export function TuiPanel({ title, subtitle, footer, children }: TuiPanelProps) {
         paddingX={2}
         paddingY={1}
       >
-        <Box justifyContent="space-between" marginBottom={1}>
-          <Text bold color={TUI_COLORS.accent}>
-            {title}
-          </Text>
-          <Text color={TUI_COLORS.muted}>{subtitle}</Text>
+        <Box justifyContent="space-between" flexWrap="wrap" marginBottom={1}>
+          <Box flexShrink={0} marginRight={2}>
+            <Text bold color={TUI_COLORS.accent}>
+              {title}
+            </Text>
+          </Box>
+          <Box flexShrink={1}>
+            <Text color={TUI_COLORS.muted} wrap="truncate-end">
+              {subtitle}
+            </Text>
+          </Box>
         </Box>
         {children}
-        <Box marginTop={1}>
+        <Box marginTop={1} flexWrap="wrap">
           <Text color={TUI_COLORS.muted}>{footer}</Text>
         </Box>
       </Box>

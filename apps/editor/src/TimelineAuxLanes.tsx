@@ -1,3 +1,4 @@
+import { handleBlurBlockKey } from "./timelineDrag";
 import React from "react";
 import type { Redaction, ResolvedRedaction } from "@ossclip/core/browser";
 import { chipMenuLabels, removalSeams, type RemovalSeam } from "./cleanup";
@@ -82,11 +83,7 @@ const TimelineOverlayMatchControls: React.FC<{
       >
         {overlayMatching ? "matching…" : "Find library matches"}
       </button>
-      {overlayMatchStatus === null ? null : (
-        <span data-testid="overlay-match-status" role="status" style={laneStatus}>
-          {overlayMatchStatus}
-        </span>
-      )}
+      <span data-testid="overlay-match-status" role="status" style={overlayMatchStatus === null ? { ...laneStatus, position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" } : laneStatus}>{overlayMatchStatus ?? ""}</span>
       {overlaySkippedRemoved > 0 ? (
         <button
           type="button"
@@ -466,9 +463,12 @@ const BlurBlockItem: React.FC<{
   redactionSelected: TimelineProps["redactionSelected"];
   redactions: readonly Redaction[];
   durationSec: number;
+  fps: number;
+  pinSourceSec: TimelineProps["pinSourceSec"];
+  edits: ReturnType<typeof useEdits>;
   onSelectRedaction: TimelineProps["onSelectRedaction"];
   blurPressRef: TimelineState["blurPressRef"];
-}> = ({ r, idx, blurDrag, redactionSelected, redactions, durationSec, onSelectRedaction, blurPressRef }) => {
+}> = ({ r, idx, blurDrag, redactionSelected, redactions, durationSec, fps, pinSourceSec, edits, onSelectRedaction, blurPressRef }) => {
   const { dragging, leftPct, widthPct } = resolveBlurBlockGeom(r, idx, blurDrag, durationSec);
   const selected = redactionSelected === r.id;
   const labelText = redactions.find((m) => m.id === r.id)?.label || r.id;
@@ -479,20 +479,25 @@ const BlurBlockItem: React.FC<{
     onSelectRedaction?.(r.id);
     blurPressRef.current = { id: r.id, idx, mode, startX: e.clientX, origStart: r.outStart, origEnd: r.outEnd, moved: false };
   };
+  const onKeyDown = (mode: "move" | "start" | "end") => (e: React.KeyboardEvent) =>
+    handleBlurBlockKey(e, r, mode, durationSec, redactions, pinSourceSec, edits, onSelectRedaction);
   return (
     <div
-      role="presentation"
+      role="button"
+      tabIndex={0}
+      aria-label={`${labelText} (${r.style}), ${formatTimecode(r.outStart, fps)} to ${formatTimecode(r.outEnd, fps)}`}
       data-testid={`blur-block-${r.id}`}
       {...(selected ? { "data-selected": "true" } : {})}
       title={`${labelText} (${r.style}) · drag to move or trim edges`}
       onMouseDown={startDrag("move")}
+      onKeyDown={onKeyDown("move")}
       style={blurBlockStyle(leftPct, widthPct, selected, dragging)}
     >
       <span style={blurBlockLabel}>
         {labelText} · {r.style}
       </span>
-      <div role="presentation" data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }} />
-      <div role="presentation" data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }} />
+      <div role="button" tabIndex={0} aria-label={`Trim start of ${labelText} (${r.style})`} data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} onKeyDown={onKeyDown("start")} style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }} />
+      <div role="button" tabIndex={0} aria-label={`Trim end of ${labelText} (${r.style})`} data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} onKeyDown={onKeyDown("end")} style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }} />
     </div>
   );
 };
@@ -504,6 +509,9 @@ export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState
     redactionSelected = null,
     onSelectRedaction,
     durationSec,
+    fps,
+    pinSourceSec = null,
+    edits,
   } = props;
   const { blurDrag, blurPressRef } = s;
   return (
@@ -519,6 +527,9 @@ export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState
           redactionSelected={redactionSelected}
           redactions={redactions}
           durationSec={durationSec}
+          fps={fps}
+          pinSourceSec={pinSourceSec}
+          edits={edits}
           onSelectRedaction={onSelectRedaction}
           blurPressRef={blurPressRef}
         />

@@ -189,8 +189,7 @@ function commitBlurDragPatch(
   if (!blurPress.moved || !drag || drag.id !== blurPress.id) return;
   const base = redactions.find((r) => r.id === drag.id);
   if (!base) return;
-  const toSrc = (t: number): number =>
-    Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+  const toSrc = (t: number): number => Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
   const srcStart = Math.max(0, toSrc(drag.outStart));
   const rawEnd = toSrc(drag.outEnd);
   const minEnd = Math.round((srcStart + Math.max(0.1, drag.outEnd - drag.outStart)) * 1000) / 1000;
@@ -546,3 +545,55 @@ export function setupTimelineDragListeners(ctx: {
   return attachWindowDragListeners(onMove, onUp);
 }
 
+
+function nudgeBlurRedaction(
+  r: { id: string; outStart: number; outEnd: number },
+  mode: "move" | "start" | "end",
+  deltaSec: number,
+  durationSec: number,
+  redactions: readonly { id: string; startSec?: number; endSec?: number }[],
+  pinSourceSec: ((sec: number) => number) | null | undefined,
+  edits: { patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void },
+): void {
+  if (durationSec <= 0) return;
+  const base = redactions.find((m) => m.id === r.id);
+  if (!base) return;
+  const minDur = Math.min(0.1, durationSec);
+  let outStart = r.outStart;
+  let outEnd = r.outEnd;
+  if (mode === "move") {
+    const span = r.outEnd - r.outStart;
+    outStart = Math.max(0, Math.min(durationSec - span, r.outStart + deltaSec));
+    outEnd = outStart + span;
+  } else if (mode === "start") {
+    outStart = Math.max(0, Math.min(r.outEnd - minDur, r.outStart + deltaSec));
+  } else {
+    outEnd = Math.min(durationSec, Math.max(r.outStart + minDur, r.outEnd + deltaSec));
+  }
+  const toSrc = (t: number): number => Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+  const srcStart = Math.max(0, toSrc(outStart));
+  const rawEnd = toSrc(outEnd);
+  const minEnd = Math.round((srcStart + Math.max(0.1, outEnd - outStart)) * 1000) / 1000;
+  const srcEnd = rawEnd > srcStart + 0.05 ? rawEnd : minEnd;
+  edits.patchRedaction(r.id, { srcStart, srcEnd }, base);
+}
+
+export function handleBlurBlockKey(
+  e: { key: string; shiftKey: boolean; preventDefault: () => void; stopPropagation: () => void },
+  r: { id: string; outStart: number; outEnd: number },
+  mode: "move" | "start" | "end",
+  durationSec: number,
+  redactions: readonly { id: string; startSec?: number; endSec?: number }[],
+  pinSourceSec: ((sec: number) => number) | null | undefined,
+  edits: { patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void },
+  onSelectRedaction?: (id: string) => void,
+): void {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault(); e.stopPropagation(); onSelectRedaction?.(r.id); return;
+  }
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    e.preventDefault(); e.stopPropagation();
+    const step = e.shiftKey ? 0.5 : 0.1;
+    nudgeBlurRedaction(r, mode, e.key === "ArrowLeft" ? -step : step, durationSec, redactions, pinSourceSec, edits);
+  }
+}

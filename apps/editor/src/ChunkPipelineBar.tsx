@@ -66,11 +66,11 @@ const statusNoteStyle: React.CSSProperties = {
 
 const errorTextStyle: React.CSSProperties = {
   fontSize: 11,
+  lineHeight: 1.3,
   color: "var(--accent-danger)",
-  maxWidth: 200,
-  whiteSpace: "nowrap",
-  overflow: "hidden",
-  textOverflow: "ellipsis",
+  maxWidth: 260,
+  whiteSpace: "normal",
+  overflowWrap: "break-word",
   flexShrink: 1,
 };
 
@@ -87,7 +87,7 @@ export function chunkStatusColor(status: ChunkStatus): string {
     case "stale":
       return "#f43f5e";
     case "pending":
-      return "#334155";
+      return "#526075";
     default: {
       const _exhaustive: never = status;
       return _exhaustive;
@@ -101,7 +101,7 @@ export function chunkProgressSummary(snapshot: ChunkWorkerSnapshot | null): stri
 }
 
 function chunkTooltip(chunk: RenderChunkItem): string {
-  return `${chunk.id} (${formatFeedbackTime(chunk.startSec)} - ${formatFeedbackTime(chunk.endSec)}) · ${chunk.status}`;
+  return `${chunk.id} (${formatFeedbackTime(chunk.startSec)}–${formatFeedbackTime(chunk.endSec)}) · ${chunk.status}`;
 }
 
 function chunkSegmentStyle(chunk: RenderChunkItem, isActive: boolean): React.CSSProperties {
@@ -247,7 +247,7 @@ function useChunkPipelineState() {
     const req = isRunning ? stopChunkRenderApi() : startChunkRenderApi();
     void req
       .then(applySnapshot)
-      .catch((err) => setError(toErrorMessage(err, "Could not update background render")))
+      .catch((err) => setError(toErrorMessage(err, "Unable to update background render. Check the server connection and try again.")))
       .finally(() => setToggling(false));
   }, [applySnapshot, isRunning]);
 
@@ -264,7 +264,7 @@ function useChunkPipelineState() {
     setStitching(true);
     void stitchChunksApi()
       .then((res) => applySnapshot(res.snapshot))
-      .catch((err) => setError(toErrorMessage(err, "Fast export failed")))
+      .catch((err) => setError(toErrorMessage(err, "Fast export failed. Check the output path and try again.")))
       .finally(() => setStitching(false));
   }, [applySnapshot]);
 
@@ -317,11 +317,16 @@ export const ChunkPipelineBar: React.FC<ChunkPipelineBarProps> = ({ playerRef, f
         onSelectChunk={handleSelectChunk}
       />
       <span style={counterStyle}>{chunkProgressSummary(snapshot)}</span>
-      {view.visibleError ? (
-        <span role="alert" title={view.visibleError} style={errorTextStyle}>
-          {view.visibleError}
-        </span>
-      ) : null}
+      <span
+        role="alert"
+        style={
+          view.visibleError
+            ? errorTextStyle
+            : { ...errorTextStyle, position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }
+        }
+      >
+        {view.visibleError ?? ""}
+      </span>
       <button
         type="button"
         data-testid="chunk-stitch-btn"

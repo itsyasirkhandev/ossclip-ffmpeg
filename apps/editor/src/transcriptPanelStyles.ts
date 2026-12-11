@@ -135,6 +135,7 @@ export const currentStyle: React.CSSProperties = {
   background: "#2E5CFF30",
   color: "#F2F4FF",
   borderRadius: 4,
+  border: "1px solid transparent",
 };
 
 /** A caption whose window overlaps another caption's (`captionLineWindows`:
@@ -167,7 +168,7 @@ export const overlappingWordStyle: React.CSSProperties = {
  * clips it — clipped ink, never a scrollbar. */
 export const selectedStyle: React.CSSProperties = {
   background: "#FFE14D",
-  color: "#111",
+  color: "var(--bg-app)",
   borderRadius: 0,
   boxShadow: "-4px 0 0 0 #FFE14D, 4px 0 0 0 #FFE14D",
 };
@@ -280,7 +281,7 @@ export const floatingMenu: React.CSSProperties = {
   position: "absolute",
   zIndex: 31,
   background: "#262630",
-  border: "1px solid #3A3A47",
+  border: "1px solid var(--border-input)",
   borderRadius: 10,
   padding: "4px 6px",
   // Two shadows: a long soft one for the lift off the page, a tight one to
@@ -328,7 +329,7 @@ export const menuItem: React.CSSProperties = {
   borderRadius: 6,
   padding: "6px 10px",
   cursor: "pointer",
-  textAlign: "left",
+  textAlign: "start",
   whiteSpace: "nowrap",
 };
 

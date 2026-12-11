@@ -144,7 +144,6 @@ export const RenderModal: React.FC<RenderModalProps> = ({
             style={{
               flex: 1,
               padding: "10px 14px",
-              fontSize: 13,
               fontFamily: "var(--font-mono)",
             }}
           />

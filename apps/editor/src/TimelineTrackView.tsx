@@ -275,15 +275,15 @@ const GraphicBlockLabel: React.FC<{
   isSelected: boolean;
   graphicBadges: number;
 }> = ({ id, component, isSelected, graphicBadges }) => {
-  const paddingRight = graphicBadges === 2 ? 76 : graphicBadges === 1 ? 44 : 8;
+  const paddingInlineEnd = graphicBadges === 2 ? 76 : graphicBadges === 1 ? 44 : 8;
   const showComp = Boolean(component) && String(component) !== "ClipScene";
   return (
-    <span className="ossclip-lane-label" style={{ ...blockLabel, paddingRight }}>
+    <span className="ossclip-lane-label" style={{ ...blockLabel, paddingInlineEnd }}>
       <span style={{ fontWeight: 600, textTransform: "none", color: isSelected ? "#dbe4ff" : "#FBCFE8" }}>
         {id}
       </span>
       {showComp ? (
-        <span style={{ marginLeft: 6, textTransform: "none", color: isSelected ? "#9fb0d8" : "#C9A3BA" }}>
+        <span style={{ marginInlineStart: 6, textTransform: "none", color: isSelected ? "#9fb0d8" : "#C9A3BA" }}>
           {component}
         </span>
       ) : null}

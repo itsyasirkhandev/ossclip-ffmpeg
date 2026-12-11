@@ -141,7 +141,7 @@ export const TranscriptHeader: React.FC<{
           </button>
         </div>
         {matches ? (
-          <div data-testid="transcript-match-count" style={{ fontSize: 11, color: "#9A9AA3" }}>
+          <div data-testid="transcript-match-count" style={{ fontSize: 11, color: "var(--text-muted)" }}>
             {matchList.length === 0
               ? "0 matches"
               : `${matchCursor + 1}/${matchList.length} match${matchList.length === 1 ? "" : "es"}`}
@@ -158,22 +158,28 @@ export const TranscriptWordItem: React.FC<{
   props: TranscriptPanelProps;
   core: TranscriptCore;
   timingState: TranscriptTiming;
+  onFocusWord?: (index: number) => void;
   onWordContextMenu?: (e: React.MouseEvent, sec: number) => void;
-}> = ({ w, i, props, core, timingState, onWordContextMenu }) => {
+}> = ({ w, i, props, core, timingState, onFocusWord, onWordContextMenu }) => {
   const { editing, setEditing, selLo, selHi, currentIndex, matches, matchList, matchCursor, commit, openRetype } = core;
   const lineKey = timingState.lineKeyOf(w.lineIndex);
   const isSelected = selLo !== null && selHi !== null && w.index >= selLo && w.index <= selHi;
+  const overlapping = lineKey !== null && timingState.overlappingKeys.has(lineKey);
   const { title: wordTitle, style: computedWordStyle } = computeWordPresentation({
     w,
     hidden: core.isHidden(w),
     rangeEntry: core.coveringRangeEntry(w.word),
     timedEntry: timingState.timingMarkOfLine(w.lineIndex),
-    overlapping: lineKey !== null && timingState.overlappingKeys.has(lineKey),
+    overlapping,
     isCurrent: currentIndex === w.index,
     isSelected,
     isMatch: Boolean(matches?.has(w.index)),
     isCurrentMatch: matchList[matchCursor] === w.index,
   });
+  const wordStyle =
+    isSelected && overlapping
+      ? { ...computedWordStyle, color: "var(--bg-app)", borderBottom: "2px solid var(--bg-app)" }
+      : computedWordStyle;
   return (
     <React.Fragment key={w.index}>
       {i > 0 ? " " : null}
@@ -190,16 +196,20 @@ export const TranscriptWordItem: React.FC<{
         />
       ) : (
         <span
+          id={`transcript-word-${w.index}`}
           role="option"
           aria-selected={isSelected}
           tabIndex={-1}
           data-testid={`transcript-word-${w.index}`}
           onKeyDown={handleWordSpanKeyDown}
-          onClick={(e) => handleTranscriptWordClick(e, w, props, core)}
+          onClick={(e) => {
+            onFocusWord?.(w.index);
+            handleTranscriptWordClick(e, w, props, core);
+          }}
           onDoubleClick={() => openRetype(w)}
           {...buildWordContextMenuProps(onWordContextMenu, props.toPlayerSec, w.start)}
           title={wordTitle}
-          style={computedWordStyle}
+          style={wordStyle}
         >
           {w.live}
         </span>
