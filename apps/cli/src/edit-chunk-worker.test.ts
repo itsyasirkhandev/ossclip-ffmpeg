@@ -7,6 +7,7 @@ import {
   type ChunkRenderFn,
   type ChunkWorkerSnapshot,
   applyOverridesToChunkProps,
+  resolveFastExportOutPath,
 } from "./edit-chunk-worker";
 import { FrameStyleSchema, emptyOverrideDoc } from "@ossclip/core";
 
@@ -427,5 +428,46 @@ describe("ChunkRenderWorker", () => {
     revision = "v2";
     const updated = await worker.ensureManifest();
     expect(updated.chunks[0]?.status).toBe("stale");
+  });
+
+  it("resolves fast export output path in the terminal working directory as <name>.fast-export.mp4", () => {
+    expect(
+      resolveFastExportOutPath({
+        workdir: "/proj/.ossclip/clip-123",
+        lastRenderOut: null,
+        cmd: { cwd: "/proj", args: ["clip.mp4"] },
+        recordedOut: "/proj/clip.ossclip.mp4",
+      }),
+    ).toBe("/proj/clip.fast-export.mp4");
+
+    // Idempotent when lastRenderOut already points to a fast-export file
+    expect(
+      resolveFastExportOutPath({
+        workdir: "/proj/.ossclip/clip-123",
+        lastRenderOut: "/proj/clip.fast-export.mp4",
+        cmd: { cwd: "/proj", args: ["clip.mp4"] },
+        recordedOut: "/proj/clip.ossclip.mp4",
+      }),
+    ).toBe("/proj/clip.fast-export.mp4");
+
+    // Falls back to cmd.cwd when no recordedOut exists
+    expect(
+      resolveFastExportOutPath({
+        workdir: "/proj/.ossclip/clip-123",
+        lastRenderOut: null,
+        cmd: { cwd: "/proj", args: ["produce", "demo.mp4"] },
+        recordedOut: null,
+      }),
+    ).toBe("/proj/demo.fast-export.mp4");
+
+    // Falls back to workdir/stitched.mp4 when no command record exists
+    expect(
+      resolveFastExportOutPath({
+        workdir: "/proj/.ossclip/clip-123",
+        lastRenderOut: null,
+        cmd: null,
+        recordedOut: null,
+      }),
+    ).toBe("/proj/.ossclip/clip-123/stitched.mp4");
   });
 });

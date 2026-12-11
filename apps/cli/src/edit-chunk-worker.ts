@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import {
   OverrideDocSchema,
   diffChunkManifest,
@@ -465,4 +465,29 @@ export async function readChunkHashExtra(workdir: string): Promise<{ props: stri
     hashFileOrMissing(join(workdir, "overrides.json")),
   ]);
   return { props, overrides };
+}
+
+export function resolveFastExportOutPath(args: {
+  workdir: string;
+  lastRenderOut: string | null;
+  cmd: { cwd: string; args: readonly string[] } | null;
+  recordedOut: string | null;
+}): string {
+  const baseOut = args.lastRenderOut ?? args.recordedOut;
+  if (baseOut !== null) {
+    const dir = dirname(baseOut);
+    const name = basename(baseOut);
+    const stem = name.endsWith(".fast-export.mp4")
+      ? name.slice(0, -".fast-export.mp4".length)
+      : name.endsWith(".ossclip.mp4")
+        ? name.slice(0, -".ossclip.mp4".length)
+        : name.replace(/\.[^.]+$/, "");
+    return join(dir, `${stem || "video"}.fast-export.mp4`);
+  }
+  if (args.cmd !== null) {
+    const inputArg = args.cmd.args.find((a) => !a.startsWith("-") && a !== "produce");
+    const stem = inputArg ? basename(inputArg).replace(/\.[^.]+$/, "") : "video";
+    return join(args.cmd.cwd, `${stem || "video"}.fast-export.mp4`);
+  }
+  return join(args.workdir, "stitched.mp4");
 }
