@@ -1,3 +1,6 @@
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 /**
  * The argv the editor's Render button replays (2026-08-29).
  *
@@ -47,4 +50,21 @@ export function renderReplayArgs(
   }
   out.push("--scenes", opts.scenesPath);
   return out;
+}
+
+export async function pinReviewedScenes(workdir: string, replan: boolean): Promise<string | undefined> {
+  if (replan) return undefined;
+  try {
+    const production = JSON.parse(await readFile(join(workdir, "production.json"), "utf8")) as {
+      scenes?: unknown;
+    };
+    if (Array.isArray(production.scenes) && production.scenes.length > 0) {
+      const scenesPath = join(workdir, REVIEWED_SCENES_BASENAME);
+      await writeFile(scenesPath, `${JSON.stringify(production.scenes, null, 2)}\n`);
+      return scenesPath;
+    }
+  } catch {
+    // no production.json or unwritable workdir
+  }
+  return undefined;
 }

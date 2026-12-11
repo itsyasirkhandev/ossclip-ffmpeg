@@ -163,6 +163,8 @@ export interface ProductionCompProps {
    * picture.
    */
   colorGrade?: ColorGradeProps;
+  /** Optional baked .cube LUT filename inside the render's public dir. */
+  colorGradeLutFile?: string;
   /**
    * Frame styling (`overrides.json` -> `frameStyle`): a background plus the
    * padding/radius/shadow/border chrome around the picture.

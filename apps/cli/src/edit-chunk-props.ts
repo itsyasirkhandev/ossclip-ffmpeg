@@ -1,14 +1,20 @@
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import {
+  CONFIG_DIR,
   applyCaptionLayers,
   applyOverrides,
   applyTakeLooks,
   atSplitPoints,
+  bakeCube,
   dropHiddenCues,
   dropOverlappingAdded,
   fillPlainCues,
   gradeToSvgFilterSpec,
   isAddedKey,
+  lutHash,
   mapFromKeptSpans,
+  parseCubeLut,
   previewAddedScenes,
   resolveGradeToLook,
   resolveRedactions,
@@ -41,16 +47,58 @@ export interface ChunkRawProps extends ProductionCompProps {
 export interface ApplyChunkOverridesOptions {
   workdir?: string;
   transcript?: Transcript | null;
+  lutsDir?: string;
+}
+
+function bakeChunkCubeLut(
+  resolved: Extract<ReturnType<typeof resolveGradeToLook>, { kind: "lut" }>,
+  workdir: string,
+  lutsDir: string,
+): string | undefined {
+  try {
+    if (basename(resolved.lutRef) !== resolved.lutRef) return undefined;
+    const lutPath = join(lutsDir, resolved.lutRef);
+    if (!existsSync(lutPath)) return undefined;
+    const cubeText = bakeCube({
+      base: parseCubeLut(readFileSync(lutPath, "utf8")),
+      params: resolved.tweaks,
+      intensity: resolved.intensity,
+    });
+    const hash = lutHash(cubeText);
+    const filename = `chunk-grade-${hash}.cube`;
+    const outPath = join(workdir, filename);
+    if (!existsSync(outPath)) {
+      writeFileSync(outPath, cubeText, "utf8");
+    }
+    return filename;
+  } catch {
+    return undefined;
+  }
 }
 
 function resolveChunkColorGrade(
   docGrade: OverrideDoc["colorGrade"],
-  baseGrade: ProductionCompProps["colorGrade"],
-): ProductionCompProps["colorGrade"] {
-  if (docGrade === false) return undefined;
-  if (docGrade === undefined) return baseGrade;
+  baseProps: Pick<ProductionCompProps, "colorGrade" | "colorGradeLutFile">,
+  workdir?: string,
+  lutsDir: string = join(CONFIG_DIR, "luts"),
+): Pick<ProductionCompProps, "colorGrade" | "colorGradeLutFile"> {
+  if (docGrade === false) {
+    return { colorGrade: undefined, colorGradeLutFile: undefined };
+  }
+  if (docGrade === undefined) {
+    return { colorGrade: baseProps.colorGrade, colorGradeLutFile: baseProps.colorGradeLutFile };
+  }
   const resolved = resolveGradeToLook(docGrade);
-  return resolved.kind === "preset" ? gradeToSvgFilterSpec(resolved) : baseGrade;
+  if (resolved.kind === "preset") {
+    return { colorGrade: gradeToSvgFilterSpec(resolved), colorGradeLutFile: undefined };
+  }
+  if (workdir !== undefined) {
+    const lutFile = bakeChunkCubeLut(resolved, workdir, lutsDir);
+    if (lutFile !== undefined) {
+      return { colorGrade: undefined, colorGradeLutFile: lutFile };
+    }
+  }
+  return { colorGrade: baseProps.colorGrade, colorGradeLutFile: baseProps.colorGradeLutFile };
 }
 
 function extractClipStartsFromSpans(spans: readonly KeptSpan[]): number[] {
@@ -177,50 +225,60 @@ function findCtaFromCues(cues: readonly SceneCue[]): {
   return { ctaKeyword: undefined, ctaWindow: undefined };
 }
 
+function resolveFallbackMap(clockMap: TimeMap | null, outputDurationSec: number): TimeMap {
+  if (clockMap !== null) return clockMap;
+  const dur = Math.max(0.1, outputDurationSec);
+  return mapFromKeptSpans([{ srcIn: 0, srcOut: dur, outIn: 0, outOut: dur }]);
+}
+
+function resolveBaseCaptionLines(rawProps: ChunkRawProps): CaptionLine[] {
+  return rawProps.baseCaptionLines ?? rawProps.captionLines ?? [];
+}
+
+function resolveChunkFrameStyle(
+  overrideDoc: OverrideDoc,
+  workdir: string | undefined,
+): ProductionCompProps["frameStyle"] {
+  return workdir !== undefined
+    ? stageFrameStyleAssets(overrideDoc, workdir, workdir, true)
+    : overrideDoc.frameStyle;
+}
+
+function resolveChunkTheme(rawProps: ChunkRawProps, overrideDoc: OverrideDoc): ProductionCompProps["theme"] {
+  return {
+    ...(rawProps.baseTheme ?? rawProps.theme),
+    ...overrideDoc.theme,
+  } as ProductionCompProps["theme"];
+}
+
 export function applyOverridesToChunkProps(
   rawProps: ChunkRawProps,
   overrideDoc: OverrideDoc,
   opts?: ApplyChunkOverridesOptions,
 ): ProductionCompProps {
   const clockMap = rawProps.spans.length > 0 ? mapFromKeptSpans(rawProps.spans) : null;
-  const fallbackMap =
-    clockMap ??
-    mapFromKeptSpans([
-      {
-        srcIn: 0,
-        srcOut: Math.max(0.1, rawProps.outputDurationSec),
-        outIn: 0,
-        outOut: Math.max(0.1, rawProps.outputDurationSec),
-      },
-    ]);
-  const sceneCues = buildSceneCuesWithOverrides(
-    rawProps,
-    overrideDoc,
-    clockMap,
-    opts?.transcript,
-  );
-  const baseLines: CaptionLine[] = rawProps.baseCaptionLines ?? rawProps.captionLines ?? [];
-  const captionLines = applyCaptionLayers(baseLines, overrideDoc, fallbackMap).lines;
+  const fallbackMap = resolveFallbackMap(clockMap, rawProps.outputDurationSec);
+  const sceneCues = buildSceneCuesWithOverrides(rawProps, overrideDoc, clockMap, opts?.transcript);
+  const captionLines = applyCaptionLayers(resolveBaseCaptionLines(rawProps), overrideDoc, fallbackMap).lines;
   const redactions = mergeChunkRedactions(rawProps.redactions, overrideDoc, fallbackMap);
   const { ctaKeyword, ctaWindow } = findCtaFromCues(sceneCues);
-  const frameStyle = opts?.workdir
-    ? stageFrameStyleAssets(overrideDoc, opts.workdir, opts.workdir, true)
-    : overrideDoc.frameStyle;
 
   return {
     ...rawProps,
     sceneCues,
     captionLines,
-    theme: {
-      ...(rawProps.baseTheme ?? rawProps.theme),
-      ...overrideDoc.theme,
-    } as ProductionCompProps["theme"],
+    theme: resolveChunkTheme(rawProps, overrideDoc),
     captionTheme: overrideDoc.captionTheme ?? rawProps.baseCaptionTheme ?? rawProps.captionTheme,
     captionsHidden: rawProps.captionsHiddenByFlag === true || overrideDoc.captionsHidden === true,
     graphicsHidden: overrideDoc.graphicsHidden === true,
-    zoomRegions: overrideDoc.zoomRegions !== undefined ? overrideDoc.zoomRegions : rawProps.zoomRegions,
-    colorGrade: resolveChunkColorGrade(overrideDoc.colorGrade, rawProps.colorGrade),
-    frameStyle,
+    zoomRegions: overrideDoc.zoomRegions ?? rawProps.zoomRegions,
+    ...resolveChunkColorGrade(
+      overrideDoc.colorGrade,
+      { colorGrade: rawProps.colorGrade, colorGradeLutFile: rawProps.colorGradeLutFile },
+      opts?.workdir,
+      opts?.lutsDir,
+    ),
+    frameStyle: resolveChunkFrameStyle(overrideDoc, opts?.workdir),
     ctaKeyword,
     ctaWindow,
     ...(redactions !== undefined ? { redactions } : {}),

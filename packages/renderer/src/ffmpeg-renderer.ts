@@ -343,6 +343,14 @@ async function prepareRenderInputs(
     .filter((o) => o.look === "card")
     .map((o) => ({ start: o.atSec, end: o.endSec }));
   const validGrade = colorGradePropsFor(props.colorGrade);
+  const customLutPath =
+    typeof props.colorGradeLutFile === "string" && props.colorGradeLutFile.length > 0
+      ? join(opts.publicDir, props.colorGradeLutFile)
+      : null;
+  const resolveColorGradeLutPath = () => {
+    if (customLutPath !== null && existsSync(customLutPath)) return Promise.resolve(customLutPath);
+    return validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null);
+  };
 
   const [assRes, concatScriptPath, frame, overlaySpecs, sceneGraphics, colorGradeLutPath, watermark] =
     await Promise.all([
@@ -351,7 +359,7 @@ async function prepareRenderInputs(
       prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
       rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
       rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir, props.graphicsHidden, ffmpegBin),
-      validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null),
+      resolveColorGradeLutPath(),
       showWatermark(props.watermark)
         ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
         : Promise.resolve(undefined),
