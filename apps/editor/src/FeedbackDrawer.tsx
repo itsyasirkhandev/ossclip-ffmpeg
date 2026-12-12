@@ -276,6 +276,23 @@ const FeedbackDrawerStatus: React.FC<{
   );
 };
 
+function summarizeFeedbackState(
+  comments: readonly FeedbackComment[],
+  loading: boolean,
+  error: string | null,
+  hasApply: boolean,
+) {
+  let openCount = 0;
+  for (const c of comments) {
+    if (c.status === "open") openCount++;
+  }
+  return {
+    openCount,
+    showApply: hasApply && openCount > 0,
+    isEmpty: !loading && !error && comments.length === 0,
+  };
+}
+
 function measureFeedbackDrawer(
   targetEl: HTMLDivElement,
   anchorRef?: React.RefObject<HTMLButtonElement | null>,
@@ -322,9 +339,7 @@ export const FeedbackDrawer: React.FC<{
   onDelete,
 }) => {
   const drawerRef = useRef<HTMLDivElement>(null);
-  const openCount = comments.filter((c) => c.status === "open").length;
-  const showApply = Boolean(onApplyWithAi && openCount > 0);
-  const isEmpty = !loading && !error && comments.length === 0;
+  const { openCount, showApply, isEmpty } = summarizeFeedbackState(comments, loading, error, Boolean(onApplyWithAi));
   const pos = usePopoverMeasure(
     drawerRef,
     {
@@ -335,6 +350,7 @@ export const FeedbackDrawer: React.FC<{
     },
     [anchorRef, comments.length, loading, error, applying, applySummary],
   );
+  const drawerMaxHeight = Math.min(320, pos?.maxHeight ?? 320);
 
   return (
     <div
@@ -342,7 +358,7 @@ export const FeedbackDrawer: React.FC<{
       {...MANUAL_POPOVER_ATTR}
       data-testid="feedback-drawer"
       className="ossclip-drawer ossclip-popover ossclip-top-popover ossclip-scroll-list"
-      style={topLayerPopoverStyle(pos, drawerStyle, pos ? Math.min(320, pos.maxHeight) : 320)}
+      style={topLayerPopoverStyle(pos, drawerStyle, drawerMaxHeight)}
     >
       <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
       <FeedbackDrawerStatus
