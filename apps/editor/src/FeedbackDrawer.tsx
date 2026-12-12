@@ -276,6 +276,24 @@ const FeedbackDrawerStatus: React.FC<{
   );
 };
 
+function measureFeedbackDrawer(
+  targetEl: HTMLDivElement,
+  anchorRef?: React.RefObject<HTMLButtonElement | null>,
+) {
+  const anchorEl = anchorRef?.current ?? targetEl.parentElement;
+  if (!anchorEl) return null;
+  const anchorRect = anchorEl.getBoundingClientRect();
+  const drawerRect = targetEl.getBoundingClientRect();
+  return computePopoverPosition({
+    anchor: anchorRect,
+    popover: {
+      width: Math.min(340, drawerRect.width || 340),
+      height: Math.min(320, targetEl.scrollHeight || drawerRect.height || 180),
+    },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+  });
+}
+
 export const FeedbackDrawer: React.FC<{
   anchorRef?: React.RefObject<HTMLButtonElement | null>;
   comments: readonly FeedbackComment[];
@@ -313,20 +331,7 @@ export const FeedbackDrawer: React.FC<{
       open: true,
       topLayer: true,
       listenScroll: true,
-      measure: (targetEl) => {
-        const anchorEl = anchorRef?.current ?? targetEl.parentElement;
-        if (!anchorEl) return null;
-        const anchorRect = anchorEl.getBoundingClientRect();
-        const drawerRect = targetEl.getBoundingClientRect();
-        return computePopoverPosition({
-          anchor: anchorRect,
-          popover: {
-            width: Math.min(340, drawerRect.width || 340),
-            height: Math.min(320, targetEl.scrollHeight || drawerRect.height || 180),
-          },
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-        });
-      },
+      measure: (targetEl) => measureFeedbackDrawer(targetEl, anchorRef),
     },
     [anchorRef, comments.length, loading, error, applying, applySummary],
   );

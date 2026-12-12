@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { computePopoverPosition, topLayerPopoverStyle } from "../src/popoverPosition";
+import { describe, expect, it, vi } from "vitest";
+import { computePopoverPosition, syncTopLayerPopover, topLayerPopoverStyle } from "../src/popoverPosition";
 
 describe("computePopoverPosition", () => {
   it("places below the anchor when enough space exists below", () => {
@@ -132,5 +132,33 @@ describe("topLayerPopoverStyle", () => {
     expect(measured.top).toBe(138);
     expect(measured.maxHeight).toBe(150);
     expect(measured.overflowY).toBe("auto");
+  });
+});
+
+describe("syncTopLayerPopover", () => {
+  it("opens and closes popover elements when state differs", () => {
+    let open = false;
+    const showPopover = vi.fn(() => {
+      open = true;
+    });
+    const hidePopover = vi.fn(() => {
+      open = false;
+    });
+    const mockEl = {
+      showPopover,
+      hidePopover,
+      matches: () => open,
+    } as unknown as HTMLElement;
+
+    syncTopLayerPopover(mockEl, true);
+    expect(showPopover).toHaveBeenCalledTimes(1);
+    syncTopLayerPopover(mockEl, true);
+    expect(showPopover).toHaveBeenCalledTimes(1);
+
+    syncTopLayerPopover(mockEl, false);
+    expect(hidePopover).toHaveBeenCalledTimes(1);
+    syncTopLayerPopover(mockEl, false);
+    expect(hidePopover).toHaveBeenCalledTimes(1);
+    syncTopLayerPopover(null, true);
   });
 });

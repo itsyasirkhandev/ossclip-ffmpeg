@@ -144,15 +144,14 @@ export function computePopoverPosition(input: PopoverPositionInput): PopoverPosi
   };
 }
 
-function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
-  const maybePopover = el as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
-  if (!maybePopover || typeof maybePopover.showPopover !== "function" || typeof maybePopover.hidePopover !== "function") {
-    return;
-  }
+export function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
+  const popover = el as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
+  if (typeof popover?.showPopover !== "function") return;
   try {
-    const isOpen = maybePopover.matches(":popover-open");
-    if (open && !isOpen) maybePopover.showPopover();
-    else if (!open && isOpen) maybePopover.hidePopover();
+    const isOpen = popover.matches(":popover-open");
+    if (open === isOpen) return;
+    if (open) popover.showPopover();
+    else popover.hidePopover?.();
   } catch {
     // Ignore environments without full top-layer support (e.g. partial mocks).
   }
@@ -189,7 +188,9 @@ export function usePopoverMeasure<T extends HTMLElement>(
 ): PopoverPositionResult | null {
   const [pos, setPos] = useState<PopoverPositionResult | null>(null);
   const measureRef = useRef(options.measure);
-  measureRef.current = options.measure;
+  useLayoutEffect(() => {
+    measureRef.current = options.measure;
+  });
 
   useLayoutEffect(() => {
     const el = elRef.current;
