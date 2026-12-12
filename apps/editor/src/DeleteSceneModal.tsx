@@ -4,15 +4,15 @@ import type { DeletePlan, DeleteTarget } from "./deleteScene";
 
 const COPY: Record<DeleteTarget, { label: string; detail: (plan: DeletePlan) => string }> = {
   graphic: {
-    label: "just the graphic",
+    label: "Just the graphic",
     detail: (plan) =>
       plan.isSplitHalf
-        ? "this half only (the take underneath keeps playing)"
-        : "the take underneath keeps playing",
+        ? "This half only (the take underneath keeps playing)"
+        : "The take underneath keeps playing",
   },
   take: {
-    label: "the whole take",
-    detail: (plan) => `cuts ${(plan.endSec - plan.startSec).toFixed(1)}s out of the video`,
+    label: "The whole take",
+    detail: (plan) => `Cuts ${(plan.endSec - plan.startSec).toFixed(1)}s out of the video`,
   },
 };
 
@@ -24,7 +24,7 @@ export const DeleteSceneModal: React.FC<{
   <DeleteTargetModal
     title={
       <>
-        delete {plan.rootId}
+        Delete {plan.rootId}
         {plan.isSplitHalf ? <span style={halfChip}>half</span> : null}?
       </>
     }
@@ -34,6 +34,7 @@ export const DeleteSceneModal: React.FC<{
     radioName="delete-target"
     cancelTestId="delete-cancel"
     confirmTestId="delete-confirm"
+    confirmLabel="Delete scene"
     targets={plan.targets}
     describeTarget={(t) => ({ label: COPY[t].label, detail: COPY[t].detail(plan) })}
     initialTarget={plan.targets[0]!}

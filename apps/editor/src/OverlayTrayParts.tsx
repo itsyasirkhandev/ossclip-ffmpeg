@@ -77,7 +77,6 @@ export const OverlayTrayNewForm: React.FC<{
   aliases,
   kind,
   busy,
-  canAdd,
   submitLabel = "Add to library & place",
   busyLabel = "Adding…",
   testIdPrefix = "overlay-tray",
@@ -112,7 +111,7 @@ export const OverlayTrayNewForm: React.FC<{
     <button
       type="button"
       data-testid={`${testIdPrefix}-add`}
-      disabled={!canAdd || busy}
+      disabled={busy}
       onClick={onAdd}
       style={addButton}
     >
@@ -210,13 +209,13 @@ export const OverlayTrayPasteDrop: React.FC<{
 
 const textInput: React.CSSProperties = {
   background: "#1A1A24",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   padding: "7px 10px",
   color: "#EDEDF2",
   fontSize: 13,
 };
-const muted: React.CSSProperties = { fontSize: 12, color: "#8B8B9E", padding: "8px 0" };
+const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)", padding: "8px 0" };
 const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, color: "#C5C5D2", marginBottom: 6 };
 const hint: React.CSSProperties = { fontSize: 11, color: "#F0B429", marginTop: 4 };
 const dropZone: React.CSSProperties = {
@@ -226,12 +225,12 @@ const dropZone: React.CSSProperties = {
   padding: "12px 10px",
   textAlign: "center",
   fontSize: 12,
-  color: "#8B8B9E",
+  color: "var(--text-muted)",
 };
 const chooseFileBtn: React.CSSProperties = {
   marginTop: 8,
   background: "#1A1A24",
-  border: "1px solid #2C2C38",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
   color: "#C5C5D2",
   fontSize: 12,
@@ -245,8 +244,8 @@ const previewBox: React.CSSProperties = {
   alignItems: "center",
   gap: 6,
   padding: 10,
-  background: "#16161F",
-  border: "1px solid #2C2C38",
+  background: "var(--bg-modal)",
+  border: "1px solid var(--border-input)",
   borderRadius: 6,
 };
 const checker: React.CSSProperties = {

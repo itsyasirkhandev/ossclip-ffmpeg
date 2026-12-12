@@ -92,7 +92,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
     <div
       ref={menuRef}
       data-testid="context-menu"
-      className="ossclip-popover"
+      className="ossclip-context-menu"
       role="menu"
       style={{
         ...menu,

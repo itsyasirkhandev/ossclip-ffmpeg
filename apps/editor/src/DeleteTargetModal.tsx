@@ -9,6 +9,7 @@ export interface DeleteTargetModalProps<T extends string> {
   radioName: string;
   cancelTestId: string;
   confirmTestId: string;
+  confirmLabel?: string;
   targets: readonly T[];
   describeTarget: (target: T) => { label: string; detail: string };
   initialTarget: T;
@@ -24,6 +25,7 @@ export function DeleteTargetModal<T extends string>({
   radioName,
   cancelTestId,
   confirmTestId,
+  confirmLabel = "Delete",
   targets,
   describeTarget,
   initialTarget,
@@ -47,7 +49,7 @@ export function DeleteTargetModal<T extends string>({
       }}
       title={title}
       ariaLabel={ariaLabel}
-      subtitle="undoable with ⌘Z, like every other edit"
+      subtitle="Undoable with ⌘Z, like every other edit"
       testId={testId}
       close="chip"
       closeLabel="esc cancel"
@@ -70,7 +72,7 @@ export function DeleteTargetModal<T extends string>({
             data-testid={confirmTestId}
             className="ossclip-btn ossclip-btn-danger"
           >
-            Delete
+            {confirmLabel}
           </button>
         </>
       }

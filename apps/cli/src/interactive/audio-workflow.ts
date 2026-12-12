@@ -98,7 +98,7 @@ async function extractSilentAndAudio(
     log.step("Opening file location so you can drag the audio into your enhancer…");
     revealInFileManager(extractedAudio);
   } catch (err: unknown) {
-    log.error(`FFmpeg extraction failed: ${err instanceof Error ? err.message : String(err)}`);
+    log.error(`Unable to extract audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`ossclip doctor\`.`);
     throw err;
   }
 }
@@ -161,7 +161,7 @@ async function muxVideoWithAudio(
     log.success(`Combined video created: ${combined}`);
   } catch (err: unknown) {
     combining?.stop();
-    log.error(`FFmpeg combine failed: ${err instanceof Error ? err.message : String(err)}`);
+    log.error(`Unable to combine video and audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`ossclip doctor\`.`);
     throw err;
   }
 }

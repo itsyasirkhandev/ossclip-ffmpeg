@@ -84,7 +84,7 @@ const sectionTitle: React.CSSProperties = {
   margin: "0 0 8px",
   paddingBottom: 6,
   borderBottom: "1px solid var(--border-subtle)",
-  fontSize: 11,
+  fontSize: "0.875rem",
   fontWeight: 700,
   letterSpacing: "0.06em",
   textTransform: "uppercase",

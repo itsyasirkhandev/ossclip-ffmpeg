@@ -14,7 +14,7 @@
 
   /* Interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116). */
   --border-subtle: #24242d;
-  --border-default: #4a4a5a;
+  --border-default: #646478;
   --border-strong: #68687c;
   --border-input: #626274;
 
@@ -60,6 +60,7 @@
 body {
   margin: 0;
   font-family: var(--font-sans);
+  font-size: 1rem;
   background: var(--bg-app);
   color: var(--text-primary);
   -webkit-font-smoothing: antialiased;
@@ -99,7 +100,7 @@ input[type="color"] {
 .ossclip-skip-link {
   position: fixed;
   top: -100px;
-  left: 12px;
+  inset-inline-start: 12px;
   z-index: 100;
   background: var(--accent-brand);
   color: var(--bg-app);
@@ -133,7 +134,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [role="menuitem"]:focus-visible,
-.ossclip-picker-row:focus {
+.ossclip-picker-row:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
@@ -153,6 +154,7 @@ textarea {
 }
 
 .ossclip-btn {
+  -webkit-tap-highlight-color: transparent;
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
@@ -234,8 +236,8 @@ textarea {
 }
 
 .ossclip-btn-sm {
-  width: 22px;
-  height: 18px;
+  min-width: 24px;
+  min-height: 24px;
   font-size: 12px;
   line-height: 1;
   padding: 0;
@@ -337,7 +339,7 @@ textarea {
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .ossclip-menu-item:focus-visible {
@@ -416,6 +418,7 @@ textarea {
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
+  text-wrap: balance;
 }
 
 .ossclip-modal-close {
@@ -454,6 +457,8 @@ textarea {
   color: var(--text-muted);
   margin-top: 6px;
   line-height: 1.5;
+  text-wrap: pretty;
+  max-width: 65ch;
 }
 
 .ossclip-modal-label {
@@ -520,6 +525,7 @@ textarea {
 }
 
 .ossclip-picker-row {
+  -webkit-tap-highlight-color: transparent;
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
@@ -543,7 +549,7 @@ textarea {
   }
 }
 
-.ossclip-picker-row:focus {
+.ossclip-picker-row:focus:not(:focus-visible) {
   outline: none;
   background: #23232e;
   border-color: var(--focus-ring);

@@ -22,12 +22,12 @@ describe("Ink MainMenuView", () => {
 
     const frame = lastFrame() ?? "";
     expect(frame).toContain("Produce a video");
-    expect(frame).toContain("Combine & Produce");
+    expect(frame).toContain("Combine & produce");
     expect(frame).toContain("Edit a produced project");
-    expect(frame).toContain("Set up my install");
+    expect(frame).toContain("Set up your install");
     expect(frame).toContain("Check what's missing");
 
-    await press(stdin, "\x1B[B"); // Down arrow -> Combine & Produce
+    await press(stdin, "\x1B[B"); // Down arrow -> Combine & produce
     await press(stdin, "\r"); // Enter
 
     expect(onSelect).toHaveBeenCalledWith("combine");

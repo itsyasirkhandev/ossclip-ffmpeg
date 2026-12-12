@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import type { TranscriptCore } from "./transcriptPanelCore";
 import { formatTimingSpanLabel, timingOverlayTitles } from "./transcriptPanelHelpers";
 import {
@@ -23,29 +23,26 @@ const TimingHandle: React.FC<{
   title: string;
   onPointerDown: (e: React.PointerEvent<HTMLElement>) => void;
   "data-testid": string;
-}> = ({ x, active, ...rest }) => {
-  const [hover, setHover] = useState(false);
-  return (
+}> = ({ x, active, ...rest }) => (
+  <div
+    {...rest}
+    className={active ? "ossclip-edge is-selected" : "ossclip-edge"}
+    style={{ ...timingHandle, left: x - TIMING_HANDLE_W / 2 }}
+  >
+    {/* pointerEvents none so the grip never becomes the event target — the
+        zone around it is the whole point. */}
     <div
-      {...rest}
-      style={{ ...timingHandle, left: x - TIMING_HANDLE_W / 2 }}
-      onPointerEnter={() => setHover(true)}
-      onPointerLeave={() => setHover(false)}
-    >
-      {/* pointerEvents none so the grip never becomes the event target — the
-          zone around it is the whole point. */}
-      <div
-        style={{
-          ...timingGrip,
-          background: active ? "#fff" : hover ? "#FFF0A0" : "#FFE14D",
-          // A drag is a coarse gesture; the grip thickens under it so the
-          // edge stays visible past the cursor.
-          width: active ? 4 : 2,
-        }}
-      />
-    </div>
-  );
-};
+      className="ossclip-grip"
+      style={{
+        ...timingGrip,
+        background: active ? "#fff" : "var(--accent-brand)",
+        // A drag is a coarse gesture; the grip thickens under it so the
+        // edge stays visible past the cursor.
+        width: active ? 4 : 2,
+      }}
+    />
+  </div>
+);
 
 
 const TranscriptTimingControls: React.FC<{

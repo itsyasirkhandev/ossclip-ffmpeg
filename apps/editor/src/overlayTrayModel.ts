@@ -56,7 +56,7 @@ export function classifyPaste(text: string): { ok: true; source: PasteSource } |
       new URL(t);
       return { ok: true, source: { url: t } };
     } catch {
-      return { ok: false, error: "that URL does not parse" };
+      return { ok: false, error: "Enter a valid http(s) URL (for example, https://example.com/logo.png)." };
     }
   }
   if (t.startsWith("~")) return { ok: false, error: "spell the full path (e.g. /Users/you/logo.png) — ~ is not expanded" };

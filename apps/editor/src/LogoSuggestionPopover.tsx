@@ -55,7 +55,7 @@ const CandidateGrid: React.FC<{
           type="button"
           data-testid={`logo-candidate-${n}`}
           {...(n === selected ? { "data-selected": "true" } : {})}
-          style={{ ...thumb, borderColor: n === selected ? "#00E5A3" : "#2C2C38" }}
+          style={{ ...thumb, borderColor: n === selected ? "#00E5A3" : "var(--border-input)" }}
           disabled={busy}
           onClick={() => onSelect(n)}
         >
@@ -235,26 +235,26 @@ const panel: React.CSSProperties = {
   margin: 0,
   width: WIDTH,
   boxSizing: "border-box",
-  background: "#12121A",
-  border: "1px solid #3A3A48",
+  background: "var(--bg-modal)",
+  border: "1px solid var(--border-strong)",
   borderRadius: 8,
   padding: "12px 14px",
   boxShadow: "0 12px 30px rgba(0,0,0,0.6)",
   fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
-  color: "#EDEDF2",
+  color: "var(--text-primary)",
 };
 
 const header: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center" };
 const title: React.CSSProperties = { fontSize: 14, fontWeight: 700 };
-const muted: React.CSSProperties = { fontSize: 12, fontWeight: 400, color: "#8B8B9E" };
-const closeBtn: React.CSSProperties = { background: "transparent", border: "none", color: "#8B8B9E", fontSize: 14, cursor: "pointer", padding: "2px 6px" };
-const thumbs: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, marginTop: 10 };
-const thumb: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: 4, height: 56, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
+const muted: React.CSSProperties = { fontSize: 12, fontWeight: 400, color: "var(--text-muted)" };
+const closeBtn: React.CSSProperties = { background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 14, cursor: "pointer", padding: "2px 6px" };
+const thumbs: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 10 };
+const thumb: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, padding: 4, height: 56, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
 const thumbImg: React.CSSProperties = { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" };
 const form: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, marginTop: 10 };
-const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "#A5A5B6" };
-const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: "6px 8px", color: "#EDEDF2", fontSize: 12 };
+const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-secondary)" };
+const textInput: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, padding: "6px 8px", color: "var(--text-primary)", fontSize: 12 };
 const actions: React.CSSProperties = { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 12, flexWrap: "wrap" };
-const secondaryBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, color: "#C5C5D2", fontSize: 12, padding: "6px 9px", cursor: "pointer" };
-const confirmBtn: React.CSSProperties = { background: "#00E5A3", border: "none", borderRadius: 6, color: "#0B0B10", fontSize: 12, fontWeight: 600, padding: "6px 10px", cursor: "pointer" };
-const errorStyle: React.CSSProperties = { marginTop: 8, fontSize: 12, color: "#FF6B6B" };
+const secondaryBtn: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, color: "var(--text-secondary)", fontSize: 12, padding: "6px 9px", cursor: "pointer" };
+const confirmBtn: React.CSSProperties = { background: "#00E5A3", border: "none", borderRadius: 6, color: "var(--bg-app)", fontSize: 12, fontWeight: 600, padding: "6px 10px", cursor: "pointer" };
+const errorStyle: React.CSSProperties = { marginTop: 8, fontSize: 12, color: "var(--accent-danger)" };

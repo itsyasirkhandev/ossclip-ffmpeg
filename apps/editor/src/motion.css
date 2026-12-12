@@ -5,25 +5,25 @@
     background-color 140ms var(--ease-out),
     border-color 140ms var(--ease-out),
     color 140ms var(--ease-out),
-    transform 100ms var(--ease-out);
+    transform 150ms var(--ease-out);
 }
 
 .ossclip-btn:active:not(:disabled) {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 
 .ossclip-modal-panel {
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
-    opacity 180ms var(--ease-out),
-    transform 180ms var(--ease-out);
+    opacity 350ms var(--ease-out),
+    transform 350ms var(--ease-out);
 }
 
 @starting-style {
   .ossclip-modal-panel[open] {
     opacity: 0;
-    transform: scale(0.97) translateY(4px);
+    transform: scale(0.98) translateY(8px);
   }
 }
 
@@ -44,8 +44,8 @@
   opacity: 1;
   transform: translateY(0) scale(1);
   transition:
-    opacity 160ms var(--ease-out),
-    transform 160ms var(--ease-out);
+    opacity 250ms var(--ease-out),
+    transform 250ms var(--ease-out);
 }
 
 @starting-style {
@@ -53,6 +53,25 @@
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
   }
+}
+
+.ossclip-drawer {
+  opacity: 1;
+  transform: scale(1) translateY(0);
+  transition:
+    opacity 350ms var(--ease-out),
+    transform 350ms var(--ease-out);
+}
+
+@starting-style {
+  .ossclip-drawer {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+}
+
+.ossclip-context-menu {
+  transform-origin: var(--transform-origin, top left);
 }
 
 .ossclip-resize-handle {
@@ -79,26 +98,27 @@
   transition: transform 120ms var(--ease-out);
 }
 
+.ossclip-swatch-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ossclip-btn,
   .ossclip-resize-handle,
   .ossclip-progress-fill,
   .ossclip-swatch-btn {
     transition: none;
   }
 
-  .ossclip-btn:active:not(:disabled) {
-    transform: none;
-  }
-
   .ossclip-modal-panel,
-  .ossclip-popover {
-    transition: opacity 120ms linear;
+  .ossclip-popover,
+  .ossclip-drawer {
+    transition: opacity 150ms var(--ease-out);
   }
 
   @starting-style {
     .ossclip-modal-panel[open],
-    .ossclip-popover {
+    .ossclip-popover,
+    .ossclip-drawer {
       opacity: 0;
       transform: none;
     }
@@ -108,6 +128,6 @@
 @keyframes ossclip-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 .ossclip-ai-working-dot {
   display: inline-block; width: 7px; height: 7px; border-radius: 999px;
-  background: var(--focus-ring); animation: ossclip-pulse 1.2s ease-in-out infinite; flex-shrink: 0;
+  background: var(--focus-ring); animation: ossclip-pulse 1.2s linear infinite; flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) { .ossclip-ai-working-dot { animation: none; } }

@@ -21,36 +21,38 @@ export interface StageMonitorViewProps {
   elapsedSec: number;
 }
 
+type TuiColor = (typeof TUI_COLORS)[keyof typeof TUI_COLORS];
+
 interface StageMeta {
   readonly label: string;
-  readonly color: "cyan" | "yellow" | "green" | "magenta";
+  readonly color: TuiColor;
   readonly badge: string;
 }
 
 const STAGE_META_BUILDERS: Record<StageKind, (title: string, frameIndex: number) => StageMeta> = {
   ai: (title, frameIndex) => ({
     label: title,
-    color: "magenta",
+    color: TUI_COLORS.secondary,
     badge: `[${NEURAL_FRAMES[frameIndex % NEURAL_FRAMES.length] ?? "◈◇◇◇"}]`,
   }),
   whisper: (_title, frameIndex) => ({
     label: "WHISPER ASR ENGINE",
-    color: "cyan",
+    color: TUI_COLORS.accent,
     badge: EQUALIZER_FRAMES[frameIndex % EQUALIZER_FRAMES.length] ?? " ▂▃▅▆▇█",
   }),
   audio: (_title, frameIndex) => ({
     label: "AUDIO OSCILLOSCOPE",
-    color: "yellow",
+    color: TUI_COLORS.highlight,
     badge: `[${buildWaveStrip(frameIndex, 12)}]`,
   }),
   master: (_title, frameIndex) => ({
     label: "MASTERING AUDIO",
-    color: "green",
+    color: TUI_COLORS.success,
     badge: SPINNER_FRAMES[frameIndex % SPINNER_FRAMES.length] ?? "⠋",
   }),
   render: (title, frameIndex) => ({
     label: title,
-    color: "cyan",
+    color: TUI_COLORS.accent,
     badge: REEL_FRAMES[frameIndex % REEL_FRAMES.length] ?? "◐",
   }),
 };
@@ -119,7 +121,7 @@ function computeRenderMetrics(props: RenderHudViewProps) {
     renderFps: (renderedFrames / safeElapsed).toFixed(1),
     realtimeMultiplier: (renderedFrames / (safeElapsed * props.fps)).toFixed(2),
     etaSec:
-      clamped > 0.02 ? `${Math.max(0, (safeElapsed / clamped) * (1 - clamped)).toFixed(1)}s` : "...",
+      clamped > 0.02 ? `${Math.max(0, (safeElapsed / clamped) * (1 - clamped)).toFixed(1)}s` : "…",
     currentTimecode: formatTimecode(clamped * safeDuration, props.fps),
     totalTimecode: formatTimecode(safeDuration, props.fps),
     reel: REEL_FRAMES[props.frameCount % REEL_FRAMES.length] ?? "◐",
@@ -135,7 +137,7 @@ export function RenderHudView(props: RenderHudViewProps) {
   const maxWidth = Math.min(76, Math.max(24, (process.stdout.columns || 80) - 2));
   return (
     <Box width={maxWidth} flexDirection="column" borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={2}>
-      <Box justifyContent="space-between">
+      <Box justifyContent="space-between" flexWrap="wrap">
         <Text bold color={TUI_COLORS.accent}>
           FFMPEG RENDER ENGINE
         </Text>
@@ -145,19 +147,19 @@ export function RenderHudView(props: RenderHudViewProps) {
           <Text color={TUI_COLORS.success}>{m.realtimeMultiplier}x Speed</Text>
         </Box>
       </Box>
-      <Box>
+      <Box flexWrap="wrap">
         <Text color={TUI_COLORS.highlight}>{m.reel} </Text>
         <Text bold color={TUI_COLORS.accent}>{m.currentTimecode}</Text>
         <Text color={TUI_COLORS.muted}> / {m.totalTimecode}</Text>
       </Box>
-      <Box>
+      <Box flexWrap="wrap">
         <Text bold color={TUI_COLORS.text}>V1: </Text>
         <Text color={TUI_COLORS.accent}>{"█".repeat(m.bar.filled)}</Text>
         <Text color={TUI_COLORS.muted}>{"░".repeat(m.bar.empty)}</Text>
         <Text bold color={TUI_COLORS.highlight}> {m.pct}%</Text>
         <Text color={TUI_COLORS.muted}> │ Frame {m.renderedFrames}/{m.totalFrames}</Text>
       </Box>
-      <Box>
+      <Box flexWrap="wrap">
         <Text bold color={TUI_COLORS.text}>A1: </Text>
         <Text color={TUI_COLORS.highlight}>[{m.wave}]</Text>
         <Text color={TUI_COLORS.muted}> │ {m.renderFps}fps │ ETA </Text>
@@ -181,7 +183,6 @@ function mountInkView<P>(renderEl: (props: P) => ReactElement, initialProps: P):
   return {
     update: (props) => instance.rerender(renderEl(props)),
     unmount: () => {
-      instance.rerender(<Box />);
       instance.clear();
       instance.unmount();
     },

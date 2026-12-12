@@ -27,7 +27,7 @@ const BUILTIN_ICONS = [
 const panelStyle: React.CSSProperties = {
   marginTop: 6,
   padding: 8,
-  borderRadius: 6,
+  borderRadius: 14,
   background: "#131318",
   border: "1px solid #2A2A33",
   display: "flex",
@@ -41,6 +41,7 @@ const gridStyle: React.CSSProperties = {
   gap: 6,
   maxHeight: 156,
   overflowY: "auto",
+  overscrollBehavior: "contain",
 };
 
 const tileButtonStyle = (active: boolean): React.CSSProperties => ({
@@ -119,7 +120,7 @@ const LibraryLogoGrid: React.FC<{
   if (visible.length === 0) {
     return (
       <div style={{ fontSize: 11, color: "#9A9AA3" }}>
-        {entries.length === 0 ? "No logos in Overlay Library yet." : "No matching library logos."}
+        {entries.length === 0 ? "No logos in Overlay library yet." : "No matching library logos."}
       </div>
     );
   }
@@ -190,7 +191,7 @@ const IconifySearchPanel: React.FC<{
           data-testid="iconify-search-input"
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => onImeSafeEnter(e, () => void runSearch())}
-          style={{ ...numberInput, flex: 1, minWidth: 0, textAlign: "left" }}
+          style={{ ...numberInput, flex: 1, minWidth: 0, textAlign: "start" }}
         />
         <select
           aria-label="Iconify scope"
@@ -376,7 +377,7 @@ const IconPickerDropdown: React.FC<{
     />
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <span style={{ fontSize: 10, color: "#9A9AA3" }}>Overlay Library</span>
+        <span style={{ fontSize: 10, color: "#9A9AA3" }}>Overlay library</span>
         {logoUrl.trim() ? (
           <button
             type="button"
@@ -400,7 +401,7 @@ const IconPickerDropdown: React.FC<{
         value={libFilter}
         placeholder="Filter library logos…"
         onChange={(e) => setLibFilter(e.target.value)}
-        style={{ ...numberInput, width: "100%", textAlign: "left" }}
+        style={{ ...numberInput, width: "100%", textAlign: "start" }}
       />
       <LibraryLogoGrid
         entries={library}

@@ -505,6 +505,7 @@ const counterText: React.CSSProperties = {
   fontSize: 12,
   color: "#8B8B9E",
   fontFamily: "ui-monospace, 'SF Mono', Consolas, monospace",
+  fontVariantNumeric: "tabular-nums",
 };
 
 const chaptersBox: React.CSSProperties = {

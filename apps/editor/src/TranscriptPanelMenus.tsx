@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import type { TranscriptEditActions } from "./transcriptPanelActions";
 import type { TranscriptCore } from "./transcriptPanelCore";
 import type { TranscriptPanelProps } from "./transcriptPanelState";
@@ -18,24 +18,19 @@ const MenuItem: React.FC<
   } & Pick<React.ButtonHTMLAttributes<HTMLButtonElement>, "onClick" | "disabled" | "title"> & {
       "data-testid": string;
     }
-> = ({ children, ...rest }) => {
-  const [hover, setHover] = useState(false);
-  return (
-    <button
-      role="menuitem"
-      {...rest}
-      style={{
-        ...menuItem,
-        ...(hover && !rest.disabled ? { background: "#34343F" } : {}),
-        ...(rest.disabled ? { opacity: 0.5, cursor: "default" } : {}),
-      }}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
-    >
-      {children}
-    </button>
-  );
-};
+> = ({ children, ...rest }) => (
+  <button
+    role="menuitem"
+    className="ossclip-menu-item"
+    {...rest}
+    style={{
+      ...menuItem,
+      ...(rest.disabled ? { opacity: 0.5, cursor: "default" } : {}),
+    }}
+  >
+    {children}
+  </button>
+);
 
 const TranscriptDeleteAllOptions: React.FC<{
   deleteAll: NonNullable<TranscriptCore["deleteAll"]>;

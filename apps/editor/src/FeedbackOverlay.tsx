@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
-import { FeedbackNotePopover, type PendingFeedbackDraft } from "./FeedbackNotePopover";
+import { FeedbackNotePopover, FlagHintBanner, type PendingFeedbackDraft } from "./FeedbackNotePopover";
 import type { OverrideDoc } from "@ossclip/core/browser";
 import type { PlayerRef } from "@remotion/player";
 import {
@@ -61,26 +61,6 @@ const passiveLayerStyle: React.CSSProperties = {
   inset: 0,
   zIndex: 24,
   pointerEvents: "none",
-};
-
-const hintBannerStyle: React.CSSProperties = {
-  position: "absolute",
-  top: 10,
-  left: "50%",
-  transform: "translateX(-50%)",
-  zIndex: 28,
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 8,
-  padding: "5px 10px",
-  borderRadius: "var(--radius-md)",
-  background: "var(--bg-modal)",
-  border: "1px solid var(--accent-brand)",
-  boxShadow: "var(--shadow-menu)",
-  color: "var(--text-primary)",
-  fontSize: 11,
-  whiteSpace: "nowrap",
-  maxWidth: "92%",
 };
 
 function boxPercentStyle(box: FeedbackBox, borderColor: string, dashed: boolean): React.CSSProperties {
@@ -182,35 +162,6 @@ function buildPointerDraft(
   };
 }
 
-const FlagHintBanner: React.FC<{
-  targetLabel?: string;
-  onFlagSelected: () => void;
-  onExitMode: () => void;
-}> = ({ targetLabel, onFlagSelected, onExitMode }) => (
-  <div style={hintBannerStyle} onPointerDown={(e) => e.stopPropagation()}>
-    <span>Drag a box or click an element on the stage / timeline</span>
-    {targetLabel ? (
-      <button
-        type="button"
-        data-testid="feedback-flag-selected-btn"
-        className="ossclip-btn ossclip-btn-sm"
-        onClick={onFlagSelected}
-        style={{ width: "auto", height: 22, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
-      >
-        Flag {targetLabel}
-      </button>
-    ) : null}
-    <button
-      type="button"
-      className="ossclip-btn ossclip-btn-sm"
-      onClick={onExitMode}
-      style={{ width: "auto", height: 22, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer" }}
-    >
-      Cancel
-    </button>
-  </div>
-);
-
 function useStageBoxDrag(args: {
   stageRef: React.RefObject<HTMLDivElement | null>;
   playerRef: React.RefObject<PlayerRef | null>;
@@ -292,6 +243,12 @@ function useActiveFeedbackDraft(
     setManualDraft(buildDraftFromSeed(existingSeed, safeFps));
   };
 
+  const flagCurrentFrame = () => {
+    playerRef.current?.pause();
+    const frame = Math.max(0, Math.round(playerRef.current?.getCurrentFrame() ?? 0));
+    setManualDraft({ box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, timestampSec: frame / safeFps, frame, defaultDurationSec: "2", ...(existingSeed?.target ? { target: existingSeed.target } : {}) });
+  };
+
   const cancelDraft = () => {
     setManualDraft(null);
     if (timelineDraft) setDismissedSig(currentSig);
@@ -306,10 +263,45 @@ function useActiveFeedbackDraft(
     existingTargetLabel: existingSeed?.target?.label,
     setManualDraft,
     flagSelectedElement,
+    flagCurrentFrame,
     cancelDraft,
     clearDraftTarget,
   };
 }
+
+const ActiveLayerContent: React.FC<{
+  draft: React.ComponentProps<typeof FeedbackNotePopover>["draft"] | null;
+  activeBox: { x: number; y: number; w: number; h: number } | null;
+  existingTargetLabel?: string;
+  onFlagSelected: () => void;
+  onFlagCurrentFrame: () => void;
+  onExitMode: () => void;
+  onCancelDraft: () => void;
+  onClearTarget: () => void;
+  onCreated: (c: FeedbackComment) => void;
+}> = ({ draft, activeBox, existingTargetLabel, onFlagSelected, onFlagCurrentFrame, onExitMode, onCancelDraft, onClearTarget, onCreated }) => (
+  <>
+    {!draft && (
+      <FlagHintBanner
+        targetLabel={existingTargetLabel}
+        onFlagSelected={onFlagSelected}
+        onFlagCurrentFrame={onFlagCurrentFrame}
+        onExitMode={onExitMode}
+      />
+    )}
+    {activeBox && <div style={boxPercentStyle(activeBox, "#f59e0b", true)} />}
+    {draft && (
+      <FeedbackNotePopover
+        key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
+        draft={draft}
+        onCancel={onCancelDraft}
+        onExitMode={onExitMode}
+        onClearTarget={onClearTarget}
+        onCreated={onCreated}
+      />
+    )}
+  </>
+);
 
 const ActiveFeedbackLayer: React.FC<{
   stageRef: React.RefObject<HTMLDivElement | null>;
@@ -320,7 +312,7 @@ const ActiveFeedbackLayer: React.FC<{
   targetSource?: FeedbackTargetSource;
 }> = ({ stageRef, playerRef, fps, onExitMode, onCommentCreated, targetSource }) => {
   const safeFps = fps > 0 ? fps : 30;
-  const { draft, existingTargetLabel, setManualDraft, flagSelectedElement, cancelDraft, clearDraftTarget } =
+  const { draft, existingTargetLabel, setManualDraft, flagSelectedElement, flagCurrentFrame, cancelDraft, clearDraftTarget } =
     useActiveFeedbackDraft(playerRef, safeFps, targetSource);
   const { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp } = useStageBoxDrag({
     stageRef,
@@ -330,8 +322,6 @@ const ActiveFeedbackLayer: React.FC<{
     targetSource,
     onDraft: setManualDraft,
   });
-
-  const activeBox = dragBox ?? draft?.box ?? null;
 
   return (
     <div
@@ -343,24 +333,17 @@ const ActiveFeedbackLayer: React.FC<{
       onPointerCancel={cancelActiveDrag}
       onLostPointerCapture={cancelActiveDrag}
     >
-      {!draft ? (
-        <FlagHintBanner
-          targetLabel={existingTargetLabel}
-          onFlagSelected={flagSelectedElement}
-          onExitMode={onExitMode}
-        />
-      ) : null}
-      {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
-      {draft ? (
-        <FeedbackNotePopover
-          key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
-          draft={draft}
-          onCancel={cancelDraft}
-          onExitMode={onExitMode}
-          onClearTarget={clearDraftTarget}
-          onCreated={onCommentCreated}
-        />
-      ) : null}
+      <ActiveLayerContent
+        draft={draft}
+        activeBox={dragBox ?? draft?.box ?? null}
+        existingTargetLabel={existingTargetLabel}
+        onFlagSelected={flagSelectedElement}
+        onFlagCurrentFrame={flagCurrentFrame}
+        onExitMode={onExitMode}
+        onCancelDraft={cancelDraft}
+        onClearTarget={clearDraftTarget}
+        onCreated={onCommentCreated}
+      />
     </div>
   );
 };

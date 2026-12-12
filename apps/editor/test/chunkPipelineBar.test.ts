@@ -27,7 +27,7 @@ describe("ChunkPipelineBar helpers", () => {
       ["ready", "#10b981"],
       ["rendering", "#f59e0b"],
       ["stale", "#f43f5e"],
-      ["pending", "#334155"],
+      ["pending", "#526075"],
     ];
     for (const [status, expected] of cases) {
       expect(chunkStatusColor(status)).toBe(expected);

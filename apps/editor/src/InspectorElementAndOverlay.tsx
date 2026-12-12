@@ -376,7 +376,7 @@ export const OverlayInspectorView: React.FC<{
             }}
           >
             <img src={overlayMediaUrl(m.file)} alt="" width={56} height={28} style={{ height: 28, maxWidth: 56, width: "auto", objectFit: "contain" }} />
-            Swap image...
+            Swap image…
           </button>
         </div>
         <OverlayTimingSection m={m} edits={edits} />

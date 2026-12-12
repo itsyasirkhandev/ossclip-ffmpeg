@@ -35,7 +35,7 @@ export const GraphicEditorIcon: React.FC<GraphicEditorIconProps> = ({ paths, siz
     }}
   >
     {paths.map((d) => (
-      <path key={d} d={d} />
+      <path key={d} d={d} vectorEffect="non-scaling-stroke" />
     ))}
   </svg>
 );

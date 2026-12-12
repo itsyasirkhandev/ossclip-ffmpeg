@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useRef } from "react";
 import { onImeSafeEnter } from "./editorApi";
 import { ModalShell } from "./ModalShell";
 import { LibraryEditSvgColors } from "./LibraryEditSvgColors";
@@ -23,29 +23,53 @@ const ManagerTabs: React.FC<{
   tab: LibraryManagerTab;
   count: number;
   onChange: (t: LibraryManagerTab) => void;
-}> = ({ tab, count, onChange }) => (
-  <div style={tabsRow} role="tablist" aria-label="Library manager sections">
-    {(
-      [
-        { id: "browse", label: `Library (${count})` },
-        { id: "add", label: "Add File / URL" },
-        { id: "iconify", label: "Add from Iconify" },
-      ] as const
-    ).map((t) => (
-      <button
-        key={t.id}
-        type="button"
-        role="tab"
-        aria-selected={tab === t.id}
-        data-testid={`library-manager-tab-${t.id}`}
-        onClick={() => onChange(t.id)}
-        style={tab === t.id ? tabBtnActive : tabBtn}
-      >
-        {t.label}
-      </button>
-    ))}
-  </div>
-);
+}> = ({ tab, count, onChange }) => {
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const tabs = [
+    { id: "browse", label: `Library (${count})` },
+    { id: "add", label: "Add File / URL" },
+    { id: "iconify", label: "Add from Iconify" },
+  ] as const;
+
+  const handleTabKeyDown = (e: React.KeyboardEvent, index: number) => {
+    let nextIndex: number | null = null;
+    if (e.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") nextIndex = 0;
+    else if (e.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    const nextTab = tabs[nextIndex]!;
+    onChange(nextTab.id);
+    tabRefs.current[nextIndex]?.focus();
+  };
+
+  return (
+    <div style={tabsRow} role="tablist" aria-label="Library manager sections">
+      {tabs.map((t, index) => {
+        const active = tab === t.id;
+        return (
+          <button
+            key={t.id}
+            ref={(el) => {
+              tabRefs.current[index] = el;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            tabIndex={active ? 0 : -1}
+            data-testid={`library-manager-tab-${t.id}`}
+            onClick={() => onChange(t.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, index)}
+            style={active ? tabBtnActive : tabBtn}
+          >
+            {t.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const EditEntryForm: React.FC<{
   draft: EditDraft;
@@ -150,7 +174,9 @@ const LibraryEntryRow: React.FC<{
         <span style={formatBadge}>{entry.format}</span>
       </div>
       {entry.names.length > 1 ? (
-        <div style={aliasText}>Aliases: {entry.names.slice(1).join(", ")}</div>
+        <div style={aliasText} title={entry.names.slice(1).join(", ")}>
+          Aliases: {entry.names.slice(1).join(", ")}
+        </div>
       ) : null}
     </div>
     <div style={rowActions}>
@@ -396,10 +422,10 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClos
 
 const filterBar: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 };
 const filterPills: React.CSSProperties = { display: "flex", gap: 4 };
-const pillBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 5, color: "#A5A5B6", fontSize: 11, padding: "5px 8px", cursor: "pointer" };
+const pillBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 5, color: "#A5A5B6", fontSize: 11, padding: "5px 8px", cursor: "pointer" };
 const pillBtnActive: React.CSSProperties = { ...pillBtn, border: "1px solid #00E5A3", color: "#EDEDF2" };
-const listBox: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 8, marginTop: 12, maxHeight: 360, overflowY: "auto" };
-const entryRow: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, background: "#16161F", border: "1px solid #2C2C38", borderRadius: 6, padding: "8px 10px" };
+const listBox: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 8, marginTop: 12, maxHeight: 360, overflowY: "auto", overscrollBehavior: "contain" };
+const entryRow: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, background: "#16161F", border: "1px solid var(--border-input)", borderRadius: 6, padding: "8px 10px" };
 const thumbWrap: React.CSSProperties = { width: 44, height: 44, borderRadius: 4, background: "#1A1A24", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
 const rowImg: React.CSSProperties = { width: 40, height: 40, objectFit: "contain" };
 const entryMeta: React.CSSProperties = { flex: 1, minWidth: 0 };
@@ -414,11 +440,11 @@ const editHeader: React.CSSProperties = { display: "flex", justifyContent: "spac
 const inlineFields: React.CSSProperties = { display: "flex", gap: 8 };
 const checkboxLabel: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#C5C5D2", cursor: "pointer" };
 const actionRow: React.CSSProperties = { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 4 };
-const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, padding: "7px 10px", color: "#EDEDF2", fontSize: 13 };
+const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, padding: "7px 10px", color: "#EDEDF2", fontSize: 13 };
 const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#A5A5B6" };
-const primaryBtn: React.CSSProperties = { background: "#00E5A3", color: "#0B0B10", border: "none", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
-const secondaryBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 6, color: "#C5C5D2", fontSize: 12, padding: "5px 10px", cursor: "pointer" };
-const dangerBtn: React.CSSProperties = { background: "#FF5C5C", border: "none", borderRadius: 6, color: "#0B0B10", fontSize: 12, fontWeight: 600, padding: "5px 10px", cursor: "pointer" };
+const primaryBtn: React.CSSProperties = { background: "#00E5A3", color: "var(--bg-app)", border: "none", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
+const secondaryBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, color: "#C5C5D2", fontSize: 12, padding: "5px 10px", cursor: "pointer" };
+const dangerBtn: React.CSSProperties = { background: "#FF5C5C", border: "none", borderRadius: 6, color: "var(--bg-app)", fontSize: 12, fontWeight: 600, padding: "5px 10px", cursor: "pointer" };
 const dangerGhostBtn: React.CSSProperties = { background: "transparent", border: "1px solid #4A2830", borderRadius: 6, color: "#FF6B6B", fontSize: 12, padding: "5px 10px", cursor: "pointer" };
 const muted: React.CSSProperties = { fontSize: 12, color: "#8B8B9E", padding: "10px 0" };
 const errorStyle: React.CSSProperties = { marginTop: 10, fontSize: 12, color: "#FF6B6B" };

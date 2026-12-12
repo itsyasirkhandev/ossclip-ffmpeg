@@ -54,6 +54,7 @@ const list: React.CSSProperties = {
   listStyle: "none",
   maxHeight: MENU_MAX_HEIGHT,
   overflowY: "auto",
+  overscrollBehavior: "contain",
 };
 const itemRow: React.CSSProperties = {
   display: "flex",
@@ -100,6 +101,22 @@ function shouldRestoreDisplayOnKey(
   return isUnselectedOpenEnter(e, isOpen, highlightedIndex);
 }
 
+function filterFontOptions(value: string, current: FontOption, query: string): FontOption[] {
+  const all: FontOption[] = optionFor(value) ? [...FONT_OPTIONS] : [current, ...FONT_OPTIONS];
+  const q = query.trim().toLowerCase();
+  return q === "" ? all : all.filter((o) => o.name.toLowerCase().includes(q));
+}
+
+function popoverPlacementStyle(flip: boolean, isOpen: boolean): React.CSSProperties {
+  const anchor = flip ? { bottom: "calc(100% + 4px)" } : { top: "calc(100% + 4px)" };
+  return {
+    ...popover,
+    ...anchor,
+    transformOrigin: flip ? "bottom left" : "top left",
+    display: isOpen ? "block" : "none",
+  };
+}
+
 export const FontCombobox: React.FC<{
   label: string;
   value: string;
@@ -116,11 +133,7 @@ export const FontCombobox: React.FC<{
   const wrapRef = useRef<HTMLDivElement | null>(null);
   const [flip, setFlip] = useState(false);
 
-  const items = useMemo<FontOption[]>(() => {
-    const all: FontOption[] = optionFor(value) ? [...FONT_OPTIONS] : [current, ...FONT_OPTIONS];
-    const q = query.trim().toLowerCase();
-    return q === "" ? all : all.filter((o) => o.name.toLowerCase().includes(q));
-  }, [current, query, value]);
+  const items = useMemo<FontOption[]>(() => filterFontOptions(value, current, query), [current, query, value]);
 
   const {
     isOpen,
@@ -178,13 +191,7 @@ export const FontCombobox: React.FC<{
         <span style={caret} aria-hidden="true">
           ▾
         </span>
-        <div
-          style={{
-            ...popover,
-            ...(flip ? { bottom: "calc(100% + 4px)" } : { top: "calc(100% + 4px)" }),
-            display: isOpen ? "block" : "none",
-          }}
-        >
+        <div style={popoverPlacementStyle(flip, isOpen)}>
           <ul {...getMenuProps()} className="ossclip-scroll-list" style={list}>
             {isOpen
               ? items.map((item, index) => (

@@ -306,7 +306,7 @@ function computeHeaderMeta(
   cueWindow: { startSec: number; endSec: number } | null,
   windowWordCount: number,
 ): { headerRange: string | null; wordCount: number; refusal: string | null; selectionText?: string; notes: readonly string[] } {
-  const headerRange = cueWindow === null ? null : `${clockText(cueWindow.startSec)} - ${clockText(cueWindow.endSec)}`;
+  const headerRange = cueWindow === null ? null : `${clockText(cueWindow.startSec)}–${clockText(cueWindow.endSec)}`;
   if (p.mode === "add") {
     return {
       headerRange,

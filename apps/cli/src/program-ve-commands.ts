@@ -75,7 +75,7 @@ export function registerVeCommands(program: Command): void {
         await runFeedbackCommand(resolved, { action: "apply", json: opts.json === true });
         return;
       }
-      if (!target) throw new Error("missing comment id: ve feedback resolve <id> [workdir]");
+      if (!target) throw new Error("Missing comment ID. Run `ossclip feedback list` to find an ID, then pass `ossclip feedback resolve <id> [workdir]`.");
       const resolved = await resolveWorkdirArgument(workdir ?? ".", "feedback resolve");
       await runFeedbackCommand(resolved, { action: "resolve", id: target, json: opts.json === true });
     });
