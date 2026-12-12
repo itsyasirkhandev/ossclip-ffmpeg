@@ -5,23 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>ossclip — turn a talking-head take into a finished short, locally</title>
 <meta name="description" content="A local-first CLI video producer: cuts silence and fillers, word-timed captions, face-aware framing, LLM-planned code-rendered graphics, and a direct-manipulation editor. Local transcription and rendering." />
-<link rel="canonical" href="https://ahsanayaz.github.io/ossclip/" />
+<link rel="canonical" href="https://itsyasirkhandev.github.io/ossclip-ffmpeg/" />
 
 <!-- Link previews (R22 §110). Absolute URLs on purpose: a relative og:image
      is ignored by most unfurlers, so the card would silently not appear. -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="ossclip" />
-<meta property="og:url" content="https://ahsanayaz.github.io/ossclip/" />
+<meta property="og:url" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/" />
 <meta property="og:title" content="ossclip — a talking-head take in, a finished short out, locally" />
 <meta property="og:description" content="Cuts silence and fillers, word-timed captions, face-aware framing, and LLM-planned on-screen graphics rendered as code. Transcription and rendering stay on your machine." />
-<meta property="og:image" content="https://ahsanayaz.github.io/ossclip/assets/social-card.png" />
+<meta property="og:image" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/assets/social-card.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
 <meta property="og:image:alt" content="ossclip — a talking-head take in, a finished short out, locally" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="ossclip — a talking-head take in, a finished short out, locally" />
 <meta name="twitter:description" content="Cuts silence and fillers, word-timed captions, face-aware framing, and LLM-planned on-screen graphics rendered as code. Local transcription and rendering." />
-<meta name="twitter:image" content="https://ahsanayaz.github.io/ossclip/assets/social-card.png" />
+<meta name="twitter:image" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/assets/social-card.png" />
 <meta name="theme-color" content="#0B0B0E" />
 <style>
   :root {
@@ -86,6 +86,9 @@
   .shot { display: block; width: 100%; max-width: 100%; height: auto; border: 1px solid var(--border2); border-radius: 10px; margin: 18px 0 6px; }
   .caption { font-size: 12.5px; color: var(--dim); margin: 0 0 20px; }
   .foot { margin-top: 70px; padding-top: 18px; border-top: 1px solid var(--border); font-size: 12px; color: var(--dim); }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+  }
   @media (max-width: 860px) {
     nav.side { display: none; }
     main { padding: 24px 20px 60px; }
@@ -94,10 +97,10 @@
 </head>
 <body>
 <div class="layout">
-<nav class="side">
+<nav class="side" aria-label="Documentation navigation">
   <div class="brand">ossclip</div>
   <div class="tag">a talking-head take in, a finished short out — locally</div>
-  <a class="gh" href="https://github.com/AhsanAyaz/ossclip"><span class="star">★</span> GitHub <span class="gh-stars" hidden></span></a>
+  <a class="gh" href="https://github.com/itsyasirkhandev/ossclip-ffmpeg"><span class="star">★</span> GitHub <span class="gh-stars" hidden></span></a>
   <div class="group">start</div>
   <a href="#install">Install</a>
   <a href="#quickstart">Quick start</a>
@@ -113,6 +116,7 @@
   <a href="#components">Scene components</a>
   <a href="#layouts">Layouts</a>
   <a href="#flags">produce flags</a>
+  <a href="#ve-agent">Agent workflow (ve)</a>
   <a href="#analyze">analyze</a>
   <a href="#publish">publish</a>
   <a href="#config">Configuration</a>
@@ -122,12 +126,12 @@
 <main>
 
 <h1>ossclip<span class="dot">.</span></h1>
-<p class="lede">A local-first CLI that turns a talking-head take into a finished short: filler words and dead air cut, word-timed kinetic captions, face-aware framing, and <strong>LLM-planned, code-rendered on-screen graphics</strong> — title cards, stat cards, diagrams, terminal and chat mockups — planned against a hand-built, Zod-typed scene library. Plus an opt-in cover image sized for the platform.</p>
-<p><strong>Your footage never leaves your machine.</strong> Transcription is local (whisper.cpp), rendering is local (Remotion); the only network calls are the LLM planning ones — on your own API key, or on your existing Claude Code subscription. One opt-in exception, off unless you configure it: <a href="#tut-remote-whisper">remote transcription</a>, for a machine whose CPU makes whisper the whole cost of a run.</p>
+<p class="lede">A local-first CLI (<code>ossclip</code> / <code>ve</code>) that turns a talking-head take or screen recording into a finished video: filler words and dead air cut, word-timed kinetic captions, face-aware framing, and <strong>LLM-planned, code-rendered on-screen graphics</strong> — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — planned against 18 Zod-typed scene components. Plus an opt-in cover image sized for the platform.</p>
+<p><strong>Your footage never leaves your machine.</strong> Transcription is local (whisper.cpp), rendering is local via a fast native <strong>FFmpeg</strong> pipeline with <strong>Remotion</strong> Studio parity; the only network calls are the LLM planning ones — on your own API key, or on your existing Google Antigravity / Claude Code subscription. One opt-in exception, off unless you configure it: <a href="#tut-remote-whisper">remote transcription</a>, for a machine whose CPU makes whisper the whole cost of a run.</p>
 <p>Scope, honestly: ossclip is at its best <strong>polishing a take you have already cut down</strong>. For long-form input, <code>--clip &lt;seconds&gt;</code> selects the single strongest window (the producer's judgement, sentence-snapped) and produces only that — one clip, not N. Without it, 20 minutes in is a polished 20 minutes out.</p>
 <p>AI can make mistakes: the cut, captions and graphics are generated — review the output before publishing.</p>
 <span class="status">working end to end · pre-1.0</span>
-<a class="gh" href="https://github.com/AhsanAyaz/ossclip"><span class="star">★</span> Star on GitHub <span class="gh-stars" hidden></span></a>
+<a class="gh" href="https://github.com/itsyasirkhandev/ossclip-ffmpeg"><span class="star">★</span> Star on GitHub <span class="gh-stars" hidden></span></a>
 
 <!-- Video, not the GIF: the site can play one, and it is a fifth the size at
      twice the resolution. The GIF still exists for the README, where GitHub
@@ -183,8 +187,11 @@ ossclip doctor
 # Open the editor over what a run produced (bare `edit` opens a project picker)
 ossclip edit "&lt;work directory&gt;"
 
-# Landscape (YouTube/desktop) instead of the 9:16 default
-ossclip produce input.mp4 --produce --aspect 16:9 -o out.mp4</code></pre>
+# Landscape (YouTube/desktop) or source aspect instead of the 9:16 default
+ossclip produce input.mp4 --produce --aspect 16:9 -o out.mp4
+
+# Screen recording with Screen Taste Director & PII/secret redaction
+ossclip produce demo.mp4 --aspect 16:9 --source-fit contain --screen-taste --redact --redact-pii -o demo-out.mp4</code></pre>
 
 <h2 id="tutorials">Tutorials</h2>
 <p>Four walkthroughs, one per use case. Each is the shortest honest path — real commands, what you'll see, and the trap you'd otherwise hit. All of them assume <a href="#install">install</a> is done and <code>ossclip doctor</code> is green.</p>
@@ -196,7 +203,7 @@ ossclip produce take.mp4 --produce -o short.mp4</code></pre>
 <ol>
   <li>The run narrates itself: transcription, the measured silence threshold, every cut with a reason, the LLM's beat sheet, then the render. The same account is written to <code>report.txt</code> beside the video.</li>
   <li>First runs are dominated by the render — measured at ~85% of wall time. A 7-minute take is roughly a coffee; re-runs answer from the work directory's cache and are near-instant.</li>
-  <li>When it finishes you get <code>short.mp4</code>, a cover JPEG, and an offer to open the editor. Take it: drag what the cut got wrong, retype a caption, delete a scene — your edits live in <code>overrides.json</code> and survive every re-run — each anchored to the words it was made against, so it follows its moment even when a re-plan renumbers the scenes.</li>
+  <li>When it finishes you get <code>short.mp4</code> (add <code>--cover short.cover.jpg</code> for a cover JPEG), and an offer to open the editor. Take it: drag what the cut got wrong, retype a caption, delete a scene — your edits live in <code>overrides.json</code> and survive every re-run — each anchored to the words it was made against, so it follows its moment even when a re-plan renumbers the scenes.</li>
 </ol>
 <div class="note"><strong>No LLM key? Drop <code>--produce</code>.</strong> Cut + captions run fully local, no network. And if you're unsure of any flag, run bare <code>ossclip</code> — the wizard asks, then prints the exact command it's about to run, which is also how you learn the flags.</div>
 
@@ -266,7 +273,7 @@ ossclip produce myvideo.mp4</code></pre>
   <li><strong>Captions</strong> — word-timed kinetic captions with an active-word highlight, routed around the platform's safe areas, the active graphic, and any text burned into the source.</li>
   <li><strong>Producer</strong> — the LLM plans a beat sheet and scenes against the component library, steered by a measured framing brief (a wide band never lands on a close-up), grounded against the transcript so a stat it prints is a stat that was said.</li>
   <li><strong>Verify</strong> — layouts that would crop the head are repaired, graphics route around the source's own on-screen text, on-screen copy is reconciled with the captions.</li>
-  <li><strong>Render</strong> — Remotion, locally, plus a cover JPEG at the OUTPUT's aspect: 9:16 framed for the profile grid's square crop, 16:9 framed as a thumbnail shown whole. With <code>--produce</code> the cover carries the hook text; without it, the sharpness-scored face frame ships on its own.</li>
+  <li><strong>Render</strong> — fast native FFmpeg pipeline with Remotion Studio parity, locally, plus an opt-in cover JPEG (<code>--cover &lt;path&gt;</code>) at the OUTPUT's aspect: 9:16 framed for the profile grid's square crop, 16:9 framed as a thumbnail shown whole. With <code>--produce</code> the cover carries the hook text; without it, the sharpness-scored face frame ships on its own.</li>
 </ul>
 
 <h2 id="workdir">The work directory</h2>
@@ -275,14 +282,14 @@ ossclip produce myvideo.mp4</code></pre>
 <div class="note"><strong>Edits survive re-runs.</strong> Everything you change in the editor lands in <code>overrides.json</code> — a file the producer never writes. Re-running <code>produce</code> re-plans the video and keeps your edits. Re-rendering from the editor replays the <em>same configuration</em> as the recorded run — flags, aspect, and provider (the resolved provider is pinned into <code>command.json</code>, so an env-detected choice can't drift).</div>
 
 <h2 id="providers">Models &amp; cost</h2>
-<p>Without <code>--llm</code>, ossclip picks: the Google Antigravity CLI (<code>agy</code>) → the Claude Code CLI (both subscription auth — plan usage, not API credits) → <code>GEMINI_API_KEY</code> → <code>ANTHROPIC_API_KEY</code>. Calls are tiered: editorial judgement (the beat sheet, transcript repair) goes to the main model; mechanical calls go to a smaller sibling.</p>
+<p>Without <code>--llm</code>, ossclip picks: the Google Antigravity CLI (<code>agy</code>) → the Claude Code CLI (both subscription auth — plan usage, not API credits) → <code>GEMINI_API_KEY</code> → <code>ANTHROPIC_API_KEY</code> → the Claude Code CLI fallback. On <code>antigravity</code> and <code>gemini</code> (defaulting to Gemini 4 Hydrogen low with 3.5 Flash Lite fallback), ossclip builds a lightweight <code>director-proxy.mp4</code> so the model reads on-screen text and visual context alongside the transcript. Calls are tiered: editorial judgement (the beat sheet, transcript repair) goes to the main model; mechanical calls go to a smaller sibling.</p>
 <pre><code>▸ llm: 3 calls · 130,749 in / 8,321 out tokens · ~$0.72 of API-rate work, covered by the subscription · 92s</code></pre>
 <p>Reported token counts are exact where the provider reports them and marked <code>(est)</code> where derived; a model with no known price gets tokens and <strong>no cost guess</strong>. Per-call breakdown in <code>report.txt</code>, raw records in <code>usage.json</code>.</p>
 
 <h2 id="editor">Editing</h2>
 <img class="shot" src="./assets/editor-preview.gif" alt="The ossclip editor: preview, transform handles, inspector and timeline" />
 <p class="caption">Select, drag, retype — every edit lands in <code>overrides.json</code>, which the producer never overwrites, anchored to the words it was made against.</p>
-<pre><code>ossclip edit "&lt;work directory&gt;"     # opens http://127.0.0.1:5174
+<pre><code>ossclip edit "&lt;work directory&gt;"     # opens http://127.0.0.1:5174 (--tunnel for remote review)
 ossclip edit                        # bare: pick from recent projects, or browse</code></pre>
 <div class="cards">
   <div class="card"><b>Direct manipulation</b><span>Click to select, drag to move, corner handles to resize, panel fields for precision. Graphic boxes, elements, video framing, pip bubble — every element on every component is grabbable.</span></div>
@@ -299,6 +306,10 @@ ossclip edit                        # bare: pick from recent projects, or browse
   <div class="card"><b>Preview</b><span>Fills the window in either aspect; ⌘+scroll zooms the view 25%–800% — magnify to inspect or shrink to arrange, never an edit — and ⌥-drag pans.</span></div>
   <div class="card"><b>Projects</b><span>Undo/redo in the top bar, and Open switches projects in place: recent produce runs plus a folder browser, no server restart.</span></div>
   <div class="card"><b>Getting out of the way</b><span>A press on the empty dark area around the player — or on the sidebar's empty run below its last section — clears the selection, like every canvas app. The sidebar resizes by dragging its left edge, 220–560px, remembered per browser.</span></div>
+  <div class="card"><b>Marker lane &amp; retake dismissal</b><span>Every silence, pause, filler, and retake cut appears as a labeled chip above the ruler. Click a chip to keep it as a KEPT block, or right-click → <em>Not a retake — remove marker</em> so it survives every re-produce.</span></div>
+  <div class="card"><b>Spatial frame-pinned feedback</b><span>Flag any frame or element directly on the canvas to save an annotated PNG (<code>feedback/&lt;id&gt;.png</code>), then apply revisions with AI or inspect/resolve via <code>ve feedback</code>.</span></div>
+  <div class="card"><b>Bg Render &amp; Fast Export</b><span>Background chunk pipelining and fast native FFmpeg export with 1:1 parity for cuts, <code>.cube</code> LUTs, and loudnorm audio mastering.</span></div>
+  <div class="card"><b>Iconify &amp; SFX</b><span>Search Iconify logos directly on <code>TechBadge</code> scenes, and add, swap, or adjust per-placement gain on sound effects.</span></div>
   <div class="card"><b>Publish</b><span>The <code>ossclip publish</code> panel with checkboxes: pick accounts, per-platform captions, YouTube privacy, schedule or send. Channels the video is too long for are grayed out with the cap named. See <a href="#publish">publish</a>.</span></div>
 </div>
 
@@ -336,17 +347,26 @@ ossclip edit                        # bare: pick from recent projects, or browse
   <tr><td>?</td><td>the in-app reference</td></tr>
 </table>
 
-<h2 id="components">Scene components</h2>
+<h2 id="components">Scene components (18)</h2>
 <div class="cards">
   <div class="card"><b>TitleCard</b><span>The headline moment — eyebrow, title, an emphasized stat, subtitle.</span></div>
-  <div class="card"><b>StatCard</b><span>One number that matters: label | value, optional caption.</span></div>
+  <div class="card"><b>StatCard</b><span>One number that matters: label | value, optional caption, optional inverted emphasis.</span></div>
   <div class="card"><b>RuleCard</b><span>A kicker and a rule to live by, optionally with a struck counter-line.</span></div>
   <div class="card"><b>StrikethroughReveal</b><span>Negation/contrast — big words, struck lines, or ✗/✓ verdict marks per line.</span></div>
   <div class="card"><b>BulletList</b><span>An enumeration — one bullet per listed item, optional kicker title.</span></div>
   <div class="card"><b>FlowDiagram</b><span>A causal chain as chips with arrows (TEAM → AI AGENTS → CHURN).</span></div>
   <div class="card"><b>TerminalMock</b><span>Stylized terminal windows for anything about running code or agents.</span></div>
   <div class="card"><b>ChatMock</b><span>A chat exchange, or the single comment-CTA bubble.</span></div>
-  <div class="card"><b>ScreenshotFrame</b><span>A framed screenshot look with a label chip.</span></div>
+  <div class="card"><b>ScreenshotFrame</b><span>A framed screenshot look with a label chip and optional Ken Burns motion.</span></div>
+  <div class="card"><b>IsometricDiagram</b><span>Dark-mode animated isometric 3D technical architecture diagram (nodes, edges, callouts).</span></div>
+  <div class="card"><b>TechBadge</b><span>Floating animated tech/brand callout pill with built-in icon or Iconify logo, title, and subtitle.</span></div>
+  <div class="card"><b>ValidationChecklist</b><span>Animated verification checklist card with per-item check, cross, or pending states.</span></div>
+  <div class="card"><b>UploadProgress</b><span>Animated progress bar card for uploads, builds, deployments, or transfers.</span></div>
+  <div class="card"><b>CodeCard</b><span>Compact code snippet or before/after diff card with add, remove, and highlight lines.</span></div>
+  <div class="card"><b>KeyShortcut</b><span>Animated keyboard shortcut keycaps with action label and optional subtitle.</span></div>
+  <div class="card"><b>AnnotationSpotlight</b><span>Animated SVG highlight box, arrow, or underline with optional spotlight dim over screen recordings.</span></div>
+  <div class="card"><b>MetricChart</b><span>Animated bar or line chart with a ticking number counter for metrics and benchmarks.</span></div>
+  <div class="card"><b>SplitCompare</b><span>Two-column Before vs After or Old vs New comparison card.</span></div>
 </div>
 <p>Every component sizes its type to the slot it is given (nothing overflows the platform-safe area), animates in with a staggered rise, and leaves through a uniform exit fade. All text on them is editable in place.</p>
 
@@ -369,8 +389,8 @@ ossclip edit                        # bare: pick from recent projects, or browse
   <tr><td>--clip &lt;seconds&gt;</td><td>produce only the strongest ~N-second window of a long take, sentence-snapped (requires --produce; a short-enough source is produced whole). The report says what was chosen and why</td></tr>
   <tr><td>--intent "&lt;text&gt;"</td><td>what the video should be — steers the producer's editorial choices</td></tr>
   <tr><td>--speaker "&lt;who&gt;"</td><td>who is on camera — helps repair recognise a mangled name</td></tr>
-  <tr><td>--cleanup &lt;level&gt;</td><td><em>exact | light | standard | aggressive</em> — how hard to cut silence and fillers</td></tr>
-  <tr><td>--aspect &lt;ratio&gt;</td><td><em>9:16</em> (default) or <em>16:9</em> — landscape export with landscape-native layouts</td></tr>
+  <tr><td>--cleanup &lt;level&gt;</td><td><em>exact | light | standard | aggressive | tight</em> — how hard to cut silence and fillers</td></tr>
+  <tr><td>--aspect &lt;ratio&gt;</td><td><em>9:16</em> (default), <em>16:9</em>, or <em>original</em> — landscape or source-aspect export with aspect-native layouts</td></tr>
   <tr><td>--source-fit &lt;mode&gt;</td><td><em>cover</em> crops to fill; <em>contain</em> shows the whole frame inset — the landscape-source escape hatch</td></tr>
   <tr><td>--resolution &lt;height&gt;</td><td><em>1080</em> (default) | <em>1440</em> | <em>2160</em> | <em>auto</em> — <em>auto</em> keeps the pixels a 4K source still has after the crop, never under 1080p, capped at 2160. Config key <code>"resolution"</code></td></tr>
   <tr><td>--color-grade &lt;look&gt;</td><td>a preset (<em>talking-head | teal-orange | filmic-fade | cwa | punchy | mono</em>) or a <code>.cube</code> LUT filename from <code>~/.ossclip/luts</code>. <em>--no-color-grade</em> is a hard off. See <a href="#grading">Color grading</a></td></tr>
@@ -398,6 +418,15 @@ ossclip edit                        # bare: pick from recent projects, or browse
   <tr><td>--no-captions</td><td>no burned-in captions — everything else intact. The CTA keyword styling rides the caption track, so it goes too</td></tr>
   <tr><td>--no-jump-cuts / --add-jump-cuts</td><td>the subtle punch-in zooms that conceal jump cuts, off or forced on. Narrower than <em>--no-zoom</em>; a screen share is never punched either way</td></tr>
   <tr><td>--no-zoom</td><td>static camera: no idle push, no cut punch-in — for close framings where any motion crops the head. Per-scene control stays in the editor</td></tr>
+  <tr><td>--subject-tracking</td><td>run face detection per kept span to classify face vs. screen independently</td></tr>
+  <tr><td>--audio-enhance &lt;preset&gt;</td><td><em>off</em> (default) | <em>clean</em> | <em>studio</em> — deterministic denoise, EQ, de-ess, and EBU R128 loudness normalization</td></tr>
+  <tr><td>--caption-theme &lt;preset&gt;</td><td><em>default | founder | punch | boxed | minimal</em> — visual style preset for burned-in captions</td></tr>
+  <tr><td>--choreograph-captions</td><td>group captions into semantic phrases (<em>hook, body, impact</em>) and emphasize key words</td></tr>
+  <tr><td>--screen-taste</td><td>run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlights, and contextual PII blur (pair with <code>--instructions &lt;path&gt;</code>)</td></tr>
+  <tr><td>--redact / --redact-pii</td><td>opt-in OCR scan to blur/pixelate exposed API keys, secrets (<code>--redact-text</code>, <code>--redact-pattern</code>), and PII (<code>--redact-style blur|pixelate|solid</code>)</td></tr>
+  <tr><td>--no-llm</td><td>disable all internal LLM calls for deterministic <code>--scenes</code> / <code>--screen-plan</code> / <code>--chapters</code> / <code>--cuts</code> agent runs</td></tr>
+  <tr><td>--crf / --preset</td><td>x264 quality (default <code>18</code>) and encoding speed preset (default <code>veryfast</code>)</td></tr>
+  <tr><td>--mezzanine / --no-mezzanine</td><td>re-encode a dense-keyframe mezzanine before rendering vs. rendering directly from source (default: <code>--no-mezzanine</code>)</td></tr>
   <tr><td>--noise-db &lt;db&gt;</td><td>override the measured silence threshold, e.g. <em>-30</em></td></tr>
   <tr><td>--cover &lt;path&gt;</td><td>write a cover image beside the video — off by default, so an untyped run and the produce wizard write none. <em>--no-cover</em> still parses and does nothing</td></tr>
   <tr><td>--cover-text-reset</td><td>use this run's generated cover headline even if <code>ossclip cover --text</code> set one — that headline is user-owned and kept by default</td></tr>
@@ -423,6 +452,19 @@ ossclip produce take.mp4 --produce --sfx-level meme      # implies --sfx</code><
 <p>The library is a bundled CC0 starter pack (whooshes, a riser, ding, pop, click, error buzz, plus the meme three). Your own packs live in <code>~/.ossclip/sfx/&lt;pack&gt;/pack.json</code> — a <code>whenToUse</code> line per sound, which is the menu entry the model plans against — and a user pack beats the bundled one on a shared id. <code>"sfxBundledPack": false</code> in <code>~/.ossclip/config.json</code> takes the starter pack out of the menu entirely, for someone who wants only their own sounds. <code>"sfx"</code> and <code>"sfxLevel"</code> are the config keys for the flags themselves.</p>
 <p>Placements are anchored to <strong>words</strong>, not timecodes, so they survive the next re-cut — and the editor owns them from there: see the SFX lane in <a href="#editor">Editing</a>.</p>
 
+<h2 id="ve-agent">Agent workflow (<code>ve</code>)</h2>
+<p>The CLI is also available as <code>ve</code> (<code>pnpm ve ...</code> in a checkout, or <code>ve</code> when installed globally). Deterministic media commands run with zero internal LLM calls (<code>--no-llm</code>) so an external AI agent can handle editorial taste:</p>
+<table>
+  <tr><th>command</th><th>what it does</th></tr>
+  <tr><td>ve sync &lt;video&gt; &lt;audio&gt;</td><td>GCC-PHAT cross-correlation audio-video sync and mux (<code>--max-offset</code>, <code>--dry-run</code>, <code>--audio-enhance</code>, <code>--json</code>)</td></tr>
+  <tr><td>ve audio &lt;input&gt;</td><td>deterministic audio mastering: denoise, EQ, de-ess, and EBU R128 loudness normalization (<code>--preset clean|studio|off</code>)</td></tr>
+  <tr><td>ve transcribe &lt;input&gt; --groq --json</td><td>fast Groq Whisper (<code>GROQ_API_KEY</code>, auto-chunked &gt;24&nbsp;MB) emitting <code>workdir</code>, indexed <code>words</code>, and <code>cutCandidates</code></td></tr>
+  <tr><td>ve schema scenes --json</td><td>print the exact <code>Scene[]</code> JSON schema, component prop limits, and layout rules</td></tr>
+  <tr><td>ve diagram &lt;spec.json&gt; -o out.mp4</td><td>render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec</td></tr>
+  <tr><td>ve feedback list / resolve</td><td>inspect or resolve spatial frame-pinned comments left in <code>ve edit</code> (with annotated <code>feedback/&lt;id&gt;.png</code>)</td></tr>
+  <tr><td>ve produce &lt;input&gt; --no-llm ...</td><td>deterministic render from agent-authored <code>--transcript</code>, <code>--scenes</code>, <code>--screen-plan</code>, <code>--chapters</code>, and <code>--cuts</code></td></tr>
+</table>
+
 <h2 id="analyze">analyze — cut suggestions in your own editor</h2>
 <p>For editors who already have a workflow and just want the analysis: <code>ossclip analyze &lt;input&gt;</code> runs the pipeline up to the cut report — <strong>no LLM, no render</strong>, so it finishes in roughly transcription time — and writes a marker file your NLE imports. Every marker is a <strong>span</strong> covering the whole suggested cut (where it starts <em>and</em> where content resumes), named in the report's vocabulary: <code>silence −1.77s (conf 0.95)</code>. Nothing is cut for you — they are labels to review. Pauses the analyzer <em>detected but kept</em> export too (<code>pause 0.40s (kept)</code>), so a gap you can see in your waveform is never unexplained.</p>
 <p>Each NLE reads a different dialect — Premiere does not read modern fcpxml at all, and Resolve's fcpxml import silently drops markers — so pick the format for yours:</p>
@@ -430,6 +472,8 @@ ossclip produce take.mp4 --produce --sfx-level meme      # implies --sfx</code><
   <tr><th>format</th><th>for</th><th>how to import</th></tr>
   <tr><td>--format premiere-xml</td><td>Premiere Pro</td><td>File → Import → pick the <code>.xml</code>; relink the media if it shows offline. Markers land at the sequence level <em>and</em> on the clip — the clip-level ones are anchored to the footage, so they survive your own razor cuts and ripple deletes</td></tr>
   <tr><td>--format resolve-edl</td><td>DaVinci Resolve</td><td>import the timeline first, then Media Pool → right-click the timeline → Timelines → Import → <strong>Timeline Markers from EDL</strong>. Colour-coded by reason: silence Blue, pause Sky, filler Yellow, retake Red, kept pauses Lavender</td></tr>
+  <tr><td>--format premiere-project</td><td>Premiere Pro (full sequence)</td><td>Sequence with cuts, camera keyframes, and <code>.srt</code> captions</td></tr>
+  <tr><td>--format cut-clip</td><td>Raw cut clip</td><td>Direct cut export without overlays or captions</td></tr>
   <tr><td>--format fcpxml (default)</td><td>Final Cut Pro</td><td>File → Import → XML</td></tr>
 </table>
 <p><code>--out &lt;path&gt;</code> overrides the destination (default: beside the input). The analysis flags above — <code>--cleanup</code>, <code>--blooper-marker</code>, <code>--whisper-model</code> — all apply. <code>analyse</code> works too.</p>
@@ -472,7 +516,7 @@ DO_NOT_TRACK=1           # the ecosystem-wide standard, honored too</code></pre>
 
 <h2 id="licensing">Licensing</h2>
 <p>ossclip's own code is <strong>MIT</strong> — see the repo's <code>LICENSE</code>.</p>
-<p>Rendering uses <a href="https://www.remotion.dev/">Remotion</a>, which is <strong>source-available under its own two-tier licence</strong>, not MIT: free for individuals, non-profits, and for-profit companies up to the size stated in its terms; larger for-profit companies need a paid <a href="https://www.remotion.dev/license">Remotion Company Licence</a>. If you use ossclip inside a company, check <a href="https://github.com/remotion-dev/remotion/blob/main/LICENSE.md">Remotion's LICENSE</a> — its terms are authoritative.</p>
+<p>Default rendering runs via a native <strong>FFmpeg</strong> pipeline, with <a href="https://www.remotion.dev/">Remotion</a> Studio parity (<code>ossclip studio</code>). Remotion is <strong>source-available under its own two-tier licence</strong>, not MIT: free for individuals, non-profits, and for-profit companies up to the size stated in its terms; larger for-profit companies need a paid <a href="https://www.remotion.dev/license">Remotion Company Licence</a>. If you use ossclip inside a company, check <a href="https://github.com/remotion-dev/remotion/blob/main/LICENSE.md">Remotion's LICENSE</a> — its terms are authoritative.</p>
 
 <div class="foot">
   ossclip is built findings-first: every fix traces to a numbered defect from a real render — the running log lives in <code>docs/PHASE1-FINDINGS.md</code>. This page: <code>docs/site/index.html</code>, self-contained, ready for GitHub Pages.
@@ -495,7 +539,7 @@ DO_NOT_TRACK=1           # the ecosystem-wide standard, honored too</code></pre>
     var cached = JSON.parse(sessionStorage.getItem("ossclip-stars") || "null");
     if (cached && Date.now() - cached.t < 36e5) { show(cached.n); return; }
   } catch (e) {}
-  fetch("https://api.github.com/repos/AhsanAyaz/ossclip")
+  fetch("https://api.github.com/repos/itsyasirkhandev/ossclip-ffmpeg")
     .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
     .then(function (d) {
       if (typeof d.stargazers_count !== "number") return;
