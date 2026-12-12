@@ -1,12 +1,11 @@
-import React from "react";
+import React, { useRef } from "react";
 import { formatFeedbackTime, type FeedbackComment } from "./feedbackApi";
+import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
 
 const drawerStyle: React.CSSProperties = {
-  position: "absolute",
-  top: 38,
-  left: 0,
   width: 340,
   maxHeight: 320,
+  boxSizing: "border-box",
   overflowY: "auto",
   overscrollBehavior: "contain",
   background: "var(--bg-modal)",
@@ -277,7 +276,43 @@ const FeedbackDrawerStatus: React.FC<{
   );
 };
 
+function summarizeFeedbackState(
+  comments: readonly FeedbackComment[],
+  loading: boolean,
+  error: string | null,
+  hasApply: boolean,
+) {
+  let openCount = 0;
+  for (const c of comments) {
+    if (c.status === "open") openCount++;
+  }
+  return {
+    openCount,
+    showApply: hasApply && openCount > 0,
+    isEmpty: !loading && !error && comments.length === 0,
+  };
+}
+
+function measureFeedbackDrawer(
+  targetEl: HTMLDivElement,
+  anchorRef?: React.RefObject<HTMLButtonElement | null>,
+) {
+  const anchorEl = anchorRef?.current ?? targetEl.parentElement;
+  if (!anchorEl) return null;
+  const anchorRect = anchorEl.getBoundingClientRect();
+  const drawerRect = targetEl.getBoundingClientRect();
+  return computePopoverPosition({
+    anchor: anchorRect,
+    popover: {
+      width: Math.min(340, drawerRect.width || 340),
+      height: Math.min(320, targetEl.scrollHeight || drawerRect.height || 180),
+    },
+    viewport: { width: window.innerWidth, height: window.innerHeight },
+  });
+}
+
 export const FeedbackDrawer: React.FC<{
+  anchorRef?: React.RefObject<HTMLButtonElement | null>;
   comments: readonly FeedbackComment[];
   loading: boolean;
   error: string | null;
@@ -290,6 +325,7 @@ export const FeedbackDrawer: React.FC<{
   onToggleResolve: (comment: FeedbackComment) => void;
   onDelete: (id: string) => void;
 }> = ({
+  anchorRef,
   comments,
   loading,
   error,
@@ -302,11 +338,28 @@ export const FeedbackDrawer: React.FC<{
   onToggleResolve,
   onDelete,
 }) => {
-  const openCount = comments.filter((c) => c.status === "open").length;
-  const showApply = Boolean(onApplyWithAi && openCount > 0);
-  const isEmpty = !loading && !error && comments.length === 0;
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const { openCount, showApply, isEmpty } = summarizeFeedbackState(comments, loading, error, Boolean(onApplyWithAi));
+  const pos = usePopoverMeasure(
+    drawerRef,
+    {
+      open: true,
+      topLayer: true,
+      listenScroll: true,
+      measure: (targetEl) => measureFeedbackDrawer(targetEl, anchorRef),
+    },
+    [anchorRef, comments.length, loading, error, applying, applySummary],
+  );
+  const drawerMaxHeight = Math.min(320, pos?.maxHeight ?? 320);
+
   return (
-    <div data-testid="feedback-drawer" className="ossclip-drawer ossclip-popover ossclip-scroll-list" style={drawerStyle}>
+    <div
+      ref={drawerRef}
+      {...MANUAL_POPOVER_ATTR}
+      data-testid="feedback-drawer"
+      className="ossclip-drawer ossclip-popover ossclip-top-popover ossclip-scroll-list"
+      style={topLayerPopoverStyle(pos, drawerStyle, drawerMaxHeight)}
+    >
       <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
       <FeedbackDrawerStatus
         applying={applying}

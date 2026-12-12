@@ -86,9 +86,6 @@ export const menuBackdrop: React.CSSProperties = {
 };
 
 export const menuPopover: React.CSSProperties = {
-  position: "absolute",
-  top: "calc(100% + 4px)",
-  left: 0,
   zIndex: 31,
   minWidth: 150,
   background: "var(--bg-elevated)",

@@ -1,4 +1,5 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
+import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure, type PopoverPositionResult } from "./popoverPosition";
 import { useCombobox } from "downshift";
 import { FONT_OPTIONS, fontLabelFor, type FontOption, optionFor } from "./fontComboboxUtils";
 
@@ -37,11 +38,9 @@ const caret: React.CSSProperties = {
   userSelect: "none",
 };
 const popover: React.CSSProperties = {
-  position: "absolute",
-  left: 0,
-  right: 0,
   zIndex: "var(--z-menu)",
   padding: 4,
+  boxSizing: "border-box",
   background: "var(--bg-elevated)",
   border: "1px solid var(--border-default)",
   borderRadius: 6,
@@ -107,13 +106,17 @@ function filterFontOptions(value: string, current: FontOption, query: string): F
   return q === "" ? all : all.filter((o) => o.name.toLowerCase().includes(q));
 }
 
-function popoverPlacementStyle(flip: boolean, isOpen: boolean): React.CSSProperties {
-  const anchor = flip ? { bottom: "calc(100% + 4px)" } : { top: "calc(100% + 4px)" };
+function popoverPlacementStyle(
+  pos: PopoverPositionResult | null,
+  anchorWidth: number,
+  isOpen: boolean,
+): React.CSSProperties {
+  const base = topLayerPopoverStyle(pos, popover);
   return {
-    ...popover,
-    ...anchor,
-    transformOrigin: flip ? "bottom left" : "top left",
+    ...base,
+    width: pos ? Math.min(anchorWidth, pos.maxWidth) : anchorWidth || undefined,
     display: isOpen ? "block" : "none",
+    visibility: isOpen && pos ? "visible" : "hidden",
   };
 }
 
@@ -131,7 +134,9 @@ export const FontCombobox: React.FC<{
   const [query, setQuery] = useState("");
 
   const wrapRef = useRef<HTMLDivElement | null>(null);
-  const [flip, setFlip] = useState(false);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const [anchorWidth, setAnchorWidth] = useState(0);
+  const [listMaxHeight, setListMaxHeight] = useState(MENU_MAX_HEIGHT);
 
   const items = useMemo<FontOption[]>(() => filterFontOptions(value, current, query), [current, query, value]);
 
@@ -160,13 +165,37 @@ export const FontCombobox: React.FC<{
     },
   });
 
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const rect = wrapRef.current?.getBoundingClientRect();
-    if (!rect) return;
-    const below = window.innerHeight - rect.bottom;
-    setFlip(below < MENU_MAX_HEIGHT + 8 && rect.top > below);
-  }, [isOpen]);
+  const pos = usePopoverMeasure(
+    popoverRef,
+    {
+      open: isOpen,
+      topLayer: true,
+      listenScroll: true,
+      measure: (popoverEl) => {
+        const rect = wrapRef.current?.getBoundingClientRect();
+        if (!rect) return null;
+        const next = computePopoverPosition({
+          anchor: rect,
+          popover: {
+            width: rect.width,
+            height: Math.min(MENU_MAX_HEIGHT + 12, popoverEl.scrollHeight || MENU_MAX_HEIGHT + 12),
+          },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          gap: 4,
+        });
+        const availableHeight =
+          next.placement === "above"
+            ? rect.top - 12
+            : next.placement === "below"
+              ? window.innerHeight - rect.bottom - 12
+              : next.maxHeight;
+        setAnchorWidth(Math.round(rect.width));
+        setListMaxHeight(Math.max(80, Math.min(MENU_MAX_HEIGHT, Math.floor(availableHeight - 10))));
+        return next;
+      },
+    },
+    [items.length, anchorWidth],
+  );
 
   return (
     <div style={field}>
@@ -191,8 +220,13 @@ export const FontCombobox: React.FC<{
         <span style={caret} aria-hidden="true">
           ▾
         </span>
-        <div style={popoverPlacementStyle(flip, isOpen)}>
-          <ul {...getMenuProps()} className="ossclip-scroll-list" style={list}>
+        <div
+          ref={popoverRef}
+          {...MANUAL_POPOVER_ATTR}
+          className="ossclip-popover ossclip-top-popover"
+          style={popoverPlacementStyle(pos, anchorWidth, isOpen)}
+        >
+          <ul {...getMenuProps()} className="ossclip-scroll-list" style={{ ...list, maxHeight: listMaxHeight }}>
             {isOpen
               ? items.map((item, index) => (
                   <li

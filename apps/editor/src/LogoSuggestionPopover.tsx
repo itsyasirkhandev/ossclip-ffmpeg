@@ -6,6 +6,7 @@ import { addLibraryOverlay, stageOverlayEntry } from "./overlayTrayApi";
 import { parseAliases } from "./overlayTrayModel";
 import { formatMinSec } from "./publishPanelUtils";
 import { useMountedRef, useNativeDialog } from "./useNativeDialog";
+import { computePopoverPosition, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
 
 export interface LogoSuggestionPopoverProps {
   chip: SuggestionChip;
@@ -175,9 +176,23 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   useNativeDialog(dialogRef, onClose, true);
   const { busy, error, handleUse } = useSuggestionSubmit({ chip, selected, name, aliases, onPicked });
-
-  const left = Math.max(8, Math.min(anchor.left, window.innerWidth - WIDTH - 8));
-  const bottom = Math.max(8, window.innerHeight - anchor.top + 6);
+  const pos = usePopoverMeasure(
+    dialogRef,
+    {
+      open: true,
+      measure: (el) => {
+        const rect = el.getBoundingClientRect();
+        return computePopoverPosition({
+          anchor: { left: anchor.left, top: anchor.top, width: 0, height: 24 },
+          popover: { width: Math.min(WIDTH, rect.width || WIDTH), height: el.scrollHeight || rect.height || 260 },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          preferredSide: "above",
+          gap: 6,
+        });
+      },
+    },
+    [anchor.left, anchor.top, chip.candidateCount, error],
+  );
 
   return (
     <dialog
@@ -185,7 +200,7 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
       data-testid="logo-suggestion-popover"
       aria-label={`Logo for ${chip.name}`}
       {...({ closedby: "any" } as Record<string, string>)}
-      style={{ ...panel, left, bottom }}
+      style={topLayerPopoverStyle(pos, panel)}
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.stopPropagation();
