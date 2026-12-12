@@ -1,4 +1,5 @@
 import React, { useRef, useState } from "react";
+import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
 import {
   chunkIdForTimestamp,
   createFeedbackCommentApi,
@@ -17,7 +18,6 @@ export interface PendingFeedbackDraft {
 }
 
 const popoverStyle: React.CSSProperties = {
-  position: "absolute",
   zIndex: 30,
   width: 292,
   background: "var(--bg-modal)",
@@ -84,7 +84,8 @@ const hintBannerStyle: React.CSSProperties = {
   boxShadow: "var(--shadow-menu)",
   color: "var(--text-primary)",
   fontSize: 11,
-  whiteSpace: "nowrap",
+  flexWrap: "wrap",
+  justifyContent: "center",
   maxWidth: "92%",
 };
 
@@ -97,12 +98,7 @@ const srOnlyAlertStyle: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-function popoverPositionFor(box: FeedbackBox): React.CSSProperties {
-  const leftPct = Math.min(Math.max(box.x * 100, 2), 46);
-  const belowPct = (box.y + box.h) * 100 + 2;
-  const topPct = belowPct < 68 ? belowPct : Math.max(2, box.y * 100 - 30);
-  return { left: `${leftPct}%`, top: `${topPct}%` };
-}
+
 
 function resolveEndTimestamp(timestampSec: number, durationText: string): number | undefined {
   const parsed = Number.parseFloat(durationText);
@@ -247,18 +243,51 @@ function useFeedbackNoteForm(
 
 export const FeedbackNotePopover: React.FC<{
   draft: PendingFeedbackDraft;
+  stageRef: React.RefObject<HTMLDivElement | null>;
   onCancel: () => void;
   onExitMode: () => void;
   onClearTarget: () => void;
   onCreated: (comment: FeedbackComment) => void;
-}> = ({ draft, onCancel, onExitMode, onClearTarget, onCreated }) => {
+}> = ({ draft, stageRef, onCancel, onExitMode, onClearTarget, onCreated }) => {
   const form = useFeedbackNoteForm(draft, onCancel, onExitMode, onCreated);
+  const popoverRef = useRef<HTMLFormElement>(null);
   const notePlaceholder = draft.target ? `e.g. update ${draft.target.label}` : "e.g. zoom closer on this diagram";
+  const pos = usePopoverMeasure(
+    popoverRef,
+    {
+      open: true,
+      topLayer: true,
+      listenScroll: true,
+      measure: (targetEl) => {
+        const stageEl = stageRef.current ?? targetEl.parentElement;
+        if (!stageEl) return null;
+        const stageRect = stageEl.getBoundingClientRect();
+        const formRect = targetEl.getBoundingClientRect();
+        return computePopoverPosition({
+          anchor: {
+            left: stageRect.left + draft.box.x * stageRect.width,
+            top: stageRect.top + draft.box.y * stageRect.height,
+            width: draft.box.w * stageRect.width,
+            height: draft.box.h * stageRect.height,
+          },
+          popover: {
+            width: Math.min(292, formRect.width || 292),
+            height: targetEl.scrollHeight || formRect.height || 240,
+          },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        });
+      },
+    },
+    [stageRef, draft.box.x, draft.box.y, draft.box.w, draft.box.h, draft.target, form.error],
+  );
 
   return (
     <form
+      ref={popoverRef}
+      {...MANUAL_POPOVER_ATTR}
       data-testid="feedback-note-form"
-      style={{ ...popoverStyle, ...popoverPositionFor(draft.box) }}
+      className="ossclip-popover ossclip-top-popover"
+      style={topLayerPopoverStyle(pos, popoverStyle)}
       onPointerDown={(e) => e.stopPropagation()}
       onSubmit={(e) => void form.submit(e)}
       onKeyDown={(e) => {

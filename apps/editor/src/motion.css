@@ -131,3 +131,11 @@
   background: var(--focus-ring); animation: ossclip-pulse 1.2s linear infinite; flex-shrink: 0;
 }
 @media (prefers-reduced-motion: reduce) { .ossclip-ai-working-dot { animation: none; } }
+
+/* Top-layer popovers override UA [popover] centering (`inset: 0; margin: auto`)
+ * so JS-computed viewport coordinates place them adjacent to their anchor. */
+.ossclip-top-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}

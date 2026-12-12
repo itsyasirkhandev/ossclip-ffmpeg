@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useRef } from "react";
+import { YoutubeMenuPopover } from "./YoutubeMenuPopover";
 import { cutRangeToOldClock, sceneKeyRoot } from "@ossclip/core/browser";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { DeleteSceneModal } from "./DeleteSceneModal";
@@ -18,9 +19,6 @@ import { graphicDeleteFor } from "./deleteScene";
 import type { AppState, LiveProduction } from "./useAppController";
 import {
   ghostButton,
-  menuBackdrop,
-  menuItem,
-  menuPopover,
   primaryButton,
   statusText,
   topBar,
@@ -44,55 +42,17 @@ function activeBorderStyle(active: boolean): React.CSSProperties {
     : ghostButton;
 }
 
-const YoutubeMenuPopover: React.FC<{
-  onClose: () => void;
-  onThumbnail: () => void;
-  onSeo: () => void;
-}> = ({ onClose, onThumbnail, onSeo }) => (
-  <>
-    <div role="presentation" style={menuBackdrop} onMouseDown={onClose} />
-    <div
-      className="ossclip-popover"
-      style={menuPopover}
-      role="menu"
-      onKeyDown={(e) => {
-        if (e.key === "Escape") {
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-    >
-      <button
-        data-testid="youtube-menu-thumbnail"
-        className="ossclip-menu-item"
-        style={menuItem}
-        role="menuitem"
-        onClick={onThumbnail}
-      >
-        Thumbnail
-      </button>
-      <button
-        data-testid="youtube-menu-seo"
-        className="ossclip-menu-item"
-        style={menuItem}
-        role="menuitem"
-        onClick={onSeo}
-      >
-        SEO metadata
-      </button>
-    </div>
-  </>
-);
-
 function isYoutubeMenuHighlighted(s: AppState): boolean {
   return s.showYoutubeMenu || s.showThumbnail || s.showYoutubeSeo;
 }
 
 const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
   const { showYoutubeMenu, setShowYoutubeMenu, setShowThumbnail, setShowYoutubeSeo } = s;
+  const buttonRef = useRef<HTMLButtonElement>(null);
   return (
     <div style={{ position: "relative" }}>
       <button
+        ref={buttonRef}
         className="ossclip-btn"
         data-testid="youtube-menu"
         style={activeBorderStyle(isYoutubeMenuHighlighted(s))}
@@ -105,6 +65,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
       </button>
       {showYoutubeMenu ? (
         <YoutubeMenuPopover
+          anchorRef={buttonRef}
           onClose={() => setShowYoutubeMenu(false)}
           onThumbnail={() => {
             setShowYoutubeMenu(false);

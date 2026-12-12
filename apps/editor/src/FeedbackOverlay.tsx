@@ -270,6 +270,7 @@ function useActiveFeedbackDraft(
 }
 
 const ActiveLayerContent: React.FC<{
+  stageRef: React.RefObject<HTMLDivElement | null>;
   draft: React.ComponentProps<typeof FeedbackNotePopover>["draft"] | null;
   activeBox: { x: number; y: number; w: number; h: number } | null;
   existingTargetLabel?: string;
@@ -279,7 +280,7 @@ const ActiveLayerContent: React.FC<{
   onCancelDraft: () => void;
   onClearTarget: () => void;
   onCreated: (c: FeedbackComment) => void;
-}> = ({ draft, activeBox, existingTargetLabel, onFlagSelected, onFlagCurrentFrame, onExitMode, onCancelDraft, onClearTarget, onCreated }) => (
+}> = ({ stageRef, draft, activeBox, existingTargetLabel, onFlagSelected, onFlagCurrentFrame, onExitMode, onCancelDraft, onClearTarget, onCreated }) => (
   <>
     {!draft && (
       <FlagHintBanner
@@ -294,6 +295,7 @@ const ActiveLayerContent: React.FC<{
       <FeedbackNotePopover
         key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
         draft={draft}
+        stageRef={stageRef}
         onCancel={onCancelDraft}
         onExitMode={onExitMode}
         onClearTarget={onClearTarget}
@@ -334,6 +336,7 @@ const ActiveFeedbackLayer: React.FC<{
       onLostPointerCapture={cancelActiveDrag}
     >
       <ActiveLayerContent
+        stageRef={stageRef}
         draft={draft}
         activeBox={dragBox ?? draft?.box ?? null}
         existingTargetLabel={existingTargetLabel}
@@ -403,9 +406,10 @@ const FeedbackBarButtons: React.FC<{
   applying?: boolean;
   openCount: number;
   openList: boolean;
+  listButtonRef: React.RefObject<HTMLButtonElement>;
   onToggleFlag: () => void;
   onToggleList: () => void;
-}> = ({ active, applying, openCount, openList, onToggleFlag, onToggleList }) => (
+}> = ({ active, applying, openCount, openList, listButtonRef, onToggleFlag, onToggleList }) => (
   <>
     <button
       type="button"
@@ -427,6 +431,7 @@ const FeedbackBarButtons: React.FC<{
       {active ? "Flagging…" : "Flag frame"}
     </button>
     <button
+      ref={listButtonRef}
       type="button"
       data-testid="feedback-list-toggle"
       className="ossclip-btn ossclip-btn-sm"
@@ -449,6 +454,7 @@ const FeedbackBarButtons: React.FC<{
 
 export const FeedbackBarControls: React.FC<FeedbackControlsProps> = (props) => {
   const [openList, setOpenList] = useState(false);
+  const listButtonRef = useRef<HTMLButtonElement>(null);
   const openCount = props.comments.filter((c) => c.status === "open").length;
 
   return (
@@ -458,12 +464,14 @@ export const FeedbackBarControls: React.FC<FeedbackControlsProps> = (props) => {
         applying={props.applying}
         openCount={openCount}
         openList={openList}
+        listButtonRef={listButtonRef}
         onToggleFlag={props.onToggle}
         onToggleList={() => setOpenList((v) => !v)}
       />
       {props.applying ? <AiWorkingPill openCount={openCount} /> : null}
       {openList ? (
         <FeedbackDrawer
+          anchorRef={listButtonRef}
           comments={props.comments}
           loading={props.loading}
           error={props.error}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
 
 /**
  * A minimal right-click menu (cut-review rework, 2026-08-26) — the editor's
@@ -74,32 +75,35 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
     };
   }, [onClose]);
 
-  // Clamp into the viewport so a chip near the right or bottom edge doesn't open a
-  // half-off-screen menu; 180px matches the menu's min-width below.
-  const vw = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const vh = typeof window !== "undefined" ? window.innerHeight : 720;
-  const maxLeft = Math.max(8, vw - 200);
-  const clampedRight = x > maxLeft;
-  const left = Math.min(x, maxLeft);
-  const estHeight = items.length * 32 + 12;
-  const maxTop = Math.max(8, vh - estHeight);
-  const clampedBottom = y > maxTop;
-  const top = Math.min(y, maxTop);
-  const originY = clampedBottom ? "bottom" : "top";
-  const originX = clampedRight ? "right" : "left";
+  const pos = usePopoverMeasure(
+    menuRef,
+    {
+      open: true,
+      topLayer: true,
+      measure: (el) => {
+        const rect = el.getBoundingClientRect();
+        return computePopoverPosition({
+          anchor: { left: x, top: y, width: 0, height: 0 },
+          popover: {
+            width: el.offsetWidth || rect.width || 180,
+            height: el.scrollHeight || rect.height || items.length * 32 + 12,
+          },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          gap: 0,
+        });
+      },
+    },
+    [x, y, items.length],
+  );
 
   return (
     <div
       ref={menuRef}
+      {...MANUAL_POPOVER_ATTR}
       data-testid="context-menu"
-      className="ossclip-context-menu"
+      className="ossclip-context-menu ossclip-top-popover"
       role="menu"
-      style={{
-        ...menu,
-        left,
-        top,
-        ["--transform-origin" as string]: `${originY} ${originX}`,
-      }}
+      style={topLayerPopoverStyle(pos, menu)}
       onKeyDown={(e) => handleMenuArrowNavigation(e, menuRef.current)}
       onMouseDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
@@ -126,7 +130,6 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
 };
 
 const menu: React.CSSProperties = {
-  position: "fixed",
   zIndex: 80,
   minWidth: 180,
   background: "var(--bg-elevated)",
