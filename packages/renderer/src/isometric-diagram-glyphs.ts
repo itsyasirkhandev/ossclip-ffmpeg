@@ -28,6 +28,25 @@ export interface IsoCamera {
   readonly zoom: number;
 }
 
+export interface PrismColors {
+  readonly top: string;
+  readonly left: string;
+  readonly right: string;
+  readonly stroke: string;
+  readonly accentEdge?: string;
+}
+
+export interface PrismCorners {
+  readonly bN: Point2D;
+  readonly bE: Point2D;
+  readonly bS: Point2D;
+  readonly bW: Point2D;
+  readonly tN: Point2D;
+  readonly tE: Point2D;
+  readonly tS: Point2D;
+  readonly tW: Point2D;
+}
+
 export type GlyphRenderer = (center: Point2D, palette: AccentPalette, camera: IsoCamera) => string;
 
 export function pointsAttr(pts: readonly Point2D[]): string {
@@ -47,24 +66,127 @@ export function isoOffset(dx: number, dy: number, dz: number, cam: IsoCamera): P
   };
 }
 
-export function renderPrism(
+export function computePrismCorners(
   base: Point2D,
   halfW: number,
   halfD: number,
   height: number,
   cam: IsoCamera,
-  colors: { top: string; left: string; right: string; stroke: string; accentEdge?: string },
-): string {
+): PrismCorners {
   const bN = translatePoint(base, isoOffset(-halfW, -halfD, 0, cam));
   const bE = translatePoint(base, isoOffset(halfW, -halfD, 0, cam));
   const bS = translatePoint(base, isoOffset(halfW, halfD, 0, cam));
   const bW = translatePoint(base, isoOffset(-halfW, halfD, 0, cam));
 
   const dz = height * cam.cosPitch;
-  const tN = { x: bN.x, y: bN.y - dz };
-  const tE = { x: bE.x, y: bE.y - dz };
-  const tS = { x: bS.x, y: bS.y - dz };
-  const tW = { x: bW.x, y: bW.y - dz };
+  return {
+    bN,
+    bE,
+    bS,
+    bW,
+    tN: { x: bN.x, y: bN.y - dz },
+    tE: { x: bE.x, y: bE.y - dz },
+    tS: { x: bS.x, y: bS.y - dz },
+    tW: { x: bW.x, y: bW.y - dz },
+  };
+}
+
+export function serverLayerColors(palette: AccentPalette, dz: number): PrismColors {
+  return {
+    top: "#222d37",
+    left: "#172028",
+    right: "#10171d",
+    stroke: "#334155",
+    accentEdge: dz === 24 ? palette.primary : undefined,
+  };
+}
+
+export function computeLaptopGeometry(
+  center: Point2D,
+  cam: IsoCamera,
+): {
+  readonly baseColors: PrismColors;
+  readonly sBL: Point2D;
+  readonly sBR: Point2D;
+  readonly sTR: Point2D;
+  readonly sTL: Point2D;
+} {
+  const sBL = translatePoint({ x: center.x, y: center.y - 3 }, isoOffset(-24, -18, 0, cam));
+  const sBR = translatePoint({ x: center.x, y: center.y - 3 }, isoOffset(24, -18, 0, cam));
+  return {
+    baseColors: {
+      top: "#24303a",
+      left: "#172028",
+      right: "#10171d",
+      stroke: "#384654",
+    },
+    sBL,
+    sBR,
+    sTR: translatePoint(sBR, { x: -4, y: -28 }),
+    sTL: translatePoint(sBL, { x: -4, y: -28 }),
+  };
+}
+
+export function computeDockerGeometry(
+  palette: AccentPalette,
+  cam: IsoCamera,
+): {
+  readonly deckColors: PrismColors;
+  readonly cubeColors: PrismColors;
+  readonly offsets: readonly Point2D[];
+} {
+  return {
+    deckColors: {
+      top: "#1e293b",
+      left: "#131c24",
+      right: "#0d141a",
+      stroke: "#334155",
+      accentEdge: palette.primary,
+    },
+    cubeColors: {
+      top: palette.primary,
+      left: palette.soft,
+      right: "#0f2930",
+      stroke: "#0b0f12",
+    },
+    offsets: [
+      isoOffset(-12, -6, 10, cam),
+      isoOffset(2, -6, 10, cam),
+      isoOffset(16, -6, 10, cam),
+      isoOffset(-5, 6, 10, cam),
+      isoOffset(9, 6, 10, cam),
+      isoOffset(2, -6, 21, cam),
+    ],
+  };
+}
+
+export function computeHexagonPoints(cx: number, cyHex: number, radius: number): Point2D[] {
+  const hexPts: Point2D[] = [];
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (Math.PI / 3) * i - Math.PI / 2;
+    hexPts.push({ x: cx + Math.cos(angle) * radius, y: cyHex + Math.sin(angle) * radius });
+  }
+  return hexPts;
+}
+
+export function computeOrchestratorSpokes(cx: number, hubY: number): Point2D[] {
+  return [
+    { x: cx - 18, y: hubY - 10 },
+    { x: cx + 18, y: hubY - 10 },
+    { x: cx - 18, y: hubY + 10 },
+    { x: cx + 18, y: hubY + 10 },
+  ];
+}
+
+export function renderPrism(
+  base: Point2D,
+  halfW: number,
+  halfD: number,
+  height: number,
+  cam: IsoCamera,
+  colors: PrismColors,
+): string {
+  const { bE, bS, bW, tN, tE, tS, tW } = computePrismCorners(base, halfW, halfD, height, cam);
 
   const accentRim = colors.accentEdge
     ? `<polyline points="${pointsAttr([tW, tS, tE])}" fill="none" stroke="${colors.accentEdge}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" opacity="0.92"/>`
@@ -82,13 +204,7 @@ function renderServerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCame
   const { x: cx, y: cy } = center;
   return [0, 12, 24]
     .map((dz) => {
-      const prism = renderPrism({ x: cx, y: cy - dz }, 24, 24, 9, cam, {
-        top: "#222d37",
-        left: "#172028",
-        right: "#10171d",
-        stroke: "#334155",
-        accentEdge: dz === 24 ? palette.primary : undefined,
-      });
+      const prism = renderPrism({ x: cx, y: cy - dz }, 24, 24, 9, cam, serverLayerColors(palette, dz));
       const led = `<circle cx="${fmt(cx - 10)}" cy="${fmt(cy - dz + 11)}" r="2.2" fill="${palette.primary}"/>`;
       const slit = `<line x1="${fmt(cx - 3)}" y1="${fmt(cy - dz + 14)}" x2="${fmt(cx + 9)}" y2="${fmt(cy - dz + 8)}" stroke="${palette.text}" stroke-width="1.2" opacity="0.55"/>`;
       return `${prism}${led}${slit}`;
@@ -98,16 +214,8 @@ function renderServerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCame
 
 function renderLaptopGlyph(center: Point2D, palette: AccentPalette, cam: IsoCamera): string {
   const { x: cx, y: cy } = center;
-  const base = renderPrism({ x: cx, y: cy + 2 }, 26, 20, 5, cam, {
-    top: "#24303a",
-    left: "#172028",
-    right: "#10171d",
-    stroke: "#384654",
-  });
-  const sBL = translatePoint({ x: cx, y: cy - 3 }, isoOffset(-24, -18, 0, cam));
-  const sBR = translatePoint({ x: cx, y: cy - 3 }, isoOffset(24, -18, 0, cam));
-  const sTR = translatePoint(sBR, { x: -4, y: -28 });
-  const sTL = translatePoint(sBL, { x: -4, y: -28 });
+  const { baseColors, sBL, sBR, sTR, sTL } = computeLaptopGeometry(center, cam);
+  const base = renderPrism({ x: cx, y: cy + 2 }, 26, 20, 5, cam, baseColors);
   const screenFrame = `<polygon points="${pointsAttr([sTL, sTR, sBR, sBL])}" fill="#0f172a" stroke="${palette.primary}" stroke-width="1.6"/>`;
   const screenGlow = `<line x1="${fmt((sTL.x + sBL.x) / 2 + 6)}" y1="${fmt((sTL.y + sBL.y) / 2)}" x2="${fmt((sTR.x + sBR.x) / 2 - 6)}" y2="${fmt((sTR.y + sBR.y) / 2)}" stroke="${palette.glow}" stroke-width="2" stroke-linecap="round" opacity="0.8"/>`;
   return `${base}${screenFrame}${screenGlow}`;
@@ -115,28 +223,10 @@ function renderLaptopGlyph(center: Point2D, palette: AccentPalette, cam: IsoCame
 
 function renderDockerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCamera): string {
   const { x: cx, y: cy } = center;
-  const deck = renderPrism({ x: cx, y: cy + 2 }, 28, 22, 10, cam, {
-    top: "#1e293b",
-    left: "#131c24",
-    right: "#0d141a",
-    stroke: "#334155",
-    accentEdge: palette.primary,
-  });
-  const offsets = [
-    isoOffset(-12, -6, 10, cam),
-    isoOffset(2, -6, 10, cam),
-    isoOffset(16, -6, 10, cam),
-    isoOffset(-5, 6, 10, cam),
-    isoOffset(9, 6, 10, cam),
-    isoOffset(2, -6, 21, cam),
-  ];
+  const { deckColors, cubeColors, offsets } = computeDockerGeometry(palette, cam);
+  const deck = renderPrism({ x: cx, y: cy + 2 }, 28, 22, 10, cam, deckColors);
   const cubes = offsets.map((offset) =>
-    renderPrism(translatePoint({ x: cx, y: cy + 2 }, offset), 6, 6, 9, cam, {
-      top: palette.primary,
-      left: palette.soft,
-      right: "#0f2930",
-      stroke: "#0b0f12",
-    }),
+    renderPrism(translatePoint({ x: cx, y: cy + 2 }, offset), 6, 6, 9, cam, cubeColors),
   );
   return `${deck}${cubes.join("")}`;
 }
@@ -187,13 +277,8 @@ function renderDatabaseGlyph(center: Point2D, palette: AccentPalette): string {
 
 function renderTokenGlyph(center: Point2D, palette: AccentPalette): string {
   const { x: cx, y: cy } = center;
-  const r = 18;
   const cyHex = cy - 14;
-  const hexPts: Point2D[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    hexPts.push({ x: cx + Math.cos(angle) * r, y: cyHex + Math.sin(angle) * r });
-  }
+  const hexPts = computeHexagonPoints(cx, cyHex, 18);
   return [
     `<polygon points="${pointsAttr(hexPts)}" fill="#131d25" stroke="${palette.primary}" stroke-width="1.8"/>`,
     `<circle cx="${fmt(cx)}" cy="${fmt(cyHex - 2)}" r="4.5" fill="none" stroke="${palette.glow}" stroke-width="1.6"/>`,
@@ -205,12 +290,7 @@ function renderTokenGlyph(center: Point2D, palette: AccentPalette): string {
 function renderOrchestratorGlyph(center: Point2D, palette: AccentPalette): string {
   const { x: cx, y: cy } = center;
   const hubY = cy - 14;
-  const spokes = [
-    { x: cx - 18, y: hubY - 10 },
-    { x: cx + 18, y: hubY - 10 },
-    { x: cx - 18, y: hubY + 10 },
-    { x: cx + 18, y: hubY + 10 },
-  ];
+  const spokes = computeOrchestratorSpokes(cx, hubY);
   const spokeLines = spokes
     .map(
       (p) =>

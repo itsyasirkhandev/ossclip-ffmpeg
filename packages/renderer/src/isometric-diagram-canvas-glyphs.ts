@@ -6,9 +6,15 @@ import type {
 } from "../../core/src/isometric-diagram-schema";
 import {
   type AccentPalette,
+  computeDockerGeometry,
+  computeHexagonPoints,
+  computeLaptopGeometry,
+  computeOrchestratorSpokes,
+  computePrismCorners,
   type IsoCamera,
-  isoOffset,
   type Point2D,
+  type PrismColors,
+  serverLayerColors,
   translatePoint,
 } from "./isometric-diagram-glyphs";
 
@@ -38,14 +44,6 @@ export function drawCanvasPolygon(
   }
 }
 
-interface PrismColors {
-  readonly top: string;
-  readonly left: string;
-  readonly right: string;
-  readonly stroke: string;
-  readonly accentEdge?: string;
-}
-
 function drawCanvasPrism(
   ctx: SKRSContext2D,
   base: Point2D,
@@ -55,16 +53,7 @@ function drawCanvasPrism(
   cam: IsoCamera,
   colors: PrismColors,
 ): void {
-  const bN = translatePoint(base, isoOffset(-halfW, -halfD, 0, cam));
-  const bE = translatePoint(base, isoOffset(halfW, -halfD, 0, cam));
-  const bS = translatePoint(base, isoOffset(halfW, halfD, 0, cam));
-  const bW = translatePoint(base, isoOffset(-halfW, halfD, 0, cam));
-
-  const dz = height * cam.cosPitch;
-  const tN = { x: bN.x, y: bN.y - dz };
-  const tE = { x: bE.x, y: bE.y - dz };
-  const tS = { x: bS.x, y: bS.y - dz };
-  const tW = { x: bW.x, y: bW.y - dz };
+  const { bE, bS, bW, tN, tE, tS, tW } = computePrismCorners(base, halfW, halfD, height, cam);
 
   drawCanvasPolygon(ctx, [tW, tS, bS, bW], colors.left, colors.stroke, 1);
   drawCanvasPolygon(ctx, [tS, tE, bE, bS], colors.right, colors.stroke, 1);
@@ -94,13 +83,7 @@ function drawServerGlyph(
 ): void {
   const { x: cx, y: cy } = center;
   for (const dz of [0, 12, 24]) {
-    drawCanvasPrism(ctx, { x: cx, y: cy - dz }, 24, 24, 9, cam, {
-      top: "#222d37",
-      left: "#172028",
-      right: "#10171d",
-      stroke: "#334155",
-      accentEdge: dz === 24 ? palette.primary : undefined,
-    });
+    drawCanvasPrism(ctx, { x: cx, y: cy - dz }, 24, 24, 9, cam, serverLayerColors(palette, dz));
     ctx.fillStyle = palette.primary;
     ctx.beginPath();
     ctx.arc(cx - 10, cy - dz + 11, 2.2, 0, Math.PI * 2);
@@ -125,16 +108,8 @@ function drawLaptopGlyph(
   cam: IsoCamera,
 ): void {
   const { x: cx, y: cy } = center;
-  drawCanvasPrism(ctx, { x: cx, y: cy + 2 }, 26, 20, 5, cam, {
-    top: "#24303a",
-    left: "#172028",
-    right: "#10171d",
-    stroke: "#384654",
-  });
-  const sBL = translatePoint({ x: cx, y: cy - 3 }, isoOffset(-24, -18, 0, cam));
-  const sBR = translatePoint({ x: cx, y: cy - 3 }, isoOffset(24, -18, 0, cam));
-  const sTR = translatePoint(sBR, { x: -4, y: -28 });
-  const sTL = translatePoint(sBL, { x: -4, y: -28 });
+  const { baseColors, sBL, sBR, sTR, sTL } = computeLaptopGeometry(center, cam);
+  drawCanvasPrism(ctx, { x: cx, y: cy + 2 }, 26, 20, 5, cam, baseColors);
   drawCanvasPolygon(ctx, [sTL, sTR, sBR, sBL], "#0f172a", palette.primary, 1.6);
 
   ctx.save();
@@ -156,28 +131,10 @@ function drawDockerGlyph(
   cam: IsoCamera,
 ): void {
   const { x: cx, y: cy } = center;
-  drawCanvasPrism(ctx, { x: cx, y: cy + 2 }, 28, 22, 10, cam, {
-    top: "#1e293b",
-    left: "#131c24",
-    right: "#0d141a",
-    stroke: "#334155",
-    accentEdge: palette.primary,
-  });
-  const offsets = [
-    isoOffset(-12, -6, 10, cam),
-    isoOffset(2, -6, 10, cam),
-    isoOffset(16, -6, 10, cam),
-    isoOffset(-5, 6, 10, cam),
-    isoOffset(9, 6, 10, cam),
-    isoOffset(2, -6, 21, cam),
-  ];
+  const { deckColors, cubeColors, offsets } = computeDockerGeometry(palette, cam);
+  drawCanvasPrism(ctx, { x: cx, y: cy + 2 }, 28, 22, 10, cam, deckColors);
   for (const offset of offsets) {
-    drawCanvasPrism(ctx, translatePoint({ x: cx, y: cy + 2 }, offset), 6, 6, 9, cam, {
-      top: palette.primary,
-      left: palette.soft,
-      right: "#0f2930",
-      stroke: "#0b0f12",
-    });
+    drawCanvasPrism(ctx, translatePoint({ x: cx, y: cy + 2 }, offset), 6, 6, 9, cam, cubeColors);
   }
 }
 
@@ -300,14 +257,8 @@ function drawDatabaseGlyph(ctx: SKRSContext2D, center: Point2D, palette: AccentP
 
 function drawTokenGlyph(ctx: SKRSContext2D, center: Point2D, palette: AccentPalette): void {
   const { x: cx, y: cy } = center;
-  const r = 18;
   const cyHex = cy - 14;
-  const hexPts: Point2D[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    const angle = (Math.PI / 3) * i - Math.PI / 2;
-    hexPts.push({ x: cx + Math.cos(angle) * r, y: cyHex + Math.sin(angle) * r });
-  }
-  drawCanvasPolygon(ctx, hexPts, "#131d25", palette.primary, 1.8);
+  drawCanvasPolygon(ctx, computeHexagonPoints(cx, cyHex, 18), "#131d25", palette.primary, 1.8);
 
   ctx.strokeStyle = palette.glow;
   ctx.lineWidth = 1.6;
@@ -331,13 +282,7 @@ function drawOrchestratorGlyph(
 ): void {
   const { x: cx, y: cy } = center;
   const hubY = cy - 14;
-  const spokes = [
-    { x: cx - 18, y: hubY - 10 },
-    { x: cx + 18, y: hubY - 10 },
-    { x: cx - 18, y: hubY + 10 },
-    { x: cx + 18, y: hubY + 10 },
-  ];
-  for (const p of spokes) {
+  for (const p of computeOrchestratorSpokes(cx, hubY)) {
     ctx.strokeStyle = palette.primary;
     ctx.lineWidth = 1.4;
     ctx.beginPath();
