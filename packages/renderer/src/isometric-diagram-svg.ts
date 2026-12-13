@@ -17,21 +17,21 @@ import {
 } from "./isometric-diagram-glyphs";
 
 const ISO_GRID_STEP = 165;
-const BLOCK_HALF_W = 54;
-const BLOCK_HALF_D = 54;
-const BLOCK_HEIGHT = 28;
+export const BLOCK_HALF_W = 54;
+export const BLOCK_HALF_D = 54;
+export const BLOCK_HEIGHT = 28;
 const ELEVATION_UNIT = 72;
 
-const CANVAS_BG = "#0b0f12";
-const FRAME_STROKE = "#161d22";
-const BLOCK_TOP = "#1c242c";
-const BLOCK_LEFT = "#141b21";
-const BLOCK_RIGHT = "#0e1318";
-const BLOCK_STROKE = "#27333e";
-const TEXT_PRIMARY = "#f8fafc";
-const TEXT_MUTED = "#94a3b8";
-const CALLOUT_BG = "#11181f";
-const FONT_SANS = "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif";
+export const CANVAS_BG = "#0b0f12";
+export const FRAME_STROKE = "#161d22";
+export const BLOCK_TOP = "#1c242c";
+export const BLOCK_LEFT = "#141b21";
+export const BLOCK_RIGHT = "#0e1318";
+export const BLOCK_STROKE = "#27333e";
+export const TEXT_PRIMARY = "#f8fafc";
+export const TEXT_MUTED = "#94a3b8";
+export const CALLOUT_BG = "#11181f";
+export const FONT_SANS = "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif";
 
 interface ProjectedNode {
   readonly node: IsometricNode;
@@ -45,18 +45,18 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
-function easeOutCubic(t: number): number {
+export function easeOutCubic(t: number): number {
   const clamped = clamp(t, 0, 1);
   return 1 - (1 - clamped) ** 3;
 }
 
-function easeOutBack(t: number): number {
+export function easeOutBack(t: number): number {
   const c = clamp(t, 0, 1);
   const s = 1.35;
   return 1 + (s + 1) * (c - 1) ** 3 + s * (c - 1) ** 2;
 }
 
-function computeCamera(timeSec: number): IsoCamera {
+export function computeCamera(timeSec: number): IsoCamera {
   const yaw = Math.PI / 4 + Math.sin(timeSec * 0.35) * 0.025;
   const pitch = 0.5236 + Math.cos(timeSec * 0.3) * 0.01;
   const zoom = 1 + 0.015 * easeOutCubic(timeSec / 2.2);
@@ -69,7 +69,7 @@ function computeCamera(timeSec: number): IsoCamera {
   };
 }
 
-function computeStepReveal(timeSec: number, step: number, stepDurationSec: number): number {
+export function computeStepReveal(timeSec: number, step: number, stepDurationSec: number): number {
   if (step <= 0) return 1;
   const startSec = step * stepDurationSec;
   if (timeSec <= startSec) return 0;
@@ -77,7 +77,7 @@ function computeStepReveal(timeSec: number, step: number, stepDurationSec: numbe
   return easeOutCubic((timeSec - startSec) / enterSec);
 }
 
-function projectIsoPoint(x: number, y: number, z: number, cam: IsoCamera): Point2D {
+export function projectIsoPoint(x: number, y: number, z: number, cam: IsoCamera): Point2D {
   const rx = x * cam.cosYaw - y * cam.sinYaw;
   const ry = x * cam.sinYaw + y * cam.cosYaw;
   return {
@@ -86,7 +86,7 @@ function projectIsoPoint(x: number, y: number, z: number, cam: IsoCamera): Point
   };
 }
 
-function evalQuadBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
+export function evalQuadBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
   const u = 1 - t;
   return {
     x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,

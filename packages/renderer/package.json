@@ -19,6 +19,7 @@
     "src"
   ],
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@ossclip/core": "workspace:*",
     "@ossclip/scenes": "workspace:*",
     "@remotion/bundler": "^4.0.0",

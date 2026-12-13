@@ -151,9 +151,9 @@ export const ScreenshotFrameProps = z.object({
 export const IsometricDiagramSceneProps = z.object({
   eyebrow: z.string().max(32).optional(),
   title: z.string().min(1).max(64),
-  nodes: z.array(IsometricNodeSchema).min(1).max(12),
-  edges: z.array(IsometricEdgeSchema).max(20).default([]),
-  callouts: z.array(IsometricCalloutSchema).max(8).optional(),
+  nodes: z.array(IsometricNodeSchema).min(1).max(24),
+  edges: z.array(IsometricEdgeSchema).max(48).default([]),
+  callouts: z.array(IsometricCalloutSchema).max(16).optional(),
   stepDurationSec: z.number().finite().positive().max(10).optional(),
 });
 
@@ -356,7 +356,7 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     defaultLayout: "graphic-only",
     altLayouts: [],
     whenToUse:
-      "Dark-mode animated isometric 3D technical architecture diagram (nodes, edges, callouts) for multi-step workflows.",
+      "Dark-mode animated isometric 3D technical architecture diagram (up to 24 nodes, 48 edges, 16 callouts) for multi-step workflows. Supports optional customIcon: { paths: string[], fill?: boolean } (SVG path d strings in a -12..12 box) on any node when none of the 10 built-in kind icons fit.",
   },
   TechBadge: {
     propsSchema: TechBadgeProps,

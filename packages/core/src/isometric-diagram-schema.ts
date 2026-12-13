@@ -21,6 +21,12 @@ export const ISOMETRIC_ACCENTS = ["teal", "amber", "coral", "slate"] as const;
 export const IsometricAccentSchema = z.enum(ISOMETRIC_ACCENTS);
 export type IsometricAccent = z.infer<typeof IsometricAccentSchema>;
 
+export const IsometricCustomIconSchema = z.object({
+  paths: z.array(z.string().min(1).max(320)).min(1).max(12),
+  fill: z.boolean().default(false),
+});
+export type IsometricCustomIcon = z.infer<typeof IsometricCustomIconSchema>;
+
 export const IsometricNodeSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -31,6 +37,7 @@ export const IsometricNodeSchema = z.object({
   z: z.number().finite().default(0),
   accent: IsometricAccentSchema.default("teal"),
   step: z.number().int().nonnegative().default(0),
+  customIcon: IsometricCustomIconSchema.optional(),
 });
 export type IsometricNode = z.infer<typeof IsometricNodeSchema>;
 
