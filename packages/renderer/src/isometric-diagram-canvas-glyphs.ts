@@ -435,6 +435,11 @@ const CANVAS_GLYPHS: Readonly<Record<IsometricNodeKind, CanvasGlyphFn>> = {
   orchestrator: (ctx, c, p) => drawOrchestratorGlyph(ctx, c, p),
   speaker: (ctx, c, p) => drawSpeakerGlyph(ctx, c, p),
   globe: (ctx, c, p) => drawGlobeGlyph(ctx, c, p),
+  "server-stack": drawServerGlyph,
+  "decision-model": (ctx, c, p) => drawOrchestratorGlyph(ctx, c, p),
+  caller: (ctx, c, p) => drawSpeakerGlyph(ctx, c, p),
+  "paper-stack": drawDockerGlyph,
+  chip: (ctx, c, p) => drawTokenGlyph(ctx, c, p),
 };
 
 export function drawNodeGlyph(
