@@ -43,6 +43,7 @@ Choose the lightest integration path that fits the topic and visual complexity:
 - **Hierarchy**: One muted uppercase eyebrow/kicker, one crisp hero title, and tabular-aligned numbers so count-ups never jitter horizontally.
 - **State contrast**: Keep inactive/baseline items muted (`#6B7280`, low alpha) and highlight the active item with a saturated accent (`#4F7CFF` blue, `#14B8A6` teal, `#F59E0B` amber, `#EF4444` alert red) plus a subtle outer glow or 1.5px border.
 - **Connectors & callouts**: Use `ctx.setLineDash([6, 6])` for guide lines, stems, and comparison brackets so annotations read cleanly above data without feeling heavy.
+- **Official brand & company logos (Iconify)**: Whenever a graphic references real companies, AI models, products, or tools (for example Claude/Anthropic, Gemini, OpenAI, GitHub, React, AWS), ALWAYS search and fetch the official SVG via `ve iconify <query> --json` and `ve iconify-fetch <id> -o logo.svg`, then load it with `@napi-rs/canvas` `loadImage()`. Never hand-draw dummy or approximated brand logos. Only fall back to custom canvas vector paths when no official Iconify logo exists (and for monochrome SVGs without an explicit `fill` such as `logos:openai-icon`, inject `fill="#FFFFFF"` on dark backgrounds).
 
 ### 3. Compute Deterministic Layout with `yoga-layout`
 

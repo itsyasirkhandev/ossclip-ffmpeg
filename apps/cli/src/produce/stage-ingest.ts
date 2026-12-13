@@ -66,6 +66,7 @@ function validateClipFlags(opts: ProduceOptions): void {
     validateUnpinnedClipFlags(opts);
   }
   if (opts.clipWindow === undefined) return;
+  if (opts.noLlm === true) return;
   if (opts.clip === undefined) {
     throw new Error("--clip-window is recorded by --clip runs for replay — pass --clip too.");
   }

@@ -2,13 +2,18 @@ import { z } from "zod/v4";
 import {
   CaptionChoreographySchema,
   LayoutSchema,
+  ProductionSfxSchema,
   SCENE_REGISTRY,
   SceneComponentIdSchema,
   SceneSchema,
+  ScreenPlanSchema,
   type CaptionChoreography,
+  loadSfxLibrary,
   type Layout,
+  type ProductionSfx,
   type Scene,
   type SceneComponentId,
+  type ScreenPlan,
 } from "@ossclip/core";
 
 export interface ComponentSchemaEntry {
@@ -170,23 +175,141 @@ function formatCaptionChoreographySchemaText(doc: CaptionChoreographySchemaDoc):
   ].join("\n");
 }
 
+
+export interface SfxPlanSchemaDoc {
+  topic: "sfx-plan";
+  description: string;
+  levels: readonly ["subtle", "normal", "meme"];
+  schema: Record<string, unknown>;
+  availableSounds: Array<{
+    id: string;
+    whenToUse: string;
+    tags: string[];
+    packName: string;
+  }>;
+  example: ProductionSfx;
+}
+
+export function buildSfxPlanSchemaDoc(): SfxPlanSchemaDoc {
+  const lib = loadSfxLibrary({ includeBundled: true });
+  const availableSounds = lib.sounds.map((sound) => ({
+    id: sound.id,
+    whenToUse: sound.whenToUse,
+    tags: sound.tags,
+    packName: sound.packName,
+  }));
+  const firstSoundId = availableSounds[0]?.id ?? "whoosh";
+  const example: ProductionSfx = ProductionSfxSchema.parse({
+    level: "normal",
+    placements: [
+      {
+        soundId: firstSoundId,
+        word: 0,
+        sceneId: "scene-1",
+        gain: 1,
+        rationale: "Accent opening title entrance",
+      },
+    ],
+  });
+  return {
+    topic: "sfx-plan",
+    description:
+      "Schema for hand-authored sfx-plan.json passed to --sfx-plan. " +
+      "Places sound effects from the bundled/user SFX library onto repaired transcript word indices or scene entrances.",
+    levels: ["subtle", "normal", "meme"],
+    schema: toJsonSchemaRecord(ProductionSfxSchema),
+    availableSounds,
+    example,
+  };
+}
+
+function formatSfxPlanSchemaText(doc: SfxPlanSchemaDoc): string {
+  const lines: string[] = [
+    `# ossclip schema: ${doc.topic}`,
+    "",
+    doc.description,
+    "",
+    `Levels: ${doc.levels.join(" | ")}`,
+    "",
+    "Available sounds:",
+    ...doc.availableSounds.map(
+      (sound) =>
+        `  - ${sound.id} (${sound.packName}${sound.tags.length > 0 ? `, tags: ${sound.tags.join(", ")}` : ""}): ${sound.whenToUse}`,
+    ),
+    "",
+    "Example sfx-plan.json:",
+    JSON.stringify(doc.example, null, 2),
+  ];
+  return lines.join("\n");
+}
+
+
+export interface ScreenPlanSchemaDoc {
+  topic: "screen-plan";
+  description: string;
+  schema: Record<string, unknown>;
+  example: ScreenPlan;
+}
+
+export function buildScreenPlanSchemaDoc(): ScreenPlanSchemaDoc {
+  const example: ScreenPlan = ScreenPlanSchema.parse({
+    focus: [
+      {
+        id: "zoom-terminal",
+        srcStart: 2.5,
+        srcEnd: 7.5,
+        rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.4 },
+        kind: "zoom+highlight",
+        zoomScale: 1.6,
+        highlightStyle: "spotlight",
+      },
+    ],
+    redactions: [],
+  });
+  return {
+    topic: "screen-plan",
+    description:
+      "Schema for hand-authored screen-plan.json passed to --screen-plan. " +
+      "Defines timed screen-recording zooms, spotlights, and PII/secret redactions anchored to transcript words.",
+    schema: toJsonSchemaRecord(ScreenPlanSchema),
+    example,
+  };
+}
+
+function formatScreenPlanSchemaText(doc: ScreenPlanSchemaDoc): string {
+  return [
+    `# ossclip schema: ${doc.topic}`,
+    "",
+    doc.description,
+    "",
+    "Example screen-plan.json:",
+    JSON.stringify(doc.example, null, 2),
+  ].join("\n");
+}
+
+function formatSchemaTopic<T>(doc: T, formatText: (d: T) => string, json: boolean): string {
+  return json ? JSON.stringify(doc, null, 2) : formatText(doc);
+}
+
+const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {
+  scenes: (json) => formatSchemaTopic(buildScenesSchemaDoc(), formatScenesSchemaText, json),
+  "caption-choreography": (json) =>
+    formatSchemaTopic(buildCaptionChoreographySchemaDoc(), formatCaptionChoreographySchemaText, json),
+  choreography: (json) =>
+    formatSchemaTopic(buildCaptionChoreographySchemaDoc(), formatCaptionChoreographySchemaText, json),
+  "sfx-plan": (json) => formatSchemaTopic(buildSfxPlanSchemaDoc(), formatSfxPlanSchemaText, json),
+  sfx: (json) => formatSchemaTopic(buildSfxPlanSchemaDoc(), formatSfxPlanSchemaText, json),
+  "screen-plan": (json) =>
+    formatSchemaTopic(buildScreenPlanSchemaDoc(), formatScreenPlanSchemaText, json),
+  screen: (json) => formatSchemaTopic(buildScreenPlanSchemaDoc(), formatScreenPlanSchemaText, json),
+};
+
 export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
-  const normalized = topic.trim().toLowerCase();
-  if (normalized === "scenes") {
-    const doc = buildScenesSchemaDoc();
-    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScenesSchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
+  const handler = SCHEMA_HANDLERS[topic.trim().toLowerCase()];
+  if (!handler) {
+    throw new Error(
+      `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan, screen-plan`,
+    );
   }
-  if (normalized === "caption-choreography" || normalized === "choreography") {
-    const doc = buildCaptionChoreographySchemaDoc();
-    const output = opts?.json
-      ? JSON.stringify(doc, null, 2)
-      : formatCaptionChoreographySchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
-  }
-  throw new Error(
-    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography`,
-  );
+  process.stdout.write(`${handler(opts?.json === true)}\n`);
 }

@@ -34,7 +34,10 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **Cut Review** | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>` | `CutReviewFileSchema` |
 | **Caption Choreography** | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json` |
 | **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>` | `ve schema scenes --json` |
-| **Screen Focus & Redactions** | Author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `loadScreenPlan` / `screen-plan.json` |
+| **Sound Effects (SFX)** | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>` | `ve schema sfx-plan --json` |
+| **Screen Focus & Redactions** | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `ve schema screen-plan --json` |
+| **Logos & Icons (Iconify)** | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json` | `ve iconify --help` |
+| **Highlight Clipping** | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm` | `--clip-window <start:end>` |
 | **YouTube Chapters** | Author `chapters.json`, pass `--chapters <path>` | `ChaptersFileSchema` |
 | **Cover Image & Headline** | Pass `--cover <path>`, then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
 | **YouTube Metadata Pack** | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters | Markdown file |
@@ -49,9 +52,20 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 
 When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), mirror the CLI's exact decision flow so you ask the right questions at the right time.
 
-### Step 1: Intake Questions (Ask Right After Video Upload)
+### Step 0: Inspect the Uploaded Video First (Pre-Flight)
 
-If the user did not already specify their preferences in their prompt, ask a concise, structured set of questions matching the CLI wizard's 6 core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+Before asking the user anything, inspect the uploaded video in the sandbox so you never ask questions you can already answer:
+
+1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present.
+2. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
+
+### Step 1: Tailored Intake Questions (Grounded in What You Saw)
+
+Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then ask a concise set of questions matching the CLI wizard's core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+
+- **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
+- **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
+- **If separate audio file uploaded**: Plan `ve sync` automatically without asking.
 
 1. **Shape / Aspect Ratio** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
@@ -101,7 +115,11 @@ ve transcribe <input> --groq --json
 1. **Repair transcript**: Fix ASR mishearings, speaker names, and `--dictionary` terms in `transcript.json`.
 2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
 3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
-4. **Plan graphics / screen focus / chapters** (if requested): Run `ve schema scenes --json`, then author `scenes.json`, `screen-plan.json`, and/or `chapters.json`.
+4. **Plan graphics / SFX / screen focus / chapters** (if requested):
+   - Run `ve schema scenes --json`, `ve schema sfx-plan --json`, and `ve schema screen-plan --json`.
+   - For **zooms & highlights** (`screen-plan.json`), extract a frame at the target `srcStart` (`ffmpeg -ss <sec> -i <input> -frames:v 1 frame.png`) and inspect it visually so `rect: { x, y, w, h }` (normalized `0..1`) lands on the exact UI region at the right moment.
+   - For **brand logos & icons**, ALWAYS use official company/product logos from Iconify (`ve iconify <query> --json` + `ve iconify-fetch <id> -o icon.svg`) whenever available—never substitute dummy or hand-drawn approximations in `scenes.json` or custom graphics.
+   - Author `scenes.json`, `sfx-plan.json`, `screen-plan.json`, and/or `chapters.json`.
 
 ### Step 5: Render & Deliver
 ```sh
@@ -115,6 +133,7 @@ ve produce <input> \
   --cuts <workdir>/cuts.json \
   --caption-choreography <workdir>/caption-choreography.json \
   --scenes <workdir>/scenes.json \
+  --sfx-plan <workdir>/sfx-plan.json \
   --screen-plan <workdir>/screen-plan.json \
   --chapters <workdir>/chapters.json \
   -o <out.mp4>
