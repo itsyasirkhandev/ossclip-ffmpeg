@@ -23,7 +23,7 @@ import {
   Justify,
   measureLineWidth,
   type MeasuredYogaText,
-  resolveFontFamily,
+  resolveCanvasFonts,
   staggerAlpha,
   traceRoundedRect,
   withCenteredColumnYoga,
@@ -113,17 +113,26 @@ function drawFlowItem(
   });
 }
 
-export function drawFlowDiagram({
-  ctx, props, theme, width, height, edits, progress,
-}: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
+function readFlowSpec(
+  props: Readonly<Record<string, unknown>>,
+  width: number,
+  height: number,
+  edits: ElementEdits,
+) {
   const allNodes = asArray(props.nodes).map(asString);
   const emphasizeLast = asBoolean(props.emphasizeLast, true);
-  const { mode, fontSize } = flowMetrics(allNodes, width, height);
-
+  const metrics = flowMetrics(allNodes, width, height);
   const visibleNodes = allNodes
     .map((text, index) => ({ text: text.toUpperCase(), index, editId: `node-${index}` }))
     .filter((node) => !isHidden(edits, node.editId));
+  return { totalCount: allNodes.length, emphasizeLast, mode: metrics.mode, fontSize: metrics.fontSize, visibleNodes };
+}
+
+export function drawFlowDiagram({
+  ctx, props, theme, width, height, edits, progress,
+}: YogaCanvasRenderContext): number {
+  const { displayFamily } = resolveCanvasFonts(theme);
+  const { totalCount, emphasizeLast, mode, fontSize, visibleNodes } = readFlowSpec(props, width, height, edits);
   if (visibleNodes.length === 0) return 0;
 
   const padX = fontSize * 0.8;
@@ -145,7 +154,7 @@ export function drawFlowDiagram({
     root.setAlignItems(Align.Center);
     root.setJustifyContent(Justify.Center);
 
-    const items = buildFlowItems(root, visibleNodes, chipWidths, fitK, mode, width, budgetW, chipH, arrowSlotW, arrowSize, fontSize, allNodes.length, emphasizeLast);
+    const items = buildFlowItems(root, visibleNodes, chipWidths, fitK, mode, width, budgetW, chipH, arrowSlotW, arrowSize, fontSize, totalCount, emphasizeLast);
     root.calculateLayout(width, undefined, Direction.LTR);
     for (const item of items) {
       drawFlowItem(ctx, edits, theme, item, scaledFont, arrowFont, staggerAlpha(progress, item.stepIdx, visibleNodes.length));
@@ -186,8 +195,8 @@ function drawTerminalWindow(
 export function drawTerminalMock({
   ctx, props, theme, width, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
+  const { monoFamily } = resolveCanvasFonts(theme);
+  const { displayFamily } = resolveCanvasFonts(theme);
   const winW = Math.max(1, width - 60);
   const bodyMaxW = Math.max(1, winW - 44);
   const headerH = 56.8;
@@ -259,7 +268,7 @@ function drawChatBubbleItem(
 export function drawChatMock({
   ctx, props, theme, width, height, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
+  const { displayFamily } = resolveCanvasFonts(theme);
   const bubbles = chatBubbles(props);
   const fontSize = chatMetrics(bubbles.map((b) => b.text), { widthPx: width, heightPx: height });
   const padSide = 40;
@@ -309,7 +318,7 @@ function drawScreenshotPlaceholder(ctx: SKRSContext2D, theme: Theme, frameX: num
 export function drawScreenshotFrame({
   ctx, props, theme, width, edits, image,
 }: YogaCanvasRenderContext): number {
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
+  const { monoFamily } = resolveCanvasFonts(theme);
   const frameW = Math.max(1, width * 0.94);
   const frameX = (width - frameW) / 2;
   const frameH = image ? Math.max(1, Math.round((frameW * 9) / 16)) : 420;

@@ -1,4 +1,5 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
+import { easeOutCubic } from "./yoga-canvas-primitives";
 import type {
   IsometricAccent,
   IsometricConfidenceKeyframe,
@@ -10,7 +11,6 @@ import {
   RGB_MAP,
   clamp,
   easeInOutCubic,
-  easeOutCubic,
   lerp,
   mixRgb,
 } from "./isometric-story-actors";

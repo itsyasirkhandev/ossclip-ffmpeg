@@ -26,8 +26,8 @@ import {
   Gutter,
   Justify,
   measureLineWidth,
-  type MeasuredYogaText,
-  resolveFontFamily,
+  configureColumnCard,
+  resolveCanvasFonts,
   staggerAlpha,
   withCenteredColumnYoga,
   withEditTransform,
@@ -149,13 +149,12 @@ function drawBadgeIconBox(
 export function drawTechBadge({
   ctx, props, theme, width, edits, image,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
-  const title = asString(props.title).trim();
-  const subtitle = asString(props.subtitle).trim();
+  const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const icon = asString(props.icon) || "sparkles";
   const accent = badgeToneColor(asString(props.tone) || "accent", theme);
   const hasIcon = (Boolean(image) || icon !== "none") && !isHidden(edits, "icon");
+  const title = asString(props.title).trim();
+  const subtitle = asString(props.subtitle).trim();
 
   const titleFont: CanvasFontSpec = { family: displayFamily, size: 48, weight: 900 };
   const subFont: CanvasFontSpec = { family: monoFamily, size: 26, weight: 600 };
@@ -246,11 +245,19 @@ function drawChecklistRow(
   });
 }
 
+function readChecklistItems(props: Readonly<Record<string, unknown>>, edits: ElementEdits) {
+  return asArray(props.items)
+    .map((raw, idx) => {
+      const rec = asRecord(raw);
+      return { editId: `item-${idx}`, text: asString(rec.text).trim(), state: asString(rec.state) || "check" };
+    })
+    .filter((item) => !isHidden(edits, item.editId));
+}
+
 export function drawValidationChecklist({
   ctx, props, theme, width, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
+  const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const titleUpper = asString(props.title).trim().toUpperCase();
   const status = asString(props.status).trim();
   const cardW = Math.max(260, width);
@@ -265,20 +272,10 @@ export function drawValidationChecklist({
     weight: 900,
     letterSpacingEm: 0.04,
   };
-
-  const visibleItems = asArray(props.items)
-    .map((raw, idx) => {
-      const rec = asRecord(raw);
-      return { editId: `item-${idx}`, text: asString(rec.text).trim(), state: asString(rec.state) || "check" };
-    })
-    .filter((item) => !isHidden(edits, item.editId));
+  const visibleItems = readChecklistItems(props, edits);
 
   return withYogaTree((root) => {
-    root.setWidth(cardW);
-    root.setFlexDirection(FlexDirection.Column);
-    root.setPadding(Edge.Horizontal, padX);
-    root.setPadding(Edge.Vertical, 30);
-    root.setGap(Gutter.Row, 12);
+    configureColumnCard(root, cardW, padX, 30, 12);
 
     const headerNode = createSpaceBetweenRow(52);
     headerNode.setMargin(Edge.Bottom, 6);
@@ -329,19 +326,25 @@ function drawUploadBar(ctx: SKRSContext2D, barNode: YogaNode, pct: number, barCo
   if (pct > 0) drawRoundedRect(ctx, br.left, br.top, (br.width * pct) / 100, 22, 11, barColor);
 }
 
-export function drawUploadProgress({
-  ctx, props, theme, width, edits, progress,
-}: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
-  const title = asString(props.title).trim();
-  const subtitle = asString(props.subtitle).trim();
-  const status = asString(props.status).trim();
+function readUploadMeta(props: Readonly<Record<string, unknown>>, progress: number, theme: Theme) {
   const rawPct = typeof props.percent === "number" && Number.isFinite(props.percent) ? props.percent : 100;
   const pct = Math.round(Math.max(0, Math.min(100, Math.round(rawPct))) * (progress >= 0.999 ? 1 : easeOutCubic(progress)));
   const done = pct >= 100;
-  const barColor = done ? theme.success : theme.accent;
+  return {
+    title: asString(props.title).trim(),
+    subtitle: asString(props.subtitle).trim(),
+    status: asString(props.status).trim(),
+    pct,
+    done,
+    barColor: done ? theme.success : theme.accent,
+  };
+}
 
+export function drawUploadProgress({
+  ctx, props, theme, width, edits, progress,
+}: YogaCanvasRenderContext): number {
+  const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
+  const { title, subtitle, status, pct, done, barColor } = readUploadMeta(props, progress, theme);
   const cardW = Math.max(260, width);
   const padX = 34;
   const titleFont: CanvasFontSpec = { family: displayFamily, size: 38, weight: 900 };
@@ -350,11 +353,7 @@ export function drawUploadProgress({
   const statusFont: CanvasFontSpec = { family: monoFamily, size: 22, weight: 700 };
 
   return withYogaTree((root) => {
-    root.setWidth(cardW);
-    root.setFlexDirection(FlexDirection.Column);
-    root.setPadding(Edge.Horizontal, padX);
-    root.setPadding(Edge.Vertical, 28);
-    root.setGap(Gutter.Row, 14);
+    configureColumnCard(root, cardW, padX, 28, 14);
 
     const topRow = Yoga.Node.create();
     topRow.setFlexDirection(FlexDirection.Row);
@@ -407,7 +406,7 @@ function codeLineColors(kind: string, theme: Theme): { readonly bg: string; read
 export function drawCodeCard({
   ctx, props, theme, width, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
+  const { monoFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title).trim();
   const language = asString(props.language).trim();
   const hasHeader = Boolean(title || language);
@@ -423,11 +422,7 @@ export function drawCodeCard({
     .filter((entry) => !isHidden(edits, entry.editId));
 
   return withYogaTree((root) => {
-    root.setWidth(cardW);
-    root.setFlexDirection(FlexDirection.Column);
-    root.setPadding(Edge.Horizontal, padX);
-    root.setPadding(Edge.Vertical, 24);
-    root.setGap(Gutter.Row, 8);
+    configureColumnCard(root, cardW, padX, 24, 8);
 
     const headerNode = hasHeader ? Yoga.Node.create() : null;
     if (headerNode) {

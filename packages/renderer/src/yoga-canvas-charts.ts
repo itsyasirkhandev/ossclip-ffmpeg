@@ -24,7 +24,8 @@ import {
   Gutter,
   Justify,
   measureLineWidth,
-  resolveFontFamily,
+  configureColumnCard,
+  resolveCanvasFonts,
   staggerAlpha,
   traceRoundedRect,
   withCenteredColumnYoga,
@@ -82,15 +83,16 @@ function drawShortcutKeys(
   }
 }
 
+function readKeyShortcutProps(props: Readonly<Record<string, unknown>>) {
+  const keys = Array.isArray(props.keys) ? props.keys.map((k) => asString(k).trim()).filter(Boolean) : [];
+  return { keys, label: asString(props.label).trim(), subtitle: asString(props.subtitle).trim() };
+}
+
 export function drawKeyShortcut({
   ctx, props, theme, width, edits,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
-  const keys = Array.isArray(props.keys) ? props.keys.map((k) => asString(k).trim()).filter(Boolean) : [];
-  const label = asString(props.label).trim();
-  const subtitle = asString(props.subtitle).trim();
-
+  const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
+  const { keys, label, subtitle } = readKeyShortcutProps(props);
   const keyFont: CanvasFontSpec = { family: monoFamily, size: 32, weight: 900 };
   const plusFont: CanvasFontSpec = { family: displayFamily, size: 28, weight: 700 };
   const labelFont: CanvasFontSpec = { family: displayFamily, size: 38, weight: 900 };
@@ -177,7 +179,7 @@ function drawSplitColumn(
 export function drawSplitCompare({
   ctx, props, theme, width, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
+  const { displayFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title).trim();
   const leftTitle = asString(props.leftTitle).trim();
   const rightTitle = asString(props.rightTitle).trim();
@@ -194,11 +196,7 @@ export function drawSplitCompare({
   const glyphFont: CanvasFontSpec = { family: displayFamily, size: 26, weight: 900 };
 
   return withYogaTree((root) => {
-    root.setWidth(cardW);
-    root.setFlexDirection(FlexDirection.Column);
-    root.setPadding(Edge.Horizontal, padX);
-    root.setPadding(Edge.Vertical, 28);
-    root.setGap(Gutter.Row, 18);
+    configureColumnCard(root, cardW, padX, 28, 18);
 
     const titleMeasured = appendMeasuredText(root, ctx, title, titleFont, 1.1, cardW - padX * 2, !isHidden(edits, "title"));
     if (titleMeasured) titleMeasured.node.setAlignSelf(Align.Center);
@@ -310,20 +308,20 @@ function drawSpotlightLabel(
 export function drawAnnotationSpotlight({
   ctx, props, theme, width, height, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
+  const { displayFamily } = resolveCanvasFonts(theme);
   const variant = asString(props.variant) || "box";
   const label = asString(props.label).trim();
   const accent = asString(props.color).trim() || theme.accent;
-  const cxPct = typeof props.targetX === "number" ? props.targetX : 50;
-  const cyPct = typeof props.targetY === "number" ? props.targetY : 50;
-  const tw = typeof props.targetW === "number" ? props.targetW : 44;
-  const th = typeof props.targetH === "number" ? props.targetH : 24;
   const boxW = Math.max(300, width);
   const boxH = Math.max(240, Math.round(height * 0.85));
-  const rx = (Math.max(2, Math.min(98 - tw, cxPct - tw / 2)) / 100) * boxW;
-  const ry = (Math.max(2, Math.min(98 - th, cyPct - th / 2)) / 100) * boxH;
-  const rw = (tw / 100) * boxW;
-  const rh = (th / 100) * boxH;
+  const tw = typeof props.targetW === "number" ? props.targetW : 44;
+  const th = typeof props.targetH === "number" ? props.targetH : 24;
+  const cx = typeof props.targetX === "number" ? props.targetX : 50;
+  const cy = typeof props.targetY === "number" ? props.targetY : 50;
+  const rx = (Math.max(2, Math.min(98 - tw, cx - tw / 2)) * boxW) / 100;
+  const ry = (Math.max(2, Math.min(98 - th, cy - th / 2)) * boxH) / 100;
+  const rw = (tw * boxW) / 100;
+  const rh = (th * boxH) / 100;
   const reveal = progress >= 0.999 ? 1 : easeOutCubic(progress);
 
   if (props.dimBackground !== false) drawSpotlightDimMask(ctx, boxW, boxH, rx, ry, rw, rh, reveal);
@@ -331,7 +329,7 @@ export function drawAnnotationSpotlight({
   ctx.save();
   ctx.globalAlpha *= reveal;
   drawSpotlightShape(ctx, { variant, rx, ry, rw, rh, accent, reveal, edits });
-  drawSpotlightLabel(ctx, edits, theme, displayFamily, label, accent, boxW, cxPct, ry);
+  drawSpotlightLabel(ctx, edits, theme, displayFamily, label, accent, boxW, cx, ry);
   ctx.restore();
   return boxH;
 }
@@ -406,20 +404,27 @@ function formatCounterText(props: Readonly<Record<string, unknown>>, eased: numb
   return `${asString(props.counterPrefix)}${formattedTarget}${asString(props.counterSuffix)}`;
 }
 
+function parseMetricChartData(props: Readonly<Record<string, unknown>>, progress: number) {
+  const eased = progress >= 0.999 ? 1 : easeOutCubic(progress);
+  const items = asArray(props.data).map((entry) => {
+    const rec = asRecord(entry);
+    return { label: asString(rec.label), value: typeof rec.value === "number" ? rec.value : 0 };
+  });
+  return {
+    titleUpper: asString(props.title).trim().toUpperCase(),
+    chartType: asString(props.chartType) === "line" ? "line" : "bar",
+    eased,
+    counterText: formatCounterText(props, eased),
+    items,
+    maxVal: Math.max(1, ...items.map((item) => item.value)),
+  } as const;
+}
+
 export function drawMetricChart({
   ctx, props, theme, width, edits, progress,
 }: YogaCanvasRenderContext): number {
-  const displayFamily = resolveFontFamily(theme.fontDisplay);
-  const monoFamily = resolveFontFamily(theme.fontMono, true);
-  const titleUpper = asString(props.title).trim().toUpperCase();
-  const chartType = asString(props.chartType) === "line" ? "line" : "bar";
-  const eased = progress >= 0.999 ? 1 : easeOutCubic(progress);
-  const counterText = formatCounterText(props, eased);
-  const items = asArray(props.data).map((d) => {
-    const r = asRecord(d);
-    return { label: asString(r.label), value: typeof r.value === "number" ? r.value : 0 };
-  });
-  const maxVal = Math.max(1, ...items.map((d) => d.value));
+  const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
+  const { titleUpper, chartType, eased, counterText, items, maxVal } = parseMetricChartData(props, progress);
 
   const cardW = Math.max(360, width);
   const cardH = 320;

@@ -104,6 +104,25 @@ function splitWordByWidth(
   return chunk;
 }
 
+function pushWrappedWord(
+  ctx: SKRSContext2D,
+  acc: { lines: string[]; current: string },
+  word: string,
+  budget: number,
+  font: CanvasFontSpec,
+): { lines: string[]; current: string } {
+  const candidate = acc.current ? `${acc.current} ${word}` : word;
+  if (measureLineWidth(ctx, candidate, font) <= budget) {
+    return { lines: acc.lines, current: candidate };
+  }
+  if (acc.current) acc.lines.push(acc.current);
+  const nextCurrent =
+    measureLineWidth(ctx, word, font) <= budget
+      ? word
+      : splitWordByWidth(ctx, word, budget, font, acc.lines);
+  return { lines: acc.lines, current: nextCurrent };
+}
+
 function wrapParagraphCanvas(
   ctx: SKRSContext2D,
   para: string,
@@ -112,22 +131,11 @@ function wrapParagraphCanvas(
 ): string[] {
   const words = para.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [""];
-  const lines: string[] = [];
-  let current = "";
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (measureLineWidth(ctx, candidate, font) <= budget) {
-      current = candidate;
-      continue;
-    }
-    if (current) lines.push(current);
-    current =
-      measureLineWidth(ctx, word, font) <= budget
-        ? word
-        : splitWordByWidth(ctx, word, budget, font, lines);
-  }
-  if (current) lines.push(current);
-  return lines;
+  const state = words.reduce(
+    (acc, word) => pushWrappedWord(ctx, acc, word, budget, font),
+    { lines: [] as string[], current: "" },
+  );
+  return state.current ? [...state.lines, state.current] : state.lines;
 }
 
 export function wrapTextCanvas(
@@ -528,4 +536,33 @@ export async function loadOptionalImage(dataUri?: string): Promise<Image | undef
   } catch {
     return undefined;
   }
+}
+
+export function resolveCanvasFonts(theme: Theme): { readonly displayFamily: string; readonly monoFamily: string } {
+  return {
+    displayFamily: resolveFontFamily(theme.fontDisplay),
+    monoFamily: resolveFontFamily(theme.fontMono, true),
+  };
+}
+
+export function configureColumnCard(
+  node: YogaNode,
+  width: number,
+  padX: number,
+  padY: number,
+  gap: number,
+): void {
+  node.setWidth(width);
+  node.setFlexDirection(FlexDirection.Column);
+  node.setPadding(Edge.Horizontal, padX);
+  node.setPadding(Edge.Vertical, padY);
+  node.setGap(Gutter.Row, gap);
+}
+
+export function appendFixedRowNode(parent: YogaNode, width: number, height: number): YogaNode {
+  const node = Yoga.Node.create();
+  node.setWidth(width);
+  node.setHeight(height);
+  parent.insertChild(node, parent.getChildCount());
+  return node;
 }
