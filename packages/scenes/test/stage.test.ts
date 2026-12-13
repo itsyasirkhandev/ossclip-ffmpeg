@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { SceneCue } from "@ossclip/core";
 import {
   CAPTION_HALF_BAND,
@@ -99,9 +99,10 @@ describe("layoutSlots", () => {
       for (const alt of meta.altLayouts) {
         const slot = layoutSlots(alt).graphic;
         expect(slot, `${id} alternate ${alt} has no graphic slot`).not.toBeNull();
-        expect(slot!.h, `${id}: ${alt} is shorter than ${meta.defaultLayout}`).toBeGreaterThanOrEqual(
-          base!.h,
-        );
+        expect(
+          slot!.h,
+          `${id}: ${alt} is shorter than ${meta.defaultLayout}`,
+        ).toBeGreaterThanOrEqual(base!.h);
         expect(alt, `${id} lists its own default as an alternate`).not.toBe(meta.defaultLayout);
       }
     }
@@ -113,7 +114,7 @@ describe("face-aware crop bias (FINDINGS §13/§19)", () => {
 
   const headInSlot = (rect: typeof vtRect, face: { centerYFrac: number; sizeFrac?: number }) => {
     const slotH = rect.h * 1920;
-    const displayedH = ((rect.w * 1080) * 1920) / 1080;
+    const displayedH = (rect.w * 1080 * 1920) / 1080;
     const offset = objectPosYFor(rect, face) * (displayedH - slotH);
     const size = face.sizeFrac ?? DEFAULT_FACE.sizeFrac;
     const crownFrac = face.centerYFrac - size / 2 - HEAD_ABOVE_FACE * size;
@@ -201,11 +202,7 @@ describe("caption + backdrop timelines", () => {
       expect(backdropOpacityAt([cue(layout, 2, 6)], 4), layout).toBe(1);
     }
 
-    const fullFrameLayouts: SceneCue["layout"][] = [
-      "full-bleed",
-      "lower-third",
-      "blurred-behind",
-    ];
+    const fullFrameLayouts: SceneCue["layout"][] = ["full-bleed", "lower-third", "blurred-behind"];
     for (const layout of fullFrameLayouts) {
       expect(backdropOpacityAt([cue(layout, 2, 6)], 4), layout).toBe(0);
     }

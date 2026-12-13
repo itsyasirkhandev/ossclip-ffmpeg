@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import sharp from "sharp";
 import { GRADE_PRESETS, gradeToSvgFilterSpec } from "@ossclip/core";
 import { defaultFrameStyle, defaultTheme, type SceneCue } from "@ossclip/core/browser";
@@ -14,10 +14,15 @@ const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status 
 
 function extractFramePng(videoPath: string, atSec: number, outPng: string): void {
   execFileSync("ffmpeg", [
-    "-v", "error", "-y",
-    "-ss", atSec.toFixed(3),
-    "-i", videoPath,
-    "-frames:v", "1",
+    "-v",
+    "error",
+    "-y",
+    "-ss",
+    atSec.toFixed(3),
+    "-i",
+    videoPath,
+    "-frames:v",
+    "1",
     outPng,
   ]);
 }
@@ -47,7 +52,13 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
       assFontsDir: "/pub/fonts",
       colorGradeLutPath: "/pub/color-grade.cube",
       redactions: [
-        { id: "r1", outStart: 0.5, outEnd: 1.5, rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 }, style: "blur" },
+        {
+          id: "r1",
+          outStart: 0.5,
+          outEnd: 1.5,
+          rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.05 },
+          style: "blur",
+        },
       ],
       frame: {
         geometry: { content: { x: 54, y: 96, width: 972, height: 1728 }, radius: 16 },
@@ -71,10 +82,24 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
         },
       ],
       overlays: [
-        { filePath: "/pub/logo.png", atSec: 1.0, endSec: 2.0, look: "overlay", x: 100, y: 100, w: 200, h: 200 },
+        {
+          filePath: "/pub/logo.png",
+          atSec: 1.0,
+          endSec: 2.0,
+          look: "overlay",
+          x: 100,
+          y: 100,
+          w: 200,
+          h: 200,
+        },
       ],
       watermark: { filePath: "/pub/frame/watermark.png", x: 30, y: 1850 },
-      coverInVideo: { filePath: "/pub/cover.png", durationSec: 0.4, fadeStartSec: 0.2, fadeDurSec: 0.2 },
+      coverInVideo: {
+        filePath: "/pub/cover.png",
+        durationSec: 0.4,
+        fadeStartSec: 0.2,
+        fadeDurSec: 0.2,
+      },
       sfx: [{ filePath: "/pub/sfx/pop.wav", atSec: 0.5, gain: 0.8 }],
     });
 
@@ -110,26 +135,51 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
 
         // 4.0s solid green video (easy to distinguish from dark themeBg, blue gradient frame, red cover, white graphics)
         execFileSync("ffmpeg", [
-          "-v", "error", "-y",
-          "-f", "lavfi", "-i", "color=c=0x10B030:s=320x180:r=30:d=4.0",
-          "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=4.0",
-          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest",
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=0x10B030:s=320x180:r=30:d=4.0",
+          "-f",
+          "lavfi",
+          "-i",
+          "anullsrc=r=44100:cl=stereo:d=4.0",
+          "-c:v",
+          "libx264",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-shortest",
           videoPath,
         ]);
 
         // Bright red cover image for coverInVideo (t=0..0.4s)
         execFileSync("ffmpeg", [
-          "-v", "error", "-y",
-          "-f", "lavfi", "-i", "color=c=0xE02020:s=320x180:d=1",
-          "-frames:v", "1",
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=0xE02020:s=320x180:d=1",
+          "-frames:v",
+          "1",
           coverPath,
         ]);
 
         // SFX audio cue
         const wavPath = join(sfxDir, "pop.wav");
         execFileSync("ffmpeg", [
-          "-v", "error", "-y",
-          "-f", "lavfi", "-i", "sine=frequency=520:duration=0.25:sample_rate=44100",
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "sine=frequency=520:duration=0.25:sample_rate=44100",
           wavPath,
         ]);
 
@@ -204,7 +254,10 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
             outputDurationSec: 4.0,
             theme: defaultTheme,
             frameStyle,
-            colorGrade: gradeToSvgFilterSpec({ params: GRADE_PRESETS["teal-orange"], intensity: 0.5 }),
+            colorGrade: gradeToSvgFilterSpec({
+              params: GRADE_PRESETS["teal-orange"],
+              intensity: 0.5,
+            }),
             sceneCues,
             captionLines: [
               {

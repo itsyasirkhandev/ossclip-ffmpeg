@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   backfillSrcStart,
   buildCaptionLines,
@@ -14,16 +14,8 @@ import {
   type CaptionChoreography,
   type CaptionLine,
 } from "../src/captions";
-import {
-  COVER_STYLE_IDS,
-  CoverStyleIdSchema,
-  splitCoverPillHeadline,
-} from "../src/cover-headline";
-import {
-  applyCaptionEdits,
-  applyCaptionRangeEdits,
-  applyCaptionWordHides,
-} from "../src/overrides";
+import { COVER_STYLE_IDS, CoverStyleIdSchema, splitCoverPillHeadline } from "../src/cover-headline";
+import { applyCaptionEdits, applyCaptionRangeEdits, applyCaptionWordHides } from "../src/overrides";
 import { TimeMap, type KeptSpan } from "../src/timemap";
 import type { Segment, Transcript } from "../src/schema";
 
@@ -186,9 +178,7 @@ describe("buildCaptionLines", () => {
       return line.end >= cap - 1e-9;
     });
     lines.forEach((line, i) => {
-      expect(
-        line.end - line.start >= MIN_CAPTION_LINE_DWELL_SEC - 1e-9 || starved[i],
-      ).toBe(true);
+      expect(line.end - line.start >= MIN_CAPTION_LINE_DWELL_SEC - 1e-9 || starved[i]).toBe(true);
     });
     expect(
       lines.some((l, i) => starved[i] && l.end - l.start < MIN_CAPTION_LINE_DWELL_SEC - 1e-9),
@@ -259,7 +249,11 @@ describe("CaptionWord.srcStart (§137)", () => {
 
 describe("backfillSrcStart (§137 — render-props.json predates the field)", () => {
   const legacyLine = (words: { text: string; start: number; end: number }[]): CaptionLine =>
-    ({ start: words[0]!.start, end: words[words.length - 1]!.end, words }) as unknown as CaptionLine;
+    ({
+      start: words[0]!.start,
+      end: words[words.length - 1]!.end,
+      words,
+    }) as unknown as CaptionLine;
 
   it("recovers the source start the file's own spans imply", () => {
     const spans: KeptSpan[] = [{ srcIn: 2, srcOut: 5, outIn: 0, outOut: 3 }];
@@ -331,7 +325,14 @@ describe("CaptionThemeIdSchema & AI CaptionChoreography in buildCaptionLines", (
     new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" } satisfies Segment]);
 
   it("exposes the 6 deterministic caption theme presets", () => {
-    expect(CAPTION_THEME_IDS).toEqual(["default", "founder", "punch", "boxed", "minimal", "creator"]);
+    expect(CAPTION_THEME_IDS).toEqual([
+      "default",
+      "founder",
+      "punch",
+      "boxed",
+      "minimal",
+      "creator",
+    ]);
     for (const id of CAPTION_THEME_IDS) {
       expect(CaptionThemeIdSchema.safeParse(id).success).toBe(true);
     }
@@ -359,17 +360,17 @@ describe("CaptionThemeIdSchema & AI CaptionChoreography in buildCaptionLines", (
       words: [
         { text: "We", start: 0.0, end: 0.25 },
         { text: "shipped", start: 0.25, end: 0.55 },
-        { text: "this", start: 0.55, end: 0.80 },
-        { text: "in", start: 0.80, end: 1.00 },
-        { text: "48h", start: 1.00, end: 1.40 },
-        { text: "Now", start: 1.50, end: 1.80 },
-        { text: "watch", start: 1.80, end: 2.20 },
+        { text: "this", start: 0.55, end: 0.8 },
+        { text: "in", start: 0.8, end: 1.0 },
+        { text: "48h", start: 1.0, end: 1.4 },
+        { text: "Now", start: 1.5, end: 1.8 },
+        { text: "watch", start: 1.8, end: 2.2 },
       ],
     };
     const choreography: CaptionChoreography = {
       phrases: [
-        { startSrcSec: 0.0, endSrcSec: 1.00, role: "hook" },
-        { startSrcSec: 1.50, endSrcSec: 1.80, role: "impact" },
+        { startSrcSec: 0.0, endSrcSec: 1.0, role: "hook" },
+        { startSrcSec: 1.5, endSrcSec: 1.8, role: "impact" },
       ],
       words: {
         [captionKeyFor(1.0)]: { emphasisScale: 1.35 },

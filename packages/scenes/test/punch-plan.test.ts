@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { punchPropsFor, punchScalesFor } from "../src/punch-plan";
 
 /**
@@ -35,9 +35,9 @@ describe("punchScalesFor", () => {
   });
 
   it("a mask shorter than the spans reads as allowed — matching the plan-less default", () => {
-    expect(
-      punchScalesFor(SPANS, { scale: 1.015, allowed: [true, true] }, 1.07, 0.15),
-    ).toEqual([1, 1, 1.015, 1, 1.015]);
+    expect(punchScalesFor(SPANS, { scale: 1.015, allowed: [true, true] }, 1.07, 0.15)).toEqual([
+      1, 1, 1.015, 1, 1.015,
+    ]);
   });
 
   it("an all-false mask (produce's off mode) holds every span at 1", () => {

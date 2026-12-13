@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { CaptionLine } from "@ossclip/core/browser";
 import {
   captionWindowEntries,
@@ -33,7 +33,16 @@ describe("postHideLineIndices", () => {
   });
 
   it("pairs a line whose FIRST word was hidden — the caption survives, re-keyed", () => {
-    const pre = [line([["a", 1], ["b", 2]]), line([["c", 3], ["d", 4]])];
+    const pre = [
+      line([
+        ["a", 1],
+        ["b", 2],
+      ]),
+      line([
+        ["c", 3],
+        ["d", 4],
+      ]),
+    ];
     const post = [pre[0]!, line([["d", 4]])];
     expect(postHideLineIndices(pre, post)).toEqual([0, 1]);
   });

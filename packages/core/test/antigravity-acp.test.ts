@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { z } from "zod/v4";
 import { AntigravityProvider } from "../src/producer/antigravity";
 import { runAgyAcpPrompt, type AcpSpawnFn } from "../src/producer/antigravity-acp";
@@ -151,7 +151,11 @@ describe("runAgyAcpPrompt", () => {
     expect(promptCall).toBeDefined();
     const promptParams = promptCall!.params as {
       sessionId: string;
-      prompt: Array<{ type: string; resource?: { uri: string; mimeType: string; blob: string }; text?: string }>;
+      prompt: Array<{
+        type: string;
+        resource?: { uri: string; mimeType: string; blob: string };
+        text?: string;
+      }>;
     };
     expect(promptParams.sessionId).toBe("sess-acp-42");
     expect(promptParams.prompt).toHaveLength(2);

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import {
   ICONIFY_LOGO_PREFIXES,
   applySvgBackground,
@@ -11,12 +11,16 @@ import {
 } from "../src/iconify";
 import { applySvgTint, updateSvgBackground } from "../src/svg-style";
 
-const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
+const SAMPLE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>';
 
 describe("iconify helpers", () => {
   it("validates prefix:name ids and rejects traversal or garbage", () => {
     expect(parseIconifyId("logos:react")).toEqual({ prefix: "logos", name: "react" });
-    expect(parseIconifyId("simple-icons:next-dot-js")).toEqual({ prefix: "simple-icons", name: "next-dot-js" });
+    expect(parseIconifyId("simple-icons:next-dot-js")).toEqual({
+      prefix: "simple-icons",
+      name: "next-dot-js",
+    });
     expect(parseIconifyId("../etc:passwd")).toBeNull();
     expect(parseIconifyId("logos/react")).toBeNull();
     expect(parseIconifyId("logos:React")).toBeNull();
@@ -38,12 +42,16 @@ describe("iconify helpers", () => {
   });
 
   it("builds SVG URLs with height and optional color", () => {
-    expect(iconifySvgUrl("logos:react")).toBe("https://api.iconify.design/logos/react.svg?height=256");
+    expect(iconifySvgUrl("logos:react")).toBe(
+      "https://api.iconify.design/logos/react.svg?height=256",
+    );
     expect(iconifySvgUrl("simple-icons:github", { color: "#FFFFFF", height: 128 })).toBe(
       "https://api.iconify.design/simple-icons/github.svg?height=128&color=%23FFFFFF",
     );
     expect(() => iconifySvgUrl("bad/id")).toThrow(/invalid Iconify icon id/);
-    expect(() => iconifySvgUrl("logos:react", { color: "not-a-color" })).toThrow(/invalid hex color/);
+    expect(() => iconifySvgUrl("logos:react", { color: "not-a-color" })).toThrow(
+      /invalid hex color/,
+    );
   });
 
   it("searches Iconify with brand logo prefixes by default and all icons when requested", async () => {
@@ -91,21 +99,31 @@ describe("iconify helpers", () => {
   });
 
   it("fetches and sniffs SVG bytes, refusing non-SVG responses", async () => {
-    const svgFetch = vi.fn(async () => new Response(SAMPLE_SVG, { status: 200 })) as unknown as typeof fetch;
+    const svgFetch = vi.fn(
+      async () => new Response(SAMPLE_SVG, { status: 200 }),
+    ) as unknown as typeof fetch;
     const bytes = await fetchIconifySvg("logos:react", { fetch: svgFetch });
     expect(new TextDecoder().decode(bytes)).toContain("<svg");
 
-    const htmlFetch = vi.fn(async () => new Response("<html>not svg</html>", { status: 200 })) as unknown as typeof fetch;
-    await expect(fetchIconifySvg("logos:react", { fetch: htmlFetch })).rejects.toThrow(/did not return an SVG/);
+    const htmlFetch = vi.fn(
+      async () => new Response("<html>not svg</html>", { status: 200 }),
+    ) as unknown as typeof fetch;
+    await expect(fetchIconifySvg("logos:react", { fetch: htmlFetch })).rejects.toThrow(
+      /did not return an SVG/,
+    );
   });
 });
 
 describe("applySvgBackground", () => {
   it("expands viewBox with padding and inserts a rounded background rect", () => {
-    const raw = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100"/></svg>');
+    const raw = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M0 0h100"/></svg>',
+    );
     const out = Buffer.from(applySvgBackground(raw, "#FFFFFF")).toString("utf8");
     expect(out).toContain('viewBox="-16 -16 132 132"');
-    expect(out).toContain('<rect data-ossclip-bg="1" x="-16" y="-16" width="132" height="132" rx="21.12" fill="#ffffff"/>');
+    expect(out).toContain(
+      '<rect data-ossclip-bg="1" x="-16" y="-16" width="132" height="132" rx="21.12" fill="#ffffff"/>',
+    );
   });
 
   it("rejects invalid background hex colors", () => {
@@ -116,7 +134,9 @@ describe("applySvgBackground", () => {
 
 describe("svg-style lossless update and tint", () => {
   it("adds, updates, and removes SVG background cleanly and tints monochrome icons", () => {
-    const raw = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h24"/></svg>');
+    const raw = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M0 0h24"/></svg>',
+    );
     const withWhite = updateSvgBackground(raw, "#FFFFFF");
     expect(Buffer.from(withWhite).toString("utf8")).toContain('data-ossclip-bg="1"');
     const withDark = updateSvgBackground(withWhite, "#111116");

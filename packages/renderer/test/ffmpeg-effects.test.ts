@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { parseCubeLut, sampleCubeLut } from "@ossclip/core";
 import type { ColorGradeProps } from "@ossclip/scenes";
 import { generateColorGradeCubeLut } from "../src/ffmpeg-effects";
@@ -15,12 +15,7 @@ describe("generateColorGradeCubeLut & writeColorGradeLut", () => {
       // r' = 0.5*rT + 0.2*gT + 0.1*bT + 0.05*1 + 0.05
       // g' = 2.0*gT + 0.5 (tests upper clamp to 1)
       // b' = -1.0*bT (tests lower clamp to 0)
-      colorMatrix: [
-        0.5, 0.2, 0.1, 0.05, 0.05,
-        0, 2.0, 0, 0, 0.5,
-        0, 0, -1.0, 0, 0,
-        0, 0, 0, 1, 0,
-      ],
+      colorMatrix: [0.5, 0.2, 0.1, 0.05, 0.05, 0, 2.0, 0, 0, 0.5, 0, 0, -1.0, 0, 0, 0, 0, 0, 1, 0],
     };
 
     const text = generateColorGradeCubeLut(grade, 5);

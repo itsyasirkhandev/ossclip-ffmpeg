@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   clampTiming,
   clampZoom,
@@ -30,7 +30,6 @@ describe("clampTiming", () => {
     expect(t.endSec - t.startSec).toBeGreaterThanOrEqual(1.2);
   });
 });
-
 
 describe("timeAtX (PLAN Tasks 3+4 — one mapping for every seek gesture)", () => {
   it("maps a track position linearly to a time", () => {

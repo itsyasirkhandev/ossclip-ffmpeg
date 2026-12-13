@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { planSeamTrim } from "../src/seamTrim";
 
 // Source 0..30; the user's cut removed 10..12. Kept spans on the preview clock:
@@ -34,8 +34,14 @@ describe("planSeamTrim (cut seam handles)", () => {
   });
 
   it("restoring all but a sliver restores the whole cut", () => {
-    expect(planSeamTrim({ ...base, side: "start", deltaSec: 1.8 }).plan).toEqual({ kind: "remove", index: 3 });
-    expect(planSeamTrim({ ...base, side: "end", deltaSec: -5 }).plan).toEqual({ kind: "remove", index: 3 });
+    expect(planSeamTrim({ ...base, side: "start", deltaSec: 1.8 }).plan).toEqual({
+      kind: "remove",
+      index: 3,
+    });
+    expect(planSeamTrim({ ...base, side: "end", deltaSec: -5 }).plan).toEqual({
+      kind: "remove",
+      index: 3,
+    });
   });
 
   it("cutting more leaves at least a usable piece of the neighbouring span", () => {
@@ -55,7 +61,9 @@ describe("planSeamTrim (cut seam handles)", () => {
   });
 
   it("no neighbour, no cut-more; a tiny move is no edit", () => {
-    expect(planSeamTrim({ ...base, spans: [spans[1]!], side: "start", deltaSec: -1 }).plan).toBeNull();
+    expect(
+      planSeamTrim({ ...base, spans: [spans[1]!], side: "start", deltaSec: -1 }).plan,
+    ).toBeNull();
     expect(planSeamTrim({ ...base, side: "end", deltaSec: 0.001 }).plan).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, writeFile, unlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -140,7 +140,6 @@ describe("YouTube SEO pack endpoints (2026-08-17)", () => {
   });
 });
 
-
 describe("on-demand youtube pack generate (2026-08-29)", () => {
   const noCfg = (): Record<string, never> => ({});
 
@@ -256,7 +255,13 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
           status: 200,
           headers: { "content-type": "application/json" },
         }),
-      probeVideo: async () => ({ duration: 60, width: 1080, height: 1920, fps: 30, hasAudio: true }),
+      probeVideo: async () => ({
+        duration: 60,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        hasAudio: true,
+      }),
       makeLlmProvider: (() => packProvider(async () => answeredPack)) as never,
     });
     close = server.close;
@@ -353,7 +358,10 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
     const dir = await noPackWorkdir();
     const raw = "use Jason rotate the keys rotate keys weekly".split(" ");
     const stamp = (text: string, i: number) => ({ text, start: i * 0.5, end: i * 0.5 + 0.4 });
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: raw.map(stamp) }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: raw.map(stamp) }),
+    );
     await writeFile(
       join(dir, "production.json"),
       JSON.stringify({
@@ -361,7 +369,10 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
         captionWords: raw.map((t, i) => stamp(t === "Jason" ? "JSON" : t, i)),
       }),
     );
-    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<string, unknown>;
+    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
     await writeFile(
       join(dir, "render-props.json"),
       JSON.stringify({
@@ -378,7 +389,13 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
       recentDir: SHARED_RECENTS,
       loadCfg: noCfg,
       publishEnv: {},
-      probeVideo: async () => ({ duration: 60, width: 1080, height: 1920, fps: 30, hasAudio: true }),
+      probeVideo: async () => ({
+        duration: 60,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        hasAudio: true,
+      }),
       makeLlmProvider: (() => ({
         name: "gemini",
         usage: [],
@@ -407,14 +424,19 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
         captionWords: raw.map(stamp),
       }),
     );
-    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<string, unknown>;
+    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
     await writeFile(
       join(dir, "render-props.json"),
       JSON.stringify({ ...props, spans: [{ srcIn: 0, srcOut: 4.0, outIn: 0, outOut: 4.0 }] }),
     );
     await writeFile(
       join(dir, "overrides.json"),
-      JSON.stringify({ cuts: [{ startSec: 1.0, endSec: 2.5, src: { startSec: 1.0, endSec: 2.5 } }] }),
+      JSON.stringify({
+        cuts: [{ startSec: 1.0, endSec: 2.5, src: { startSec: 1.0, endSec: 2.5 } }],
+      }),
     );
     const users: string[] = [];
     const server = await startEditServer(dir, {
@@ -422,7 +444,13 @@ describe("on-demand youtube pack generate (2026-08-29)", () => {
       recentDir: SHARED_RECENTS,
       loadCfg: noCfg,
       publishEnv: {},
-      probeVideo: async () => ({ duration: 60, width: 1080, height: 1920, fps: 30, hasAudio: true }),
+      probeVideo: async () => ({
+        duration: 60,
+        width: 1080,
+        height: 1920,
+        fps: 30,
+        hasAudio: true,
+      }),
       makeLlmProvider: (() => ({
         name: "gemini",
         usage: [],

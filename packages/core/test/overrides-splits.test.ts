@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyCaptionEdits,
@@ -50,7 +50,10 @@ describe("stable split ids (§137)", () => {
   it("derives a half id from the ROOT id, never chaining", () => {
     const out = splitCues(
       [cue("take-0", 0, 10)],
-      [{ at: 3, id: "3000" }, { at: 6, id: "6000" }],
+      [
+        { at: 3, id: "3000" },
+        { at: 6, id: "6000" },
+      ],
     );
     expect(out.map((c) => c.id)).toEqual(["take-0", "take-0@3000", "take-0@6000"]);
   });
@@ -79,7 +82,12 @@ describe("minting a split id (§137)", () => {
     // The whole point of §137 is that `id` does NOT move with `at`, so the
     // time a split was minted from can come round again.
     expect(mintSplitId(1.2, [{ at: 0.6, id: "1200" }])).toBe("1200-2");
-    expect(mintSplitId(1.2, [{ at: 0.6, id: "1200" }, { at: 0.9, id: "1200-2" }])).toBe("1200-3");
+    expect(
+      mintSplitId(1.2, [
+        { at: 0.6, id: "1200" },
+        { at: 0.9, id: "1200-2" },
+      ]),
+    ).toBe("1200-3");
   });
 
   it("is deterministic — the same doc mints the same id every time", () => {
@@ -91,7 +99,7 @@ describe("minting a split id (§137)", () => {
 });
 
 describe("split times are parsed, never coerced (§137)", () => {
-  it("REFUSES a non-finite split time instead of deriving `id: \"Infinity\"`", () => {
+  it('REFUSES a non-finite split time instead of deriving `id: "Infinity"`', () => {
     // `1e400` is how a non-finite number actually reaches us: JSON has no
     // Infinity literal, but an overflowing one parses to it. `nonnegative()`
     // alone admits it, and the derived id would be the string "Infinity" —
@@ -130,21 +138,69 @@ describe("§137 field case: Starship V2-e89a046b, 2026-08-12", () => {
    * `srcStart` at all — the file predates the field.
    */
   const WORDS: Array<[string, number]> = [
-    ["status", 0], ["edge,", 1.1225], ["power", 2.4725], ["shell", 2.5025], ["and", 2.6325],
-    ["fish.", 3.4025], ["This", 3.6325], ["Starship", 3.7369], ["59,000", 3.8565],
-    ["stars", 5.3665], ["on", 5.7265], ["GitHub.", 6.3265], ["And", 6.7265], ["this", 6.9765],
-    ["is", 7.3065], ["what", 7.4665], ["it", 7.8565], ["looks", 7.9565], ["like", 8.3665],
-    ["when", 8.7265], ["I'm", 8.9665], ["running", 9.3665], ["it", 9.5865], ["on", 9.7265],
-    ["my", 10.2265], ["terminals.", 10.7265], ["So", 10.7765], ["whether", 10.8965],
-    ["it's", 11.5065], ["Windows,", 11.8565], ["Mac,", 12.6965], ["Linux,", 13.2065],
-    ["it", 13.7265], ["looks", 13.9565], ["the", 14.5365], ["same.", 14.9965],
-    ["you", 15.6188], ["the", 15.6696], ["grid", 16.0096], ["branch,", 16.2296],
-    ["node", 16.8796], ["version,", 17.4196], ["Python", 17.8796], ["version", 18.1496],
-    ["at", 18.4596], ["a", 18.5496], ["glance.", 18.5896], ["And", 18.8796],
-    ["every", 19.1796], ["prompt", 19.6996], ["has", 20.3196], ["the", 20.7196],
-    ["same", 20.9396], ["shell.", 21.5196], ["Comment", 21.8796], ["Starship", 22.2696],
-    ["to", 22.7196], ["get", 22.8396], ["the", 23.0096], ["link", 23.1696], ["in", 23.3896],
-    ["your", 23.4996], ["DM.", 23.7196],
+    ["status", 0],
+    ["edge,", 1.1225],
+    ["power", 2.4725],
+    ["shell", 2.5025],
+    ["and", 2.6325],
+    ["fish.", 3.4025],
+    ["This", 3.6325],
+    ["Starship", 3.7369],
+    ["59,000", 3.8565],
+    ["stars", 5.3665],
+    ["on", 5.7265],
+    ["GitHub.", 6.3265],
+    ["And", 6.7265],
+    ["this", 6.9765],
+    ["is", 7.3065],
+    ["what", 7.4665],
+    ["it", 7.8565],
+    ["looks", 7.9565],
+    ["like", 8.3665],
+    ["when", 8.7265],
+    ["I'm", 8.9665],
+    ["running", 9.3665],
+    ["it", 9.5865],
+    ["on", 9.7265],
+    ["my", 10.2265],
+    ["terminals.", 10.7265],
+    ["So", 10.7765],
+    ["whether", 10.8965],
+    ["it's", 11.5065],
+    ["Windows,", 11.8565],
+    ["Mac,", 12.6965],
+    ["Linux,", 13.2065],
+    ["it", 13.7265],
+    ["looks", 13.9565],
+    ["the", 14.5365],
+    ["same.", 14.9965],
+    ["you", 15.6188],
+    ["the", 15.6696],
+    ["grid", 16.0096],
+    ["branch,", 16.2296],
+    ["node", 16.8796],
+    ["version,", 17.4196],
+    ["Python", 17.8796],
+    ["version", 18.1496],
+    ["at", 18.4596],
+    ["a", 18.5496],
+    ["glance.", 18.5896],
+    ["And", 18.8796],
+    ["every", 19.1796],
+    ["prompt", 19.6996],
+    ["has", 20.3196],
+    ["the", 20.7196],
+    ["same", 20.9396],
+    ["shell.", 21.5196],
+    ["Comment", 21.8796],
+    ["Starship", 22.2696],
+    ["to", 22.7196],
+    ["get", 22.8396],
+    ["the", 23.0096],
+    ["link", 23.1696],
+    ["in", 23.3896],
+    ["your", 23.4996],
+    ["DM.", 23.7196],
   ];
 
   /** The same file's `spans` — three kept ranges, i.e. two earlier cuts plus this one. */
@@ -232,9 +288,9 @@ describe("cleanup (the veto layer over the automatic cutlist, cut review step 3)
   });
 
   it("a typo'd reason key refuses loudly — parse, never coerce (the --source-fit containn rule)", () => {
-    expect(
-      OverrideDocSchema.safeParse({ cleanup: { reasons: { pauses: false } } }).success,
-    ).toBe(false);
+    expect(OverrideDocSchema.safeParse({ cleanup: { reasons: { pauses: false } } }).success).toBe(
+      false,
+    );
   });
 
   it("kept ranges are validated numbers — a string srcIn must refuse, not NaN its way into a veto", () => {
@@ -247,7 +303,9 @@ describe("cleanup (the veto layer over the automatic cutlist, cut review step 3)
   });
 
   it("a partial cleanup object fills the missing half — reasons alone, kept alone", () => {
-    expect(OverrideDocSchema.parse({ cleanup: { reasons: { filler: false } } }).cleanup.kept).toEqual([]);
+    expect(
+      OverrideDocSchema.parse({ cleanup: { reasons: { filler: false } } }).cleanup.kept,
+    ).toEqual([]);
     expect(
       OverrideDocSchema.parse({ cleanup: { kept: [{ srcIn: 1, srcOut: 2 }] } }).cleanup.reasons,
     ).toEqual({});

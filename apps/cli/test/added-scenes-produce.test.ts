@@ -1,6 +1,14 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { produce, type ProduceOptions } from "../src/produce";
@@ -27,8 +35,19 @@ const TITLE = {
 };
 const UNKNOWN = { id: "added-2", component: "Nope", props: {}, srcStart: 11.2811, srcEnd: 12.088 };
 
-type Cue = { id: string; kind?: string; component?: string; layout: string; props?: Record<string, unknown> };
-type Scene = { id: string; component: string; layout: string; anchor: { startWord: number; endWord: number } };
+type Cue = {
+  id: string;
+  kind?: string;
+  component?: string;
+  layout: string;
+  props?: Record<string, unknown>;
+};
+type Scene = {
+  id: string;
+  component: string;
+  layout: string;
+  anchor: { startWord: number; endWord: number };
+};
 
 describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json", () => {
   let dir: string;
@@ -39,11 +58,25 @@ describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json"
     dir = mkdtempSync(join(tmpdir(), "ossclip-added-"));
     libraryDir = mkdtempSync(join(tmpdir(), "ossclip-empty-library-"));
     execFileSync("ffmpeg", [
-      "-v", "error",
-      "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=18",
-      "-f", "lavfi", "-i", "sine=frequency=440:duration=18",
-      "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
-      "-shortest", "-y", join(dir, "take.mp4"),
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=320x240:rate=30:duration=18",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=18",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-c:a",
+      "aac",
+      "-shortest",
+      "-y",
+      join(dir, "take.mp4"),
     ]);
     copyFileSync(join(FIXTURES, "fixture.transcript.json"), join(dir, "transcript.json"));
   });
@@ -83,8 +116,10 @@ describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json"
       addedSceneIssues?: { id: string; reason: string }[];
       graphicsHidden?: boolean;
     };
-  const writeDoc = (work: string, doc: unknown) => writeFileSync(join(work, "overrides.json"), JSON.stringify(doc));
-  const addedIds = (list: readonly { id: string }[]) => list.map((c) => c.id).filter((id) => id.startsWith("added-"));
+  const writeDoc = (work: string, doc: unknown) =>
+    writeFileSync(join(work, "overrides.json"), JSON.stringify(doc));
+  const addedIds = (list: readonly { id: string }[]) =>
+    list.map((c) => c.id).filter((id) => id.startsWith("added-"));
   const replay = async (root: string, work: string) => {
     const reviewed = join(work, REVIEWED_SCENES_BASENAME);
     writeFileSync(reviewed, `${JSON.stringify(production(work).scenes ?? [], null, 2)}\n`);
@@ -107,11 +142,19 @@ describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json"
     const cue = props.sceneCues.find((c) => c.id === "added-1")!;
     expect(cue.component).toBe("TitleCard");
     expect(cue.props?.title).toBe("Today's demo");
-    expect(props.addedSceneIssues).toEqual([{ id: "added-2", reason: "graphic type Nope no longer exists" }]);
-    expect(lines).toContain("  ⚠ added graphic added-2 not shown: graphic type Nope no longer exists");
+    expect(props.addedSceneIssues).toEqual([
+      { id: "added-2", reason: "graphic type Nope no longer exists" },
+    ]);
+    expect(lines).toContain(
+      "  ⚠ added graphic added-2 not shown: graphic type Nope no longer exists",
+    );
     const planned = production(work).scenes!.filter((s) => s.id.startsWith("added-"));
-    expect(planned).toEqual([expect.objectContaining({ id: "added-1", anchor: { startWord: 5, endWord: 8 } })]);
-    expect(JSON.parse(readFileSync(join(work, "overrides.json"), "utf8")).addedScenes).toHaveLength(2);
+    expect(planned).toEqual([
+      expect.objectContaining({ id: "added-1", anchor: { startWord: 5, endWord: 8 } }),
+    ]);
+    expect(JSON.parse(readFileSync(join(work, "overrides.json"), "utf8")).addedScenes).toHaveLength(
+      2,
+    );
 
     await replay(root, work);
     props = renderProps(work);
@@ -136,13 +179,23 @@ describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json"
     const span = { startSec: 11.2811, endSec: 12.5023 };
     writeDoc(work, {
       cuts: [{ startSec: 0, endSec: 0, src: span }],
-      addedScenes: [{ id: "added-1", component: "TitleCard", props: { title: "Raw take" }, srcStart: span.startSec, srcEnd: span.endSec }],
+      addedScenes: [
+        {
+          id: "added-1",
+          component: "TitleCard",
+          props: { title: "Raw take" },
+          srcStart: span.startSec,
+          srcEnd: span.endSec,
+        },
+      ],
     });
     lines = [];
     await run(root);
     const props = renderProps(work);
     expect(addedIds(props.sceneCues)).toEqual([]);
-    expect(props.addedSceneIssues).toEqual([{ id: "added-1", reason: "anchor words were entirely cut" }]);
+    expect(props.addedSceneIssues).toEqual([
+      { id: "added-1", reason: "anchor words were entirely cut" },
+    ]);
     expect(lines).toContain("  ⚠ added graphic added-1 not shown: anchor words were entirely cut");
   }, 240_000);
 
@@ -159,7 +212,13 @@ describe.skipIf(!hasFfmpeg)("produce: editor-added graphics from overrides.json"
 
     writeDoc(work, {
       addedScenes: [
-        { id: "added-1", component: "FlowDiagram", props: { nodes: ["raw", "clean"] }, srcStart: 5.2727, srcEnd: 7.012 },
+        {
+          id: "added-1",
+          component: "FlowDiagram",
+          props: { nodes: ["raw", "clean"] },
+          srcStart: 5.2727,
+          srcEnd: 7.012,
+        },
       ],
     });
     await run(root, { aspect: "16:9" });

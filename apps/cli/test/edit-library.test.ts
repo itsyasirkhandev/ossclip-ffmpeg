@@ -1,15 +1,24 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startEditServer } from "../src/edit";
-import { PNG, SHARED_RECENTS, SVG, fixtureWorkdir, postJson as post, writeLibrary } from "./edit-test-helpers";
+import {
+  PNG,
+  SHARED_RECENTS,
+  SVG,
+  fixtureWorkdir,
+  postJson as post,
+  writeLibrary,
+} from "./edit-test-helpers";
 
 let close: (() => void) | undefined;
 afterEach(() => close?.());
 
-async function boot(opts: { work?: string; lib?: string } = {}): Promise<{ url: string; work: string; lib: string }> {
+async function boot(
+  opts: { work?: string; lib?: string } = {},
+): Promise<{ url: string; work: string; lib: string }> {
   const work = opts.work ?? (await fixtureWorkdir("ossclip-edit-lib-"));
   const lib = opts.lib ?? (await mkdtemp(join(tmpdir(), "ossclip-lib-")));
   const server = await startEditServer(work, {
@@ -62,7 +71,10 @@ describe("POST /api/library + GET /api/library", () => {
 
   it("POST url: a non-http(s) url → 400", async () => {
     const { url } = await boot();
-    const res = await post(`${url}/api/library`, { name: "X", source: { url: "file:///etc/passwd" } });
+    const res = await post(`${url}/api/library`, {
+      name: "X",
+      source: { url: "file:///etc/passwd" },
+    });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toMatch(/http/);
   });
@@ -82,7 +94,11 @@ describe("POST /api/library + GET /api/library", () => {
 describe("content-type gate (ruling R14)", () => {
   /** A cross-site page's "simple" POST: text/plain, so no CORS preflight. */
   const simplePost = (url: string, body: unknown): Promise<Response> =>
-    fetch(url, { method: "POST", headers: { "content-type": "text/plain" }, body: JSON.stringify(body) });
+    fetch(url, {
+      method: "POST",
+      headers: { "content-type": "text/plain" },
+      body: JSON.stringify(body),
+    });
 
   it("text/plain → 415 on the three POSTs, and nothing is written", async () => {
     const { url, work, lib } = await boot();
@@ -105,7 +121,9 @@ describe("GET /api/library/file", () => {
     const { url } = await boot();
     const res = await fetch(`${url}/api/library/file?id=unknown`);
     expect(res.status).toBe(404);
-    expect(await fetch(`${url}/api/library/file?id=..%2F..%2Fetc%2Fpasswd`).then((r) => r.status)).toBe(404);
+    expect(
+      await fetch(`${url}/api/library/file?id=..%2F..%2Fetc%2Fpasswd`).then((r) => r.status),
+    ).toBe(404);
   });
 
   it("an svg is served as image/svg+xml under a sandbox CSP", async () => {

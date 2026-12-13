@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -232,7 +232,6 @@ describe("project open and switch (R17 §83)", () => {
   });
 });
 
-
 describe("GET /api/cleanup (cut review step 2, 2026-08-19)", () => {
   const cleanupOf = async (url: string): Promise<{ status: number; cutlist: unknown[] }> => {
     const res = await fetch(`${url}/api/cleanup`);
@@ -326,4 +325,3 @@ describe("GET /api/cleanup (cut review step 2, 2026-08-19)", () => {
     expect((await fetch(`${server.url}/api/cleanup`)).status).toBe(409);
   });
 });
-

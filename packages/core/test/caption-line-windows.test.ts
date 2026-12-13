@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   applyCaptionLayers,
   applyCaptionLineWindows,
@@ -229,8 +229,6 @@ describe("applyCaptionLayers — windows are the LAST layer", () => {
     });
     const { lines, dropped } = applyCaptionLayers(makeLines(), doc, map);
     expect(lines).toHaveLength(1);
-    expect(dropped).toEqual([
-      { key: "w2000", expected: "", found: null, layer: "window" },
-    ]);
+    expect(dropped).toEqual([{ key: "w2000", expected: "", found: null, layer: "window" }]);
   });
 });

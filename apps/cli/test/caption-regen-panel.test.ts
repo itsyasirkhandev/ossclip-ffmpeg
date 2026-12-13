@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { captionRegenProvider } from "../src/caption-regen-panel";
 
 const none = (): boolean => false;
@@ -70,7 +70,12 @@ describe("captionRegenProvider (2026-08-29)", () => {
   });
 
   it("nothing reachable: unavailable with the actionable sentence, never a doomed claude-cli pick", () => {
-    const state = captionRegenProvider({ usageLog: null, commandArgs: null, env: {}, hasBin: none });
+    const state = captionRegenProvider({
+      usageLog: null,
+      commandArgs: null,
+      env: {},
+      hasBin: none,
+    });
     expect(state.status).toBe("unavailable");
     expect(state.status === "unavailable" && state.reason).toContain("GEMINI_API_KEY");
   });

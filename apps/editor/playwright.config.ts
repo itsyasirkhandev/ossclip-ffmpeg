@@ -119,7 +119,7 @@ export default defineConfig({
       // `pnpm ossclip` is a root-level script (apps/editor has no such
       // script of its own), so this must run from the monorepo root rather
       // than the default cwd (this config file's directory).
-      command: `node_modules/.bin/tsx apps/cli/src/index.ts edit ${WORKDIR} --no-open --port ${EDIT_PORT}`,
+      command: `bun apps/cli/src/index.ts edit ${WORKDIR} --no-open --port ${EDIT_PORT}`,
       cwd: "../..",
       // Opening WORKDIR records it as a recent project (edit.ts's
       // `recordRecentProject`). Aim that write at a tmp dir, or every e2e run
@@ -135,6 +135,6 @@ export default defineConfig({
       // (possibly already-mutated) directory instead of this one's.
       reuseExistingServer: false,
     },
-    { command: "pnpm --filter @ossclip/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
+    { command: "bun --filter @ossclip/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
   ],
 });

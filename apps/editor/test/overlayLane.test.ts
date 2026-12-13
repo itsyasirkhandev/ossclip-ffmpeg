@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   mapFromKeptSpans,
   OverrideDocSchema,
@@ -7,11 +7,7 @@ import {
   type OverlayPlacement,
   type Word,
 } from "@ossclip/core/browser";
-import {
-  overlayLaneMarkers,
-  suggestionChips,
-  type OverlayPlan,
-} from "../src/overlayLane";
+import { overlayLaneMarkers, suggestionChips, type OverlayPlan } from "../src/overlayLane";
 import { editReducer, initialEditState } from "../src/useEdits";
 
 /**
@@ -40,10 +36,26 @@ const cutWord2 = () =>
     { srcIn: 3, srcOut: 6, outIn: 2, outOut: 5 },
   ]);
 
-const GDE: OverlayEntrySnapshot = { id: "gde", name: "GDE", names: ["GDE"], kind: "logo", ext: "png" };
-const FB: OverlayEntrySnapshot = { id: "fb", name: "Firebase", names: ["Firebase"], kind: "logo", ext: "svg", look: "card" };
+const GDE: OverlayEntrySnapshot = {
+  id: "gde",
+  name: "GDE",
+  names: ["GDE"],
+  kind: "logo",
+  ext: "png",
+};
+const FB: OverlayEntrySnapshot = {
+  id: "fb",
+  name: "Firebase",
+  names: ["Firebase"],
+  kind: "logo",
+  ext: "svg",
+  look: "card",
+};
 
-const plan = (placements: OverlayPlacement[], entries: OverlayEntrySnapshot[] = [GDE, FB]): OverlayPlan => ({
+const plan = (
+  placements: OverlayPlacement[],
+  entries: OverlayEntrySnapshot[] = [GDE, FB],
+): OverlayPlan => ({
   entries,
   placements,
 });
@@ -78,7 +90,13 @@ describe("overlayLaneMarkers", () => {
     // The ghost draws with the user's other edits applied, so a restore
     // puts back what they had, not the plan's bare version.
     expect(markers).toHaveLength(1);
-    expect(markers[0]).toMatchObject({ id: "gde@2", removed: true, look: "card", atSec: 2, endSec: 4 });
+    expect(markers[0]).toMatchObject({
+      id: "gde@2",
+      removed: true,
+      look: "card",
+      atSec: 2,
+      endSec: 4,
+    });
   });
 
   it("falls a match on a cut word forward to the next kept mention (the resolver's rule)", () => {
@@ -95,7 +113,12 @@ describe("overlayLaneMarkers", () => {
 
   it("reads the layer's entry snapshot over the plan's (a tray swap re-snapshots)", () => {
     const swapped = { ...GDE, ext: "gif" as const, kind: "gif" as const };
-    const markers = overlayLaneMarkers(plan([MATCH]), layer({ entries: [swapped] }), WORDS, identityMap());
+    const markers = overlayLaneMarkers(
+      plan([MATCH]),
+      layer({ entries: [swapped] }),
+      WORDS,
+      identityMap(),
+    );
     expect(markers[0]!.file).toBe("library/gde.gif");
   });
 
@@ -112,7 +135,15 @@ describe("overlayLaneMarkers", () => {
   it("is empty with no map or no words, and draws added placements with no plan", () => {
     expect(overlayLaneMarkers(plan([MATCH]), undefined, WORDS, null)).toEqual([]);
     expect(
-      overlayLaneMarkers(null, layer({ added: [{ id: "gde-1", entryId: "gde", word: 1, source: "user" }], entries: [GDE] }), WORDS, identityMap()),
+      overlayLaneMarkers(
+        null,
+        layer({
+          added: [{ id: "gde-1", entryId: "gde", word: 1, source: "user" }],
+          entries: [GDE],
+        }),
+        WORDS,
+        identityMap(),
+      ),
     ).toHaveLength(1);
   });
 });
@@ -133,7 +164,13 @@ describe("suggestionChips", () => {
       { file: "logo-candidates/firebase/1.svg", source: "icon" },
     ],
   };
-  const KIMI: LogoSuggestion = { id: "kimi", name: "Kimi", word: 5, candidates: [], note: "kimi.ai timed out" };
+  const KIMI: LogoSuggestion = {
+    id: "kimi",
+    name: "Kimi",
+    word: 5,
+    candidates: [],
+    note: "kimi.ai timed out",
+  };
   const SAYS: Word[] = WORDS.map((w, i) => (i === 2 || i === 4 ? { ...w, text: "Firebase" } : w));
 
   it("draws every unhandled suggestion at its word's output start, with its candidate count and note", () => {
@@ -146,15 +183,33 @@ describe("suggestionChips", () => {
 
   it("hides a skipped suggestion and a picked one, but not one whose pick was removed", () => {
     const picked = layer({
-      added: [{ id: "firebase-2", entryId: "firebase", word: 2, source: "user", fromSuggestion: "firebase" }],
+      added: [
+        {
+          id: "firebase-2",
+          entryId: "firebase",
+          word: 2,
+          source: "user",
+          fromSuggestion: "firebase",
+        },
+      ],
       skippedSuggestions: ["kimi"],
     });
     expect(suggestionChips([FIREBASE, KIMI], picked, SAYS, identityMap())).toEqual([]);
     const tombstoned = layer({
-      added: [{ id: "firebase-2", entryId: "firebase", word: 2, source: "user", fromSuggestion: "firebase" }],
+      added: [
+        {
+          id: "firebase-2",
+          entryId: "firebase",
+          word: 2,
+          source: "user",
+          fromSuggestion: "firebase",
+        },
+      ],
       edits: { "firebase-2": { removed: true } },
     });
-    expect(suggestionChips([FIREBASE], tombstoned, SAYS, identityMap()).map((c) => c.id)).toEqual(["firebase"]);
+    expect(suggestionChips([FIREBASE], tombstoned, SAYS, identityMap()).map((c) => c.id)).toEqual([
+      "firebase",
+    ]);
   });
 
   it("a cut word falls forward to the next kept mention, on the output clock", () => {
@@ -169,11 +224,19 @@ describe("suggestionChips", () => {
     const skipped = editReducer(s0, { type: "skipSuggestion", id: "firebase" });
     expect(suggestionChips([FIREBASE], skipped.doc.overlays, SAYS, identityMap())).toEqual([]);
     const undone = editReducer(skipped, { type: "undo" });
-    expect(suggestionChips([FIREBASE], undone.doc.overlays, SAYS, identityMap()).map((c) => c.id)).toEqual(["firebase"]);
+    expect(
+      suggestionChips([FIREBASE], undone.doc.overlays, SAYS, identityMap()).map((c) => c.id),
+    ).toEqual(["firebase"]);
   });
 
   it("a pick through addOverlay({fromSuggestion}) hides the chip, even under an edited name", () => {
-    const gemini: OverlayEntrySnapshot = { id: "gemini", name: "Gemini", names: ["Gemini"], kind: "logo", ext: "png" };
+    const gemini: OverlayEntrySnapshot = {
+      id: "gemini",
+      name: "Gemini",
+      names: ["Gemini"],
+      kind: "logo",
+      ext: "png",
+    };
     const s = editReducer(initialEditState(), {
       type: "addOverlay",
       entry: gemini,

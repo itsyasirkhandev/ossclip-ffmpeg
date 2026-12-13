@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { graphicsOff, visibleSceneCues } from "../src/graphics-visibility";
 
 describe("graphicsHidden (ProductionComposition's graphics gate, 2026-11-30)", () => {

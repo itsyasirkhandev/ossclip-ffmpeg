@@ -1,5 +1,5 @@
 import { LayoutSchema, SceneComponentIdSchema, SceneSchema } from "@ossclip/core";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod/v4";
 import { buildScenesSchemaDoc, runSchemaCommand } from "./schema-cmd";
 

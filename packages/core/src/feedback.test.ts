@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { run } from "./exec";
 import {
   FeedbackBoxSchema,
@@ -100,40 +100,43 @@ describe("feedback.json CRUD", () => {
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
 describe("renderAnnotatedFrame", () => {
-  it.skipIf(!hasFfmpeg)("extracts a frame and draws the flagged box as a non-empty PNG via ffmpeg", async () => {
-    const dir = await makeTempDir();
-    const videoPath = join(dir, "sample.mp4");
-    const outPngPath = join(dir, "feedback", "fb_live.png");
+  it.skipIf(!hasFfmpeg)(
+    "extracts a frame and draws the flagged box as a non-empty PNG via ffmpeg",
+    async () => {
+      const dir = await makeTempDir();
+      const videoPath = join(dir, "sample.mp4");
+      const outPngPath = join(dir, "feedback", "fb_live.png");
 
-    await run("ffmpeg", [
-      "-y",
-      "-f",
-      "lavfi",
-      "-i",
-      "testsrc=duration=2:size=320x240:rate=25",
-      "-c:v",
-      "libx264",
-      "-pix_fmt",
-      "yuv420p",
-      videoPath,
-    ]);
+      await run("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "testsrc=duration=2:size=320x240:rate=25",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        videoPath,
+      ]);
 
-    const written = await renderAnnotatedFrame(
-      "ffmpeg",
-      videoPath,
-      0.8,
-      { x: 0.2, y: 0.25, w: 0.4, h: 0.3 },
-      outPngPath,
-    );
+      const written = await renderAnnotatedFrame(
+        "ffmpeg",
+        videoPath,
+        0.8,
+        { x: 0.2, y: 0.25, w: 0.4, h: 0.3 },
+        outPngPath,
+      );
 
-    expect(written).toBe(outPngPath);
-    const info = await stat(outPngPath);
-    expect(info.size).toBeGreaterThan(100);
+      expect(written).toBe(outPngPath);
+      const info = await stat(outPngPath);
+      expect(info.size).toBeGreaterThan(100);
 
-    const bytes = await readFile(outPngPath);
-    expect(bytes[0]).toBe(0x89);
-    expect(bytes[1]).toBe(0x50);
-    expect(bytes[2]).toBe(0x4e);
-    expect(bytes[3]).toBe(0x47);
-  });
+      const bytes = await readFile(outPngPath);
+      expect(bytes[0]).toBe(0x89);
+      expect(bytes[1]).toBe(0x50);
+      expect(bytes[2]).toBe(0x4e);
+      expect(bytes[3]).toBe(0x47);
+    },
+  );
 });

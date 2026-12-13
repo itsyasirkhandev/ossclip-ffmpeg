@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
@@ -100,7 +100,10 @@ describe("publish endpoints — delivery, caps & progress (2026-08-26)", () => {
     // One encode per distinct cap group: the default, then instagram's.
     expect(ensureCaps).toEqual([undefined, 95_000_000]);
     const payload = JSON.parse(postBodies[0]!) as {
-      posts: Array<{ integration: { id: string }; value: Array<{ image: Array<{ path: string }> }> }>;
+      posts: Array<{
+        integration: { id: string };
+        value: Array<{ image: Array<{ path: string }> }>;
+      }>;
     };
     const mediaByIntegration = Object.fromEntries(
       payload.posts.map((p) => [p.integration.id, p.value[0]!.image[0]!.path]),
@@ -250,7 +253,10 @@ describe("publish caption regenerate (2026-08-29)", () => {
     const dir = await regenWorkdir();
     const raw = "use Jason rotate the keys rotate keys weekly".split(" ");
     const stamp = (text: string, i: number) => ({ text, start: i * 0.5, end: i * 0.5 + 0.4 });
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: raw.map(stamp) }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: raw.map(stamp) }),
+    );
     await writeFile(
       join(dir, "production.json"),
       JSON.stringify({
@@ -258,7 +264,10 @@ describe("publish caption regenerate (2026-08-29)", () => {
         captionWords: raw.map((t, i) => stamp(t === "Jason" ? "JSON" : t, i)),
       }),
     );
-    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<string, unknown>;
+    const props = JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
     await writeFile(
       join(dir, "render-props.json"),
       JSON.stringify({
@@ -285,7 +294,11 @@ describe("publish caption regenerate (2026-08-29)", () => {
       })) as never,
     });
     close = server.close;
-    const res = await post(server.url, { network: "linkedin", instruction: "shorter", currentCaption: "x" });
+    const res = await post(server.url, {
+      network: "linkedin",
+      instruction: "shorter",
+      currentCaption: "x",
+    });
     expect(res.status).toBe(200);
     expect(users[0]).toContain("use JSON rotate keys weekly");
     expect(users[0]).not.toContain("Jason");

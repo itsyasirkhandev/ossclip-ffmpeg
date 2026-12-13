@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { graphicDeleteFor } from "../src/deleteScene.js";
 import { editReducer, initialEditState, mintAddedSceneId } from "../src/useEdits.js";
 
@@ -102,13 +102,18 @@ describe("added scenes in editReducer", () => {
 
     const cleared = editReducer(s, { type: "clearSceneProp", sceneId: "added-1", key: "title" });
     expect(cleared.doc.scenes["added-1"]?.props).toEqual({});
-    expect(editReducer(cleared, { type: "clearSceneProp", sceneId: "added-1", key: "title" })).toBe(cleared);
+    expect(editReducer(cleared, { type: "clearSceneProp", sceneId: "added-1", key: "title" })).toBe(
+      cleared,
+    );
   });
 
   it("graphicDeleteFor routes added roots to removeAdded and split halves or plan scenes to hide", () => {
     expect(graphicDeleteFor("added-1")).toEqual({ kind: "removeAdded", id: "added-1" });
     expect(graphicDeleteFor("added-1@s2")).toEqual({ kind: "hide", sceneId: "added-1@s2" });
     expect(graphicDeleteFor("scene-1")).toEqual({ kind: "hide", sceneId: "scene-1" });
-    expect(graphicDeleteFor("scene-1@added-1")).toEqual({ kind: "hide", sceneId: "scene-1@added-1" });
+    expect(graphicDeleteFor("scene-1@added-1")).toEqual({
+      kind: "hide",
+      sceneId: "scene-1@added-1",
+    });
   });
 });

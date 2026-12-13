@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { join, resolve } from "node:path";
 import { logoCandidatePath } from "../src/logo-candidate-file";
 
@@ -14,12 +14,19 @@ const overlays = (...suggestions: unknown[]) => ({ entries: [], placements: [], 
 
 describe("logoCandidatePath", () => {
   it("resolves candidate n inside <workdir>/logo-candidates/<id>/", () => {
-    const o = overlays(suggestion("firebase", ["logo-candidates/firebase/0.svg", "logo-candidates/firebase/1.png"]));
-    expect(logoCandidatePath(o, WORK, "firebase", 1)).toBe(join(WORK, "logo-candidates", "firebase", "1.png"));
+    const o = overlays(
+      suggestion("firebase", ["logo-candidates/firebase/0.svg", "logo-candidates/firebase/1.png"]),
+    );
+    expect(logoCandidatePath(o, WORK, "firebase", 1)).toBe(
+      join(WORK, "logo-candidates", "firebase", "1.png"),
+    );
   });
 
   it("refuses a candidate filed under another suggestion's directory", () => {
-    const o = overlays(suggestion("a", ["logo-candidates/b/0.png"]), suggestion("b", ["logo-candidates/b/0.png"]));
+    const o = overlays(
+      suggestion("a", ["logo-candidates/b/0.png"]),
+      suggestion("b", ["logo-candidates/b/0.png"]),
+    );
     expect(logoCandidatePath(o, WORK, "a", 0)).toBeNull();
     expect(logoCandidatePath(o, WORK, "b", 0)).toBe(join(WORK, "logo-candidates", "b", "0.png"));
   });
@@ -36,6 +43,13 @@ describe("logoCandidatePath", () => {
     expect(logoCandidatePath({ entries: "x" }, WORK, "firebase", 0)).toBeNull();
     expect(logoCandidatePath({ entries: [], placements: [] }, WORK, "firebase", 0)).toBeNull();
     // A `../` file fails LogoCandidateSchema, so the whole plan is refused.
-    expect(logoCandidatePath(overlays(suggestion("x", ["logo-candidates/x/../../etc/0.png"])), WORK, "x", 0)).toBeNull();
+    expect(
+      logoCandidatePath(
+        overlays(suggestion("x", ["logo-candidates/x/../../etc/0.png"])),
+        WORK,
+        "x",
+        0,
+      ),
+    ).toBeNull();
   });
 });

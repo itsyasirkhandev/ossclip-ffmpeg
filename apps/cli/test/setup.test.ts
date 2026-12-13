@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -71,7 +71,9 @@ describe("setup planner", () => {
     for (const kind of ["whisper", "model"] as const) {
       const step = byKind(steps, kind);
       expect(step.status).toBe("satisfied");
-      expect(step.detail).toContain("remote transcription configured (https://api.groq.com/openai/v1)");
+      expect(step.detail).toContain(
+        "remote transcription configured (https://api.groq.com/openai/v1)",
+      );
       expect(step.detail).toContain("local whisper not needed");
     }
     // Nothing is downloaded for a machine that transcribes remotely.
@@ -80,8 +82,7 @@ describe("setup planner", () => {
 });
 
 describe("download (resume + integrity)", () => {
-  const body = (text: string) =>
-    new Response(new TextEncoder().encode(text), { status: 200 });
+  const body = (text: string) => new Response(new TextEncoder().encode(text), { status: 200 });
 
   it("fresh download lands, is hash-checked, and .part disappears", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));

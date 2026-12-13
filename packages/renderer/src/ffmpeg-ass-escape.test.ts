@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { assFilterExpr } from "./ffmpeg-filtergraph-post";
 import { escapeFilterPath } from "./ffmpeg-subtitles";
 
@@ -31,7 +31,9 @@ describe("escapeFilterPath & assFilterExpr", () => {
   it("escapes =, :, ', [, ], and backslashes while preserving spaces", () => {
     const raw = "C:\\working_dir\\ttl=63d\\my clip's [1]:final\\subtitles.ass";
     const escaped = escapeFilterPath(raw);
-    expect(escaped).toBe("C\\:/working_dir/ttl\\=63d/my clip'\\\\\\''s \\[1\\]\\:final/subtitles.ass");
+    expect(escaped).toBe(
+      "C\\:/working_dir/ttl\\=63d/my clip'\\\\\\''s \\[1\\]\\:final/subtitles.ass",
+    );
     expect(escaped).toContain("\\=");
     expect(escaped).toContain("\\:");
     expect(escaped).toContain("\\[");

@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { computePopoverPosition, syncTopLayerPopover, topLayerPopoverStyle } from "../src/popoverPosition";
+import { describe, expect, it, vi } from "vite-plus/test";
+import {
+  computePopoverPosition,
+  syncTopLayerPopover,
+  topLayerPopoverStyle,
+} from "../src/popoverPosition";
 
 describe("computePopoverPosition", () => {
   it("places below the anchor when enough space exists below", () => {

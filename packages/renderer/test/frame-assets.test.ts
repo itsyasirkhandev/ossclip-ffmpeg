@@ -3,12 +3,14 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
+import { buildFrameAssetPlan, ensureFrameAssets } from "../src/frame-assets";
 import {
-  buildFrameAssetPlan,
-  ensureFrameAssets,
-} from "../src/frame-assets";
-import { defaultFrameStyle, frameGeometry, wallpaperFile, type FrameStyle } from "@ossclip/core/browser";
+  defaultFrameStyle,
+  frameGeometry,
+  wallpaperFile,
+  type FrameStyle,
+} from "@ossclip/core/browser";
 
 const OUT = { width: 1080, height: 1920 };
 
@@ -93,32 +95,31 @@ describe("ensureFrameAssets — SVG background & wallpaper fallback", () => {
     }
   });
 
-  it.skipIf(!hasFfmpeg)("falls back to bundled apps/editor/public wallpaper when not pre-copied to publicDir", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-wp-fallback-"));
-    try {
-      const style: FrameStyle = {
-        ...defaultFrameStyle(),
-        background: { type: "wallpaper", file: wallpaperFile(1) },
-        radius: 0,
-        borderWidth: 0,
-        shadowBlur: 0,
-        shadowOpacity: 0,
-      };
-      const geometry = frameGeometry(style, { width: 160, height: 90 });
-      const res = await ensureFrameAssets(
-        { style, geometry, themeBg: "#0B0B0E" },
-        dir,
-        "ffmpeg",
-      );
+  it.skipIf(!hasFfmpeg)(
+    "falls back to bundled apps/editor/public wallpaper when not pre-copied to publicDir",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "ossclip-wp-fallback-"));
+      try {
+        const style: FrameStyle = {
+          ...defaultFrameStyle(),
+          background: { type: "wallpaper", file: wallpaperFile(1) },
+          radius: 0,
+          borderWidth: 0,
+          shadowBlur: 0,
+          shadowOpacity: 0,
+        };
+        const geometry = frameGeometry(style, { width: 160, height: 90 });
+        const res = await ensureFrameAssets({ style, geometry, themeBg: "#0B0B0E" }, dir, "ffmpeg");
 
-      const bgPath = join(dir, res.background);
-      expect(existsSync(bgPath)).toBe(true);
-      const meta = await sharp(bgPath).metadata();
-      expect(meta.format).toBe("png");
-      expect(meta.width).toBe(160);
-      expect(meta.height).toBe(90);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+        const bgPath = join(dir, res.background);
+        expect(existsSync(bgPath)).toBe(true);
+        const meta = await sharp(bgPath).metadata();
+        expect(meta.format).toBe("png");
+        expect(meta.width).toBe(160);
+        expect(meta.height).toBe(90);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

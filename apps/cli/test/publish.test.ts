@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
   OssclipConfig,
   Probe,
@@ -176,7 +176,9 @@ describe("runPublish delivery flow (via the deps seam — no ffmpeg, no Postiz)"
     expect(mediaById["c"]).toBeUndefined();
     // The confirm summary named BOTH files before the "yes".
     const output = log.mock.calls.map((c) => c.join(" ")).join("\n");
-    expect(output).toContain("▸ upload: delivery-1920x1080@10000k-a48.mp4 (delivery encode, cached in workdir)");
+    expect(output).toContain(
+      "▸ upload: delivery-1920x1080@10000k-a48.mp4 (delivery encode, cached in workdir)",
+    );
     expect(output).toContain(
       "▸ upload (instagram): delivery-1920x1080@2177k-a48.mp4 (delivery encode, cached in workdir)",
     );

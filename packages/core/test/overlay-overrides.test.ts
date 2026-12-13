@@ -1,7 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { matchLibrary } from "../src/overlay-match";
-import { applyOverlayOverrides, OverrideDocSchema, overlayRematchGuards, overlayRematchSplit } from "../src/overrides";
-import { ProductionSchema, type OverlayEntrySnapshot, type OverlayPlacement, type Segment } from "../src/schema";
+import {
+  applyOverlayOverrides,
+  OverrideDocSchema,
+  overlayRematchGuards,
+  overlayRematchSplit,
+} from "../src/overrides";
+import {
+  ProductionSchema,
+  type OverlayEntrySnapshot,
+  type OverlayPlacement,
+  type Segment,
+} from "../src/schema";
 import { TimeMap } from "../src/timemap";
 
 /**
@@ -9,8 +19,20 @@ import { TimeMap } from "../src/timemap";
  * Pure: the plan is what production.json stores, the layer what the editor
  * writes into overrides.json.
  */
-const gde: OverlayEntrySnapshot = { id: "gde", name: "GDE", names: ["GDE"], kind: "logo", ext: "png" };
-const fb: OverlayEntrySnapshot = { id: "fb", name: "Firebase", names: ["Firebase"], kind: "logo", ext: "svg" };
+const gde: OverlayEntrySnapshot = {
+  id: "gde",
+  name: "GDE",
+  names: ["GDE"],
+  kind: "logo",
+  ext: "png",
+};
+const fb: OverlayEntrySnapshot = {
+  id: "fb",
+  name: "Firebase",
+  names: ["Firebase"],
+  kind: "logo",
+  ext: "svg",
+};
 
 const plan: { entries: OverlayEntrySnapshot[]; placements: OverlayPlacement[] } = {
   entries: [gde, fb],
@@ -25,7 +47,11 @@ const layer = (overlays: unknown) => OverrideDocSchema.parse({ overlays }).overl
 describe("applyOverlayOverrides", () => {
   it("passes the plan through when there is no layer, and yields nothing for no plan", () => {
     expect(applyOverlayOverrides(plan, undefined)).toEqual({ ...plan, dropped: [] });
-    expect(applyOverlayOverrides(undefined, undefined)).toEqual({ entries: [], placements: [], dropped: [] });
+    expect(applyOverlayOverrides(undefined, undefined)).toEqual({
+      entries: [],
+      placements: [],
+      dropped: [],
+    });
   });
 
   it("edit patches look/duration/sound", () => {
@@ -53,12 +79,19 @@ describe("applyOverlayOverrides", () => {
   });
 
   it("refuses a rect outside the schema bounds", () => {
-    expect(() => layer({ edits: { "gde@3": { rect: { x: 0.1, y: 0.2, w: 0.001, h: 0.1 } } } })).toThrow();
-    expect(() => layer({ edits: { "gde@3": { rect: { x: 1.5, y: 0.2, w: 0.1, h: 0.1 } } } })).toThrow();
+    expect(() =>
+      layer({ edits: { "gde@3": { rect: { x: 0.1, y: 0.2, w: 0.001, h: 0.1 } } } }),
+    ).toThrow();
+    expect(() =>
+      layer({ edits: { "gde@3": { rect: { x: 1.5, y: 0.2, w: 0.1, h: 0.1 } } } }),
+    ).toThrow();
   });
 
   it("edit can swap the entry and move the word", () => {
-    const out = applyOverlayOverrides(plan, layer({ edits: { "gde@3": { entryId: "fb", word: 5 } } }));
+    const out = applyOverlayOverrides(
+      plan,
+      layer({ edits: { "gde@3": { entryId: "fb", word: 5 } } }),
+    );
     // The id stays the plan's — it is the key the edit is stored under.
     expect(out.placements[0]).toEqual({ id: "gde@3", entryId: "fb", word: 5, source: "match" });
   });
@@ -85,20 +118,38 @@ describe("applyOverlayOverrides", () => {
   it("an edit keyed by an added id applies to that added placement", () => {
     const out = applyOverlayOverrides(
       plan,
-      layer({ added: [{ id: "u1", entryId: "gde", word: 1, source: "user" }], edits: { u1: { look: "card" } } }),
+      layer({
+        added: [{ id: "u1", entryId: "gde", word: 1, source: "user" }],
+        edits: { u1: { look: "card" } },
+      }),
     );
-    expect(out.placements[2]).toEqual({ id: "u1", entryId: "gde", word: 1, source: "user", look: "card" });
+    expect(out.placements[2]).toEqual({
+      id: "u1",
+      entryId: "gde",
+      word: 1,
+      source: "user",
+      look: "card",
+    });
     expect(out.dropped).toEqual([]);
     const removed = applyOverlayOverrides(
       plan,
-      layer({ added: [{ id: "u1", entryId: "gde", word: 1, source: "user" }], edits: { u1: { removed: true } } }),
+      layer({
+        added: [{ id: "u1", entryId: "gde", word: 1, source: "user" }],
+        edits: { u1: { removed: true } },
+      }),
     );
     expect(removed.placements.map((p) => p.id)).toEqual(["gde@3", "fb@12"]);
   });
 
   it("override entry snapshot wins over plan entry", () => {
     const swapped: OverlayEntrySnapshot = { ...gde, ext: "gif", kind: "gif" };
-    const meme: OverlayEntrySnapshot = { id: "meme", name: "Meme", names: ["Meme"], kind: "gif", ext: "gif" };
+    const meme: OverlayEntrySnapshot = {
+      id: "meme",
+      name: "Meme",
+      names: ["Meme"],
+      kind: "gif",
+      ext: "gif",
+    };
     const out = applyOverlayOverrides(plan, layer({ entries: [swapped, meme] }));
     expect(out.entries).toEqual([swapped, fb, meme]);
   });
@@ -110,35 +161,48 @@ describe("applyOverlayOverrides", () => {
   });
 
   it("a removal addressing nothing is a tombstone, not a stale key (ruling R17)", () => {
-    const out = applyOverlayOverrides(plan, layer({ edits: { "gde@19": { removed: true }, "x@1": { look: "card" } } }));
+    const out = applyOverlayOverrides(
+      plan,
+      layer({ edits: { "gde@19": { removed: true }, "x@1": { look: "card" } } }),
+    );
     expect(out.dropped).toEqual([{ key: "x@1", reason: "stale key" }]);
     expect(out.placements).toEqual(plan.placements);
   });
 
   it("an added id with @ is refused (that is the matched-id namespace)", () => {
-    expect(() => layer({ added: [{ id: "gde@1", entryId: "gde", word: 1, source: "user" }] })).toThrow();
+    expect(() =>
+      layer({ added: [{ id: "gde@1", entryId: "gde", word: 1, source: "user" }] }),
+    ).toThrow();
   });
 });
 
 describe("overlayRematchGuards (ruling R17)", () => {
   /** Word i starts at 2i source seconds. */
-  const words = ["so", "I", "became", "GDE", "and", "used", "Firebase", "a", "lot"].map((text, i) => ({
-    text,
-    start: i * 2,
-    end: i * 2 + 0.4,
-  }));
+  const words = ["so", "I", "became", "GDE", "and", "used", "Firebase", "a", "lot"].map(
+    (text, i) => ({
+      text,
+      start: i * 2,
+      end: i * 2 + 0.4,
+    }),
+  );
   const library = [
     { id: "gde", names: ["GDE"] },
     { id: "fb", names: ["Firebase"] },
   ];
   const keepAll = new TimeMap([{ srcIn: 0, srcOut: 30, kind: "keep" } satisfies Segment]);
   const fresh = (l: ReturnType<typeof layer>) =>
-    matchLibrary(words, library, { ...overlayRematchGuards(undefined, l, words, keepAll), minGapSec: 0 });
+    matchLibrary(words, library, {
+      ...overlayRematchGuards(undefined, l, words, keepAll),
+      minGapSec: 0,
+    });
 
   it("a fresh match never re-places an entry Find-matches already put in added", () => {
     // The I1 bug: Find-matches stored GDE in `added` under an @-free id, so a
     // fresh produce matched `gde@3` again — two cues and two pops on word 3.
-    const l = layer({ added: [{ id: "gde-3", entryId: "gde", word: 3, source: "match" }], entries: [gde] });
+    const l = layer({
+      added: [{ id: "gde-3", entryId: "gde", word: 3, source: "match" }],
+      entries: [gde],
+    });
     const { placements } = fresh(l);
     expect(placements.map((p) => p.id)).toEqual(["fb@6"]);
     const applied = applyOverlayOverrides({ entries: [gde, fb], placements }, l);
@@ -168,15 +232,25 @@ describe("overlayRematchGuards (ruling R17)", () => {
     const def = overlayRematchSplit(plan, l, words);
     expect(def.removedEntryIds).toEqual(new Set(["gde", "fb"]));
     expect(def.restorablePlanIds).toEqual(["gde@3", "fb@12"]);
-    const inc = overlayRematchSplit(undefined, layer({ edits: { "gde@3": { removed: true } } }), words, undefined, {
-      includeRemoved: true,
-    });
+    const inc = overlayRematchSplit(
+      undefined,
+      layer({ edits: { "gde@3": { removed: true } } }),
+      words,
+      undefined,
+      {
+        includeRemoved: true,
+      },
+    );
     expect(inc.skipEntryIds.has("gde")).toBe(false);
     expect(inc.removedEntryIds).toEqual(new Set(["gde"]));
   });
 
   it("with a plan: placed, swapped-from and removed entries are all handled", () => {
-    const g = overlayRematchGuards(plan, layer({ edits: { "gde@3": { entryId: "meme" }, "fb@12": { removed: true } } }), words);
+    const g = overlayRematchGuards(
+      plan,
+      layer({ edits: { "gde@3": { entryId: "meme" }, "fb@12": { removed: true } } }),
+      words,
+    );
     expect(g.skipEntryIds).toEqual(new Set(["gde", "fb", "meme"]));
   });
 
@@ -186,7 +260,10 @@ describe("overlayRematchGuards (ruling R17)", () => {
       { srcIn: 4, srcOut: 8, kind: "remove" },
       { srcIn: 8, srcOut: 30, kind: "keep" },
     ] satisfies Segment[]);
-    const l = layer({ added: [{ id: "gde-1", entryId: "gde", word: 6, source: "user" }], entries: [gde] });
+    const l = layer({
+      added: [{ id: "gde-1", entryId: "gde", word: 6, source: "user" }],
+      entries: [gde],
+    });
     // Word 6 at source 12s plays at 8s once 4s of source are cut before it.
     expect(overlayRematchGuards(undefined, l, words, cut).occupiedStarts).toEqual([8]);
     expect(overlayRematchGuards(undefined, l, words).occupiedStarts).toEqual([12]);
@@ -200,7 +277,10 @@ describe("back-compat", () => {
 
   const bare = {
     version: 1,
-    source: { path: "/v.mp4", probe: { duration: 10, width: 1920, height: 1080, fps: 30, hasAudio: true } },
+    source: {
+      path: "/v.mp4",
+      probe: { duration: 10, width: 1920, height: 1080, fps: 30, hasAudio: true },
+    },
     cleanup: "standard",
     render: { width: 1080, height: 1920, fps: 30 },
   };

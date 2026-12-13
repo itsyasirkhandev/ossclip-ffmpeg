@@ -28,5 +28,8 @@
   "bugs": {
     "url": "https://github.com/AhsanAyaz/ossclip/issues"
   },
-  "author": "Muhammad Ahsan Ayaz"
+  "author": "Muhammad Ahsan Ayaz",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
 }

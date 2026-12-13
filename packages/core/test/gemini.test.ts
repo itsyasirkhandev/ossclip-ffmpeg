@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod/v4";
 import {
   DEFAULT_GEMINI_MODEL,
@@ -15,7 +15,9 @@ const SimpleSchema = z.object({ ok: z.boolean() });
 function okResponse(payload: unknown, inputTokens = 10, outputTokens = 5) {
   return new Response(
     JSON.stringify({
-      candidates: [{ finishReason: "STOP", content: { parts: [{ text: JSON.stringify(payload) }] } }],
+      candidates: [
+        { finishReason: "STOP", content: { parts: [{ text: JSON.stringify(payload) }] } },
+      ],
       usageMetadata: { promptTokenCount: inputTokens, candidatesTokenCount: outputTokens },
     }),
     { status: 200, headers: { "content-type": "application/json" } },
@@ -71,7 +73,9 @@ describe("GeminiProvider — models, low reasoning, and rate-limit fallback", ()
       schemaName: "test_schema",
     });
     expect(calls[1]!.url).toContain(`/models/${GEMINI_FLASH_LITE_MODEL}:generateContent`);
-    expect((calls[1]!.body.generationConfig as Record<string, unknown>).thinkingConfig).toBeUndefined();
+    expect(
+      (calls[1]!.body.generationConfig as Record<string, unknown>).thinkingConfig,
+    ).toBeUndefined();
   });
 
   it("falls back from gemini-4-hydrogen to gemini-3.5-flash-lite on HTTP 429", async () => {
@@ -114,7 +118,11 @@ describe("GeminiProvider — models, low reasoning, and rate-limit fallback", ()
       schema: SimpleSchema,
       schemaName: "scene_props",
     });
-    expect(seenModels).toEqual([GEMINI_HYDROGEN_MODEL, GEMINI_FLASH_LITE_MODEL, GEMINI_FLASH_LITE_MODEL]);
+    expect(seenModels).toEqual([
+      GEMINI_HYDROGEN_MODEL,
+      GEMINI_FLASH_LITE_MODEL,
+      GEMINI_FLASH_LITE_MODEL,
+    ]);
   });
 
   it("switches to gemini-3.5-flash-lite when local RPM/TPM/RPD tracker hits hydrogen limit", async () => {
@@ -125,7 +133,9 @@ describe("GeminiProvider — models, low reasoning, and rate-limit fallback", ()
       "fetch",
       vi.fn(async (url: string | URL) => {
         const u = String(url);
-        seenModels.push(u.includes(GEMINI_HYDROGEN_MODEL) ? GEMINI_HYDROGEN_MODEL : GEMINI_FLASH_LITE_MODEL);
+        seenModels.push(
+          u.includes(GEMINI_HYDROGEN_MODEL) ? GEMINI_HYDROGEN_MODEL : GEMINI_FLASH_LITE_MODEL,
+        );
         return okResponse({ ok: true });
       }),
     );
@@ -183,7 +193,9 @@ describe("GeminiProvider — models, low reasoning, and rate-limit fallback", ()
       "fetch",
       vi.fn(async (url: string | URL) => {
         const u = String(url);
-        seenModels.push(u.includes(GEMINI_HYDROGEN_MODEL) ? GEMINI_HYDROGEN_MODEL : GEMINI_FLASH_LITE_MODEL);
+        seenModels.push(
+          u.includes(GEMINI_HYDROGEN_MODEL) ? GEMINI_HYDROGEN_MODEL : GEMINI_FLASH_LITE_MODEL,
+        );
         return okResponse({ ok: true });
       }),
     );

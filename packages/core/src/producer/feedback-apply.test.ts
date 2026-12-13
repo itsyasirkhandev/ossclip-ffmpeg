@@ -1,7 +1,7 @@
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { z } from "zod/v4";
 import { emptyOverrideDoc } from "../overrides-doc-schema";
 import type { LlmCompleteRequest, LlmProvider } from "./provider";
@@ -92,7 +92,18 @@ describe("feedback-apply", () => {
   it("applies global look, cuts, splits, cleanup, screen focus, take looks, sfx, overlays, and expanded scene/caption edits", () => {
     const doc = {
       ...emptyOverrideDoc(),
-      zoomRegions: [{ id: "zoom-old", startSec: 1, endSec: 3, x: 0.5, y: 0.5, scale: 1.3, speed: "mellow" as const, easing: "balanced" as const }],
+      zoomRegions: [
+        {
+          id: "zoom-old",
+          startSec: 1,
+          endSec: 3,
+          x: 0.5,
+          y: 0.5,
+          scale: 1.3,
+          speed: "mellow" as const,
+          easing: "balanced" as const,
+        },
+      ],
       cuts: [{ startSec: 1, endSec: 2, src: { startSec: 1, endSec: 2 } }],
     };
     const spans = [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }];
@@ -101,7 +112,13 @@ describe("feedback-apply", () => {
       captionsHidden: true,
       graphicsHidden: true,
       colorGrade: { enabled: true, preset: "warm", exposure: 0.15, saturation: 1.1 },
-      frameStylePatch: { backgroundType: "gradient", gradientStart: "#111111", gradientEnd: "#222222", padding: 20, radius: 16 },
+      frameStylePatch: {
+        backgroundType: "gradient",
+        gradientStart: "#111111",
+        gradientEnd: "#222222",
+        padding: 20,
+        radius: 16,
+      },
       scenePatches: [
         {
           sceneId: "scene-2",
@@ -119,7 +136,13 @@ describe("feedback-apply", () => {
       ],
       zoomRegionIdsToRemove: ["zoom-old"],
       screenFocusToAdd: [
-        { srcStart: 3, srcEnd: 6, rect: { x: 0.2, y: 0.2, w: 0.4, h: 0.3 }, kind: "zoom+highlight", zoomScale: 1.8 },
+        {
+          srcStart: 3,
+          srcEnd: 6,
+          rect: { x: 0.2, y: 0.2, w: 0.4, h: 0.3 },
+          kind: "zoom+highlight",
+          zoomScale: 1.8,
+        },
       ],
       hiddenScreenFocusToAdd: ["auto-focus-1"],
       takeLooksToAdd: [{ srcIn: 10, srcOut: 14, layout: "pip-bubble", captionY: 0.85 }],
@@ -135,7 +158,9 @@ describe("feedback-apply", () => {
       sfxEdits: [{ placementKey: "whoosh@2", muted: true }],
       overlayAdded: [{ entryId: "ov-1", word: 5, look: "card", durationSec: 2.5 }],
       overlayEdits: [{ placementId: "ov-p-1", removed: true }],
-      captionRangeEditsToAdd: [{ fromKey: "w2000", toKey: "w3000", text: "Hello world", was: "helo world" }],
+      captionRangeEditsToAdd: [
+        { fromKey: "w2000", toKey: "w3000", text: "Hello world", was: "helo world" },
+      ],
       captionLineTimingPatches: [{ lineKey: "2.000-3.000", lead: -0.1, tail: 0.2 }],
       resolvedIds: ["fb_1"],
     });
@@ -145,7 +170,11 @@ describe("feedback-apply", () => {
     expect(updated.graphicsHidden).toBe(true);
     expect(updated.colorGrade).toEqual({ preset: "warm", exposure: 0.15, saturation: 1.1 });
     expect(updated.frameStyle?.padding).toBe(20);
-    expect(updated.frameStyle?.background).toMatchObject({ type: "gradient", start: "#111111", end: "#222222" });
+    expect(updated.frameStyle?.background).toMatchObject({
+      type: "gradient",
+      start: "#111111",
+      end: "#222222",
+    });
     expect(updated.scenes["scene-2"]?.component).toBe("StatCard");
     expect(updated.scenes["scene-2"]?.timing).toEqual({ srcStart: 5, srcEnd: 9 });
     expect(updated.scenes["scene-2"]?.video).toEqual({ scale: 1.2, dx: 10, dy: -5, volume: 0.8 });
@@ -221,8 +250,21 @@ describe("feedback-apply", () => {
         captionTheme: "default",
         spans: [{ srcIn: 0, srcOut: 100, outIn: 0, outOut: 100 }],
         sceneCues: [
-          { id: "scene-near", kind: "graphic", component: "TitleCard", startSec: 4, endSec: 8, props: { title: "Near" } },
-          { id: "scene-far-plain", kind: "plain", startSec: 60, endSec: 80, props: { text: "Far" } },
+          {
+            id: "scene-near",
+            kind: "graphic",
+            component: "TitleCard",
+            startSec: 4,
+            endSec: 8,
+            props: { title: "Near" },
+          },
+          {
+            id: "scene-far-plain",
+            kind: "plain",
+            startSec: 60,
+            endSec: 80,
+            props: { text: "Far" },
+          },
         ],
       },
       transcript: {

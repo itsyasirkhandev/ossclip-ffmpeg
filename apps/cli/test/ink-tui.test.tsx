@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { render } from "ink-testing-library";
 import { MainMenuView } from "../src/ui/ink/MainMenuApp";
 import { ProduceWizardView, type ProduceWizardSelection } from "../src/ui/ink/ProduceWizardApp";

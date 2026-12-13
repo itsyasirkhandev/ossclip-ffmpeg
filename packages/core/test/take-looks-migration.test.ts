@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema, ownFramingSplitIds, type OverrideDoc } from "../src/overrides";
 import { applyTakeLooks } from "../src/take-looks";
 import { migrateTakeLooks } from "../src/take-looks-migrate";
@@ -116,7 +116,9 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
       "split 66055 now owns its framing",
       "edit for take-2@66055 re-keyed to take-3@66055 — its split now falls in take-3",
     ]);
-    expect(r.reconcile.notes).toEqual(["split 66055 anchors reconciled (at 58.467s, source 66.055s)"]);
+    expect(r.reconcile.notes).toEqual([
+      "split 66055 anchors reconciled (at 58.467s, source 66.055s)",
+    ]);
     expect(r.doc.splits.find((s) => s.id === "66055")?.at).toBe(58.467);
   });
 
@@ -193,7 +195,13 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
       scenes: { "take-5": { captionY: 0.2, hidden: true } },
       splits: [{ at: 10, src: 10, id: "s1" }],
     });
-    const half: SceneCue = { id: "take-5@s1", kind: "plain", layout: "full-bleed", startSec: 10, endSec: 20 };
+    const half: SceneCue = {
+      id: "take-5@s1",
+      kind: "plain",
+      layout: "full-bleed",
+      startSec: 10,
+      endSec: 20,
+    };
     const out = migrateTakeLooks(doc, [half], map, new Set());
     expect(out.doc.takeLooks).toEqual([{ srcIn: 10, srcOut: 20, look: { captionY: 0.2 } }]);
     expect(out.doc.scenes["take-5"]).toEqual({ props: {}, elements: {}, hidden: true });
@@ -206,9 +214,23 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
     // map's end plays nothing. Stripping before the write would lose the
     // look silently — gone from the key, never on source time, unlisted.
     const map = new TimeMap([{ srcIn: 0, srcOut: 10, kind: "keep" }]);
-    const doc = parse({ scenes: { "take-1": { captionY: 0.3 }, "take-4": { video: { scale: 2 } } } });
-    const onMap: SceneCue = { id: "take-1", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 10 };
-    const offMap: SceneCue = { id: "take-4", kind: "plain", layout: "full-bleed", startSec: 20, endSec: 30 };
+    const doc = parse({
+      scenes: { "take-1": { captionY: 0.3 }, "take-4": { video: { scale: 2 } } },
+    });
+    const onMap: SceneCue = {
+      id: "take-1",
+      kind: "plain",
+      layout: "full-bleed",
+      startSec: 0,
+      endSec: 10,
+    };
+    const offMap: SceneCue = {
+      id: "take-4",
+      kind: "plain",
+      layout: "full-bleed",
+      startSec: 20,
+      endSec: 30,
+    };
     const out = migrateTakeLooks(doc, [onMap, offMap], map, new Set());
     expect(out.doc.takeLooks).toEqual([{ srcIn: 0, srcOut: 10, look: { captionY: 0.3 } }]);
     expect(out.doc.scenes["take-1"]).toBeUndefined();
@@ -221,12 +243,20 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
 
   it("4: the marker stops a second migration — the doc comes back untouched", () => {
     const first = run(fixtureA());
-    const again = migrateTakeLooks(first.doc, first.overridden, feMap(), ownFramingSplitIds(first.doc.splits));
+    const again = migrateTakeLooks(
+      first.doc,
+      first.overridden,
+      feMap(),
+      ownFramingSplitIds(first.doc.splits),
+    );
     expect(again).toEqual({ doc: first.doc, notes: [], changed: false });
     expect(again.doc).toBe(first.doc);
     // Even with take fields present — the marker, not their absence, is
     // what says "migrated" (S2).
-    const withFields = { ...first.doc, scenes: { ...first.doc.scenes, "take-2": { props: {}, elements: {}, video: { scale: 9 } } } };
+    const withFields = {
+      ...first.doc,
+      scenes: { ...first.doc.scenes, "take-2": { props: {}, elements: {}, video: { scale: 9 } } },
+    };
     const blocked = migrateTakeLooks(withFields, first.overridden, feMap(), new Set());
     expect(blocked.doc).toBe(withFields);
     expect(blocked.changed).toBe(false);
@@ -243,7 +273,10 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
       srcOut: 176.577,
       look: { video: { scale: 1.5, dx: 40 } },
     });
-    expect(r.overridden.find((c) => c.id === "take-kept-166219@170000")?.video).toEqual({ scale: 1.5, dx: 40 });
+    expect(r.overridden.find((c) => c.id === "take-kept-166219@170000")?.video).toEqual({
+      scale: 1.5,
+      dx: 40,
+    });
     expect(r.cues).toEqual(r.overridden);
     expect(takeKeys(r.doc)).toEqual([]);
   });
@@ -255,7 +288,11 @@ describe("migrateTakeLooks (take-looks-by-source L3)", () => {
     const { takeLooks: _marker, ...unmarked } = first.doc;
     const restored = parse({
       ...unmarked,
-      scenes: { ...unmarked.scenes, "take-2": { video: TAKE_2_VIDEO }, "take-3@66055": { video: HALF_VIDEO } },
+      scenes: {
+        ...unmarked.scenes,
+        "take-2": { video: TAKE_2_VIDEO },
+        "take-3@66055": { video: HALF_VIDEO },
+      },
     });
     const again = run(restored);
     expect(again.migration.changed).toBe(true);
@@ -307,9 +344,9 @@ describe("the minted-kept layout exception (L3 rule 1, R4-S7)", () => {
     expect(r.cues).toEqual(r.overridden);
     expect(r.migration.notes).toEqual(["moved the look of 1 take piece(s) onto source time"]);
     // Without the exception the look pass would make it full-bleed (L2).
-    expect(applyTakeLooks(r.overridden, [], map).find((c) => c.id === "take-kept-10000")?.layout).toBe(
-      "full-bleed",
-    );
+    expect(
+      applyTakeLooks(r.overridden, [], map).find((c) => c.id === "take-kept-10000")?.layout,
+    ).toBe("full-bleed");
   });
 
   it("an id-keyed layout wins over the base: the exception only fills an absent layout", () => {

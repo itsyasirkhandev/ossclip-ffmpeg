@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { analyze } from "../src/analyze";
 import { findBloopSpans } from "../src/blooper";
 import { buildCutlist } from "../src/cutlist";
-import { RETAKE_MIN_TOKENS, RETAKE_SIM_THRESHOLD, findRetakeGroups, formatRetakeGroup } from "../src/retake";
+import {
+  RETAKE_MIN_TOKENS,
+  RETAKE_SIM_THRESHOLD,
+  findRetakeGroups,
+  formatRetakeGroup,
+} from "../src/retake";
 import { TimeMap } from "../src/timemap";
 import type { Span, Transcript, Word } from "../src/schema";
 import { speak, wordsIn } from "./retake-test-helpers";
@@ -16,8 +21,12 @@ describe("findRetakeGroups: matching complete attempts", () => {
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That is the exit condition.");
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That is the exit condition.",
+    );
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That is the exit condition.",
+    );
     // The line before the retake pair is untouched — no group for it.
     expect(g.kept!.startWord).toBeGreaterThan(4);
   });
@@ -35,7 +44,9 @@ describe("findRetakeGroups: matching complete attempts", () => {
   });
 
   it("unrelated: two different sentences never group", () => {
-    const { transcript, analysis } = speak("This is the intro. This is a totally different closing line.");
+    const { transcript, analysis } = speak(
+      "This is the intro. This is a totally different closing line.",
+    );
     expect(findRetakeGroups(transcript, analysis)).toEqual([]);
   });
 
@@ -62,27 +73,41 @@ describe("findRetakeGroups: partial attempts", () => {
     // so the restart boundary has to come from the silence, not a period.
     // The speaker stalls mid-sentence and starts the SAME sentence over.
     // Word indices: 0 That 1 could 2 be 3 the 4 exit | (0.5s pause after 4) 5 That 6 could 7 be 8 the 9 exit 10 condition.
-    const { transcript, analysis } = speak("That could be the exit That could be the exit condition.", {
-      4: 0.5,
-    });
+    const { transcript, analysis } = speak(
+      "That could be the exit That could be the exit condition.",
+      {
+        4: 0.5,
+      },
+    );
     const groups = findRetakeGroups(transcript, analysis);
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That could be the exit");
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That could be the exit condition.");
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That could be the exit",
+    );
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That could be the exit condition.",
+    );
   });
 
   it("trailing-partial: a complete take followed by an abandoned restart is cut, the earlier complete kept", () => {
-    const { transcript, analysis } = speak("That could be the exit condition. That could be the exit", {
-      5: 0.5,
-    });
+    const { transcript, analysis } = speak(
+      "That could be the exit condition. That could be the exit",
+      {
+        5: 0.5,
+      },
+    );
     const groups = findRetakeGroups(transcript, analysis);
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That could be the exit condition.");
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That could be the exit");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That could be the exit condition.",
+    );
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That could be the exit",
+    );
   });
 
   /**
@@ -120,8 +145,12 @@ describe("findRetakeGroups: partial attempts", () => {
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That could be the exit");
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That could be the exit condition.");
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That could be the exit",
+    );
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That could be the exit condition.",
+    );
   });
 
   it("contiguous stamps: a pause straddling the boundary of two zero-gap stamps splits after the earlier word", () => {
@@ -146,8 +175,12 @@ describe("findRetakeGroups: partial attempts", () => {
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That could be the exit");
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That could be the exit condition.");
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That could be the exit",
+    );
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That could be the exit condition.",
+    );
   });
 
   it("contiguous stamps: a trailing pause stamped into the sentence-final word's tail does NOT fragment the sentence", () => {
@@ -176,11 +209,15 @@ describe("findRetakeGroups: partial attempts", () => {
     expect(groups).toHaveLength(1);
     const g = groups[0]!;
     // The whole second take is kept intact — not sheared before "condition."
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That is the exit condition.",
+    );
     expect(g.kept!.startWord).toBe(5);
     expect(g.kept!.endWord).toBe(9);
     expect(g.cuts).toHaveLength(1);
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That is the exit condition.",
+    );
     expect(g.undecided).toEqual([]);
   });
 });
@@ -258,7 +295,9 @@ describe("findRetakeGroups: wildcard-bridge and chain-drift (non-transitive matc
     // Zero cuts: the fragment goes to report-only undecided instead.
     expect(g.cuts).toEqual([]);
     expect(g.undecided).toHaveLength(1);
-    expect(wordsIn(transcript, g.undecided[0]!.startWord, g.undecided[0]!.endWord)).toBe("Let me show");
+    expect(wordsIn(transcript, g.undecided[0]!.startWord, g.undecided[0]!.endWord)).toBe(
+      "Let me show",
+    );
     expect(g.undecided[0]!.reason).toBe("clause-boundary");
     // The DISTINCT sentence never enters the group at all — untouched.
     const touched = [...g.cuts, ...g.undecided];
@@ -363,7 +402,9 @@ describe("findRetakeGroups: abandonment rule (probe C1 — parallel rhetoric acr
       "That could be the exit condition.",
     );
     expect(g.cuts).toHaveLength(2);
-    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe("That could be the exit");
+    expect(wordsIn(transcript, g.cuts[0]!.startWord, g.cuts[0]!.endWord)).toBe(
+      "That could be the exit",
+    );
     expect(wordsIn(transcript, g.cuts[1]!.startWord, g.cuts[1]!.endWord)).toBe("That could be the");
     expect(g.undecided).toEqual([]);
   });
@@ -460,14 +501,18 @@ describe("findRetakeGroups: chaining — what may sit between two attempts", () 
     expect(bridged).toHaveLength(1);
     expect(bridged[0]!.cuts).toHaveLength(1);
 
-    const blocked = speak("That is the exit condition. Anyway let's move on. That is the exit condition.");
+    const blocked = speak(
+      "That is the exit condition. Anyway let's move on. That is the exit condition.",
+    );
     // A real, unrelated sentence in between breaks the chain: neither
     // instance may match across it.
     expect(findRetakeGroups(blocked.transcript, blocked.analysis)).toEqual([]);
   });
 
   it("marker-transparency: a lone --blooper-marker word bridges the chain like a filler", () => {
-    const { transcript, analysis } = speak("That is the exit condition. blooper. That is the exit condition.");
+    const { transcript, analysis } = speak(
+      "That is the exit condition. blooper. That is the exit condition.",
+    );
     const groups = findRetakeGroups(transcript, analysis, { transparentMarker: "blooper" });
     expect(groups).toHaveLength(1);
     expect(groups[0]!.cuts).toHaveLength(1);
@@ -536,4 +581,3 @@ describe("findRetakeGroups: chaining — what may sit between two attempts", () 
     expect(g.kept!.startWord).toBe(10);
   });
 });
-

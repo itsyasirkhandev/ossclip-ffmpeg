@@ -1,20 +1,34 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MIN_PIECE_SEC, planTakeTrim, touchingCut } from "../src/takeTrim";
 
 const take = { startSec: 10, endSec: 20 };
 const base = { take, takeSrcStart: 30 };
-const userCut = (s: number, e: number) => ({ startSec: 0, endSec: 0, src: { startSec: s, endSec: e } });
+const userCut = (s: number, e: number) => ({
+  startSec: 0,
+  endSec: 0,
+  src: { startSec: s, endSec: e },
+});
 
 describe("planTakeTrim (take trim handles)", () => {
   it("end edge inward with no cut beside it adds a source-anchored cut for the trimmed tail", () => {
     const r = planTakeTrim({ ...base, edge: "end", wantSec: 19.2, cuts: [] });
     expect(r.endSec).toBe(19.2);
-    expect(r.plan).toEqual({ kind: "add", startSec: 19.2, endSec: 20, src: { startSec: 39.2, endSec: 40 } });
+    expect(r.plan).toEqual({
+      kind: "add",
+      startSec: 19.2,
+      endSec: 20,
+      src: { startSec: 39.2, endSec: 40 },
+    });
   });
 
   it("start edge inward adds a cut for the trimmed head", () => {
     const r = planTakeTrim({ ...base, edge: "start", wantSec: 10.5, cuts: [] });
-    expect(r.plan).toEqual({ kind: "add", startSec: 10, endSec: 10.5, src: { startSec: 30, endSec: 30.5 } });
+    expect(r.plan).toEqual({
+      kind: "add",
+      startSec: 10,
+      endSec: 10.5,
+      src: { startSec: 30, endSec: 30.5 },
+    });
   });
 
   it("end edge inward next to the user's cut grows that cut instead of adding one", () => {
@@ -56,7 +70,12 @@ describe("planTakeTrim (take trim handles)", () => {
   });
 
   it("ignores legacy cuts with no source range", () => {
-    const r = planTakeTrim({ ...base, edge: "end", wantSec: 19, cuts: [{ startSec: 20, endSec: 25 }] });
+    const r = planTakeTrim({
+      ...base,
+      edge: "end",
+      wantSec: 19,
+      cuts: [{ startSec: 20, endSec: 25 }],
+    });
     expect(r.plan?.kind).toBe("add");
   });
 });

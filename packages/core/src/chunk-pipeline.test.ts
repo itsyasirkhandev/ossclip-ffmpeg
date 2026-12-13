@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   ChunkManifestSchema,
   diffChunkManifest,
@@ -154,7 +154,15 @@ describe("diffChunkManifest", () => {
 describe("prioritizeChunksForPlayhead", () => {
   const sampleChunks: RenderChunk[] = [
     { id: "chunk-0000", index: 0, startSec: 0, endSec: 20, hash: "h0", status: "pending" },
-    { id: "chunk-0001", index: 1, startSec: 20, endSec: 40, hash: "h1", status: "ready", outputPath: "/a.mp4" },
+    {
+      id: "chunk-0001",
+      index: 1,
+      startSec: 20,
+      endSec: 40,
+      hash: "h1",
+      status: "ready",
+      outputPath: "/a.mp4",
+    },
     { id: "chunk-0002", index: 2, startSec: 40, endSec: 60, hash: "h2", status: "stale" },
     { id: "chunk-0003", index: 3, startSec: 60, endSec: 80, hash: "h3", status: "pending" },
     { id: "chunk-0004", index: 4, startSec: 80, endSec: 100, hash: "h4", status: "rendering" },
@@ -211,7 +219,15 @@ describe("formatConcatList and manifest persistence", () => {
       updatedAt: "2026-12-07T00:00:00.000Z",
       playheadSec: 25,
       chunks: [
-        { id: "chunk-0000", index: 0, startSec: 0, endSec: 20, hash: "abc", status: "ready", outputPath: "/tmp/c0.mp4" },
+        {
+          id: "chunk-0000",
+          index: 0,
+          startSec: 0,
+          endSec: 20,
+          hash: "abc",
+          status: "ready",
+          outputPath: "/tmp/c0.mp4",
+        },
       ],
     });
 

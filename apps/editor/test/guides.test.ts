@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { guideSnap, type SafeArea } from "../src/guides";
 import type { GraphicRect } from "../src/useEdits";
 
@@ -36,7 +36,6 @@ describe("guideSnap — move (each candidate, each axis)", () => {
     expectRectCloseTo(out, { x: 0.5, y: 0.12, w: 0.1, h: 0.2 });
     expect(guides).toEqual([{ axis: "y", at: 0.12 }]);
   });
-
 });
 
 describe("guideSnap — move vs resize semantics", () => {

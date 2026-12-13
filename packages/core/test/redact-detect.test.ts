@@ -1,12 +1,11 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { ExecResult } from "../src/exec";
 
-const runMock = vi.fn<
-  (bin: string, args: string[], opts?: Record<string, unknown>) => Promise<ExecResult>
->();
+const runMock =
+  vi.fn<(bin: string, args: string[], opts?: Record<string, unknown>) => Promise<ExecResult>>();
 
 vi.mock("../src/exec", () => ({
   run: (...args: Parameters<typeof runMock>) => runMock(...args),
@@ -46,10 +45,7 @@ function makePngHeader(width: number, height: number): Buffer {
 }
 
 /** Extract the `-y <pattern>` directory from ffmpeg args and populate PNG frames. */
-function stubFfmpegFrames(
-  framePayloads: Buffer[],
-  onSpawn?: (tmpDir: string) => void,
-) {
+function stubFfmpegFrames(framePayloads: Buffer[], onSpawn?: (tmpDir: string) => void) {
   runMock.mockImplementation(async (_bin, args) => {
     const yIdx = args.indexOf("-y");
     const pattern = yIdx >= 0 ? args[yIdx + 1]! : args[args.length - 1]!;
@@ -410,11 +406,11 @@ describe("detectRedactions", () => {
     expect(existsSync(join(workDir, "redactions.json"))).toBe(false);
 
     // 4. Zero-duration probe short-circuits cleanly
-    const zeroProbe = await detectRedactions(
-      { ffmpegPath: "ffmpeg" },
-      "/fake/video.mp4",
-      { width: 1920, height: 1080, duration: 0 },
-    );
+    const zeroProbe = await detectRedactions({ ffmpegPath: "ffmpeg" }, "/fake/video.mp4", {
+      width: 1920,
+      height: 1080,
+      duration: 0,
+    });
     expect(zeroProbe).toEqual({ redactions: [], framesSampled: 0, cached: false });
   });
 

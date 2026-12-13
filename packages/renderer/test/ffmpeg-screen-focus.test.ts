@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { ResolvedRedaction, ResolvedScreenFocus } from "@ossclip/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
 import { appendScreenFocusFilters } from "../src/ffmpeg-screen-focus";
@@ -24,7 +24,10 @@ describe("ffmpeg-screen-focus", () => {
 
   it("emits spotlight dim bands, accent border, and dynamic scale+crop zoom", () => {
     const parts: string[] = [];
-    const out = appendScreenFocusFilters(parts, "[0:v]", [spotlightZoom], { width: 1280, height: 720 });
+    const out = appendScreenFocusFilters(parts, "[0:v]", [spotlightZoom], {
+      width: 1280,
+      height: 720,
+    });
     expect(out).toBe("[vsfocus]");
     expect(parts.some((p) => p.includes("color=black@0.48:t=fill"))).toBe(true);
     expect(parts.some((p) => p.includes("color=0xFACC15@0.95"))).toBe(true);
@@ -54,48 +57,80 @@ describe("ffmpeg-screen-focus", () => {
     expect(zoomIdx).toBeGreaterThan(hlIdx);
   });
 
-  it.skipIf(!hasFfmpeg)("renders a real synthetic video with redaction + spotlight + smooth region zoom via ffmpeg", () => {
-    const tmp = mkdtempSync(join(tmpdir(), "ossclip-focus-test-"));
-    try {
-      const srcMp4 = join(tmp, "src.mp4");
-      const outMp4 = join(tmp, "out.mp4");
-      execFileSync("ffmpeg", [
-        "-v", "error", "-y",
-        "-f", "lavfi", "-i", "testsrc2=size=640x360:rate=24:duration=2.5",
-        "-f", "lavfi", "-i", "anullsrc=r=44100:cl=stereo:d=2.5",
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-shortest", srcMp4,
-      ]);
+  it.skipIf(!hasFfmpeg)(
+    "renders a real synthetic video with redaction + spotlight + smooth region zoom via ffmpeg",
+    () => {
+      const tmp = mkdtempSync(join(tmpdir(), "ossclip-focus-test-"));
+      try {
+        const srcMp4 = join(tmp, "src.mp4");
+        const outMp4 = join(tmp, "out.mp4");
+        execFileSync("ffmpeg", [
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "testsrc2=size=640x360:rate=24:duration=2.5",
+          "-f",
+          "lavfi",
+          "-i",
+          "anullsrc=r=44100:cl=stereo:d=2.5",
+          "-c:v",
+          "libx264",
+          "-preset",
+          "ultrafast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-shortest",
+          srcMp4,
+        ]);
 
-      const graph = buildFfmpegFilterGraph({
-        width: 640,
-        height: 360,
-        sourceSize: { width: 640, height: 360 },
-        redactions: [
-          {
-            id: "r1",
-            outStart: 0.3,
-            outEnd: 2.0,
-            rect: { x: 0.2, y: 0.3, w: 0.2, h: 0.08 },
-            style: "solid",
-          },
-        ],
-        screenFocus: [spotlightZoom],
-      });
+        const graph = buildFfmpegFilterGraph({
+          width: 640,
+          height: 360,
+          sourceSize: { width: 640, height: 360 },
+          redactions: [
+            {
+              id: "r1",
+              outStart: 0.3,
+              outEnd: 2.0,
+              rect: { x: 0.2, y: 0.3, w: 0.2, h: 0.08 },
+              style: "solid",
+            },
+          ],
+          screenFocus: [spotlightZoom],
+        });
 
-      execFileSync("ffmpeg", [
-        "-v", "error", "-y",
-        "-i", srcMp4,
-        "-filter_complex", graph.filterComplex,
-        "-map", graph.videoOutLabel,
-        "-map", graph.audioOutLabel === "[0:a]" ? "0:a" : graph.audioOutLabel,
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", outMp4,
-      ]);
+        execFileSync("ffmpeg", [
+          "-v",
+          "error",
+          "-y",
+          "-i",
+          srcMp4,
+          "-filter_complex",
+          graph.filterComplex,
+          "-map",
+          graph.videoOutLabel,
+          "-map",
+          graph.audioOutLabel === "[0:a]" ? "0:a" : graph.audioOutLabel,
+          "-c:v",
+          "libx264",
+          "-preset",
+          "ultrafast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          outMp4,
+        ]);
 
-      expect(statSync(outMp4).size).toBeGreaterThan(1000);
-    } finally {
-      rmSync(tmp, { recursive: true, force: true });
-    }
-  });
+        expect(statSync(outMp4).size).toBeGreaterThan(1000);
+      } finally {
+        rmSync(tmp, { recursive: true, force: true });
+      }
+    },
+  );
 });

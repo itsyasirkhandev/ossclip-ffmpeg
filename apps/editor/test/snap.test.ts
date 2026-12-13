@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { applySnap, snapTargets } from "../src/timing";
 import type { SceneCue } from "@ossclip/core/browser";
 

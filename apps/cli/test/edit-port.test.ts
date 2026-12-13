@@ -1,10 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { EditHealthSchema } from "../src/edit-health";
-import {
-  openEditServer,
-  resolvePortConflict,
-  type EditPortDeps,
-} from "../src/edit-port";
+import { openEditServer, resolvePortConflict, type EditPortDeps } from "../src/edit-port";
 
 const health = (o: { workdir: string | null; pid?: number }) =>
   EditHealthSchema.parse({ app: "ossclip", workdir: o.workdir, pid: o.pid ?? 4242 });

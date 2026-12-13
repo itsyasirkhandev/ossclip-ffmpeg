@@ -1,9 +1,5 @@
-import { describe, expect, it } from "vitest";
-import {
-  applyCaptionLayers,
-  applyCaptionWordHides,
-  OverrideDocSchema,
-} from "../src/overrides";
+import { describe, expect, it } from "vite-plus/test";
+import { applyCaptionLayers, applyCaptionWordHides, OverrideDocSchema } from "../src/overrides";
 import type { CaptionLine } from "../src/captions";
 import { TimeMap } from "../src/timemap";
 
@@ -157,9 +153,9 @@ describe("captionWordsHidden schema", () => {
     const doc = OverrideDocSchema.parse({ captionWordsHidden: { w400: { was: "gonna" } } });
     expect(doc.captionWordsHidden).toEqual({ w400: { was: "gonna" } });
     // A JSON.parse(JSON.stringify(...)) round trip is what overrides.json is.
-    expect(
-      OverrideDocSchema.parse(JSON.parse(JSON.stringify(doc))).captionWordsHidden,
-    ).toEqual({ w400: { was: "gonna" } });
+    expect(OverrideDocSchema.parse(JSON.parse(JSON.stringify(doc))).captionWordsHidden).toEqual({
+      w400: { was: "gonna" },
+    });
   });
 });
 

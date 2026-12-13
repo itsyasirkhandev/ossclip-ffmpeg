@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverlayRectSchema } from "@ossclip/core";
 import { safeAreaFor } from "@ossclip/scenes/geometry";
 import {
@@ -17,13 +17,20 @@ const close = (a: Record<string, number>, b: Record<string, number>) => {
 
 describe("overlay box geometry (overlay-transform)", () => {
   it("canvasBoxFor letterboxes the canvas centred in its host", () => {
-    expect(canvasBoxFor({ left: 0, top: 0, width: 400, height: 1000 }, 0.25, { width: 1080, height: 1920 })).toEqual({
+    expect(
+      canvasBoxFor({ left: 0, top: 0, width: 400, height: 1000 }, 0.25, {
+        width: 1080,
+        height: 1920,
+      }),
+    ).toEqual({
       left: 65,
       top: 260,
       w: 270,
       h: 480,
     });
-    expect(canvasBoxFor({ left: 0, top: 0, width: 1, height: 1 }, 0, { width: 1, height: 1 })).toBeNull();
+    expect(
+      canvasBoxFor({ left: 0, top: 0, width: 1, height: 1 }, 0, { width: 1, height: 1 }),
+    ).toBeNull();
   });
 
   it("page px and frame fractions round-trip", () => {

@@ -1,8 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { z } from "zod/v4";
 import type { LlmProvider } from "../src/producer/provider";
 import { MockProvider } from "../src/producer/mock";
-import { BeatSheetSchema, GRAPHICS_COVERAGE_TARGET, normalizeBeatSheet } from "../src/producer/beats";
+import {
+  BeatSheetSchema,
+  GRAPHICS_COVERAGE_TARGET,
+  normalizeBeatSheet,
+} from "../src/producer/beats";
 import { generateScenes } from "../src/producer/scene-props";
 import { produceScenes } from "../src/producer/index";
 import type { Transcript } from "../src/schema";
@@ -78,7 +82,16 @@ describe("producer brain", () => {
     // moment), so 8×7.4s ≈ 59s of graphics vs a budget of 45% × 59.9s ≈ 27s
     // → only ~3 survive. Fewer, longer graphics is the deal §114 made.
     const t = mkTranscript(120);
-    const kinds = ["TitleCard", "StatCard", "FlowDiagram", "RuleCard", "ChatMock", "TerminalMock", "StrikethroughReveal", "ScreenshotFrame"] as const;
+    const kinds = [
+      "TitleCard",
+      "StatCard",
+      "FlowDiagram",
+      "RuleCard",
+      "ChatMock",
+      "TerminalMock",
+      "StrikethroughReveal",
+      "ScreenshotFrame",
+    ] as const;
     const sheet = BeatSheetSchema.parse({
       hook: "h",
       moments: kinds.map((k, i) => ({
@@ -149,10 +162,7 @@ describe("producer brain", () => {
   });
 
   it("falls back to TitleCard with the moment copy after two failures", async () => {
-    const provider = new ScriptedProvider([
-      new Error("truncated JSON"),
-      new Error("still broken"),
-    ]);
+    const provider = new ScriptedProvider([new Error("truncated JSON"), new Error("still broken")]);
     const { scenes, failures } = await generateScenes(provider, [moment("StatCard")], transcript);
     expect(failures).toHaveLength(1);
     expect(failures[0]).toMatchObject({ component: "StatCard", fellBackTo: "TitleCard" });
@@ -224,7 +234,9 @@ describe("batched scene props (FINDINGS §37)", () => {
 
   it("falls back to per-moment calls when the batch call itself fails", async () => {
     const provider = new RecordingProvider((schemaName, i) =>
-      i === 0 ? new Error("batch unavailable") : goodProps[three[Math.floor((i - 1) / 1)]!.sceneKind]!,
+      i === 0
+        ? new Error("batch unavailable")
+        : goodProps[three[Math.floor((i - 1) / 1)]!.sceneKind]!,
     );
     const { scenes } = await generateScenes(provider, three, transcript);
     expect(scenes).toHaveLength(3);
@@ -259,7 +271,11 @@ describe("producer framing awareness (PLAN Tasks A+B)", () => {
     const spy: LlmProvider = {
       name: "spy",
       usage: [],
-      async complete<T>(req: { user: string; schema: z.ZodType<T>; schemaName: string }): Promise<T> {
+      async complete<T>(req: {
+        user: string;
+        schema: z.ZodType<T>;
+        schemaName: string;
+      }): Promise<T> {
         if (req.schemaName === "beat_sheet") seenUser = req.user;
         return new MockProvider().complete(req as never);
       },

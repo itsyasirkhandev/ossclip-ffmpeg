@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { carveKeptTakes, keptTakeId } from "../src/kept-takes";
 import { resolveSplitPoints, SPLIT_MIN_PIECE_SEC, type Split } from "../src/overrides";
 import { TimeMap } from "../src/timemap";
@@ -176,7 +176,11 @@ describe("carveKeptTakes: a user cut overlapping a kept range (AMA reel, 2026-11
   ]);
 
   it("carves the surviving tail instead of leaving an unowned window", () => {
-    const { cues, reports } = carveKeptTakes([take("take-1", 0, 8.5)], [{ srcIn: 5, srcOut: 7 }], cutMap);
+    const { cues, reports } = carveKeptTakes(
+      [take("take-1", 0, 8.5)],
+      [{ srcIn: 5, srcOut: 7 }],
+      cutMap,
+    );
     expect(reports).toEqual([]);
     expect(cues.map((c) => [c.id, c.startSec, c.endSec])).toEqual([
       ["take-1", 0, 4],
@@ -191,7 +195,11 @@ describe("carveKeptTakes: a user cut overlapping a kept range (AMA reel, 2026-11
       { srcIn: 4, srcOut: 8, kind: "remove", reason: "user" } as Segment,
       { srcIn: 8, srcOut: 10, kind: "keep" },
     ]);
-    const { cues, reports } = carveKeptTakes([take("take-1", 0, 6)], [{ srcIn: 5, srcOut: 7 }], gone);
+    const { cues, reports } = carveKeptTakes(
+      [take("take-1", 0, 6)],
+      [{ srcIn: 5, srcOut: 7 }],
+      gone,
+    );
     expect(cues.map((c) => c.id)).toEqual(["take-1"]);
     expect(reports[0]).toMatch(/not in this cut/);
   });

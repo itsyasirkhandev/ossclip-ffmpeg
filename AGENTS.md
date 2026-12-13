@@ -3,13 +3,14 @@
 ## Commands
 
 ```sh
-pnpm test                # vitest, whole workspace — must be green before anything ships
-pnpm typecheck           # tsc --noEmit across every package, in parallel
-pnpm build               # builds the editor page the CLI serves from editor-dist/
-pnpm check:fallow:audit  # dead code, duplication, and complexity audit on changed files
-pnpm check:react:changed # React Doctor check on changed files
-pnpm fixture             # generates a synthetic test video
-pnpm ve --help           # run the `ve` CLI from source (alias: `pnpm ossclip`)
+bun run test             # Vite+ / Vitest, whole workspace — must be green before anything ships
+bun run typecheck        # tsc --noEmit across every package, in parallel
+bun run check            # Vite+ format, lint, and checks
+bun run build            # builds the editor page via Vite+ (vite-plus)
+bun run check:fallow:audit  # dead code, duplication, and complexity audit on changed files
+bun run check:react:changed # React Doctor check on changed files
+bun run fixture          # generates a synthetic test video
+bun run ve --help        # run the `ve` CLI from source (alias: `bun run ossclip`)
 ```
 
 ## AI Agent Video Editing Workflow (`ve`)

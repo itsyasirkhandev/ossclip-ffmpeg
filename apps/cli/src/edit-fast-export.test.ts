@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { OverrideDocSchema, bakeCube } from "@ossclip/core";
 import { applyOverridesToChunkProps, type ChunkRawProps } from "./edit-chunk-props";
 import { ChunkRenderWorker } from "./edit-chunk-worker";
@@ -74,7 +74,10 @@ describe("applyOverridesToChunkProps .cube LUT support", () => {
       colorGradeLutFile: "chunk-grade-old.cube",
     };
 
-    const disabled = applyOverridesToChunkProps(raw, OverrideDocSchema.parse({ colorGrade: false }));
+    const disabled = applyOverridesToChunkProps(
+      raw,
+      OverrideDocSchema.parse({ colorGrade: false }),
+    );
     expect(disabled.colorGrade).toBeUndefined();
     expect(disabled.colorGradeLutFile).toBeUndefined();
 
@@ -89,7 +92,9 @@ describe("applyOverridesToChunkProps .cube LUT support", () => {
 
 describe("resolveFastExportAudioEnhance", () => {
   it("extracts --audio-enhance from CLI args in both forms", () => {
-    expect(extractAudioEnhanceFlag(["produce", "v.mp4", "--audio-enhance", "studio"])).toBe("studio");
+    expect(extractAudioEnhanceFlag(["produce", "v.mp4", "--audio-enhance", "studio"])).toBe(
+      "studio",
+    );
     expect(extractAudioEnhanceFlag(["produce", "v.mp4", "--audio-enhance=clean"])).toBe("clean");
     expect(extractAudioEnhanceFlag(["produce", "v.mp4"])).toBeUndefined();
   });
@@ -105,7 +110,11 @@ describe("resolveFastExportAudioEnhance", () => {
     );
     expect(fromFlag).toBe("studio");
 
-    const fromProd = await resolveFastExportAudioEnhance(workdir, { args: ["produce", "v.mp4"] }, "off");
+    const fromProd = await resolveFastExportAudioEnhance(
+      workdir,
+      { args: ["produce", "v.mp4"] },
+      "off",
+    );
     expect(fromProd).toBe("clean");
 
     await rm(join(workdir, "production.json"));
@@ -154,7 +163,10 @@ describe("syncCutsAndCleanupIfNeeded", () => {
     await utimes(overridesPath, new Date(5000), new Date(5000));
 
     const spawnSpy = vi.fn().mockImplementation(async (dir: string) => {
-      await writeFile(join(dir, "render-props.json"), JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 9 }));
+      await writeFile(
+        join(dir, "render-props.json"),
+        JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 9 }),
+      );
     });
 
     const first = await syncCutsAndCleanupIfNeeded(workdir, sampleCmd, spawnSpy);
@@ -209,7 +221,10 @@ describe("runFastExport", () => {
     });
 
     const spawnNoRender = vi.fn().mockImplementation(async (dir: string) => {
-      await writeFile(join(dir, "render-props.json"), JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 8 }));
+      await writeFile(
+        join(dir, "render-props.json"),
+        JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 8 }),
+      );
     });
     const loudnormSpy = vi.fn().mockImplementation(async (_tools, src: string, out: string) => {
       const content = await readFile(src, "utf8");
@@ -217,7 +232,7 @@ describe("runFastExport", () => {
     });
 
     const cmd: RecordedCommand = {
-        cwd: outDir,
+      cwd: outDir,
       execPath: process.execPath,
       execArgv: [],
       script: "/tmp/cli.js",

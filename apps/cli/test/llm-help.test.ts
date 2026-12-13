@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
@@ -42,7 +42,10 @@ describe("defaultProviderName (§132 order)", () => {
       asked.push(bin);
       return false;
     };
-    defaultProviderName({ OSSCLIP_AGY_BIN: "/custom/agy", OSSCLIP_CLAUDE_BIN: "/custom/claude" }, spy);
+    defaultProviderName(
+      { OSSCLIP_AGY_BIN: "/custom/agy", OSSCLIP_CLAUDE_BIN: "/custom/claude" },
+      spy,
+    );
     expect(asked).toEqual(["/custom/agy", "/custom/claude"]);
   });
 });

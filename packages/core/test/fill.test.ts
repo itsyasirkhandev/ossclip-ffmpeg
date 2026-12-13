@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MIN_PLAIN_SEC, fillPlainCues } from "../src/fill";
 import type { SceneCue } from "../src/scene-schema";
 
@@ -53,10 +53,9 @@ describe("fillPlainCues", () => {
   });
 
   it("drops pieces under MIN_PLAIN_SEC — the assembler's breathing gaps never become blocks", () => {
-    const filled = fillPlainCues(
-      [graphic("scene-0", 0, 5), graphic("scene-1", 5.05, 10)],
-      { outputDurationSec: 10.3 },
-    );
+    const filled = fillPlainCues([graphic("scene-0", 0, 5), graphic("scene-1", 5.05, 10)], {
+      outputDurationSec: 10.3,
+    });
     // The 0.05s inter-scene gap and the 0.3s tail are both under the floor.
     expect(filled.filter((c) => c.kind === "plain")).toEqual([]);
     expect(MIN_PLAIN_SEC).toBeGreaterThan(0.3);
@@ -67,7 +66,9 @@ describe("fillPlainCues", () => {
     const before = fillPlainCues([graphic("a", 2, 5), graphic("b", 10, 12)], opts);
     const after = fillPlainCues([graphic("a", 2, 5), graphic("b", 11, 13)], opts);
     const clip0 = (cues: SceneCue[]) =>
-      cues.filter((c) => c.kind === "plain" && c.startSec < 8).map((c) => [c.id, c.startSec, c.endSec]);
+      cues
+        .filter((c) => c.kind === "plain" && c.startSec < 8)
+        .map((c) => [c.id, c.startSec, c.endSec]);
     expect(clip0(after)).toEqual(clip0(before));
   });
 
@@ -104,7 +105,13 @@ describe("fillPlainCues: a whole take under MIN_PLAIN_SEC (AMA reel, 2026-11-30)
   });
 
   it("still drops a sub-0.6 s sliver beside a graphic", () => {
-    const graphic = { id: "g", kind: "graphic", layout: "full-bleed", startSec: 0, endSec: 10.5 } as never;
+    const graphic = {
+      id: "g",
+      kind: "graphic",
+      layout: "full-bleed",
+      startSec: 0,
+      endSec: 10.5,
+    } as never;
     const out = fillPlainCues([graphic], { outputDurationSec: 20, clipStarts: [0, 11] });
     expect(out.map((c) => c.id)).toEqual(["g", "take-1"]);
   });

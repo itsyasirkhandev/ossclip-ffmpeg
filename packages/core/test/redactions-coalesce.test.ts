@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   DEFAULT_MATCH_PAD_FRAC,
   RedactionSchema,
@@ -135,9 +135,16 @@ describe("mergeAdjacentRects & coalesceKeyframeRedactions", () => {
 
   it("matches partnerKey= query values, passwords with quotes, and wrapped PAT continuations", () => {
     const rects = matchSecretTokens([
-      { text: "https://notion.so/?partnerKey=STARTUP4110P44332", x: 0.1, y: 0.1, w: 0.5, h: 0.02, lineId: 1 },
+      {
+        text: "https://notion.so/?partnerKey=STARTUP4110P44332",
+        x: 0.1,
+        y: 0.1,
+        w: 0.5,
+        h: 0.02,
+        lineId: 1,
+      },
       { text: "Password:", x: 0.1, y: 0.2, w: 0.08, h: 0.02, lineId: 2 },
-      { text: "_4#wG3]wLnHa\"Y)", x: 0.19, y: 0.2, w: 0.14, h: 0.02, lineId: 2 },
+      { text: '_4#wG3]wLnHa"Y)', x: 0.19, y: 0.2, w: 0.14, h: 0.02, lineId: 2 },
       { text: "BjiUJ7ZAKPOZhuyjGM1Q", x: 0.1, y: 0.3, w: 0.2, h: 0.02, lineId: 3 },
       // Split lineId by Tesseract on the same visual row + dropped colon
       { text: "Password", x: 0.1, y: 0.4, w: 0.07, h: 0.02, lineId: 78 },
@@ -149,7 +156,7 @@ describe("mergeAdjacentRects & coalesceKeyframeRedactions", () => {
     ]);
     expect(rects).toHaveLength(5);
     // Password personal @92747 should cover both `personal` and `@92747`
-    expect(rects[4]!.x + rects[4]!.w).toBeGreaterThan(0.30);
+    expect(rects[4]!.x + rects[4]!.w).toBeGreaterThan(0.3);
   });
 
   it("bridges short stationary OCR-flicker gaps across keyframes", () => {
@@ -169,4 +176,3 @@ describe("mergeAdjacentRects & coalesceKeyframeRedactions", () => {
     expect(coalesced[0]!.srcEnd).toBeCloseTo(19.6, 5);
   });
 });
-

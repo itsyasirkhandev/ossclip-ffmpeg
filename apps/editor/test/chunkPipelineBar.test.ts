@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { chunkProgressSummary, chunkStatusColor } from "../src/ChunkPipelineBar";
 import type { ChunkManifestItem, ChunkStatus, ChunkWorkerSnapshot } from "../src/feedbackApi";
 

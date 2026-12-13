@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema } from "@ossclip/core";
 import { overridesWriteLine, writeOverrideDoc } from "../src/overrides-write";
 
@@ -31,7 +31,11 @@ describe("writeOverrideDoc — which write may spend the `.bak` (§137)", () => 
     2,
   );
   /** What the re-anchoring produce run left behind: the same doc, cut-damaged. */
-  const DAMAGED = JSON.stringify({ splits: [0], scenes: { "scene-0@600": { hidden: true } } }, null, 2);
+  const DAMAGED = JSON.stringify(
+    { splits: [0], scenes: { "scene-0@600": { hidden: true } } },
+    null,
+    2,
+  );
 
   const workdir = (): { path: string; bak: string } => {
     const dir = mkdtempSync(join(tmpdir(), "ossclip-overrides-"));
@@ -148,7 +152,9 @@ describe("overridesWriteLine", () => {
 
   it("lists every reason that fired, the cut's .bak claim first", () => {
     const line = overridesWriteLine({ ...cut, takeLooksMigrated: true, splitHalvesChanged: true });
-    expect(line).toMatch(/^▸ overrides\.json re-anchored to the new cut and saved \(previous copy kept as \.bak\); also /);
+    expect(line).toMatch(
+      /^▸ overrides\.json re-anchored to the new cut and saved \(previous copy kept as \.bak\); also /,
+    );
     expect(line).toContain("take halves re-keyed to their splits");
     expect(line).toContain("take looks moved onto source time");
     expect(line).not.toContain("caption");

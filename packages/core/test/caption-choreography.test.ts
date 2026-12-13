@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { captionKeyFor } from "../src/captions";
 import {
   buildCaptionChoreographyPrompt,
@@ -63,10 +63,7 @@ describe("caption-choreography", () => {
     const result = validateCaptionChoreography(raw, sampleWords, { aspect: "9:16" });
     // Total words = 9 -> 25% budget = floor(9 * 0.25) = 2 words max across transcript!
     // Sorted by scale desc, then word index asc: word 0 (1.4) and word 1 (1.3) win.
-    expect(Object.keys(result.words)).toEqual([
-      captionKeyFor(10.0),
-      captionKeyFor(10.25),
-    ]);
+    expect(Object.keys(result.words)).toEqual([captionKeyFor(10.0), captionKeyFor(10.25)]);
     expect(result.words[captionKeyFor(10.0)]?.emphasisScale).toBe(1.4);
     expect(result.words[captionKeyFor(10.25)]?.emphasisScale).toBe(1.3);
   });

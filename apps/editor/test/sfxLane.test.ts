@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { defaultTheme, emptyOverrideDoc, mapFromKeptSpans, OverrideDocSchema, type Word } from "@ossclip/core/browser";
+import { describe, expect, it } from "vite-plus/test";
 import {
-  sfxLaneMarkers,
-  sfxWordAnchors,
-  type SfxPlan,
-} from "../src/sfxLane";
+  defaultTheme,
+  emptyOverrideDoc,
+  mapFromKeptSpans,
+  OverrideDocSchema,
+  type Word,
+} from "@ossclip/core/browser";
+import { sfxLaneMarkers, sfxWordAnchors, type SfxPlan } from "../src/sfxLane";
 import { buildBaseLiveProduction } from "../src/useAppLiveMemos";
 
 /**
@@ -26,8 +28,7 @@ const WORDS: Word[] = [
 ];
 
 /** An uncut clip: output time IS source time. */
-const identityMap = () =>
-  mapFromKeptSpans([{ srcIn: 0, srcOut: 5, outIn: 0, outOut: 5 }]);
+const identityMap = () => mapFromKeptSpans([{ srcIn: 0, srcOut: 5, outIn: 0, outOut: 5 }]);
 
 /** Words 2–3 (2s–4s) removed: everything after slides 2s earlier. */
 const cutMap = () =>

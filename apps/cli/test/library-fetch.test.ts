@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { LibraryAddError } from "@ossclip/core";
 import { fetchLibraryBytes } from "../src/library-fetch";
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const CAPS = { maxBytes: 1024, timeoutMs: 15000, maxRedirects: 5 };
 
-const redirect = (to: string): Response => new Response(null, { status: 302, headers: { location: to } });
+const redirect = (to: string): Response =>
+  new Response(null, { status: 302, headers: { location: to } });
 
 describe("fetchLibraryBytes", () => {
   it("rejects non-http(s) schemes without fetching", async () => {
@@ -14,8 +15,15 @@ describe("fetchLibraryBytes", () => {
       calls++;
       return new Response(PNG);
     }) as typeof globalThis.fetch;
-    for (const url of ["file:///etc/passwd", "data:image/png;base64,iVBORw0KGgo=", "ftp://x/y.png", "not a url"]) {
-      await expect(fetchLibraryBytes(url, { ...CAPS, fetch })).rejects.toBeInstanceOf(LibraryAddError);
+    for (const url of [
+      "file:///etc/passwd",
+      "data:image/png;base64,iVBORw0KGgo=",
+      "ftp://x/y.png",
+      "not a url",
+    ]) {
+      await expect(fetchLibraryBytes(url, { ...CAPS, fetch })).rejects.toBeInstanceOf(
+        LibraryAddError,
+      );
     }
     expect(calls).toBe(0);
   });
@@ -31,7 +39,9 @@ describe("fetchLibraryBytes", () => {
         const at = Number(new URL(String(input)).searchParams.get("hop") ?? "0");
         return at < n ? redirect(`/next?hop=${at + 1}`) : new Response(PNG);
       }) as typeof globalThis.fetch;
-    expect(await fetchLibraryBytes("https://example.com/start", { ...CAPS, fetch: hops(5) })).toEqual(PNG);
+    expect(
+      await fetchLibraryBytes("https://example.com/start", { ...CAPS, fetch: hops(5) }),
+    ).toEqual(PNG);
     await expect(
       fetchLibraryBytes("https://example.com/start", { ...CAPS, fetch: hops(6) }),
     ).rejects.toThrow(/redirect/);
@@ -39,12 +49,16 @@ describe("fetchLibraryBytes", () => {
 
   it("re-checks the scheme on every redirect hop", async () => {
     const fetch = (async () => redirect("file:///etc/passwd")) as typeof globalThis.fetch;
-    await expect(fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch })).rejects.toThrow(/http/);
+    await expect(
+      fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch }),
+    ).rejects.toThrow(/http/);
   });
 
   it("rejects a non-2xx answer with its status", async () => {
     const fetch = (async () => new Response("nope", { status: 404 })) as typeof globalThis.fetch;
-    await expect(fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch })).rejects.toThrow(/404/);
+    await expect(
+      fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch }),
+    ).rejects.toThrow(/404/);
   });
 
   it("aborts over maxBytes while streaming", async () => {
@@ -63,7 +77,9 @@ describe("fetchLibraryBytes", () => {
       },
     });
     const fetch = (async () => new Response(body)) as typeof globalThis.fetch;
-    await expect(fetchLibraryBytes("https://example.com/big.gif", { ...CAPS, fetch })).rejects.toThrow(/limit/);
+    await expect(
+      fetchLibraryBytes("https://example.com/big.gif", { ...CAPS, fetch }),
+    ).rejects.toThrow(/limit/);
     expect(pulled).toBeLessThan(10);
     expect(cancelled).toBe(true);
   });
@@ -71,16 +87,20 @@ describe("fetchLibraryBytes", () => {
   it("rejects up front when content-length is over the cap", async () => {
     const fetch = (async () =>
       new Response(PNG, { headers: { "content-length": "999999" } })) as typeof globalThis.fetch;
-    await expect(fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch })).rejects.toThrow(/limit/);
+    await expect(
+      fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch }),
+    ).rejects.toThrow(/limit/);
   });
 
   it("timeout → LibraryAddError", async () => {
     // A fetch that never settles and ignores its signal: the timeout must
     // still win, not hang the request handler.
     const fetch = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
-    const err = await fetchLibraryBytes("https://example.com/slow.png", { ...CAPS, timeoutMs: 20, fetch }).catch(
-      (e: unknown) => e,
-    );
+    const err = await fetchLibraryBytes("https://example.com/slow.png", {
+      ...CAPS,
+      timeoutMs: 20,
+      fetch,
+    }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(LibraryAddError);
     expect(String(err)).toMatch(/timed out/);
   });
@@ -89,14 +109,20 @@ describe("fetchLibraryBytes", () => {
     const fetch = (async () => {
       throw new TypeError("fetch failed");
     }) as typeof globalThis.fetch;
-    await expect(fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch })).rejects.toBeInstanceOf(
-      LibraryAddError,
-    );
+    await expect(
+      fetchLibraryBytes("https://example.com/a.png", { ...CAPS, fetch }),
+    ).rejects.toBeInstanceOf(LibraryAddError);
   });
 
   describe("typed failure kind (ruling R15)", () => {
-    const kindOf = async (url: string, fetch: typeof globalThis.fetch, extra: Partial<typeof CAPS> = {}) => {
-      const err = await fetchLibraryBytes(url, { ...CAPS, ...extra, fetch }).catch((e: unknown) => e);
+    const kindOf = async (
+      url: string,
+      fetch: typeof globalThis.fetch,
+      extra: Partial<typeof CAPS> = {},
+    ) => {
+      const err = await fetchLibraryBytes(url, { ...CAPS, ...extra, fetch }).catch(
+        (e: unknown) => e,
+      );
       expect(err).toBeInstanceOf(LibraryAddError);
       const e = err as LibraryAddError;
       return { kind: e.kind, status: e.status, message: e.message };
@@ -114,7 +140,10 @@ describe("fetchLibraryBytes", () => {
 
     it("a redirect with no Location is `status`", async () => {
       const fetch = (async () => new Response(null, { status: 302 })) as typeof globalThis.fetch;
-      expect(await kindOf("https://example.com/", fetch)).toMatchObject({ kind: "status", status: 302 });
+      expect(await kindOf("https://example.com/", fetch)).toMatchObject({
+        kind: "status",
+        status: 302,
+      });
     });
 
     it("timeout, network failure, too many redirects, bad URL, and over-cap each have their kind", async () => {
@@ -145,7 +174,11 @@ describe("fetchLibraryBytes", () => {
         },
       });
       const fetch = (async () => new Response(body)) as typeof globalThis.fetch;
-      const got = await fetchLibraryBytes("https://example.com/", { ...CAPS, fetch, overflow: "truncate" });
+      const got = await fetchLibraryBytes("https://example.com/", {
+        ...CAPS,
+        fetch,
+        overflow: "truncate",
+      });
       expect(got.byteLength).toBe(1024);
       expect(got[0]).toBe(1);
       expect(got[1023]).toBe(3);
@@ -155,20 +188,30 @@ describe("fetchLibraryBytes", () => {
     it("does not reject on an over-cap content-length", async () => {
       const fetch = (async () =>
         new Response(PNG, { headers: { "content-length": "999999" } })) as typeof globalThis.fetch;
-      expect(await fetchLibraryBytes("https://example.com/", { ...CAPS, fetch, overflow: "truncate" })).toEqual(PNG);
+      expect(
+        await fetchLibraryBytes("https://example.com/", { ...CAPS, fetch, overflow: "truncate" }),
+      ).toEqual(PNG);
     });
 
     it("the default still rejects over the cap", async () => {
       const fetch = (async () => new Response(new Uint8Array(2000))) as typeof globalThis.fetch;
-      await expect(fetchLibraryBytes("https://example.com/", { ...CAPS, fetch })).rejects.toThrow(/limit/);
+      await expect(fetchLibraryBytes("https://example.com/", { ...CAPS, fetch })).rejects.toThrow(
+        /limit/,
+      );
     });
   });
 
   it("onFinalUrl gets the URL that returned the body, after redirects (ruling R14)", async () => {
     const fetch = (async (input: RequestInfo | URL) =>
-      String(input) === "https://a.test/" ? redirect("https://www.a.test/en/") : new Response(PNG)) as typeof globalThis.fetch;
+      String(input) === "https://a.test/"
+        ? redirect("https://www.a.test/en/")
+        : new Response(PNG)) as typeof globalThis.fetch;
     const seen: string[] = [];
-    await fetchLibraryBytes("https://a.test/", { ...CAPS, fetch, onFinalUrl: (u) => seen.push(u.href) });
+    await fetchLibraryBytes("https://a.test/", {
+      ...CAPS,
+      fetch,
+      onFinalUrl: (u) => seen.push(u.href),
+    });
     expect(seen).toEqual(["https://www.a.test/en/"]);
   });
 });

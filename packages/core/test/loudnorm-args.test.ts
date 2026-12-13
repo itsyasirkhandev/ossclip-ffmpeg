@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { loudnormArgs } from "../src/ingest";
 
 // 2026-11-13: ffmpeg's loudnorm filter resamples to 192 kHz internally and

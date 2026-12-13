@@ -1,11 +1,12 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadOverlayLibrary } from "@ossclip/core";
 import { startEditServer } from "../src/edit";
 
-const SAMPLE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>';
+const SAMPLE_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>';
 
 function makeWorkdir(): { workdir: string; libraryDir: string; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), "ossclip-edit-iconify-"));
@@ -42,7 +43,12 @@ describe("edit server Iconify routes", () => {
         outputDurationSec: 5,
       }),
     );
-    const server = await startEditServer(workdir, { libraryDir, port: 0, open: false, libraryFetch });
+    const server = await startEditServer(workdir, {
+      libraryDir,
+      port: 0,
+      open: false,
+      libraryFetch,
+    });
     cleanups.push(async () => {
       await server.close();
       cleanup();
@@ -63,14 +69,20 @@ describe("edit server Iconify routes", () => {
           { status: 200, headers: { "content-type": "application/json" } },
         );
       }
-      return new Response(SAMPLE_SVG, { status: 200, headers: { "content-type": "image/svg+xml" } });
+      return new Response(SAMPLE_SVG, {
+        status: 200,
+        headers: { "content-type": "image/svg+xml" },
+      });
     }) as unknown as typeof fetch;
 
     const { baseUrl } = await bootServer(fakeFetch);
 
     const searchRes = await fetch(`${baseUrl}/api/iconify/search?q=docker&scope=logos`);
     expect(searchRes.status).toBe(200);
-    const searchBody = (await searchRes.json()) as { icons: { id: string; displayName: string }[]; total: number };
+    const searchBody = (await searchRes.json()) as {
+      icons: { id: string; displayName: string }[];
+      total: number;
+    };
     expect(searchBody.total).toBe(1);
     expect(searchBody.icons[0]).toMatchObject({ id: "logos:docker-icon", displayName: "Docker" });
 
@@ -86,13 +98,17 @@ describe("edit server Iconify routes", () => {
   });
 
   it("previews and adds an Iconify logo into the user library as SVG", async () => {
-    const fakeFetch = vi.fn(async () => new Response(SAMPLE_SVG, { status: 200 })) as unknown as typeof fetch;
+    const fakeFetch = vi.fn(
+      async () => new Response(SAMPLE_SVG, { status: 200 }),
+    ) as unknown as typeof fetch;
     const { baseUrl, libraryDir } = await bootServer(fakeFetch);
 
     const previewRes = await fetch(`${baseUrl}/api/library/preview`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ source: { iconify: { id: "simple-icons:stripe", color: "#FFFFFF" } } }),
+      body: JSON.stringify({
+        source: { iconify: { id: "simple-icons:stripe", color: "#FFFFFF" } },
+      }),
     });
     expect(previewRes.status).toBe(200);
     const preview = (await previewRes.json()) as { format: string; mimeType: string; data: string };
@@ -109,13 +125,17 @@ describe("edit server Iconify routes", () => {
       }),
     });
     expect(addRes.status).toBe(201);
-    const added = (await addRes.json()) as { entry: { id: string; format: string; names: string[] } };
+    const added = (await addRes.json()) as {
+      entry: { id: string; format: string; names: string[] };
+    };
     expect(added.entry).toMatchObject({ id: "stripe", format: "svg", names: ["Stripe"] });
     expect(loadOverlayLibrary(libraryDir).entries.map((e) => e.id)).toEqual(["stripe"]);
   });
 
   it("updates and deletes library items via PATCH and DELETE /api/library/item", async () => {
-    const fakeFetch = vi.fn(async () => new Response(SAMPLE_SVG, { status: 200 })) as unknown as typeof fetch;
+    const fakeFetch = vi.fn(
+      async () => new Response(SAMPLE_SVG, { status: 200 }),
+    ) as unknown as typeof fetch;
     const { baseUrl, libraryDir } = await bootServer(fakeFetch);
 
     const addRes = await fetch(`${baseUrl}/api/library`, {
@@ -142,7 +162,9 @@ describe("edit server Iconify routes", () => {
       }),
     });
     expect(patchRes.status).toBe(200);
-    const patched = (await patchRes.json()) as { entry: { id: string; names: string[]; kind: string; look?: string; sound?: string | null } };
+    const patched = (await patchRes.json()) as {
+      entry: { id: string; names: string[]; kind: string; look?: string; sound?: string | null };
+    };
     expect(patched.entry).toMatchObject({
       id: "stripe",
       names: ["Stripe Payments", "Stripe"],

@@ -1,6 +1,13 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { OverrideDocSchema, atSplitPoints, splitCues, type SceneCue } from "@ossclip/core/browser";
-import { COALESCE_MS, editReducer, initialEditState, REFUSED_LEGACY_LOOK, REFUSED_LOOK_WRITE, unseenRefusal } from "../src/useEdits";
+import {
+  COALESCE_MS,
+  editReducer,
+  initialEditState,
+  REFUSED_LEGACY_LOOK,
+  REFUSED_LOOK_WRITE,
+  unseenRefusal,
+} from "../src/useEdits";
 
 describe("edit state", () => {
   it("starts clean", () => {
@@ -11,7 +18,9 @@ describe("edit state", () => {
 
   it("marks dirty and pushes history on a prop patch", () => {
     const s = editReducer(initialEditState(), {
-      type: "patchProps", sceneId: "scene-0", patch: { value: "999%" },
+      type: "patchProps",
+      sceneId: "scene-0",
+      patch: { value: "999%" },
     });
     expect(s.doc.scenes["scene-0"]!.props.value).toBe("999%");
     expect(s.dirty).toBe(true);
@@ -20,7 +29,9 @@ describe("edit state", () => {
 
   it("undoes to the previous document", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchProps", sceneId: "scene-0", patch: { value: "999%" },
+      type: "patchProps",
+      sceneId: "scene-0",
+      patch: { value: "999%" },
     });
     s = editReducer(s, { type: "undo" });
     expect(s.doc.scenes["scene-0"]?.props.value).toBeUndefined();
@@ -28,7 +39,9 @@ describe("edit state", () => {
 
   it("clears dirty on save, and undoing past the save marks it dirty again", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchProps", sceneId: "scene-0", patch: { value: "9%" },
+      type: "patchProps",
+      sceneId: "scene-0",
+      patch: { value: "9%" },
     });
     s = editReducer(s, { type: "saved" });
     expect(s.dirty).toBe(false);
@@ -38,14 +51,18 @@ describe("edit state", () => {
 
   it("records a timing patch as a pin", () => {
     const s = editReducer(initialEditState(), {
-      type: "patchTiming", sceneId: "scene-0", timing: { startSec: 2, endSec: 6 },
+      type: "patchTiming",
+      sceneId: "scene-0",
+      timing: { startSec: 2, endSec: 6 },
     });
     expect(s.doc.scenes["scene-0"]!.timing).toEqual({ startSec: 2, endSec: 6 });
   });
 
   it("stores a SRC-anchored timing patch verbatim — the reducer converts no clocks", () => {
     const s = editReducer(initialEditState(), {
-      type: "patchTiming", sceneId: "scene-0", timing: { srcStart: 21, srcEnd: 25 },
+      type: "patchTiming",
+      sceneId: "scene-0",
+      timing: { srcStart: 21, srcEnd: 25 },
     });
     expect(s.doc.scenes["scene-0"]!.timing).toEqual({ srcStart: 21, srcEnd: 25 });
     // Still one undo step, still the shape the schema accepts.
@@ -127,7 +144,10 @@ describe("undo coalescing (PLAN 2026-07-30 Task B5)", () => {
     vi.spyOn(Date, "now").mockReturnValue(1000);
     let s = editReducer(initialEditState(), patch(0.6, "video:scene-0:scale"));
     s = editReducer(s, {
-      type: "patchVideo", sceneId: "scene-0", patch: { dx: 5 }, coalesce: "video:scene-0:dx",
+      type: "patchVideo",
+      sceneId: "scene-0",
+      patch: { dx: 5 },
+      coalesce: "video:scene-0:dx",
     });
     expect(s.past).toHaveLength(2);
     s = editReducer(s, patch(1.1));
@@ -191,17 +211,25 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   // by window alone and would have silently deleted the APPLIED cut's own
   // entry here — src and all — the moment this fires.
   it("cutChunk NEVER touches a src-anchored entry at the same window — adds a second, independent entry instead", () => {
-    const withAppliedCut = editReducer(initialEditState(), { type: "load", doc: {
-      theme: {}, scenes: {}, captions: {}, splits: [],
-      cuts: [{ startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 } }],
-    } });
+    const withAppliedCut = editReducer(initialEditState(), {
+      type: "load",
+      doc: {
+        theme: {},
+        scenes: {},
+        captions: {},
+        splits: [],
+        cuts: [{ startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 } }],
+      },
+    });
 
     const s = editReducer(withAppliedCut, { type: "cutChunk", startSec: 10, endSec: 15 });
 
     expect(s.doc.cuts).toHaveLength(2);
     // The applied entry survives, byte-for-byte, same src.
     expect(s.doc.cuts).toContainEqual({
-      startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 },
+      startSec: 10,
+      endSec: 15,
+      src: { startSec: 43.4, endSec: 48.4 },
     });
     // ...plus a FRESH, independent, src-less entry for the new decision.
     expect(s.doc.cuts).toContainEqual({ startSec: 10, endSec: 15 });
@@ -214,7 +242,9 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   // this shape since the cut-review rework.
   it("cutChunk on a window whose EXISTING SRC-LESS entry is stale still writes a fresh, src-less replacement", () => {
     const withStaleCut = editReducer(initialEditState(), {
-      type: "cutChunk", startSec: 10, endSec: 14,
+      type: "cutChunk",
+      startSec: 10,
+      endSec: 14,
     });
 
     const s = editReducer(withStaleCut, { type: "cutChunk", startSec: 10, endSec: 14 });
@@ -230,19 +260,28 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   // dedupe below compare them exactly.
   it("cutChunk stores a src the writer resolved, alongside the historical record", () => {
     const s = editReducer(initialEditState(), {
-      type: "cutChunk", startSec: 5, endSec: 5, src: { startSec: 5.5, endSec: 6.5 },
+      type: "cutChunk",
+      startSec: 5,
+      endSec: 5,
+      src: { startSec: 5.5, endSec: 6.5 },
     });
     expect(s.doc.cuts).toEqual([{ startSec: 5, endSec: 5, src: { startSec: 5.5, endSec: 6.5 } }]);
   });
 
   it("a REPEATED src cut at the same source range replaces its predecessor rather than stacking", () => {
     let s = editReducer(initialEditState(), {
-      type: "cutChunk", startSec: 6, endSec: 7, src: { startSec: 8, endSec: 9 },
+      type: "cutChunk",
+      startSec: 6,
+      endSec: 7,
+      src: { startSec: 8, endSec: 9 },
     });
     // The same gesture twice (a double-click) — the record may even differ,
     // the SOURCE range is the identity.
     s = editReducer(s, {
-      type: "cutChunk", startSec: 6.001, endSec: 7, src: { startSec: 8, endSec: 9 },
+      type: "cutChunk",
+      startSec: 6.001,
+      endSec: 7,
+      src: { startSec: 8, endSec: 9 },
     });
     expect(s.doc.cuts).toEqual([{ startSec: 6.001, endSec: 7, src: { startSec: 8, endSec: 9 } }]);
   });
@@ -252,10 +291,16 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
     // remove exactly what their union would; merging them would silently
     // rewrite entries the user can otherwise Restore one at a time.
     let s = editReducer(initialEditState(), {
-      type: "cutChunk", startSec: 0, endSec: 1, src: { startSec: 8, endSec: 9 },
+      type: "cutChunk",
+      startSec: 0,
+      endSec: 1,
+      src: { startSec: 8, endSec: 9 },
     });
     s = editReducer(s, {
-      type: "cutChunk", startSec: 0, endSec: 1, src: { startSec: 8.5, endSec: 9.5 },
+      type: "cutChunk",
+      startSec: 0,
+      endSec: 1,
+      src: { startSec: 8.5, endSec: 9.5 },
     });
     expect(s.doc.cuts).toHaveLength(2);
   });
@@ -267,11 +312,12 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
     // write, which the second half here pins.)
     const legacy = editReducer(initialEditState(), { type: "cutChunk", startSec: 10, endSec: 14 });
     const s = editReducer(legacy, {
-      type: "cutChunk", startSec: 10, endSec: 14, src: { startSec: 20, endSec: 24 },
+      type: "cutChunk",
+      startSec: 10,
+      endSec: 14,
+      src: { startSec: 20, endSec: 24 },
     });
-    expect(s.doc.cuts).toEqual([
-      { startSec: 10, endSec: 14, src: { startSec: 20, endSec: 24 } },
-    ]);
+    expect(s.doc.cuts).toEqual([{ startSec: 10, endSec: 14, src: { startSec: 20, endSec: 24 } }]);
     const back = editReducer(s, { type: "cutChunk", startSec: 10, endSec: 14 });
     expect(back.doc.cuts).toEqual([
       { startSec: 10, endSec: 14, src: { startSec: 20, endSec: 24 } },
@@ -280,10 +326,16 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   });
 
   it("restoreChunk removes an entry even when it carries a resolved src", () => {
-    const withSrcOnDisk = editReducer(initialEditState(), { type: "load", doc: {
-      theme: {}, scenes: {}, captions: {}, splits: [],
-      cuts: [{ startSec: 10, endSec: 14, src: { startSec: 43.4, endSec: 47.9 } }],
-    } });
+    const withSrcOnDisk = editReducer(initialEditState(), {
+      type: "load",
+      doc: {
+        theme: {},
+        scenes: {},
+        captions: {},
+        splits: [],
+        cuts: [{ startSec: 10, endSec: 14, src: { startSec: 43.4, endSec: 47.9 } }],
+      },
+    });
     const s = editReducer(withSrcOnDisk, { type: "restoreChunk", index: 0 });
     expect(s.doc.cuts).toEqual([]);
   });
@@ -296,7 +348,10 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   // either click.
   it("restoreChunk by index removes exactly ONE of two entries sharing a window, never its sibling", () => {
     const doc = {
-      theme: {}, scenes: {}, captions: {}, splits: [],
+      theme: {},
+      scenes: {},
+      captions: {},
+      splits: [],
       cuts: [
         { startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 } }, // index 0: the seam
         { startSec: 10, endSec: 15 }, // index 1: the band
@@ -387,7 +442,12 @@ describe("setGraphicsHidden", () => {
 
 describe("resizeCut", () => {
   const withCut = () =>
-    editReducer(initialEditState(), { type: "cutChunk", startSec: 5, endSec: 6, src: { startSec: 10, endSec: 12 } });
+    editReducer(initialEditState(), {
+      type: "cutChunk",
+      startSec: 5,
+      endSec: 6,
+      src: { startSec: 10, endSec: 12 },
+    });
 
   it("moves a src-anchored cut's source range as one undo-able commit", () => {
     const s0 = withCut();
@@ -398,11 +458,19 @@ describe("resizeCut", () => {
 
   it("refuses unknown index, legacy cut, inverted range, and no-op", () => {
     const s0 = withCut();
-    expect(editReducer(s0, { type: "resizeCut", index: 3, src: { startSec: 1, endSec: 2 } })).toBe(s0);
-    expect(editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 12, endSec: 11 } })).toBe(s0);
-    expect(editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 10, endSec: 12 } })).toBe(s0);
+    expect(editReducer(s0, { type: "resizeCut", index: 3, src: { startSec: 1, endSec: 2 } })).toBe(
+      s0,
+    );
+    expect(
+      editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 12, endSec: 11 } }),
+    ).toBe(s0);
+    expect(
+      editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 10, endSec: 12 } }),
+    ).toBe(s0);
     const legacy = editReducer(initialEditState(), { type: "cutChunk", startSec: 5, endSec: 6 });
-    expect(editReducer(legacy, { type: "resizeCut", index: 0, src: { startSec: 1, endSec: 2 } })).toBe(legacy);
+    expect(
+      editReducer(legacy, { type: "resizeCut", index: 0, src: { startSec: 1, endSec: 2 } }),
+    ).toBe(legacy);
   });
 });
 
@@ -422,10 +490,26 @@ describe("source-anchored take looks reducer actions and refusals", () => {
       patch: { video: { scale: 1.5 } },
     });
     expect(s1.doc.takeLooks).toHaveLength(1);
-    expect(editReducer(s1, { type: "patchTakeLook", ranges: [{ srcIn: 10, srcOut: 15 }], patch: { video: { scale: 1.5 } } })).toBe(s1);
-    const s2 = editReducer(s1, { type: "clearTakeLookFields", ranges: [{ srcIn: 10, srcOut: 15 }], fields: ["video"] });
+    expect(
+      editReducer(s1, {
+        type: "patchTakeLook",
+        ranges: [{ srcIn: 10, srcOut: 15 }],
+        patch: { video: { scale: 1.5 } },
+      }),
+    ).toBe(s1);
+    const s2 = editReducer(s1, {
+      type: "clearTakeLookFields",
+      ranges: [{ srcIn: 10, srcOut: 15 }],
+      fields: ["video"],
+    });
     expect(s2.doc.takeLooks).toEqual([]);
-    expect(editReducer(s2, { type: "clearTakeLookFields", ranges: [{ srcIn: 10, srcOut: 15 }], fields: ["video"] })).toBe(s2);
+    expect(
+      editReducer(s2, {
+        type: "clearTakeLookFields",
+        ranges: [{ srcIn: 10, srcOut: 15 }],
+        fields: ["video"],
+      }),
+    ).toBe(s2);
   });
 
   it("refuses id-keyed look writes on take keys in look mode and range writes in legacy mode", () => {
@@ -437,7 +521,11 @@ describe("source-anchored take looks reducer actions and refusals", () => {
     expect(unseenRefusal(r1.lastRefusal, r1.lastRefusal!.seq)).toBeNull();
 
     const legacy = initialEditState();
-    const r2 = editReducer(legacy, { type: "patchTakeLook", ranges: [{ srcIn: 0, srcOut: 5 }], patch: { video: { scale: 2 } } });
+    const r2 = editReducer(legacy, {
+      type: "patchTakeLook",
+      ranges: [{ srcIn: 0, srcOut: 5 }],
+      patch: { video: { scale: 2 } },
+    });
     expect(r2.dirty).toBe(false);
     expect(r2.lastRefusal?.message).toBe(REFUSED_LEGACY_LOOK);
   });
@@ -458,8 +546,17 @@ describe("source-anchored take looks reducer actions and refusals", () => {
   });
 
   it("addSplit flags ownFraming only on legacy docs, never on look-mode docs", () => {
-    const legacy = editReducer(initialEditState(), { type: "patchVideo", sceneId: "take-1", patch: { scale: 1.4 } });
-    const legacySplit = editReducer(legacy, { type: "addSplit", at: 5, src: 5, targetId: "take-1" });
+    const legacy = editReducer(initialEditState(), {
+      type: "patchVideo",
+      sceneId: "take-1",
+      patch: { scale: 1.4 },
+    });
+    const legacySplit = editReducer(legacy, {
+      type: "addSplit",
+      at: 5,
+      src: 5,
+      targetId: "take-1",
+    });
     expect(legacySplit.doc.splits[0]?.ownFraming).toBe(true);
     const halfKey = `take-1@${legacySplit.doc.splits[0]!.id}`;
     expect(legacySplit.doc.scenes[halfKey]?.video).toEqual({ scale: 1.4 });

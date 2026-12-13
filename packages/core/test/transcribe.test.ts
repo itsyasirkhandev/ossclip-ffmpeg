@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   dropRepetitionBursts,
   normalizeWords,
@@ -36,18 +36,27 @@ const burstTokens = (n: number, ms: number): WhisperJson["transcription"] =>
   Array.from({ length: n }, (_, i) => ({ offsets: { from: ms, to: ms }, text: ` بار${i}` }));
 
 describe("whisperArgs", () => {
-  const opts = { whisperPath: "/bin/whisper-cli", modelPath: "/m/ggml-small.en.bin", outBase: "/w/whisper" };
+  const opts = {
+    whisperPath: "/bin/whisper-cli",
+    modelPath: "/m/ggml-small.en.bin",
+    outBase: "/w/whisper",
+  };
 
   // Byte-identical to what every English-suffixed model always got: the
   // language flag must never perturb the default invocation.
   it("passes no -l when language is unset", () => {
     expect(whisperArgs(opts, "/w/audio.wav")).toEqual([
-      "-m", "/m/ggml-small.en.bin",
-      "-f", "/w/audio.wav",
+      "-m",
+      "/m/ggml-small.en.bin",
+      "-f",
+      "/w/audio.wav",
       "-oj",
-      "-of", "/w/whisper",
-      "-ml", "1",
-      "-mc", "0",
+      "-of",
+      "/w/whisper",
+      "-ml",
+      "1",
+      "-mc",
+      "0",
       "--no-prints",
     ]);
   });
@@ -61,14 +70,20 @@ describe("whisperArgs", () => {
   // a non-English fine-tune (Urdu field test 2026-08-05).
   it("appends -l <code> when a language is set", () => {
     expect(whisperArgs({ ...opts, language: "ur" }, "/w/audio.wav")).toEqual([
-      "-m", "/m/ggml-small.en.bin",
-      "-f", "/w/audio.wav",
+      "-m",
+      "/m/ggml-small.en.bin",
+      "-f",
+      "/w/audio.wav",
       "-oj",
-      "-of", "/w/whisper",
-      "-ml", "1",
-      "-mc", "0",
+      "-of",
+      "/w/whisper",
+      "-ml",
+      "1",
+      "-mc",
+      "0",
       "--no-prints",
-      "-l", "ur",
+      "-l",
+      "ur",
     ]);
   });
 
@@ -97,15 +112,22 @@ describe("whisperArgs", () => {
     expect(
       whisperArgs({ ...opts, language: "ur", prompt: "Vocabulary: JSON." }, "/w/audio.wav"),
     ).toEqual([
-      "-m", "/m/ggml-small.en.bin",
-      "-f", "/w/audio.wav",
+      "-m",
+      "/m/ggml-small.en.bin",
+      "-f",
+      "/w/audio.wav",
       "-oj",
-      "-of", "/w/whisper",
-      "-ml", "1",
-      "-mc", "0",
+      "-of",
+      "/w/whisper",
+      "-ml",
+      "1",
+      "-mc",
+      "0",
       "--no-prints",
-      "-l", "ur",
-      "--prompt", "Vocabulary: JSON.",
+      "-l",
+      "ur",
+      "--prompt",
+      "Vocabulary: JSON.",
     ]);
   });
 });

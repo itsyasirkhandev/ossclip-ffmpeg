@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildResolveMarkerEdl, framesToTimecode } from "../src/export-edl";
 import type { Production } from "../src/schema";
 
@@ -96,9 +96,7 @@ describe("buildResolveMarkerEdl", () => {
 
   it("a pipe in a hypothetical label cannot break the field syntax", () => {
     const p = production();
-    p.cutlist = [
-      { srcIn: 1, srcOut: 2, kind: "remove", reason: "user", confidence: 1 },
-    ];
+    p.cutlist = [{ srcIn: 1, srcOut: 2, kind: "remove", reason: "user", confidence: 1 }];
     // "user" maps to green; the label itself is generated, but guard anyway.
     const edl = buildResolveMarkerEdl(p);
     const metaLine = edl.split("\n").find((l) => l.includes("|M:"))!;

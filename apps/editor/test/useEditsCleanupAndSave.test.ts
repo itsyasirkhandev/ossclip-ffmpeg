@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import React, { act } from "react";
 import { createRoot } from "react-dom/client";
 import { OverrideDocSchema, type SceneCue } from "@ossclip/core/browser";
@@ -37,9 +37,7 @@ describe("cutWords — Remove captions + video (§59b revisited)", () => {
       words: [{ srcStart: 4, was: "hello" }],
       windows: [{ startSec: 1.0, endSec: 1.6, src: { startSec: 4, endSec: 4.6 } }],
     });
-    expect(s.doc.cuts).toEqual([
-      { startSec: 1.0, endSec: 1.6, src: { startSec: 4, endSec: 4.6 } },
-    ]);
+    expect(s.doc.cuts).toEqual([{ startSec: 1.0, endSec: 1.6, src: { startSec: 4, endSec: 4.6 } }]);
     expect(s.doc.captionWordsHidden).toEqual({ w4000: { was: "hello" } });
     expect(s.past).toHaveLength(1);
   });
@@ -89,7 +87,9 @@ describe("cutWords — Remove captions + video (§59b revisited)", () => {
 describe("cleanup veto actions (cut review step 3)", () => {
   it("setReasonEnabled(false) writes the category veto, and dirty/undo come free from commit()", () => {
     let s = editReducer(initialEditState(), {
-      type: "setReasonEnabled", reason: "pause", enabled: false,
+      type: "setReasonEnabled",
+      reason: "pause",
+      enabled: false,
     });
     expect(s.doc.cleanup.reasons.pause).toBe(false);
     expect(s.dirty).toBe(true);
@@ -100,7 +100,9 @@ describe("cleanup veto actions (cut review step 3)", () => {
 
   it("setReasonEnabled(true) DELETES the key — never writes true (the captionsHidden rule)", () => {
     let s = editReducer(initialEditState(), {
-      type: "setReasonEnabled", reason: "pause", enabled: false,
+      type: "setReasonEnabled",
+      reason: "pause",
+      enabled: false,
     });
     s = editReducer(s, { type: "setReasonEnabled", reason: "pause", enabled: true });
     expect("pause" in s.doc.cleanup.reasons).toBe(false);
@@ -113,7 +115,6 @@ describe("cleanup veto actions (cut review step 3)", () => {
     s = editReducer(s, { type: "toggleKept", srcIn: 12.433, srcOut: 13.1 });
     expect(s.doc.cleanup.kept).toEqual([]);
   });
-
 });
 
 // Same mount conventions as cover-panel.test.ts: real createRoot, mocked
@@ -204,7 +205,10 @@ describe("rekeyCaptionKeys — caption anchors after a range re-transcription (P
 
   it("undo puts every anchor back where the user's edit was made", () => {
     const before = seeded();
-    let s = editReducer(before, { type: "rekeyCaptionKeys", mapping: [{ fromMs: 1000, toMs: 1420 }] });
+    let s = editReducer(before, {
+      type: "rekeyCaptionKeys",
+      mapping: [{ fromMs: 1000, toMs: 1420 }],
+    });
     s = editReducer(s, { type: "undo" });
     expect(s.doc).toEqual(before.doc);
   });

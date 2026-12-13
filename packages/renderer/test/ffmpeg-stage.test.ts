@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { loadConfig } from "@ossclip/core";
 import type { Layout, SceneCue } from "@ossclip/core/browser";
 import { layoutSlots } from "@ossclip/scenes/geometry";
@@ -94,7 +94,10 @@ describe("preparePipMasks", () => {
 });
 
 async function sampleRgb(pngPath: string, x: number, y: number): Promise<[number, number, number]> {
-  const { data, info } = await sharp(pngPath).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { data, info } = await sharp(pngPath)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
   const idx = (y * info.width + x) * info.channels;
   return [data[idx]!, data[idx + 1]!, data[idx + 2]!];
 }
@@ -113,11 +116,26 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
     execFileSync(
       ffmpegBin,
       [
-        "-v", "error", "-y",
-        "-f", "lavfi", "-i", `color=c=0x00FF00:s=${stageWidth}x${stageHeight}:d=5:r=30`,
-        "-f", "lavfi", "-i", "sine=frequency=440:duration=5",
-        "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-        "-c:a", "aac", "-shortest",
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        `color=c=0x00FF00:s=${stageWidth}x${stageHeight}:d=5:r=30`,
+        "-f",
+        "lavfi",
+        "-i",
+        "sine=frequency=440:duration=5",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
+        "-shortest",
         inputPath,
       ],
       { stdio: "pipe" },
@@ -130,7 +148,11 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
       makeCue("c-graphic", "graphic-only", 3.5, 4.5, { video: { volume: 0 } }),
     ];
 
-    const pipMaskPaths = await preparePipMasks(cues, { width: stageWidth, height: stageHeight }, workDir);
+    const pipMaskPaths = await preparePipMasks(
+      cues,
+      { width: stageWidth, height: stageHeight },
+      workDir,
+    );
     const filterParts: string[] = [];
     const stage = appendStageLayoutFilters({
       filterParts,
@@ -149,14 +171,28 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
     execFileSync(
       ffmpegBin,
       [
-        "-v", "error", "-y",
-        "-i", inputPath,
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        inputPath,
         ...extraInputArgs,
-        "-filter_complex_script", filterPath,
-        "-map", stage.videoOutLabel,
-        "-map", audioOut,
-        "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-pix_fmt", "yuv420p",
-        "-c:a", "aac",
+        "-filter_complex_script",
+        filterPath,
+        "-map",
+        stage.videoOutLabel,
+        "-map",
+        audioOut,
+        "-c:v",
+        "libx264",
+        "-preset",
+        "ultrafast",
+        "-crf",
+        "18",
+        "-pix_fmt",
+        "yuv420p",
+        "-c:a",
+        "aac",
         outputPath,
       ],
       { stdio: "pipe" },
@@ -193,12 +229,19 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
 
     // 3. t=2.0s (pip-bubble): center of PIP circle is green, top of frame & corner of PIP box are blue themeBg.
     const fPip = extractFrame(2.0, "pip.png");
-    const pipRect = layoutSlots("pip-bubble", undefined, [], { width: stageWidth, height: stageHeight }).video.rect;
+    const pipRect = layoutSlots("pip-bubble", undefined, [], {
+      width: stageWidth,
+      height: stageHeight,
+    }).video.rect;
     const pipX = Math.round(pipRect.x * stageWidth);
     const pipY = Math.round(pipRect.y * stageHeight);
     const pipW = Math.round((pipRect.w * stageWidth) / 2) * 2;
     const pipH = Math.round((pipRect.h * stageHeight) / 2) * 2;
-    const [, pipCenterG, pipCenterB] = await sampleRgb(fPip, pipX + Math.floor(pipW / 2), pipY + Math.floor(pipH / 2));
+    const [, pipCenterG, pipCenterB] = await sampleRgb(
+      fPip,
+      pipX + Math.floor(pipW / 2),
+      pipY + Math.floor(pipH / 2),
+    );
     expect(pipCenterG).toBeGreaterThan(200);
     expect(pipCenterB).toBeLessThan(60);
     // Corner of the PIP bounding box (masked out by circular alpha mask) must be blue themeBg!
@@ -247,8 +290,12 @@ describe("appendStageLayoutFilters performance structure", () => {
     const graph = filterParts.join(";");
     expect(graph).not.toContain("split=");
     expect(graph.match(/scale=/g)).toHaveLength(1);
-    expect(graph).toContain("gblur=sigma=11:enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'");
-    expect(graph).toContain("drawbox=x=0:y=0:w=iw:h=ih:color=0x0b0b0e:t=fill:enable='between(t,50.0000,55.0000)'");
+    expect(graph).toContain(
+      "gblur=sigma=11:enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'",
+    );
+    expect(graph).toContain(
+      "drawbox=x=0:y=0:w=iw:h=ih:color=0x0b0b0e:t=fill:enable='between(t,50.0000,55.0000)'",
+    );
   });
 
   it("deduplicates identical split-left/split-right slot scales into one split branch", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   DELIVERY_MAX_BITRATE_KBPS,
   DELIVERY_MIN_VIDEO_BITRATE_KBPS,
@@ -75,7 +75,9 @@ describe("deliveryEncodePlan", () => {
 
   it("refuses degenerate sources", () => {
     expect(deliveryEncodePlan(src(0, 1080, 56000))).toBeNull();
-    expect(deliveryEncodePlan({ width: 1920, height: 1080, fps: 30, duration: 0, sizeBytes: 0 })).toBeNull();
+    expect(
+      deliveryEncodePlan({ width: 1920, height: 1080, fps: 30, duration: 0, sizeBytes: 0 }),
+    ).toBeNull();
   });
 });
 
@@ -103,7 +105,13 @@ describe("deliveryEncodePlan with a size cap", () => {
   // pure-arithmetic test of the plan, not of the platform table.
   const CAP = 95_000_000;
   /** The 2026-08-29 field master: 1080p ~10.2 Mbps, 409MB over 321s. */
-  const master: DeliverySource = { width: 1920, height: 1080, fps: 30, duration: 321, sizeBytes: 409_000_000 };
+  const master: DeliverySource = {
+    width: 1920,
+    height: 1080,
+    fps: 30,
+    duration: 321,
+    sizeBytes: 409_000_000,
+  };
 
   it("the field case: the 409MB 10 Mbps file is a null-skip WITHOUT the cap, and re-plans fitted under it", () => {
     // Measured ~10.2 Mbps is inside the 12k ceiling and dims are in caps, so
@@ -132,8 +140,17 @@ describe("deliveryEncodePlan with a size cap", () => {
   it("a video too long to fit above the quality floor is UNATTAINABLE, not encoded as mush", () => {
     // 3600s under 95MB fits only ~76 kbps of video (after 128k audio) —
     // refusing the channel beats publishing it.
-    const long: DeliverySource = { width: 1920, height: 1080, fps: 30, duration: 3600, sizeBytes: 4_500_000_000 };
-    expect(deliveryEncodePlan(long, { sizeCapBytes: CAP })).toEqual({ unattainable: true, fittedKbps: 76 });
+    const long: DeliverySource = {
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      duration: 3600,
+      sizeBytes: 4_500_000_000,
+    };
+    expect(deliveryEncodePlan(long, { sizeCapBytes: CAP })).toEqual({
+      unattainable: true,
+      fittedKbps: 76,
+    });
   });
 
   it("an undefined cap is the uncapped path — same behavior as no opts at all", () => {

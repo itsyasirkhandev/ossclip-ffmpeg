@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ChunkRenderWorker,
   type ChunkRenderFn,
@@ -213,13 +213,13 @@ describe("ChunkRenderWorker", () => {
     worker.stop();
     releaseChunk0.resolve();
 
-    await waitUntil(() => worker.snapshot().activeChunkId === null && worker.snapshot().readyCount === 1);
+    await waitUntil(
+      () => worker.snapshot().activeChunkId === null && worker.snapshot().readyCount === 1,
+    );
     expect(renderedIds).toEqual(["chunk-0000"]);
     expect(worker.snapshot().running).toBe(false);
 
-    await expect(worker.stitchAll(join(workdir, "stitched.mp4"))).rejects.toThrow(
-      /not ready/,
-    );
+    await expect(worker.stitchAll(join(workdir, "stitched.mp4"))).rejects.toThrow(/not ready/);
   });
 
   it("invalidates only chunks overlapping edited time ranges", async () => {
@@ -250,7 +250,14 @@ describe("ChunkRenderWorker", () => {
       videoFileName: "clip.mp4",
       outputDurationSec: 20,
       settings: { width: 1080, height: 1920, fps: 30 },
-      theme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      theme: {
+        accent: "#FFE14D",
+        accent2: "#FF5E5E",
+        fg: "#FFFFFF",
+        bg: "#0B0B0E",
+        fontDisplay: "Inter",
+        fontBody: "Inter",
+      },
       captionTheme: "default",
       sceneCues: [],
       captions: [],
@@ -272,8 +279,22 @@ describe("ChunkRenderWorker", () => {
       videoFileName: "clip.mp4",
       outputDurationSec: 20,
       settings: { width: 1080, height: 1920, fps: 30 },
-      baseTheme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
-      theme: { accent: "#000000", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      baseTheme: {
+        accent: "#FFE14D",
+        accent2: "#FF5E5E",
+        fg: "#FFFFFF",
+        bg: "#0B0B0E",
+        fontDisplay: "Inter",
+        fontBody: "Inter",
+      },
+      theme: {
+        accent: "#000000",
+        accent2: "#FF5E5E",
+        fg: "#FFFFFF",
+        bg: "#0B0B0E",
+        fontDisplay: "Inter",
+        fontBody: "Inter",
+      },
       baseCaptionTheme: "default" as const,
       captionTheme: "punch" as const,
       baseSceneCues: [
@@ -312,8 +333,8 @@ describe("ChunkRenderWorker", () => {
         borderWidth: 2,
         borderColor: "#ffffff",
       }),
-      captions: { "w500": { text: "hi", was: "hello" } },
-      captionWordsHidden: { "w1000": { was: "world" } },
+      captions: { w500: { text: "hi", was: "hello" } },
+      captionWordsHidden: { w1000: { was: "world" } },
       redactions: [
         {
           id: "redact-1",
@@ -375,7 +396,14 @@ describe("ChunkRenderWorker", () => {
       videoFileName: "clip.mp4",
       outputDurationSec: 20,
       settings: { width: 1080, height: 1920, fps: 30 },
-      theme: { accent: "#FFE14D", accent2: "#FF5E5E", fg: "#FFFFFF", bg: "#0B0B0E", fontDisplay: "Inter", fontBody: "Inter" },
+      theme: {
+        accent: "#FFE14D",
+        accent2: "#FF5E5E",
+        fg: "#FFFFFF",
+        bg: "#0B0B0E",
+        fontDisplay: "Inter",
+        fontBody: "Inter",
+      },
       ctaKeyword: "subscribe",
       ctaWindow: { startSec: 1, endSec: 4 },
       baseSceneCues: [
@@ -391,7 +419,13 @@ describe("ChunkRenderWorker", () => {
       sceneCues: [],
       captionLines: [],
       redactions: [
-        { id: "redact-auto", outStart: 1, outEnd: 3, rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 }, style: "blur" as const },
+        {
+          id: "redact-auto",
+          outStart: 1,
+          outEnd: 3,
+          rect: { x: 0.1, y: 0.1, w: 0.2, h: 0.1 },
+          style: "blur" as const,
+        },
       ],
       spans: [{ srcIn: 0, srcOut: 20, outIn: 0, outOut: 20 }],
     } as any;

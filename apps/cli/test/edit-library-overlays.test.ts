@@ -1,15 +1,25 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { chmod, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { startEditServer } from "../src/edit";
-import { GIF, PNG, SHARED_RECENTS, SVG, fixtureWorkdir, postJson as post, writeLibrary } from "./edit-test-helpers";
+import {
+  GIF,
+  PNG,
+  SHARED_RECENTS,
+  SVG,
+  fixtureWorkdir,
+  postJson as post,
+  writeLibrary,
+} from "./edit-test-helpers";
 
 let close: (() => void) | undefined;
 afterEach(() => close?.());
 
-async function boot(opts: { work?: string; lib?: string } = {}): Promise<{ url: string; work: string; lib: string }> {
+async function boot(
+  opts: { work?: string; lib?: string } = {},
+): Promise<{ url: string; work: string; lib: string }> {
   const work = opts.work ?? (await fixtureWorkdir("ossclip-edit-lib-"));
   const lib = opts.lib ?? (await mkdtemp(join(tmpdir(), "ossclip-lib-")));
   const server = await startEditServer(work, {
@@ -33,8 +43,14 @@ const snap = (id: string, name: string) => ({ id, name, names: [name], kind: "lo
 describe("overlay endpoints", () => {
   it("GET /api/overlays/plan serves the plan and the repaired word space", async () => {
     const work = await fixtureWorkdir();
-    const overlays = { entries: [snap("alpha", "alpha")], placements: [{ id: "alpha@0", entryId: "alpha", word: 0, source: "match" }] };
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS }, overlays }));
+    const overlays = {
+      entries: [snap("alpha", "alpha")],
+      placements: [{ id: "alpha@0", entryId: "alpha", word: 0, source: "match" }],
+    };
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS }, overlays }),
+    );
     const { url } = await boot({ work });
     const body = await (await fetch(`${url}/api/overlays/plan`)).json();
     expect(body).toEqual({ overlays, words: WORDS });
@@ -42,9 +58,15 @@ describe("overlay endpoints", () => {
 
   it("GET /api/overlays/plan answers null overlays for a pre-overlay production", async () => {
     const work = await fixtureWorkdir();
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS } }),
+    );
     const { url } = await boot({ work });
-    expect(await (await fetch(`${url}/api/overlays/plan`)).json()).toEqual({ overlays: null, words: WORDS });
+    expect(await (await fetch(`${url}/api/overlays/plan`)).json()).toEqual({
+      overlays: null,
+      words: WORDS,
+    });
   });
 
   it("stage copies into <workdir>/library/<id>.<ext>", async () => {
@@ -52,7 +74,13 @@ describe("overlay endpoints", () => {
     await writeLibrary(lib, [{ id: "party", names: ["Party"], bytes: GIF, ext: "gif" }]);
     const res = await post(`${url}/api/overlays/stage`, { entryId: "party" });
     expect(res.status).toBe(200);
-    expect((await res.json()).entry).toEqual({ id: "party", name: "Party", names: ["Party"], kind: "logo", ext: "gif" });
+    expect((await res.json()).entry).toEqual({
+      id: "party",
+      name: "Party",
+      names: ["Party"],
+      kind: "logo",
+      ext: "gif",
+    });
     expect(readFileSync(join(work, "library", "party.gif"))).toEqual(GIF);
     // ... and the workdir serves it over /media/ for the preview.
     const media = await fetch(`${url}/media/library/party.gif`);
@@ -128,10 +156,14 @@ describe("overlay endpoints", () => {
     // echo's first mention is word 4 — where the user's own charlie already
     // sits — so it is dropped as an overlap, not stacked onto it. delta (6s)
     // is 2s from charlie (8s) and survives; the removed bravo occupies nothing.
-    expect(body.placements).toEqual([{ id: "delta@3", entryId: "delta", word: 3, source: "match" }]);
+    expect(body.placements).toEqual([
+      { id: "delta@3", entryId: "delta", word: 3, source: "match" },
+    ]);
     expect(body.entries.map((e: { id: string }) => e.id)).toEqual(["delta"]);
     expect(body.skipped).toBe(3);
-    expect(body.dropped).toEqual([{ entryId: "echo", word: 4, reason: "too close to another overlay" }]);
+    expect(body.dropped).toEqual([
+      { entryId: "echo", word: 4, reason: "too close to another overlay" },
+    ]);
     // The new match's file is staged; the skipped and dropped ones are not.
     expect(existsSync(join(work, "library", "delta.png"))).toBe(true);
     expect(existsSync(join(work, "library", "echo.png"))).toBe(false);
@@ -153,7 +185,10 @@ describe("overlay endpoints", () => {
         ],
       }),
     );
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS } }),
+    );
     const { url, lib } = await boot({ work });
     await writeLibrary(lib, [
       { id: "delta", names: ["delta"] },
@@ -181,7 +216,10 @@ describe("overlay endpoints", () => {
         ],
       }),
     );
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS } }),
+    );
     const { url, lib } = await boot({ work });
     await writeLibrary(lib, [
       { id: "bravo", names: ["bravo"] },
@@ -196,12 +234,17 @@ describe("overlay endpoints", () => {
       })
     ).json();
     expect(body.placements).toEqual([]);
-    expect(body.dropped).toEqual([{ entryId: "delta", word: 3, reason: "too close to another overlay" }]);
+    expect(body.dropped).toEqual([
+      { entryId: "delta", word: 3, reason: "too close to another overlay" },
+    ]);
   });
 
   it("match reports an entry whose file could not be staged instead of dropping it silently", async () => {
     const work = await fixtureWorkdir();
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS } }),
+    );
     // A FILE where the workdir's library/ folder should be: staging cannot mkdir.
     await writeFile(join(work, "library"), "in the way");
     const { url, lib } = await boot({ work });
@@ -217,7 +260,10 @@ describe("overlay endpoints", () => {
 
   it("match splits skippedPlaced vs skippedRemoved and re-matches removed when includeRemoved is true", async () => {
     const work = await fixtureWorkdir();
-    await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS } }));
+    await writeFile(
+      join(work, "production.json"),
+      JSON.stringify({ transcript: { language: "en", words: WORDS } }),
+    );
     const { url, lib } = await boot({ work });
     await writeLibrary(lib, [
       { id: "bravo", names: ["bravo"] },
@@ -276,10 +322,18 @@ async function candidateWorkdir(): Promise<string> {
         ],
       },
       // Filed under ANOTHER suggestion's directory: a hand edit the server refuses.
-      { id: "stray", name: "Stray", word: 3, candidates: [{ file: "logo-candidates/firebase/1.png", source: "og" }] },
+      {
+        id: "stray",
+        name: "Stray",
+        word: 3,
+        candidates: [{ file: "logo-candidates/firebase/1.png", source: "og" }],
+      },
     ],
   };
-  await writeFile(join(work, "production.json"), JSON.stringify({ transcript: { language: "en", words: WORDS }, overlays }));
+  await writeFile(
+    join(work, "production.json"),
+    JSON.stringify({ transcript: { language: "en", words: WORDS }, overlays }),
+  );
   return work;
 }
 
@@ -288,7 +342,10 @@ describe("logo candidates", () => {
     const work = await candidateWorkdir();
     const { url } = await boot({ work });
     const body = await (await fetch(`${url}/api/overlays/plan`)).json();
-    expect(body.overlays.suggestions.map((s: { id: string }) => s.id)).toEqual(["firebase", "stray"]);
+    expect(body.overlays.suggestions.map((s: { id: string }) => s.id)).toEqual([
+      "firebase",
+      "stray",
+    ]);
     expect(body.overlays.suggestions[0].candidates[1]).toEqual({
       file: "logo-candidates/firebase/1.png",
       source: "icon",
@@ -330,24 +387,44 @@ describe("logo candidates", () => {
 
   it("GET /api/logo-candidates/file on a workdir without production.json → 404", async () => {
     const { url } = await boot();
-    expect((await fetch(`${url}/api/logo-candidates/file?suggestion=firebase&n=0`)).status).toBe(404);
+    expect((await fetch(`${url}/api/logo-candidates/file?suggestion=firebase&n=0`)).status).toBe(
+      404,
+    );
   });
 
   it("no workdir open: the file route is 409, a candidate add is 400", async () => {
     const lib = await mkdtemp(join(tmpdir(), "ossclip-lib-"));
-    const server = await startEditServer(undefined, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}), libraryDir: lib });
+    const server = await startEditServer(undefined, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+      libraryDir: lib,
+    });
     close = server.close;
-    expect((await fetch(`${server.url}/api/logo-candidates/file?suggestion=firebase&n=0`)).status).toBe(409);
-    const res = await post(`${server.url}/api/library`, { name: "X", source: { candidate: { suggestion: "firebase", n: 0 } } });
+    expect(
+      (await fetch(`${server.url}/api/logo-candidates/file?suggestion=firebase&n=0`)).status,
+    ).toBe(409);
+    const res = await post(`${server.url}/api/library`, {
+      name: "X",
+      source: { candidate: { suggestion: "firebase", n: 0 } },
+    });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "no such logo candidate" });
   });
 
   it("POST /api/library with a candidate source adds it under the given name", async () => {
     const { url, lib } = await boot({ work: await candidateWorkdir() });
-    const res = await post(`${url}/api/library`, { name: "Firebase", source: { candidate: { suggestion: "firebase", n: 1 } } });
+    const res = await post(`${url}/api/library`, {
+      name: "Firebase",
+      source: { candidate: { suggestion: "firebase", n: 1 } },
+    });
     expect(res.status).toBe(201);
-    expect((await res.json()).entry).toEqual({ id: "firebase", names: ["Firebase"], kind: "logo", format: "png" });
+    expect((await res.json()).entry).toEqual({
+      id: "firebase",
+      names: ["Firebase"],
+      kind: "logo",
+      format: "png",
+    });
     expect(readFileSync(join(lib, "firebase.png"))).toEqual(PNG);
   });
 
@@ -372,12 +449,20 @@ describe("logo candidates", () => {
     for (const source of [{ path: src }, { data: PNG.toString("base64"), mimeType: "image/png" }]) {
       const res = await post(`${url}/api/library`, { name: "Duplicate", source });
       expect(res.status).toBe(200);
-      expect((await res.json()).entry).toEqual({ id: "alpha", names: ["alpha"], kind: "logo", format: "png" });
+      expect((await res.json()).entry).toEqual({
+        id: "alpha",
+        names: ["alpha"],
+        kind: "logo",
+        format: "png",
+      });
     }
     expect(readFileSync(join(lib, "library.json"), "utf8")).toBe(before);
     expect(readdirSync(lib).sort()).toEqual(["alpha.png", "library.json"]);
     // Different bytes are still a fresh add.
-    const other = await post(`${url}/api/library`, { name: "Party", source: { data: GIF.toString("base64"), mimeType: "image/gif" } });
+    const other = await post(`${url}/api/library`, {
+      name: "Party",
+      source: { data: GIF.toString("base64"), mimeType: "image/gif" },
+    });
     expect(other.status).toBe(201);
   });
 
@@ -399,7 +484,10 @@ describe("logo candidates", () => {
     await chmod(svg, 0o000);
     try {
       for (const n of [0, 1]) {
-        const res = await post(`${url}/api/library`, { name: "X", source: { candidate: { suggestion: "firebase", n } } });
+        const res = await post(`${url}/api/library`, {
+          name: "X",
+          source: { candidate: { suggestion: "firebase", n } },
+        });
         const text = await res.text();
         expect(res.status, `n=${n}`).toBe(400);
         expect(JSON.parse(text), `n=${n}`).toEqual({ error: "no such logo candidate" });
@@ -428,10 +516,14 @@ describe("logo candidates", () => {
       expect(await res.json()).toEqual({ error: "no such logo candidate" });
     }
     // n outside 0–3 and a client-sent path are refused by the schema.
-    for (const candidate of [{ suggestion: "firebase", n: 4 }, { suggestion: "firebase", n: 0, file: "/etc/passwd" }]) {
-      expect((await post(`${url}/api/library`, { name: "X", source: { candidate } })).status).toBe(400);
+    for (const candidate of [
+      { suggestion: "firebase", n: 4 },
+      { suggestion: "firebase", n: 0, file: "/etc/passwd" },
+    ]) {
+      expect((await post(`${url}/api/library`, { name: "X", source: { candidate } })).status).toBe(
+        400,
+      );
     }
     expect(readdirSync(lib)).toEqual([]);
   });
 });
-

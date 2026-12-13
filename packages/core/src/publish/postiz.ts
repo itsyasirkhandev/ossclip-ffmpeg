@@ -175,8 +175,9 @@ export function createPostizProvider(opts: PostizProviderOptions): PublishProvid
       const uploads = new Map<string, PostizUpload>();
       for (const path of paths) {
         const blob = await openAsBlob(path, { type: "video/mp4" });
+        const fileName = basename(path);
         const form = new FormData();
-        form.append("file", blob, basename(path));
+        form.append("file", new File([blob], fileName, { type: "video/mp4" }), fileName);
         try {
           uploads.set(path, PostizUploadSchema.parse(await request("POST", "/upload", form)));
         } catch (err) {

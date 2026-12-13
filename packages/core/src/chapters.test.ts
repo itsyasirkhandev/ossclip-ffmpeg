@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ChapterSchema,
   ChaptersFileSchema,
@@ -39,11 +39,9 @@ describe("chapters", () => {
         { startSec: 3902, title: "Production deployment" },
       ];
       expect(formatYouTubeChapters(chapters)).toBe(
-        [
-          "00:00 Intro",
-          "01:24 Installing dependencies",
-          "1:05:02 Production deployment",
-        ].join("\n"),
+        ["00:00 Intro", "01:24 Installing dependencies", "1:05:02 Production deployment"].join(
+          "\n",
+        ),
       );
     });
 

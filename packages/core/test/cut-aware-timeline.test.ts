@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { coverSampleTimes } from "../src/cover";
 import { keptSecondsBetween, resolveClipWindow } from "../src/clip";
 import { buildSfxUserPrompt, normalizeSfxPlan, sfxBudget } from "../src/producer/sfx";

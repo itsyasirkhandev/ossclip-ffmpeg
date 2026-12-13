@@ -1,10 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { PRODUCER_PROMPT_VERSION } from "@ossclip/core";
-import {
-  beatCacheKeyCandidates,
-  beatSheetCacheKey,
-  clipWindowCacheKey,
-} from "../src/produce";
+import { beatCacheKeyCandidates, beatSheetCacheKey, clipWindowCacheKey } from "../src/produce";
 
 describe("beatSheetCacheKey", () => {
   const base = {

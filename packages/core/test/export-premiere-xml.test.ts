@@ -1,5 +1,5 @@
 import { JSDOM } from "jsdom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildPremiereXmlMarkers } from "../src/export-premiere-xml";
 import type { Production } from "../src/schema";
 

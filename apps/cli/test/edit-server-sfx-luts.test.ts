@@ -1,12 +1,8 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { mkdtemp, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import {
-  type LoadedSfxSound,
-  type LutLibrary,
-  type SfxLibrary,
-} from "@ossclip/core";
+import { type LoadedSfxSound, type LutLibrary, type SfxLibrary } from "@ossclip/core";
 import {
   SHARED_RECENTS,
   fixtureWorkdir,
@@ -51,7 +47,10 @@ describe("GET /api/sfx/library + /api/sfx/audio", () => {
     ];
     return {
       dir,
-      loadSfx: () => ({ sounds, issues: [{ pack: "my-pack", issue: 'skipped "x": missing file' }] }),
+      loadSfx: () => ({
+        sounds,
+        issues: [{ pack: "my-pack", issue: 'skipped "x": missing file' }],
+      }),
     };
   }
 
@@ -79,7 +78,13 @@ describe("GET /api/sfx/library + /api/sfx/audio", () => {
       },
       // No `durationSec` key at all when the pack didn't state one — the
       // dropdown shows what the pack says, not a zero it invented.
-      { id: "vine-boom", whenToUse: "comedic beat", tags: ["meme"], gain: 0.8, packName: "my-pack" },
+      {
+        id: "vine-boom",
+        whenToUse: "comedic beat",
+        tags: ["meme"],
+        gain: 0.8,
+        packName: "my-pack",
+      },
     ]);
     // A user pack's typo is shown, not swallowed — the panel is the only
     // surface a ~/.ossclip/sfx author ever sees.
@@ -186,9 +191,7 @@ describe("GET /api/sfx/library + /api/sfx/audio", () => {
       };
     }
 
-    const askedWith = async (
-      sfxBundledPack: unknown,
-    ): Promise<Array<boolean | undefined>> => {
+    const askedWith = async (sfxBundledPack: unknown): Promise<Array<boolean | undefined>> => {
       const spy = spyLibrary();
       const server = await startEditServer(undefined, {
         port: 0,
@@ -397,7 +400,11 @@ describe("GET /api/sfx/plan", () => {
       transcript: { language: "en", words: RAW_WORDS },
       sfx: { level: "meme", placements: [] },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     expect(body.sfx).toEqual({ level: "meme", placements: [] });
@@ -420,7 +427,11 @@ describe("GET /api/sfx/plan", () => {
         ],
       },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     expect(body.sfx.placements).toEqual([
@@ -433,7 +444,11 @@ describe("GET /api/sfx/plan", () => {
   it("answers sfx:null for a production planned without --sfx, and still serves the words", async () => {
     const dir = await fixtureWorkdir();
     await writeProduction(dir, { transcript: { language: "en", words: RAW_WORDS } });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     // `sfx: null` is the editor's lane-visibility signal — no plan, no lane,
@@ -450,7 +465,11 @@ describe("GET /api/sfx/plan", () => {
       // `level` is an enum and `word` an index — neither coerces (CLAUDE.md).
       sfx: { level: "loud", placements: [{ soundId: "ding", word: "3" }] },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     expect(body.sfx).toBeNull();
@@ -471,7 +490,11 @@ describe("GET /api/sfx/plan", () => {
       ],
       sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     expect(body.words).toBeNull();
@@ -489,10 +512,20 @@ describe("GET /api/sfx/plan", () => {
       ],
       sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
-    expect(body.words.map((w: { text: string }) => w.text)).toEqual(["we", "shipped", "code", "n8n", "today"]);
+    expect(body.words.map((w: { text: string }) => w.text)).toEqual([
+      "we",
+      "shipped",
+      "code",
+      "n8n",
+      "today",
+    ]);
   });
 
   it("prefers production.json's recorded captionWords over any replay", async () => {
@@ -505,11 +538,17 @@ describe("GET /api/sfx/plan", () => {
     ];
     await writeProduction(dir, {
       transcript: { language: "en", words: RAW_WORDS },
-      repairs: [{ startWord: 2, endWord: 3, heard: "nope", correction: "codechurn", applied: true }],
+      repairs: [
+        { startWord: 2, endWord: 3, heard: "nope", correction: "codechurn", applied: true },
+      ],
       captionWords: caption,
       sfx: { level: "normal", placements: [{ soundId: "ding", word: 3 }] },
     });
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/sfx/plan`)).json();
     expect(body.words).toEqual(caption);
@@ -517,7 +556,11 @@ describe("GET /api/sfx/plan", () => {
 
   it("degrades to nulls on a missing or corrupt production.json, never a 500", async () => {
     const dir = await fixtureWorkdir();
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const missing = await fetch(`${server.url}/api/sfx/plan`);
     expect(missing.status).toBe(200);

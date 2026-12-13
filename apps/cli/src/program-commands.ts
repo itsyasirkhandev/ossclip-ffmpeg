@@ -301,11 +301,11 @@ export function registerSecondaryCommands(
           bin: string | Record<string, string>;
         };
         const binRel = typeof cliPkg.bin === "string" ? cliPkg.bin : cliPkg.bin.remotion;
-        if (!binRel) throw new Error("Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `pnpm install`.");
+        if (!binRel) throw new Error("Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `bun install`.");
         remotionCliJs = join(dirname(cliPkgPath), binRel);
       } catch {
         throw new Error(
-          "Couldn't resolve @remotion/cli. In a clone, run `pnpm install` first.",
+          "Couldn't resolve @remotion/cli. In a clone, run `bun install` first.",
         );
       }
       const child = spawn(
@@ -314,7 +314,7 @@ export function registerSecondaryCommands(
         { stdio: "inherit" },
       );
       child.on("error", (e) => {
-        console.error(`✗ Failed to start Studio: ${e.message}. Verify dependencies with \`pnpm install\`.`);
+        console.error(`✗ Failed to start Studio: ${e.message}. Verify dependencies with \`bun install\`.`);
         process.exit(1);
       });
       child.on("exit", (code) => process.exit(code ?? 0));
@@ -332,8 +332,8 @@ export function registerSecondaryCommands(
       const pageDir = resolveEditorPageDir();
       if (pageDir === null) {
         throw new Error(
-          "Editor UI isn't built yet. Run `pnpm build` " +
-            "(or `pnpm --filter @ossclip/editor build`) once, then re-run `ossclip edit`.",
+          "Editor UI isn't built yet. Run `bun run build` " +
+            "(or `bun --filter @ossclip/editor build`) once, then re-run `ossclip edit`.",
         );
       }
       const target =

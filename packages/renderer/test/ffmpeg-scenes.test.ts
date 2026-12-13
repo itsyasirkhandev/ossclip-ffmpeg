@@ -4,7 +4,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 import { rasterizeSceneGraphics } from "../src/ffmpeg-scenes";
@@ -229,7 +229,12 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       layout: "blurred-behind",
       props: { eyebrow: "Next.js + Convex", title: "File Uploads" },
     });
-    const specs = await rasterizeSceneGraphics([cue], defaultTheme, { width: 1920, height: 1080 }, publicDir);
+    const specs = await rasterizeSceneGraphics(
+      [cue],
+      defaultTheme,
+      { width: 1920, height: 1080 },
+      publicDir,
+    );
     expect(specs).toHaveLength(1);
     const { data, info } = await sharp(specs[0]!.filePath)
       .ensureAlpha()
@@ -248,49 +253,71 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
 
   it("skips all AI scene graphics when graphicsHidden is true", async () => {
     const publicDir = await makeTempDir();
-    const hidden = await rasterizeSceneGraphics(ALL_NINE_CUES, defaultTheme, PORTRAIT, publicDir, true);
+    const hidden = await rasterizeSceneGraphics(
+      ALL_NINE_CUES,
+      defaultTheme,
+      PORTRAIT,
+      publicDir,
+      true,
+    );
     expect(hidden).toEqual([]);
 
-    const visible = await rasterizeSceneGraphics([ALL_NINE_CUES[0]!], defaultTheme, PORTRAIT, publicDir, false);
+    const visible = await rasterizeSceneGraphics(
+      [ALL_NINE_CUES[0]!],
+      defaultTheme,
+      PORTRAIT,
+      publicDir,
+      false,
+    );
     expect(visible).toHaveLength(1);
   });
 
   const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
-  it.skipIf(!hasFfmpeg)("renders IsometricDiagram cues into animated MP4 scene graphics", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-iso-scene-"));
-    try {
-      const specs = await rasterizeSceneGraphics(
-        [
-          {
-            id: "iso-1",
-            kind: "graphic",
-            component: "IsometricDiagram",
-            layout: "graphic-only",
-            startSec: 1,
-            endSec: 2,
-            props: {
-              eyebrow: "ARCH",
-              title: "Client to Storage",
-              nodes: [
-                { id: "c", label: "Client", kind: "laptop", x: 0, y: 0, accent: "teal", step: 0 },
-                { id: "s", label: "Storage", kind: "database", x: 1.8, y: 0, accent: "amber", step: 1 },
-              ],
-              edges: [{ from: "c", to: "s", label: "PUT", accent: "teal", step: 1 }],
+  it.skipIf(!hasFfmpeg)(
+    "renders IsometricDiagram cues into animated MP4 scene graphics",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "ossclip-iso-scene-"));
+      try {
+        const specs = await rasterizeSceneGraphics(
+          [
+            {
+              id: "iso-1",
+              kind: "graphic",
+              component: "IsometricDiagram",
+              layout: "graphic-only",
+              startSec: 1,
+              endSec: 2,
+              props: {
+                eyebrow: "ARCH",
+                title: "Client to Storage",
+                nodes: [
+                  { id: "c", label: "Client", kind: "laptop", x: 0, y: 0, accent: "teal", step: 0 },
+                  {
+                    id: "s",
+                    label: "Storage",
+                    kind: "database",
+                    x: 1.8,
+                    y: 0,
+                    accent: "amber",
+                    step: 1,
+                  },
+                ],
+                edges: [{ from: "c", to: "s", label: "PUT", accent: "teal", step: 1 }],
+              },
             },
-          },
-        ],
-        defaultTheme,
-        { width: 1080, height: 1920 },
-        dir,
-      );
-      expect(specs).toHaveLength(1);
-      expect(specs[0]!.isVideo).toBe(true);
-      expect(specs[0]!.filePath.endsWith(".mp4")).toBe(true);
-      expect(existsSync(specs[0]!.filePath)).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
+          ],
+          defaultTheme,
+          { width: 1080, height: 1920 },
+          dir,
+        );
+        expect(specs).toHaveLength(1);
+        expect(specs[0]!.isVideo).toBe(true);
+        expect(specs[0]!.filePath.endsWith(".mp4")).toBe(true);
+        expect(existsSync(specs[0]!.filePath)).toBe(true);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

@@ -1,17 +1,25 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { spreadCrammedWords, type SpreadWord } from "../src/caption-spread";
 import { retimeWords } from "../src/caption-retime";
 import { TimeMap } from "../src/timemap";
 import type { Segment, Word } from "../src/schema";
 
 const keep = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "keep" });
-const cut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "silence" });
+const cut = (srcIn: number, srcOut: number): Segment => ({
+  srcIn,
+  srcOut,
+  kind: "remove",
+  reason: "silence",
+});
 const w = (text: string, start: number, end: number): Word => ({ text, start, end });
 
 describe("spreadCrammedWords", () => {
   // One kept piece 0..10; speech 1.0–5.0, a pause, speech from 5.5.
   const map = new TimeMap([keep(0, 10)]);
-  const silences = [{ start: 0, end: 1.0 }, { start: 5.0, end: 5.5 }];
+  const silences = [
+    { start: 0, end: 1.0 },
+    { start: 5.0, end: 5.5 },
+  ];
 
   /** The 47 s take's shape: the first words slow, the rest inside 0.2 s. */
   const crammed: SpreadWord[] = [
@@ -34,7 +42,8 @@ describe("spreadCrammedWords", () => {
     expect(stretch[0]!.start).toBeCloseTo(1.0, 6);
     expect(stretch[7]!.end).toBeCloseTo(5.0, 6);
     // Contiguous and in order.
-    for (let k = 1; k < stretch.length; k++) expect(stretch[k]!.start).toBeCloseTo(stretch[k - 1]!.end, 6);
+    for (let k = 1; k < stretch.length; k++)
+      expect(stretch[k]!.start).toBeCloseTo(stretch[k - 1]!.end, 6);
     // Longer words get more of it: "agents" (6 letters) twice "Did" (3).
     const len = (k: number): number => stretch[k]!.end - stretch[k]!.start;
     expect(len(5)).toBeCloseTo(len(0) * 2, 6);
@@ -50,7 +59,13 @@ describe("spreadCrammedWords", () => {
 
   it("leaves fast but possible speech alone", () => {
     // Four starts 0.15 s apart: quick, and real.
-    const quick = [w("do", 1.0, 1.15), w("you", 1.15, 1.3), w("know", 1.3, 1.45), w("it", 1.45, 1.6), w("now", 1.6, 2)];
+    const quick = [
+      w("do", 1.0, 1.15),
+      w("you", 1.15, 1.3),
+      w("know", 1.3, 1.45),
+      w("it", 1.45, 1.6),
+      w("now", 1.6, 2),
+    ];
     expect(spreadCrammedWords(quick, map, silences)).toEqual({ words: quick, moved: 0 });
   });
 
@@ -63,15 +78,21 @@ describe("spreadCrammedWords", () => {
       { ...w("wrong.", 5.93, 5.98), alt: { start: 5.42, end: 5.87 } },
     ];
     const { words, moved } = spreadCrammedWords(withAlt, new TimeMap([keep(0, 10)]), []);
-    expect(words.map((x) => [x.start, x.end])).toEqual(withAlt.map((x) => [x.alt!.start, x.alt!.end]));
+    expect(words.map((x) => [x.start, x.end])).toEqual(
+      withAlt.map((x) => [x.alt!.start, x.alt!.end]),
+    );
     expect(moved).toBe(5);
   });
 
   it("lays the words out when the other listen is crammed too, or misses a word", () => {
-    const bothBad: SpreadWord[] = crammed.slice(0, 8).map((x) => ({ ...x, alt: { start: x.start, end: x.end } }));
+    const bothBad: SpreadWord[] = crammed
+      .slice(0, 8)
+      .map((x) => ({ ...x, alt: { start: x.start, end: x.end } }));
     const laid = spreadCrammedWords(bothBad, map, silences).words;
     expect(laid[7]!.end).toBeCloseTo(5.0, 6);
-    const oneMissing: SpreadWord[] = crammed.slice(0, 8).map((x, k) => (k === 2 ? x : { ...x, alt: { start: 1 + k * 0.5, end: 1.5 + k * 0.5 } }));
+    const oneMissing: SpreadWord[] = crammed
+      .slice(0, 8)
+      .map((x, k) => (k === 2 ? x : { ...x, alt: { start: 1 + k * 0.5, end: 1.5 + k * 0.5 } }));
     expect(spreadCrammedWords(oneMissing, map, silences).words[7]!.end).toBeCloseTo(5.0, 6);
   });
 
@@ -126,7 +147,10 @@ describe("retimeWords with silences", () => {
   it("spreads a burst both listens agree on, and reports how many words moved", () => {
     const segs = [keep(0, 10)];
     const tm = new TimeMap(segs);
-    const silences = [{ start: 0, end: 1.0 }, { start: 5.0, end: 5.5 }];
+    const silences = [
+      { start: 0, end: 1.0 },
+      { start: 5.0, end: 5.5 },
+    ];
     const words = [
       w("Did", 1.0, 1.3),
       w("you", 1.3, 1.9),

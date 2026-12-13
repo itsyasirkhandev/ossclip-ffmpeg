@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   contentRectTimeline,
   materializeTimeline,
@@ -114,12 +114,7 @@ describe("contentRectTimeline (PLAN Task C — mixed framing)", () => {
   });
 
   it("one anomalous dark sample does not become its own crop segment", () => {
-    const timeline = contentRectTimeline(
-      at([FULL, FULL, FULL, BOX, FULL, FULL, FULL]),
-      W,
-      H,
-      7,
-    );
+    const timeline = contentRectTimeline(at([FULL, FULL, FULL, BOX, FULL, FULL, FULL]), W, H, 7);
     expect(timeline).toHaveLength(1);
     expect(timeline[0]!.rect.full).toBe(true);
   });
@@ -132,12 +127,7 @@ describe("contentRectTimeline (PLAN Task C — mixed framing)", () => {
   });
 
   it("boundaries land between the samples that disagree, not on top of one", () => {
-    const timeline = contentRectTimeline(
-      at([BOX, BOX, BOX, FULL, FULL, FULL]),
-      W,
-      H,
-      6,
-    );
+    const timeline = contentRectTimeline(at([BOX, BOX, BOX, FULL, FULL, FULL]), W, H, 6);
     expect(timeline[0]!.endSec).toBeGreaterThan(2);
     expect(timeline[0]!.endSec).toBeLessThan(3);
   });
@@ -161,7 +151,13 @@ describe("materializeTimeline (2026-08-16 incident)", () => {
     const FULL = { x: 0, y: 0, w: W, h: H, full: true };
     const STRIP = { x: 0, y: 0, w: 3384, h: H, full: false };
     const out = materializeTimeline(
-      seq([[100, FULL], [100, STRIP], [100, FULL], [100, STRIP], [100, FULL]]),
+      seq([
+        [100, FULL],
+        [100, STRIP],
+        [100, FULL],
+        [100, STRIP],
+        [100, FULL],
+      ]),
       W,
       H,
       500,
@@ -175,7 +171,11 @@ describe("materializeTimeline (2026-08-16 incident)", () => {
     const FULL = { x: 0, y: 0, w: W, h: H, full: true };
     const STRIP = { x: 0, y: 876, w: W, h: 808, full: false };
     const out = materializeTimeline(
-      seq([[20, STRIP], [20, FULL], [20, STRIP]]),
+      seq([
+        [20, STRIP],
+        [20, FULL],
+        [20, STRIP],
+      ]),
       W,
       H,
       60,
@@ -192,7 +192,11 @@ describe("materializeTimeline (2026-08-16 incident)", () => {
     const FULL = { x: 0, y: 0, w: W, h: H, full: true };
     const ODD = { x: 0, y: 0, w: 2848, h: H, full: false };
     const out = materializeTimeline(
-      seq([[710, FULL], [15, ODD], [710, FULL]]),
+      seq([
+        [710, FULL],
+        [15, ODD],
+        [710, FULL],
+      ]),
       W,
       H,
       1435,

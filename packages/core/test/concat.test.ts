@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   folderManifestKey,
   listFolderVideos,
@@ -12,7 +12,11 @@ import {
 } from "../src/concat";
 
 describe("folderManifestKey (review fix — workdir must go stale with the folder's content)", () => {
-  const entry = (name: string, mtimeMs: number, size = 100): ConcatEntry => ({ name, mtimeMs, size });
+  const entry = (name: string, mtimeMs: number, size = 100): ConcatEntry => ({
+    name,
+    mtimeMs,
+    size,
+  });
 
   it("is the SAME key regardless of enumeration order — `readdir` order is OS-dependent", () => {
     const a = [entry("a.mov", 1), entry("b.mov", 2), entry("c.mov", 3)];

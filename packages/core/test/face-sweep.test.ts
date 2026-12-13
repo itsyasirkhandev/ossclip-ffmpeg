@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ROTATION_SWEEP_DEG,
   bestDetectionWithSweep,
@@ -53,9 +53,7 @@ function classifyUprightMarker(
   const bottom = at(r + 0.3 * s, c);
   const left = at(r, c - 0.3 * s);
   const right = at(r, c + 0.3 * s);
-  return top < 60 && topL < 60 && topR < 60 && bottom > 200 && left > 200 && right > 200
-    ? 10
-    : -1;
+  return top < 60 && topL < 60 && topR < 60 && bottom > 200 && left > 200 && right > 200 ? 10 : -1;
 }
 
 const PARAMS = { shiftfactor: 0.1, minsize: 60, maxsize: 160, scalefactor: 1.1 };
@@ -84,7 +82,13 @@ describe("rotateGray / rotatePointBack", () => {
 
 describe("rotation sweep (PLAN Task 8)", () => {
   it("finds an upright marker without touching the sweep", () => {
-    const hit = bestDetectionWithSweep(frameWithMarker(100, 100), H, W, classifyUprightMarker, PARAMS);
+    const hit = bestDetectionWithSweep(
+      frameWithMarker(100, 100),
+      H,
+      W,
+      classifyUprightMarker,
+      PARAMS,
+    );
     expect(hit).not.toBeNull();
     expect(hit!.angleDeg).toBe(0);
     expect(Math.abs(hit!.det[0] - 100)).toBeLessThan(12);
@@ -123,7 +127,13 @@ describe("rotation sweep (PLAN Task 8)", () => {
   it("the sweep stays a fallback — never overrides an upright hit", () => {
     // Upright marker AND the sweep enabled: angle must still be 0, so a clean
     // frontal take never pays the sweep cost or risks a worse rotated match.
-    const hit = bestDetectionWithSweep(frameWithMarker(100, 100), H, W, classifyUprightMarker, PARAMS);
+    const hit = bestDetectionWithSweep(
+      frameWithMarker(100, 100),
+      H,
+      W,
+      classifyUprightMarker,
+      PARAMS,
+    );
     expect(hit!.angleDeg).toBe(0);
   });
 

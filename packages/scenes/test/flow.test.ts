@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { flowLayout } from "../src/components/flow-layout";
 import { applyCtaKeyword } from "../src/components/chat-mock-utils";
 

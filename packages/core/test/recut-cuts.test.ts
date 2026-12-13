@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fc from "fast-check";
 import { cutOutputRange, freshCutScenario, legacyTiming } from "./recut-test-helpers";
 import { TimeMap } from "../src/timemap";
@@ -33,7 +33,7 @@ describe("subtractRangesFromCutlist", () => {
     );
   });
 
-  it("tags the newly-removed span with reason \"user\" so formatCutReport lists it", () => {
+  it('tags the newly-removed span with reason "user" so formatCutReport lists it', () => {
     const out = subtractRangesFromCutlist(
       [{ srcIn: 0, srcOut: 60, kind: "keep" }],
       [{ start: 20, end: 24 }],
@@ -92,8 +92,11 @@ describe("subtractRangesFromCutlist", () => {
             return { start, end: start + duration * 0.05 };
           });
           // Must not throw — TimeMap's constructor is the sortedness/overlap check.
-          expect(() =>
-            new TimeMap(subtractRangesFromCutlist([{ srcIn: 0, srcOut: duration, kind: "keep" }], ranges)),
+          expect(
+            () =>
+              new TimeMap(
+                subtractRangesFromCutlist([{ srcIn: 0, srcOut: duration, kind: "keep" }], ranges),
+              ),
           ).not.toThrow();
         },
       ),
@@ -288,7 +291,10 @@ describe("applyUserCuts", () => {
     const cutlist: Segment[] = [{ srcIn: 0, srcOut: 60, kind: "keep" }];
     const map = new TimeMap(cutlist); // stable automatic map across both runs
 
-    const initialDoc = OverrideDocSchema.parse({ cuts: [{ startSec: 20, endSec: 24 }], splits: [40] });
+    const initialDoc = OverrideDocSchema.parse({
+      cuts: [{ startSec: 20, endSec: 24 }],
+      splits: [40],
+    });
     const run1 = applyUserCuts(initialDoc, cutlist, map, map);
     expect(run1.doc.splits[0]!.at).toBeCloseTo(36, 6);
 

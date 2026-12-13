@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { transcriptCacheReusable } from "../src/produce";
 
 /**
@@ -64,11 +64,7 @@ describe("transcriptCacheReusable", () => {
   });
 
   it("re-transcribes when the model differs — the advertised A/B", () => {
-    const v = transcriptCacheReusable(
-      { model: "base.en" },
-      { model: "medium.en" },
-      DEFAULT,
-    );
+    const v = transcriptCacheReusable({ model: "base.en" }, { model: "medium.en" }, DEFAULT);
     expect(v.reuse).toBe(false);
   });
 
@@ -79,8 +75,12 @@ describe("transcriptCacheReusable", () => {
   });
 
   it("keyless workdir + non-default request re-transcribes", () => {
-    expect(transcriptCacheReusable(null, { model: "medium-urdu", language: "ur" }, DEFAULT).reuse).toBe(false);
-    expect(transcriptCacheReusable(null, { model: DEFAULT, language: "ur" }, DEFAULT).reuse).toBe(false);
+    expect(
+      transcriptCacheReusable(null, { model: "medium-urdu", language: "ur" }, DEFAULT).reuse,
+    ).toBe(false);
+    expect(transcriptCacheReusable(null, { model: DEFAULT, language: "ur" }, DEFAULT).reuse).toBe(
+      false,
+    );
     expect(transcriptCacheReusable(null, { model: "medium.en" }, DEFAULT).reuse).toBe(false);
   });
 
@@ -94,10 +94,15 @@ describe("transcriptCacheReusable", () => {
   // The dictionary becomes whisper's --prompt (F4, 2026-08-16), so a changed
   // vocabulary changes what the decoder emits — same re-key rule as the model.
   it("re-transcribes when the dictionary changes — added, removed, or reworded", () => {
-    const dict = (dictionary?: string[]) => ({ model: DEFAULT, ...(dictionary ? { dictionary } : {}) });
+    const dict = (dictionary?: string[]) => ({
+      model: DEFAULT,
+      ...(dictionary ? { dictionary } : {}),
+    });
     expect(transcriptCacheReusable(dict(), dict(["JSON"]), DEFAULT).reuse).toBe(false);
     expect(transcriptCacheReusable(dict(["JSON"]), dict(), DEFAULT).reuse).toBe(false);
-    expect(transcriptCacheReusable(dict(["JSON"]), dict(["JSON", "ossclip"]), DEFAULT).reuse).toBe(false);
+    expect(transcriptCacheReusable(dict(["JSON"]), dict(["JSON", "ossclip"]), DEFAULT).reuse).toBe(
+      false,
+    );
     // ORDER-SENSITIVE by choice: a reordered list is a different --prompt
     // text verbatim, so it is a different decoder input.
     expect(
@@ -115,18 +120,24 @@ describe("transcriptCacheReusable", () => {
     ).toBe(true);
     // Pre-dictionary key files (no `dictionary` at all) must keep reusing
     // under a no-dictionary request — old workdirs must not re-transcribe.
-    expect(transcriptCacheReusable({ model: DEFAULT }, { model: DEFAULT }, DEFAULT).reuse).toBe(true);
+    expect(transcriptCacheReusable({ model: DEFAULT }, { model: DEFAULT }, DEFAULT).reuse).toBe(
+      true,
+    );
     // requestedKey omits an empty list rather than writing []; a hand-edited
     // [] means the same "no biasing" as absent.
     expect(
-      transcriptCacheReusable({ model: DEFAULT, dictionary: [] }, { model: DEFAULT }, DEFAULT).reuse,
+      transcriptCacheReusable({ model: DEFAULT, dictionary: [] }, { model: DEFAULT }, DEFAULT)
+        .reuse,
     ).toBe(true);
   });
 
   // The backend (2026-09-01): two engines on the same audio produce different
   // words, so a warm workdir must not serve one run's transcript to the
   // other's — the 2026-08-05 staleness with the engine as the variable.
-  const REMOTE = { model: "whisper-large-v3-turbo", backend: "remote:https://api.groq.com/openai/v1/audio/transcriptions" };
+  const REMOTE = {
+    model: "whisper-large-v3-turbo",
+    backend: "remote:https://api.groq.com/openai/v1/audio/transcriptions",
+  };
 
   it("a local cache never answers a remote request, or the reverse", () => {
     expect(transcriptCacheReusable({ model: DEFAULT }, REMOTE, DEFAULT).reuse).toBe(false);

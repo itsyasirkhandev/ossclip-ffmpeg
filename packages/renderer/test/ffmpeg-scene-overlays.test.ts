@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 
@@ -100,7 +100,11 @@ describe("reusable overlay SVG renderers", () => {
     expect(codeSvg).toContain("const next = 2;");
 
     const keySvg = renderSceneGraphicSvg(
-      makeCue("KeyShortcut", { keys: ["⌘", "K"], label: "Command Palette", subtitle: "Quick open" }),
+      makeCue("KeyShortcut", {
+        keys: ["⌘", "K"],
+        label: "Command Palette",
+        subtitle: "Quick open",
+      }),
       defaultTheme,
       PORTRAIT,
     );

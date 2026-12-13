@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { analyze, deriveThreshold, levelStatsFromAstats, percentile, regionLevelDb, subtractSpans } from "../src/analyze";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  analyze,
+  deriveThreshold,
+  levelStatsFromAstats,
+  percentile,
+  regionLevelDb,
+  subtractSpans,
+} from "../src/analyze";
 import { buildCutlist } from "../src/cutlist";
 import type { Span, Transcript, Word } from "../src/schema";
 
@@ -69,8 +76,12 @@ describe("subtractSpans", () => {
   });
 
   it("ignores non-overlapping blockers and clips partial ones", () => {
-    expect(subtractSpans({ start: 0, end: 10 }, [{ start: 10, end: 12 }])).toEqual([{ start: 0, end: 10 }]);
-    expect(subtractSpans({ start: 0, end: 10 }, [{ start: -5, end: 3 }])).toEqual([{ start: 3, end: 10 }]);
+    expect(subtractSpans({ start: 0, end: 10 }, [{ start: 10, end: 12 }])).toEqual([
+      { start: 0, end: 10 },
+    ]);
+    expect(subtractSpans({ start: 0, end: 10 }, [{ start: -5, end: 3 }])).toEqual([
+      { start: 3, end: 10 },
+    ]);
   });
 });
 
@@ -114,7 +125,11 @@ describe("analyze — acoustics decide, transcript vetoes", () => {
   it("overrides the veto when the region measures as dead air", () => {
     // Whisper stamping words over 3 s of room tone — observed on real footage
     // once lead-in silence was prepended. Mean energy says otherwise.
-    const words = contiguousWords([["861%", 1.8], ["that", 0.6], ["is", 0.7]]);
+    const words = contiguousWords([
+      ["861%", 1.8],
+      ["that", 0.6],
+      ["is", 0.7],
+    ]);
     // 3.1 s of dead air, then the speech onset straddling the region's edge —
     // the window that makes an energy average read −26 dB instead of −49 dB.
     const windowsDb = Array.from({ length: 40 }, (_, i) => (i >= 31 ? -11 : -49));
@@ -127,7 +142,10 @@ describe("analyze — acoustics decide, transcript vetoes", () => {
   });
 
   it("keeps the veto when the region is merely quiet speech", () => {
-    const words = contiguousWords([["softly", 0.5], ["spoken", 0.5]]);
+    const words = contiguousWords([
+      ["softly", 0.5],
+      ["spoken", 0.5],
+    ]);
     const windowsDb = Array.from({ length: 40 }, () => -28); // 13 dB under speech
     const analysis = analyze({ language: "en", words }, [{ start: 0, end: 2.0 }], 2.0, {
       windowsDb,
@@ -143,7 +161,10 @@ describe("analyze — acoustics decide, transcript vetoes", () => {
   });
 
   it("keeps a safety pad at both ends of every silence-derived cut", () => {
-    const words = contiguousWords([["a", 3.0], ["b", 0.4]]);
+    const words = contiguousWords([
+      ["a", 3.0],
+      ["b", 0.4],
+    ]);
     const transcript: Transcript = { language: "en", words };
     const analysis = analyze(transcript, [{ start: 0.4, end: 3.0 }], 3.4);
     const cutlist = buildCutlist({ transcript, analysis, duration: 3.4, level: "aggressive" });
@@ -157,7 +178,14 @@ describe("levelStatsFromAstats", () => {
   const line = (v: string): string => `lavfi.astats.Overall.RMS_level=${v}`;
 
   it("keeps a digitally silent window in its place in the series", () => {
-    const out = [line("-20.5"), line("-inf"), line("-inf"), line("-21.0"), line("-95.0"), line("-19.5")].join("\n");
+    const out = [
+      line("-20.5"),
+      line("-inf"),
+      line("-inf"),
+      line("-21.0"),
+      line("-95.0"),
+      line("-19.5"),
+    ].join("\n");
     const stats = levelStatsFromAstats(out);
     expect(stats.windowsDb).toHaveLength(6);
     expect(regionLevelDb(stats.windowsDb, stats.windowSec, 0.4, 0.5)).toBe(-95);
@@ -165,7 +193,9 @@ describe("levelStatsFromAstats", () => {
   });
 
   it("measures floor and speech from the windows that have a level", () => {
-    const withGate = levelStatsFromAstats([line("-20"), line("-inf"), line("-60"), line("-22")].join("\n"));
+    const withGate = levelStatsFromAstats(
+      [line("-20"), line("-inf"), line("-60"), line("-22")].join("\n"),
+    );
     const without = levelStatsFromAstats([line("-20"), line("-60"), line("-22")].join("\n"));
     expect(withGate.floorDb).toBe(without.floorDb);
     expect(withGate.speechDb).toBe(without.speechDb);
@@ -173,6 +203,11 @@ describe("levelStatsFromAstats", () => {
   });
 
   it("falls back to the fixed threshold when nothing was measured", () => {
-    expect(levelStatsFromAstats("")).toMatchObject({ floorDb: -60, speechDb: -20, thresholdDb: -35, windowsDb: [] });
+    expect(levelStatsFromAstats("")).toMatchObject({
+      floorDb: -60,
+      speechDb: -20,
+      thresholdDb: -35,
+      windowsDb: [],
+    });
   });
 });

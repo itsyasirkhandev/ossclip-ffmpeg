@@ -1,14 +1,10 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type { Redaction } from "./redactions-schema";
 import type { ScreenFocusCue } from "./screen-focus";
-import {
-  loadScreenPlan,
-  mergeScreenPlanWithExisting,
-  ScreenPlanSchema,
-} from "./screen-plan";
+import { loadScreenPlan, mergeScreenPlanWithExisting, ScreenPlanSchema } from "./screen-plan";
 
 const tempDirs: string[] = [];
 
@@ -172,9 +168,7 @@ describe("screen-plan", () => {
 
       const badJsonPath = join(dir, "bad.json");
       await writeFile(badJsonPath, "{ not-json", "utf8");
-      await expect(loadScreenPlan(badJsonPath)).rejects.toThrow(
-        /Invalid JSON in screen plan/,
-      );
+      await expect(loadScreenPlan(badJsonPath)).rejects.toThrow(/Invalid JSON in screen plan/);
 
       const badSchemaPath = join(dir, "invalid-schema.json");
       await writeFile(
@@ -191,9 +185,7 @@ describe("screen-plan", () => {
         }),
         "utf8",
       );
-      await expect(loadScreenPlan(badSchemaPath)).rejects.toThrow(
-        /Invalid screen plan in/,
-      );
+      await expect(loadScreenPlan(badSchemaPath)).rejects.toThrow(/Invalid screen plan in/);
     });
   });
 
@@ -260,21 +252,14 @@ describe("screen-plan", () => {
         ],
       });
 
-      const merged = mergeScreenPlanWithExisting(
-        plan,
-        existingFocus,
-        existingRedactions,
-      );
+      const merged = mergeScreenPlanWithExisting(plan, existingFocus, existingRedactions);
 
       expect(merged.focus.map((c) => c.id)).toEqual(["shared-focus", "auto-1"]);
       expect(merged.focus[0]?.zoomScale).toBe(2.0);
       expect(merged.focus[0]?.source).toBe("manual");
       expect(merged.focus[1]?.source).toBe("auto");
 
-      expect(merged.redactions.map((r) => r.id)).toEqual([
-        "agent-email-blur",
-        "auto-secret",
-      ]);
+      expect(merged.redactions.map((r) => r.id)).toEqual(["agent-email-blur", "auto-secret"]);
       expect(merged.redactions[0]?.source).toBe("manual");
       expect(merged.redactions[1]?.source).toBe("auto");
     });

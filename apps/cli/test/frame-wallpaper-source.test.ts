@@ -1,5 +1,5 @@
 import { isAbsolute, join, relative, sep } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { frameWallpaperSource } from "../src/produce";
 import { wallpaperFile, WALLPAPER_COUNT } from "@ossclip/core";
 
@@ -15,7 +15,9 @@ describe("frameWallpaperSource", () => {
   it("resolves every catalog entry inside the page dir", () => {
     for (let n = 1; n <= WALLPAPER_COUNT; n++) {
       const src = frameWallpaperSource(wallpaperFile(n), PAGE_DIR)!;
-      expect(src).toBe(join(PAGE_DIR, "wallpapers", "images", `wallpaper-${String(n).padStart(4, "0")}.jpg`));
+      expect(src).toBe(
+        join(PAGE_DIR, "wallpapers", "images", `wallpaper-${String(n).padStart(4, "0")}.jpg`),
+      );
     }
   });
 

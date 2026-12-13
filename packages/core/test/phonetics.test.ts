@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   SOUNDS_LIKE_FLOOR,
   TEXT_SIMILARITY_FLOOR,
@@ -125,7 +125,12 @@ describe("soundsLike — inventions must NOT read as repairs", () => {
     expect(soundsSimilar("we shipped it fast", "the team moved quickly")).toBe(false);
   });
   it("scores stay within 0..1", () => {
-    for (const [a, b] of [["a", "b"], ["", "x"], ["", ""], ["long phrase here", "x"]]) {
+    for (const [a, b] of [
+      ["a", "b"],
+      ["", "x"],
+      ["", ""],
+      ["long phrase here", "x"],
+    ]) {
       const s = soundsLike(a!, b!);
       expect(s).toBeGreaterThanOrEqual(0);
       expect(s).toBeLessThanOrEqual(1);
@@ -175,7 +180,10 @@ describe("non-Latin fallback (2026-08-18 Urdu field case)", () => {
     // The floor is justified by these numbers, so they are pinned: if the
     // normalizer changes and the scores move, the floor must be re-derived.
     for (const [heard, correction, expected] of REPAIRS) {
-      expect(textSimilarity(heard, correction), `${heard} → ${correction}`).toBeCloseTo(expected, 3);
+      expect(textSimilarity(heard, correction), `${heard} → ${correction}`).toBeCloseTo(
+        expected,
+        3,
+      );
     }
   });
 
