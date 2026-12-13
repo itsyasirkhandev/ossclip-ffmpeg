@@ -118,7 +118,7 @@ ve transcribe <input> --groq --json
 4. **Plan graphics / SFX / screen focus / chapters** (if requested):
    - Run `ve schema scenes --json`, `ve schema sfx-plan --json`, and `ve schema screen-plan --json`.
    - For **zooms & highlights** (`screen-plan.json`), extract a frame at the target `srcStart` (`ffmpeg -ss <sec> -i <input> -frames:v 1 frame.png`) and inspect it visually so `rect: { x, y, w, h }` (normalized `0..1`) lands on the exact UI region at the right moment.
-   - For **brand logos & icons**, search Iconify (`ve iconify <query> --json`) and fetch SVGs (`ve iconify-fetch <id> -o icon.svg`) for `scenes.json`.
+   - For **brand logos & icons**, ALWAYS use official company/product logos from Iconify (`ve iconify <query> --json` + `ve iconify-fetch <id> -o icon.svg`) whenever available—never substitute dummy or hand-drawn approximations in `scenes.json` or custom graphics.
    - Author `scenes.json`, `sfx-plan.json`, `screen-plan.json`, and/or `chapters.json`.
 
 ### Step 5: Render & Deliver
