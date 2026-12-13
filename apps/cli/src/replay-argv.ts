@@ -128,7 +128,7 @@ export function recordedProduceArgs(pins: RecordedProducePins): string[] {
   // --review and --no-render are stripped at record (cut-review step 1):
   // command.json exists for the editor's Render button, which replays this argv.
   const args = (consumeReplayArgv() ?? process.argv.slice(2)).filter(
-    (a) => a !== "--review" && a !== "--no-render",
+    (a) => a !== "--review" && a !== "--no-render" && a !== "--plan-only",
   );
   pushValuePin(args, "--llm", pins.llm);
   pushValuePin(args, "--llm-effort", pins.llmEffort);
