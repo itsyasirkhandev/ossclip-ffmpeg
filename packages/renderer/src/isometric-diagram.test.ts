@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import {
 } from "./isometric-diagram-render";
 import { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
 
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function makeSampleDiagramInput(): IsometricDiagramInput {
@@ -290,7 +292,7 @@ describe("isometric diagram PNG rasterization", () => {
     expect(args).toContain("30");
   });
 
-  it("renders a valid MP4 clip via rawvideo RGBA pipe", async () => {
+  it.skipIf(!hasFfmpeg)("renders a valid MP4 clip via rawvideo RGBA pipe", async () => {
     const tempDir = await mkdtemp(join(tmpdir(), "ossclip-iso-mp4-"));
     try {
       const spec = IsometricDiagramSchema.parse({
