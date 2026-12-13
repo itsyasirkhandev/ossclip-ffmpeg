@@ -263,8 +263,9 @@ function appendSingleSceneGraphic(
     g.transition === "wipe" || g.textAnimation === "typewriter"
       ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*(1-pow(max(0,1-T/${wipeSec}),2))),alpha(X,Y),0)',`
       : "";
+  const scalePrefix = g.isVideo === true ? "" : `scale=${box.w}:${box.h}:flags=lanczos,`;
   filterParts.push(
-    `[${graphicIdx}:v]scale=${box.w}:${box.h}:flags=lanczos,format=rgba,${sourcePrefix}` +
+    `[${graphicIdx}:v]${scalePrefix}format=rgba,${sourcePrefix}` +
       `${fadeFilters}${wipeFilter}${popFilter}` +
       `setpts=PTS+${g.startSec.toFixed(3)}/TB${gLabel}`,
   );

@@ -14,6 +14,8 @@ import {
   rasterizeIsometricDiagramPng,
   renderIsometricDiagramClip,
 } from "./isometric-diagram-render";
+import { rasterizeSvgBufferToPng } from "./canvas-svg-utils";
+import { prepareIsometricDiagram } from "./isometric-diagram-canvas";
 import { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
@@ -377,12 +379,49 @@ describe("isometric diagram PNG rasterization", () => {
     expect(pngBuffer.readUInt32BE(20)).toBe(540);
   });
 
-  it("builds rawvideo RGBA ffmpeg pipe args", () => {
-    const args = buildFfmpegRawPipeArgs(1080, 1080, 30, "/tmp/out.mp4");
-    expect(args).toContain("rawvideo");
-    expect(args).toContain("rgba");
-    expect(args).toContain("1080x1080");
-    expect(args).toContain("30");
+  it("builds rawvideo RGBA ffmpeg pipe args with configurable preset and crf", () => {
+    const defaultArgs = buildFfmpegRawPipeArgs(1080, 1080, 30, "/tmp/out.mp4");
+    expect(defaultArgs).toContain("rawvideo");
+    expect(defaultArgs).toContain("rgba");
+    expect(defaultArgs).toContain("1080x1080");
+    expect(defaultArgs).toContain("30");
+    expect(defaultArgs).toContain("veryfast");
+
+    const fastArgs = buildFfmpegRawPipeArgs(640, 360, 30, "/tmp/fast.mp4", "ultrafast", 14);
+    expect(fastArgs).toContain("ultrafast");
+    expect(fastArgs).toContain("14");
+  });
+
+  it("precomputes offscreen backdrop, header, and customIcon Path2D cache once per clip", () => {
+    const spec = IsometricDiagramSchema.parse({
+      eyebrow: "CACHE TEST",
+      title: "Prepared Context",
+      width: 640,
+      height: 360,
+      nodes: [
+        {
+          id: "c1",
+          label: "Custom",
+          kind: "server",
+          x: 0,
+          y: 0,
+          customIcon: { paths: ["M-6,-6 L6,6"], fill: false },
+        },
+      ],
+    });
+    const prep = prepareIsometricDiagram(spec);
+    expect(prep.backdropCanvas.width).toBe(640);
+    expect(prep.backdropCanvas.height).toBe(360);
+    expect(prep.headerCanvas.width).toBe(640);
+    expect(prep.customPaths.get("c1")).toHaveLength(1);
+  });
+
+  it("rasterizes SVG buffers to PNG via @napi-rs/canvas without sharp", async () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><rect width="100" height="50" fill="#2dd4bf"/></svg>`;
+    const png = await rasterizeSvgBufferToPng(Buffer.from(svg), 200, 100, "cover");
+    expect(png.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
+    expect(png.readUInt32BE(16)).toBe(200);
+    expect(png.readUInt32BE(20)).toBe(100);
   });
 
   it.skipIf(!hasFfmpeg)("renders a valid MP4 clip via rawvideo RGBA pipe", async () => {

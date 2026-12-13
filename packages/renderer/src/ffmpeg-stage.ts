@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import sharp from "sharp";
+import { writeFile } from "node:fs/promises";
+import { createCanvas } from "@napi-rs/canvas";
 import { parseCssColor, type FaceCrop, type Layout, type SceneCue } from "@ossclip/core/browser";
 import { DEFAULT_FACE, layoutSlots } from "@ossclip/scenes/geometry";
 import { FRAME_ASSET_DIR } from "./frame-assets";
@@ -236,7 +237,7 @@ export function needsStageLayoutGraph(cues: readonly SceneCue[] | undefined): bo
 
 /**
  * Generates deduplicated antialiased grayscale alpha mask PNGs for `pip-bubble`
- * cues via `sharp`, saved under `<publicDir>/frame/pip-mask-<key>.png`.
+ * cues via `@napi-rs/canvas`, saved under `<publicDir>/frame/pip-mask-<key>.png`.
  */
 export async function preparePipMasks(
   cues: readonly SceneCue[],
@@ -252,15 +253,15 @@ export async function preparePipMasks(
     const outPath = join(publicDir, FRAME_ASSET_DIR, `pip-mask-${pip.maskKey}.png`);
     await mkdir(dirname(outPath), { recursive: true });
     const rx = Number(pip.radiusPx.toFixed(2));
-    const svg =
-      `<svg xmlns="http://www.w3.org/2000/svg" width="${pip.wPx}" height="${pip.hPx}" viewBox="0 0 ${pip.wPx} ${pip.hPx}">` +
-      `<rect x="0" y="0" width="${pip.wPx}" height="${pip.hPx}" rx="${rx}" ry="${rx}" fill="#ffffff"/>` +
-      `</svg>`;
-    await sharp(Buffer.from(svg))
-      .flatten({ background: { r: 0, g: 0, b: 0 } })
-      .grayscale()
-      .png()
-      .toFile(outPath);
+    const canvas = createCanvas(pip.wPx, pip.hPx);
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#000000";
+    ctx.fillRect(0, 0, pip.wPx, pip.hPx);
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.roundRect(0, 0, pip.wPx, pip.hPx, rx);
+    ctx.fill();
+    await writeFile(outPath, canvas.toBuffer("image/png"));
     masks.set(pip.maskKey, outPath);
   }
   return masks;

@@ -1,9 +1,10 @@
-import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type Path2D, type SKRSContext2D } from "@napi-rs/canvas";
 import type {
   IsometricDiagram,
   IsometricNode,
 } from "../../core/src/isometric-diagram-schema";
 import {
+  compileCustomIconPaths,
   drawCanvasPolygon,
   drawNodeGlyph,
 } from "./isometric-diagram-canvas-glyphs";
@@ -52,13 +53,27 @@ interface GridBounds {
   readonly maxGy: number;
 }
 
-function drawBackgroundAndHeader(
-  ctx: SKRSContext2D,
-  spec: IsometricDiagram,
-  timeSec: number,
-): void {
+interface FitTransform {
+  readonly offsetX: number;
+  readonly offsetY: number;
+  readonly scale: number;
+}
+
+export interface PreparedIsometricDiagram {
+  readonly backdropCanvas: Canvas;
+  readonly headerCanvas: Canvas;
+  readonly bounds: GridBounds;
+  readonly sortedNodes: readonly { readonly node: IsometricNode; readonly index: number; readonly depth: number }[];
+  readonly customPaths: ReadonlyMap<string, readonly Path2D[]>;
+  readonly baseFit: FitTransform;
+  readonly baseCamZoom: number;
+}
+
+function buildBackdropCanvas(spec: IsometricDiagram): Canvas {
   const { width: w, height: h } = spec;
-  ctx.globalAlpha = 1;
+  const canvas = createCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+
   ctx.fillStyle = CANVAS_BG;
   ctx.fillRect(0, 0, w, h);
 
@@ -74,9 +89,14 @@ function drawBackgroundAndHeader(
   ctx.roundRect(20, 20, w - 40, h - 40, 24);
   ctx.stroke();
 
-  const headerReveal = easeOutCubic(timeSec / 0.45);
-  ctx.save();
-  ctx.globalAlpha = headerReveal;
+  return canvas;
+}
+
+function buildHeaderCanvas(spec: IsometricDiagram): Canvas {
+  const headerH = Math.min(spec.height, 160);
+  const canvas = createCanvas(spec.width, headerH);
+  const ctx = canvas.getContext("2d");
+
   if (spec.eyebrow) {
     ctx.fillStyle = ACCENT_PALETTE.teal.primary;
     ctx.font = `700 18px ${FONT_SANS}`;
@@ -87,7 +107,8 @@ function drawBackgroundAndHeader(
   ctx.font = `700 40px ${FONT_SANS}`;
   ctx.textBaseline = "top";
   ctx.fillText(spec.title, 64, spec.eyebrow ? 84 : 58);
-  ctx.restore();
+
+  return canvas;
 }
 
 function computeGridBounds(nodes: readonly IsometricNode[]): GridBounds {
@@ -104,36 +125,61 @@ function computeGridBounds(nodes: readonly IsometricNode[]): GridBounds {
   return { minGx, maxGx, minGy, maxGy };
 }
 
-function computeFitTransform(
-  projected: readonly ProjectedNode[],
-  width: number,
-  height: number,
-  camZoom: number,
-): { offsetX: number; offsetY: number; scale: number } {
+function computeBaseFitTransform(spec: IsometricDiagram, cam: IsoCamera): FitTransform {
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
 
-  for (const p of projected) {
-    minX = Math.min(minX, p.center.x - 95);
-    maxX = Math.max(maxX, p.center.x + 95);
-    minY = Math.min(minY, p.topCenter.y - 75);
-    maxY = Math.max(maxY, p.center.y + 85);
+  for (const node of spec.nodes) {
+    const center = projectIsoPoint(node.x, node.y, node.z, cam);
+    const topCenter = translatePoint(center, isoOffset(0, 0, BLOCK_HEIGHT * 0.5, cam));
+    minX = Math.min(minX, center.x - 95);
+    maxX = Math.max(maxX, center.x + 95);
+    minY = Math.min(minY, topCenter.y - 75);
+    maxY = Math.max(maxY, center.y + 85);
   }
 
   const spanX = Math.max(1, maxX - minX);
   const spanY = Math.max(1, maxY - minY);
-  const availW = Math.max(240, width - 140);
-  const availH = Math.max(180, height - 190);
-  const fitScale = Math.min(1, availW / spanX, availH / spanY) * camZoom;
+  const availW = Math.max(240, spec.width - 140);
+  const availH = Math.max(180, spec.height - 190);
+  const fitScale = Math.min(1, availW / spanX, availH / spanY);
 
   const midX = (minX + maxX) * 0.5;
   const midY = (minY + maxY) * 0.5;
   return {
-    offsetX: width * 0.5 - midX * fitScale,
-    offsetY: height * 0.56 - midY * fitScale,
+    offsetX: spec.width * 0.5 - midX * fitScale,
+    offsetY: spec.height * 0.56 - midY * fitScale,
     scale: fitScale,
+  };
+}
+
+export function prepareIsometricDiagram(spec: IsometricDiagram): PreparedIsometricDiagram {
+  const customPaths = new Map<string, readonly Path2D[]>();
+  for (const node of spec.nodes) {
+    if (node.customIcon) {
+      customPaths.set(node.id, compileCustomIconPaths(node.customIcon));
+    }
+  }
+
+  const sortedNodes = spec.nodes
+    .map((node, index) => ({
+      node,
+      index,
+      depth: node.x + node.y - node.z * 0.25,
+    }))
+    .sort((a, b) => a.depth - b.depth || a.index - b.index);
+
+  const baseCam = computeCamera(0);
+  return {
+    backdropCanvas: buildBackdropCanvas(spec),
+    headerCanvas: buildHeaderCanvas(spec),
+    bounds: computeGridBounds(spec.nodes),
+    sortedNodes,
+    customPaths,
+    baseFit: computeBaseFitTransform(spec, baseCam),
+    baseCamZoom: baseCam.zoom || 1,
   };
 }
 
@@ -219,6 +265,7 @@ function drawProjectedNodes(
   ctx: SKRSContext2D,
   sorted: readonly ProjectedNode[],
   cam: IsoCamera,
+  customPaths: ReadonlyMap<string, readonly Path2D[]>,
 ): void {
   const hw = BLOCK_HALF_W;
   const hd = BLOCK_HALF_D;
@@ -248,7 +295,7 @@ function drawProjectedNodes(
     drawCanvasPolygon(ctx, [t2, t1, b1, b2], BLOCK_RIGHT, BLOCK_STROKE);
     drawCanvasPolygon(ctx, [t0, t1, t2, t3], BLOCK_TOP, accent.primary, 1.8);
 
-    drawNodeGlyph(ctx, node, topCenter, accent, cam);
+    drawNodeGlyph(ctx, node, topCenter, accent, cam, customPaths);
 
     ctx.fillStyle = TEXT_PRIMARY;
     ctx.font = `700 17px ${FONT_SANS}`;
@@ -303,37 +350,44 @@ export function drawIsometricDiagramFrame(
   ctx: SKRSContext2D,
   spec: IsometricDiagram,
   timeSec: number,
+  prepared?: PreparedIsometricDiagram,
 ): void {
+  const prep = prepared ?? prepareIsometricDiagram(spec);
   const cam = computeCamera(timeSec);
-  drawBackgroundAndHeader(ctx, spec, timeSec);
 
-  const bounds = computeGridBounds(spec.nodes);
-  const projected: ProjectedNode[] = spec.nodes.map((node, index) => {
+  ctx.globalAlpha = 1;
+  ctx.drawImage(prep.backdropCanvas, 0, 0);
+
+  const headerReveal = easeOutCubic(timeSec / 0.45);
+  if (headerReveal > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = headerReveal;
+    ctx.drawImage(prep.headerCanvas, 0, 0);
+    ctx.restore();
+  }
+
+  const projected: ProjectedNode[] = prep.sortedNodes.map(({ node, index, depth }) => {
     const reveal = computeStepReveal(timeSec, node.step, spec.stepDurationSec);
     const popZ = node.z + (1 - easeOutBack(reveal)) * -0.45;
     const center = projectIsoPoint(node.x, node.y, popZ, cam);
     const topCenter = translatePoint(center, isoOffset(0, 0, BLOCK_HEIGHT * 0.5, cam));
-    return {
-      node,
-      index,
-      reveal,
-      center,
-      topCenter,
-      depth: node.x + node.y - node.z * 0.25,
-    };
+    return { node, index, reveal, center, topCenter, depth };
   });
 
   const byId = new Map<string, ProjectedNode>(projected.map((p) => [p.node.id, p]));
-  const sorted = [...projected].sort((a, b) => a.depth - b.depth || a.index - b.index);
-  const fit = computeFitTransform(projected, spec.width, spec.height, cam.zoom);
+  const zoomRatio = cam.zoom / prep.baseCamZoom;
+  const scale = prep.baseFit.scale * zoomRatio;
 
   ctx.save();
-  ctx.translate(fit.offsetX, fit.offsetY);
-  ctx.scale(fit.scale, fit.scale);
+  ctx.translate(
+    spec.width * 0.5 + (prep.baseFit.offsetX - spec.width * 0.5) * zoomRatio,
+    spec.height * 0.56 + (prep.baseFit.offsetY - spec.height * 0.56) * zoomRatio,
+  );
+  ctx.scale(scale, scale);
 
-  drawFloorGrid(ctx, bounds, cam);
+  drawFloorGrid(ctx, prep.bounds, cam);
   drawEdges(ctx, spec, byId, timeSec);
-  drawProjectedNodes(ctx, sorted, cam);
+  drawProjectedNodes(ctx, projected, cam, prep.customPaths);
   drawCallouts(ctx, spec, byId, timeSec);
 
   ctx.restore();

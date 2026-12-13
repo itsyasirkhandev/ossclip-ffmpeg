@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
-import sharp from "sharp";
+import { createCanvas } from "@napi-rs/canvas";
 import type { Theme } from "@ossclip/core/browser";
 import {
   COVER_IN_VIDEO_FADE_FRAMES,
@@ -91,14 +91,6 @@ export async function writeColorGradeLut(
   return filePath;
 }
 
-function escapeXml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
-
 /**
  * Renders the opt-in "made with ossclip" wordmark to a transparent RGBA PNG
  * using `watermarkLayout(frame)` so FFmpeg overlays match `<Watermark />`.
@@ -113,15 +105,17 @@ export async function renderWatermarkPng(
   const svgHeight = Math.ceil(layout.fontPx * 1.6);
   const baselineY = Math.round(layout.fontPx);
 
-  const svg = [
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${svgWidth}" height="${svgHeight}" viewBox="0 0 ${svgWidth} ${svgHeight}">`,
-    `  <text x="0" y="${baselineY}" font-family="${escapeXml(theme.fontDisplay)}" font-size="${layout.fontPx}" font-weight="600" letter-spacing="0.02em" fill="${escapeXml(theme.fg)}" fill-opacity="${layout.opacity}">${escapeXml(layout.text)}</text>`,
-    `</svg>`,
-  ].join("\n");
+  const canvas = createCanvas(svgWidth, svgHeight);
+  const ctx = canvas.getContext("2d");
+  ctx.globalAlpha = layout.opacity;
+  ctx.fillStyle = theme.fg;
+  ctx.font = `600 ${layout.fontPx}px ${theme.fontDisplay}`;
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(layout.text, 0, baselineY);
 
   const filePath = join(publicDir, FRAME_ASSET_DIR, "watermark.png");
   await mkdir(dirname(filePath), { recursive: true });
-  await sharp(Buffer.from(svg, "utf8")).ensureAlpha().png().toFile(filePath);
+  await writeFile(filePath, canvas.toBuffer("image/png"));
   return { filePath, x: layout.xPx, y: layout.yPx };
 }
 

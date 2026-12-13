@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import sharp from "sharp";
+import { rasterizeSvgBufferToPng } from "./canvas-svg-utils";
 import type { FfmpegOverlaySpec } from "./ffmpeg-filtergraph";
 
 const MIN_RASTER_WIDTH = 512;
@@ -33,10 +33,7 @@ async function rasterizeSvgFileToPng(
   const outPath = join(outDir, `${stem}.${hash}.raster.png`);
   if (existsSync(outPath)) return outPath;
   await mkdir(outDir, { recursive: true });
-  const png = await sharp(svgBytes, { density: 300 })
-    .resize({ width, withoutEnlargement: false })
-    .png()
-    .toBuffer();
+  const png = await rasterizeSvgBufferToPng(svgBytes, width);
   await writeFile(outPath, png);
   return outPath;
 }
