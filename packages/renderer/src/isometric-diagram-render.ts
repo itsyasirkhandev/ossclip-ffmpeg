@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { createCanvas } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import {
@@ -95,7 +95,28 @@ function waitForFfmpegExit(
   });
 }
 
-async function pipeRawFramesToFfmpeg(
+function pipeRawFrameRange(
+  ctx: SKRSContext2D,
+  canvas: Canvas,
+  spec: IsometricDiagram,
+  frame: number,
+  totalFrames: number,
+  stdin: NodeJS.WritableStream,
+  getWriteError: () => Error | undefined,
+): Promise<void> {
+  if (frame >= totalFrames) {
+    stdin.end();
+    return Promise.resolve();
+  }
+  const streamErr = getWriteError();
+  if (streamErr) return Promise.reject(streamErr);
+  drawIsometricDiagramFrame(ctx, spec, frame / spec.fps);
+  return writeChunk(stdin, canvas.data()).then(() =>
+    pipeRawFrameRange(ctx, canvas, spec, frame + 1, totalFrames, stdin, getWriteError),
+  );
+}
+
+function pipeRawFramesToFfmpeg(
   spec: IsometricDiagram,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
@@ -103,14 +124,7 @@ async function pipeRawFramesToFfmpeg(
   const canvas = createCanvas(spec.width, spec.height);
   const ctx = canvas.getContext("2d");
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-
-  for (let frame = 0; frame < totalFrames; frame += 1) {
-    const streamErr = getWriteError();
-    if (streamErr) throw streamErr;
-    drawIsometricDiagramFrame(ctx, spec, frame / spec.fps);
-    await writeChunk(stdin, canvas.data());
-  }
-  stdin.end();
+  return pipeRawFrameRange(ctx, canvas, spec, 0, totalFrames, stdin, getWriteError);
 }
 
 async function encodeRawFramesToMp4(

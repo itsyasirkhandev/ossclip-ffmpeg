@@ -10,23 +10,27 @@ import {
   type Point2D,
   translatePoint,
 } from "./isometric-diagram-glyphs";
-
-const ISO_GRID_STEP = 165;
-const BLOCK_HALF_W = 54;
-const BLOCK_HALF_D = 54;
-const BLOCK_HEIGHT = 28;
-const ELEVATION_UNIT = 72;
-
-const CANVAS_BG = "#0b0f12";
-const FRAME_STROKE = "#161d22";
-const BLOCK_TOP = "#1c242c";
-const BLOCK_LEFT = "#141b21";
-const BLOCK_RIGHT = "#0e1318";
-const BLOCK_STROKE = "#27333e";
-const TEXT_PRIMARY = "#f8fafc";
-const TEXT_MUTED = "#94a3b8";
-const CALLOUT_BG = "#11181f";
-const FONT_SANS = "Inter, ui-sans-serif, system-ui, -apple-system, sans-serif";
+import {
+  BLOCK_HALF_D,
+  BLOCK_HALF_W,
+  BLOCK_HEIGHT,
+  BLOCK_LEFT,
+  BLOCK_RIGHT,
+  BLOCK_STROKE,
+  BLOCK_TOP,
+  CALLOUT_BG,
+  CANVAS_BG,
+  computeCamera,
+  computeStepReveal,
+  easeOutBack,
+  easeOutCubic,
+  evalQuadBezier,
+  FONT_SANS,
+  FRAME_STROKE,
+  projectIsoPoint,
+  TEXT_MUTED,
+  TEXT_PRIMARY,
+} from "./isometric-diagram-svg";
 
 interface ProjectedNode {
   readonly node: IsometricNode;
@@ -37,57 +41,11 @@ interface ProjectedNode {
   readonly depth: number;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function easeOutCubic(t: number): number {
-  const clamped = clamp(t, 0, 1);
-  return 1 - (1 - clamped) ** 3;
-}
-
-function easeOutBack(t: number): number {
-  const c = clamp(t, 0, 1);
-  const s = 1.35;
-  return 1 + (s + 1) * (c - 1) ** 3 + s * (c - 1) ** 2;
-}
-
-function computeCamera(timeSec: number): IsoCamera {
-  const yaw = Math.PI / 4 + Math.sin(timeSec * 0.35) * 0.025;
-  const pitch = 0.5236 + Math.cos(timeSec * 0.3) * 0.01;
-  const zoom = 1 + 0.015 * easeOutCubic(timeSec / 2.2);
-  return {
-    cosYaw: Math.cos(yaw),
-    sinYaw: Math.sin(yaw),
-    sinPitch: Math.sin(pitch),
-    cosPitch: Math.cos(pitch),
-    zoom,
-  };
-}
-
-function computeStepReveal(timeSec: number, step: number, stepDurationSec: number): number {
-  if (step <= 0) return 1;
-  const startSec = step * stepDurationSec;
-  if (timeSec <= startSec) return 0;
-  const enterSec = Math.min(0.45, stepDurationSec * 0.65);
-  return easeOutCubic((timeSec - startSec) / enterSec);
-}
-
-function projectIsoPoint(x: number, y: number, z: number, cam: IsoCamera): Point2D {
-  const rx = x * cam.cosYaw - y * cam.sinYaw;
-  const ry = x * cam.sinYaw + y * cam.cosYaw;
-  return {
-    x: rx * ISO_GRID_STEP,
-    y: ry * cam.sinPitch * ISO_GRID_STEP - z * ELEVATION_UNIT * cam.cosPitch,
-  };
-}
-
-function evalQuadBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
-  const u = 1 - t;
-  return {
-    x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x,
-    y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y,
-  };
+interface GridBounds {
+  readonly minGx: number;
+  readonly maxGx: number;
+  readonly minGy: number;
+  readonly maxGy: number;
 }
 
 function drawPolygon(
@@ -114,14 +72,12 @@ function drawPolygon(
   ctx.stroke();
 }
 
-export function drawIsometricDiagramFrame(
+function drawBackgroundAndHeader(
   ctx: SKRSContext2D,
   spec: IsometricDiagram,
   timeSec: number,
 ): void {
   const { width: w, height: h } = spec;
-  const cam = computeCamera(timeSec);
-
   ctx.globalAlpha = 1;
   ctx.fillStyle = CANVAS_BG;
   ctx.fillRect(0, 0, w, h);
@@ -152,63 +108,51 @@ export function drawIsometricDiagramFrame(
   ctx.textBaseline = "top";
   ctx.fillText(spec.title, 64, spec.eyebrow ? 84 : 58);
   ctx.restore();
+}
 
+function computeGridBounds(nodes: readonly IsometricNode[]): GridBounds {
   let minGx = Infinity;
   let maxGx = -Infinity;
   let minGy = Infinity;
   let maxGy = -Infinity;
-  for (const node of spec.nodes) {
+  for (const node of nodes) {
     minGx = Math.min(minGx, node.x);
     maxGx = Math.max(maxGx, node.x);
     minGy = Math.min(minGy, node.y);
     maxGy = Math.max(maxGy, node.y);
   }
+  return { minGx, maxGx, minGy, maxGy };
+}
 
-  const projected: ProjectedNode[] = spec.nodes.map((node, index) => {
-    const reveal = computeStepReveal(timeSec, node.step, spec.stepDurationSec);
-    const popZ = node.z + (1 - easeOutBack(reveal)) * -0.45;
-    const center = projectIsoPoint(node.x, node.y, popZ, cam);
-    const topCenter = translatePoint(center, isoOffset(0, 0, BLOCK_HEIGHT * 0.5, cam));
-    return {
-      node,
-      index,
-      reveal,
-      center,
-      topCenter,
-      depth: node.x + node.y - node.z * 0.25,
-    };
-  });
-
-  const byId = new Map<string, ProjectedNode>(projected.map((p) => [p.node.id, p]));
-  const sorted = [...projected].sort((a, b) => a.depth - b.depth || a.index - b.index);
-
-  ctx.save();
-  ctx.translate(w * 0.5, h * 0.57);
-  ctx.scale(cam.zoom, cam.zoom);
-
-  // Floor grid
+function drawFloorGrid(ctx: SKRSContext2D, bounds: GridBounds, cam: IsoCamera): void {
   ctx.save();
   ctx.strokeStyle = "#1b2630";
   ctx.lineWidth = 1;
   ctx.globalAlpha = 0.55;
   const zFloor = -0.22;
   ctx.beginPath();
-  for (let gx = Math.floor(minGx) - 1; gx <= Math.ceil(maxGx) + 1; gx += 1) {
-    const a = projectIsoPoint(gx, minGy - 1, zFloor, cam);
-    const b = projectIsoPoint(gx, maxGy + 1, zFloor, cam);
+  for (let gx = Math.floor(bounds.minGx) - 1; gx <= Math.ceil(bounds.maxGx) + 1; gx += 1) {
+    const a = projectIsoPoint(gx, bounds.minGy - 1, zFloor, cam);
+    const b = projectIsoPoint(gx, bounds.maxGy + 1, zFloor, cam);
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
   }
-  for (let gy = Math.floor(minGy) - 1; gy <= Math.ceil(maxGy) + 1; gy += 1) {
-    const a = projectIsoPoint(minGx - 1, gy, zFloor, cam);
-    const b = projectIsoPoint(maxGx + 1, gy, zFloor, cam);
+  for (let gy = Math.floor(bounds.minGy) - 1; gy <= Math.ceil(bounds.maxGy) + 1; gy += 1) {
+    const a = projectIsoPoint(bounds.minGx - 1, gy, zFloor, cam);
+    const b = projectIsoPoint(bounds.maxGx + 1, gy, zFloor, cam);
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
   }
   ctx.stroke();
   ctx.restore();
+}
 
-  // Edges + animated pulse dots
+function drawEdges(
+  ctx: SKRSContext2D,
+  spec: IsometricDiagram,
+  byId: ReadonlyMap<string, ProjectedNode>,
+  timeSec: number,
+): void {
   for (const edge of spec.edges) {
     const fromP = byId.get(edge.from);
     const toP = byId.get(edge.to);
@@ -256,8 +200,13 @@ export function drawIsometricDiagramFrame(
     }
     ctx.restore();
   }
+}
 
-  // Depth-sorted 3D prisms + badges + labels
+function drawProjectedNodes(
+  ctx: SKRSContext2D,
+  sorted: readonly ProjectedNode[],
+  cam: IsoCamera,
+): void {
   const hw = BLOCK_HALF_W;
   const hd = BLOCK_HALF_D;
   const hh = BLOCK_HEIGHT * 0.5;
@@ -313,8 +262,14 @@ export function drawIsometricDiagramFrame(
 
     ctx.restore();
   }
+}
 
-  // Callouts
+function drawCallouts(
+  ctx: SKRSContext2D,
+  spec: IsometricDiagram,
+  byId: ReadonlyMap<string, ProjectedNode>,
+  timeSec: number,
+): void {
   for (const callout of spec.callouts) {
     const target = byId.get(callout.targetNodeId);
     if (!target) continue;
@@ -341,6 +296,43 @@ export function drawIsometricDiagramFrame(
     ctx.fillText(callout.text, cx, cy - 1);
     ctx.restore();
   }
+}
+
+export function drawIsometricDiagramFrame(
+  ctx: SKRSContext2D,
+  spec: IsometricDiagram,
+  timeSec: number,
+): void {
+  const cam = computeCamera(timeSec);
+  drawBackgroundAndHeader(ctx, spec, timeSec);
+
+  const bounds = computeGridBounds(spec.nodes);
+  const projected: ProjectedNode[] = spec.nodes.map((node, index) => {
+    const reveal = computeStepReveal(timeSec, node.step, spec.stepDurationSec);
+    const popZ = node.z + (1 - easeOutBack(reveal)) * -0.45;
+    const center = projectIsoPoint(node.x, node.y, popZ, cam);
+    const topCenter = translatePoint(center, isoOffset(0, 0, BLOCK_HEIGHT * 0.5, cam));
+    return {
+      node,
+      index,
+      reveal,
+      center,
+      topCenter,
+      depth: node.x + node.y - node.z * 0.25,
+    };
+  });
+
+  const byId = new Map<string, ProjectedNode>(projected.map((p) => [p.node.id, p]));
+  const sorted = [...projected].sort((a, b) => a.depth - b.depth || a.index - b.index);
+
+  ctx.save();
+  ctx.translate(spec.width * 0.5, spec.height * 0.57);
+  ctx.scale(cam.zoom, cam.zoom);
+
+  drawFloorGrid(ctx, bounds, cam);
+  drawEdges(ctx, spec, byId, timeSec);
+  drawProjectedNodes(ctx, sorted, cam);
+  drawCallouts(ctx, spec, byId, timeSec);
 
   ctx.restore();
 }
