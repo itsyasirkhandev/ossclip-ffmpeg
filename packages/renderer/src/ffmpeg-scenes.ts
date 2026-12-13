@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { join, relative, resolve } from "node:path";
-import sharp from "sharp";
+import { encodeImageFileAsPngDataUri, rasterizeSvgBufferToPng } from "./canvas-svg-utils";
 import { loadOverlayLibrary } from "@ossclip/core";
 import { IsometricDiagramSchema, type SceneCue, type Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "@ossclip/scenes/geometry";
@@ -59,13 +59,8 @@ function resolveLocalScreenshotPath(rawSrc: string, publicDir: string): string |
   return candidate;
 }
 
-async function encodeImageAsPngDataUri(filePath: string): Promise<string | undefined> {
-  try {
-    const pngBuffer = await sharp(filePath).png().toBuffer();
-    return `data:image/png;base64,${pngBuffer.toString("base64")}`;
-  } catch {
-    return undefined;
-  }
+function encodeImageAsPngDataUri(filePath: string): Promise<string | undefined> {
+  return encodeImageFileAsPngDataUri(filePath);
 }
 
 function extractTechBadgeLogoUrl(cue: SceneCue): string {
@@ -100,9 +95,9 @@ async function resolveCueImageDataUri(
   return candidate ? encodeImageAsPngDataUri(candidate) : undefined;
 }
 
-async function writeCachedSvgPng(svg: string, outPath: string): Promise<string> {
+async function writeCachedSvgPng(svg: string, outPath: string, width: number, height: number): Promise<string> {
   if (existsSync(outPath)) return outPath;
-  const pngBuffer = await sharp(Buffer.from(svg)).ensureAlpha().png().toBuffer();
+  const pngBuffer = await rasterizeSvgBufferToPng(Buffer.from(svg), width, height);
   await writeFile(outPath, pngBuffer);
   return outPath;
 }
@@ -151,7 +146,7 @@ async function rasterizeIsometricSceneCue(
   const hash = sha1Short(JSON.stringify(parsed.data));
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.mp4`);
   if (!existsSync(filePath)) {
-    await renderIsometricDiagramClip(parsed.data, filePath, { workDir: outDir, ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}) });
+    await renderIsometricDiagramClip(parsed.data, filePath, { workDir: outDir, preset: "ultrafast", crf: 14, ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}) });
   }
   return {
     ...buildBaseGraphicSpec(cue, filePath, {
@@ -183,7 +178,7 @@ async function rasterizeSingleCue(
   const w = Math.max(1, Math.round(slot.w * frame.width));
   const h = Math.max(1, Math.round(slot.h * frame.height));
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${sha1Short(svg)}.png`);
-  await writeCachedSvgPng(svg, filePath);
+  await writeCachedSvgPng(svg, filePath, w, h);
 
   return buildBaseGraphicSpec(cue, filePath, {
     x: Math.round(slot.x * frame.width),

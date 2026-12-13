@@ -377,11 +377,16 @@ function drawGlobeGlyph(ctx: SKRSContext2D, center: Point2D, palette: AccentPale
   ctx.stroke();
 }
 
+export function compileCustomIconPaths(customIcon: IsometricCustomIcon): Path2D[] {
+  return customIcon.paths.map((d) => new Path2D(d));
+}
+
 function drawCustomIconGlyph(
   ctx: SKRSContext2D,
   center: Point2D,
   palette: AccentPalette,
   customIcon: IsometricCustomIcon,
+  compiledPaths?: readonly Path2D[],
 ): void {
   const badgeY = center.y - 12;
   ctx.save();
@@ -401,8 +406,8 @@ function drawCustomIconGlyph(
   ctx.strokeStyle = palette.glow;
   ctx.fillStyle = palette.glow;
 
-  for (const d of customIcon.paths) {
-    const path = new Path2D(d);
+  const paths = compiledPaths ?? compileCustomIconPaths(customIcon);
+  for (const path of paths) {
     if (customIcon.fill) {
       ctx.fill(path);
     } else {
@@ -438,9 +443,16 @@ export function drawNodeGlyph(
   topCenter: Point2D,
   palette: AccentPalette,
   cam: IsoCamera,
+  customPathCache?: ReadonlyMap<string, readonly Path2D[]>,
 ): void {
   if (node.customIcon) {
-    drawCustomIconGlyph(ctx, topCenter, palette, node.customIcon);
+    drawCustomIconGlyph(
+      ctx,
+      topCenter,
+      palette,
+      node.customIcon,
+      customPathCache?.get(node.id),
+    );
     return;
   }
   CANVAS_GLYPHS[node.kind](ctx, topCenter, palette, cam);

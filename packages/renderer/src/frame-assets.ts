@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import sharp from "sharp";
+import { rasterizeSvgBufferToPng } from "./canvas-svg-utils";
 import {
   gradientGeometry,
   parseCssColor,
@@ -366,10 +366,13 @@ export async function ensureFrameAssets(
     const svgPath = isAbsolute(bg.file) ? bg.file : join(publicDir, bg.file);
     await mkdir(dirname(bgOut), { recursive: true });
     const svgBytes = await readFile(svgPath);
-    await sharp(svgBytes, { density: 300 })
-      .resize(effectiveReq.geometry.width, effectiveReq.geometry.height, { fit: "cover" })
-      .png()
-      .toFile(bgOut);
+    const png = await rasterizeSvgBufferToPng(
+      svgBytes,
+      effectiveReq.geometry.width,
+      effectiveReq.geometry.height,
+      "cover",
+    );
+    await writeFile(bgOut, png);
   }
   for (const cmd of plan.commands) {
     if (skipBgCommand && cmd.out === bgOut) continue;

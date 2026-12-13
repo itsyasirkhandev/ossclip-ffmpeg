@@ -7,6 +7,8 @@ import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import {
   drawIsometricDiagramFrame,
+  type PreparedIsometricDiagram,
+  prepareIsometricDiagram,
   rasterizeIsometricDiagramCanvasPng,
 } from "./isometric-diagram-canvas";
 
@@ -14,6 +16,8 @@ export interface RenderIsometricDiagramOptions {
   ffmpegPath?: string;
   workDir?: string;
   previewTimeSec?: number;
+  preset?: string;
+  crf?: number;
 }
 
 export async function rasterizeIsometricDiagramPng(
@@ -45,6 +49,8 @@ export function buildFfmpegRawPipeArgs(
   height: number,
   fps: number,
   outPath: string,
+  preset = "veryfast",
+  crf = 18,
 ): string[] {
   return [
     "-y",
@@ -65,9 +71,9 @@ export function buildFfmpegRawPipeArgs(
     "-pix_fmt",
     "yuv420p",
     "-preset",
-    "medium",
+    preset,
     "-crf",
-    "18",
+    String(crf),
     "-movflags",
     "+faststart",
     outPath,
@@ -99,6 +105,7 @@ function pipeRawFrameRange(
   ctx: SKRSContext2D,
   canvas: Canvas,
   spec: IsometricDiagram,
+  prepared: PreparedIsometricDiagram,
   frame: number,
   totalFrames: number,
   stdin: NodeJS.WritableStream,
@@ -110,9 +117,9 @@ function pipeRawFrameRange(
   }
   const streamErr = getWriteError();
   if (streamErr) return Promise.reject(streamErr);
-  drawIsometricDiagramFrame(ctx, spec, frame / spec.fps);
+  drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
   return writeChunk(stdin, canvas.data()).then(() =>
-    pipeRawFrameRange(ctx, canvas, spec, frame + 1, totalFrames, stdin, getWriteError),
+    pipeRawFrameRange(ctx, canvas, spec, prepared, frame + 1, totalFrames, stdin, getWriteError),
   );
 }
 
@@ -123,8 +130,9 @@ function pipeRawFramesToFfmpeg(
 ): Promise<void> {
   const canvas = createCanvas(spec.width, spec.height);
   const ctx = canvas.getContext("2d");
+  const prepared = prepareIsometricDiagram(spec);
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-  return pipeRawFrameRange(ctx, canvas, spec, 0, totalFrames, stdin, getWriteError);
+  return pipeRawFrameRange(ctx, canvas, spec, prepared, 0, totalFrames, stdin, getWriteError);
 }
 
 async function encodeRawFramesToMp4(
@@ -134,7 +142,14 @@ async function encodeRawFramesToMp4(
 ): Promise<string> {
   const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
   const tmpPath = `${outPath}.tmp.${process.pid}.mp4`;
-  const args = buildFfmpegRawPipeArgs(spec.width, spec.height, spec.fps, tmpPath);
+  const args = buildFfmpegRawPipeArgs(
+    spec.width,
+    spec.height,
+    spec.fps,
+    tmpPath,
+    opts?.preset ?? "veryfast",
+    opts?.crf ?? 18,
+  );
   const child = spawn(ffmpegBin, args, {
     stdio: ["pipe", "ignore", "pipe"],
     ...(opts?.workDir !== undefined ? { cwd: opts.workDir } : {}),
