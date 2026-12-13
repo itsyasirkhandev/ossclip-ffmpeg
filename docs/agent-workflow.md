@@ -35,7 +35,9 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **Caption Choreography** | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json` |
 | **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>` | `ve schema scenes --json` |
 | **Sound Effects (SFX)** | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>` | `ve schema sfx-plan --json` |
-| **Screen Focus & Redactions** | Author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `loadScreenPlan` / `screen-plan.json` |
+| **Screen Focus & Redactions** | Inspect `ve schema screen-plan --json`, author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `ve schema screen-plan --json` |
+| **Logos & Icons (Iconify)** | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json` | `ve iconify --help` |
+| **Highlight Clipping** | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm` | `--clip-window <start:end>` |
 | **YouTube Chapters** | Author `chapters.json`, pass `--chapters <path>` | `ChaptersFileSchema` |
 | **Cover Image & Headline** | Pass `--cover <path>`, then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
 | **YouTube Metadata Pack** | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters | Markdown file |
@@ -102,7 +104,11 @@ ve transcribe <input> --groq --json
 1. **Repair transcript**: Fix ASR mishearings, speaker names, and `--dictionary` terms in `transcript.json`.
 2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
 3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
-4. **Plan graphics / SFX / screen focus / chapters** (if requested): Run `ve schema scenes --json` and `ve schema sfx-plan --json`, then author `scenes.json`, `sfx-plan.json`, `screen-plan.json`, and/or `chapters.json`.
+4. **Plan graphics / SFX / screen focus / chapters** (if requested):
+   - Run `ve schema scenes --json`, `ve schema sfx-plan --json`, and `ve schema screen-plan --json`.
+   - For **zooms & highlights** (`screen-plan.json`), extract a frame at the target `srcStart` (`ffmpeg -ss <sec> -i <input> -frames:v 1 frame.png`) and inspect it visually so `rect: { x, y, w, h }` (normalized `0..1`) lands on the exact UI region at the right moment.
+   - For **brand logos & icons**, search Iconify (`ve iconify <query> --json`) and fetch SVGs (`ve iconify-fetch <id> -o icon.svg`) for `scenes.json`.
+   - Author `scenes.json`, `sfx-plan.json`, `screen-plan.json`, and/or `chapters.json`.
 
 ### Step 5: Render & Deliver
 ```sh

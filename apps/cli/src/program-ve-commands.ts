@@ -2,7 +2,9 @@ import type { Command } from "commander";
 import { z } from "zod/v4";
 import { AudioEnhancePresetSchema } from "@ossclip/core";
 import { runAudioCommand } from "./audio";
+import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
+import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
@@ -50,7 +52,7 @@ export function registerVeCommands(program: Command): void {
   program
     .command("schema")
     .description("print machine-readable JSON schemas and component limits for agent authoring")
-    .argument("[topic]", "schema topic: scenes (default: scenes)", "scenes")
+    .argument("[topic]", "schema topic: scenes | caption-choreography | sfx-plan | screen-plan", "scenes")
     .option("--json", "output raw JSON schema document", false)
     .action((topic: string, opts) => {
       runSchemaCommand(topic, { json: opts.json === true });
@@ -93,5 +95,42 @@ export function registerVeCommands(program: Command): void {
       });
       if (result.previewPngPath) console.log(`✓ diagram preview → ${result.previewPngPath}`);
       if (result.outPath) console.log(`✓ diagram rendered → ${result.outPath}`);
+    });
+  program
+    .command("iconify")
+    .description("search Iconify for brand logos and developer icons")
+    .argument("<query>", "search query (e.g. typescript, docker, github)")
+    .option("--scope <scope>", "logos | all", "logos")
+    .option("--limit <n>", "max results (1-64)", (v: string) => Number.parseInt(v, 10), 10)
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (query: string, opts) => {
+      const scope = z.enum(["logos", "all"]).parse(opts.scope);
+      const res = await searchIconify(query, { scope, limit: opts.limit });
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(res, null, 2)}\n`);
+        return;
+      }
+      for (const icon of res.icons) {
+        console.log(`${icon.id} — ${icon.displayName} (${icon.collectionName})`);
+      }
+    });
+
+  program
+    .command("iconify-fetch")
+    .description("download an Iconify SVG logo or icon to a local file")
+    .argument("<id>", "Iconify icon id (e.g. logos:typescript-icon)")
+    .option("-o, --out <path>", "output SVG file path")
+    .option("--color <hex>", "optional foreground hex color (e.g. #ffffff)")
+    .option("--bg <hex>", "optional background badge hex color")
+    .option("--height <px>", "SVG height in px", (v: string) => Number.parseInt(v, 10), 256)
+    .action(async (id: string, opts) => {
+      const bytes = await fetchIconifySvg(id, {
+        color: opts.color,
+        bg: opts.bg,
+        height: opts.height,
+      });
+      const outPath = opts.out ?? `${id.replace(/[^a-z0-9-]+/gi, "-")}.svg`;
+      await writeFile(outPath, bytes);
+      console.log(`✓ iconify saved → ${outPath} (${bytes.byteLength} bytes)`);
     });
 }

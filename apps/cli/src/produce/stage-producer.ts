@@ -511,6 +511,23 @@ export async function runProducerStage(args: {
     instructionsHash,
   });
   state = executed.state;
+  if (opts.noLlm === true && opts.scenes === undefined && opts.clipWindow !== undefined && state.clipWindow === null) {
+    const clipWindow = parseClipWindowPin(state.transcript, opts.clipWindow);
+    console.log(`▸ clip window pinned for --no-llm: words ${clipWindow.startWord}–${clipWindow.endWord}`);
+    const sliced = await sliceStateToClipWindow({
+      clipWindow,
+      opts,
+      rawTranscript: state.rawTranscript,
+      transcript: state.transcript,
+      repairs: state.repairs,
+      silences: args.silences,
+      levels: args.levels,
+      sourceDuration: args.sourceDuration,
+      retakesEnabled: args.retakesEnabled,
+      takeWav: args.takeWav,
+    });
+    state = { ...state, ...sliced, clipWindow };
+  }
   const captionChoreography = executed.captionChoreography;
   if (opts.sfxPlan) {
     const loadedSfx = await loadSfxPlanFile(opts.sfxPlan, sfxLoad);

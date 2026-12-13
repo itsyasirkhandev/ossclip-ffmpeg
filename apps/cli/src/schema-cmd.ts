@@ -6,12 +6,14 @@ import {
   SCENE_REGISTRY,
   SceneComponentIdSchema,
   SceneSchema,
+  ScreenPlanSchema,
   type CaptionChoreography,
   loadSfxLibrary,
   type Layout,
   type ProductionSfx,
   type Scene,
   type SceneComponentId,
+  type ScreenPlan,
 } from "@ossclip/core";
 
 export interface ComponentSchemaEntry {
@@ -241,6 +243,50 @@ function formatSfxPlanSchemaText(doc: SfxPlanSchemaDoc): string {
   return lines.join("\n");
 }
 
+
+export interface ScreenPlanSchemaDoc {
+  topic: "screen-plan";
+  description: string;
+  schema: Record<string, unknown>;
+  example: ScreenPlan;
+}
+
+export function buildScreenPlanSchemaDoc(): ScreenPlanSchemaDoc {
+  const example: ScreenPlan = ScreenPlanSchema.parse({
+    focus: [
+      {
+        id: "zoom-terminal",
+        srcStart: 2.5,
+        srcEnd: 7.5,
+        rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.4 },
+        kind: "zoom+highlight",
+        zoomScale: 1.6,
+        highlightStyle: "spotlight",
+      },
+    ],
+    redactions: [],
+  });
+  return {
+    topic: "screen-plan",
+    description:
+      "Schema for hand-authored screen-plan.json passed to --screen-plan. " +
+      "Defines timed screen-recording zooms, spotlights, and PII/secret redactions anchored to transcript words.",
+    schema: toJsonSchemaRecord(ScreenPlanSchema),
+    example,
+  };
+}
+
+function formatScreenPlanSchemaText(doc: ScreenPlanSchemaDoc): string {
+  return [
+    `# ossclip schema: ${doc.topic}`,
+    "",
+    doc.description,
+    "",
+    "Example screen-plan.json:",
+    JSON.stringify(doc.example, null, 2),
+  ].join("\n");
+}
+
 export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
   const normalized = topic.trim().toLowerCase();
   if (normalized === "scenes") {
@@ -263,7 +309,13 @@ export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void
     process.stdout.write(`${output}\n`);
     return;
   }
+  if (normalized === "screen-plan" || normalized === "screen") {
+    const doc = buildScreenPlanSchemaDoc();
+    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScreenPlanSchemaText(doc);
+    process.stdout.write(`${output}\n`);
+    return;
+  }
   throw new Error(
-    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan`,
+    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan, screen-plan`,
   );
 }

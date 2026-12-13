@@ -558,6 +558,8 @@ The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when ins
 | `ve schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
 | `ve schema caption-choreography [--json]` | Print the exact `CaptionChoreography` JSON schema, `"w<ms>"` key format, and example. |
 | `ve schema sfx-plan [--json]` | Print the exact `ProductionSfx` JSON schema, available sound IDs, and example. |
+| `ve schema screen-plan [--json]` | Print the exact `ScreenPlan` JSON schema (zooms, spotlights, redactions) and example. |
+| `ve iconify <query> [--json]` / `ve iconify-fetch <id>` | Search Iconify for brand logos/icons and download SVGs locally for `scenes.json` or overlays. |
 | `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
 | `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
 | `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir> --tunnel`. |
