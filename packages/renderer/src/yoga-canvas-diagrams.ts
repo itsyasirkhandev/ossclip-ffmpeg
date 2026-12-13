@@ -51,7 +51,7 @@ function buildFlowItems(
   visibleNodes: readonly { readonly text: string; readonly index: number; readonly editId: string }[],
   chipWidths: readonly number[],
   fitK: number,
-  mode: "row" | "col",
+  mode: "row" | "stack",
   width: number,
   budgetW: number,
   chipH: number,

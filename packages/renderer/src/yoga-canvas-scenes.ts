@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { createCanvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import type { SceneComponentId, SceneCue, Theme } from "@ossclip/core/browser";
 import { fitScale, graphicSlotFor } from "@ossclip/scenes/geometry";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
@@ -208,7 +208,7 @@ function attachFfmpegExitPromise(child: ChildProcess, ffmpegBin: string, readStd
 
 interface ScenePipeState {
   readonly ctx: SKRSContext2D;
-  readonly canvas: ReturnType<typeof createCanvas>;
+  readonly canvas: Canvas;
   readonly measureCtx: SKRSContext2D;
   readonly cue: SceneCue;
   readonly theme: Theme;

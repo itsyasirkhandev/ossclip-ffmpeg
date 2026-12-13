@@ -229,7 +229,7 @@ function drawChatBubbles(
     const pos = nodePos.get(bubble.targetNodeId);
     if (!pos) continue;
     const activeTurn =
-      bubble.turns.findLast((turn) => turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) ??
+      [...bubble.turns].reverse().find((turn) => turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) ??
       bubble.turns[0];
     if (activeTurn) {
       drawChatBubbleYoga(ctx, pos[0] + bubble.offsetX, pos[1] + bubble.offsetY, activeTurn.text, activeTurn.icon);
