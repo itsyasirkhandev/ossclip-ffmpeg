@@ -1,0 +1,328 @@
+import { existsSync } from "node:fs";
+import { createCanvas, GlobalFonts, type Image, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
+import Yoga, {
+  Align,
+  Direction,
+  Edge,
+  FlexDirection,
+  Gutter,
+  Justify,
+  type Node as YogaNode,
+} from "yoga-layout";
+import type { ElementEdits } from "./ffmpeg-scene-svg-utils";
+
+export { Align, Direction, Edge, FlexDirection, Gutter, Justify };
+export type { YogaNode };
+
+const SYSTEM_FONT_PATHS: readonly { readonly path: string; readonly family: string }[] = [
+  { path: "/usr/share/fonts/opentype/inter/Inter-Regular.otf", family: "Inter" },
+  { path: "/usr/share/fonts/opentype/inter/Inter-Medium.otf", family: "Inter" },
+  { path: "/usr/share/fonts/opentype/inter/Inter-SemiBold.otf", family: "Inter" },
+  { path: "/usr/share/fonts/opentype/inter/Inter-Bold.otf", family: "Inter" },
+  { path: "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf", family: "DejaVu Sans Mono" },
+  { path: "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf", family: "DejaVu Sans Mono" },
+  { path: "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", family: "DejaVu Sans" },
+  { path: "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", family: "DejaVu Sans" },
+];
+
+let fontsRegistered = false;
+
+export function ensureCanvasFonts(): void {
+  if (fontsRegistered) return;
+  fontsRegistered = true;
+  for (const entry of SYSTEM_FONT_PATHS) {
+    if (existsSync(entry.path)) {
+      try {
+        GlobalFonts.registerFromPath(entry.path, entry.family);
+      } catch {
+        // Ignore font registration failures on unsupported platforms.
+      }
+    }
+  }
+}
+
+export interface CanvasFontSpec {
+  readonly family: string;
+  readonly size: number;
+  readonly weight: number;
+  readonly letterSpacingEm?: number;
+}
+
+export function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+export function easeOutCubic(t: number): number {
+  const x = clamp01(t);
+  return 1 - Math.pow(1 - x, 3);
+}
+
+export function resolveFontFamily(themeFont: string, mono = false): string {
+  const cleaned = themeFont.trim();
+  if (cleaned) {
+    return mono ? `${cleaned}, "DejaVu Sans Mono", monospace` : `${cleaned}, Inter, "DejaVu Sans", sans-serif`;
+  }
+  return mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
+}
+
+export function applyCanvasFont(ctx: SKRSContext2D, font: CanvasFontSpec): void {
+  ctx.font = `${font.weight} ${font.size}px ${font.family}`;
+}
+
+export function measureLineWidth(ctx: SKRSContext2D, text: string, font: CanvasFontSpec): number {
+  applyCanvasFont(ctx, font);
+  const base = ctx.measureText(text).width;
+  const trackingPx = (font.letterSpacingEm ?? 0) * font.size;
+  if (trackingPx <= 0 || text.length <= 1) return base;
+  return base + trackingPx * (text.length - 1);
+}
+
+export function wrapTextCanvas(
+  ctx: SKRSContext2D,
+  text: string,
+  maxWidth: number,
+  font: CanvasFontSpec,
+): string[] {
+  const budget = Math.max(8, maxWidth);
+  const out: string[] = [];
+  const paragraphs = text.split(/\r?\n/);
+
+  for (const para of paragraphs) {
+    const words = para.trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) {
+      out.push("");
+      continue;
+    }
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (measureLineWidth(ctx, candidate, font) <= budget) {
+        current = candidate;
+        continue;
+      }
+      if (current) {
+        out.push(current);
+        current = "";
+      }
+      if (measureLineWidth(ctx, word, font) <= budget) {
+        current = word;
+      } else {
+        let chunk = "";
+        for (const ch of word) {
+          const next = chunk + ch;
+          if (chunk && measureLineWidth(ctx, next, font) > budget) {
+            out.push(chunk);
+            chunk = ch;
+          } else {
+            chunk = next;
+          }
+        }
+        current = chunk;
+      }
+    }
+    if (current) out.push(current);
+  }
+
+  return out.length > 0 ? out : [""];
+}
+
+export function fitFontSizeToWidth(
+  ctx: SKRSContext2D,
+  text: string,
+  maxWidth: number,
+  baseSize: number,
+  minSize: number,
+  font: Omit<CanvasFontSpec, "size">,
+): number {
+  const raw = measureLineWidth(ctx, text, { ...font, size: baseSize });
+  if (raw <= maxWidth || raw <= 0) return baseSize;
+  return Math.max(minSize, Math.floor((baseSize * maxWidth) / raw));
+}
+
+export function withYogaTree<T>(fn: (root: YogaNode) => T): T {
+  const root = Yoga.Node.create();
+  try {
+    return fn(root);
+  } finally {
+    root.freeRecursive();
+  }
+}
+
+export interface ComputedRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export function getYogaRect(node: YogaNode, offsetX = 0, offsetY = 0): ComputedRect {
+  const layout = node.getComputedLayout();
+  return {
+    left: offsetX + layout.left,
+    top: offsetY + layout.top,
+    width: layout.width,
+    height: layout.height,
+  };
+}
+
+export function createYogaTextNode(
+  ctx: SKRSContext2D,
+  text: string,
+  font: CanvasFontSpec,
+  lineHeight = 1.2,
+): { node: YogaNode; getLines: () => readonly string[] } {
+  const node = Yoga.Node.create();
+  let cachedLines: string[] = [text];
+  let cachedMaxW = -1;
+
+  node.setMeasureFunc((width, _widthMode) => {
+    const budget = Number.isFinite(width) && width > 0 ? width : 100000;
+    if (budget !== cachedMaxW) {
+      cachedMaxW = budget;
+      cachedLines = wrapTextCanvas(ctx, text, budget, font);
+    }
+    let widest = 0;
+    for (const line of cachedLines) {
+      widest = Math.max(widest, measureLineWidth(ctx, line, font));
+    }
+    const totalH = Math.max(1, cachedLines.length) * font.size * lineHeight;
+    return {
+      width: Math.min(budget, Math.ceil(widest)),
+      height: Math.ceil(totalH),
+    };
+  });
+
+  return {
+    node,
+    getLines: () => cachedLines,
+  };
+}
+
+export type CornerRadii = number | readonly [number, number, number, number];
+
+export function traceRoundedRect(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: CornerRadii,
+): void {
+  const [tl, tr, br, bl] =
+    typeof radii === "number" ? [radii, radii, radii, radii] : radii;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, [tl, tr, br, bl]);
+  ctx.closePath();
+}
+
+export function drawRoundedRect(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radii: CornerRadii,
+  fill?: string,
+  stroke?: string,
+  lineWidth = 2,
+): void {
+  traceRoundedRect(ctx, x, y, w, h, radii);
+  if (fill && fill !== "transparent" && fill !== "none") {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke && stroke !== "none") {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+}
+
+export function drawTextLine(
+  ctx: SKRSContext2D,
+  text: string,
+  x: number,
+  y: number,
+  font: CanvasFontSpec,
+  fill: string,
+  align: "left" | "center" | "right" = "left",
+): void {
+  applyCanvasFont(ctx, font);
+  ctx.fillStyle = fill;
+  ctx.textBaseline = "alphabetic";
+  const trackingPx = (font.letterSpacingEm ?? 0) * font.size;
+
+  if (trackingPx <= 0 || text.length <= 1) {
+    ctx.textAlign = align;
+    ctx.fillText(text, x, y);
+    return;
+  }
+
+  const totalW = measureLineWidth(ctx, text, font);
+  let cursorX = align === "center" ? x - totalW / 2 : align === "right" ? x - totalW : x;
+  ctx.textAlign = "left";
+  for (const ch of text) {
+    ctx.fillText(ch, cursorX, y);
+    cursorX += ctx.measureText(ch).width + trackingPx;
+  }
+}
+
+export function drawMultilineTextCanvas(
+  ctx: SKRSContext2D,
+  opts: {
+    readonly lines: readonly string[];
+    readonly x: number;
+    readonly y: number;
+    readonly font: CanvasFontSpec;
+    readonly lineHeight: number;
+    readonly fill: string;
+    readonly align: "left" | "center" | "right";
+  },
+): void {
+  const step = opts.font.size * opts.lineHeight;
+  const baselineOffset = opts.font.size * 0.8 + (step - opts.font.size) / 2;
+  for (let i = 0; i < opts.lines.length; i++) {
+    const line = opts.lines[i] ?? "";
+    const ly = opts.y + i * step + baselineOffset;
+    drawTextLine(ctx, line, opts.x, ly, opts.font, opts.fill, opts.align);
+  }
+}
+
+export function withEditTransform(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  id: string,
+  cx: number,
+  cy: number,
+  drawFn: () => void,
+): void {
+  const edit = edits?.[id];
+  if (edit?.hidden) return;
+  const dx = edit?.dx ?? 0;
+  const dy = edit?.dy ?? 0;
+  const scale = edit?.scale ?? 1;
+  if (dx === 0 && dy === 0 && scale === 1) {
+    drawFn();
+    return;
+  }
+  ctx.save();
+  ctx.translate(cx + dx, cy + dy);
+  if (scale !== 1) ctx.scale(scale, scale);
+  ctx.translate(-cx, -cy);
+  drawFn();
+  ctx.restore();
+}
+
+export function createMeasureContext(): SKRSContext2D {
+  ensureCanvasFonts();
+  return createCanvas(4, 4).getContext("2d");
+}
+
+export async function loadOptionalImage(dataUri?: string): Promise<Image | undefined> {
+  if (!dataUri) return undefined;
+  try {
+    return await loadImage(dataUri);
+  } catch {
+    return undefined;
+  }
+}
