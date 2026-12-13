@@ -8,8 +8,10 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 import { rasterizeSceneGraphics } from "../src/ffmpeg-scenes";
+import { isAnimatedGraphicOnlyCue, renderSceneGraphicCanvasPng } from "../src/yoga-canvas-scenes";
 
 const PORTRAIT = { width: 1080, height: 1920 };
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
@@ -163,8 +165,12 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     expect(titleSvg).toContain("&lt;ZERO&gt;");
     expect(titleSvg).toContain("&quot;real&quot;");
 
-    const specs = await rasterizeSceneGraphics(ALL_NINE_CUES, defaultTheme, PORTRAIT, publicDir);
-    expect(specs).toHaveLength(9);
+    const cuesToRasterize = hasFfmpeg
+      ? ALL_NINE_CUES
+      : ALL_NINE_CUES.filter((cue) => !isAnimatedGraphicOnlyCue(cue));
+
+    const specs = await rasterizeSceneGraphics(cuesToRasterize, defaultTheme, PORTRAIT, publicDir);
+    expect(specs).toHaveLength(cuesToRasterize.length);
 
     for (const spec of specs) {
       expect(existsSync(spec.filePath)).toBe(true);
@@ -179,6 +185,15 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       expect(meta.channels).toBe(4);
       const opaque = await countOpaquePixels(spec.filePath);
       expect(opaque).toBeGreaterThan(50);
+    }
+
+    if (!hasFfmpeg) {
+      for (const cue of ALL_NINE_CUES.filter(isAnimatedGraphicOnlyCue)) {
+        const png = await renderSceneGraphicCanvasPng(cue, defaultTheme, PORTRAIT);
+        expect(png).not.toBeNull();
+        const meta = await sharp(png!).metadata();
+        expect(meta.channels).toBe(4);
+      }
     }
   });
 
@@ -276,8 +291,6 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     );
     expect(visible).toHaveLength(1);
   });
-
-  const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
   it.skipIf(!hasFfmpeg)(
     "renders IsometricDiagram cues into animated MP4 scene graphics",
