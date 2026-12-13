@@ -1,7 +1,6 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import {
   ISOMETRIC_NODE_KINDS,
@@ -9,6 +8,7 @@ import {
   type IsometricDiagramInput,
 } from "../../core/src/isometric-diagram-schema";
 import {
+  buildFfmpegRawPipeArgs,
   rasterizeIsometricDiagramPng,
   renderIsometricDiagramClip,
 } from "./isometric-diagram-render";
@@ -269,7 +269,7 @@ describe("renderIsometricDiagramSvg", () => {
 });
 
 describe("isometric diagram PNG rasterization", () => {
-  it("rasterizes an SVG frame to a valid PNG buffer with sharp", async () => {
+  it("rasterizes a frame to a valid PNG buffer with @napi-rs/canvas", async () => {
     const spec = IsometricDiagramSchema.parse({
       ...makeSampleDiagramInput(),
       width: 640,
@@ -278,11 +278,38 @@ describe("isometric diagram PNG rasterization", () => {
 
     const pngBuffer = await rasterizeIsometricDiagramPng(spec, 3.0);
     expect(pngBuffer.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
+    expect(pngBuffer.readUInt32BE(16)).toBe(640);
+    expect(pngBuffer.readUInt32BE(20)).toBe(360);
+  });
 
-    const meta = await sharp(pngBuffer).metadata();
-    expect(meta.format).toBe("png");
-    expect(meta.width).toBe(640);
-    expect(meta.height).toBe(360);
+  it("builds rawvideo RGBA ffmpeg pipe args", () => {
+    const args = buildFfmpegRawPipeArgs(1080, 1080, 30, "/tmp/out.mp4");
+    expect(args).toContain("rawvideo");
+    expect(args).toContain("rgba");
+    expect(args).toContain("1080x1080");
+    expect(args).toContain("30");
+  });
+
+  it("renders a valid MP4 clip via rawvideo RGBA pipe", async () => {
+    const tempDir = await mkdtemp(join(tmpdir(), "ossclip-iso-mp4-"));
+    try {
+      const spec = IsometricDiagramSchema.parse({
+        ...makeSampleDiagramInput(),
+        width: 320,
+        height: 240,
+        fps: 10,
+        durationSec: 0.3,
+      });
+      const outMp4 = join(tempDir, "diagram.mp4");
+      const writtenPath = await renderIsometricDiagramClip(spec, outMp4, { ffmpegPath: "ffmpeg" });
+      expect(writtenPath).toBe(outMp4);
+
+      const bytes = await readFile(outMp4);
+      expect(bytes.length).toBeGreaterThan(512);
+      expect(bytes.subarray(4, 8).toString("ascii")).toBe("ftyp");
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
   });
 
   it("writes a valid PNG file when renderIsometricDiagramClip targets a .png path", async () => {

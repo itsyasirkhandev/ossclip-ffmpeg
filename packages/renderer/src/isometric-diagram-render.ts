@@ -2,12 +2,13 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import sharp from "sharp";
+import { createCanvas } from "@napi-rs/canvas";
 import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
-import { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
-
-const RASTER_BATCH_SIZE = 4;
+import {
+  drawIsometricDiagramFrame,
+  rasterizeIsometricDiagramCanvasPng,
+} from "./isometric-diagram-canvas";
 
 export interface RenderIsometricDiagramOptions {
   ffmpegPath?: string;
@@ -19,11 +20,7 @@ export async function rasterizeIsometricDiagramPng(
   spec: IsometricDiagram,
   timeSec: number,
 ): Promise<Buffer> {
-  const svg = renderIsometricDiagramSvg(spec, timeSec);
-  return sharp(Buffer.from(svg, "utf8"))
-    .resize(spec.width, spec.height)
-    .png()
-    .toBuffer();
+  return rasterizeIsometricDiagramCanvasPng(spec, timeSec);
 }
 
 async function writeChunk(stream: NodeJS.WritableStream, chunk: Buffer): Promise<void> {
@@ -43,14 +40,23 @@ async function renderSinglePng(
   return outPath;
 }
 
-function buildFfmpegPipeArgs(fps: number, outPath: string): string[] {
+export function buildFfmpegRawPipeArgs(
+  width: number,
+  height: number,
+  fps: number,
+  outPath: string,
+): string[] {
   return [
     "-y",
     "-f",
-    "image2pipe",
+    "rawvideo",
     "-vcodec",
-    "png",
-    "-framerate",
+    "rawvideo",
+    "-pix_fmt",
+    "rgba",
+    "-s",
+    `${width}x${height}`,
+    "-r",
     String(fps),
     "-i",
     "pipe:0",
@@ -89,70 +95,32 @@ function waitForFfmpegExit(
   });
 }
 
-async function rasterizeBatch(
-  spec: IsometricDiagram,
-  startFrame: number,
-  endFrame: number,
-): Promise<Buffer[]> {
-  const promises: Array<Promise<Buffer>> = [];
-  for (let frame = startFrame; frame < endFrame; frame += 1) {
-    promises.push(rasterizeIsometricDiagramPng(spec, frame / spec.fps));
-  }
-  return Promise.all(promises);
-}
-
-function writeBatchToStream(
-  frames: readonly Buffer[],
-  stdin: NodeJS.WritableStream,
-  getWriteError: () => Error | undefined,
-): Promise<void> {
-  return frames.reduce<Promise<void>>(
-    (chain, framePng) =>
-      chain.then(() => {
-        const streamErr = getWriteError();
-        if (streamErr) throw streamErr;
-        return writeChunk(stdin, framePng);
-      }),
-    Promise.resolve(),
-  );
-}
-
-function pipeBatchRange(
-  spec: IsometricDiagram,
-  start: number,
-  totalFrames: number,
-  stdin: NodeJS.WritableStream,
-  getWriteError: () => Error | undefined,
-): Promise<void> {
-  if (start >= totalFrames) {
-    stdin.end();
-    return Promise.resolve();
-  }
-  const err = getWriteError();
-  if (err) return Promise.reject(err);
-  const end = Math.min(totalFrames, start + RASTER_BATCH_SIZE);
-  return rasterizeBatch(spec, start, end)
-    .then((frames) => writeBatchToStream(frames, stdin, getWriteError))
-    .then(() => pipeBatchRange(spec, end, totalFrames, stdin, getWriteError));
-}
-
-function pipeFramesToFfmpeg(
+async function pipeRawFramesToFfmpeg(
   spec: IsometricDiagram,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
 ): Promise<void> {
+  const canvas = createCanvas(spec.width, spec.height);
+  const ctx = canvas.getContext("2d");
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-  return pipeBatchRange(spec, 0, totalFrames, stdin, getWriteError);
+
+  for (let frame = 0; frame < totalFrames; frame += 1) {
+    const streamErr = getWriteError();
+    if (streamErr) throw streamErr;
+    drawIsometricDiagramFrame(ctx, spec, frame / spec.fps);
+    await writeChunk(stdin, canvas.data());
+  }
+  stdin.end();
 }
 
-async function encodePngSequenceToMp4(
+async function encodeRawFramesToMp4(
   spec: IsometricDiagram,
   outPath: string,
   opts?: RenderIsometricDiagramOptions,
 ): Promise<string> {
   const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
   const tmpPath = `${outPath}.tmp.${process.pid}.mp4`;
-  const args = buildFfmpegPipeArgs(spec.fps, tmpPath);
+  const args = buildFfmpegRawPipeArgs(spec.width, spec.height, spec.fps, tmpPath);
   const child = spawn(ffmpegBin, args, {
     stdio: ["pipe", "ignore", "pipe"],
     ...(opts?.workDir !== undefined ? { cwd: opts.workDir } : {}),
@@ -171,7 +139,7 @@ async function encodePngSequenceToMp4(
   });
 
   try {
-    await pipeFramesToFfmpeg(spec, child.stdin, () => writeError);
+    await pipeRawFramesToFfmpeg(spec, child.stdin, () => writeError);
     await exitPromise;
     await rename(tmpPath, outPath);
   } catch (err) {
@@ -195,5 +163,5 @@ export async function renderIsometricDiagramClip(
   if (resolvedOut.toLowerCase().endsWith(".png")) {
     return renderSinglePng(spec, resolvedOut, opts?.previewTimeSec);
   }
-  return encodePngSequenceToMp4(spec, resolvedOut, opts);
+  return encodeRawFramesToMp4(spec, resolvedOut, opts);
 }
