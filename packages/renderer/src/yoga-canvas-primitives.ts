@@ -64,7 +64,7 @@ export function staggerAlpha(progress: number, index: number, total: number): nu
   return easeOutCubic(clamp01((progress - start) / 0.35));
 }
 
-export function resolveFontFamily(themeFont: string, mono = false): string {
+function resolveFontFamily(themeFont: string, mono = false): string {
   const cleaned = themeFont.trim();
   if (cleaned) {
     return mono ? `${cleaned}, "DejaVu Sans Mono", monospace` : `${cleaned}, Inter, "DejaVu Sans", sans-serif`;

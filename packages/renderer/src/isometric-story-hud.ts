@@ -8,7 +8,7 @@ import type {
 } from "../../core/src/isometric-diagram-schema";
 import { FONT_SANS } from "./isometric-diagram-svg";
 import {
-  RGB_MAP,
+  getAccentRgb,
   drawPhoneHandsetArc,
   drawStoryCaller,
   drawStoryDatabase,
@@ -172,12 +172,12 @@ export function drawHudChipYoga(
     return withIconRowYoga(w, h, (il, ll) => {
       const fg = mixRgb([156, 163, 175], [224, 236, 255], active);
       if (active > 0.1) {
-        ctx.shadowColor = rgbaRgb(RGB_MAP.blue, 0.3 * active);
+        ctx.shadowColor = rgbaRgb(getAccentRgb("blue"), 0.3 * active);
         ctx.shadowBlur = 12;
       }
 
       ctx.fillStyle = mixRgb([18, 20, 28], [22, 34, 60], active);
-      ctx.strokeStyle = mixRgb([48, 54, 72], RGB_MAP.blue, active);
+      ctx.strokeStyle = mixRgb([48, 54, 72], getAccentRgb("blue"), active);
       ctx.lineWidth = 1.2;
       ctx.beginPath();
       ctx.roundRect(chip.x, chip.y, w, h, 8);

@@ -106,18 +106,17 @@ function resolveSlotGeometry(cue: SceneCue, frame: { width: number; height: numb
   const slot = graphicSlotFor(cue, frame);
   const slotW = snapSlotDim(slot.w * frame.width, evenDimensions);
   const slotH = snapSlotDim(slot.h * frame.height, evenDimensions);
-  const pad = OVER_VIDEO_LAYOUTS.has(cue.layout) ? Math.min(24, Math.round(slotH * 0.12)) : 0;
-  const contentW = Math.max(1, slotW - pad * 2);
-  const contentH = Math.max(1, slotH - pad * 2);
-  const scale = fitScale(cue.component!, cue.props!, { widthPx: contentW, heightPx: contentH });
+  const padPx = OVER_VIDEO_LAYOUTS.has(cue.layout) ? Math.min(24, Math.round(slotH * 0.12)) : 0;
+  const innerBox = { widthPx: Math.max(1, slotW - padPx * 2), heightPx: Math.max(1, slotH - padPx * 2) };
+  const scale = fitScale(cue.component!, cue.props!, innerBox);
   return {
     slot,
     slotW,
     slotH,
-    contentH,
+    contentH: innerBox.heightPx,
     scale,
-    layoutW: contentW / scale,
-    layoutH: contentH / scale,
+    layoutW: innerBox.widthPx / scale,
+    layoutH: innerBox.heightPx / scale,
     edits: compensateEdits(cue.elements, scale),
   };
 }
@@ -148,6 +147,7 @@ function drawCueToContext(
   image?: Image,
 ): void {
   const renderer = COMPONENT_RENDERERS[cue.component!];
+  if (!renderer) return;
   const props = cue.props ?? {};
 
   ctx.clearRect(0, 0, geo.slotW, geo.slotH);

@@ -77,16 +77,15 @@ function buildTitleSpecs(
   edits: ElementEdits,
   displayFamily: string,
 ): TitleSpec[] {
-  const eyebrow = asString(props.eyebrow).trim();
-  const emphasis = asString(props.emphasis).trim();
-  const title = asString(props.title).trim();
-  const sub = asString(props.sub).trim();
+  const textOf = (key: string): string => asString(props[key]).trim();
+  const emphasis = textOf("emphasis");
+  const title = textOf("title");
   const hideTitle = Boolean(emphasis) && emphasis.toLowerCase().includes(title.toLowerCase());
   const raw: readonly (TitleSpec | null)[] = [
-    makeTitleSpec("eyebrow", eyebrow.toUpperCase(), { family: displayFamily, size: 34, weight: 700, letterSpacingEm: 0.35 }, 1.2, theme.muted, edits),
+    makeTitleSpec("eyebrow", textOf("eyebrow").toUpperCase(), { family: displayFamily, size: 34, weight: 700, letterSpacingEm: 0.35 }, 1.2, theme.muted, edits),
     makeTitleSpec("emphasis", emphasis, { family: displayFamily, size: 210, weight: 900 }, 0.95, theme.fg, edits),
     makeTitleSpec("title", hideTitle ? "" : title.toUpperCase(), { family: displayFamily, size: emphasis ? 64 : 96, weight: 900, letterSpacingEm: 0.02 }, 1.05, theme.fg, edits),
-    makeTitleSpec("sub", sub, { family: displayFamily, size: 40, weight: 600 }, 1.2, theme.muted, edits),
+    makeTitleSpec("sub", textOf("sub"), { family: displayFamily, size: 40, weight: 600 }, 1.2, theme.muted, edits),
   ];
   return raw.filter((item): item is TitleSpec => item !== null);
 }
@@ -158,12 +157,15 @@ function paintCardFrame(ctx: SKRSContext2D, edits: ElementEdits, frame: CardFram
 
 export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
-  const cardW = Math.max(1, width - 60);
+  const stat = {
+    cardW: Math.max(1, width - 60),
+    inverted: asBoolean(props.inverted, false),
+    label: asString(props.label).toUpperCase(),
+    value: asString(props.value),
+    caption: asString(props.caption).trim(),
+  };
+  const { cardW, inverted, label, value, caption } = stat;
   const innerW = Math.max(1, cardW - 104);
-  const inverted = asBoolean(props.inverted, false);
-  const label = asString(props.label).toUpperCase();
-  const value = asString(props.value);
-  const caption = asString(props.caption).trim();
 
   const labelFont: CanvasFontSpec = { family: displayFamily, size: 42, weight: 800, letterSpacingEm: 0.06 };
   const valueFont: CanvasFontSpec = { family: displayFamily, size: 110, weight: 900 };

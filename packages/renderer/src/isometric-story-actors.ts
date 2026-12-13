@@ -7,8 +7,10 @@ const SIN30 = 0.5;
 
 export type RgbTuple = readonly [number, number, number];
 
-export const RGB_MAP: Readonly<Record<IsometricAccent | "gray", RgbTuple>> = {
-  gray: [58, 63, 79],
+const GRAY_RGB: RgbTuple = [58, 63, 79];
+
+const RGB_MAP: Readonly<Record<IsometricAccent | "gray", RgbTuple>> = {
+  gray: GRAY_RGB,
   slate: [148, 163, 184],
   teal: [45, 212, 191],
   amber: [245, 158, 11],
@@ -16,6 +18,10 @@ export const RGB_MAP: Readonly<Record<IsometricAccent | "gray", RgbTuple>> = {
   red: [224, 92, 122],
   blue: [79, 141, 249],
 };
+
+export function getAccentRgb(accent: IsometricAccent | "gray"): RgbTuple {
+  return RGB_MAP[accent] ?? GRAY_RGB;
+}
 
 const GREEN_LED: RgbTuple = [52, 211, 153];
 
@@ -160,11 +166,11 @@ interface ServerPalette {
 
 function resolveLedColor(isRed: boolean, active: number): string {
   if (active <= 0.3) return "rgba(82, 90, 112, 0.65)";
-  return isRed ? rgbaRgb(RGB_MAP.red, 0.95) : rgbaRgb(GREEN_LED, 0.95);
+  return isRed ? rgbaRgb(getAccentRgb("red"), 0.95) : rgbaRgb(GREEN_LED, 0.95);
 }
 
 function resolveIconColor(isRed: boolean, active: number): string {
-  if (isRed && active > 0.3) return mixRgb([180, 190, 210], RGB_MAP.red, active);
+  if (isRed && active > 0.3) return mixRgb([180, 190, 210], getAccentRgb("red"), active);
   return mixRgb([165, 175, 196], [235, 243, 255], isRed ? 0 : active);
 }
 
@@ -179,7 +185,7 @@ function resolveServerPalette(accent: IsometricAccent, active: number): ServerPa
     topCol: mixRgb([34, 38, 50], targets[0], amount),
     leftCol: mixRgb([24, 27, 37], targets[1], amount),
     rightCol: mixRgb([17, 19, 27], targets[2], amount),
-    strokeCol: mixRgb([52, 58, 76], RGB_MAP[accent], amount),
+    strokeCol: mixRgb([52, 58, 76], getAccentRgb(accent), amount),
     ledColor: resolveLedColor(isRed, active),
     iconCol: resolveIconColor(isRed, active),
   };
@@ -245,7 +251,7 @@ export function drawStoryServerStack(
 
   const palette = resolveServerPalette(accent, active);
   if (active > 0.1) {
-    ctx.shadowColor = rgbaRgb(RGB_MAP[accent], 0.35 * active);
+    ctx.shadowColor = rgbaRgb(getAccentRgb(accent), 0.35 * active);
     ctx.shadowBlur = 16;
   }
 
@@ -278,7 +284,7 @@ export function drawStoryDecisionModel(
   const glow = clamp(active * 0.5 + pulse * 0.8);
 
   if (glow > 0.05) {
-    ctx.shadowColor = rgbaRgb(RGB_MAP.blue, 0.45 * glow);
+    ctx.shadowColor = rgbaRgb(getAccentRgb("blue"), 0.45 * glow);
     ctx.shadowBlur = 20;
   }
 
@@ -295,7 +301,7 @@ export function drawStoryDecisionModel(
     mixRgb([26, 30, 42], [33, 45, 72], glow),
     mixRgb([19, 22, 32], [24, 34, 56], glow),
     mixRgb([14, 16, 24], [18, 25, 42], glow),
-    mixRgb([48, 54, 72], RGB_MAP.blue, glow * 0.85),
+    mixRgb([48, 54, 72], getAccentRgb("blue"), glow * 0.85),
     1.25,
   );
 
@@ -480,11 +486,11 @@ export function drawStoryDatabase(ctx: SKRSContext2D, cx: number, cy: number, ac
   bodyGrad.addColorStop(0.4, mixRgb([32, 37, 50], [42, 62, 102], active));
   bodyGrad.addColorStop(1, mixRgb([14, 16, 23], [18, 26, 44], active));
 
-  const strokeCol = mixRgb([55, 62, 82], RGB_MAP.blue, active);
+  const strokeCol = mixRgb([55, 62, 82], getAccentRgb("blue"), active);
   const topFill = mixRgb([36, 41, 56], [46, 68, 112], active);
 
   if (active > 0.1) {
-    ctx.shadowColor = rgbaRgb(RGB_MAP.blue, 0.35 * active);
+    ctx.shadowColor = rgbaRgb(getAccentRgb("blue"), 0.35 * active);
     ctx.shadowBlur = 14;
   }
 

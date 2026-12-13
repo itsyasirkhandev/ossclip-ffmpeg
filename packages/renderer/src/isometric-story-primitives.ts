@@ -8,7 +8,7 @@ import type {
   IsometricNodeKeyframe,
 } from "../../core/src/isometric-diagram-schema";
 import {
-  RGB_MAP,
+  getAccentRgb,
   clamp,
   easeInOutCubic,
   lerp,
@@ -162,7 +162,7 @@ function drawStoryEdges(
       [p0[0] + dx * 0.42, p0[1] + dy * 0.08],
       [p0[0] + dx * 0.58, p1[1] - dy * 0.08],
       p1,
-      mixRgb(RGB_MAP.gray, RGB_MAP[kf.accent], kf.active),
+      mixRgb(getAccentRgb("gray"), getAccentRgb(kf.accent), kf.active),
       0.55 + 0.4 * kf.active,
       kf.dashed,
       kf.active > 0.05 ? dashFlow : 0,
@@ -191,7 +191,7 @@ function drawStoryHudChips(
       [p0[0] + 45, p0[1] - 12],
       [p1[0] - 40, p1[1]],
       p1,
-      mixRgb(RGB_MAP.gray, RGB_MAP.blue, active),
+      mixRgb(getAccentRgb("gray"), getAccentRgb("blue"), active),
       0.65 + 0.35 * active,
       true,
       active > 0.05 ? dashFlow : 0,

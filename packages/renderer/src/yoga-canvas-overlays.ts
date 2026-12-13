@@ -18,6 +18,7 @@ import {
   drawPolygonPath,
   drawRoundedRect,
   drawTextLine,
+  drawTrafficLights,
   easeOutCubic,
   Edge,
   fitFontSizeToWidth,
