@@ -1,0 +1,319 @@
+{
+  "title": "Building a call router",
+  "durationSec": 56,
+  "fps": 30,
+  "width": 1166,
+  "height": 620,
+  "nodes": [
+    {
+      "id": "caller",
+      "label": "Caller",
+      "kind": "caller",
+      "x": 131,
+      "y": 295,
+      "accent": "slate"
+    },
+    {
+      "id": "general",
+      "label": "General assistant",
+      "kind": "server-stack",
+      "x": 385,
+      "y": 190,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 },
+        { "atSec": 13.2, "accent": "slate", "active": 0 },
+        { "atSec": 14.0, "accent": "blue", "active": 1 }
+      ]
+    },
+    {
+      "id": "decision",
+      "label": "Decision model",
+      "kind": "decision-model",
+      "labelPosition": "left",
+      "x": 388,
+      "y": 495,
+      "accent": "blue",
+      "keyframes": [
+        { "atSec": 0, "active": 0, "pulse": 0 },
+        { "atSec": 18.8, "active": 0, "pulse": 0 },
+        { "atSec": 19.6, "active": 1, "pulse": 1 },
+        { "atSec": 21.2, "active": 0.6, "pulse": 0 },
+        { "atSec": 24.0, "active": 0.6, "pulse": 0 },
+        { "atSec": 24.8, "active": 1, "pulse": 1 },
+        { "atSec": 26.2, "active": 0.6, "pulse": 0 },
+        { "atSec": 29.0, "active": 0.6, "pulse": 0 },
+        { "atSec": 29.8, "active": 1, "pulse": 1 },
+        { "atSec": 31.4, "active": 0.6, "pulse": 0 },
+        { "atSec": 34.5, "active": 0.6, "pulse": 0 },
+        { "atSec": 35.3, "active": 1, "pulse": 1 },
+        { "atSec": 36.8, "active": 0.6, "pulse": 0 }
+      ]
+    },
+    {
+      "id": "billing",
+      "label": "Billing",
+      "kind": "server-stack",
+      "scale": 0.92,
+      "x": 625,
+      "y": 115,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 }
+      ]
+    },
+    {
+      "id": "shipping",
+      "label": "Shipping",
+      "kind": "server-stack",
+      "scale": 0.92,
+      "x": 625,
+      "y": 295,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 }
+      ]
+    },
+    {
+      "id": "it-support",
+      "label": "IT Support",
+      "kind": "server-stack",
+      "scale": 0.96,
+      "x": 815,
+      "y": 235,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 44.6, "accent": "slate", "active": 0 },
+        { "atSec": 45.4, "accent": "blue", "active": 1 }
+      ]
+    },
+    {
+      "id": "prompt-stack",
+      "label": "prompt.md",
+      "kind": "paper-stack",
+      "x": 815,
+      "y": 135,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "progress": 0 },
+        { "atSec": 49.5, "progress": 0 },
+        { "atSec": 52.8, "progress": 1 }
+      ]
+    },
+    {
+      "id": "db",
+      "label": "Database",
+      "kind": "database",
+      "x": 1005,
+      "y": 370,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 53.2, "accent": "slate", "active": 0 },
+        { "atSec": 54.4, "accent": "blue", "active": 1 }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "caller",
+      "to": "general",
+      "dashed": true,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 },
+        { "atSec": 13.2, "accent": "slate", "active": 0 },
+        { "atSec": 14.0, "accent": "blue", "active": 1 }
+      ]
+    },
+    {
+      "from": "caller",
+      "to": "billing",
+      "dashed": true,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 }
+      ]
+    },
+    {
+      "from": "caller",
+      "to": "shipping",
+      "dashed": true,
+      "accent": "slate",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 1.4, "accent": "slate", "active": 0 },
+        { "atSec": 2.0, "accent": "red", "active": 1 },
+        { "atSec": 6.0, "accent": "red", "active": 1 },
+        { "atSec": 6.8, "accent": "slate", "active": 0 }
+      ]
+    },
+    {
+      "from": "general",
+      "to": "decision",
+      "dashed": true,
+      "accent": "blue",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 18.8, "accent": "slate", "active": 0 },
+        { "atSec": 19.5, "accent": "blue", "active": 1 },
+        { "atSec": 43.0, "accent": "blue", "active": 1 },
+        { "atSec": 44.5, "accent": "blue", "active": 0.45 }
+      ]
+    },
+    {
+      "from": "general",
+      "to": "billing",
+      "dashed": true,
+      "accent": "slate",
+      "keyframes": [{ "atSec": 0, "accent": "slate", "active": 0 }]
+    },
+    {
+      "from": "general",
+      "to": "shipping",
+      "dashed": true,
+      "accent": "slate",
+      "keyframes": [{ "atSec": 0, "accent": "slate", "active": 0 }]
+    },
+    {
+      "from": "general",
+      "to": "it-support",
+      "dashed": true,
+      "accent": "blue",
+      "keyframes": [
+        { "atSec": 0, "accent": "slate", "active": 0 },
+        { "atSec": 42.8, "accent": "slate", "active": 0 },
+        { "atSec": 43.6, "accent": "blue", "active": 1 }
+      ]
+    }
+  ],
+  "story": {
+    "theme": "dark-story",
+    "layoutMode": "yoga-story",
+    "chatBubbles": [
+      {
+        "targetNodeId": "caller",
+        "offsetX": 0,
+        "offsetY": -132,
+        "turns": [
+          { "atSec": 0, "untilSec": 19.0, "text": "...", "icon": "dots" },
+          { "atSec": 19.0, "untilSec": 24.0, "text": "I can't log in", "icon": "user" },
+          { "atSec": 24.0, "untilSec": 29.0, "text": "Work laptop", "icon": "user" },
+          { "atSec": 29.0, "untilSec": 34.5, "text": "VPN timeout", "icon": "user" },
+          { "atSec": 34.5, "text": "Since the update", "icon": "user" }
+        ]
+      },
+      {
+        "targetNodeId": "general",
+        "offsetX": 0,
+        "offsetY": -148,
+        "turns": [
+          { "atSec": 0, "untilSec": 16.5, "text": "...", "icon": "dots" },
+          { "atSec": 16.5, "untilSec": 21.5, "text": "How can I help?", "icon": "bot" },
+          { "atSec": 21.5, "untilSec": 26.5, "text": "Which device?", "icon": "bot" },
+          { "atSec": 26.5, "untilSec": 32.5, "text": "Any error?", "icon": "bot" },
+          { "atSec": 32.5, "untilSec": 41.8, "text": "Since when?", "icon": "bot" },
+          { "atSec": 41.8, "untilSec": 42.7, "text": "", "icon": "dots" },
+          { "atSec": 42.7, "text": "Connecting you to IT", "icon": "bot" }
+        ]
+      }
+    ],
+    "confidenceMeter": {
+      "label": "confidence",
+      "targetLabel": "IT Support",
+      "thresholdPct": 90,
+      "x": 525,
+      "y": 424,
+      "width": 366,
+      "height": 176,
+      "keyframes": [
+        { "atSec": 0, "value": 0 },
+        { "atSec": 19.0, "value": 0 },
+        { "atSec": 21.2, "value": 41 },
+        { "atSec": 24.0, "value": 41 },
+        { "atSec": 26.0, "value": 67 },
+        { "atSec": 29.0, "value": 67 },
+        { "atSec": 31.2, "value": 84 },
+        { "atSec": 34.5, "value": 84 },
+        { "atSec": 36.3, "value": 93 }
+      ]
+    },
+    "travelingBadges": [
+      {
+        "from": "general",
+        "to": "it-support",
+        "startSec": 43.0,
+        "endSec": 45.2,
+        "icon": "phone",
+        "accent": "blue"
+      }
+    ],
+    "hudChips": [
+      {
+        "id": "prompt-md",
+        "label": "prompt.md",
+        "icon": "doc",
+        "x": 756,
+        "y": 32,
+        "activeAtSec": 49.5
+      },
+      {
+        "id": "get-ticket",
+        "label": "get_ticket",
+        "icon": "code",
+        "x": 950,
+        "y": 28,
+        "connectFrom": "it-support",
+        "activeAtSec": 53.2
+      },
+      {
+        "id": "device-logs",
+        "label": "device_logs",
+        "icon": "code",
+        "x": 950,
+        "y": 78,
+        "connectFrom": "it-support",
+        "activeAtSec": 53.2
+      },
+      {
+        "id": "user-info",
+        "label": "user_info",
+        "icon": "code",
+        "x": 950,
+        "y": 128,
+        "connectFrom": "it-support",
+        "activeAtSec": 53.2
+      },
+      {
+        "id": "read-only",
+        "label": "Read-only",
+        "icon": "lock",
+        "x": 950,
+        "y": 236,
+        "connectFrom": "it-support",
+        "activeAtSec": 53.2
+      }
+    ]
+  }
+}

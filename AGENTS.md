@@ -28,7 +28,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Repair ASR mishearings in `transcript.json`.
    - Approve or veto candidate cuts in `cuts.json`.
    - Inspect `ve schema scenes --json` and author `scenes.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.
-   - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`.
+   - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`. For story-driven 3D diagrams with Yoga HUD cards, chat bubbles, confidence meters, and state keyframes, read [`.agents/skills/isometric-story-diagram/SKILL.md`](./.agents/skills/isometric-story-diagram/SKILL.md) first.
    - **Remotion Animations:** When asked to generate custom 2D/3D animations or motion graphics with Remotion, read [`.agents/skills/remotion-animation/SKILL.md`](./.agents/skills/remotion-animation/SKILL.md) first.
 4. **Render & Review Loop (CLI + Web Editor):**
    - `ve produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`

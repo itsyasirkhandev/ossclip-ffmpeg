@@ -17,6 +17,8 @@ const ACCENT_HEX: Record<IsometricAccent, { primary: string; glow: string; soft:
   amber: { primary: "#f59e0b", glow: "#fbbf24", soft: "#451a03", text: "#fde68a" },
   coral: { primary: "#f43f5e", glow: "#fb7185", soft: "#4c0519", text: "#fecdd3" },
   slate: { primary: "#94a3b8", glow: "#cbd5e1", soft: "#1e293b", text: "#e2e8f0" },
+  blue: { primary: "#4f8df9", glow: "#93c5fd", soft: "#16223c", text: "#dbeafe" },
+  red: { primary: "#e05c7a", glow: "#fda4af", soft: "#3a1d28", text: "#ffe4e6" },
 };
 
 interface Pt {
@@ -83,6 +85,26 @@ const NODE_ICON_PATHS: Record<IsometricNodeKind, readonly string[]> = {
   speaker: [
     "M -7 -2 H -3 L 3 -6 V 6 L -3 2 H -7 Z",
     "M 6 -3 C 8 -1, 8 1, 6 3",
+  ],
+  "server-stack": [
+    "M -8 -7 H 8 V -3 H -8 Z",
+    "M -8 -1 H 8 V 3 H -8 Z",
+    "M -8 5 H 8 V 9 H -8 Z",
+  ],
+  "decision-model": [
+    "M 0 -8 L 3 -2 L 9 0 L 3 2 L 0 8 L -3 2 L -9 0 L -3 -2 Z",
+  ],
+  caller: [
+    "M 0 -6 A 4 4 0 1 0 0 2 A 4 4 0 1 0 0 -6",
+    "M -7 8 C -7 3, 7 3, 7 8",
+  ],
+  "paper-stack": [
+    "M -7 -6 H 7 V 4 H -7 Z",
+    "M -5 -2 H 5",
+    "M -5 1 H 3",
+  ],
+  chip: [
+    "M -8 -4 H 8 V 4 H -8 Z",
   ],
   globe: [
     "M 0 -8 A 8 8 0 1 0 0 8 A 8 8 0 1 0 0 -8",

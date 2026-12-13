@@ -13,6 +13,8 @@ export const ACCENT_PALETTE: Readonly<Record<IsometricAccent, AccentPalette>> = 
   amber: { primary: "#f59e0b", soft: "#451a03", glow: "#fbbf24", text: "#fde68a" },
   coral: { primary: "#f43f5e", soft: "#4c0519", glow: "#fb7185", text: "#fecdd3" },
   slate: { primary: "#94a3b8", soft: "#1e293b", glow: "#cbd5e1", text: "#e2e8f0" },
+  blue: { primary: "#4f8df9", soft: "#16223c", glow: "#93c5fd", text: "#dbeafe" },
+  red: { primary: "#e05c7a", soft: "#3a1d28", glow: "#fda4af", text: "#ffe4e6" },
 };
 
 export interface Point2D {
@@ -339,4 +341,9 @@ export const GLYPH_RENDERERS: Readonly<Record<IsometricNodeKind, GlyphRenderer>>
   orchestrator: renderOrchestratorGlyph,
   speaker: renderSpeakerGlyph,
   globe: renderGlobeGlyph,
+  "server-stack": renderServerGlyph,
+  "decision-model": renderOrchestratorGlyph,
+  caller: renderSpeakerGlyph,
+  "paper-stack": renderDockerGlyph,
+  chip: renderTokenGlyph,
 };
