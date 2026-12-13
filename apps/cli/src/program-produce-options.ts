@@ -502,6 +502,10 @@ function parseValidatedProduceEnums(opts: Record<string, any>) {
   };
 }
 
+function resolveOptionalPath(value: unknown): string | undefined {
+  return typeof value === "string" ? resolve(expandHome(value)) : undefined;
+}
+
 export function parseProduceCommandOpts(
   opts: Record<string, any>,
   command: Command,
@@ -540,14 +544,11 @@ export function parseProduceCommandOpts(
     scenes: opts.scenes,
     repair: opts.repair,
     noLlm: opts.llm === false ? true : undefined,
-    screenPlan: typeof opts.screenPlan === "string" ? resolve(expandHome(opts.screenPlan)) : undefined,
-    chapters: typeof opts.chapters === "string" ? resolve(expandHome(opts.chapters)) : undefined,
-    cuts: typeof opts.cuts === "string" ? resolve(expandHome(opts.cuts)) : undefined,
-    captionChoreography:
-      typeof opts.captionChoreography === "string"
-        ? resolve(expandHome(opts.captionChoreography))
-        : undefined,
-    sfxPlan: typeof opts.sfxPlan === "string" ? resolve(expandHome(opts.sfxPlan)) : undefined,
+    screenPlan: resolveOptionalPath(opts.screenPlan),
+    chapters: resolveOptionalPath(opts.chapters),
+    cuts: resolveOptionalPath(opts.cuts),
+    captionChoreography: resolveOptionalPath(opts.captionChoreography),
+    sfxPlan: resolveOptionalPath(opts.sfxPlan),
     whisperModel: opts.whisperModel,
     whisperLanguage,
     whisperTranslate: opts.whisperTranslate === true,
@@ -586,7 +587,7 @@ export function parseProduceCommandOpts(
     redact: opts.redact ?? (opts.redactPii === true ? true : undefined),
     redactPii: opts.redactPii === true ? true : undefined,
     screenTaste: opts.screenTaste === true ? true : undefined,
-    instructions: typeof opts.instructions === "string" ? resolve(expandHome(opts.instructions)) : undefined,
+    instructions: resolveOptionalPath(opts.instructions),
     redactStyle: opts.redactStyle,
     redactText: opts.redactText,
     redactPattern: opts.redactPattern,

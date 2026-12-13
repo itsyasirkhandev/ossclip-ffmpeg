@@ -287,35 +287,29 @@ function formatScreenPlanSchemaText(doc: ScreenPlanSchemaDoc): string {
   ].join("\n");
 }
 
+function formatSchemaTopic<T>(doc: T, formatText: (d: T) => string, json: boolean): string {
+  return json ? JSON.stringify(doc, null, 2) : formatText(doc);
+}
+
+const SCHEMA_HANDLERS: Record<string, (json: boolean) => string> = {
+  scenes: (json) => formatSchemaTopic(buildScenesSchemaDoc(), formatScenesSchemaText, json),
+  "caption-choreography": (json) =>
+    formatSchemaTopic(buildCaptionChoreographySchemaDoc(), formatCaptionChoreographySchemaText, json),
+  choreography: (json) =>
+    formatSchemaTopic(buildCaptionChoreographySchemaDoc(), formatCaptionChoreographySchemaText, json),
+  "sfx-plan": (json) => formatSchemaTopic(buildSfxPlanSchemaDoc(), formatSfxPlanSchemaText, json),
+  sfx: (json) => formatSchemaTopic(buildSfxPlanSchemaDoc(), formatSfxPlanSchemaText, json),
+  "screen-plan": (json) =>
+    formatSchemaTopic(buildScreenPlanSchemaDoc(), formatScreenPlanSchemaText, json),
+  screen: (json) => formatSchemaTopic(buildScreenPlanSchemaDoc(), formatScreenPlanSchemaText, json),
+};
+
 export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
-  const normalized = topic.trim().toLowerCase();
-  if (normalized === "scenes") {
-    const doc = buildScenesSchemaDoc();
-    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScenesSchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
+  const handler = SCHEMA_HANDLERS[topic.trim().toLowerCase()];
+  if (!handler) {
+    throw new Error(
+      `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan, screen-plan`,
+    );
   }
-  if (normalized === "caption-choreography" || normalized === "choreography") {
-    const doc = buildCaptionChoreographySchemaDoc();
-    const output = opts?.json
-      ? JSON.stringify(doc, null, 2)
-      : formatCaptionChoreographySchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
-  }
-  if (normalized === "sfx-plan" || normalized === "sfx") {
-    const doc = buildSfxPlanSchemaDoc();
-    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatSfxPlanSchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
-  }
-  if (normalized === "screen-plan" || normalized === "screen") {
-    const doc = buildScreenPlanSchemaDoc();
-    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScreenPlanSchemaText(doc);
-    process.stdout.write(`${output}\n`);
-    return;
-  }
-  throw new Error(
-    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan, screen-plan`,
-  );
+  process.stdout.write(`${handler(opts?.json === true)}\n`);
 }
