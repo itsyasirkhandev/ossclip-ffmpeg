@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -168,6 +168,11 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
 
     for (const spec of specs) {
       expect(existsSync(spec.filePath)).toBe(true);
+      if (spec.isVideo) {
+        expect(spec.filePath.endsWith(".mp4")).toBe(true);
+        expect(statSync(spec.filePath).size).toBeGreaterThan(1000);
+        continue;
+      }
       const meta = await sharp(spec.filePath).metadata();
       expect(meta.width).toBe(spec.w);
       expect(meta.height).toBe(spec.h);
