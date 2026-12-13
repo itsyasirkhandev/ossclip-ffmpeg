@@ -62,12 +62,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.v }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: bun --filter @ossclip/editor exec playwright install --with-deps chromium
+        run: bunx --cwd apps/editor playwright install --with-deps chromium
       # The OS-level libs are not in the cached directory, so they are still
       # needed on a cache hit — but this is seconds, not a browser download.
       - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: bun --filter @ossclip/editor exec playwright install-deps chromium
-      - run: bun --filter @ossclip/editor exec playwright test
+        run: bunx --cwd apps/editor playwright install-deps chromium
+      - run: bun --filter @ossclip/editor e2e
       # The report is the only way to read a failure that did not reproduce
       # locally; keep it only when there is something to explain.
       - uses: actions/upload-artifact@v4
