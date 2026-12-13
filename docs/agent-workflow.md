@@ -52,9 +52,20 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 
 When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), mirror the CLI's exact decision flow so you ask the right questions at the right time.
 
-### Step 1: Intake Questions (Ask Right After Video Upload)
+### Step 0: Inspect the Uploaded Video First (Pre-Flight)
 
-If the user did not already specify their preferences in their prompt, ask a concise, structured set of questions matching the CLI wizard's 6 core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+Before asking the user anything, inspect the uploaded video in the sandbox so you never ask questions you can already answer:
+
+1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present.
+2. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
+
+### Step 1: Tailored Intake Questions (Grounded in What You Saw)
+
+Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then ask a concise set of questions matching the CLI wizard's core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+
+- **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
+- **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
+- **If separate audio file uploaded**: Plan `ve sync` automatically without asking.
 
 1. **Shape / Aspect Ratio** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
