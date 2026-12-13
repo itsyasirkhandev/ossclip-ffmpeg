@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
+  ProductionSfxSchema,
   SFX_PROMPT_VERSION,
   generateSfxPlan,
   loadConfig,
@@ -127,4 +128,20 @@ export function carryForwardPriorSfx(work: string, sfxLoad: { includeBundled: bo
     `▸ sfx carried forward from the reviewed plan (${prior.placements.length} placement(s), level ${prior.level})`,
   );
   return { sfxSounds: sounds, sfxPlan: prior, sfxPlanned: prior.placements.length };
+}
+
+export async function loadSfxPlanFile(
+  sfxPlanPath: string,
+  sfxLoad: { includeBundled: boolean },
+) {
+  const raw = JSON.parse(await readFile(sfxPlanPath, "utf8"));
+  const sfxPlan = ProductionSfxSchema.parse(raw);
+  const sounds = loadUsableSfxLibrary(sfxLoad);
+  if (!sounds) {
+    return { sfxSounds: [] as LoadedSfxSound[], sfxPlan: undefined, sfxPlanned: 0 };
+  }
+  console.log(
+    `▸ sfx plan loaded (${sfxPlan.placements.length} placement(s), level ${sfxPlan.level})`,
+  );
+  return { sfxSounds: sounds, sfxPlan, sfxPlanned: sfxPlan.placements.length };
 }

@@ -145,6 +145,7 @@ ossclip produce <input> [options]
 | `--force-component <id>` | `TitleCard` \| `StatCard` \| `RuleCard` \| `StrikethroughReveal` \| `BulletList` \| `FlowDiagram` \| `TerminalMock` \| `ChatMock` \| `ScreenshotFrame` \| `IsometricDiagram` \| `TechBadge` \| `ValidationChecklist` \| `UploadProgress` \| `CodeCard` \| `KeyShortcut` \| `SplitCompare` \| `AnnotationSpotlight` \| `MetricChart` | None | Debug option: force every planned graphic to render with the specified scene component. |
 | `--sfx` | Boolean | Off (config `sfx`) | Place sound effects from the bundled pack (and `~/.ossclip/sfx`) on producer-planned beats. Requires `--produce`. |
 | `--sfx-level <level>` | `subtle` \| `normal` \| `meme` | `normal` | Sound design density (`meme` unlocks meme-tagged sounds). Implies `--sfx`. Config key: `sfxLevel`. |
+| `--sfx-plan <path>` | JSON file path | None | Supply a deterministic `sfx-plan.json` (`level` + `placements`), bypassing the LLM. |
 | `--audio-enhance <preset>` | `off` \| `clean` \| `studio` | `off` | Speech audio mastering: `off` (loudness normalization only), `clean` (denoise + highpass), `studio` (denoise + de-ess + presence boost). Config key: `audioEnhance`. |
 | `--screen-taste` | Boolean | `false` | Run the Screen Taste Director (LLM + OCR) to plan screen-recording zooms, spotlight highlights, and contextual PII blur (runs OCR frame scan automatically when an LLM provider is active, without requiring `--redact`). |
 | `--no-llm` | Boolean | `false` | Disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation) for deterministic agent workflows. |
@@ -556,6 +557,7 @@ The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when ins
 | `ve transcribe <input> --groq --json` | Fast Groq Whisper (`GROQ_API_KEY`, `whisper-large-v3-turbo`) with automatic long-audio chunking and JSON output (`workdir`, indexed `words`, `cutCandidates`). |
 | `ve schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
 | `ve schema caption-choreography [--json]` | Print the exact `CaptionChoreography` JSON schema, `"w<ms>"` key format, and example. |
+| `ve schema sfx-plan [--json]` | Print the exact `ProductionSfx` JSON schema, available sound IDs, and example. |
 | `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
 | `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
 | `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir> --tunnel`. |

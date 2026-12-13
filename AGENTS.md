@@ -30,7 +30,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Repair ASR mishearings in `transcript.json`.
    - Approve or veto candidate cuts in `cuts.json`.
    - If choreographing captions, inspect `ve schema caption-choreography --json` and author `caption-choreography.json` (pass via `--caption-choreography`).
-   - Inspect `ve schema scenes --json` and author `scenes.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.
+   - Inspect `ve schema scenes --json` and `ve schema sfx-plan --json` and author `scenes.json`, `sfx-plan.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.
    - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`. For story-driven 3D diagrams with Yoga HUD cards, chat bubbles, confidence meters, and state keyframes, read [`.agents/skills/isometric-story-diagram/SKILL.md`](./.agents/skills/isometric-story-diagram/SKILL.md) first.
    - **Custom Video Graphics:** When generating custom, topic-driven 2D/3D animations or motion graphics from scratch with `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg`, read [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) first.
 4. **Pre-Render Review & Final Render Loop (CLI + Web Editor):**

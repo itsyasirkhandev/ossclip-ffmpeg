@@ -2,11 +2,14 @@ import { z } from "zod/v4";
 import {
   CaptionChoreographySchema,
   LayoutSchema,
+  ProductionSfxSchema,
   SCENE_REGISTRY,
   SceneComponentIdSchema,
   SceneSchema,
   type CaptionChoreography,
+  loadSfxLibrary,
   type Layout,
+  type ProductionSfx,
   type Scene,
   type SceneComponentId,
 } from "@ossclip/core";
@@ -170,6 +173,74 @@ function formatCaptionChoreographySchemaText(doc: CaptionChoreographySchemaDoc):
   ].join("\n");
 }
 
+
+export interface SfxPlanSchemaDoc {
+  topic: "sfx-plan";
+  description: string;
+  levels: readonly ["subtle", "normal", "meme"];
+  schema: Record<string, unknown>;
+  availableSounds: Array<{
+    id: string;
+    whenToUse: string;
+    tags: string[];
+    packName: string;
+  }>;
+  example: ProductionSfx;
+}
+
+export function buildSfxPlanSchemaDoc(): SfxPlanSchemaDoc {
+  const lib = loadSfxLibrary({ includeBundled: true });
+  const availableSounds = lib.sounds.map((sound) => ({
+    id: sound.id,
+    whenToUse: sound.whenToUse,
+    tags: sound.tags,
+    packName: sound.packName,
+  }));
+  const firstSoundId = availableSounds[0]?.id ?? "whoosh";
+  const example: ProductionSfx = ProductionSfxSchema.parse({
+    level: "normal",
+    placements: [
+      {
+        soundId: firstSoundId,
+        word: 0,
+        sceneId: "scene-1",
+        gain: 1,
+        rationale: "Accent opening title entrance",
+      },
+    ],
+  });
+  return {
+    topic: "sfx-plan",
+    description:
+      "Schema for hand-authored sfx-plan.json passed to --sfx-plan. " +
+      "Places sound effects from the bundled/user SFX library onto repaired transcript word indices or scene entrances.",
+    levels: ["subtle", "normal", "meme"],
+    schema: toJsonSchemaRecord(ProductionSfxSchema),
+    availableSounds,
+    example,
+  };
+}
+
+function formatSfxPlanSchemaText(doc: SfxPlanSchemaDoc): string {
+  const lines: string[] = [
+    `# ossclip schema: ${doc.topic}`,
+    "",
+    doc.description,
+    "",
+    `Levels: ${doc.levels.join(" | ")}`,
+    "",
+    "Available sounds:",
+    ...doc.availableSounds.map(
+      (sound) =>
+        `  - ${sound.id} (${sound.packName}${sound.tags.length > 0 ? `, tags: ${sound.tags.join(", ")}` : ""}): ${sound.whenToUse}`,
+    ),
+    "",
+    "Example sfx-plan.json:",
+    JSON.stringify(doc.example, null, 2),
+  ];
+  return lines.join("\n");
+}
+
 export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
   const normalized = topic.trim().toLowerCase();
   if (normalized === "scenes") {
@@ -186,7 +257,13 @@ export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void
     process.stdout.write(`${output}\n`);
     return;
   }
+  if (normalized === "sfx-plan" || normalized === "sfx") {
+    const doc = buildSfxPlanSchemaDoc();
+    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatSfxPlanSchemaText(doc);
+    process.stdout.write(`${output}\n`);
+    return;
+  }
   throw new Error(
-    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography`,
+    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography, sfx-plan`,
   );
 }

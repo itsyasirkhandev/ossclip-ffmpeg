@@ -66,7 +66,7 @@ import { AGY_SLOW_NOTICE_MS } from "./render-signals";
 import { resolveClipWindowStep, sliceStateToClipWindow } from "./stage-producer-clip";
 import { loadOverrideDoc } from "./stage-edit-scenes";
 import { resolveCaptionChoreographyStep } from "./stage-producer-choreography";
-import { carryForwardPriorSfx, resolveSfxAndAudioConfig, runSfxPlacementStep } from "./stage-producer-sfx";
+import { carryForwardPriorSfx, loadSfxPlanFile, resolveSfxAndAudioConfig, runSfxPlacementStep } from "./stage-producer-sfx";
 import type { ProduceOptions } from "./types";
 
 function buildFramingCtx(
@@ -512,7 +512,12 @@ export async function runProducerStage(args: {
   });
   state = executed.state;
   const captionChoreography = executed.captionChoreography;
-  if (sfxOn && !state.sfxAttempted) state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
+  if (opts.sfxPlan) {
+    const loadedSfx = await loadSfxPlanFile(opts.sfxPlan, sfxLoad);
+    state = { ...state, ...loadedSfx, sfxAttempted: true };
+  } else if (sfxOn && !state.sfxAttempted) {
+    state = { ...state, ...carryForwardPriorSfx(work, sfxLoad) };
+  }
 
   const producerStamp = effectiveProvider
     ? await recordUsageAndStamp(work, effectiveProvider, providerName, cfg)

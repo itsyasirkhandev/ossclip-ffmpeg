@@ -122,6 +122,8 @@ export interface ProduceOptions {
   cuts?: string;
   /** Deterministic agent-authored caption-choreography.json (phrases + word emphasis). */
   captionChoreography?: string;
+  /** Deterministic agent-authored sfx-plan.json (level + placements). */
+  sfxPlan?: string;
   /**
    * Audio enhancement preset for mastering: "off" (default) | "clean" | "studio".
    * Undefined means "not typed", so a configured audioEnhance key can supply it.

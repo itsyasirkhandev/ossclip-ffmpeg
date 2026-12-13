@@ -34,6 +34,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **Cut Review** | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>` | `CutReviewFileSchema` |
 | **Caption Choreography** | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json` |
 | **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>` | `ve schema scenes --json` |
+| **Sound Effects (SFX)** | Inspect available bundled/user sounds, author `sfx-plan.json` (`level` + `placements`), pass `--sfx-plan <path>` | `ve schema sfx-plan --json` |
 | **Screen Focus & Redactions** | Author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `loadScreenPlan` / `screen-plan.json` |
 | **YouTube Chapters** | Author `chapters.json`, pass `--chapters <path>` | `ChaptersFileSchema` |
 | **Cover Image & Headline** | Pass `--cover <path>`, then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
@@ -101,7 +102,7 @@ ve transcribe <input> --groq --json
 1. **Repair transcript**: Fix ASR mishearings, speaker names, and `--dictionary` terms in `transcript.json`.
 2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
 3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
-4. **Plan graphics / screen focus / chapters** (if requested): Run `ve schema scenes --json`, then author `scenes.json`, `screen-plan.json`, and/or `chapters.json`.
+4. **Plan graphics / SFX / screen focus / chapters** (if requested): Run `ve schema scenes --json` and `ve schema sfx-plan --json`, then author `scenes.json`, `sfx-plan.json`, `screen-plan.json`, and/or `chapters.json`.
 
 ### Step 5: Render & Deliver
 ```sh
@@ -115,6 +116,7 @@ ve produce <input> \
   --cuts <workdir>/cuts.json \
   --caption-choreography <workdir>/caption-choreography.json \
   --scenes <workdir>/scenes.json \
+  --sfx-plan <workdir>/sfx-plan.json \
   --screen-plan <workdir>/screen-plan.json \
   --chapters <workdir>/chapters.json \
   -o <out.mp4>
