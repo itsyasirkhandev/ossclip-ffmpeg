@@ -8,6 +8,7 @@ import {
   IsometricDiagramSchema,
   type IsometricDiagramInput,
 } from "../../core/src/isometric-diagram-schema";
+import { IsometricDiagramSceneProps } from "../../core/src/scene-registry";
 import {
   buildFfmpegRawPipeArgs,
   rasterizeIsometricDiagramPng,
@@ -127,6 +128,41 @@ describe("IsometricDiagramSchema", () => {
       accent: "teal",
       step: 0,
     });
+  });
+
+  it("supports up to 24 nodes and customIcon definitions in schema and scene props", () => {
+    const nodes = Array.from({ length: 24 }, (_, i) => ({
+      id: `n-${i}`,
+      label: `Node ${i}`,
+      kind: ISOMETRIC_NODE_KINDS[i % ISOMETRIC_NODE_KINDS.length]!,
+      x: i % 6,
+      y: Math.floor(i / 6),
+      ...(i === 0
+        ? {
+            customIcon: {
+              paths: ["M0,-10 L10,10 L-10,10 Z"],
+              fill: true,
+            },
+          }
+        : {}),
+    }));
+
+    const parsedSchema = IsometricDiagramSchema.parse({
+      title: "Large Topology",
+      nodes,
+    });
+    expect(parsedSchema.nodes).toHaveLength(24);
+    expect(parsedSchema.nodes[0]?.customIcon).toEqual({
+      paths: ["M0,-10 L10,10 L-10,10 Z"],
+      fill: true,
+    });
+
+    const parsedSceneProps = IsometricDiagramSceneProps.parse({
+      title: "Large Scene Topology",
+      nodes,
+    });
+    expect(parsedSceneProps.nodes).toHaveLength(24);
+    expect(parsedSceneProps.nodes[0]?.customIcon?.fill).toBe(true);
   });
 
   it("rejects duplicate node IDs and broken edge/callout references", () => {
@@ -282,6 +318,63 @@ describe("isometric diagram PNG rasterization", () => {
     expect(pngBuffer.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
     expect(pngBuffer.readUInt32BE(16)).toBe(640);
     expect(pngBuffer.readUInt32BE(20)).toBe(360);
+  });
+
+  it("rasterizes all 10 built-in glyphs, customIcon nodes, and 24-node auto-fit layout", async () => {
+    const nodes = [
+      ...ISOMETRIC_NODE_KINDS.map((kind, i) => ({
+        id: `kind-${kind}`,
+        label: kind,
+        kind,
+        x: i % 6,
+        y: Math.floor(i / 6),
+        step: 0,
+      })),
+      {
+        id: "custom-stroke",
+        label: "Custom Stroke",
+        kind: "server" as const,
+        x: 4,
+        y: 1,
+        step: 0,
+        customIcon: {
+          paths: ["M-8,0 L0,-8 L8,0 L0,8 Z", "M-3,0 L3,0"],
+          fill: false,
+        },
+      },
+      {
+        id: "custom-fill",
+        label: "Custom Fill",
+        kind: "globe" as const,
+        x: 5,
+        y: 1,
+        step: 0,
+        customIcon: {
+          paths: ["M0,-9 L8,7 L-8,7 Z"],
+          fill: true,
+        },
+      },
+      ...Array.from({ length: 12 }, (_, idx) => ({
+        id: `extra-${idx}`,
+        label: `Extra ${idx}`,
+        kind: ISOMETRIC_NODE_KINDS[idx % ISOMETRIC_NODE_KINDS.length]!,
+        x: idx % 6,
+        y: 2 + Math.floor(idx / 6),
+        step: 0,
+      })),
+    ];
+
+    const spec = IsometricDiagramSchema.parse({
+      title: "All Glyphs + Custom Icons + 24 Nodes",
+      width: 960,
+      height: 540,
+      nodes,
+    });
+
+    const pngBuffer = await rasterizeIsometricDiagramPng(spec, 2.0);
+    expect(pngBuffer.subarray(0, 8).equals(PNG_MAGIC)).toBe(true);
+    expect(pngBuffer.readUInt32BE(16)).toBe(960);
+    expect(pngBuffer.readUInt32BE(20)).toBe(540);
   });
 
   it("builds rawvideo RGBA ffmpeg pipe args", () => {

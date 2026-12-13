@@ -4,6 +4,10 @@ import type {
   IsometricNode,
 } from "../../core/src/isometric-diagram-schema";
 import {
+  drawCanvasPolygon,
+  drawNodeGlyph,
+} from "./isometric-diagram-canvas-glyphs";
+import {
   ACCENT_PALETTE,
   type IsoCamera,
   isoOffset,
@@ -46,30 +50,6 @@ interface GridBounds {
   readonly maxGx: number;
   readonly minGy: number;
   readonly maxGy: number;
-}
-
-function drawPolygon(
-  ctx: SKRSContext2D,
-  pts: readonly Point2D[],
-  fill: string,
-  stroke: string,
-  lineWidth = 1.2,
-): void {
-  const first = pts[0];
-  if (!first) return;
-  ctx.beginPath();
-  ctx.moveTo(first.x, first.y);
-  for (let i = 1; i < pts.length; i += 1) {
-    const pt = pts[i];
-    if (pt) ctx.lineTo(pt.x, pt.y);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = lineWidth;
-  ctx.lineJoin = "round";
-  ctx.stroke();
 }
 
 function drawBackgroundAndHeader(
@@ -122,6 +102,39 @@ function computeGridBounds(nodes: readonly IsometricNode[]): GridBounds {
     maxGy = Math.max(maxGy, node.y);
   }
   return { minGx, maxGx, minGy, maxGy };
+}
+
+function computeFitTransform(
+  projected: readonly ProjectedNode[],
+  width: number,
+  height: number,
+  camZoom: number,
+): { offsetX: number; offsetY: number; scale: number } {
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+
+  for (const p of projected) {
+    minX = Math.min(minX, p.center.x - 95);
+    maxX = Math.max(maxX, p.center.x + 95);
+    minY = Math.min(minY, p.topCenter.y - 75);
+    maxY = Math.max(maxY, p.center.y + 85);
+  }
+
+  const spanX = Math.max(1, maxX - minX);
+  const spanY = Math.max(1, maxY - minY);
+  const availW = Math.max(240, width - 140);
+  const availH = Math.max(180, height - 190);
+  const fitScale = Math.min(1, availW / spanX, availH / spanY) * camZoom;
+
+  const midX = (minX + maxX) * 0.5;
+  const midY = (minY + maxY) * 0.5;
+  return {
+    offsetX: width * 0.5 - midX * fitScale,
+    offsetY: height * 0.56 - midY * fitScale,
+    scale: fitScale,
+  };
 }
 
 function drawFloorGrid(ctx: SKRSContext2D, bounds: GridBounds, cam: IsoCamera): void {
@@ -231,23 +244,11 @@ function drawProjectedNodes(
     ctx.ellipse(center.x, center.y + 34, 48, 22, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    drawPolygon(ctx, [t3, t2, b2, b3], BLOCK_LEFT, BLOCK_STROKE);
-    drawPolygon(ctx, [t2, t1, b1, b2], BLOCK_RIGHT, BLOCK_STROKE);
-    drawPolygon(ctx, [t0, t1, t2, t3], BLOCK_TOP, accent.primary, 1.8);
+    drawCanvasPolygon(ctx, [t3, t2, b2, b3], BLOCK_LEFT, BLOCK_STROKE);
+    drawCanvasPolygon(ctx, [t2, t1, b1, b2], BLOCK_RIGHT, BLOCK_STROKE);
+    drawCanvasPolygon(ctx, [t0, t1, t2, t3], BLOCK_TOP, accent.primary, 1.8);
 
-    ctx.fillStyle = accent.soft;
-    ctx.strokeStyle = accent.glow;
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(topCenter.x, topCenter.y, 15, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = accent.glow;
-    ctx.font = `700 13px ${FONT_SANS}`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(node.kind.slice(0, 2).toUpperCase(), topCenter.x, topCenter.y);
+    drawNodeGlyph(ctx, node, topCenter, accent, cam);
 
     ctx.fillStyle = TEXT_PRIMARY;
     ctx.font = `700 17px ${FONT_SANS}`;
@@ -324,10 +325,11 @@ export function drawIsometricDiagramFrame(
 
   const byId = new Map<string, ProjectedNode>(projected.map((p) => [p.node.id, p]));
   const sorted = [...projected].sort((a, b) => a.depth - b.depth || a.index - b.index);
+  const fit = computeFitTransform(projected, spec.width, spec.height, cam.zoom);
 
   ctx.save();
-  ctx.translate(spec.width * 0.5, spec.height * 0.57);
-  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(fit.offsetX, fit.offsetY);
+  ctx.scale(fit.scale, fit.scale);
 
   drawFloorGrid(ctx, bounds, cam);
   drawEdges(ctx, spec, byId, timeSec);

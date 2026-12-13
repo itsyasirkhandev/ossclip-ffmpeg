@@ -93,16 +93,19 @@ const NODE_ICON_PATHS: Record<IsometricNodeKind, readonly string[]> = {
 
 function NodeIconBadge({
   kind,
+  customIcon,
   x,
   y,
   accent,
 }: {
   kind: IsometricNodeKind;
+  customIcon?: IsometricNode["customIcon"];
   x: number;
   y: number;
   accent: { primary: string; glow: string; soft: string };
 }) {
-  const paths = NODE_ICON_PATHS[kind];
+  const paths = customIcon?.paths ?? NODE_ICON_PATHS[kind];
+  const fillIcon = customIcon?.fill === true;
   return (
     <g transform={`translate(${x.toFixed(1)}, ${y.toFixed(1)})`}>
       <circle cx={0} cy={0} r={14} fill={accent.soft} stroke={accent.glow} strokeWidth={1.6} />
@@ -110,7 +113,7 @@ function NodeIconBadge({
         <path
           key={idx}
           d={d}
-          fill="none"
+          fill={fillIcon ? accent.glow : "none"}
           stroke={accent.glow}
           strokeWidth={1.6}
           strokeLinecap="round"
