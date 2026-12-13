@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { createCanvas, GlobalFonts, type Image, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
+import type { Theme } from "@ossclip/core/browser";
 import Yoga, {
   Align,
   Direction,
@@ -162,6 +163,38 @@ export function withYogaTree<T>(fn: (root: YogaNode) => T): T {
   }
 }
 
+export function withCenteredColumnYoga(
+  width: number,
+  gap: number,
+  fn: (root: YogaNode) => void,
+): number {
+  return withYogaTree((root) => {
+    root.setWidth(width);
+    root.setFlexDirection(FlexDirection.Column);
+    root.setAlignItems(Align.Center);
+    if (gap > 0) root.setGap(Gutter.Row, gap);
+    fn(root);
+    return root.getComputedHeight();
+  });
+}
+
+export function createSpaceBetweenRow(height: number): YogaNode {
+  const row = Yoga.Node.create();
+  row.setFlexDirection(FlexDirection.Row);
+  row.setAlignItems(Align.Center);
+  row.setJustifyContent(Justify.SpaceBetween);
+  row.setHeight(height);
+  return row;
+}
+
+export function createCenteredTextColumn(gap = 4): YogaNode {
+  const col = Yoga.Node.create();
+  col.setFlexDirection(FlexDirection.Column);
+  col.setJustifyContent(Justify.Center);
+  col.setGap(Gutter.Row, gap);
+  return col;
+}
+
 export interface ComputedRect {
   readonly left: number;
   readonly top: number;
@@ -217,6 +250,22 @@ export function createYogaTextNode(
   };
 }
 
+export function appendMeasuredText(
+  parent: YogaNode,
+  ctx: SKRSContext2D,
+  text: string,
+  font: CanvasFontSpec,
+  lineHeight: number,
+  maxWidth?: number,
+  visible = true,
+): MeasuredYogaText | null {
+  if (!text || !visible) return null;
+  const measured = createYogaTextNode(ctx, text, font, lineHeight);
+  if (maxWidth !== undefined) measured.node.setMaxWidth(maxWidth);
+  parent.insertChild(measured.node, parent.getChildCount());
+  return measured;
+}
+
 export type CornerRadii = number | readonly [number, number, number, number];
 
 export function traceRoundedRect(
@@ -255,6 +304,77 @@ export function drawRoundedRect(
     ctx.lineWidth = lineWidth;
     ctx.stroke();
   }
+}
+
+export function drawCardFrame(
+  ctx: SKRSContext2D,
+  w: number,
+  h: number,
+  theme: Theme,
+  borderColor = theme.cardBorder,
+  lineWidth = 2,
+): void {
+  drawRoundedRect(ctx, 0, 0, w, h, theme.radiusPx, theme.cardBg, borderColor, lineWidth);
+}
+
+export function drawPolygonPath(
+  ctx: SKRSContext2D,
+  pts: readonly (readonly [number, number])[],
+  fill?: string,
+  stroke?: string,
+  lineWidth = 1,
+): void {
+  const first = pts[0];
+  if (!first) return;
+  ctx.beginPath();
+  ctx.moveTo(first[0], first[1]);
+  for (let i = 1; i < pts.length; i += 1) {
+    const pt = pts[i];
+    if (pt) ctx.lineTo(pt[0], pt[1]);
+  }
+  ctx.closePath();
+  if (fill) {
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+  if (stroke) {
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+}
+
+export function drawHorizontalDivider(
+  ctx: SKRSContext2D,
+  x1: number,
+  x2: number,
+  y: number,
+  color: string,
+  lineWidth = 1,
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = lineWidth;
+  ctx.beginPath();
+  ctx.moveTo(x1, y);
+  ctx.lineTo(x2, y);
+  ctx.stroke();
+}
+
+export function drawTrafficLights(
+  ctx: SKRSContext2D,
+  startX: number,
+  cy: number,
+  step: number,
+  radius: number,
+  colors: readonly string[],
+): void {
+  colors.forEach((c, idx) => {
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.arc(startX + idx * step, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
+  });
 }
 
 export function drawTextLine(
@@ -332,18 +452,39 @@ export function withEditTransform(
   ctx.restore();
 }
 
+export function withStaggeredEdit(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  id: string,
+  cx: number,
+  cy: number,
+  alpha: number,
+  drawFn: () => void,
+): void {
+  if (alpha <= 0) return;
+  withEditTransform(ctx, edits, id, cx, cy, () => {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    drawFn();
+    ctx.restore();
+  });
+}
+
+export interface MeasuredTextDrawItem {
+  readonly measured: MeasuredYogaText | null;
+  readonly editId: string;
+  readonly font: CanvasFontSpec;
+  readonly lineHeight: number;
+  readonly fill: string;
+  readonly align: "left" | "center" | "right";
+}
+
 export function drawMeasuredTextNode(
   ctx: SKRSContext2D,
-  opts: {
-    readonly measured: MeasuredYogaText | null;
+  opts: MeasuredTextDrawItem & {
     readonly edits: ElementEdits;
-    readonly editId: string;
     readonly offsetX: number;
     readonly offsetY: number;
-    readonly font: CanvasFontSpec;
-    readonly lineHeight: number;
-    readonly fill: string;
-    readonly align: "left" | "center" | "right";
   },
 ): void {
   if (!opts.measured) return;
@@ -361,6 +502,18 @@ export function drawMeasuredTextNode(
       align: opts.align,
     });
   });
+}
+
+export function drawMeasuredTextGroup(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  offsetX: number,
+  offsetY: number,
+  items: readonly MeasuredTextDrawItem[],
+): void {
+  for (const item of items) {
+    drawMeasuredTextNode(ctx, { ...item, edits, offsetX, offsetY });
+  }
 }
 
 export function createMeasureContext(): SKRSContext2D {

@@ -4,7 +4,6 @@ import type {
   IsometricConfidenceKeyframe,
   IsometricDiagram,
   IsometricEdge,
-  IsometricEdgeKeyframe,
   IsometricNodeKeyframe,
 } from "../../core/src/isometric-diagram-schema";
 import {
@@ -43,22 +42,38 @@ function findKeyframePair<T extends { readonly atSec: number }>(
   return { prev, next, span: next.atSec - prev.atSec };
 }
 
+function computeBlendK(span: number, t: number, prevAtSec: number): number {
+  return span > 0.001 ? easeInOutCubic((t - prevAtSec) / span) : 1;
+}
+
+function interpolateOpt(prevVal: number | undefined, nextVal: number | undefined, k: number): number {
+  const start = prevVal ?? 0;
+  return lerp(start, nextVal ?? start, k);
+}
+
+function pickAccent(
+  prevAccent: IsometricAccent | undefined,
+  nextAccent: IsometricAccent | undefined,
+  fallback: IsometricAccent,
+  k: number,
+): IsometricAccent {
+  const chosen = k > 0.5 ? nextAccent : prevAccent;
+  return chosen ?? prevAccent ?? fallback;
+}
+
 function evalNodeKeyframe(
   keyframes: readonly IsometricNodeKeyframe[] | undefined,
   defaultAccent: IsometricAccent,
   t: number,
 ): { accent: IsometricAccent; active: number; pulse: number; progress: number } {
   const pair = keyframes ? findKeyframePair(keyframes, t) : null;
-  if (!pair) {
-    return { accent: defaultAccent, active: 0.7, pulse: 0, progress: 1 };
-  }
-  const { prev, next, span } = pair;
-  const k = span > 0.001 ? easeInOutCubic((t - prev.atSec) / span) : 1;
+  if (!pair) return { accent: defaultAccent, active: 0.7, pulse: 0, progress: 1 };
+  const k = computeBlendK(pair.span, t, pair.prev.atSec);
   return {
-    accent: (k > 0.5 ? next.accent : prev.accent) ?? prev.accent ?? defaultAccent,
-    active: lerp(prev.active ?? 0, next.active ?? prev.active ?? 0, k),
-    pulse: lerp(prev.pulse ?? 0, next.pulse ?? prev.pulse ?? 0, k),
-    progress: lerp(prev.progress ?? 0, next.progress ?? prev.progress ?? 0, k),
+    accent: pickAccent(pair.prev.accent, pair.next.accent, defaultAccent, k),
+    active: interpolateOpt(pair.prev.active, pair.next.active, k),
+    pulse: interpolateOpt(pair.prev.pulse, pair.next.pulse, k),
+    progress: interpolateOpt(pair.prev.progress, pair.next.progress, k),
   };
 }
 
@@ -66,17 +81,13 @@ function evalEdgeKeyframe(
   edge: IsometricEdge,
   t: number,
 ): { accent: IsometricAccent; active: number; dashed: boolean } {
-  const kfs: readonly IsometricEdgeKeyframe[] | undefined = edge.keyframes;
-  const pair = kfs ? findKeyframePair(kfs, t) : null;
-  if (!pair) {
-    return { accent: edge.accent, active: 0.85, dashed: edge.dashed };
-  }
-  const { prev, next, span } = pair;
-  const k = span > 0.001 ? easeInOutCubic((t - prev.atSec) / span) : 1;
+  const pair = edge.keyframes ? findKeyframePair(edge.keyframes, t) : null;
+  if (!pair) return { accent: edge.accent, active: 0.85, dashed: edge.dashed };
+  const k = computeBlendK(pair.span, t, pair.prev.atSec);
   return {
-    accent: (k > 0.5 ? next.accent : prev.accent) ?? prev.accent ?? edge.accent,
-    active: lerp(prev.active ?? 0, next.active ?? prev.active ?? 0, k),
-    dashed: next.dashed ?? prev.dashed ?? edge.dashed,
+    accent: pickAccent(pair.prev.accent, pair.next.accent, edge.accent, k),
+    active: interpolateOpt(pair.prev.active, pair.next.active, k),
+    dashed: pair.next.dashed ?? pair.prev.dashed ?? edge.dashed,
   };
 }
 
@@ -189,14 +200,13 @@ function drawStoryHudChips(
   }
 }
 
-function drawStoryOverlays(
+function drawTravelingBadges(
   ctx: SKRSContext2D,
-  spec: IsometricDiagram,
-  story: NonNullable<IsometricDiagram["story"]>,
+  badges: NonNullable<IsometricDiagram["story"]>["travelingBadges"],
   nodePos: ReadonlyMap<string, [number, number]>,
   timeSec: number,
 ): void {
-  for (const badge of story.travelingBadges) {
+  for (const badge of badges) {
     if (timeSec < badge.startSec) continue;
     const p0 = nodePos.get(badge.from);
     const p1 = nodePos.get(badge.to);
@@ -204,33 +214,40 @@ function drawStoryOverlays(
     const u = easeInOutCubic((timeSec - badge.startSec) / Math.max(0.1, badge.endSec - badge.startSec));
     const dx = p1[0] - p0[0];
     const dy = p1[1] - p0[1];
-    const [bx, by] = evalCubic(
-      p0,
-      [p0[0] + dx * 0.42, p0[1] + dy * 0.08],
-      [p0[0] + dx * 0.58, p1[1] - dy * 0.08],
-      p1,
-      u,
-    );
+    const [bx, by] = evalCubic(p0, [p0[0] + dx * 0.42, p0[1] + dy * 0.08], [p0[0] + dx * 0.58, p1[1] - dy * 0.08], p1, u);
     drawTravelingBadgeAt(ctx, bx, by);
   }
+}
 
-  for (const bubble of story.chatBubbles) {
+function drawChatBubbles(
+  ctx: SKRSContext2D,
+  bubbles: NonNullable<IsometricDiagram["story"]>["chatBubbles"],
+  nodePos: ReadonlyMap<string, [number, number]>,
+  timeSec: number,
+): void {
+  for (const bubble of bubbles) {
     const pos = nodePos.get(bubble.targetNodeId);
     if (!pos) continue;
-    let activeTurn = bubble.turns[0];
-    for (const turn of bubble.turns) {
-      if (turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) {
-        activeTurn = turn;
-      }
-    }
+    const activeTurn =
+      bubble.turns.findLast((turn) => turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) ??
+      bubble.turns[0];
     if (activeTurn) {
       drawChatBubbleYoga(ctx, pos[0] + bubble.offsetX, pos[1] + bubble.offsetY, activeTurn.text, activeTurn.icon);
     }
   }
+}
 
-  const meter = story.confidenceMeter;
-  if (meter) {
-    drawConfidenceCardYoga(ctx, spec, evalConfidenceValue(meter.keyframes, timeSec));
+function drawStoryOverlays(
+  ctx: SKRSContext2D,
+  spec: IsometricDiagram,
+  story: NonNullable<IsometricDiagram["story"]>,
+  nodePos: ReadonlyMap<string, [number, number]>,
+  timeSec: number,
+): void {
+  drawTravelingBadges(ctx, story.travelingBadges, nodePos, timeSec);
+  drawChatBubbles(ctx, story.chatBubbles, nodePos, timeSec);
+  if (story.confidenceMeter) {
+    drawConfidenceCardYoga(ctx, spec, evalConfidenceValue(story.confidenceMeter.keyframes, timeSec));
   }
 }
 

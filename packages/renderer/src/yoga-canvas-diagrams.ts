@@ -1,26 +1,34 @@
+import type { SKRSContext2D } from "@napi-rs/canvas";
+import type { Theme } from "@ossclip/core/browser";
 import { chatBubbles, chatMetrics, flowMetrics } from "@ossclip/scenes/geometry";
 import Yoga from "yoga-layout";
-import { asArray, asBoolean, asRecord, asString, isHidden } from "./ffmpeg-scene-svg-utils";
+import { asArray, asBoolean, asRecord, asString, type ElementEdits, isHidden } from "./ffmpeg-scene-svg-utils";
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";
 import {
   Align,
+  appendMeasuredText,
   type CanvasFontSpec,
   createYogaTextNode,
   Direction,
+  drawHorizontalDivider,
   drawMeasuredTextNode,
   drawMultilineTextCanvas,
   drawRoundedRect,
   drawTextLine,
+  drawTrafficLights,
   Edge,
   FlexDirection,
   getYogaRect,
   Gutter,
   Justify,
   measureLineWidth,
+  type MeasuredYogaText,
   resolveFontFamily,
   staggerAlpha,
   traceRoundedRect,
+  withCenteredColumnYoga,
   withEditTransform,
+  withStaggeredEdit,
   withYogaTree,
   wrapTextCanvas,
   type YogaNode,
@@ -28,6 +36,82 @@ import {
 
 const TRAFFIC_LIGHTS = ["#FF5F57", "#FEBC2E", "#28C840"] as const;
 const SKELETON_WIDTHS = [0.9, 0.75, 0.85, 0.6, 0.8, 0.5] as const;
+
+interface FlowItem {
+  readonly kind: "chip" | "arrow";
+  readonly node: YogaNode;
+  readonly text: string;
+  readonly editId?: string;
+  readonly emphasized?: boolean;
+  readonly stepIdx: number;
+}
+
+function buildFlowItems(
+  root: YogaNode,
+  visibleNodes: readonly { readonly text: string; readonly index: number; readonly editId: string }[],
+  chipWidths: readonly number[],
+  fitK: number,
+  mode: "row" | "col",
+  width: number,
+  budgetW: number,
+  chipH: number,
+  arrowSlotW: number,
+  arrowSize: number,
+  fontSize: number,
+  allNodesLen: number,
+  emphasizeLast: boolean,
+): FlowItem[] {
+  const items: FlowItem[] = [];
+  visibleNodes.forEach((vn, i) => {
+    if (i > 0) {
+      const arrowNode = Yoga.Node.create();
+      arrowNode.setWidth(mode === "row" ? arrowSlotW * fitK : width);
+      arrowNode.setHeight(mode === "row" ? chipH : arrowSize + fontSize * 0.9);
+      root.insertChild(arrowNode, root.getChildCount());
+      items.push({ kind: "arrow", node: arrowNode, text: mode === "row" ? "→" : "↓", stepIdx: i });
+    }
+    const chipNode = Yoga.Node.create();
+    chipNode.setWidth(mode === "row" ? chipWidths[i]! * fitK : Math.min(budgetW, chipWidths[i]!));
+    chipNode.setHeight(chipH);
+    root.insertChild(chipNode, root.getChildCount());
+    items.push({
+      kind: "chip",
+      node: chipNode,
+      text: vn.text,
+      editId: vn.editId,
+      emphasized: emphasizeLast && vn.index === allNodesLen - 1,
+      stepIdx: i,
+    });
+  });
+  return items;
+}
+
+function drawFlowItem(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  theme: Theme,
+  item: FlowItem,
+  scaledFont: CanvasFontSpec,
+  arrowFont: CanvasFontSpec,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  const rect = getYogaRect(item.node);
+  if (item.kind === "arrow") {
+    ctx.save();
+    ctx.globalAlpha *= alpha;
+    drawTextLine(ctx, item.text, rect.left + rect.width / 2, rect.top + rect.height / 2 + arrowFont.size * 0.35, arrowFont, theme.muted, "center");
+    ctx.restore();
+    return;
+  }
+  const pal = item.emphasized
+    ? { bg: "#141B24", fg: theme.accent, border: theme.accent }
+    : { bg: theme.cardBg, fg: theme.fg, border: theme.cardBorder };
+  withStaggeredEdit(ctx, edits, item.editId ?? "", rect.left + rect.width / 2, rect.top + rect.height / 2, alpha, () => {
+    drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, theme.radiusPx / 2, pal.bg, pal.border, 2);
+    drawTextLine(ctx, item.text, rect.left + rect.width / 2, rect.top + rect.height / 2 + scaledFont.size * 0.35, scaledFont, pal.fg, "center");
+  });
+}
 
 export function drawFlowDiagram({
   ctx, props, theme, width, height, edits, progress,
@@ -61,61 +145,41 @@ export function drawFlowDiagram({
     root.setAlignItems(Align.Center);
     root.setJustifyContent(Justify.Center);
 
-    const items: {
-      readonly kind: "chip" | "arrow";
-      readonly node: YogaNode;
-      readonly text: string;
-      readonly editId?: string;
-      readonly emphasized?: boolean;
-      readonly stepIdx: number;
-    }[] = [];
-
-    visibleNodes.forEach((vn, i) => {
-      if (i > 0) {
-        const arrowNode = Yoga.Node.create();
-        arrowNode.setWidth(mode === "row" ? arrowSlotW * fitK : width);
-        arrowNode.setHeight(mode === "row" ? chipH : arrowSize + fontSize * 0.9);
-        root.insertChild(arrowNode, root.getChildCount());
-        items.push({ kind: "arrow", node: arrowNode, text: mode === "row" ? "→" : "↓", stepIdx: i });
-      }
-      const chipNode = Yoga.Node.create();
-      chipNode.setWidth(mode === "row" ? chipWidths[i]! * fitK : Math.min(budgetW, chipWidths[i]!));
-      chipNode.setHeight(chipH);
-      root.insertChild(chipNode, root.getChildCount());
-      items.push({
-        kind: "chip",
-        node: chipNode,
-        text: vn.text,
-        editId: vn.editId,
-        emphasized: emphasizeLast && vn.index === allNodes.length - 1,
-        stepIdx: i,
-      });
-    });
-
+    const items = buildFlowItems(root, visibleNodes, chipWidths, fitK, mode, width, budgetW, chipH, arrowSlotW, arrowSize, fontSize, allNodes.length, emphasizeLast);
     root.calculateLayout(width, undefined, Direction.LTR);
     for (const item of items) {
-      const alpha = staggerAlpha(progress, item.stepIdx, visibleNodes.length);
-      if (alpha <= 0) continue;
-      const rect = getYogaRect(item.node);
-      if (item.kind === "arrow") {
-        ctx.save();
-        ctx.globalAlpha *= alpha;
-        drawTextLine(ctx, item.text, rect.left + rect.width / 2, rect.top + rect.height / 2 + arrowFont.size * 0.35, arrowFont, theme.muted, "center");
-        ctx.restore();
-      } else {
-        const pal = item.emphasized
-          ? { bg: "#141B24", fg: theme.accent, border: theme.accent }
-          : { bg: theme.cardBg, fg: theme.fg, border: theme.cardBorder };
-        withEditTransform(ctx, edits, item.editId ?? "", rect.left + rect.width / 2, rect.top + rect.height / 2, () => {
-          ctx.save();
-          ctx.globalAlpha *= alpha;
-          drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, theme.radiusPx / 2, pal.bg, pal.border, 2);
-          drawTextLine(ctx, item.text, rect.left + rect.width / 2, rect.top + rect.height / 2 + scaledFont.size * 0.35, scaledFont, pal.fg, "center");
-          ctx.restore();
-        });
-      }
+      drawFlowItem(ctx, edits, theme, item, scaledFont, arrowFont, staggerAlpha(progress, item.stepIdx, visibleNodes.length));
     }
     return root.getComputedHeight() + (mode === "row" ? 4 : 0);
+  });
+}
+
+function drawTerminalWindow(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  theme: Theme,
+  win: { readonly editId: string; readonly title: string },
+  wrappedLines: readonly string[],
+  node: YogaNode,
+  headerH: number,
+  titleFont: CanvasFontSpec,
+  lineFont: CanvasFontSpec,
+  lineH: number,
+  lineGap: number,
+  lineFontSize: number,
+  alpha: number,
+): void {
+  const rect = getYogaRect(node);
+  withStaggeredEdit(ctx, edits, win.editId, rect.left + rect.width / 2, rect.top + rect.height / 2, alpha, () => {
+    drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, theme.radiusPx / 2, theme.cardBg, theme.cardBorder, 2);
+    drawTrafficLights(ctx, rect.left + 28, rect.top + headerH / 2, 26, 8, TRAFFIC_LIGHTS);
+    if (win.title) {
+      drawTextLine(ctx, win.title, rect.left + 108, rect.top + headerH / 2 + 24 * 0.35, titleFont, theme.muted, "left");
+    }
+    drawHorizontalDivider(ctx, rect.left, rect.left + rect.width, rect.top + headerH + 1, theme.cardBorder, 2);
+    wrappedLines.forEach((line, lIdx) => {
+      drawTextLine(ctx, line, rect.left + 22, rect.top + headerH + 20 + lIdx * (lineH + lineGap) + lineFontSize * 0.8, lineFont, theme.fg, "left");
+    });
   });
 }
 
@@ -143,12 +207,7 @@ export function drawTerminalMock({
     .filter((w) => !isHidden(edits, w.editId));
   const fanOut = asString(props.fanOut).trim();
 
-  return withYogaTree((root) => {
-    root.setWidth(width);
-    root.setFlexDirection(FlexDirection.Column);
-    root.setAlignItems(Align.Center);
-    root.setGap(Gutter.Row, 22);
-
+  return withCenteredColumnYoga(width, 22, (root) => {
     const winNodes = rawWindows.map((win) => {
       const wrappedLines = win.lines.flatMap((line) => (line.length === 0 ? [""] : wrapTextCanvas(ctx, line, bodyMaxW, lineFont)));
       const count = Math.max(1, wrappedLines.length);
@@ -159,47 +218,41 @@ export function drawTerminalMock({
       return { win, wrappedLines, node };
     });
 
-    const fanMeasured = fanOut && !isHidden(edits, "fanOut") ? createYogaTextNode(ctx, `⌄ ${fanOut.toUpperCase()}`, fanFont, 1.2) : null;
-    if (fanMeasured) { fanMeasured.node.setMaxWidth(winW); root.insertChild(fanMeasured.node, root.getChildCount()); }
-
+    const fanMeasured = appendMeasuredText(root, ctx, fanOut ? `⌄ ${fanOut.toUpperCase()}` : "", fanFont, 1.2, winW, !isHidden(edits, "fanOut"));
     root.calculateLayout(width, undefined, Direction.LTR);
     const totalSteps = winNodes.length + (fanMeasured ? 1 : 0);
 
     winNodes.forEach(({ win, wrappedLines, node }, idx) => {
-      const alpha = staggerAlpha(progress, idx, totalSteps);
-      if (alpha <= 0) return;
-      const rect = getYogaRect(node);
-      withEditTransform(ctx, edits, win.editId, rect.left + rect.width / 2, rect.top + rect.height / 2, () => {
-        ctx.save();
-        ctx.globalAlpha *= alpha;
-        drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, theme.radiusPx / 2, theme.cardBg, theme.cardBorder, 2);
-        TRAFFIC_LIGHTS.forEach((c, d) => {
-          ctx.fillStyle = c;
-          ctx.beginPath();
-          ctx.arc(rect.left + 28 + d * 26, rect.top + headerH / 2, 8, 0, Math.PI * 2);
-          ctx.fill();
-        });
-        if (win.title) drawTextLine(ctx, win.title, rect.left + 108, rect.top + headerH / 2 + 24 * 0.35, titleFont, theme.muted, "left");
-        ctx.strokeStyle = theme.cardBorder;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(rect.left, rect.top + headerH + 1);
-        ctx.lineTo(rect.left + rect.width, rect.top + headerH + 1);
-        ctx.stroke();
-        wrappedLines.forEach((line, lIdx) => {
-          drawTextLine(ctx, line, rect.left + 22, rect.top + headerH + 20 + lIdx * (lineH + lineGap) + lineFontSize * 0.8, lineFont, theme.fg, "left");
-        });
-        ctx.restore();
-      });
+      drawTerminalWindow(ctx, edits, theme, win, wrappedLines, node, headerH, titleFont, lineFont, lineH, lineGap, lineFontSize, staggerAlpha(progress, idx, totalSteps));
     });
 
     if (fanMeasured && staggerAlpha(progress, winNodes.length, totalSteps) > 0) {
-      drawMeasuredTextNode(ctx, {
-        measured: fanMeasured, edits, editId: "fanOut",
-        offsetX: 0, offsetY: 0, font: fanFont, lineHeight: 1.2, fill: theme.fg, align: "center",
-      });
+      drawMeasuredTextNode(ctx, { measured: fanMeasured, edits, editId: "fanOut", offsetX: 0, offsetY: 0, font: fanFont, lineHeight: 1.2, fill: theme.fg, align: "center" });
     }
-    return root.getComputedHeight();
+  });
+}
+
+interface ChatBubbleNode {
+  readonly editId: string;
+  readonly mine: boolean;
+  readonly bubbleNode: YogaNode;
+  readonly textMeasured: MeasuredYogaText;
+}
+
+function drawChatBubbleItem(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  theme: Theme,
+  entry: ChatBubbleNode,
+  font: CanvasFontSpec,
+  alpha: number,
+): void {
+  const rect = getYogaRect(entry.bubbleNode);
+  const textRect = getYogaRect(entry.textMeasured.node, rect.left, rect.top);
+  const radii: readonly [number, number, number, number] = entry.mine ? [28, 28, 8, 28] : [28, 28, 28, 8];
+  withStaggeredEdit(ctx, edits, entry.editId, rect.left + rect.width / 2, rect.top + rect.height / 2, alpha, () => {
+    drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, radii, entry.mine ? "#141D26" : theme.cardBg, entry.mine ? theme.accent : theme.cardBorder, 2);
+    drawMultilineTextCanvas(ctx, { lines: entry.textMeasured.getLines(), x: textRect.left, y: textRect.top, font, lineHeight: 1.2, fill: theme.fg, align: "left" });
   });
 }
 
@@ -223,7 +276,7 @@ export function drawChatMock({
     root.setPadding(Edge.Horizontal, padSide);
     root.setGap(Gutter.Row, fontSize * 0.5);
 
-    const nodes = visible.map((b) => {
+    const nodes: ChatBubbleNode[] = visible.map((b) => {
       const mine = b.from === "user";
       const bubbleNode = Yoga.Node.create();
       bubbleNode.setMaxWidth(maxBubbleW);
@@ -235,25 +288,21 @@ export function drawChatMock({
       textMeasured.node.setMaxWidth(Math.max(1, maxBubbleW - padX * 2));
       bubbleNode.insertChild(textMeasured.node, 0);
       root.insertChild(bubbleNode, root.getChildCount());
-      return { b, mine, bubbleNode, textMeasured };
+      return { editId: b.editId, mine, bubbleNode, textMeasured };
     });
 
     root.calculateLayout(width, undefined, Direction.LTR);
-    nodes.forEach(({ mine, b, bubbleNode, textMeasured }, idx) => {
-      const alpha = staggerAlpha(progress, idx, nodes.length);
-      if (alpha <= 0) return;
-      const rect = getYogaRect(bubbleNode);
-      const textRect = getYogaRect(textMeasured.node, rect.left, rect.top);
-      const radii: readonly [number, number, number, number] = mine ? [28, 28, 8, 28] : [28, 28, 28, 8];
-      withEditTransform(ctx, edits, b.editId, rect.left + rect.width / 2, rect.top + rect.height / 2, () => {
-        ctx.save();
-        ctx.globalAlpha *= alpha;
-        drawRoundedRect(ctx, rect.left, rect.top, rect.width, rect.height, radii, mine ? "#141D26" : theme.cardBg, mine ? theme.accent : theme.cardBorder, 2);
-        drawMultilineTextCanvas(ctx, { lines: textMeasured.getLines(), x: textRect.left, y: textRect.top, font, lineHeight: 1.2, fill: theme.fg, align: "left" });
-        ctx.restore();
-      });
+    nodes.forEach((entry, idx) => {
+      drawChatBubbleItem(ctx, edits, theme, entry, font, staggerAlpha(progress, idx, nodes.length));
     });
     return root.getComputedHeight();
+  });
+}
+
+function drawScreenshotPlaceholder(ctx: SKRSContext2D, theme: Theme, frameX: number, frameW: number): void {
+  const barAreaW = Math.max(1, frameW - 60);
+  SKELETON_WIDTHS.forEach((ratio, i) => {
+    drawRoundedRect(ctx, frameX + 30, 30 + i * 36, barAreaW * ratio, 22, 6, i % 3 === 0 ? theme.cardBorder : "#22222B");
   });
 }
 
@@ -280,28 +329,22 @@ export function drawScreenshotFrame({
         ctx.drawImage(image, frameX + (frameW - dw) / 2, (frameH - dh) / 2, dw, dh);
         ctx.restore();
       } else {
-        const barAreaW = Math.max(1, frameW - 60);
-        SKELETON_WIDTHS.forEach((ratio, i) => {
-          drawRoundedRect(ctx, frameX + 30, 30 + i * 36, barAreaW * ratio, 22, 6, i % 3 === 0 ? theme.cardBorder : "#22222B");
-        });
+        drawScreenshotPlaceholder(ctx, theme, frameX, frameW);
       }
       drawRoundedRect(ctx, frameX, 0, frameW, frameH, rx, undefined, theme.cardBorder, 2);
     });
   }
 
-  let totalH = frameH;
-  if (label && !isHidden(edits, "label")) {
-    const labelText = label.toUpperCase();
-    const labelFont: CanvasFontSpec = { family: monoFamily, size: 28, weight: 800, letterSpacingEm: 0.08 };
-    const badgeW = Math.min(width - 16, measureLineWidth(ctx, labelText, labelFont) + 44);
-    const badgeH = 28 * 1.2 + 24;
-    const badgeX = Math.min(width - badgeW, frameX + frameW + 8 - badgeW);
-    const badgeY = frameH + 20 - badgeH;
-    withEditTransform(ctx, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2, () => {
-      drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 10, theme.cardBg, theme.accent, 2);
-      drawMultilineTextCanvas(ctx, { lines: [labelText], x: badgeX + badgeW / 2, y: badgeY + 12, font: labelFont, lineHeight: 1.2, fill: theme.accent, align: "center" });
-    });
-    totalH = Math.max(totalH, badgeY + badgeH);
-  }
-  return totalH;
+  if (!label || isHidden(edits, "label")) return frameH;
+  const labelText = label.toUpperCase();
+  const labelFont: CanvasFontSpec = { family: monoFamily, size: 28, weight: 800, letterSpacingEm: 0.08 };
+  const badgeW = Math.min(width - 16, measureLineWidth(ctx, labelText, labelFont) + 44);
+  const badgeH = 28 * 1.2 + 24;
+  const badgeX = Math.min(width - badgeW, frameX + frameW + 8 - badgeW);
+  const badgeY = frameH + 20 - badgeH;
+  withEditTransform(ctx, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2, () => {
+    drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 10, theme.cardBg, theme.accent, 2);
+    drawMultilineTextCanvas(ctx, { lines: [labelText], x: badgeX + badgeW / 2, y: badgeY + 12, font: labelFont, lineHeight: 1.2, fill: theme.accent, align: "center" });
+  });
+  return Math.max(frameH, badgeY + badgeH);
 }

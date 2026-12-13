@@ -120,7 +120,8 @@ function buildBaseGraphicSpec(
   cue: SceneCue,
   filePath: string,
   box: { x: number; y: number; w: number; h: number },
-) {
+  isVideo = false,
+): FfmpegSceneGraphicSpec {
   const { enterSec, exitSec } = entranceExitSec(cue.endSec - cue.startSec);
   return {
     id: cue.id,
@@ -136,7 +137,12 @@ function buildBaseGraphicSpec(
     y: box.y,
     w: box.w,
     h: box.h,
+    ...(isVideo ? { isVideo: true } : {}),
   };
+}
+
+function roundSlotDim(raw: number, even: boolean): number {
+  return even ? Math.max(2, Math.round(raw / 2) * 2) : Math.max(1, Math.round(raw));
 }
 
 async function rasterizeIsometricSceneCue(
@@ -146,8 +152,8 @@ async function rasterizeIsometricSceneCue(
   ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const slot = graphicSlotFor(cue, frame);
-  const w = Math.max(2, Math.round((slot.w * frame.width) / 2) * 2);
-  const h = Math.max(2, Math.round((slot.h * frame.height) / 2) * 2);
+  const w = roundSlotDim(slot.w * frame.width, true);
+  const h = roundSlotDim(slot.h * frame.height, true);
   const durationSec = Math.max(0.2, cue.endSec - cue.startSec);
   const parsed = IsometricDiagramSchema.safeParse({ ...(cue.props ?? {}), width: w, height: h, durationSec, fps: 30 });
   if (!parsed.success) return null;
@@ -161,10 +167,33 @@ async function rasterizeIsometricSceneCue(
       ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}),
     });
   }
-  return {
-    ...buildBaseGraphicSpec(cue, filePath, { x: Math.round(slot.x * frame.width), y: Math.round(slot.y * frame.height), w, h }),
-    isVideo: true,
-  };
+  return buildBaseGraphicSpec(cue, filePath, { x: Math.round(slot.x * frame.width), y: Math.round(slot.y * frame.height), w, h }, true);
+}
+
+async function writeCueAsset(
+  cue: SceneCue,
+  theme: Theme,
+  frame: { width: number; height: number },
+  filePath: string,
+  animated: boolean,
+  outDir: string,
+  screenshotDataUri?: string,
+  ffmpegBin?: string,
+): Promise<boolean> {
+  if (existsSync(filePath)) return true;
+  if (animated) {
+    await renderSceneGraphicClip(cue, theme, frame, filePath, screenshotDataUri, {
+      workDir: outDir,
+      preset: "ultrafast",
+      crf: 14,
+      ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}),
+    });
+    return true;
+  }
+  const pngBuffer = await renderSceneGraphicCanvasPng(cue, theme, frame, screenshotDataUri, 1);
+  if (!pngBuffer) return false;
+  await writeFile(filePath, pngBuffer);
+  return true;
 }
 
 async function rasterizeYogaCanvasSceneCue(
@@ -178,31 +207,15 @@ async function rasterizeYogaCanvasSceneCue(
   const screenshotDataUri = await resolveCueImageDataUri(cue, publicDir);
   const slot = graphicSlotFor(cue, frame);
   const animated = isAnimatedGraphicOnlyCue(cue);
-  const w = animated ? Math.max(2, Math.round((slot.w * frame.width) / 2) * 2) : Math.max(1, Math.round(slot.w * frame.width));
-  const h = animated ? Math.max(2, Math.round((slot.h * frame.height) / 2) * 2) : Math.max(1, Math.round(slot.h * frame.height));
+  const w = roundSlotDim(slot.w * frame.width, animated);
+  const h = roundSlotDim(slot.h * frame.height, animated);
   const durationSec = animated ? Math.max(0.2, cue.endSec - cue.startSec) : undefined;
   const hash = buildCueCacheHash(cue, theme, w, h, screenshotDataUri, durationSec);
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${animated ? "mp4" : "png"}`);
 
-  if (!existsSync(filePath)) {
-    if (animated) {
-      await renderSceneGraphicClip(cue, theme, frame, filePath, screenshotDataUri, {
-        workDir: outDir,
-        preset: "ultrafast",
-        crf: 14,
-        ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}),
-      });
-    } else {
-      const pngBuffer = await renderSceneGraphicCanvasPng(cue, theme, frame, screenshotDataUri, 1);
-      if (!pngBuffer) return null;
-      await writeFile(filePath, pngBuffer);
-    }
-  }
-
-  return {
-    ...buildBaseGraphicSpec(cue, filePath, { x: Math.round(slot.x * frame.width), y: Math.round(slot.y * frame.height), w, h }),
-    ...(animated ? { isVideo: true } : {}),
-  };
+  const ok = await writeCueAsset(cue, theme, frame, filePath, animated, outDir, screenshotDataUri, ffmpegBin);
+  if (!ok) return null;
+  return buildBaseGraphicSpec(cue, filePath, { x: Math.round(slot.x * frame.width), y: Math.round(slot.y * frame.height), w, h }, animated);
 }
 
 export async function rasterizeSceneGraphics(

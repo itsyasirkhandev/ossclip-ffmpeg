@@ -1,5 +1,6 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
 import type { IsometricAccent } from "../../core/src/isometric-diagram-schema";
+import { drawPolygonPath } from "./yoga-canvas-primitives";
 
 const COS30 = Math.cos(Math.PI / 6);
 const SIN30 = 0.5;
@@ -60,32 +61,6 @@ function iso(x: number, y: number, z: number, ox: number, oy: number): [number, 
   return [ox + (x - y) * COS30, oy + (x + y) * SIN30 - z];
 }
 
-function drawPoly(
-  ctx: SKRSContext2D,
-  pts: readonly [number, number][],
-  fill: string,
-  stroke?: string,
-  lineWidth = 1,
-): void {
-  const first = pts[0];
-  if (!first) return;
-  ctx.beginPath();
-  ctx.moveTo(first[0], first[1]);
-  for (let i = 1; i < pts.length; i += 1) {
-    const pt = pts[i];
-    if (pt) ctx.lineTo(pt[0], pt[1]);
-  }
-  ctx.closePath();
-  ctx.fillStyle = fill;
-  ctx.fill();
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = lineWidth;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-  }
-}
-
 function drawIsoBox(
   ctx: SKRSContext2D,
   ox: number,
@@ -105,28 +80,14 @@ function drawIsoBox(
   const x1 = x0 + dx;
   const y1 = y0 + dy;
   const z1 = z0 + dz;
-
-  drawPoly(
-    ctx,
-    [iso(x0, y1, z1, ox, oy), iso(x1, y1, z1, ox, oy), iso(x1, y1, z0, ox, oy), iso(x0, y1, z0, ox, oy)],
-    leftCol,
-    strokeCol,
-    lineWidth,
-  );
-  drawPoly(
-    ctx,
-    [iso(x1, y0, z1, ox, oy), iso(x1, y1, z1, ox, oy), iso(x1, y1, z0, ox, oy), iso(x1, y0, z0, ox, oy)],
-    rightCol,
-    strokeCol,
-    lineWidth,
-  );
-  drawPoly(
-    ctx,
-    [iso(x0, y0, z1, ox, oy), iso(x1, y0, z1, ox, oy), iso(x1, y1, z1, ox, oy), iso(x0, y1, z1, ox, oy)],
-    topCol,
-    strokeCol,
-    lineWidth,
-  );
+  const faces: readonly { readonly pts: readonly (readonly [number, number, number])[]; readonly fill: string }[] = [
+    { pts: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], fill: leftCol },
+    { pts: [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]], fill: rightCol },
+    { pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], fill: topCol },
+  ];
+  for (const face of faces) {
+    drawPolygonPath(ctx, face.pts.map(([x, y, z]) => iso(x, y, z, ox, oy)), face.fill, strokeCol, lineWidth);
+  }
 }
 
 export function drawPhoneHandsetArc(
@@ -159,7 +120,7 @@ function drawIsoBotIcon(
     iso(14, 12, zTop, ox, oy),
     iso(-14, 12, zTop, ox, oy),
   ];
-  drawPoly(ctx, head, fillCol, strokeCol, 1.8);
+  drawPolygonPath(ctx, head, fillCol, strokeCol, 1.8);
 
   const ant0 = iso(0, -10, zTop, ox, oy);
   const ant1 = iso(0, -17, zTop, ox, oy);
@@ -202,29 +163,31 @@ interface ServerPalette {
   iconCol: string;
 }
 
+function resolveLedColor(isRed: boolean, active: number): string {
+  if (active <= 0.3) return "rgba(82, 90, 112, 0.65)";
+  return isRed ? rgbaRgb(RGB_MAP.red, 0.95) : rgbaRgb(GREEN_LED, 0.95);
+}
+
+function resolveIconColor(isRed: boolean, active: number): string {
+  if (isRed && active > 0.3) return mixRgb([180, 190, 210], RGB_MAP.red, active);
+  return mixRgb([165, 175, 196], [235, 243, 255], isRed ? 0 : active);
+}
+
 function resolveServerPalette(accent: IsometricAccent, active: number): ServerPalette {
   const isRed = accent === "red" || accent === "coral";
-  const accentRgb = RGB_MAP[accent];
   const amount = active > 0.01 ? active : 0;
   const targets: readonly [RgbTuple, RgbTuple, RgbTuple] = isRed
     ? [[60, 26, 38], [44, 18, 28], [31, 13, 20]]
     : [[28, 43, 74], [21, 33, 58], [15, 24, 43]];
 
-  const topCol = mixRgb([34, 38, 50], targets[0], amount);
-  const leftCol = mixRgb([24, 27, 37], targets[1], amount);
-  const rightCol = mixRgb([17, 19, 27], targets[2], amount);
-  const strokeCol = mixRgb([52, 58, 76], accentRgb, amount);
-
-  let ledColor = "rgba(82, 90, 112, 0.65)";
-  if (active > 0.3) {
-    ledColor = isRed ? rgbaRgb(RGB_MAP.red, 0.95) : rgbaRgb(GREEN_LED, 0.95);
-  }
-
-  const iconCol = isRed && active > 0.3
-    ? mixRgb([180, 190, 210], RGB_MAP.red, active)
-    : mixRgb([165, 175, 196], [235, 243, 255], isRed ? 0 : active);
-
-  return { topCol, leftCol, rightCol, strokeCol, ledColor, iconCol };
+  return {
+    topCol: mixRgb([34, 38, 50], targets[0], amount),
+    leftCol: mixRgb([24, 27, 37], targets[1], amount),
+    rightCol: mixRgb([17, 19, 27], targets[2], amount),
+    strokeCol: mixRgb([52, 58, 76], RGB_MAP[accent], amount),
+    ledColor: resolveLedColor(isRed, active),
+    iconCol: resolveIconColor(isRed, active),
+  };
 }
 
 function drawServerBlade(

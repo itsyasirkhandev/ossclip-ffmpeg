@@ -9,7 +9,6 @@ import type {
 import { FONT_SANS } from "./isometric-diagram-svg";
 import {
   RGB_MAP,
-  clamp,
   drawPhoneHandsetArc,
   drawStoryCaller,
   drawStoryDatabase,
@@ -19,6 +18,35 @@ import {
   mixRgb,
   rgbaRgb,
 } from "./isometric-story-actors";
+import { type ComputedRect, getYogaRect, withYogaTree } from "./yoga-canvas-primitives";
+
+function withIconRowYoga<T>(
+  w: number,
+  h: number,
+  render: (iconRect: ComputedRect, labelRect: ComputedRect) => T,
+): T {
+  return withYogaTree((root) => {
+    root.setWidth(w);
+    root.setHeight(h);
+    root.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
+    root.setAlignItems(Yoga.ALIGN_CENTER);
+    root.setPadding(Yoga.EDGE_HORIZONTAL, 12);
+
+    const iconNode = Yoga.Node.create();
+    iconNode.setWidth(14);
+    iconNode.setHeight(14);
+    root.insertChild(iconNode, 0);
+
+    const labelNode = Yoga.Node.create();
+    labelNode.setMargin(Yoga.EDGE_LEFT, 8);
+    labelNode.setFlexGrow(1);
+    labelNode.setHeight(18);
+    root.insertChild(labelNode, 1);
+
+    root.calculateLayout(w, h, Yoga.DIRECTION_LTR);
+    return render(getYogaRect(iconNode), getYogaRect(labelNode));
+  });
+}
 
 function drawBubbleIcon(
   ctx: SKRSContext2D,
@@ -64,29 +92,7 @@ export function drawChatBubbleYoga(
   const targetW = Math.max(84, Math.ceil(textW + 52));
   const targetH = 34;
 
-  const root = Yoga.Node.create();
-  try {
-    root.setWidth(targetW);
-    root.setHeight(targetH);
-    root.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
-    root.setAlignItems(Yoga.ALIGN_CENTER);
-    root.setPadding(Yoga.EDGE_HORIZONTAL, 12);
-
-    const iconNode = Yoga.Node.create();
-    iconNode.setWidth(14);
-    iconNode.setHeight(14);
-    root.insertChild(iconNode, 0);
-
-    const textNode = Yoga.Node.create();
-    textNode.setMargin(Yoga.EDGE_LEFT, 8);
-    textNode.setFlexGrow(1);
-    textNode.setHeight(18);
-    root.insertChild(textNode, 1);
-
-    root.calculateLayout(targetW, targetH, Yoga.DIRECTION_LTR);
-    const il = iconNode.getComputedLayout();
-    const tl = textNode.getComputedLayout();
-
+  withIconRowYoga(targetW, targetH, (il, tl) => {
     const bx = anchorX - targetW / 2;
     const by = anchorY - targetH / 2;
     const active = text !== "..." && text.length > 0;
@@ -107,9 +113,7 @@ export function drawChatBubbleYoga(
       ctx.textAlign = "left";
       ctx.fillText(text, bx + tl.left, by + targetH / 2 + 0.5);
     }
-  } finally {
-    root.freeRecursive();
-  }
+  });
   ctx.restore();
 }
 
@@ -159,59 +163,39 @@ export function drawHudChipYoga(
   active: number,
 ): { x: number; y: number; w: number; h: number } {
   ctx.save();
-  ctx.font = chip.icon === "code" ? `500 12.5px monospace` : `500 12.5px ${FONT_SANS}`;
+  const labelFont = chip.icon === "code" ? `500 12.5px monospace` : `500 12.5px ${FONT_SANS}`;
+  ctx.font = labelFont;
   const w = Math.max(114, Math.ceil(ctx.measureText(chip.label).width + 48));
   const h = 34;
 
-  const root = Yoga.Node.create();
   try {
-    root.setWidth(w);
-    root.setHeight(h);
-    root.setFlexDirection(Yoga.FLEX_DIRECTION_ROW);
-    root.setAlignItems(Yoga.ALIGN_CENTER);
-    root.setPadding(Yoga.EDGE_HORIZONTAL, 12);
+    return withIconRowYoga(w, h, (il, ll) => {
+      const fg = mixRgb([156, 163, 175], [224, 236, 255], active);
+      if (active > 0.1) {
+        ctx.shadowColor = rgbaRgb(RGB_MAP.blue, 0.3 * active);
+        ctx.shadowBlur = 12;
+      }
 
-    const iconNode = Yoga.Node.create();
-    iconNode.setWidth(14);
-    iconNode.setHeight(14);
-    root.insertChild(iconNode, 0);
+      ctx.fillStyle = mixRgb([18, 20, 28], [22, 34, 60], active);
+      ctx.strokeStyle = mixRgb([48, 54, 72], RGB_MAP.blue, active);
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(chip.x, chip.y, w, h, 8);
+      ctx.fill();
+      ctx.stroke();
+      ctx.shadowBlur = 0;
 
-    const labelNode = Yoga.Node.create();
-    labelNode.setMargin(Yoga.EDGE_LEFT, 8);
-    labelNode.setFlexGrow(1);
-    labelNode.setHeight(18);
-    root.insertChild(labelNode, 1);
+      drawHudChipIcon(ctx, chip.icon, chip.x + il.left + il.width / 2, chip.y + il.top + il.height / 2, fg);
 
-    root.calculateLayout(w, h, Yoga.DIRECTION_LTR);
-    const il = iconNode.getComputedLayout();
-    const ll = labelNode.getComputedLayout();
+      ctx.font = labelFont;
+      ctx.fillStyle = fg;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(chip.label, chip.x + ll.left, chip.y + h / 2 + 0.5);
 
-    const fg = mixRgb([156, 163, 175], [224, 236, 255], active);
-    if (active > 0.1) {
-      ctx.shadowColor = rgbaRgb(RGB_MAP.blue, 0.3 * active);
-      ctx.shadowBlur = 12;
-    }
-
-    ctx.fillStyle = mixRgb([18, 20, 28], [22, 34, 60], active);
-    ctx.strokeStyle = mixRgb([48, 54, 72], RGB_MAP.blue, active);
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.roundRect(chip.x, chip.y, w, h, 8);
-    ctx.fill();
-    ctx.stroke();
-    ctx.shadowBlur = 0;
-
-    drawHudChipIcon(ctx, chip.icon, chip.x + il.left + il.width / 2, chip.y + il.top + il.height / 2, fg);
-
-    ctx.font = chip.icon === "code" ? `500 12.5px monospace` : `500 12.5px ${FONT_SANS}`;
-    ctx.fillStyle = fg;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.fillText(chip.label, chip.x + ll.left, chip.y + h / 2 + 0.5);
-
-    return { x: chip.x, y: chip.y, w, h };
+      return { x: chip.x, y: chip.y, w, h };
+    });
   } finally {
-    root.freeRecursive();
     ctx.restore();
   }
 }
@@ -272,7 +256,7 @@ function drawConfidenceTrack(
   ctx.fill();
   ctx.stroke();
 
-  const fillFrac = clamp(value / 100);
+  const fillFrac = Math.max(0, Math.min(1, value / 100));
   if (fillFrac > 0.005) {
     const fillW = Math.max(8, tw * fillFrac);
     ctx.fillStyle = mixRgb([110, 118, 138], [59, 130, 246], reached);
@@ -302,8 +286,7 @@ export function drawConfidenceCardYoga(
   const cardX = meter.x ?? spec.width * 0.45;
   const cardY = meter.y ?? spec.height - meter.height - 22;
 
-  const root = Yoga.Node.create();
-  try {
+  withYogaTree((root) => {
     root.setWidth(meter.width);
     root.setHeight(meter.height);
     root.setFlexDirection(Yoga.FLEX_DIRECTION_COLUMN);
@@ -409,9 +392,7 @@ export function drawConfidenceCardYoga(
       reached,
     );
     ctx.restore();
-  } finally {
-    root.freeRecursive();
-  }
+  });
 }
 
 export function drawTravelingBadgeAt(ctx: SKRSContext2D, bx: number, by: number): void {
