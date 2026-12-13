@@ -46,14 +46,14 @@ interface ProjectedNode {
   readonly depth: number;
 }
 
-interface GridBounds {
+export interface GridBounds {
   readonly minGx: number;
   readonly maxGx: number;
   readonly minGy: number;
   readonly maxGy: number;
 }
 
-interface FitTransform {
+export interface FitTransform {
   readonly offsetX: number;
   readonly offsetY: number;
   readonly scale: number;
