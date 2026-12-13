@@ -31,12 +31,11 @@ export function ensureCanvasFonts(): void {
   if (fontsRegistered) return;
   fontsRegistered = true;
   for (const entry of SYSTEM_FONT_PATHS) {
-    if (existsSync(entry.path)) {
-      try {
-        GlobalFonts.registerFromPath(entry.path, entry.family);
-      } catch {
-        // Ignore font registration failures on unsupported platforms.
-      }
+    if (!existsSync(entry.path)) continue;
+    try {
+      GlobalFonts.registerFromPath(entry.path, entry.family);
+    } catch {
+      // Ignore font registration failures on unsupported platforms.
     }
   }
 }
@@ -57,6 +56,13 @@ export function easeOutCubic(t: number): number {
   return 1 - Math.pow(1 - x, 3);
 }
 
+export function staggerAlpha(progress: number, index: number, total: number): number {
+  if (progress >= 0.999) return 1;
+  const span = Math.max(1, total);
+  const start = (index / (span + 1)) * 0.55;
+  return easeOutCubic(clamp01((progress - start) / 0.35));
+}
+
 export function resolveFontFamily(themeFont: string, mono = false): string {
   const cleaned = themeFont.trim();
   if (cleaned) {
@@ -65,7 +71,7 @@ export function resolveFontFamily(themeFont: string, mono = false): string {
   return mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
 }
 
-export function applyCanvasFont(ctx: SKRSContext2D, font: CanvasFontSpec): void {
+function applyCanvasFont(ctx: SKRSContext2D, font: CanvasFontSpec): void {
   ctx.font = `${font.weight} ${font.size}px ${font.family}`;
 }
 
@@ -77,6 +83,52 @@ export function measureLineWidth(ctx: SKRSContext2D, text: string, font: CanvasF
   return base + trackingPx * (text.length - 1);
 }
 
+function splitWordByWidth(
+  ctx: SKRSContext2D,
+  word: string,
+  budget: number,
+  font: CanvasFontSpec,
+  out: string[],
+): string {
+  let chunk = "";
+  for (const ch of word) {
+    const next = chunk + ch;
+    if (chunk && measureLineWidth(ctx, next, font) > budget) {
+      out.push(chunk);
+      chunk = ch;
+    } else {
+      chunk = next;
+    }
+  }
+  return chunk;
+}
+
+function wrapParagraphCanvas(
+  ctx: SKRSContext2D,
+  para: string,
+  budget: number,
+  font: CanvasFontSpec,
+): string[] {
+  const words = para.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [""];
+  const lines: string[] = [];
+  let current = "";
+  for (const word of words) {
+    const candidate = current ? `${current} ${word}` : word;
+    if (measureLineWidth(ctx, candidate, font) <= budget) {
+      current = candidate;
+      continue;
+    }
+    if (current) lines.push(current);
+    current =
+      measureLineWidth(ctx, word, font) <= budget
+        ? word
+        : splitWordByWidth(ctx, word, budget, font, lines);
+  }
+  if (current) lines.push(current);
+  return lines;
+}
+
 export function wrapTextCanvas(
   ctx: SKRSContext2D,
   text: string,
@@ -84,45 +136,7 @@ export function wrapTextCanvas(
   font: CanvasFontSpec,
 ): string[] {
   const budget = Math.max(8, maxWidth);
-  const out: string[] = [];
-  const paragraphs = text.split(/\r?\n/);
-
-  for (const para of paragraphs) {
-    const words = para.trim().split(/\s+/).filter(Boolean);
-    if (words.length === 0) {
-      out.push("");
-      continue;
-    }
-    let current = "";
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (measureLineWidth(ctx, candidate, font) <= budget) {
-        current = candidate;
-        continue;
-      }
-      if (current) {
-        out.push(current);
-        current = "";
-      }
-      if (measureLineWidth(ctx, word, font) <= budget) {
-        current = word;
-      } else {
-        let chunk = "";
-        for (const ch of word) {
-          const next = chunk + ch;
-          if (chunk && measureLineWidth(ctx, next, font) > budget) {
-            out.push(chunk);
-            chunk = ch;
-          } else {
-            chunk = next;
-          }
-        }
-        current = chunk;
-      }
-    }
-    if (current) out.push(current);
-  }
-
+  const out = text.split(/\r?\n/).flatMap((para) => wrapParagraphCanvas(ctx, para, budget, font));
   return out.length > 0 ? out : [""];
 }
 
@@ -165,17 +179,22 @@ export function getYogaRect(node: YogaNode, offsetX = 0, offsetY = 0): ComputedR
   };
 }
 
+export interface MeasuredYogaText {
+  readonly node: YogaNode;
+  readonly getLines: () => readonly string[];
+}
+
 export function createYogaTextNode(
   ctx: SKRSContext2D,
   text: string,
   font: CanvasFontSpec,
   lineHeight = 1.2,
-): { node: YogaNode; getLines: () => readonly string[] } {
+): MeasuredYogaText {
   const node = Yoga.Node.create();
   let cachedLines: string[] = [text];
   let cachedMaxW = -1;
 
-  node.setMeasureFunc((width, _widthMode) => {
+  node.setMeasureFunc((width) => {
     const budget = Number.isFinite(width) && width > 0 ? width : 100000;
     if (budget !== cachedMaxW) {
       cachedMaxW = budget;
@@ -311,6 +330,37 @@ export function withEditTransform(
   ctx.translate(-cx, -cy);
   drawFn();
   ctx.restore();
+}
+
+export function drawMeasuredTextNode(
+  ctx: SKRSContext2D,
+  opts: {
+    readonly measured: MeasuredYogaText | null;
+    readonly edits: ElementEdits;
+    readonly editId: string;
+    readonly offsetX: number;
+    readonly offsetY: number;
+    readonly font: CanvasFontSpec;
+    readonly lineHeight: number;
+    readonly fill: string;
+    readonly align: "left" | "center" | "right";
+  },
+): void {
+  if (!opts.measured) return;
+  const r = getYogaRect(opts.measured.node, opts.offsetX, opts.offsetY);
+  const drawX =
+    opts.align === "center" ? r.left + r.width / 2 : opts.align === "right" ? r.left + r.width : r.left;
+  withEditTransform(ctx, opts.edits, opts.editId, r.left + r.width / 2, r.top + r.height / 2, () => {
+    drawMultilineTextCanvas(ctx, {
+      lines: opts.measured!.getLines(),
+      x: drawX,
+      y: r.top,
+      font: opts.font,
+      lineHeight: opts.lineHeight,
+      fill: opts.fill,
+      align: opts.align,
+    });
+  });
 }
 
 export function createMeasureContext(): SKRSContext2D {

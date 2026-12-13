@@ -10,22 +10,26 @@ import { compensateEdits } from "./ffmpeg-scene-svg-utils";
 import { buildFfmpegRawPipeArgs } from "./isometric-diagram-render";
 import {
   drawBulletList,
-  drawChatMock,
-  drawFlowDiagram,
   drawRuleCard,
-  drawScreenshotFrame,
   drawStatCard,
   drawStrikethroughReveal,
-  drawTerminalMock,
   drawTitleCard,
   type YogaCanvasRenderContext,
 } from "./yoga-canvas-cards";
 import {
   drawAnnotationSpotlight,
-  drawCodeCard,
   drawKeyShortcut,
   drawMetricChart,
   drawSplitCompare,
+} from "./yoga-canvas-charts";
+import {
+  drawChatMock,
+  drawFlowDiagram,
+  drawScreenshotFrame,
+  drawTerminalMock,
+} from "./yoga-canvas-diagrams";
+import {
+  drawCodeCard,
   drawTechBadge,
   drawUploadProgress,
   drawValidationChecklist,
@@ -128,8 +132,6 @@ function drawCueToContext(
     ctx.fillRect(0, 0, geo.slotW, geo.slotH);
   }
 
-  // First pass on 4x4 measure context computes exact Yoga height at progress=1
-  // so scale & vertical centering stay rock-steady across every animation frame.
   const fullHeight = renderer({
     ctx: measureCtx,
     props,
@@ -150,17 +152,7 @@ function drawCueToContext(
   ctx.translate(geo.slotW / 2, geo.slotH / 2);
   ctx.scale(effectiveScale, effectiveScale);
   ctx.translate(-geo.layoutW / 2, -fullHeight / 2);
-
-  renderer({
-    ctx,
-    props,
-    theme,
-    width: geo.layoutW,
-    height: geo.layoutH,
-    edits: geo.edits,
-    image,
-    progress,
-  });
+  renderer({ ctx, props, theme, width: geo.layoutW, height: geo.layoutH, edits: geo.edits, image, progress });
   ctx.restore();
 }
 
@@ -187,25 +179,15 @@ export async function renderSceneGraphicCanvasPng(
 }
 
 async function writeChunk(stream: NodeJS.WritableStream, chunk: Buffer): Promise<void> {
-  if (!stream.write(chunk)) {
-    await once(stream, "drain");
-  }
+  if (!stream.write(chunk)) await once(stream, "drain");
 }
 
-function waitForFfmpegExit(
-  child: ChildProcess,
-  ffmpegBin: string,
-  getStderr: () => string,
-): Promise<void> {
+function waitForFfmpegExit(child: ChildProcess, ffmpegBin: string, getStderr: () => string): Promise<void> {
   return new Promise<void>((resolveExit, rejectExit) => {
-    child.on("error", (err) => {
-      rejectExit(new Error(`${ffmpegBin} failed to start: ${err.message}`));
-    });
+    child.on("error", (err) => rejectExit(new Error(`${ffmpegBin} failed to start: ${err.message}`)));
     child.on("close", (code) => {
       if (code !== 0) {
-        rejectExit(
-          new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${getStderr().slice(-2000)}`),
-        );
+        rejectExit(new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${getStderr().slice(-2000)}`));
         return;
       }
       resolveExit();
@@ -213,7 +195,7 @@ function waitForFfmpegExit(
   });
 }
 
-function pipeSceneFrames(
+async function pipeAllSceneFrames(
   ctx: SKRSContext2D,
   canvas: ReturnType<typeof createCanvas>,
   measureCtx: SKRSContext2D,
@@ -222,42 +204,20 @@ function pipeSceneFrames(
   geo: ReturnType<typeof resolveSlotGeometry>,
   fps: number,
   durationSec: number,
-  frameIdx: number,
-  totalFrames: number,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
   image?: Image,
 ): Promise<void> {
-  if (frameIdx >= totalFrames) {
-    stdin.end();
-    return Promise.resolve();
-  }
-  const streamErr = getWriteError();
-  if (streamErr) return Promise.reject(streamErr);
-
+  const totalFrames = Math.max(1, Math.round(durationSec * fps));
   const animSec = Math.min(1.1, Math.max(0.35, durationSec * 0.55));
-  const tSec = frameIdx / fps;
-  const progress = clamp01(tSec / animSec);
-
-  drawCueToContext(ctx, measureCtx, cue, theme, geo, progress, true, image);
-
-  return writeChunk(stdin, canvas.data()).then(() =>
-    pipeSceneFrames(
-      ctx,
-      canvas,
-      measureCtx,
-      cue,
-      theme,
-      geo,
-      fps,
-      durationSec,
-      frameIdx + 1,
-      totalFrames,
-      stdin,
-      getWriteError,
-      image,
-    ),
-  );
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    const streamErr = getWriteError();
+    if (streamErr) throw streamErr;
+    const progress = clamp01(frameIdx / fps / animSec);
+    drawCueToContext(ctx, measureCtx, cue, theme, geo, progress, true, image);
+    await writeChunk(stdin, canvas.data());
+  }
+  stdin.end();
 }
 
 export async function renderSceneGraphicClip(
@@ -278,7 +238,6 @@ export async function renderSceneGraphicClip(
 
   const fps = opts?.fps ?? 30;
   const durationSec = Math.max(0.2, cue.endSec - cue.startSec);
-  const totalFrames = Math.max(1, Math.round(durationSec * fps));
   const geo = resolveSlotGeometry(cue, frame, true);
   const canvas = createCanvas(geo.slotW, geo.slotH);
   const ctx = canvas.getContext("2d");
@@ -287,46 +246,20 @@ export async function renderSceneGraphicClip(
 
   const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
   const tmpPath = `${resolvedOut}.tmp.${process.pid}.mp4`;
-  const args = buildFfmpegRawPipeArgs(
-    geo.slotW,
-    geo.slotH,
-    fps,
-    tmpPath,
-    opts?.preset ?? "ultrafast",
-    opts?.crf ?? 14,
-  );
+  const args = buildFfmpegRawPipeArgs(geo.slotW, geo.slotH, fps, tmpPath, opts?.preset ?? "ultrafast", opts?.crf ?? 14);
   const child = spawn(ffmpegBin, args, {
     stdio: ["pipe", "ignore", "pipe"],
     ...(opts?.workDir !== undefined ? { cwd: opts.workDir } : {}),
   });
 
   let stderr = "";
-  child.stderr.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString();
-  });
-
+  child.stderr.on("data", (chunk: Buffer) => { stderr += chunk.toString(); });
   const exitPromise = waitForFfmpegExit(child, ffmpegBin, () => stderr);
   let writeError: Error | undefined;
-  child.stdin.on("error", (err) => {
-    writeError = err;
-  });
+  child.stdin.on("error", (err) => { writeError = err; });
 
   try {
-    await pipeSceneFrames(
-      ctx,
-      canvas,
-      measureCtx,
-      cue,
-      theme,
-      geo,
-      fps,
-      durationSec,
-      0,
-      totalFrames,
-      child.stdin,
-      () => writeError,
-      image,
-    );
+    await pipeAllSceneFrames(ctx, canvas, measureCtx, cue, theme, geo, fps, durationSec, child.stdin, () => writeError, image);
     await exitPromise;
     await rename(tmpPath, resolvedOut);
   } catch (err) {
@@ -335,6 +268,5 @@ export async function renderSceneGraphicClip(
     await unlink(tmpPath).catch(() => undefined);
     throw err;
   }
-
   return resolvedOut;
 }

@@ -231,50 +231,38 @@ function validateCalloutReferences(
   }
 }
 
+function addUnknownNodeIssue(
+  ctx: z.RefinementCtx,
+  path: (string | number)[],
+  message: string,
+): void {
+  ctx.addIssue({ code: "custom", path, message });
+}
+
 function validateStoryReferences(
   story: IsometricStoryConfig | undefined,
   nodeIds: ReadonlySet<string>,
   ctx: z.RefinementCtx,
 ): void {
   if (!story) return;
-  for (let i = 0; i < story.chatBubbles.length; i += 1) {
-    const b = story.chatBubbles[i];
-    if (b && !nodeIds.has(b.targetNodeId)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["story", "chatBubbles", i, "targetNodeId"],
-        message: `ChatBubble references unknown target node "${b.targetNodeId}"`,
-      });
+  story.chatBubbles.forEach((b, i) => {
+    if (!nodeIds.has(b.targetNodeId)) {
+      addUnknownNodeIssue(ctx, ["story", "chatBubbles", i, "targetNodeId"], `ChatBubble references unknown target node "${b.targetNodeId}"`);
     }
-  }
-  for (let i = 0; i < story.travelingBadges.length; i += 1) {
-    const badge = story.travelingBadges[i];
-    if (!badge) continue;
+  });
+  story.travelingBadges.forEach((badge, i) => {
     if (!nodeIds.has(badge.from)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["story", "travelingBadges", i, "from"],
-        message: `TravelingBadge references unknown source node "${badge.from}"`,
-      });
+      addUnknownNodeIssue(ctx, ["story", "travelingBadges", i, "from"], `TravelingBadge references unknown source node "${badge.from}"`);
     }
     if (!nodeIds.has(badge.to)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["story", "travelingBadges", i, "to"],
-        message: `TravelingBadge references unknown target node "${badge.to}"`,
-      });
+      addUnknownNodeIssue(ctx, ["story", "travelingBadges", i, "to"], `TravelingBadge references unknown target node "${badge.to}"`);
     }
-  }
-  for (let i = 0; i < story.hudChips.length; i += 1) {
-    const chip = story.hudChips[i];
-    if (chip?.connectFrom && !nodeIds.has(chip.connectFrom)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["story", "hudChips", i, "connectFrom"],
-        message: `HudChip references unknown source node "${chip.connectFrom}"`,
-      });
+  });
+  story.hudChips.forEach((chip, i) => {
+    if (chip.connectFrom && !nodeIds.has(chip.connectFrom)) {
+      addUnknownNodeIssue(ctx, ["story", "hudChips", i, "connectFrom"], `HudChip references unknown source node "${chip.connectFrom}"`);
     }
-  }
+  });
 }
 
 function validateDiagramReferences(diagram: IsometricDiagramBase, ctx: z.RefinementCtx): void {
