@@ -30,6 +30,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Inspect `ve schema scenes --json` and author `scenes.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.
    - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`. For story-driven 3D diagrams with Yoga HUD cards, chat bubbles, confidence meters, and state keyframes, read [`.agents/skills/isometric-story-diagram/SKILL.md`](./.agents/skills/isometric-story-diagram/SKILL.md) first.
    - **Custom Video Graphics:** When generating custom, topic-driven 2D/3D animations or motion graphics from scratch with `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg`, read [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) first.
-4. **Render & Review Loop (CLI + Web Editor):**
-   - `ve produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`
-   - Open `ve edit <workdir> --tunnel` (optional Cloudflare Quick Tunnel URL for remote review) to review with background chunk pipelining (`Bg Render` / `Fast Export`); spatial frame-pinned comments save annotated PNGs (`feedback/<id>.png`) inspectable via `ve feedback list <workdir> --json` and `ve feedback resolve <id> <workdir>`.
+4. **Pre-Render Review & Final Render Loop (CLI + Web Editor):**
+   - Stage `render-props.json` without waiting for a full MP4 render: `ve produce <input> --no-llm --plan-only --no-open-editor --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ...`
+   - Open `ve edit <workdir> --tunnel` (optional Cloudflare Quick Tunnel URL for remote review) so the user can inspect the timeline and leave spatial frame-pinned comments (`feedback/<id>.png`), then read/apply them via `ve feedback list <workdir> --json` and `ve feedback resolve <id> <workdir>`.
+   - Final render once approved: `ve produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`

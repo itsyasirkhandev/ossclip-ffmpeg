@@ -61,6 +61,7 @@ export function registerProduceOptions(cmd: Command): Command {
     .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--no-render", "stop after writing production.json / render props")
+    .option("--plan-only", "alias for --no-render: write render-props.json and scene assets without rendering")
     .option(
       "--mezzanine",
       "re-encode a dense-keyframe mezzanine file before rendering (default: off)",
@@ -507,7 +508,8 @@ export function parseProduceCommandOpts(
   const { whisperLanguage, whisperBackend, groq } = parseWhisperFlags(opts);
   const sortExplicit = command.getOptionValueSource("sort") === "cli";
   const jumpCuts = jumpCutsFlag(opts.addJumpCuts, command.getOptionValueSource("jumpCuts") === "cli");
-  const { render, openEditor } = reviewFlag(opts.review === true, opts.render, opts.openEditor);
+  const renderRequested = opts.planOnly === true ? false : opts.render;
+  const { render, openEditor } = reviewFlag(opts.review === true, renderRequested, opts.openEditor);
   const aspect = resolveAspectFlag(opts.aspect);
 
   const produceOpts: ProduceOptions = {
