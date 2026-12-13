@@ -1,12 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Transcript } from "../schema";
 import { mergeChunkTranscripts, planAudioChunks } from "./groq-chunking";
 
 describe("planAudioChunks", () => {
   it("returns a single chunk for short audio", () => {
-    expect(planAudioChunks(180)).toEqual([
-      { index: 0, startSec: 0, durationSec: 180 },
-    ]);
+    expect(planAudioChunks(180)).toEqual([{ index: 0, startSec: 0, durationSec: 180 }]);
   });
 
   it("splits 20-minute audio into multiple chunks with exact end coverage", () => {

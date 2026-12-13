@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { loadConfig } from "@ossclip/core";
 import { defaultTheme } from "@ossclip/core/browser";
 import { renderCover } from "../src";
@@ -112,9 +112,7 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
     });
     expect(graph.videoOutLabel).toBe("[vout]");
     expect(graph.audioOutLabel).toBe("[aout]");
-    expect(graph.filterComplex).toContain(
-      "[0:v]trim=start=1.7659,setpts=PTS-STARTPTS[vhead]",
-    );
+    expect(graph.filterComplex).toContain("[0:v]trim=start=1.7659,setpts=PTS-STARTPTS[vhead]");
     expect(graph.filterComplex).toContain(
       "[0:a]atrim=start=1.7659,asetpts=PTS-STARTPTS,aresample=async=1[aout]",
     );
@@ -141,10 +139,33 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
         },
       ],
       overlays: [
-        { filePath: "/pub/logo.png", atSec: 4, endSec: 6, look: "overlay", x: 100, y: 100, w: 200, h: 200 },
-        { filePath: "/pub/anim.gif", atSec: 7, endSec: 9, look: "overlay", x: 100, y: 100, w: 200, h: 200 },
+        {
+          filePath: "/pub/logo.png",
+          atSec: 4,
+          endSec: 6,
+          look: "overlay",
+          x: 100,
+          y: 100,
+          w: 200,
+          h: 200,
+        },
+        {
+          filePath: "/pub/anim.gif",
+          atSec: 7,
+          endSec: 9,
+          look: "overlay",
+          x: 100,
+          y: 100,
+          w: 200,
+          h: 200,
+        },
       ],
-      coverInVideo: { filePath: "/pub/cover.png", durationSec: 0.4, fadeStartSec: 0.2, fadeDurSec: 0.2 },
+      coverInVideo: {
+        filePath: "/pub/cover.png",
+        durationSec: 0.4,
+        fadeStartSec: 0.2,
+        fadeDurSec: 0.2,
+      },
     });
 
     expect(graph.sceneGraphicInputs.every((i) => !i.loop)).toBe(true);
@@ -169,33 +190,43 @@ describe("ffmpeg-renderer filtergraph & argv construction", () => {
 });
 
 describe("generateCoverAss (native cover banner)", () => {
-  it.skipIf(!hasFfmpeg)("renders a cover JPEG with banner overlay via FFmpeg without Remotion", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-test-"));
-    try {
-      const framePath = join(dir, "frame.png");
-      const outPath = join(dir, "out.cover.jpg");
-      const cfg = loadConfig();
-      const ffmpeg = cfg.ffmpegPath || "ffmpeg";
-      execFileSync(ffmpeg, [
-        "-v", "error", "-y",
-        "-f", "lavfi", "-i", "color=c=blue:s=360x640:d=1",
-        "-frames:v", "1", framePath,
-      ]);
+  it.skipIf(!hasFfmpeg)(
+    "renders a cover JPEG with banner overlay via FFmpeg without Remotion",
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-test-"));
+      try {
+        const framePath = join(dir, "frame.png");
+        const outPath = join(dir, "out.cover.jpg");
+        const cfg = loadConfig();
+        const ffmpeg = cfg.ffmpegPath || "ffmpeg";
+        execFileSync(ffmpeg, [
+          "-v",
+          "error",
+          "-y",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=blue:s=360x640:d=1",
+          "-frames:v",
+          "1",
+          framePath,
+        ]);
 
-      await renderCover(
-        {
-          frameFileName: "frame.png",
-          text: "TEST COVER",
-          theme: defaultTheme,
-          frame: { width: 360, height: 640 },
-        },
-        { publicDir: dir, outPath },
-      );
+        await renderCover(
+          {
+            frameFileName: "frame.png",
+            text: "TEST COVER",
+            theme: defaultTheme,
+            frame: { width: 360, height: 640 },
+          },
+          { publicDir: dir, outPath },
+        );
 
-      expect(existsSync(outPath)).toBe(true);
-      expect(statSync(outPath).size).toBeGreaterThan(1000);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
+        expect(existsSync(outPath)).toBe(true);
+        expect(statSync(outPath).size).toBeGreaterThan(1000);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  );
 });

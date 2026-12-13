@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { takeWindows, sliceWavArgs, stitchTakeTranscripts } from "../src/transcribe/take-transcripts";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  takeWindows,
+  sliceWavArgs,
+  stitchTakeTranscripts,
+} from "../src/transcribe/take-transcripts";
 
 describe("takeWindows", () => {
   it("tiles the concat timeline with each clip's duration", () => {
@@ -96,10 +100,14 @@ describe("sliceWavArgs", () => {
   it("seeks after -i so the cut is sample-accurate", () => {
     expect(sliceWavArgs("/w/audio.wav", "/w/clip-1.wav", { startSec: 5.3, endSec: 10.9 })).toEqual([
       "-y",
-      "-i", "/w/audio.wav",
-      "-ss", "5.3",
-      "-t", "5.6",
-      "-c:a", "pcm_s16le",
+      "-i",
+      "/w/audio.wav",
+      "-ss",
+      "5.3",
+      "-t",
+      "5.6",
+      "-c:a",
+      "pcm_s16le",
       "/w/clip-1.wav",
     ]);
   });

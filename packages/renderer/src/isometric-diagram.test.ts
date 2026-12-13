@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ISOMETRIC_NODE_KINDS,
   IsometricDiagramSchema,
@@ -91,9 +91,7 @@ function makeSampleDiagramInput(): IsometricDiagramInput {
 }
 
 function extractNodeOpacity(svg: string, nodeId: string): number {
-  const match = svg.match(
-    new RegExp(`data-node-id="${nodeId}"[^>]*opacity="([^"]+)"`),
-  );
+  const match = svg.match(new RegExp(`data-node-id="${nodeId}"[^>]*opacity="([^"]+)"`));
   if (!match?.[1]) {
     throw new Error(`Missing opacity attribute for node "${nodeId}"`);
   }

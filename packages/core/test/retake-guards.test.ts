@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { analyze } from "../src/analyze";
 import { findBloopSpans } from "../src/blooper";
 import { buildCutlist } from "../src/cutlist";
@@ -60,7 +60,9 @@ describe("findRetakeGroups: hallucination guard", () => {
     expect(g.hallucinated).toHaveLength(1);
     expect(g.hallucinated[0]!.silenceFrac).toBeGreaterThanOrEqual(HALLUCINATION_SILENCE_FRAC);
     // The real, early take is what survives.
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That is the exit condition.",
+    );
   });
 
   it("field case: a real take early, hallucinated repeats later — keep-last must not elect the hallucination", () => {
@@ -101,7 +103,9 @@ describe("findRetakeGroups: hallucination guard", () => {
     // earlier duplicate of the hallucinated "last" instance.
     expect(g.cuts).toEqual([]);
     expect(g.hallucinated).toHaveLength(2);
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That is the exit condition.",
+    );
     expect(g.kept!.startWord).toBe(5);
   });
 
@@ -140,7 +144,9 @@ describe("findRetakeGroups: hallucination guard", () => {
     expect(g.hallucinated).toEqual([]);
     expect(g.cuts).toHaveLength(1);
     expect(g.cuts[0]!.similarity).toBeGreaterThanOrEqual(RETAKE_SIM_THRESHOLD);
-    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe("That is the exit condition.");
+    expect(wordsIn(transcript, g.kept!.startWord, g.kept!.endWord)).toBe(
+      "That is the exit condition.",
+    );
     expect(g.kept!.startWord).toBe(5);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   balancedSum,
   compressArgs,
@@ -26,9 +26,12 @@ describe("silenceDetectArgs", () => {
     expect(silenceDetectArgs("/w/audio.wav")).toEqual([
       "-hide_banner",
       "-nostats",
-      "-i", "/w/audio.wav",
-      "-af", "silencedetect=n=-35dB:d=0.35",
-      "-f", "null",
+      "-i",
+      "/w/audio.wav",
+      "-af",
+      "silencedetect=n=-35dB:d=0.35",
+      "-f",
+      "null",
       "-",
     ]);
   });
@@ -72,7 +75,15 @@ describe("parseSilences", () => {
 
 describe("speechRuns", () => {
   it("is the gaps between silences, inside the audio", () => {
-    expect(speechRuns([{ start: 0, end: 1 }, { start: 3, end: 4 }], 6)).toEqual([
+    expect(
+      speechRuns(
+        [
+          { start: 0, end: 1 },
+          { start: 3, end: 4 },
+        ],
+        6,
+      ),
+    ).toEqual([
       { startSec: 1, endSec: 3 },
       { startSec: 4, endSec: 6 },
     ]);
@@ -86,10 +97,18 @@ describe("speechRuns", () => {
 describe("silencesInWindow", () => {
   it("clips silences to a take and puts them on the take's clock", () => {
     const out = silencesInWindow(
-      [{ start: 1, end: 2 }, { start: 9, end: 12 }, { start: 14, end: 15 }, { start: 30, end: 31 }],
+      [
+        { start: 1, end: 2 },
+        { start: 9, end: 12 },
+        { start: 14, end: 15 },
+        { start: 30, end: 31 },
+      ],
       { startSec: 10, endSec: 20 },
     );
-    expect(out).toEqual([{ start: 0, end: 2 }, { start: 4, end: 5 }]);
+    expect(out).toEqual([
+      { start: 0, end: 2 },
+      { start: 4, end: 5 },
+    ]);
   });
 });
 
@@ -143,14 +162,18 @@ describe("compressArgs", () => {
       args: [
         "-y",
         "-hide_banner",
-        "-i", "/w/audio.wav",
+        "-i",
+        "/w/audio.wav",
         "-af",
         "asetnsamples=n=160:p=0," +
           "aselect='between(t,0.845,2.145)+between(t,4.845,7.145)'," +
           "asetpts=N/SR/TB",
-        "-ar", "16000",
-        "-ac", "1",
-        "-c:a", "pcm_s16le",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        "-c:a",
+        "pcm_s16le",
         "/w/audio-speech.wav",
       ],
     });
@@ -196,7 +219,9 @@ describe("balancedSum", () => {
     expect(depth).toBe(0);
     expect(deepest).toBeLessThanOrEqual(11);
     // Every term once, in order.
-    expect(sum.replace(/[()]/g, "").split("+")).toEqual(Array.from({ length: 1500 }, (_, k) => `t${k}`));
+    expect(sum.replace(/[()]/g, "").split("+")).toEqual(
+      Array.from({ length: 1500 }, (_, k) => `t${k}`),
+    );
   });
 });
 
@@ -247,11 +272,15 @@ describe("remapWords", () => {
     // Caption retime, ATS take 2026-12-03: the cut's decode stamped "Now"
     // 7 ms before a join and 150 ms after it. Pinned to the segment it starts
     // in, it became a 20 ms word a beat before it is spoken.
-    const [w] = remapWords([{ text: "Now", start: 1.293, end: 1.45 }], plan, { straddle: "majority" });
+    const [w] = remapWords([{ text: "Now", start: 1.293, end: 1.45 }], plan, {
+      straddle: "majority",
+    });
     expect(w!.start).toBeCloseTo(4.85, 9);
     expect(w!.end).toBeCloseTo(5.0, 9);
     // Mostly before the splice: stays where it starts, as without the option.
-    const [v] = remapWords([{ text: "designer", start: 1.1, end: 1.35 }], plan, { straddle: "majority" });
+    const [v] = remapWords([{ text: "designer", start: 1.1, end: 1.35 }], plan, {
+      straddle: "majority",
+    });
     expect(v!.start).toBeCloseTo(1.95, 9);
     expect(v!.end).toBeCloseTo(2.15, 9);
   });
@@ -309,7 +338,13 @@ describe("shouldCompress", () => {
 describe("takeCompressionPlans", () => {
   it("plans each take on its own clock, or null to decode it as today", () => {
     const takes = [run(0, 60), run(60, 80)];
-    const plans = takeCompressionPlans([{ start: 20, end: 30 }, { start: 65, end: 66 }], takes);
+    const plans = takeCompressionPlans(
+      [
+        { start: 20, end: 30 },
+        { start: 65, end: 66 },
+      ],
+      takes,
+    );
     expect(plans).toHaveLength(2);
     expect(plans[0]).toEqual([seg(0, 20.15, 0), seg(29.85, 60, 20.15)]);
     expect(plans[1]).toBeNull();

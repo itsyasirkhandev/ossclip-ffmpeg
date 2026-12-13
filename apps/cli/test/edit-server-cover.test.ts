@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -77,7 +77,9 @@ describe("cover endpoints (editor panel, 2026-08-19)", () => {
     close = server.close;
     expect((await fetch(`${server.url}/api/cover`)).status).toBe(409);
     expect((await fetch(`${server.url}/api/cover/image`)).status).toBe(409);
-    expect((await fetch(`${server.url}/api/cover/regenerate`, { method: "POST" })).status).toBe(409);
+    expect((await fetch(`${server.url}/api/cover/regenerate`, { method: "POST" })).status).toBe(
+      409,
+    );
     expect((await fetch(`${server.url}/api/cover/preview`, { method: "POST" })).status).toBe(409);
     expect((await fetch(`${server.url}/api/cover/preview-image`)).status).toBe(409);
   });
@@ -100,9 +102,7 @@ describe("cover endpoints (editor panel, 2026-08-19)", () => {
     expect(body.outPath).toBe(coverOut);
     // The ts is the FILE's mtime, not now() — the URL changes exactly when
     // the file does.
-    expect(body.imageUrl).toBe(
-      `/api/cover/image?ts=${Math.round(statSync(coverOut).mtimeMs)}`,
-    );
+    expect(body.imageUrl).toBe(`/api/cover/image?ts=${Math.round(statSync(coverOut).mtimeMs)}`);
     const img = await fetch(`${server.url}/api/cover/image`);
     expect(img.status).toBe(200);
     expect(img.headers.get("content-type")).toBe("image/jpeg");
@@ -142,8 +142,12 @@ describe("cover endpoints (editor panel, 2026-08-19)", () => {
   it("regenerate: renders through the seam, rewrites cover.json, busts the image URL", async () => {
     const { dir, coverOut } = await coverWorkdir();
     await writeProvenance(dir, coverOut);
-    const calls: Array<{ frameFileName: string; text: string; outPath: string; publicDir: string }> =
-      [];
+    const calls: Array<{
+      frameFileName: string;
+      text: string;
+      outPath: string;
+      publicDir: string;
+    }> = [];
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,
@@ -436,4 +440,3 @@ describe("cover endpoints (editor panel, 2026-08-19)", () => {
     expect(((await res.json()) as { cutlist: unknown[] }).cutlist).toEqual([]);
   });
 });
-

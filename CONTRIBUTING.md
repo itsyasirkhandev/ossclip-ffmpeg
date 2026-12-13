@@ -5,28 +5,29 @@ Thanks for looking. This is a small, opinionated project — the fastest way to 
 ## Get it running
 
 ```sh
-pnpm install
-pnpm build            # builds the editor page (`ossclip edit` serves it)
-pnpm ossclip doctor   # checks ffmpeg, whisper-cli, the model, a provider key
+bun install
+bun run build            # builds the editor page (`ossclip edit` serves it)
+bun run ossclip doctor   # checks ffmpeg, whisper-cli, the model, a provider key
 ```
 
-`doctor` is the fast answer to "why did that fail" — it prints the exact fix per missing prerequisite. You need `ffmpeg`/`ffprobe`, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with a ggml model, and Node ≥ 22. `pnpm ossclip setup` provisions the missing pieces into `~/.ossclip` if you'd rather not install them yourself. An LLM key is needed only for `--produce`; the cut-and-caption path is fully offline.
+`doctor` is the fast answer to "why did that fail" — it prints the exact fix per missing prerequisite. You need `ffmpeg`/`ffprobe`, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with a ggml model, and Node ≥ 22. `bun run ossclip setup` provisions the missing pieces into `~/.ossclip` if you'd rather not install them yourself. An LLM key is needed only for `--produce`; the cut-and-caption path is fully offline.
 
 Run the pipeline on your own footage:
 
 ```sh
-pnpm ossclip produce input.mp4 --produce -o out.mp4
-pnpm ossclip edit "<work directory>"
+bun run ossclip produce input.mp4 --produce -o out.mp4
+bun run ossclip edit "<work directory>"
 ```
 
 ## Verify before you push
 
 ```sh
-pnpm typecheck
-pnpm test                                          # unit tests (vitest)
-pnpm check:fallow:audit                            # dead code, duplication & complexity audit
-pnpm check:react:changed                           # React Doctor check on changed files
-pnpm --filter @ossclip/editor exec playwright test # editor e2e (needs `pnpm build` first)
+bun run typecheck
+bun run check                                      # Vite+ format & lint checks
+bun run test                                       # unit tests (Vite+ / Vitest)
+bun run check:fallow:audit                         # dead code, duplication & complexity audit
+bun run check:react:changed                        # React Doctor check on changed files
+bun --filter @ossclip/editor exec playwright test  # editor e2e (needs `bun run build` first)
 ```
 
 CI runs these checks on every PR. The e2e suite drives a real edit server against a fixture workdir; it is the only thing that catches a broken gesture, so please run it if you touched `apps/editor`.

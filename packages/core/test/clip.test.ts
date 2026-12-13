@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { MockProvider } from "../src/producer/mock";
 import { produceScenes } from "../src/producer/index";
 import { TimeMap } from "../src/timemap";
@@ -167,7 +167,9 @@ describe("slicing (§93.1: slice, then run the pipeline unchanged)", () => {
       { startWord: 219, endWord: 220, heard: "e", correction: "f", applied: true }, // straddles the end
     ];
     const out = sliceRepairs(repairs, 100, 120);
-    expect(out).toEqual([{ startWord: 10, endWord: 11, heard: "c", correction: "d", applied: true }]);
+    expect(out).toEqual([
+      { startWord: 10, endWord: 11, heard: "c", correction: "d", applied: true },
+    ]);
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { SceneCue } from "@ossclip/core";
 import {
   captionAnchorAvoiding,
@@ -24,7 +24,9 @@ describe("routing around burned-in source text (FINDINGS §26)", () => {
       const plan = routeAroundSourceText([cue("a", "video-top", component)], TITLE_BAND);
       for (const c of plan.cues) {
         const slot = layoutSlots(c.layout).graphic!;
-        expect(overlapFraction(slot, TITLE_BAND), `${component} overlaps`).toBeLessThanOrEqual(0.12);
+        expect(overlapFraction(slot, TITLE_BAND), `${component} overlaps`).toBeLessThanOrEqual(
+          0.12,
+        );
       }
     }
   });
@@ -37,8 +39,9 @@ describe("captions around burned-in source text (FINDINGS §26)", () => {
     const onTopOfCaptions = [{ y: base - 0.06, h: 0.12 }];
     const moved = captionAnchorAvoiding(layout, onTopOfCaptions);
     expect(moved).not.toBe(base);
-    expect(overlapFraction({ y: moved - CAPTION_HALF_BAND, h: CAPTION_HALF_BAND * 2 }, onTopOfCaptions))
-      .toBe(0);
+    expect(
+      overlapFraction({ y: moved - CAPTION_HALF_BAND, h: CAPTION_HALF_BAND * 2 }, onTopOfCaptions),
+    ).toBe(0);
   });
 });
 

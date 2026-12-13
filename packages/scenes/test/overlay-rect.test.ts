@@ -1,9 +1,5 @@
-import { describe, expect, it } from "vitest";
-import {
-  overlayBoxForCue,
-  overlayFits,
-  overlayRect,
-} from "../src/overlay-rect";
+import { describe, expect, it } from "vite-plus/test";
+import { overlayBoxForCue, overlayFits, overlayRect } from "../src/overlay-rect";
 import {
   CAPTION_HALF_BAND,
   LANDSCAPE_FRAME,
@@ -23,7 +19,7 @@ describe("overlayRect", () => {
         const r = overlayRect({ frame, captionTop });
         expect(r.y).toBeGreaterThanOrEqual(safe.top - EPS);
         expect(r.y + r.h).toBeLessThanOrEqual(1 - safe.bottom + EPS);
-        expect(r.h * frame.height).toBeLessThanOrEqual((frame.width / 3) + EPS);
+        expect(r.h * frame.height).toBeLessThanOrEqual(frame.width / 3 + EPS);
       }
     }
     const low = overlayRect({ frame: PORTRAIT_FRAME, captionTop: 0.95 });
@@ -66,7 +62,14 @@ describe("overlayRect", () => {
 describe("overlayBoxForCue", () => {
   it("clears the HIGHEST caption top seen over the window, so the box never hops", () => {
     const captionTopAt = (t: number) => (t < 1.5 ? 0.66 : 0.5);
-    const r = overlayBoxForCue({ atSec: 1, endSec: 2.5 }, 30, PORTRAIT_FRAME, captionTopAt, () => undefined, () => null);
+    const r = overlayBoxForCue(
+      { atSec: 1, endSec: 2.5 },
+      30,
+      PORTRAIT_FRAME,
+      captionTopAt,
+      () => undefined,
+      () => null,
+    );
     expect(r).toEqual(overlayRect({ frame: PORTRAIT_FRAME, captionTop: 0.5 }));
   });
 });

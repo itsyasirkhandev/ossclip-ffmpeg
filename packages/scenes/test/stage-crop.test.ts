@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { SceneCue } from "@ossclip/core";
 import {
   COVER_GRID_RECT,
@@ -67,7 +67,10 @@ describe("freeBands", () => {
   const range = { start: 0, end: 1 };
 
   it("merges overlapping blockers instead of emitting a phantom gap", () => {
-    const bands = freeBands(range, [{ y: 0.2, h: 0.3 }, { y: 0.3, h: 0.3 }]);
+    const bands = freeBands(range, [
+      { y: 0.2, h: 0.3 },
+      { y: 0.3, h: 0.3 },
+    ]);
     expect(bands).toHaveLength(2);
     expect(bands[0]!.start).toBeCloseTo(0.6, 9);
     expect(bands[1]!.end).toBeCloseTo(0.2, 9);
@@ -115,7 +118,13 @@ describe("crop avoids slicing burned-in text (FINDINGS §36)", () => {
 
 describe("plain cues are invisible to the stage morph (PLAN 2026-07-30 Task A)", () => {
   const graphic = cue("video-top", 2, 5);
-  const plain: SceneCue = { id: "take-0", kind: "plain", layout: "full-bleed", startSec: 5, endSec: 12 };
+  const plain: SceneCue = {
+    id: "take-0",
+    kind: "plain",
+    layout: "full-bleed",
+    startSec: 5,
+    endSec: 12,
+  };
 
   it("videoSlotAt with a flush plain neighbour matches today's cue↔gap everywhere", () => {
     for (let t = 0; t <= 12; t += 0.05) {

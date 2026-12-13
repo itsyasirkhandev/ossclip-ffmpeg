@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import type {
   LoadedLibraryEntry,
   LoadedSfxSound,
@@ -71,13 +71,23 @@ describe("priorOverlayPlan (the matched plan a --scenes replay carries)", () => 
 
   it("an overlays block the schema rejects → undefined, never a cast", () => {
     // A hand-edited look of "CARD" must not reach the renderer as a look.
-    const bad = { overlays: { entries: [snap], placements: [{ id: "gde@3", entryId: "gde", word: 3, look: "CARD", source: "match" }] } };
+    const bad = {
+      overlays: {
+        entries: [snap],
+        placements: [{ id: "gde@3", entryId: "gde", word: 3, look: "CARD", source: "match" }],
+      },
+    };
     expect(priorOverlayPlan(workdirWith(JSON.stringify(bad)))).toBeUndefined();
   });
 
   it("valid → parsed", () => {
-    const overlays = { entries: [snap], placements: [{ id: "gde@3", entryId: "gde", word: 3, source: "match" }] };
-    expect(priorOverlayPlan(workdirWith(JSON.stringify({ version: 1, overlays })))).toEqual(overlays);
+    const overlays = {
+      entries: [snap],
+      placements: [{ id: "gde@3", entryId: "gde", word: 3, source: "match" }],
+    };
+    expect(priorOverlayPlan(workdirWith(JSON.stringify({ version: 1, overlays })))).toEqual(
+      overlays,
+    );
   });
 });
 
@@ -90,7 +100,13 @@ describe("snapshotEntry", () => {
   });
 
   it("writes no look/sound keys the entry does not have, so production.json stays minimal", () => {
-    expect(Object.keys(snapshotEntry(libraryEntry("/lib")))).toEqual(["id", "name", "names", "kind", "ext"]);
+    expect(Object.keys(snapshotEntry(libraryEntry("/lib")))).toEqual([
+      "id",
+      "name",
+      "names",
+      "kind",
+      "ext",
+    ]);
   });
 
   it("a JPEG snapshots as ext jpg (the sniffed format, never the source name)", () => {
@@ -171,7 +187,16 @@ describe("stageSfxSounds (the one stager sfx and overlay pops share)", () => {
   const sound = (dir: string, id: string): LoadedSfxSound => {
     const absPath = join(dir, `${id}.mp3`);
     writeFileSync(absPath, id);
-    return { id, kind: "sound", file: `${id}.mp3`, whenToUse: "x", tags: [], gain: 1, absPath, packName: "p" };
+    return {
+      id,
+      kind: "sound",
+      file: `${id}.mp3`,
+      whenToUse: "x",
+      tags: [],
+      gain: 1,
+      absPath,
+      packName: "p",
+    };
   };
   const cue = (soundFile: string): SfxCue => ({ soundFile, atSec: 1, gain: 1 });
 
@@ -200,7 +225,13 @@ describe("stageSfxSounds (the one stager sfx and overlay pops share)", () => {
 });
 
 describe("formatOverlayAccounting (the spec §CLI line)", () => {
-  const fb: OverlayEntrySnapshot = { id: "fb", name: "Firebase", names: ["Firebase"], kind: "logo", ext: "png" };
+  const fb: OverlayEntrySnapshot = {
+    id: "fb",
+    name: "Firebase",
+    names: ["Firebase"],
+    kind: "logo",
+    ext: "png",
+  };
   const applied = {
     entries: [snap, fb],
     placements: [
@@ -218,11 +249,17 @@ describe("formatOverlayAccounting (the spec §CLI line)", () => {
     atSec,
     endSec: atSec + 1.5,
   });
-  const issue = (placement: string, reason: OverlayIssue["reason"]): OverlayIssue => ({ placement, reason, issue: "x" });
+  const issue = (placement: string, reason: OverlayIssue["reason"]): OverlayIssue => ({
+    placement,
+    reason,
+    issue: "x",
+  });
 
   it("names the placed entries once each, in play order", () => {
     const cues = [cueOf("fb@9", 2), cueOf("gde@3", 5), cueOf("u1", 9)];
-    expect(formatOverlayAccounting(applied, cues, [], 0)).toBe("overlays: 3 placed (Firebase, Google Developers Expert), 0 skipped");
+    expect(formatOverlayAccounting(applied, cues, [], 0)).toBe(
+      "overlays: 3 placed (Firebase, Google Developers Expert), 0 skipped",
+    );
   });
 
   it("skipped = matcher drops + resolver drops; moved-forward and unknown-sound overlays still render", () => {
@@ -239,6 +276,8 @@ describe("formatOverlayAccounting (the spec §CLI line)", () => {
   });
 
   it("nothing placed → no name list", () => {
-    expect(formatOverlayAccounting(applied, [], [issue("gde@3", "unknown entry")], 0)).toBe("overlays: 0 placed, 1 skipped");
+    expect(formatOverlayAccounting(applied, [], [issue("gde@3", "unknown entry")], 0)).toBe(
+      "overlays: 0 placed, 1 skipped",
+    );
   });
 });

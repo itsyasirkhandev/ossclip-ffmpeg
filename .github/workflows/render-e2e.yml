@@ -44,12 +44,11 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       # Caching the toolchain is correct HERE and wrong in setup-e2e: that
       # workflow is the pin canary and must stay cold (§146). This one is
@@ -85,7 +84,7 @@ jobs:
       # tiny.en keeps the model download small — whisper never runs here.
       - name: provision the toolchain
         shell: bash
-        run: pnpm ossclip setup --model tiny.en --skip-llm --yes
+        run: bun run ossclip setup --model tiny.en --skip-llm --yes
 
       # `fixtures/*.mp4` is gitignored — `pnpm fixture` generates it from
       # espeak-ng, which is an apt one-liner on Linux and a yak shave on
@@ -113,7 +112,7 @@ jobs:
       - name: render it
         shell: bash
         run: |
-          pnpm ossclip produce "$PWD/sample.mp4" \
+          bun run ossclip produce "$PWD/sample.mp4" \
             --transcript "$PWD/fixtures/fixture.transcript.json" \
             --workdir "$PWD/wd" \
             -o "$PWD/out.mp4"

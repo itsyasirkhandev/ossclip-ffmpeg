@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { CaptionRangeEdit, CaptionWord } from "@ossclip/core/browser";
 import { findOccurrences, type FlatWord } from "../src/transcriptSelection";
 
@@ -61,7 +61,14 @@ describe("findOccurrences — single word", () => {
       // its whole-run guard. `rawWas` is the base text VERBATIM, for the
       // single-word route: `applyCaptionEdits` compares bytes, so an NFC
       // `was` would never match this decomposed word (2026-08-19 review).
-      { fromSrcStart: 12, toSrcStart: 12, fromIndex: 2, toIndex: 2, was: composed, rawWas: decomposed },
+      {
+        fromSrcStart: 12,
+        toSrcStart: 12,
+        fromIndex: 2,
+        toIndex: 2,
+        was: composed,
+        rawWas: decomposed,
+      },
     ]);
   });
 
@@ -94,7 +101,14 @@ describe("findOccurrences — multi-word runs", () => {
       ["world", 14],
     ]);
     expect(findOccurrences(words, 0, 1, none)).toEqual([
-      { fromSrcStart: 13, toSrcStart: 14, fromIndex: 3, toIndex: 4, was: "helo world", rawWas: "helo world" },
+      {
+        fromSrcStart: 13,
+        toSrcStart: 14,
+        fromIndex: 3,
+        toIndex: 4,
+        was: "helo world",
+        rawWas: "helo world",
+      },
     ]);
   });
 

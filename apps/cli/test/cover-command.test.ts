@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { CoverProvenanceSchema, type CoverProvenance } from "@ossclip/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   COVER_FRAME_BASENAME,
   coverDestination,

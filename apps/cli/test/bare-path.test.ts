@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 /**
  * 0.1.9 first-contact (2026-08-05): `ossclip "./Anyhropic c Compiler"` — a
@@ -32,7 +32,10 @@ const harness = async () => {
   return { program, getOut: () => out };
 };
 
-const stub = (program: { commands: readonly { name(): string; action(fn: never): unknown }[] }, name: string) => {
+const stub = (
+  program: { commands: readonly { name(): string; action(fn: never): unknown }[] },
+  name: string,
+) => {
   let captured: unknown[] | undefined;
   const cmd = program.commands.find((c) => c.name() === name);
   if (cmd === undefined) throw new Error(`the real program has no \`${name}\` command`);
@@ -49,9 +52,9 @@ describe("bare `ossclip <path>`", () => {
 
   it("a path that does not exist is a loud error naming what was tried — never the menu", async () => {
     const { program } = await harness();
-    await expect(
-      program.parseAsync(["node", "ossclip", "./no-such-path-xyz"]),
-    ).rejects.toThrow(/no such file or directory: \.\/no-such-path-xyz/);
+    await expect(program.parseAsync(["node", "ossclip", "./no-such-path-xyz"])).rejects.toThrow(
+      /no such file or directory: \.\/no-such-path-xyz/,
+    );
   });
 
   it("an existing directory routes into produce with the input pre-supplied", async () => {
@@ -90,9 +93,9 @@ describe("bare `ossclip <path>`", () => {
     const dirA = mkdtempSync(join(tmpdir(), "ossclip-bare-"));
     const { program } = await harness();
     stub(program, "produce");
-    await expect(
-      program.parseAsync(["node", "ossclip", dirA, "c", "Compiler"]),
-    ).rejects.toThrow(/too many arguments/);
+    await expect(program.parseAsync(["node", "ossclip", dirA, "c", "Compiler"])).rejects.toThrow(
+      /too many arguments/,
+    );
   });
 
   it("registered subcommand names win over path interpretation", async () => {

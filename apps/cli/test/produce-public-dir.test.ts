@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { planRenderPublicDir, planRenderSourceName } from "../src/produce";
 
 /**
@@ -52,9 +52,9 @@ describe("planRenderPublicDir", () => {
         work,
       }),
     ).toBe(work);
-    expect(planRenderPublicDir({ input, inputIsAnalysisInput: true, mezzanineWillBuild: false, work })).not.toBe(
-      "/Users/x/Downloads",
-    );
+    expect(
+      planRenderPublicDir({ input, inputIsAnalysisInput: true, mezzanineWillBuild: false, work }),
+    ).not.toBe("/Users/x/Downloads");
   });
 
   it("for a folder run, `input` is already inside `work` (source-concat.mp4), so the result is `work` either way", () => {
@@ -86,9 +86,9 @@ describe("planRenderSourceName", () => {
   });
 
   it("keeps the basename when the workdir's other entries are unrelated", () => {
-    expect(planRenderSourceName("take.mp4", new Set([...pipeline, "audio.wav", "transcript.json"]))).toBe(
-      "take.mp4",
-    );
+    expect(
+      planRenderSourceName("take.mp4", new Set([...pipeline, "audio.wav", "transcript.json"])),
+    ).toBe("take.mp4");
   });
 
   it("refuses a name produce will write into later, even though it is free on disk now", () => {
@@ -101,15 +101,20 @@ describe("planRenderSourceName", () => {
   });
 
   it("refuses a basename another file already holds (a leftover mezzanine, last run's link)", () => {
-    expect(planRenderSourceName("take.mp4", new Set([...pipeline, "take.mp4"]))).toBe("take.source.mp4");
+    expect(planRenderSourceName("take.mp4", new Set([...pipeline, "take.mp4"]))).toBe(
+      "take.source.mp4",
+    );
   });
 
   it("numbers further collisions rather than looping or reusing a taken name", () => {
-    expect(planRenderSourceName("take.mp4", new Set([...pipeline, "take.mp4", "take.source.mp4"]))).toBe(
-      "take.source2.mp4",
-    );
     expect(
-      planRenderSourceName("take.mp4", new Set([...pipeline, "take.mp4", "take.source.mp4", "take.source2.mp4"])),
+      planRenderSourceName("take.mp4", new Set([...pipeline, "take.mp4", "take.source.mp4"])),
+    ).toBe("take.source2.mp4");
+    expect(
+      planRenderSourceName(
+        "take.mp4",
+        new Set([...pipeline, "take.mp4", "take.source.mp4", "take.source2.mp4"]),
+      ),
     ).toBe("take.source3.mp4");
   });
 

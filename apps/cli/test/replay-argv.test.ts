@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { consumeReplayArgv, recordedProduceArgs, setReplayArgv } from "../src/replay-argv";
 import { produceArgv } from "../src/interactive/produce-argv";
 

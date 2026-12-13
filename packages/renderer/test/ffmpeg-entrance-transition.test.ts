@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-renderer";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
@@ -27,8 +27,12 @@ describe("FFmpeg scene entrance, transition, and TechBadge logo parity", () => {
       ],
     });
     expect(graph.filterComplex).toContain("fade=t=in:st=0:d=0.300:alpha=1");
-    expect(graph.filterComplex).toContain("scale=w='trunc((iw*(0.88+0.12*(1-pow(max(0,1-t/0.300),2))))/2)*2'");
-    expect(graph.filterComplex).toContain("overlay=x='100+(400-w)/2':y='200+(200-h)/2+round(18*pow(");
+    expect(graph.filterComplex).toContain(
+      "scale=w='trunc((iw*(0.88+0.12*(1-pow(max(0,1-t/0.300),2))))/2)*2'",
+    );
+    expect(graph.filterComplex).toContain(
+      "overlay=x='100+(400-w)/2':y='200+(200-h)/2+round(18*pow(",
+    );
   });
 
   it("applies slide-up and slide-left entrance offsets in overlay position", () => {
@@ -79,7 +83,12 @@ describe("FFmpeg scene entrance, transition, and TechBadge logo parity", () => {
       endSec: 3,
       layout: "lower-third",
       component: "TechBadge",
-      props: { title: "Convex", subtitle: "Realtime DB", icon: "cloud", logoUrl: "/api/library/file?id=convex" },
+      props: {
+        title: "Convex",
+        subtitle: "Realtime DB",
+        icon: "cloud",
+        logoUrl: "/api/library/file?id=convex",
+      },
     };
     const svg = renderSceneGraphicSvg(
       cue,
@@ -87,6 +96,6 @@ describe("FFmpeg scene entrance, transition, and TechBadge logo parity", () => {
       { width: 1080, height: 1920 },
       "data:image/png;base64,AAAA",
     );
-    expect(svg).toContain("<image href=\"data:image/png;base64,AAAA\"");
+    expect(svg).toContain('<image href="data:image/png;base64,AAAA"');
   });
 });

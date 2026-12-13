@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   dropSfxNearOverlays,
   OVERLAY_PUBLIC_SUBDIR,
@@ -19,7 +19,8 @@ import { TimeMap } from "../src/timemap";
 const say = (texts: string[]): { text: string; start: number; end: number }[] =>
   texts.map((text, i) => ({ text, start: i * 2, end: i * 2 + 0.4 }));
 
-const keepAll = (dur: number): TimeMap => new TimeMap([{ srcIn: 0, srcOut: dur, kind: "keep" } satisfies Segment]);
+const keepAll = (dur: number): TimeMap =>
+  new TimeMap([{ srcIn: 0, srcOut: dur, kind: "keep" } satisfies Segment]);
 
 /** Cut the source span [from, to] — every word inside it maps to null. */
 const cutting = (dur: number, from: number, to: number): TimeMap =>
@@ -29,10 +30,27 @@ const cutting = (dur: number, from: number, to: number): TimeMap =>
     { srcIn: to, srcOut: dur, kind: "keep" },
   ] satisfies Segment[]);
 
-const gde: OverlayEntrySnapshot = { id: "gde", name: "GDE", names: ["GDE"], kind: "logo", ext: "png" };
-const fb: OverlayEntrySnapshot = { id: "fb", name: "Firebase", names: ["Firebase"], kind: "logo", ext: "svg", look: "card" };
+const gde: OverlayEntrySnapshot = {
+  id: "gde",
+  name: "GDE",
+  names: ["GDE"],
+  kind: "logo",
+  ext: "png",
+};
+const fb: OverlayEntrySnapshot = {
+  id: "fb",
+  name: "Firebase",
+  names: ["Firebase"],
+  kind: "logo",
+  ext: "svg",
+  look: "card",
+};
 
-const match = (entryId: string, word: number, extra: Partial<OverlayPlacement> = {}): OverlayPlacement => ({
+const match = (
+  entryId: string,
+  word: number,
+  extra: Partial<OverlayPlacement> = {},
+): OverlayPlacement => ({
   id: `${entryId}@${word}`,
   entryId,
   word,
@@ -51,17 +69,39 @@ describe("overlayStagedFile", () => {
 });
 
 describe("resolveOverlayCues", () => {
-  const words = say(["so", "I", "became", "GDE", "and", "used", "Firebase", "a", "lot", "GDE", "end"]);
+  const words = say([
+    "so",
+    "I",
+    "became",
+    "GDE",
+    "and",
+    "used",
+    "Firebase",
+    "a",
+    "lot",
+    "GDE",
+    "end",
+  ]);
 
   it("resolves word start to output seconds; default duration 1.5 overlay / 2.0 card; entry.look default", () => {
     const out = resolveOverlayCues(
-      { entries: [gde, fb], placements: [match("gde", 3), match("fb", 6), match("gde", 9, { look: "card" })] },
+      {
+        entries: [gde, fb],
+        placements: [match("gde", 3), match("fb", 6), match("gde", 9, { look: "card" })],
+      },
       words,
       keepAll(30),
       30,
     );
     expect(out.cues).toEqual([
-      { id: "gde@3", file: "library/gde.png", kind: "logo", look: "overlay", atSec: 6, endSec: 7.5 },
+      {
+        id: "gde@3",
+        file: "library/gde.png",
+        kind: "logo",
+        look: "overlay",
+        atSec: 6,
+        endSec: 7.5,
+      },
       // fb's entry default is card → 2.0s.
       { id: "fb@6", file: "library/fb.svg", kind: "logo", look: "card", atSec: 12, endSec: 14 },
       // A placement's own look outranks the entry's.
@@ -94,14 +134,25 @@ describe("resolveOverlayCues", () => {
 
   it("match placement on a cut word falls forward to the next kept mention", () => {
     // Word 3 (6–6.4s) is cut; the next GDE is word 9 at source 18s → output 17s.
-    const out = resolveOverlayCues({ entries: [gde], placements: [match("gde", 3)] }, words, cutting(30, 5.5, 6.5), 29);
+    const out = resolveOverlayCues(
+      { entries: [gde], placements: [match("gde", 3)] },
+      words,
+      cutting(30, 5.5, 6.5),
+      29,
+    );
     expect(out.cues).toHaveLength(1);
     expect(out.cues[0]).toMatchObject({ id: "gde@3", atSec: 17, endSec: 18.5 });
     expect(out.issues.map((i) => [i.placement, i.reason])).toEqual([["gde@3", "moved forward"]]);
   });
 
   it("fall-forward skips a mention another entry's longer name claims (ruling R10)", () => {
-    const g: OverlayEntrySnapshot = { id: "google", name: "Google", names: ["Google"], kind: "logo", ext: "png" };
+    const g: OverlayEntrySnapshot = {
+      id: "google",
+      name: "Google",
+      names: ["Google"],
+      kind: "logo",
+      ext: "png",
+    };
     const ge: OverlayEntrySnapshot = {
       id: "gdexp",
       name: "Google Developers Expert",
@@ -118,7 +169,14 @@ describe("resolveOverlayCues", () => {
       19,
     );
     expect(out.cues).toEqual([
-      { id: "google@0", file: "library/google.png", kind: "logo", look: "overlay", atSec: 11, endSec: 12.5 },
+      {
+        id: "google@0",
+        file: "library/google.png",
+        kind: "logo",
+        look: "overlay",
+        atSec: 11,
+        endSec: 12.5,
+      },
     ]);
   });
 
@@ -131,7 +189,12 @@ describe("resolveOverlayCues", () => {
       { srcIn: 17.5, srcOut: 18.5, kind: "remove" },
       { srcIn: 18.5, srcOut: 30, kind: "keep" },
     ] satisfies Segment[]);
-    const out = resolveOverlayCues({ entries: [gde], placements: [match("gde", 3)] }, words, map, 28);
+    const out = resolveOverlayCues(
+      { entries: [gde], placements: [match("gde", 3)] },
+      words,
+      map,
+      28,
+    );
     expect(out.cues).toEqual([]);
     expect(out.issues.map((i) => [i.placement, i.reason])).toEqual([["gde@3", "cut word"]]);
   });
@@ -149,7 +212,12 @@ describe("resolveOverlayCues", () => {
   });
 
   it("endSec clamped to outputDurationSec", () => {
-    const out = resolveOverlayCues({ entries: [gde], placements: [match("gde", 9)] }, words, keepAll(30), 18.8);
+    const out = resolveOverlayCues(
+      { entries: [gde], placements: [match("gde", 9)] },
+      words,
+      keepAll(30),
+      18.8,
+    );
     expect(out.cues[0]).toMatchObject({ atSec: 18, endSec: 18.8 });
   });
 
@@ -172,7 +240,9 @@ describe("resolveOverlayCues", () => {
     );
     expect(out.cues.map((c) => c.id)).toEqual(["gde@3", "quiet@6", "gde@9", "u1"]);
     // The pop names its overlay, so a logo with no room can take its pop with it (I3).
-    expect(out.soundCues).toEqual([{ soundFile: "sfx/pop.mp3", atSec: 6, gain: 0.9, durationSec: 0.3, overlayId: "gde@3" }]);
+    expect(out.soundCues).toEqual([
+      { soundFile: "sfx/pop.mp3", atSec: 6, gain: 0.9, durationSec: 0.3, overlayId: "gde@3" },
+    ]);
     expect(out.issues.map((i) => [i.placement, i.reason])).toEqual([["u1", "unknown sound"]]);
   });
 

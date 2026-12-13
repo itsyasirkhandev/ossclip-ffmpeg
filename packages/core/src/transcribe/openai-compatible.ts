@@ -63,11 +63,11 @@ async function buildTranscribeForm(
   req: TranscribeRequest,
 ): Promise<FormData> {
   const { openAsBlob } = await import("node:fs");
-  const blob = await openAsBlob(audioPath, {
-    type: audioPath.endsWith(".ogg") ? "audio/ogg" : "audio/wav",
-  });
+  const mimeType = audioPath.endsWith(".ogg") ? "audio/ogg" : "audio/wav";
+  const blob = await openAsBlob(audioPath, { type: mimeType });
+  const fileName = basename(audioPath);
   const form = new FormData();
-  form.append("file", blob, basename(audioPath));
+  form.append("file", new File([blob], fileName, { type: mimeType }), fileName);
   form.append("model", model);
   form.append("response_format", "verbose_json");
   form.append("timestamp_granularities[]", "word");

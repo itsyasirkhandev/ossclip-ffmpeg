@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach, vi } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vite-plus/test";
 import { existsSync, statSync } from "node:fs";
 import { readFile, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -35,41 +35,85 @@ describe("GET /api/transcript (captions over revived material)", () => {
     { text: "Etan", start: 0.9, end: 1.3 },
   ];
   const repairs = (offset: number) => [
-    { startWord: 1 - offset, endWord: 1 - offset, heard: "Cloud", correction: "Claude", applied: true, byUser: true },
-    { startWord: 3 - offset, endWord: 3 - offset, heard: "Etan", correction: "n8n", applied: true, byUser: true },
+    {
+      startWord: 1 - offset,
+      endWord: 1 - offset,
+      heard: "Cloud",
+      correction: "Claude",
+      applied: true,
+      byUser: true,
+    },
+    {
+      startWord: 3 - offset,
+      endWord: 3 - offset,
+      heard: "Etan",
+      correction: "n8n",
+      applied: true,
+      byUser: true,
+    },
     { startWord: 2 - offset, endWord: 2 - offset, heard: "or", correction: "and", applied: false },
   ];
 
   it("serves transcript.json with produce's applied repairs laid back on", async () => {
     const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: TRANSCRIPT }),
+    );
     await writeFile(
       join(dir, "production.json"),
       JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: repairs(0) }),
     );
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/transcript`)).json();
-    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual([
+      "using",
+      "Claude",
+      "or",
+      "n8n",
+    ]);
     expect(body.transcript.words[1]).toMatchObject({ start: 0.3, end: 0.7 });
   });
 
   it("maps a --clip run's sliced repair indices back onto the full transcript", async () => {
     const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: TRANSCRIPT }),
+    );
     await writeFile(
       join(dir, "production.json"),
-      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT.slice(1) }, repairs: repairs(1) }),
+      JSON.stringify({
+        transcript: { language: "en", words: TRANSCRIPT.slice(1) },
+        repairs: repairs(1),
+      }),
     );
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/transcript`)).json();
-    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual([
+      "using",
+      "Claude",
+      "or",
+      "n8n",
+    ]);
   });
 
   it("serves production.json's captionWords — the render's own words, casing included", async () => {
     const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: TRANSCRIPT }),
+    );
     const caption = [
       { text: "using", start: 0, end: 0.3 },
       { text: "Claude", start: 0.3, end: 0.7 },
@@ -78,9 +122,17 @@ describe("GET /api/transcript (captions over revived material)", () => {
     ];
     await writeFile(
       join(dir, "production.json"),
-      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: repairs(0), captionWords: caption }),
+      JSON.stringify({
+        transcript: { language: "en", words: TRANSCRIPT },
+        repairs: repairs(0),
+        captionWords: caption,
+      }),
     );
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/transcript`)).json();
     expect(body.transcript.words).toEqual(caption);
@@ -88,7 +140,10 @@ describe("GET /api/transcript (captions over revived material)", () => {
 
   it("splices a --clip run's captionWords into the full transcript at the window", async () => {
     const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: TRANSCRIPT }),
+    );
     await writeFile(
       join(dir, "production.json"),
       JSON.stringify({
@@ -99,16 +154,28 @@ describe("GET /api/transcript (captions over revived material)", () => {
         ],
       }),
     );
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/transcript`)).json();
-    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Cloud", "OR", "n8n"]);
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual([
+      "using",
+      "Cloud",
+      "OR",
+      "n8n",
+    ]);
   });
 
   it("after a re-transcribe moved the stamps, falls back to replaying repairs onto the NEW stamps", async () => {
     const dir = await fixtureWorkdir();
     const restamped = TRANSCRIPT.map((w) => ({ ...w, start: w.start + 0.05 }));
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: restamped }));
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: restamped }),
+    );
     await writeFile(
       join(dir, "production.json"),
       JSON.stringify({
@@ -117,23 +184,42 @@ describe("GET /api/transcript (captions over revived material)", () => {
         captionWords: [{ text: "stale", start: 0, end: 0.3 }],
       }),
     );
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const body = await (await fetch(`${server.url}/api/transcript`)).json();
-    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual(["using", "Claude", "or", "n8n"]);
+    expect(body.transcript.words.map((w: { text: string }) => w.text)).toEqual([
+      "using",
+      "Claude",
+      "or",
+      "n8n",
+    ]);
     expect(body.transcript.words[1].start).toBeCloseTo(0.35);
   });
 
   it("serves the raw words when production.json is missing or its repairs are malformed", async () => {
     const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words: TRANSCRIPT }));
-    const server = await startEditServer(dir, { port: 0, recentDir: SHARED_RECENTS, loadCfg: () => ({}) });
+    await writeFile(
+      join(dir, "transcript.json"),
+      JSON.stringify({ language: "en", words: TRANSCRIPT }),
+    );
+    const server = await startEditServer(dir, {
+      port: 0,
+      recentDir: SHARED_RECENTS,
+      loadCfg: () => ({}),
+    });
     close = server.close;
     const none = await (await fetch(`${server.url}/api/transcript`)).json();
     expect(none.transcript.words).toEqual(TRANSCRIPT);
     await writeFile(
       join(dir, "production.json"),
-      JSON.stringify({ transcript: { language: "en", words: TRANSCRIPT }, repairs: [{ startWord: "1" }] }),
+      JSON.stringify({
+        transcript: { language: "en", words: TRANSCRIPT },
+        repairs: [{ startWord: "1" }],
+      }),
     );
     const bad = await (await fetch(`${server.url}/api/transcript`)).json();
     expect(bad.transcript.words).toEqual(TRANSCRIPT);
@@ -249,14 +335,20 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
   it("NEVER touches overrides.json — the doc is client-owned", async () => {
     const { dir, cfg } = await retranscribeWorkdir([{ text: "could", start: 4, end: 4.5 }]);
     const overrides = join(dir, "overrides.json");
-    await writeFile(overrides, JSON.stringify({ captions: { w4000: { text: "x", was: "could" } } }));
+    await writeFile(
+      overrides,
+      JSON.stringify({ captions: { w4000: { text: "x", was: "could" } } }),
+    );
     const before = { mtime: statSync(overrides).mtimeMs, text: await readFile(overrides, "utf8") };
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,
       loadCfg: cfg,
       sliceAudio: async () => {},
-      runWhisper: async () => ({ language: "en", words: [{ text: "could", start: 1.4, end: 1.9 }] }),
+      runWhisper: async () => ({
+        language: "en",
+        words: [{ text: "could", start: 1.4, end: 1.9 }],
+      }),
     });
     close = server.close;
     expect((await (await post(server.url, { srcIn: 3, srcOut: 6 })).json()).ok).toBe(true);
@@ -439,4 +531,3 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     empty.close();
   });
 });
-

@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { probeWorkdir } from "../src/interactive/workdir-probe";
 
 const scratch = (): string => mkdtempSync(join(tmpdir(), "ossclip-probe-"));

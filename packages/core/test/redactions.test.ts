@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   DEFAULT_MATCH_PAD_FRAC,
   DEFAULT_SECRET_PATTERNS,
@@ -33,21 +33,11 @@ describe("redaction schemas", () => {
     const valid = RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.3, h: 0.02 });
     expect(valid).toEqual({ x: 0.1, y: 0.2, w: 0.3, h: 0.02 });
 
-    expect(() =>
-      RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.0049, h: 0.02 }),
-    ).toThrow();
-    expect(() =>
-      RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.1, h: 0.004 }),
-    ).toThrow();
-    expect(() =>
-      RedactionRectSchema.parse({ x: -0.01, y: 0.2, w: 0.1, h: 0.02 }),
-    ).toThrow();
-    expect(() =>
-      RedactionRectSchema.parse({ x: 0.1, y: 1.01, w: 0.1, h: 0.02 }),
-    ).toThrow();
-    expect(() =>
-      RedactionRectSchema.parse({ x: Number.NaN, y: 0.2, w: 0.1, h: 0.02 }),
-    ).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.0049, h: 0.02 })).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.1, h: 0.004 })).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: -0.01, y: 0.2, w: 0.1, h: 0.02 })).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 1.01, w: 0.1, h: 0.02 })).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: Number.NaN, y: 0.2, w: 0.1, h: 0.02 })).toThrow();
     expect(() =>
       RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: Number.POSITIVE_INFINITY, h: 0.02 }),
     ).toThrow();
@@ -353,7 +343,14 @@ describe("DEFAULT_SECRET_PATTERNS & matchSecretTokens", () => {
 
   it("detects standalone high-entropy random tokens while ignoring URLs, code identifiers, and UUIDs", () => {
     const rects = matchSecretTokens([
-      { text: "https://openreplay.com/tools/token-generator/", x: 0.1, y: 0.05, w: 0.4, h: 0.02, lineId: 1 },
+      {
+        text: "https://openreplay.com/tools/token-generator/",
+        x: 0.1,
+        y: 0.05,
+        w: 0.4,
+        h: 0.02,
+        lineId: 1,
+      },
       { text: "(crypto.getRandomValues),", x: 0.1, y: 0.1, w: 0.2, h: 0.02, lineId: 2 },
       { text: "550e8400-e29b-41d4-a716-446655440000", x: 0.1, y: 0.15, w: 0.3, h: 0.02, lineId: 3 },
       { text: "MyLongComponentV2Handler", x: 0.1, y: 0.2, w: 0.25, h: 0.02, lineId: 4 },
@@ -378,11 +375,7 @@ describe("DEFAULT_SECRET_PATTERNS & matchSecretTokens", () => {
 
 describe("browser safety of redactions contract", () => {
   it("redactions.ts imports no node built-ins or tesseract.js", () => {
-    const srcPath = join(
-      fileURLToPath(new URL("..", import.meta.url)),
-      "src",
-      "redactions.ts",
-    );
+    const srcPath = join(fileURLToPath(new URL("..", import.meta.url)), "src", "redactions.ts");
     const src = readFileSync(srcPath, "utf8");
     expect(src).not.toMatch(/from\s+["']node:/);
     expect(src).not.toMatch(/from\s+["']tesseract\.js["']/);

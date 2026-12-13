@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { TimeMap, type SceneCue } from "@ossclip/core/browser";
 import {
   lookCoalesceKey,
@@ -40,12 +40,19 @@ const CUES: SceneCue[] = [
 ];
 const LEAD = CUES[0]!;
 const TAIL = CUES[2]!;
-const tailSel = (): Selection => ({ sceneId: "take-1", elementId: null, pieceExtent: { srcIn: 12, srcOut: 20 } });
+const tailSel = (): Selection => ({
+  sceneId: "take-1",
+  elementId: null,
+  pieceExtent: { srcIn: 12, srcOut: 20 },
+});
 
 describe("pieceAnchor", () => {
   it("is the hull of the source a plain piece plays, across a seam too", () => {
     expect(pieceAnchor(TAIL, CLOCK)).toEqual({ srcIn: 12, srcOut: 20 });
-    expect(pieceAnchor(plain("take-1", 0, 7), keep([0, 2], [5, 30]))).toEqual({ srcIn: 0, srcOut: 10 });
+    expect(pieceAnchor(plain("take-1", 0, 7), keep([0, 2], [5, 30]))).toEqual({
+      srcIn: 0,
+      srcOut: 10,
+    });
   });
 
   it("is null with no clock, for a graphic, and for a window that plays nothing", () => {
@@ -74,7 +81,12 @@ describe("selectedPiece", () => {
 
   it("footage cut gives null, and revalidation clears the selection", () => {
     const clock = keep([0, 12], [20, 30]);
-    const cues = [plain("take-1", 0, 10), plain("take-kept-10000", 10, 12), graphic("scene-2", 12, 17), plain("take-2", 17, 22)];
+    const cues = [
+      plain("take-1", 0, 10),
+      plain("take-kept-10000", 10, 12),
+      graphic("scene-2", 12, 17),
+      plain("take-2", 17, 22),
+    ];
     expect(selectedPiece(cues, tailSel(), clock)).toBeNull();
     expect(revalidateSelection(tailSel(), cues, clock)).toBeNull();
   });
@@ -86,7 +98,11 @@ describe("selectedPiece", () => {
   });
 
   it("an overlap under 1 ms counts as none", () => {
-    const sel: Selection = { sceneId: "take-1", elementId: null, pieceExtent: { srcIn: 19.9996, srcOut: 20.0004 } };
+    const sel: Selection = {
+      sceneId: "take-1",
+      elementId: null,
+      pieceExtent: { srcIn: 19.9996, srcOut: 20.0004 },
+    };
     expect(selectedPiece([TAIL], sel, CLOCK)).toBeNull();
   });
 
@@ -132,9 +148,18 @@ describe("revalidateSelection", () => {
   });
 
   it("split follows the half holding more of the old extent", () => {
-    const split = [...CUES.slice(0, 2), plain("take-1", 12, 14), plain("take-1@14000", 14, 20), ...CUES.slice(3)];
+    const split = [
+      ...CUES.slice(0, 2),
+      plain("take-1", 12, 14),
+      plain("take-1@14000", 14, 20),
+      ...CUES.slice(3),
+    ];
     const sel = revalidateSelection(tailSel(), split, CLOCK);
-    expect(sel).toEqual({ sceneId: "take-1@14000", elementId: null, pieceExtent: { srcIn: 14, srcOut: 20 } });
+    expect(sel).toEqual({
+      sceneId: "take-1@14000",
+      elementId: null,
+      pieceExtent: { srcIn: 14, srcOut: 20 },
+    });
     const undone = revalidateSelection(sel!, CUES, CLOCK);
     expect(undone).toEqual(tailSel());
     expect(revalidateSelection(undone!, split, CLOCK)).toEqual(sel);
@@ -164,7 +189,11 @@ describe("walkPiece", () => {
   it("walks piece by piece without jumping back to the lead's index", () => {
     let sel: Selection | null = pieceSelection(LEAD, CLOCK);
     sel = walkPiece(CUES, sel, 1, CLOCK);
-    expect(sel).toEqual({ sceneId: "take-kept-10000", elementId: null, pieceExtent: { srcIn: 10, srcOut: 12 } });
+    expect(sel).toEqual({
+      sceneId: "take-kept-10000",
+      elementId: null,
+      pieceExtent: { srcIn: 10, srcOut: 12 },
+    });
     sel = walkPiece(CUES, sel!, 1, CLOCK);
     expect(sel).toEqual(tailSel());
     sel = walkPiece(CUES, sel!, 1, CLOCK);
@@ -175,7 +204,11 @@ describe("walkPiece", () => {
   it("returns null at either end or when an extent no longer resolves", () => {
     expect(walkPiece(CUES, pieceSelection(LEAD, CLOCK), -1, CLOCK)).toBeNull();
     expect(walkPiece(CUES, pieceSelection(CUES[4]!, CLOCK), 1, CLOCK)).toBeNull();
-    const gone: Selection = { sceneId: "take-1", elementId: null, pieceExtent: { srcIn: 40, srcOut: 50 } };
+    const gone: Selection = {
+      sceneId: "take-1",
+      elementId: null,
+      pieceExtent: { srcIn: 40, srcOut: 50 },
+    };
     expect(walkPiece(CUES, gone, 1, CLOCK)).toBeNull();
   });
 });
@@ -195,7 +228,9 @@ describe("stagePressTarget", () => {
   it("is unresolved with no frame, no clock, or no footage", () => {
     expect(stagePressTarget(CUES, "take-1", null, CLOCK)).toEqual({ kind: "unresolved" });
     expect(stagePressTarget(CUES, "take-1", 15, null)).toEqual({ kind: "unresolved" });
-    expect(stagePressTarget([plain("take-9", 40, 50)], "take-9", 45, CLOCK)).toEqual({ kind: "unresolved" });
+    expect(stagePressTarget([plain("take-9", 40, 50)], "take-9", 45, CLOCK)).toEqual({
+      kind: "unresolved",
+    });
     expect(stagePressTarget(CUES, "take-7", 15, CLOCK)).toEqual({ kind: "unresolved" });
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema, TimeMap, type CaptionLine, type OverrideDoc } from "@ossclip/core";
 import { reconcileCaptionEdits } from "../src/caption-report";
 
@@ -31,7 +31,10 @@ describe("reconcileCaptionEdits — produce's caption pass (§137 Task 6, Critic
     // memory, `edits.load` leaves it clean, and a Render that saves nothing
     // hands produce the untouched legacy doc. Migrate-then-apply is what puts
     // the retype in the video.
-    const out = reconcile(doc({ "1": { text: "Zsh,", was: "edge," } }), lines(["status", 5], ["edge,", 6]));
+    const out = reconcile(
+      doc({ "1": { text: "Zsh,", was: "edge," } }),
+      lines(["status", 5], ["edge,", 6]),
+    );
     expect(out.lines[0]!.words.map((w) => w.text)).toEqual(["status", "Zsh,"]);
     expect(out.doc.captions).toEqual({ w6000: { text: "Zsh,", was: "edge," } });
     expect(out.reanchored).toBe(true);

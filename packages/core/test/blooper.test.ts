@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { findBloopSpans, formatBloopSpan, isBloopMarker } from "../src/blooper";
 import { buildCutlist } from "../src/cutlist";
 import { TimeMap } from "../src/timemap";
@@ -210,7 +210,12 @@ describe("blooper spans through buildCutlist", () => {
 
 describe("findBloopSpans: the restart anchors the cut", () => {
   const cutText = (t: Transcript): string[] =>
-    findBloopSpans(t, "blooper").map((sp) => t.words.slice(sp.startWord, sp.endWord + 1).map((w) => w.text).join(" "));
+    findBloopSpans(t, "blooper").map((sp) =>
+      t.words
+        .slice(sp.startWord, sp.endWord + 1)
+        .map((w) => w.text)
+        .join(" "),
+    );
 
   it("reaches back a sentence when the speaker restarts a sentence earlier", () => {
     const t = speak(
@@ -246,22 +251,35 @@ describe("findBloopSpans: the restart anchors the cut", () => {
     const spans = findBloopSpans(t, "blooper");
     expect(spans).toHaveLength(1);
     expect(spans[0]!.markers).toBe(2);
-    const kept = t.words.filter((_, i) => i < spans[0]!.startWord || i > spans[0]!.endWord).map((w) => w.text).join(" ");
-    expect(kept).toBe("Robots reject resumes. Well, that's not true. And ATS is a tracking database.");
+    const kept = t.words
+      .filter((_, i) => i < spans[0]!.startWord || i > spans[0]!.endWord)
+      .map((w) => w.text)
+      .join(" ");
+    expect(kept).toBe(
+      "Robots reject resumes. Well, that's not true. And ATS is a tracking database.",
+    );
   });
 
   it("says in the report line that the restart moved the start", () => {
-    const t = speak("Fine so far. But the reality is nobody does that. AI blooper. But the reality is nobody does it.");
-    expect(formatBloopSpan(t, findBloopSpans(t, "blooper")[0]!)).toContain("starts where the retake picks up");
+    const t = speak(
+      "Fine so far. But the reality is nobody does that. AI blooper. But the reality is nobody does it.",
+    );
+    expect(formatBloopSpan(t, findBloopSpans(t, "blooper")[0]!)).toContain(
+      "starts where the retake picks up",
+    );
   });
 
   it("keeps the sentence-start rule when the retake shares no opening with what came before", () => {
-    const t = speak("This is fine. I meant to say something else blooper. Totally different words follow here.");
+    const t = speak(
+      "This is fine. I meant to say something else blooper. Totally different words follow here.",
+    );
     expect(cutText(t)).toEqual(["I meant to say something else blooper."]);
   });
 
   it("does not take two shared words in the middle of a clause as a restart", () => {
-    const t = speak("Start here. The first part of the plan was wrong blooper. Of the plans I like this one.");
+    const t = speak(
+      "Start here. The first part of the plan was wrong blooper. Of the plans I like this one.",
+    );
     expect(cutText(t)).toEqual(["The first part of the plan was wrong blooper."]);
   });
 });

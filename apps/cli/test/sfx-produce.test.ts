@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { priorSfxPlan } from "../src/produce";
 
 /**
@@ -46,7 +46,9 @@ describe("priorSfxPlan (the reviewed plan a --scenes replay carries)", () => {
     // actionable notice rather than rendering something nobody planned.
     expect(priorSfxPlan(workdirWith({ sfx: { level: "MEME", placements: [] } }))).toBeUndefined();
     expect(
-      priorSfxPlan(workdirWith({ sfx: { level: "normal", placements: [{ soundId: "x", word: 1.5 }] } })),
+      priorSfxPlan(
+        workdirWith({ sfx: { level: "normal", placements: [{ soundId: "x", word: 1.5 }] } }),
+      ),
     ).toBeUndefined();
   });
 });

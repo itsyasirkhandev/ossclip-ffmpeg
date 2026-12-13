@@ -1,10 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { KeptSpan, Segment } from "@ossclip/core/browser";
-import {
-  REMOVAL_NO_REASON_COLOR,
-  REMOVAL_REASON_COLOR,
-  removalSeams,
-} from "../src/cleanup";
+import { REMOVAL_NO_REASON_COLOR, REMOVAL_REASON_COLOR, removalSeams } from "../src/cleanup";
 
 /** Two kept spans with a removal between them — the canonical shape produce
  * writes: a full partition of [0, 20] with one cut at 8..11. */
@@ -202,7 +198,11 @@ describe("the agreement test: produce's spans and the editor's are the SAME comp
     // instant: the player shows the identical frame under the word.
     const word = { text: "same", start: 9, end: 9.4, srcStart: 12 };
     const { fields } = retimeForPreview(
-      { outputDurationSec: clocks.oldMap.outputDuration, captionLines: [{ start: 9, end: 9.4, words: [word] }], sceneCues: [] },
+      {
+        outputDurationSec: clocks.oldMap.outputDuration,
+        captionLines: [{ start: 9, end: 9.4, words: [word] }],
+        sceneCues: [],
+      },
       clocks.oldMap,
       clocks.newMap,
     );

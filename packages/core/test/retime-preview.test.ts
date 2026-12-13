@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { CaptionLine } from "../src/captions";
 import {
   cutRangeToOldClock,
@@ -356,7 +356,12 @@ describe("live user cuts (src written at the gesture) apply in the preview", () 
   });
 
   it("a src cut ALONE opens the clocks — no veto needed (the gate the field report hit)", () => {
-    const clocks = livePreviewMap(proposal, undefined, [cut(2, 3, { startSec: 2, endSec: 3 })], oldSpans);
+    const clocks = livePreviewMap(
+      proposal,
+      undefined,
+      [cut(2, 3, { startSec: 2, endSec: 3 })],
+      oldSpans,
+    );
     expect(clocks).not.toBeNull();
     // The pause (5..7) stays removed and the user's 2..3 goes too: 8s − 1s.
     expect(clocks!.newMap.outputDuration).toBeCloseTo(7, 9);
@@ -400,7 +405,12 @@ describe("live user cuts (src written at the gesture) apply in the preview", () 
   });
 
   it("toLive CLAMPS at an old instant a live cut removed — the playhead-continuity consumer", () => {
-    const clocks = livePreviewMap(proposal, undefined, [cut(2, 3, { startSec: 2, endSec: 3 })], oldSpans)!;
+    const clocks = livePreviewMap(
+      proposal,
+      undefined,
+      [cut(2, 3, { startSec: 2, endSec: 3 })],
+      oldSpans,
+    )!;
     const m = previewClockMappers(clocks);
     // Old output 2.5 is source 2.5, which the live cut removed: both edges of
     // the removed span land on new output 2, so the clamp is exact and
@@ -412,7 +422,12 @@ describe("live user cuts (src written at the gesture) apply in the preview", () 
   });
 
   it("retimeForPreview DROPS a cue the cut collapsed, and says so", () => {
-    const clocks = livePreviewMap(proposal, undefined, [cut(2, 3, { startSec: 2, endSec: 3 })], oldSpans)!;
+    const clocks = livePreviewMap(
+      proposal,
+      undefined,
+      [cut(2, 3, { startSec: 2, endSec: 3 })],
+      oldSpans,
+    )!;
     const { fields, reports } = retimeForPreview(
       {
         outputDurationSec: 8,
@@ -462,7 +477,13 @@ describe("the whole preview pipeline yields only playable spans (§ADK crash, 20
   // 125µs span. This test composes the stages.
   const adkCutlist: Segment[] = [
     { srcIn: 0, srcOut: 3.9701880000000003, kind: "keep" },
-    { srcIn: 3.9701880000000003, srcOut: 4.884438, kind: "remove", reason: "silence", confidence: 0.9 },
+    {
+      srcIn: 3.9701880000000003,
+      srcOut: 4.884438,
+      kind: "remove",
+      reason: "silence",
+      confidence: 0.9,
+    },
     { srcIn: 4.884438, srcOut: 6.659125, kind: "keep" },
     { srcIn: 6.659125, srcOut: 7.71825, kind: "remove", reason: "silence", confidence: 0.9 },
     { srcIn: 7.71825, srcOut: 94.58, kind: "keep" },
@@ -478,7 +499,11 @@ describe("the whole preview pipeline yields only playable spans (§ADK crash, 20
     const clocks = livePreviewMap(adkCutlist, undefined, [cut], adkSpans);
     expect(clocks).not.toBeNull();
     const { fields } = retimeForPreview(
-      { outputDurationSec: new TimeMap(adkCutlist).outputDuration, captionLines: [], sceneCues: [] },
+      {
+        outputDurationSec: new TimeMap(adkCutlist).outputDuration,
+        captionLines: [],
+        sceneCues: [],
+      },
       clocks!.oldMap,
       clocks!.newMap,
     );

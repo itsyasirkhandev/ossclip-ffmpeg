@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   aiVisualRedactionsToRedactions,
   formatDirectorContext,
@@ -26,7 +26,9 @@ class RecordingProvider implements LlmProvider {
   readonly usage = [];
   readonly requests: Array<{ schemaName?: string; user: string; mediaCount: number }> = [];
 
-  constructor(private readonly responder: (req: { schemaName?: string; user: string }) => unknown) {}
+  constructor(
+    private readonly responder: (req: { schemaName?: string; user: string }) => unknown,
+  ) {}
 
   async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
     this.requests.push({
@@ -66,7 +68,9 @@ describe("formatDirectorContext", () => {
       includeLocks: true,
       maxInstructionsChars: 120,
     });
-    expect(formatted).toContain("Video about (user intent): Show how our CLI cuts dead air in 10 seconds");
+    expect(formatted).toContain(
+      "Video about (user intent): Show how our CLI cuts dead air in 10 seconds",
+    );
     expect(formatted).toContain("Speaker: Ahsan");
     expect(formatted).toContain("Target frame: 16:9");
     expect(formatted).toContain("captions: ON (theme: founder (user-locked))");
@@ -196,33 +200,60 @@ describe("SFX and caption choreography receive user intent & instructions", () =
     const transcript = mkTranscript(8);
     const sfxProvider = new RecordingProvider(() => ({ placements: [] }));
     const sounds: LoadedSfxSound[] = [
-      { id: "whoosh", kind: "sound", file: "whoosh.mp3", absPath: "/tmp/whoosh.mp3", packName: "bundled", whenToUse: "scene transitions", tags: ["transition"], gain: 1 },
+      {
+        id: "whoosh",
+        kind: "sound",
+        file: "whoosh.mp3",
+        absPath: "/tmp/whoosh.mp3",
+        packName: "bundled",
+        whenToUse: "scene transitions",
+        tags: ["transition"],
+        gain: 1,
+      },
     ];
     await generateSfxPlan(
       sfxProvider,
       transcript,
       {
         hook: "Hook",
-        moments: [{ startWord: 0, endWord: 3, purpose: "open", onScreenCopy: "HI", sceneKind: "none" }],
+        moments: [
+          { startWord: 0, endWord: 3, purpose: "open", onScreenCopy: "HI", sceneKind: "none" },
+        ],
       },
       sounds,
       "normal",
       undefined,
-      { intent: "Calm technical walkthrough", speaker: "Ahsan", instructions: "Minimal audio cues." },
+      {
+        intent: "Calm technical walkthrough",
+        speaker: "Ahsan",
+        instructions: "Minimal audio cues.",
+      },
     );
-    expect(sfxProvider.requests[0]!.user).toContain("Video about (user intent): Calm technical walkthrough");
+    expect(sfxProvider.requests[0]!.user).toContain(
+      "Video about (user intent): Calm technical walkthrough",
+    );
     expect(sfxProvider.requests[0]!.user).toContain("Minimal audio cues.");
 
     const choreoProvider = new RecordingProvider(() => ({
-      phrases: [{ startWord: 0, endWord: 3, role: "hook" }, { startWord: 4, endWord: 7, role: "body" }],
+      phrases: [
+        { startWord: 0, endWord: 3, role: "hook" },
+        { startWord: 4, endWord: 7, role: "body" },
+      ],
       emphasis: [{ word: 1, scale: 1.25 }],
     }));
     await generateCaptionChoreography(choreoProvider, {
-      words: transcript.words.map((w) => ({ text: w.text, start: w.start, end: w.end, srcStart: w.start })),
+      words: transcript.words.map((w) => ({
+        text: w.text,
+        start: w.start,
+        end: w.end,
+        srcStart: w.start,
+      })),
       aspect: "9:16",
       directorContext: { intent: "High-energy launch reel", instructions: "Emphasize numbers." },
     });
-    expect(choreoProvider.requests[0]!.user).toContain("Video about (user intent): High-energy launch reel");
+    expect(choreoProvider.requests[0]!.user).toContain(
+      "Video about (user intent): High-energy launch reel",
+    );
     expect(choreoProvider.requests[0]!.user).toContain("Emphasize numbers.");
   });
 });

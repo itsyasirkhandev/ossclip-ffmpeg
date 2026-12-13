@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { CleanupLevelSchema, ProbeSchema, ProductionSchema } from "../src/schema";
 import {
   OverrideDocSchema,
@@ -53,10 +53,7 @@ describe("OverrideDocSchema graphicsHidden, addedScenes, takeLooks, Split.ownFra
 
   it("parses Split.ownFraming and keeps legacy bare-number splits undefined", () => {
     const doc = OverrideDocSchema.parse({
-      splits: [
-        1.5,
-        { at: 3, src: 3, id: "3000", ownFraming: true },
-      ],
+      splits: [1.5, { at: 3, src: 3, id: "3000", ownFraming: true }],
     });
     expect(doc.splits[0]?.ownFraming).toBeUndefined();
     expect(doc.splits[1]?.ownFraming).toBe(true);
@@ -87,7 +84,14 @@ describe("ownFraming on split take halves", () => {
 
     const cues: SceneCue[] = [
       { id: "take-0", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 4 },
-      { id: "take-0@4000", kind: "plain", layout: "full-bleed", startSec: 4, endSec: 8, video: { scale: 1.5 } },
+      {
+        id: "take-0@4000",
+        kind: "plain",
+        layout: "full-bleed",
+        startSec: 4,
+        endSec: 8,
+        video: { scale: 1.5 },
+      },
     ];
     const applied = applyOverrides(cues, doc);
     expect(applied.cues[0]?.video).toEqual({ scale: 1.5, dy: 0.1 });
@@ -104,8 +108,20 @@ describe("remapSceneOverrides added-graphic guard (d5042cc)", () => {
       },
     });
     const cues: SceneCue[] = [
-      { id: "added-1", layout: "video-top", startSec: 0, endSec: 3, anchor: { startWord: 0, endWord: 5 } },
-      { id: "scene-0", layout: "video-top", startSec: 4, endSec: 7, anchor: { startWord: 20, endWord: 25 } },
+      {
+        id: "added-1",
+        layout: "video-top",
+        startSec: 0,
+        endSec: 3,
+        anchor: { startWord: 0, endWord: 5 },
+      },
+      {
+        id: "scene-0",
+        layout: "video-top",
+        startSec: 4,
+        endSec: 7,
+        anchor: { startWord: 20, endWord: 25 },
+      },
     ];
     const res = remapSceneOverrides(doc, cues);
     expect(res.doc.scenes["added-1"]?.layout).toBe("video-top");
@@ -144,6 +160,8 @@ describe("pass1SplitPoints, splitCuesWithLanding, survivingLandings, doubleCutNo
     ];
     const notes = doubleCutNotes(doc.splits, survived, split.landedHost, pass2Input, map);
     expect(notes).toEqual(["split drifted cuts only scene-0 now (it used to cut take-0 too)"]);
-    expect(splitCuesWithLanding(graphicCues, [{ at: 2, id: "live" }]).landed.get("live")).toBe("scene-0");
+    expect(splitCuesWithLanding(graphicCues, [{ at: 2, id: "live" }]).landed.get("live")).toBe(
+      "scene-0",
+    );
   });
 });

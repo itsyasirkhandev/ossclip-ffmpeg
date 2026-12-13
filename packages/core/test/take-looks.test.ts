@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   applyTakeLooks,
   clearTakeLookFields,
@@ -31,9 +31,18 @@ const seamMap = new TimeMap([
   { srcIn: 25, srcOut: 40, kind: "keep" },
 ]);
 
-const entry = (srcIn: number, srcOut: number, look: TakeLook): TakeLookEntry => ({ srcIn, srcOut, look });
+const entry = (srcIn: number, srcOut: number, look: TakeLook): TakeLookEntry => ({
+  srcIn,
+  srcOut,
+  look,
+});
 
-const take = (id: string, startSec: number, endSec: number, extra: Partial<SceneCue> = {}): SceneCue => ({
+const take = (
+  id: string,
+  startSec: number,
+  endSec: number,
+  extra: Partial<SceneCue> = {},
+): SceneCue => ({
   id,
   kind: "plain",
   layout: "full-bleed",
@@ -44,7 +53,9 @@ const take = (id: string, startSec: number, endSec: number, extra: Partial<Scene
 
 describe("pieceSourceRanges (take-looks-by-source L1)", () => {
   it("a window inside one kept span is one source range", () => {
-    expect(pieceSourceRanges({ startSec: 2, endSec: 5 }, seamMap)).toEqual([{ srcIn: 12, srcOut: 15 }]);
+    expect(pieceSourceRanges({ startSec: 2, endSec: 5 }, seamMap)).toEqual([
+      { srcIn: 12, srcOut: 15 },
+    ]);
   });
 
   it("a window across a seam is one range per span, each clipped to its span exactly (B7, S7)", () => {
@@ -55,14 +66,18 @@ describe("pieceSourceRanges (take-looks-by-source L1)", () => {
   });
 
   it("a window ending exactly on a seam does not touch the next span", () => {
-    expect(pieceSourceRanges({ startSec: 4, endSec: 10 }, seamMap)).toEqual([{ srcIn: 14, srcOut: 20 }]);
+    expect(pieceSourceRanges({ startSec: 4, endSec: 10 }, seamMap)).toEqual([
+      { srcIn: 14, srcOut: 20 },
+    ]);
   });
 
   it("a kept block plays its revived source on the live clock", () => {
     // The vetoed removal 20..25 kept: one span, so the live clock plays
     // source 10..40 from output 0, and the carved block sits at 10..15.
     const live = new TimeMap([{ srcIn: 10, srcOut: 40, kind: "keep" }]);
-    expect(pieceSourceRanges({ startSec: 10, endSec: 15 }, live)).toEqual([{ srcIn: 20, srcOut: 25 }]);
+    expect(pieceSourceRanges({ startSec: 10, endSec: 15 }, live)).toEqual([
+      { srcIn: 20, srcOut: 25 },
+    ]);
   });
 
   it("rounds source seconds to the millisecond", () => {
@@ -81,10 +96,13 @@ describe("lookAt (L1, m2)", () => {
     expect(lookAt(looks, [{ srcIn: 12, srcOut: 15 }])).toEqual(B);
     // Totals over ALL ranges: A wins 1 + 2 against B's 1.
     expect(
-      lookAt([entry(10, 13, A), entry(13, 20, B), entry(30, 40, A)], [
-        { srcIn: 12, srcOut: 14 },
-        { srcIn: 38, srcOut: 40 },
-      ]),
+      lookAt(
+        [entry(10, 13, A), entry(13, 20, B), entry(30, 40, A)],
+        [
+          { srcIn: 12, srcOut: 14 },
+          { srcIn: 38, srcOut: 40 },
+        ],
+      ),
     ).toEqual(A);
   });
 
@@ -135,10 +153,14 @@ describe("setTakeLook (L1, R4-S10, R6-2, R6-3, R7-3, R7-11)", () => {
   });
 
   it("writes over the hull, including material a live cut removed between the ranges (R6-3)", () => {
-    const out = setTakeLook([], [
-      { srcIn: 12, srcOut: 14 },
-      { srcIn: 16, srcOut: 18 },
-    ], { captionY: 0.7 });
+    const out = setTakeLook(
+      [],
+      [
+        { srcIn: 12, srcOut: 14 },
+        { srcIn: 16, srcOut: 18 },
+      ],
+      { captionY: 0.7 },
+    );
     expect(out).toEqual([entry(12, 18, { captionY: 0.7 })]);
   });
 
@@ -170,16 +192,16 @@ describe("setTakeLook (L1, R4-S10, R6-2, R6-3, R7-3, R7-11)", () => {
 
   it("fragments an entry at both edges of the write", () => {
     const L: TakeLook = { captionY: 0.4 };
-    expect(setTakeLook([entry(10, 20, L)], [{ srcIn: 12, srcOut: 15 }], { layout: "video-top" })).toEqual([
-      entry(10, 12, L),
-      entry(12, 15, { ...L, layout: "video-top" }),
-      entry(15, 20, L),
-    ]);
+    expect(
+      setTakeLook([entry(10, 20, L)], [{ srcIn: 12, srcOut: 15 }], { layout: "video-top" }),
+    ).toEqual([entry(10, 12, L), entry(12, 15, { ...L, layout: "video-top" }), entry(15, 20, L)]);
   });
 
   it("coalesces neighbours within 1 ms whose looks are equal, and not past it", () => {
     const L: TakeLook = { captionY: 0.5 };
-    expect(setTakeLook([entry(10, 12, L)], [{ srcIn: 12.001, srcOut: 15 }], L)).toEqual([entry(10, 15, L)]);
+    expect(setTakeLook([entry(10, 12, L)], [{ srcIn: 12.001, srcOut: 15 }], L)).toEqual([
+      entry(10, 15, L),
+    ]);
     expect(setTakeLook([entry(10, 12, L)], [{ srcIn: 12.002, srcOut: 15 }], L)).toEqual([
       entry(10, 12, L),
       entry(12.002, 15, L),
@@ -332,7 +354,7 @@ function runClearStep(
 describe("a fixed-seed run of 200 writes", () => {
   it("keeps the invariants, sets what it writes, clears what it clears, and touches nothing outside the hull", () => {
     const rand = rng(20261123);
-    const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(rand() * xs.length)]!;
     let looks: TakeLookEntry[] = [];
     for (let step = 0; step < 200; step++) {
       const { ranges, lo, hi } = randomRanges(rand);
@@ -376,7 +398,13 @@ describe("the takeLooks schema normalizes instead of rejecting (S9, m3)", () => 
 
   it("keeps only the five look fields and rounds to the millisecond", () => {
     expect(
-      parse([{ srcIn: 1.00049, srcOut: 2.0006, look: { captionY: 0.4, timing: { startSec: 0, endSec: 1 }, hidden: true } }]),
+      parse([
+        {
+          srcIn: 1.00049,
+          srcOut: 2.0006,
+          look: { captionY: 0.4, timing: { startSec: 0, endSec: 1 }, hidden: true },
+        },
+      ]),
     ).toEqual([entry(1, 2.001, { captionY: 0.4 })]);
   });
 
@@ -392,20 +420,25 @@ describe("the takeLooks schema normalizes instead of rejecting (S9, m3)", () => 
   it("resolves an overlap in favour of the LATER entry in input order (m3)", () => {
     const L1 = { captionY: 0.1 };
     const L2 = { captionY: 0.9 };
-    expect(parse([{ srcIn: 10, srcOut: 20, look: L1 }, { srcIn: 15, srcOut: 25, look: L2 }])).toEqual([
-      entry(10, 15, L1),
-      entry(15, 25, L2),
-    ]);
-    expect(parse([{ srcIn: 15, srcOut: 25, look: L2 }, { srcIn: 10, srcOut: 20, look: L1 }])).toEqual([
-      entry(10, 20, L1),
-      entry(20, 25, L2),
-    ]);
+    expect(
+      parse([
+        { srcIn: 10, srcOut: 20, look: L1 },
+        { srcIn: 15, srcOut: 25, look: L2 },
+      ]),
+    ).toEqual([entry(10, 15, L1), entry(15, 25, L2)]);
+    expect(
+      parse([
+        { srcIn: 15, srcOut: 25, look: L2 },
+        { srcIn: 10, srcOut: 20, look: L1 },
+      ]),
+    ).toEqual([entry(10, 20, L1), entry(20, 25, L2)]);
     // Inside: the later one punches a hole and the earlier one survives on both sides.
-    expect(parse([{ srcIn: 10, srcOut: 30, look: L1 }, { srcIn: 15, srcOut: 20, look: L2 }])).toEqual([
-      entry(10, 15, L1),
-      entry(15, 20, L2),
-      entry(20, 30, L1),
-    ]);
+    expect(
+      parse([
+        { srcIn: 10, srcOut: 30, look: L1 },
+        { srcIn: 15, srcOut: 20, look: L2 },
+      ]),
+    ).toEqual([entry(10, 15, L1), entry(15, 20, L2), entry(20, 30, L1)]);
   });
 
   it("coalesces neighbours within 1 ms whose looks are deep-equal, whatever their key order", () => {
@@ -423,7 +456,12 @@ describe("the takeLooks schema normalizes instead of rejecting (S9, m3)", () => 
 
   it("normalizeTakeLooks itself refuses structural garbage without throwing", () => {
     expect(
-      normalizeTakeLooks([undefined, 3, { srcIn: "1", srcOut: 2, look: { captionY: 0.4 } }, { srcIn: 1, srcOut: 2 }]),
+      normalizeTakeLooks([
+        undefined,
+        3,
+        { srcIn: "1", srcOut: 2, look: { captionY: 0.4 } },
+        { srcIn: 1, srcOut: 2 },
+      ]),
     ).toEqual([]);
   });
 });
@@ -458,13 +496,17 @@ describe("applyTakeLooks (L2, S13, S14)", () => {
     });
     const [out] = applyTakeLooks([cue], [], seamMap);
     expect(out).toEqual(take("take-0", 0, 5));
-    for (const k of ["video", "pip", "captionY", "captionScale"]) expect(Object.hasOwn(out!, k)).toBe(false);
+    for (const k of ["video", "pip", "captionY", "captionScale"])
+      expect(Object.hasOwn(out!, k)).toBe(false);
   });
 
   it("bases layout on full-bleed, fillPlainCues' own base", () => {
     const looks = [entry(10, 15, { layout: "pip-bubble", video: { scale: 1.3 } })];
     const [a, b] = applyTakeLooks(
-      [take("take-0", 0, 5, { layout: "video-top" }), take("take-0-1", 5, 10, { layout: "video-top" })],
+      [
+        take("take-0", 0, 5, { layout: "video-top" }),
+        take("take-0-1", 5, 10, { layout: "video-top" }),
+      ],
       looks,
       seamMap,
     );
@@ -477,9 +519,14 @@ describe("applyTakeLooks (L2, S13, S14)", () => {
     const looks = [entry(10, 20, { video: { scale: 2 } }), entry(20, 25, { captionY: 0.6 })];
     // The carve copied the host's framing onto the block (`carveKeptTakes`
     // spreads the host); in look mode that copy must not survive.
-    const kept = take("take-kept-20000", 10, 15, { video: { scale: 2 }, kept: { srcIn: 20, srcOut: 25 } });
+    const kept = take("take-kept-20000", 10, 15, {
+      video: { scale: 2 },
+      kept: { srcIn: 20, srcOut: 25 },
+    });
     const [out] = applyTakeLooks([kept], looks, live);
-    expect(out).toEqual(take("take-kept-20000", 10, 15, { captionY: 0.6, kept: { srcIn: 20, srcOut: 25 } }));
+    expect(out).toEqual(
+      take("take-kept-20000", 10, 15, { captionY: 0.6, kept: { srcIn: 20, srcOut: 25 } }),
+    );
   });
 
   it("a half shows the look its own footage carries, across a seam by largest overlap", () => {
@@ -550,12 +597,16 @@ describe("a legacy doc skips the look pass (take-looks-by-source N1, Review Focu
     });
     expect(doc.takeLooks).toBeUndefined();
 
-    const filled = fillPlainCues([], { outputDurationSec: map.outputDuration, clipStarts: [0, 10, 12] });
+    const filled = fillPlainCues([], {
+      outputDurationSec: map.outputDuration,
+      clipStarts: [0, 10, 12],
+    });
     const carved = carveKeptTakes(filled, [{ srcIn: 10, srcOut: 12 }], map).cues;
     const split = splitCues(carved, atSplitPoints(doc.splits));
     const { cues: overridden } = applyOverrides(split, doc);
 
-    const gated = doc.takeLooks !== undefined ? applyTakeLooks(overridden, doc.takeLooks, map) : overridden;
+    const gated =
+      doc.takeLooks !== undefined ? applyTakeLooks(overridden, doc.takeLooks, map) : overridden;
     expect(gated).toBe(overridden);
     expect(gated.map((c) => [c.id, c.layout, c.video, c.captionY, c.captionScale])).toEqual([
       ["take-0", "full-bleed", { scale: 2, dx: 3 }, undefined, undefined],

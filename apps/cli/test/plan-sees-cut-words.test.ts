@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,18 +23,49 @@ describe.skipIf(!hasFfmpeg)("produce: the graphics planner is told which words a
     dir = mkdtempSync(join(tmpdir(), "ossclip-plan-cut-"));
     libraryDir = mkdtempSync(join(tmpdir(), "ossclip-empty-library-"));
     execFileSync("ffmpeg", [
-      "-v", "error",
-      "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30:duration=8",
-      "-f", "lavfi", "-i", "sine=frequency=440:duration=8",
-      "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac",
-      "-shortest", "-y", join(dir, "take.mp4"),
+      "-v",
+      "error",
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=320x240:rate=30:duration=8",
+      "-f",
+      "lavfi",
+      "-i",
+      "sine=frequency=440:duration=8",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-c:a",
+      "aac",
+      "-shortest",
+      "-y",
+      join(dir, "take.mp4"),
     ]);
-    const texts = ["rotate", "your", "um", "keys", "every", "week", "or", "lose", "access", "for", "good"];
+    const texts = [
+      "rotate",
+      "your",
+      "um",
+      "keys",
+      "every",
+      "week",
+      "or",
+      "lose",
+      "access",
+      "for",
+      "good",
+    ];
     writeFileSync(
       join(dir, "transcript.json"),
       JSON.stringify({
         language: "en",
-        words: texts.map((text, i) => ({ text, start: 0.3 + i * 0.6, end: 0.7 + i * 0.6, confidence: 0.99 })),
+        words: texts.map((text, i) => ({
+          text,
+          start: 0.3 + i * 0.6,
+          end: 0.7 + i * 0.6,
+          confidence: 0.99,
+        })),
       }),
     );
   });
@@ -48,7 +79,10 @@ describe.skipIf(!hasFfmpeg)("produce: the graphics planner is told which words a
     vi.spyOn(console, "log").mockImplementation(() => {});
     const users: { schemaName: string; user: string }[] = [];
     const real = MockProvider.prototype.complete;
-    vi.spyOn(MockProvider.prototype, "complete").mockImplementation(function (this: MockProvider, req) {
+    vi.spyOn(MockProvider.prototype, "complete").mockImplementation(function (
+      this: MockProvider,
+      req,
+    ) {
       users.push({ schemaName: req.schemaName, user: req.user });
       return real.call(this, req);
     } as typeof real);

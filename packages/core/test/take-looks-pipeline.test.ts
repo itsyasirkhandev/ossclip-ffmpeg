@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema, type OverrideDoc } from "../src/overrides";
 import { lookAt, pieceSourceRanges, setTakeLook, type TakeLook } from "../src/take-looks";
 import { TimeMap } from "../src/timemap";
@@ -50,7 +50,9 @@ function cutMap(cuts: ReadonlyArray<[number, number]>): TimeMap {
 /** The graphics after a cut of `removed` seconds ending at output `atOut`:
  * the ones after it move up, as their word anchors would. */
 const shiftedAfter = (atOut: number, removed: number): SceneCue[] =>
-  FE_GRAPHICS.map((g) => (g.startSec >= atOut ? { ...g, startSec: g.startSec - removed, endSec: g.endSec - removed } : g));
+  FE_GRAPHICS.map((g) =>
+    g.startSec >= atOut ? { ...g, startSec: g.startSec - removed, endSec: g.endSec - removed } : g,
+  );
 
 describe("a migrated doc's look follows its footage (take-looks-by-source L2)", () => {
   it("after a cut of src [2, 4] in front, the piece holding 66.055 shows it — under its new id", () => {
@@ -87,7 +89,10 @@ describe("a migrated doc's look follows its footage (take-looks-by-source L2)", 
 
   it("a cut through it at src [67, 67.2]: both pieces show it, and the next take does not", () => {
     const map = cutMap([[67, 67.2]]);
-    const r = runTakePipeline(looked(), { map, graphics: shiftedAfter(feMap().toOutput(67.2)!, 0.2) });
+    const r = runTakePipeline(looked(), {
+      map,
+      graphics: shiftedAfter(feMap().toOutput(67.2)!, 0.2),
+    });
     const before = pieceAt(r.cues, map, 66.1);
     const after = pieceAt(r.cues, map, 67.8);
     // The new span start makes 67.2 a clip start: the second piece is a
@@ -133,7 +138,16 @@ describe("a second run with no edits changes nothing (Review Focus 2)", () => {
     // migrating run `applyOverrides` still met the two take entries and
     // left its merge's empty `props` on those cues, which nothing renders.
     const shown = (cues: readonly SceneCue[]) =>
-      cues.map((c) => [c.id, c.startSec, c.endSec, c.layout, c.video, c.pip, c.captionY, c.captionScale]);
+      cues.map((c) => [
+        c.id,
+        c.startSec,
+        c.endSec,
+        c.layout,
+        c.video,
+        c.pip,
+        c.captionY,
+        c.captionScale,
+      ]);
     expect(shown(second.cues)).toEqual(shown(first.cues));
   });
 });

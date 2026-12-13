@@ -69,7 +69,7 @@ export async function offerEditor(
     // hand-built, this one quoted nothing, so a workdir with a space in it
     // printed a command that fails.
     console.log(
-      "▸ editor UI isn't built — run `pnpm build` once, then " +
+      "▸ editor UI isn't built — run `bun run build` once, then " +
         renderCommand(["edit", result.workdir]),
     );
     return;

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   assessCueFraming,
   HEAD_WINDOW_MARGIN,
@@ -35,9 +35,7 @@ describe("planNormalization (option (a) — one framing for the whole take)", ()
   });
 
   const subjectOnCanvas = (plan: ReturnType<typeof planNormalization>, fs: WindowFace[]) =>
-    plan.segments.map(
-      (s, i) => (fs[i]!.sizeFrac * timeline[i]!.rect.h) / s.window.h,
-    );
+    plan.segments.map((s, i) => (fs[i]!.sizeFrac * timeline[i]!.rect.h) / s.window.h);
 
   it("equalizes SUBJECT size, not canvas size — the defect the render exposed", () => {
     const faces = [sized(0.57), sized(0.34), sized(0.57)];
@@ -137,11 +135,10 @@ describe("duration weighting + picture-loss gate (2026-08-16 incident)", () => {
   it("refuses a plan that discards more than half the picture", () => {
     const portrait = { x: 0, y: 0, w: 1000, h: 2000, full: false };
     const wide = { x: 0, y: 0, w: 2000, h: 1000, full: false };
-    const plan = planNormalization(
-      [seg(0, 80, portrait), seg(80, 100, wide)],
-      [null, null],
-      { width: 1920, height: 1080 },
-    );
+    const plan = planNormalization([seg(0, 80, portrait), seg(80, 100, wide)], [null, null], {
+      width: 1920,
+      height: 1080,
+    });
     expect(plan.coverUpscale).toBeLessThanOrEqual(MAX_NORMALIZE_UPSCALE);
     expect(plan.areaDiscardWeighted).toBeGreaterThan(MAX_MEAN_AREA_DISCARD);
     expect(plan.ok).toBe(false);

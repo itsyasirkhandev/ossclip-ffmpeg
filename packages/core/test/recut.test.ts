@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fc from "fast-check";
 import { TimeMap } from "../src/timemap";
 import {
@@ -81,79 +81,81 @@ describe("remapOverridesThroughRecut — identity re-cut", () => {
  * before/after/inside values below can be derived by hand (see the task
  * report) rather than re-deriving the implementation under test. */
 
-
 describe("remapOverridesThroughRecut — before/after/inside a fresh cut", () => {
   it("a split strictly before the cut range is unchanged", () => {
     fc.assert(
-      fc.property(freshCutScenario, fc.double({ min: 0, max: 1, noNaN: true }), (
-        { duration, cutStart, cutEnd },
-        frac,
-      ) => {
-        const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
-        const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
-        const margin = 0.01;
-        const t = frac * Math.max(0, cutStart - margin);
-        const doc = OverrideDocSchema.parse({ splits: [t] });
+      fc.property(
+        freshCutScenario,
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        ({ duration, cutStart, cutEnd }, frac) => {
+          const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
+          const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
+          const margin = 0.01;
+          const t = frac * Math.max(0, cutStart - margin);
+          const doc = OverrideDocSchema.parse({ splits: [t] });
 
-        const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
+          const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
 
-        expect(out.splits[0]!.at).toBeCloseTo(t, 6);
-        expect(reports).toEqual([]);
-      }),
+          expect(out.splits[0]!.at).toBeCloseTo(t, 6);
+          expect(reports).toEqual([]);
+        },
+      ),
     );
   });
 
   it("a split strictly after the cut range shifts by exactly the removed duration", () => {
     fc.assert(
-      fc.property(freshCutScenario, fc.double({ min: 0, max: 1, noNaN: true }), (
-        { duration, cutStart, cutEnd },
-        frac,
-      ) => {
-        const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
-        const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
-        const margin = 0.01;
-        const lo = cutEnd + margin;
-        if (lo >= duration) return; // no room left after the cut for this draw
-        const t = lo + frac * (duration - lo);
-        const doc = OverrideDocSchema.parse({ splits: [t] });
+      fc.property(
+        freshCutScenario,
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        ({ duration, cutStart, cutEnd }, frac) => {
+          const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
+          const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
+          const margin = 0.01;
+          const lo = cutEnd + margin;
+          if (lo >= duration) return; // no room left after the cut for this draw
+          const t = lo + frac * (duration - lo);
+          const doc = OverrideDocSchema.parse({ splits: [t] });
 
-        const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
+          const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
 
-        expect(out.splits[0]!.at).toBeCloseTo(t - (cutEnd - cutStart), 6);
-        // `at` moved; `id` MUST NOT (§137). Recomputing it from the remapped
-        // time is the field bug — it renames `${root}@${id}` and orphans
-        // every override on that half.
-        expect(out.splits[0]!.id).toBe(doc.splits[0]!.id);
-        expect(reports).toEqual([]);
-      }),
+          expect(out.splits[0]!.at).toBeCloseTo(t - (cutEnd - cutStart), 6);
+          // `at` moved; `id` MUST NOT (§137). Recomputing it from the remapped
+          // time is the field bug — it renames `${root}@${id}` and orphans
+          // every override on that half.
+          expect(out.splits[0]!.id).toBe(doc.splits[0]!.id);
+          expect(reports).toEqual([]);
+        },
+      ),
     );
   });
 
   it("a split inside the cut range lands on the cut's edge and is reported, never silently dropped", () => {
     fc.assert(
-      fc.property(freshCutScenario, fc.double({ min: 0.05, max: 0.95, noNaN: true }), (
-        { duration, cutStart, cutEnd },
-        frac,
-      ) => {
-        const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
-        const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
-        const t = cutStart + frac * (cutEnd - cutStart);
-        const doc = OverrideDocSchema.parse({ splits: [t] });
+      fc.property(
+        freshCutScenario,
+        fc.double({ min: 0.05, max: 0.95, noNaN: true }),
+        ({ duration, cutStart, cutEnd }, frac) => {
+          const oldMap = new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
+          const newMap = cutOutputRange(oldMap, cutStart, cutEnd);
+          const t = cutStart + frac * (cutEnd - cutStart);
+          const doc = OverrideDocSchema.parse({ splits: [t] });
 
-        const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
+          const { doc: out, reports } = remapOverridesThroughRecut(doc, oldMap, newMap);
 
-        // Before and after the cut collapse onto the SAME new-output instant
-        // (nothing before the cut moved, and the material right after it now
-        // sits flush against that point) — so the edge is exactly cutStart,
-        // regardless of which of the two neighbouring kept spans
-        // `toOutputClamped` snaps to.
-        expect(out.splits[0]!.at).toBeCloseTo(cutStart, 6);
-        expect(reports.length).toBe(1);
-      }),
+          // Before and after the cut collapse onto the SAME new-output instant
+          // (nothing before the cut moved, and the material right after it now
+          // sits flush against that point) — so the edge is exactly cutStart,
+          // regardless of which of the two neighbouring kept spans
+          // `toOutputClamped` snaps to.
+          expect(out.splits[0]!.at).toBeCloseTo(cutStart, 6);
+          expect(reports.length).toBe(1);
+        },
+      ),
     );
   });
 
-  it("the field case, concretely: `at` moves from 1.2 to 0.6 and the id stays \"1200\" (§137)", () => {
+  it('the field case, concretely: `at` moves from 1.2 to 0.6 and the id stays "1200" (§137)', () => {
     // The bug this plan exists for, in one assertion. A split minted at
     // 1.2s names its half `scene-0@1200`; a 0.6s cut before it re-anchors
     // the split to 0.6s. Deriving the id from the CURRENT time would rename
@@ -207,7 +209,9 @@ describe("remapOverridesThroughRecut — a split the re-cut squeezed below the m
     // so two reports. But only the first states the new time: repeating
     // "0.200s" in both reads as two separate moves of the same split.
     expect(reports).toHaveLength(2);
-    expect(reports[0]).toMatch(/split "500" at 0\.500s fell inside the new cut — snapped to 0\.200s/);
+    expect(reports[0]).toMatch(
+      /split "500" at 0\.500s fell inside the new cut — snapped to 0\.200s/,
+    );
     expect(reports[1]).toMatch(/^split "500" is too close to the start/);
     expect(reports[1]).not.toMatch(/0\.200s/);
   });
@@ -349,4 +353,3 @@ describe("remapOverridesThroughRecut — cuts are never remapped here (PLAN 2026
     expect(reports).toEqual([]);
   });
 });
-

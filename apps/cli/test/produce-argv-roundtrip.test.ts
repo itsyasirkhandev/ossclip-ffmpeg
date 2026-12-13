@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { produceArgv, type ProduceAnswers } from "../src/interactive/produce-argv";
 import { extrasFor } from "../src/interactive/produce-wizard-options";
 import { jumpCutsFlag, reviewFlag } from "../src/produce";
@@ -153,9 +153,7 @@ describe("wizard argv survives the real commander parse", () => {
     // --review --open-editor: also agreement.
     expect(reviewFlag(true, true, true)).toEqual({ render: false, openEditor: true });
     // Reviewing IS opening the editor — jumpCutsFlag's contradiction posture.
-    expect(() => reviewFlag(true, true, false)).toThrow(
-      /--review contradicts --no-open-editor/,
-    );
+    expect(() => reviewFlag(true, true, false)).toThrow(/--review contradicts --no-open-editor/);
   });
 
   it("typing both jump-cut flags errors instead of picking a winner", async () => {
@@ -177,16 +175,23 @@ describe("wizard argv survives the real commander parse", () => {
       expect(choreoEntry?.hint).toBe("--choreograph-captions");
     }
     expect(produceArgv(answers({ extras: { captionTheme: "founder" } }))).toEqual([
-      "produce", "./take.mp4", "--caption-theme", "founder",
+      "produce",
+      "./take.mp4",
+      "--caption-theme",
+      "founder",
     ]);
     expect(produceArgv(answers({ extras: { captionTheme: "default" } }))).toEqual([
-      "produce", "./take.mp4",
+      "produce",
+      "./take.mp4",
     ]);
     expect(produceArgv(answers({ extras: { choreographCaptions: true } }))).toEqual([
-      "produce", "./take.mp4", "--choreograph-captions",
+      "produce",
+      "./take.mp4",
+      "--choreograph-captions",
     ]);
     expect(produceArgv(answers({ extras: { choreographCaptions: false } }))).toEqual([
-      "produce", "./take.mp4",
+      "produce",
+      "./take.mp4",
     ]);
     const opts = await parse(
       produceArgv(
@@ -236,7 +241,13 @@ describe("wizard argv survives the real commander parse", () => {
         },
       }),
     );
-    expect(argv).toEqual(["produce", "./take.mp4", "--cover", "./take.cover.jpg", "--cover-in-video"]);
+    expect(argv).toEqual([
+      "produce",
+      "./take.mp4",
+      "--cover",
+      "./take.cover.jpg",
+      "--cover-in-video",
+    ]);
     const opts = await parse(argv);
     expect(opts.cover).toBe("./take.cover.jpg");
     expect(opts.coverInVideo).toBe(true);
@@ -246,9 +257,7 @@ describe("wizard argv survives the real commander parse", () => {
     // Proves the harness would actually catch drift rather than silently
     // accepting anything — and that it fails as a test instead of exiting the
     // worker, which is what the missing exitOverride() used to do.
-    await expect(parse(["produce", "./t.mp4", "--not-a-flag"])).rejects.toThrow(
-      /unknown option/,
-    );
+    await expect(parse(["produce", "./t.mp4", "--not-a-flag"])).rejects.toThrow(/unknown option/);
   });
 
   it("gemini model and low reasoning effort flags survive commander parse", async () => {

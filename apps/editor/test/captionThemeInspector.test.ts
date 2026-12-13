@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   defaultTheme,
   emptyOverrideDoc,
@@ -72,7 +72,9 @@ describe("Inspector — global Caption theme selector", () => {
         }),
       );
     });
-    const select = container.querySelector<HTMLSelectElement>('[data-testid="caption-theme-select"]');
+    const select = container.querySelector<HTMLSelectElement>(
+      '[data-testid="caption-theme-select"]',
+    );
     expect(select).not.toBeNull();
     expect(select!.getAttribute("aria-label")).toBe("Caption theme");
     const labelEl = container.querySelector<HTMLLabelElement>('label[for="caption-theme-select"]');
@@ -109,7 +111,9 @@ describe("Inspector — global Caption theme selector", () => {
         }),
       );
     });
-    const select = container.querySelector<HTMLSelectElement>('[data-testid="caption-theme-select"]');
+    const select = container.querySelector<HTMLSelectElement>(
+      '[data-testid="caption-theme-select"]',
+    );
     expect(select).not.toBeNull();
     expect(select!.value).toBe("founder");
     expect(doc && "captionTheme" in doc).toBe(false);

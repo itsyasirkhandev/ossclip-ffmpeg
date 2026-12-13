@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { emptyOverrideDoc, type SceneCue } from "@ossclip/core/browser";
 import type { RawRenderProps } from "../src/appTypes";
 import { buildBaseLiveProduction } from "../src/useAppLiveMemos";

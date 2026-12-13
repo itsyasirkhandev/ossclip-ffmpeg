@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import fc from "fast-check";
 import { TimeMap, mapFromKeptSpans, mapsClose } from "../src/timemap";
 import type { Segment } from "../src/schema";
@@ -41,25 +41,29 @@ describe("TimeMap invariants (property-based)", () => {
 
   it("roundtrips strictly inside kept spans; projects idempotently at edges", () => {
     fc.assert(
-      fc.property(partitionArb, fc.double({ min: 0, max: 1, noNaN: true }), ({ segments }, frac) => {
-        const map = new TimeMap(segments);
-        for (const sp of map.spans) {
-          const t = sp.srcIn + frac * (sp.srcOut - sp.srcIn);
-          const out = map.toOutput(t);
-          expect(out).not.toBeNull();
-          // An output instant at an exact cut boundary has two source
-          // preimages, so strict roundtrip is only guaranteed in the interior…
-          const interior = t > sp.srcIn && t < sp.srcOut && sp.srcOut - sp.srcIn > 1e-6;
-          if (interior) {
-            expect(map.toSource(out!)).toBeCloseTo(t, 9);
+      fc.property(
+        partitionArb,
+        fc.double({ min: 0, max: 1, noNaN: true }),
+        ({ segments }, frac) => {
+          const map = new TimeMap(segments);
+          for (const sp of map.spans) {
+            const t = sp.srcIn + frac * (sp.srcOut - sp.srcIn);
+            const out = map.toOutput(t);
+            expect(out).not.toBeNull();
+            // An output instant at an exact cut boundary has two source
+            // preimages, so strict roundtrip is only guaranteed in the interior…
+            const interior = t > sp.srcIn && t < sp.srcOut && sp.srcOut - sp.srcIn > 1e-6;
+            if (interior) {
+              expect(map.toSource(out!)).toBeCloseTo(t, 9);
+            }
+            // …but the projection identity holds everywhere: whichever preimage
+            // toSource picks, it maps back to the same output instant.
+            const projected = map.toOutput(map.toSource(out!));
+            expect(projected).not.toBeNull();
+            expect(projected!).toBeCloseTo(out!, 9);
           }
-          // …but the projection identity holds everywhere: whichever preimage
-          // toSource picks, it maps back to the same output instant.
-          const projected = map.toOutput(map.toSource(out!));
-          expect(projected).not.toBeNull();
-          expect(projected!).toBeCloseTo(out!, 9);
-        }
-      }),
+        },
+      ),
     );
   });
 

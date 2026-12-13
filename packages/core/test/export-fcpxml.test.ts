@@ -1,11 +1,7 @@
 import { JSDOM } from "jsdom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { pathToFileURL } from "node:url";
-import {
-  buildFcpxmlMarkers,
-  fpsToFrameDuration,
-  quantizeToFrame,
-} from "../src/export-fcpxml";
+import { buildFcpxmlMarkers, fpsToFrameDuration, quantizeToFrame } from "../src/export-fcpxml";
 import type { Production } from "../src/schema";
 
 /**

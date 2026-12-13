@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyOverrides,
@@ -60,7 +60,11 @@ describe("override document", () => {
 
   it("hiding an element on the ROOT (review fix wave, Important 1) suppresses it on EVERY resulting half, and restoring the root un-suppresses all of them", () => {
     const take = (): SceneCue => ({
-      id: "take-0", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 10,
+      id: "take-0",
+      kind: "plain",
+      layout: "full-bleed",
+      startSec: 0,
+      endSec: 10,
     });
     let doc = OverrideDocSchema.parse({
       scenes: { "take-0": { elements: { title: { hidden: true } } } },
@@ -143,7 +147,11 @@ describe("stampSceneAnchors", () => {
 describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misapplication guard)", () => {
   it("an edit whose id survives but whose anchor moved does NOT stay on the impostor cue", () => {
     const doc = docWith({
-      "scene-3": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-3": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [
       cueFixture({ id: "scene-1", anchor: { startWord: 41, endWord: 49 } }),
@@ -158,7 +166,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("words gone but the id now belongs to a DIFFERENT moment: the entry is PARKED, never left to join the impostor", () => {
     const doc = docWith({
-      "scene-3": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-3": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [cueFixture({ id: "scene-3", anchor: { startWord: 80, endWord: 90 } })];
     const { doc: out, notes } = remapSceneOverrides(doc, cues);
@@ -170,7 +182,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("a parked entry is rescued when a later plan has its words again", () => {
     const doc = docWith({
-      "scene-3#orphaned": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-3#orphaned": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [cueFixture({ id: "scene-1", anchor: { startWord: 42, endWord: 48 } })];
     const { doc: out } = remapSceneOverrides(doc, cues);
@@ -180,7 +196,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("a parked entry matches purely by anchor — a cue reusing its historical id does not capture it", () => {
     const doc = docWith({
-      "scene-3#orphaned": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-3#orphaned": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [cueFixture({ id: "scene-3", anchor: { startWord: 80, endWord: 90 } })];
     const { doc: out, notes } = remapSceneOverrides(doc, cues);
@@ -191,7 +211,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("split halves re-key with their root", () => {
     const doc = docWith({
-      "scene-3@abc": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-3@abc": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [cueFixture({ id: "scene-1", anchor: { startWord: 40, endWord: 50 } })];
     const { doc: out } = remapSceneOverrides(doc, cues);
@@ -201,7 +225,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("two cues overlap the stored anchor: the larger overlap wins", () => {
     const doc = docWith({
-      "scene-9": { props: { title: "edited" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-9": {
+        props: { title: "edited" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [
       cueFixture({ id: "scene-1", anchor: { startWord: 48, endWord: 60 } }),
@@ -215,8 +243,16 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
 
   it("two entries re-keying onto one cue: the larger overlap keeps the key, the loser is parked, both are noted", () => {
     const doc = docWith({
-      "scene-4": { props: { title: "winner" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
-      "scene-9": { props: { title: "loser" }, elements: {}, anchor: { startWord: 42, endWord: 46 } },
+      "scene-4": {
+        props: { title: "winner" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
+      "scene-9": {
+        props: { title: "loser" },
+        elements: {},
+        anchor: { startWord: 42, endWord: 46 },
+      },
     });
     const cues = [cueFixture({ id: "scene-1", anchor: { startWord: 40, endWord: 50 } })];
     const { doc: out, notes } = remapSceneOverrides(doc, cues);
@@ -229,7 +265,11 @@ describe("remapSceneOverrides (handoff-edit-anchoring — the produce-side misap
   it("a re-keyer never evicts a kept entry — an anchor-less incumbent is immovable", () => {
     const doc = docWith({
       "scene-1": { props: { title: "incumbent" }, elements: {} },
-      "scene-9": { props: { title: "mover" }, elements: {}, anchor: { startWord: 40, endWord: 50 } },
+      "scene-9": {
+        props: { title: "mover" },
+        elements: {},
+        anchor: { startWord: 40, endWord: 50 },
+      },
     });
     const cues = [cueFixture({ id: "scene-1", anchor: { startWord: 40, endWord: 50 } })];
     const { doc: out, notes } = remapSceneOverrides(doc, cues);

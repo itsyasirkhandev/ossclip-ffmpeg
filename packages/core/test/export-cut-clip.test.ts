@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   cutClipArgs,
   cutClipFilter,
@@ -159,8 +159,18 @@ describe("cutClipWords", () => {
   });
 
   it("text is passed through unchanged, no word dropped", () => {
-    const lines = [{ words: [{ text: "  Hello,", start: 0, end: 0.1 }, { text: "wörld!", start: 5, end: 6 }] }];
-    expect(cutClipWords(lines, SPANS, pieces, durationSec).map((w) => w.text)).toEqual(["  Hello,", "wörld!"]);
+    const lines = [
+      {
+        words: [
+          { text: "  Hello,", start: 0, end: 0.1 },
+          { text: "wörld!", start: 5, end: 6 },
+        ],
+      },
+    ];
+    expect(cutClipWords(lines, SPANS, pieces, durationSec).map((w) => w.text)).toEqual([
+      "  Hello,",
+      "wörld!",
+    ]);
   });
 });
 
@@ -197,7 +207,12 @@ describe("cutClipFilter", () => {
 });
 
 describe("cutClipArgs", () => {
-  const base = { input: "/in.mp4", outPath: "/out.cut.mp4", fps: 30, filterScriptPath: "/work/cut-clip.filter" };
+  const base = {
+    input: "/in.mp4",
+    outPath: "/out.cut.mp4",
+    fps: 30,
+    filterScriptPath: "/work/cut-clip.filter",
+  };
 
   it("passes a short graph inline, maps both streams, encodes at the source rate", () => {
     const filter = cutClipFilter(TWO, { hasAudio: true });
@@ -205,20 +220,43 @@ describe("cutClipArgs", () => {
     expect(script).toBeUndefined();
     expect(args).toEqual([
       "-hide_banner",
-      "-i", "/in.mp4",
-      "-filter_complex", filter,
-      "-map", "[v]",
-      "-map", "[a]",
-      "-r", "30",
-      "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
-      "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-      "-movflags", "+faststart",
-      "-y", "/out.cut.mp4",
+      "-i",
+      "/in.mp4",
+      "-filter_complex",
+      filter,
+      "-map",
+      "[v]",
+      "-map",
+      "[a]",
+      "-r",
+      "30",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "fast",
+      "-crf",
+      "16",
+      "-pix_fmt",
+      "yuv420p",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
+      "-ar",
+      "48000",
+      "-movflags",
+      "+faststart",
+      "-y",
+      "/out.cut.mp4",
     ]);
   });
 
   it("no [a] map without audio", () => {
-    const { args } = cutClipArgs({ ...base, filter: cutClipFilter(TWO, { hasAudio: false }), hasAudio: false });
+    const { args } = cutClipArgs({
+      ...base,
+      filter: cutClipFilter(TWO, { hasAudio: false }),
+      hasAudio: false,
+    });
     expect(args).not.toContain("[a]");
     expect(args.filter((a) => a === "-map")).toHaveLength(1);
   });

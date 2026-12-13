@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   ADDED_OFFERED,
   OverrideDocSchema,
@@ -52,7 +52,12 @@ const cutMap = mapFromKeptSpans([
   { srcIn: 3, srcOut: 6, outIn: 2, outOut: 5 },
 ]);
 
-const makeCue = (id: string, startSec: number, endSec: number, extra: Partial<SceneCue> = {}): SceneCue => ({
+const makeCue = (
+  id: string,
+  startSec: number,
+  endSec: number,
+  extra: Partial<SceneCue> = {},
+): SceneCue => ({
   id,
   layout: "video-top",
   component: "TitleCard",
@@ -115,7 +120,10 @@ describe("validation: propsIssue, addFormIssue & saveBlocker", () => {
     expect(saveBlocker("ChatMock", { messages: [{ from: "user", text: "Hi" }] })).toBeNull();
     expect(addFormIssue("StrikethroughReveal", { lines: ["Not this"] })).toBeNull();
     expect(entryText({ text: "Line", struck: true })).toBe("Line");
-    expect(withEntryText({ text: "Old", struck: true }, "New")).toEqual({ text: "New", struck: true });
+    expect(withEntryText({ text: "Old", struck: true }, "New")).toEqual({
+      text: "New",
+      struck: true,
+    });
     expect(withEntryText("Old", "New")).toBe("New");
   });
 });
@@ -252,10 +260,7 @@ describe("word timing, When-row pins & preview helpers", () => {
 
   it("builds editModalInput by joining split halves and rejects non-offered types", () => {
     const base = [makeCue("scene-1", 1.0, 3.5, { anchor: { startWord: 0, endWord: 3 } })];
-    const cues = [
-      makeCue("scene-1", 1.0, 2.0),
-      makeCue("scene-1@s1", 2.0, 3.5),
-    ];
+    const cues = [makeCue("scene-1", 1.0, 2.0), makeCue("scene-1@s1", 2.0, 3.5)];
     const doc = OverrideDocSchema.parse({
       ...emptyOverrideDoc(),
       scenes: { "scene-1": { props: { title: "Edited" } } },
@@ -268,8 +273,22 @@ describe("word timing, When-row pins & preview helpers", () => {
     expect(input?.liveCue.endSec).toBe(3.5);
     expect(input?.window).toEqual({ srcStart: 1.0, srcEnd: 3.5 });
 
-    const terminal = [makeCue("scene-2", 1, 2, { component: "TerminalMock", props: { windows: [{ title: "t", lines: ["x"] }] } })];
-    expect(editModalInput({ rootId: "scene-2", cues: terminal, base: terminal, doc: emptyOverrideDoc(), words, liveMap: cutMap })).toBeNull();
+    const terminal = [
+      makeCue("scene-2", 1, 2, {
+        component: "TerminalMock",
+        props: { windows: [{ title: "t", lines: ["x"] }] },
+      }),
+    ];
+    expect(
+      editModalInput({
+        rootId: "scene-2",
+        cues: terminal,
+        base: terminal,
+        doc: emptyOverrideDoc(),
+        words,
+        liveMap: cutMap,
+      }),
+    ).toBeNull();
     expect(graphicModalStale("add", false, false)).toBe(true);
     expect(graphicModalStale("edit", true, false)).toBe(true);
     expect(graphicModalStale("edit", true, true)).toBe(false);

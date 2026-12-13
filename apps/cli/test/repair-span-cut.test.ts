@@ -1,5 +1,5 @@
 import { applyRepairs, type Segment, type Transcript } from "@ossclip/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { isRepairSpanCut } from "../src/produce/stage-analyze";
 
 describe("isRepairSpanCut", () => {
@@ -30,6 +30,6 @@ describe("isRepairSpanCut", () => {
     // Completely inside the removed pause
     expect(isRepairSpanCut(cutlist, 20.45, 20.85)).toBe(true);
     // Multi-word span straddling the removed pause
-    expect(isRepairSpanCut(cutlist, 20.05, 21.30)).toBe(true);
+    expect(isRepairSpanCut(cutlist, 20.05, 21.3)).toBe(true);
   });
 });

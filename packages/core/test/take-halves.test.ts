@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyOverrides,
@@ -335,8 +335,20 @@ describe("reconcileSplitAnchors (split-positions-by-source R7-4, R8-3)", () => {
   it("a pass-2 landing's `at` is written onto its cut (66055: 58.784 → 58.467)", () => {
     const doc = parse({ splits: [{ at: 58.784, src: 66.055, id: "66055", ownFraming: true }] });
     const point = { at: map.toOutput(66.055)!, id: "66055" };
-    const out = reconcileSplitAnchors(doc, none, new Map([["66055", "take-3"]]), [point], shotS1, map);
-    expect(splitOf(out.doc, "66055")).toEqual({ at: 58.467, src: 66.055, id: "66055", ownFraming: true });
+    const out = reconcileSplitAnchors(
+      doc,
+      none,
+      new Map([["66055", "take-3"]]),
+      [point],
+      shotS1,
+      map,
+    );
+    expect(splitOf(out.doc, "66055")).toEqual({
+      at: 58.467,
+      src: 66.055,
+      id: "66055",
+      ownFraming: true,
+    });
     expect(out.notes).toEqual(["split 66055 anchors reconciled (at 58.467s, source 66.055s)"]);
     expect(out.changed).toBe(true);
   });

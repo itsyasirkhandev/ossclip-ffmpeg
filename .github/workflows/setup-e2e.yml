@@ -29,13 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check:urls
+      - run: bun install --frozen-lockfile
+      - run: bun run check:urls
 
   setup:
     name: ossclip setup (${{ matrix.os }})
@@ -46,12 +45,11 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
 
       # Repeat runs shouldn't re-download ~200 MB, so PR runs cache on the
       # manifest hash. The WEEKLY run must never cache: keying on the manifest
@@ -69,7 +67,7 @@ jobs:
 
       - name: ossclip setup
         shell: bash
-        run: pnpm ossclip setup --model tiny.en --skip-llm --yes
+        run: bun run ossclip setup --model tiny.en --skip-llm --yes
 
       # Doctor exits nonzero here by design — the runner has no LLM key and
       # no built editor page, and neither is what this workflow proves. The
@@ -77,7 +75,7 @@ jobs:
       - name: doctor shows the provisioned pieces green
         shell: bash
         run: |
-          pnpm ossclip doctor | tee doctor.txt || true
+          bun run ossclip doctor | tee doctor.txt || true
           for check in ffmpeg ffprobe whisper-cli "whisper model (tiny.en)"; do
             grep -F "✓ $check" doctor.txt || { echo "::error::$check is not green"; exit 1; }
           done
@@ -98,5 +96,5 @@ jobs:
             -shortest -c:v libx264 -c:a aac sample.mp4
           # Absolute paths: `pnpm --filter ossclip exec` runs with the cwd set
           # to apps/cli, so a relative input resolves against the wrong dir.
-          pnpm ossclip transcribe "$PWD/sample.mp4" --workdir "$PWD/wd"
+          bun run ossclip transcribe "$PWD/sample.mp4" --workdir "$PWD/wd"
           grep -riq "cliff" "$PWD"/wd/*/transcript.json

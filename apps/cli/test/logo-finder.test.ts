@@ -1,5 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { LibraryAddError, LogoSuggestionSchema, type LogoFlag } from "@ossclip/core";
@@ -57,7 +64,11 @@ describe("findLogoCandidates", () => {
       <link rel="apple-touch-icon" sizes="180x180" href="/touch.png">`;
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: html, [at("/logo.png")]: png(200, 100, 1), [at("/touch.png")]: png(180, 180, 2) }),
+      fetch: fakeFetch({
+        [HOME]: html,
+        [at("/logo.png")]: png(200, 100, 1),
+        [at("/touch.png")]: png(180, 180, 2),
+      }),
     });
     expect(LogoSuggestionSchema.parse(s)).toEqual(s);
     expect(s).toEqual({
@@ -70,7 +81,9 @@ describe("findLogoCandidates", () => {
         { file: "logo-candidates/firebase/1.png", source: "icon", width: 180, height: 180 },
       ],
     });
-    expect(new Uint8Array(readFileSync(join(work, "logo-candidates/firebase/0.png")))).toEqual(png(200, 100, 1));
+    expect(new Uint8Array(readFileSync(join(work, "logo-candidates/firebase/0.png")))).toEqual(
+      png(200, 100, 1),
+    );
   });
 
   it("drops an HTML body served at an image URL, and a 32×32 png", async () => {
@@ -87,7 +100,9 @@ describe("findLogoCandidates", () => {
         [at("/ok.png")]: png(64, 300),
       }),
     });
-    expect(s!.candidates).toEqual([{ file: "logo-candidates/firebase/0.png", source: "icon", width: 64, height: 300 }]);
+    expect(s!.candidates).toEqual([
+      { file: "logo-candidates/firebase/0.png", source: "icon", width: 64, height: 300 },
+    ]);
     expect(files(work, "firebase")).toEqual(["0.png"]);
   });
 
@@ -96,7 +111,11 @@ describe("findLogoCandidates", () => {
     const html = `<link rel="icon" sizes="192x192" href="/a.png"><link rel="icon" sizes="96x96" href="/b.png">`;
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: html, [at("/a.png")]: png(192, 192), [at("/b.png")]: png(192, 192) }),
+      fetch: fakeFetch({
+        [HOME]: html,
+        [at("/a.png")]: png(192, 192),
+        [at("/b.png")]: png(192, 192),
+      }),
     });
     expect(s!.candidates.map((c) => c.file)).toEqual(["logo-candidates/firebase/0.png"]);
   });
@@ -114,7 +133,9 @@ describe("findLogoCandidates", () => {
       work,
       fetch: fakeFetch({ [HOME]: html, ...routes }, (u) => asked.push(u)),
     });
-    expect(s!.candidates.map((c) => c.file)).toEqual([0, 1, 2, 3].map((n) => `logo-candidates/firebase/${n}.png`));
+    expect(s!.candidates.map((c) => c.file)).toEqual(
+      [0, 1, 2, 3].map((n) => `logo-candidates/firebase/${n}.png`),
+    );
     expect(files(work, "firebase")).toEqual(["0.png", "1.png", "2.png", "3.png"]);
     expect(asked).not.toContain(at("/i4.png"));
   });
@@ -123,7 +144,10 @@ describe("findLogoCandidates", () => {
     const work = tmpWork();
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: `<nav><img src="/firebase.svg"></nav>`, [at("/firebase.svg")]: SVG }),
+      fetch: fakeFetch({
+        [HOME]: `<nav><img src="/firebase.svg"></nav>`,
+        [at("/firebase.svg")]: SVG,
+      }),
     });
     expect(s!.candidates).toEqual([{ file: "logo-candidates/firebase/0.svg", source: "header" }]);
   });
@@ -149,7 +173,11 @@ describe("findLogoCandidates", () => {
     const html = `<link rel="manifest" href="/app.webmanifest"><meta property="og:image" content="/og.png">`;
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: html, [at("/app.webmanifest")]: "{not json", [at("/og.png")]: png(1200, 630) }),
+      fetch: fakeFetch({
+        [HOME]: html,
+        [at("/app.webmanifest")]: "{not json",
+        [at("/og.png")]: png(1200, 630),
+      }),
     });
     expect(s!.candidates.map((c) => c.source)).toEqual(["og"]);
   });
@@ -157,8 +185,17 @@ describe("findLogoCandidates", () => {
   it("a flag with no domain gets no fetch and `no official site`", async () => {
     const work = tmpWork();
     const asked: string[] = [];
-    const [s] = await findLogoCandidates([flag("kimi", "Kimi")], { work, fetch: fakeFetch({}, (u) => asked.push(u)) });
-    expect(s).toEqual({ id: "kimi", name: "Kimi", word: 0, candidates: [], note: "no official site" });
+    const [s] = await findLogoCandidates([flag("kimi", "Kimi")], {
+      work,
+      fetch: fakeFetch({}, (u) => asked.push(u)),
+    });
+    expect(s).toEqual({
+      id: "kimi",
+      name: "Kimi",
+      word: 0,
+      candidates: [],
+      note: "no official site",
+    });
     expect(asked).toEqual([]);
   });
 
@@ -174,7 +211,11 @@ describe("findLogoCandidates", () => {
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
       fetch: fakeFetch({
-        [HOME]: async () => new Response(null, { status: 301, headers: { location: "https://www.firebase.example/" } }),
+        [HOME]: async () =>
+          new Response(null, {
+            status: 301,
+            headers: { location: "https://www.firebase.example/" },
+          }),
         "https://www.firebase.example/": 503,
       }),
     });
@@ -185,7 +226,10 @@ describe("findLogoCandidates", () => {
     const work = tmpWork();
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: `<link rel="icon" href="/x.png" sizes="99x99">`, [at("/x.png")]: 404 }),
+      fetch: fakeFetch({
+        [HOME]: `<link rel="icon" href="/x.png" sizes="99x99">`,
+        [at("/x.png")]: 404,
+      }),
     });
     expect(s).toMatchObject({ candidates: [], note: "no logo found" });
     expect(files(work, "firebase")).toEqual([]);
@@ -264,7 +308,10 @@ describe("findLogoCandidates", () => {
     }
     await findLogoCandidates([FIREBASE], {
       work,
-      fetch: fakeFetch({ [HOME]: `<link rel="icon" sizes="99x99" href="/x.png">`, [at("/x.png")]: png(99, 99) }),
+      fetch: fakeFetch({
+        [HOME]: `<link rel="icon" sizes="99x99" href="/x.png">`,
+        [at("/x.png")]: png(99, 99),
+      }),
     });
     expect(files(work, "firebase")).toEqual(["0.png"]);
     expect(files(work, "other")).toEqual(["3.gif"]);
@@ -281,8 +328,12 @@ describe("findLogoCandidates", () => {
       live--;
       return new Response(body);
     };
-    const flags = ["a", "b", "c", "d", "e", "f"].map((id) => flag(id, id.toUpperCase(), `${id}.example`));
-    const routes = Object.fromEntries(flags.map((f) => [`https://${f.domain}/`, slow("<p>none</p>")]));
+    const flags = ["a", "b", "c", "d", "e", "f"].map((id) =>
+      flag(id, id.toUpperCase(), `${id}.example`),
+    );
+    const routes = Object.fromEntries(
+      flags.map((f) => [`https://${f.domain}/`, slow("<p>none</p>")]),
+    );
     const out = await findLogoCandidates(flags, { work, concurrency: 2, fetch: fakeFetch(routes) });
     expect(peak).toBe(2);
     expect(out.map((s) => s.id)).toEqual(["a", "b", "c", "d", "e", "f"]);
@@ -292,7 +343,9 @@ describe("findLogoCandidates", () => {
     const refused = (async () => {
       throw new Error("refused: firebase.google.com resolves to a private address");
     }) as typeof fetch;
-    const loop = fakeFetch({ [HOME]: async () => new Response(null, { status: 302, headers: { location: HOME } }) });
+    const loop = fakeFetch({
+      [HOME]: async () => new Response(null, { status: 302, headers: { location: HOME } }),
+    });
     for (const fetch of [refused, loop]) {
       const [s] = await findLogoCandidates([FIREBASE], { work: tmpWork(), fetch });
       expect(s!.note).toBe("could not reach firebase.google.com");
@@ -304,15 +357,18 @@ describe("findLogoCandidates", () => {
     // `logo-candidates` is a FILE, so every mkdir under it fails.
     writeFileSync(join(work, "logo-candidates"), "not a dir");
     const html = `<link rel="icon" sizes="99x99" href="/x.png">`;
-    const out = await findLogoCandidates([FIREBASE, flag("claude", "Claude", "claude.ai"), flag("kimi", "Kimi")], {
-      work,
-      fetch: fakeFetch({
-        [HOME]: html,
-        [at("/x.png")]: png(99, 99, 1),
-        "https://claude.ai/": html,
-        "https://claude.ai/x.png": png(99, 99, 2),
-      }),
-    });
+    const out = await findLogoCandidates(
+      [FIREBASE, flag("claude", "Claude", "claude.ai"), flag("kimi", "Kimi")],
+      {
+        work,
+        fetch: fakeFetch({
+          [HOME]: html,
+          [at("/x.png")]: png(99, 99, 1),
+          "https://claude.ai/": html,
+          "https://claude.ai/x.png": png(99, 99, 2),
+        }),
+      },
+    );
     expect(out.map((s) => [s.id, s.candidates.length, s.note])).toEqual([
       ["firebase", 0, "could not save the logos"],
       ["claude", 0, "could not save the logos"],
@@ -323,7 +379,8 @@ describe("findLogoCandidates", () => {
 
   it("reads the first 2 MB of a longer homepage instead of refusing it (ruling R16)", async () => {
     const work = tmpWork();
-    const html = `<header><img class="logo" src="/logo.png"></header>` + "<p>filler</p>".repeat(250_000);
+    const html =
+      `<header><img class="logo" src="/logo.png"></header>` + "<p>filler</p>".repeat(250_000);
     expect(html.length).toBeGreaterThan(2 * 1024 * 1024);
     const [s] = await findLogoCandidates([FIREBASE], {
       work,
@@ -355,12 +412,27 @@ describe("findLogoCandidates", () => {
 describe("homepageNote (ruling R15)", () => {
   it.each([
     [new LibraryAddError("x answered 500", { kind: "status", status: 500 }), "a.test answered 500"],
-    [new LibraryAddError("x answered 302 with no Location", { kind: "status", status: 302 }), "a.test answered 302"],
+    [
+      new LibraryAddError("x answered 302 with no Location", { kind: "status", status: 302 }),
+      "a.test answered 302",
+    ],
     [new LibraryAddError("the download timed out after 8s", { kind: "timeout" }), "site timed out"],
-    [new LibraryAddError("could not download x: ENOTFOUND", { kind: "unreachable" }), "could not reach a.test"],
-    [new LibraryAddError("too many redirects (more than 3)", { kind: "unreachable" }), "could not reach a.test"],
-    [new LibraryAddError("only http(s) URLs can be added", { kind: "invalid" }), "could not reach a.test"],
-    [new LibraryAddError("the download is over the limit", { kind: "over-cap" }), "could not reach a.test"],
+    [
+      new LibraryAddError("could not download x: ENOTFOUND", { kind: "unreachable" }),
+      "could not reach a.test",
+    ],
+    [
+      new LibraryAddError("too many redirects (more than 3)", { kind: "unreachable" }),
+      "could not reach a.test",
+    ],
+    [
+      new LibraryAddError("only http(s) URLs can be added", { kind: "invalid" }),
+      "could not reach a.test",
+    ],
+    [
+      new LibraryAddError("the download is over the limit", { kind: "over-cap" }),
+      "could not reach a.test",
+    ],
     [new LibraryAddError("timed out, says the message, but no kind"), "could not reach a.test"],
     [new Error("answered 500"), "could not reach a.test"],
     ["a string", "could not reach a.test"],

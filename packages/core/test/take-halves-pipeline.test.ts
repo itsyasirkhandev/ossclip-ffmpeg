@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyOverrides,
@@ -59,6 +59,8 @@ describe("FE Loop through produce's pipeline (take-framing-identity test 27)", (
     const s = reconcile.doc.splits.find((x) => x.id === "66055");
     expect(s?.ownFraming).toBe(true);
     expect(s?.at).toBe(58.467);
-    expect(reconcile.notes).toEqual(["split 66055 anchors reconciled (at 58.467s, source 66.055s)"]);
+    expect(reconcile.notes).toEqual([
+      "split 66055 anchors reconciled (at 58.467s, source 66.055s)",
+    ]);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type CaptionLine, type SceneCue } from "@ossclip/core/browser";
 import {
   captionAnchorForLine,
@@ -12,11 +12,7 @@ import {
   resolveCaptionFontSize,
   resolveChoreographedAnchor,
 } from "../src/caption-track-utils";
-import {
-  captionThemeFor,
-  pillTextColorFor,
-  resolveCaptionThemeSpec,
-} from "../src/caption-themes";
+import { captionThemeFor, pillTextColorFor, resolveCaptionThemeSpec } from "../src/caption-themes";
 import { buildThemedWordStyle } from "../src/caption-word-style";
 import { overlayGeometryFor } from "../src/overlay-room";
 import { captionFontSizeFor, LANDSCAPE_FRAME, PORTRAIT_FRAME } from "../src/stage";
@@ -77,15 +73,13 @@ describe("captionTypography (theme wiring, F6 2026-08-16)", () => {
 
 describe("captionFontFamilyFor (bundled Nastaliq, 2026-08-17)", () => {
   it("an LTR line keeps the resolved stack BYTE-IDENTICAL — Latin captions must not change", () => {
-    expect(
-      captionFontFamilyFor("ltr", captionTypography(undefined).fontFamily),
-    ).toBe("'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif");
+    expect(captionFontFamilyFor("ltr", captionTypography(undefined).fontFamily)).toBe(
+      "'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif",
+    );
   });
 
   it("an RTL line leads with the bundled face, base stack kept as fallback", () => {
-    expect(
-      captionFontFamilyFor("rtl", captionTypography(undefined).fontFamily),
-    ).toBe(
+    expect(captionFontFamilyFor("rtl", captionTypography(undefined).fontFamily)).toBe(
       "'Noto Nastaliq Urdu', 'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif",
     );
   });
@@ -237,9 +231,7 @@ describe("resolveChoreographedAnchor and captionAnchorForLine", () => {
       role: "hook",
       words: [{ text: "Hook", start: 0.0, end: 1.5, srcStart: 0.0 }],
     };
-    expect(
-      resolveChoreographedAnchor(hookLine, null, null, [], PORTRAIT_FRAME, false),
-    ).toBeNull();
+    expect(resolveChoreographedAnchor(hookLine, null, null, [], PORTRAIT_FRAME, false)).toBeNull();
     expect(
       resolveChoreographedAnchor(
         hookLine,
@@ -309,7 +301,11 @@ describe("estimateCaptionRows, captionBlockExtent, and overlayGeometryFor with e
       words: plainLine.words.map((w) => ({ ...w, emphasisScale: 1.4 })),
     };
 
-    const plainRows = estimateCaptionRows(["shipping", "autonomous", "production", "pipelines"], 64, 864);
+    const plainRows = estimateCaptionRows(
+      ["shipping", "autonomous", "production", "pipelines"],
+      64,
+      864,
+    );
     const emphRows = estimateCaptionRows(
       ["shipping", "autonomous", "production", "pipelines"],
       64,

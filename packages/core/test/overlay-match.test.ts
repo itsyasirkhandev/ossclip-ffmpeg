@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { autoMatchableName, matchLibrary, mentionsOf, normalizeMatchToken } from "../src/overlay-match";
+import { describe, expect, it } from "vite-plus/test";
+import {
+  autoMatchableName,
+  matchLibrary,
+  mentionsOf,
+  normalizeMatchToken,
+} from "../src/overlay-match";
 
 /** Word i starts at 2*i seconds — far apart unless a test says otherwise. */
 const say = (texts: string[], gap = 2): { text: string; start: number; end: number }[] =>
@@ -34,12 +39,16 @@ describe("matchLibrary", () => {
 
   it("multi-word name as a contiguous sequence", () => {
     const entries = [{ id: "ce", names: ["clean edit"] }];
-    expect(matchLibrary(say(["a", "clean,", "edit."]), entries).placements.map((p) => p.word)).toEqual([1]);
+    expect(
+      matchLibrary(say(["a", "clean,", "edit."]), entries).placements.map((p) => p.word),
+    ).toEqual([1]);
     expect(matchLibrary(say(["clean", "and", "edit"]), entries).placements).toEqual([]);
   });
 
   it("case-insensitive for longer names", () => {
-    const { placements } = matchLibrary(say(["use", "firebase"]), [{ id: "fb", names: ["Firebase"] }]);
+    const { placements } = matchLibrary(say(["use", "firebase"]), [
+      { id: "fb", names: ["Firebase"] },
+    ]);
     expect(placements.map((p) => p.word)).toEqual([1]);
   });
 
@@ -63,9 +72,10 @@ describe("matchLibrary", () => {
     // Nor through the fall-forward — it may only land where a match could.
     expect(mentionsOf(say(["let's", "go"]), ["go"])).toEqual([]);
     // Another name on the same entry still matches.
-    expect(matchLibrary(say(["the", "golang", "team"]), [{ id: "go", names: ["go", "golang"] }]).placements).toEqual([
-      { id: "go@1", entryId: "go", word: 1, source: "match" },
-    ]);
+    expect(
+      matchLibrary(say(["the", "golang", "team"]), [{ id: "go", names: ["go", "golang"] }])
+        .placements,
+    ).toEqual([{ id: "go@1", entryId: "go", word: 1, source: "match" }]);
     expect(autoMatchableName("go")).toBe(false);
     expect(autoMatchableName("c#")).toBe(false);
     expect(autoMatchableName("Go")).toBe(true);
@@ -79,7 +89,9 @@ describe("matchLibrary", () => {
     const csharp = [{ id: "csharp", names: ["C#"] }];
     expect(matchLibrary(say(["I", "write", "C++"]), csharp).placements).toEqual([]);
     expect(matchLibrary(say(["plan", "C"]), csharp).placements).toEqual([]);
-    expect(matchLibrary(say(["I", "write", "C#,"]), csharp).placements.map((p) => p.word)).toEqual([2]);
+    expect(matchLibrary(say(["I", "write", "C#,"]), csharp).placements.map((p) => p.word)).toEqual([
+      2,
+    ]);
     const dotnet = [{ id: "dotnet", names: [".NET"] }];
     expect(matchLibrary(say(["the", "NET"]), dotnet).placements).toEqual([]);
     expect(matchLibrary(say(["on", ".NET."]), dotnet).placements.map((p) => p.word)).toEqual([1]);
@@ -105,7 +117,18 @@ describe("matchLibrary", () => {
     const once = matchLibrary(say(["a", "Google", "Developers", "Expert"]), entries);
     expect(once.placements).toEqual([{ id: "gde@1", entryId: "gde", word: 1, source: "match" }]);
     const later = matchLibrary(
-      say(["a", "Google", "Developers", "Expert", "at", "Google", "Developers", "Expert", "and", "Google"]),
+      say([
+        "a",
+        "Google",
+        "Developers",
+        "Expert",
+        "at",
+        "Google",
+        "Developers",
+        "Expert",
+        "and",
+        "Google",
+      ]),
       entries,
     );
     // The second full phrase still claims its words: "Google" inside it is not a standalone mention.
@@ -114,7 +137,9 @@ describe("matchLibrary", () => {
 
   it("cut words ignored", () => {
     const words = say(["so", "I", "became", "GDE", "and", "a", "GDE"]);
-    const { placements } = matchLibrary(words, [{ id: "gde", names: ["GDE"] }], { kept: (i) => i !== 3 });
+    const { placements } = matchLibrary(words, [{ id: "gde", names: ["GDE"] }], {
+      kept: (i) => i !== 3,
+    });
     expect(placements.map((p) => p.word)).toEqual([6]);
   });
 
@@ -160,7 +185,10 @@ describe("matchLibrary", () => {
     // An overlay the user already has at 2.5s: bravo (2s) is within 1.5s of
     // it, charlie (4s) is not. Bravo's drop must not advance the gap walk,
     // or charlie would wrongly be compared against it.
-    const { placements, dropped } = matchLibrary(words, entries, { occupiedStarts: [2.5], minGapSec: 1.5 });
+    const { placements, dropped } = matchLibrary(words, entries, {
+      occupiedStarts: [2.5],
+      minGapSec: 1.5,
+    });
     expect(placements.map((p) => p.entryId)).toEqual(["alpha", "charlie"]);
     expect(dropped).toEqual([{ entryId: "bravo", word: 1, reason: "overlap" }]);
   });
@@ -175,7 +203,10 @@ describe("matchLibrary", () => {
       { text: "charlie", start: 3.2, end: 3.6 },
     ];
     const entries = ["alpha", "bravo", "charlie"].map((n) => ({ id: n, names: [n] }));
-    const { placements, dropped } = matchLibrary(words, entries, { occupiedStarts: [1.5], minGapSec: 1.5 });
+    const { placements, dropped } = matchLibrary(words, entries, {
+      occupiedStarts: [1.5],
+      minGapSec: 1.5,
+    });
     expect(placements.map((p) => p.entryId)).toEqual(["alpha", "charlie"]);
     expect(dropped).toEqual([{ entryId: "bravo", word: 1, reason: "overlap" }]);
   });
@@ -194,8 +225,12 @@ describe("mentionsOf", () => {
     // In isolation every "Google" is a mention…
     expect(mentionsOf(words, ["Google"])).toEqual([0, 3, 7]);
     // …but with the GDE entry competing, the one inside the phrase is not.
-    expect(mentionsOf(words, ["Google"], undefined, [{ names: ["Google Developers Expert"] }])).toEqual([0, 7]);
+    expect(
+      mentionsOf(words, ["Google"], undefined, [{ names: ["Google Developers Expert"] }]),
+    ).toEqual([0, 7]);
     // The phrase entry itself still sees its own mention.
-    expect(mentionsOf(words, ["Google Developers Expert"], undefined, [{ names: ["Google"] }])).toEqual([3]);
+    expect(
+      mentionsOf(words, ["Google Developers Expert"], undefined, [{ names: ["Google"] }]),
+    ).toEqual([3]);
   });
 });

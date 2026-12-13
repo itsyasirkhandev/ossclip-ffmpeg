@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { SceneCue } from "@ossclip/core/browser";
 import { buildArrayPatch, elementTextOf } from "../src/overlayUtils";
 import { resolveChecklistItemState } from "../src/inspectorHelpers";

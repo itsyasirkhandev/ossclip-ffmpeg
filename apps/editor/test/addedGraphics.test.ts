@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   SCENE_REGISTRY,
@@ -33,7 +33,12 @@ const words = Array.from({ length: 20 }, (_, i) => ({
 }));
 const identity = mapFromKeptSpans([{ srcIn: 0, srcOut: 10, outIn: 0, outOut: 10 }]);
 
-const cue = (id: string, startSec: number, endSec: number, extra: Partial<SceneCue> = {}): SceneCue => ({
+const cue = (
+  id: string,
+  startSec: number,
+  endSec: number,
+  extra: Partial<SceneCue> = {},
+): SceneCue => ({
   id,
   layout: "video-top",
   component: "StatCard",
@@ -122,7 +127,10 @@ describe("previewBaseCues", () => {
       expect(cues.map((c) => c.layout)).toEqual([expectedWide]);
     }
 
-    const base = [cue("scene-0", 6, 8, { layout: "video-top" }), { ...baked, layout: "pip-bubble" as Layout }];
+    const base = [
+      cue("scene-0", 6, 8, { layout: "video-top" }),
+      { ...baked, layout: "pip-bubble" as Layout },
+    ];
     const added = [
       { id: "added-1", ...add },
       { id: "added-2", ...add, srcStart: 4, srcEnd: 4.4 },
@@ -163,7 +171,11 @@ describe("addedSkippedRows & addedSkippedHeading", () => {
       ],
     );
     expect(rows).toEqual([
-      { id: "added-1", component: "TitleCard", reason: "its words are no longer in the transcript" },
+      {
+        id: "added-1",
+        component: "TitleCard",
+        reason: "its words are no longer in the transcript",
+      },
       { id: "added-2", component: "OldCard", reason: "graphic type OldCard no longer exists" },
       { id: "added-3", component: "StatCard", reason: "all words cut" },
     ]);
@@ -171,11 +183,19 @@ describe("addedSkippedRows & addedSkippedHeading", () => {
 
   it("drops a reported row once liveIds includes that graphic (or a split half)", () => {
     const issues = [
-      { id: "added-1", reason: "overlaps the graphic \u2018StatCard\u2019 at 0:01: move or remove it" },
+      {
+        id: "added-1",
+        reason: "overlaps the graphic \u2018StatCard\u2019 at 0:01: move or remove it",
+      },
       { id: "added-2", reason: "graphic type OldCard no longer exists" },
     ];
-    expect(addedSkippedRows(doc, issues, [], ["scene-0", "added-1@s1"]).map((r) => r.id)).toEqual(["added-2"]);
-    expect(addedSkippedRows(doc, issues, [], ["scene-0"]).map((r) => r.id)).toEqual(["added-1", "added-2"]);
+    expect(addedSkippedRows(doc, issues, [], ["scene-0", "added-1@s1"]).map((r) => r.id)).toEqual([
+      "added-2",
+    ]);
+    expect(addedSkippedRows(doc, issues, [], ["scene-0"]).map((r) => r.id)).toEqual([
+      "added-1",
+      "added-2",
+    ]);
   });
 
   it("lists only ids still in the doc", () => {
@@ -232,9 +252,21 @@ describe("addSpan & addGraphicCheck", () => {
 
   it("refuses when every selected word is cut, but allows when at least one plays", () => {
     const keptTo3 = mapFromKeptSpans([{ srcIn: 0, srcOut: 3, outIn: 0, outOut: 3 }]);
-    const cut = addGraphicCheck({ words: [sw(4), sw(5)], cues: [], clock: keptTo3, toPlayerSec: same, deferred: false });
+    const cut = addGraphicCheck({
+      words: [sw(4), sw(5)],
+      cues: [],
+      clock: keptTo3,
+      toPlayerSec: same,
+      deferred: false,
+    });
     expect(cut.refusal).toBe(ADD_CUT_REFUSAL);
-    const partly = addGraphicCheck({ words: [sw(2), sw(5)], cues: [], clock: keptTo3, toPlayerSec: same, deferred: false });
+    const partly = addGraphicCheck({
+      words: [sw(2), sw(5)],
+      cues: [],
+      clock: keptTo3,
+      toPlayerSec: same,
+      deferred: false,
+    });
     expect(partly.refusal).toBeNull();
   });
 
@@ -260,9 +292,21 @@ describe("addSpan & addGraphicCheck", () => {
   });
 
   it("notes spans exceeding 15 s but not spans at or below 15 s", () => {
-    const long = addGraphicCheck({ words: [sw(0), sw(15.5)], cues: [], clock: null, toPlayerSec: same, deferred: false });
+    const long = addGraphicCheck({
+      words: [sw(0), sw(15.5)],
+      cues: [],
+      clock: null,
+      toPlayerSec: same,
+      deferred: false,
+    });
     expect(long.notes).toEqual(["Shown for the first 15 s of these words."]);
-    const atCap = addGraphicCheck({ words: [sw(0), sw(14.6)], cues: [], clock: null, toPlayerSec: same, deferred: false });
+    const atCap = addGraphicCheck({
+      words: [sw(0), sw(14.6)],
+      cues: [],
+      clock: null,
+      toPlayerSec: same,
+      deferred: false,
+    });
     expect(atCap.notes).toEqual([]);
   });
 
@@ -293,7 +337,9 @@ describe("previewDropCovered & addBaseIds & addPreviewCue", () => {
     const { preview, cues } = visible([plan], doc);
     const covered = previewDropCovered(cues);
     expect(covered.cues.map((c) => c.id)).toEqual(["scene-2"]);
-    expect(addedSkippedRows(doc.addedScenes!, [], [...preview.skipped, ...covered.skipped])).toEqual([
+    expect(
+      addedSkippedRows(doc.addedScenes!, [], [...preview.skipped, ...covered.skipped]),
+    ).toEqual([
       {
         id: "added-1",
         component: "TitleCard",

@@ -29,29 +29,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test
 
   e2e:
     name: editor e2e
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: bun install --frozen-lockfile
       # The suite drives a REAL edit server, which serves the built editor
       # page — so the Vite build is a precondition, not an optimisation.
-      - run: pnpm build
+      - run: bun run build
       # A Chromium download is ~1 minute of billed runner time on every run.
       # Key on the Playwright version, since that is what decides the browser
       # revision — a lockfile bump to anything else must not evict it.
@@ -63,12 +62,12 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ steps.pw-version.outputs.v }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @ossclip/editor exec playwright install --with-deps chromium
+        run: bun --filter @ossclip/editor exec playwright install --with-deps chromium
       # The OS-level libs are not in the cached directory, so they are still
       # needed on a cache hit — but this is seconds, not a browser download.
       - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @ossclip/editor exec playwright install-deps chromium
-      - run: pnpm --filter @ossclip/editor exec playwright test
+        run: bun --filter @ossclip/editor exec playwright install-deps chromium
+      - run: bun --filter @ossclip/editor exec playwright test
       # The report is the only way to read a failure that did not reproduce
       # locally; keep it only when there is something to explain.
       - uses: actions/upload-artifact@v4

@@ -166,7 +166,7 @@ function checkEditorPage(p: DoctorProbes): DoctorCheck {
     name: "editor page",
     ok: false,
     detail: "not built — needed for `ossclip edit` only",
-    fix: "run `pnpm build` once in the ossclip checkout (npm installs ship it prebuilt)",
+    fix: "run `bun run build` once in the ossclip checkout (npm installs ship it prebuilt)",
   };
 }
 

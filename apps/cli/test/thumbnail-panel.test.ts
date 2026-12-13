@@ -1,8 +1,5 @@
-import { describe, expect, it } from "vitest";
-import {
-  thumbnailPanelState,
-  type ThumbnailPanelInputs,
-} from "../src/thumbnail-panel";
+import { describe, expect, it } from "vite-plus/test";
+import { thumbnailPanelState, type ThumbnailPanelInputs } from "../src/thumbnail-panel";
 
 // The pure half of the editor thumbnail panel (2026-08-17): the pins × config
 // × env matrix, with no server, no filesystem and no real ~/.ossclip.

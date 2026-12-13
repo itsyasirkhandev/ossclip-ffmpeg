@@ -1,5 +1,11 @@
-import { describe, expect, it } from "vitest";
-import type { OverlayCue, Redaction, ResolvedRedaction, SceneCue, ZoomRegion } from "@ossclip/core/browser";
+import { describe, expect, it } from "vite-plus/test";
+import type {
+  OverlayCue,
+  Redaction,
+  ResolvedRedaction,
+  SceneCue,
+  ZoomRegion,
+} from "@ossclip/core/browser";
 import {
   detectStageTargetAtPointOrBox,
   seedFromCurrentSelection,

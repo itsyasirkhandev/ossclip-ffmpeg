@@ -1,7 +1,7 @@
 {
   "name": "@ossclip/scenes",
   "version": "0.1.37",
-  "description": "ossclip's scene library and stage geometry \u2014 React components shared by preview and render",
+  "description": "ossclip's scene library and stage geometry — React components shared by preview and render",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -35,5 +35,8 @@
   "bugs": {
     "url": "https://github.com/AhsanAyaz/ossclip/issues"
   },
-  "author": "Muhammad Ahsan Ayaz"
+  "author": "Muhammad Ahsan Ayaz",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  }
 }

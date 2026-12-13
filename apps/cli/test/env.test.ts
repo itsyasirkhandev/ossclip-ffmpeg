@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { loadEnvFiles } from "../src/env";
 
 const KEYS = ["OSSCLIP_TEST_A", "OSSCLIP_TEST_B", "GEMINI_API_KEY", "OSSCLIP_ENV_FILE", "HOME"];
@@ -59,7 +59,9 @@ describe("loadEnvFiles (R16 §77)", () => {
     delete process.env.OSSCLIP_TEST_A;
     delete process.env.OSSCLIP_TEST_B;
     const dir = dirWithEnv(
-      ["# a comment", "", "export OSSCLIP_TEST_A=plain", 'OSSCLIP_TEST_B="quoted value"'].join("\n"),
+      ["# a comment", "", "export OSSCLIP_TEST_A=plain", 'OSSCLIP_TEST_B="quoted value"'].join(
+        "\n",
+      ),
     );
     loadEnvFiles(dir);
     expect(process.env.OSSCLIP_TEST_A).toBe("plain");

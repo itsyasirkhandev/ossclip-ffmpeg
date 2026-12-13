@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { onSaveEffect } from "../src/save";
 
 /** A `save` stand-in mirroring `useEdits`'s real one: the only thing that

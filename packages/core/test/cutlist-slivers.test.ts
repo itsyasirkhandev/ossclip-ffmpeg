@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { analyze } from "../src/analyze";
 import { buildCutlist } from "../src/cutlist";
 import { TimeMap } from "../src/timemap";
@@ -68,9 +68,7 @@ describe("§124's fold does not eat a filler light promises to keep (fix wave fi
       removals,
       "the two silences must stay separate removals — folding them merges away the kept 'um'",
     ).toHaveLength(2);
-    const survivor = cutlist.find(
-      (s) => s.kind === "keep" && s.srcIn <= 2.0 && s.srcOut >= 2.2,
-    );
+    const survivor = cutlist.find((s) => s.kind === "keep" && s.srcIn <= 2.0 && s.srcOut >= 2.2);
     expect(
       survivor,
       "the kept sliver holding 'um' must survive — light's contract is removeFillers: false",
@@ -213,7 +211,13 @@ describe("retake confidence plumbing (exact-prefix restart, 2026-08-16)", () => 
   const span = { startWord: 1, endWord: 2, startSec: 1.0, endSec: 1.8 };
 
   it("defaults an entry without confidence to 0.9 — the pre-existing behavior", () => {
-    const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard", retakes: [span] });
+    const cutlist = buildCutlist({
+      transcript,
+      analysis,
+      duration,
+      level: "standard",
+      retakes: [span],
+    });
     const retake = cutlist.find((s) => s.kind === "remove" && s.reason === "retake");
     expect(retake?.confidence).toBe(0.9);
   });
@@ -230,7 +234,6 @@ describe("retake confidence plumbing (exact-prefix restart, 2026-08-16)", () => 
     expect(retake?.confidence).toBe(0.85);
   });
 });
-
 
 describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", () => {
   function unstampedAfterRetake(debrisEnd: number, extra: Word[] = []) {
@@ -277,7 +280,13 @@ describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", (
 
   it("folds for a spoken-marker cut exactly as for an inferred retake", () => {
     const { transcript, analysis, duration, retakes } = unstampedAfterRetake(4.3);
-    const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", bloops: retakes });
+    const cutlist = buildCutlist({
+      transcript,
+      analysis,
+      duration,
+      level: "tight",
+      bloops: retakes,
+    });
     expect(removed(cutlist)).toHaveLength(1);
   });
 
@@ -290,7 +299,10 @@ describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", (
     ];
     const transcript: Transcript = { language: "en", words };
     const duration = 13.4;
-    const silences: Span[] = [{ start: 0.4, end: 9.0 }, { start: 10.6, end: 12.9 }];
+    const silences: Span[] = [
+      { start: 0.4, end: 9.0 },
+      { start: 10.6, end: 12.9 },
+    ];
     const analysis = analyze(transcript, silences, duration);
     const retakes = [{ startWord: 1, endWord: 2, startSec: 9.0, endSec: 10.2 }];
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight", retakes });
@@ -318,7 +330,10 @@ describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", (
     ];
     const transcript: Transcript = { language: "en", words };
     const duration = 7.4;
-    const silences: Span[] = [{ start: 0.4, end: 4.0 }, { start: 4.5, end: 6.9 }];
+    const silences: Span[] = [
+      { start: 0.4, end: 4.0 },
+      { start: 4.5, end: 6.9 },
+    ];
     const analysis = analyze(transcript, silences, duration);
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "tight" });
     expect(removed(cutlist)).toHaveLength(2);

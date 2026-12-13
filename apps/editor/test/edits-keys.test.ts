@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema, type CaptionLine } from "@ossclip/core/browser";
 import { editReducer, initialEditState } from "../src/useEdits";
 import {
@@ -54,7 +54,10 @@ describe("editor writes source-anchored caption keys (§137)", () => {
 
   it("a re-edit under the same source key keeps the BASE guard (R15 §59 survives the re-key)", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchCaption", srcStart: 1.7675, text: "Bash,", was: "batch,",
+      type: "patchCaption",
+      srcStart: 1.7675,
+      text: "Bash,",
+      was: "batch,",
     });
     s = editReducer(s, { type: "patchCaption", srcStart: 1.7675, text: "bash", was: "Bash," });
     expect(s.doc.captions.w1768).toEqual({ text: "bash", was: "batch," });
@@ -176,7 +179,10 @@ describe("migrateLoadedDoc — upgrading a pre-§137 overrides.json", () => {
   const CUT_SPANS = [{ srcIn: 10, srcOut: 41.9, outIn: 0, outOut: 31.9 }];
 
   it("re-keys a positional edit to the word's SOURCE anchor", () => {
-    const raw = { captionLines: [legacy(["Claude", 0.09, 0.47], ["gave", 0.47, 0.78])], spans: CUT_SPANS };
+    const raw = {
+      captionLines: [legacy(["Claude", 0.09, 0.47], ["gave", 0.47, 0.78])],
+      spans: CUT_SPANS,
+    };
     const props = { ...raw, ...anchorCaptionLines(raw) };
     const doc = OverrideDocSchema.parse({ captions: { "1": { text: "GAVE", was: "gave" } } });
     const out = migrateLoadedDoc(doc, props);
@@ -212,9 +218,7 @@ describe("migrateLoadedDoc — upgrading a pre-§137 overrides.json", () => {
     });
     const out = migrateLoadedDoc(doc, props);
     expect(out.doc.captions).toEqual(doc.captions);
-    expect(out.unresolved).toEqual([
-      { key: "7", was: "nothing-says-this", reason: "not-found" },
-    ]);
+    expect(out.unresolved).toEqual([{ key: "7", was: "nothing-says-this", reason: "not-found" }]);
   });
 
   it("still retires a `superseded` legacy duplicate — the one deletion that is not a loss", () => {
@@ -306,9 +310,9 @@ describe("vanishedCaptionEdits", () => {
   });
 
   it("treats a CHANGED replacement as a loss — the old text is not on screen any more", () => {
-    expect(vanishedCaptionEdits({ w6000: zsh }, { w6000: { text: "Fish,", was: "edge," } })).toEqual(
-      [zsh],
-    );
+    expect(
+      vanishedCaptionEdits({ w6000: zsh }, { w6000: { text: "Fish,", was: "edge," } }),
+    ).toEqual([zsh]);
   });
 
   it("does not let a same-text retype over a DIFFERENT word stand in for the lost one", () => {

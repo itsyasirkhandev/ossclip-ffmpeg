@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   agyConversationPaths,
   deleteAgyConversations,
@@ -131,7 +131,10 @@ describe("agy conversation cleanup (§157)", () => {
     expect(dropAgySummaryEntries(summaryFile([A, B]), new Set([A]))).toEqual(summaryFile([B]));
     expect(dropAgySummaryEntries(summaryFile([A]), new Set([B]))).toEqual(summaryFile([A]));
     expect(
-      dropAgySummaryEntries(Buffer.concat([summaryFile([A]), ld(2, Buffer.from("x"))]), new Set([A])),
+      dropAgySummaryEntries(
+        Buffer.concat([summaryFile([A]), ld(2, Buffer.from("x"))]),
+        new Set([A]),
+      ),
     ).toBeNull();
     expect(dropAgySummaryEntries(ld(1, ld(1, Buffer.from("not-an-id"))), new Set([A]))).toBeNull();
     expect(dropAgySummaryEntries(summaryFile([A]).subarray(0, 20), new Set([A]))).toBeNull();

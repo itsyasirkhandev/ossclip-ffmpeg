@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { autoMatchSfxForCue, type SceneCue } from "../src";
 
-const baseCue = (component: SceneCue["component"], props: Record<string, unknown> = {}): SceneCue => ({
+const baseCue = (
+  component: SceneCue["component"],
+  props: Record<string, unknown> = {},
+): SceneCue => ({
   id: "scene-1",
   kind: "graphic",
   component,

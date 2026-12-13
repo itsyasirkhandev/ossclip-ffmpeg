@@ -1,11 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { FramingSegment } from "@ossclip/core";
-import {
-  activeCropBox,
-  contentBox,
-  contentCoverBox,
-  contentFitBox,
-} from "../src/content-crop";
+import { activeCropBox, contentBox, contentCoverBox, contentFitBox } from "../src/content-crop";
 
 const SOURCE = { width: 1440, height: 2560 };
 /** The author's clip: a landscape strip inside a portrait can. */
@@ -13,7 +8,10 @@ const STRIP = { x: 0, y: 876, w: 1440, h: 808 };
 const FULL = { x: 0, y: 0, w: 1440, h: 2560 };
 
 /** What the returned box makes visible in the slot, back in source pixels. */
-function visibleRect(box: ReturnType<typeof contentCoverBox>, slot: { width: number; height: number }) {
+function visibleRect(
+  box: ReturnType<typeof contentCoverBox>,
+  slot: { width: number; height: number },
+) {
   const k = box.width / SOURCE.width;
   return {
     x: -box.left / k,
@@ -70,7 +68,11 @@ describe("framingWindowAtOutput + activeCropBox (2026-08-16 non-destructive fram
   it("a face window covers the slot with the head at its bias point", () => {
     const window = { x: 200, y: 300, w: 900, h: 1280 };
     const seg: FramingSegment = {
-      startSec: 0, endSec: 20, window, subject: "face", bias: { x: 0.4, y: 0.3 },
+      startSec: 0,
+      endSec: 20,
+      window,
+      subject: "face",
+      bias: { x: 0.4, y: 0.3 },
     };
     const box = activeCropBox([seg], undefined, noCuts, 1, SOURCE, "cover", slot, 0.5, 0.5)!;
     expect(box).toEqual(contentCoverBox(SOURCE, window, slot, 0.4, 0.3));
@@ -90,7 +92,17 @@ describe("framingWindowAtOutput + activeCropBox (2026-08-16 non-destructive fram
     const framing: FramingSegment[] = [
       { startSec: 0, endSec: 20, window, subject: "face", bias: { x: 0.5, y: 0.5 } },
     ];
-    const both = activeCropBox(framing, contentTimeline, noCuts, 1, SOURCE, "cover", slot, 0.5, 0.5);
+    const both = activeCropBox(
+      framing,
+      contentTimeline,
+      noCuts,
+      1,
+      SOURCE,
+      "cover",
+      slot,
+      0.5,
+      0.5,
+    );
     expect(both).toEqual(contentCoverBox(SOURCE, window, slot, 0.5, 0.5));
     expect(both).not.toEqual(contentBox("cover", SOURCE, STRIP, slot, 0.5, 0.5));
     expect(

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema } from "../src/overrides";
 import {
   MAX_HEARD_RUN,
@@ -18,10 +18,18 @@ const words = (spec: Array<[string, number, number]>): Word[] =>
 
 describe("alignRestamp", () => {
   it("gives every matched word the new decode's stamps, offset by the span start", () => {
-    const old = words([["could", 0, 1], ["read", 1, 2], ["files", 2, 3]]);
+    const old = words([
+      ["could", 0, 1],
+      ["read", 1, 2],
+      ["files", 2, 3],
+    ]);
     // The clip decode says the same three words, 0.5s later inside a slice
     // that starts at 10s.
-    const fresh = words([["could", 0.5, 1.5], ["read", 1.5, 2.5], ["files", 2.5, 3.5]]);
+    const fresh = words([
+      ["could", 0.5, 1.5],
+      ["read", 1.5, 2.5],
+      ["files", 2.5, 3.5],
+    ]);
     const out = alignRestamp(old, fresh, 10);
     expect(out.words.map((w) => [w.text, w.start, w.end])).toEqual([
       ["could", 10.5, 11.5],
@@ -32,18 +40,35 @@ describe("alignRestamp", () => {
   });
 
   it("keeps diverged TEXT and interpolates its stamps between the matched neighbours", () => {
-    const old = words([["could", 0, 1], ["50", 1, 2], ["files", 2, 3]]);
+    const old = words([
+      ["could", 0, 1],
+      ["50", 1, 2],
+      ["files", 2, 3],
+    ]);
     // The decode heard "fifty" where the transcript says "50" — the text must
     // survive (word indices!), the stamps must come from the audio.
-    const fresh = words([["could", 0, 1], ["fifty", 1, 3], ["files", 3, 4]]);
+    const fresh = words([
+      ["could", 0, 1],
+      ["fifty", 1, 3],
+      ["files", 3, 4],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.words.map((w) => w.text)).toEqual(["could", "50", "files"]);
     expect(out.words[1]).toMatchObject({ start: 1, end: 3 });
   });
 
   it("splits a multi-word gap evenly across the interval its neighbours left", () => {
-    const old = words([["a", 0, 1], ["x", 1, 2], ["y", 2, 3], ["b", 3, 4]]);
-    const fresh = words([["a", 0, 1], ["zzz", 1, 5], ["b", 5, 6]]);
+    const old = words([
+      ["a", 0, 1],
+      ["x", 1, 2],
+      ["y", 2, 3],
+      ["b", 3, 4],
+    ]);
+    const fresh = words([
+      ["a", 0, 1],
+      ["zzz", 1, 5],
+      ["b", 5, 6],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.words.map((w) => [w.start, w.end])).toEqual([
       [0, 1],
@@ -54,7 +79,11 @@ describe("alignRestamp", () => {
   });
 
   it("anchors a LEADING gap to the span start and a TRAILING one to the decode's end", () => {
-    const old = words([["x", 0, 1], ["b", 1, 2], ["y", 2, 3]]);
+    const old = words([
+      ["x", 0, 1],
+      ["b", 1, 2],
+      ["y", 2, 3],
+    ]);
     const fresh = words([["b", 1, 2]]);
     const out = alignRestamp(old, fresh, 10);
     expect(out.words[0]).toMatchObject({ start: 10, end: 11 });
@@ -63,16 +92,32 @@ describe("alignRestamp", () => {
   });
 
   it("never changes the text or the count — the whole doctrine of the splice", () => {
-    const old = words([["one", 0, 1], ["two", 1, 2], ["three", 2, 3], ["four", 3, 4]]);
-    const fresh = words([["one", 0, 0.5], ["banana", 0.5, 1], ["four", 1, 1.5], ["extra", 1.5, 2]]);
+    const old = words([
+      ["one", 0, 1],
+      ["two", 1, 2],
+      ["three", 2, 3],
+      ["four", 3, 4],
+    ]);
+    const fresh = words([
+      ["one", 0, 0.5],
+      ["banana", 0.5, 1],
+      ["four", 1, 1.5],
+      ["extra", 1.5, 2],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.words).toHaveLength(old.length);
     expect(out.words.map((w) => w.text)).toEqual(["one", "two", "three", "four"]);
   });
 
   it("matches on the normalized token, so punctuation and case do not break the anchor", () => {
-    const old = words([["Could,", 0, 1], ["read.", 1, 2]]);
-    const fresh = words([["could", 2, 3], ["READ", 3, 4]]);
+    const old = words([
+      ["Could,", 0, 1],
+      ["read.", 1, 2],
+    ]);
+    const fresh = words([
+      ["could", 2, 3],
+      ["READ", 3, 4],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.words.map((w) => [w.text, w.start])).toEqual([
       ["Could,", 2],
@@ -81,7 +126,10 @@ describe("alignRestamp", () => {
   });
 
   it("reports and leaves the stamps alone when NOTHING matched", () => {
-    const old = words([["alpha", 0, 1], ["beta", 1, 2]]);
+    const old = words([
+      ["alpha", 0, 1],
+      ["beta", 1, 2],
+    ]);
     const out = alignRestamp(old, words([["gamma", 5, 6]]), 3);
     expect(out.words).toEqual(old);
     expect(out.mapping).toEqual([]);
@@ -89,17 +137,30 @@ describe("alignRestamp", () => {
   });
 
   it("reports the words a shorter decode squeezed to zero length", () => {
-    const old = words([["a", 0, 1], ["gone", 1, 2], ["b", 2, 3]]);
+    const old = words([
+      ["a", 0, 1],
+      ["gone", 1, 2],
+      ["b", 2, 3],
+    ]);
     // The decode chained a straight into b — there is no room between them.
-    const fresh = words([["a", 0, 1], ["b", 1, 2]]);
+    const fresh = words([
+      ["a", 0, 1],
+      ["b", 1, 2],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.words[1]).toMatchObject({ start: 1, end: 1 });
     expect(out.reports.join(" ")).toContain("zero-length");
   });
 
   it("reports only the anchors that MOVED, at captionKeyFor's ms quantization", () => {
-    const old = words([["a", 1, 2], ["b", 2, 3]]);
-    const fresh = words([["a", 1, 2], ["b", 2.4213, 3]]);
+    const old = words([
+      ["a", 1, 2],
+      ["b", 2, 3],
+    ]);
+    const fresh = words([
+      ["a", 1, 2],
+      ["b", 2.4213, 3],
+    ]);
     const out = alignRestamp(old, fresh, 0);
     expect(out.mapping).toEqual<StampMove[]>([{ fromMs: 2000, toMs: 2421 }]);
     expect(captionKeyMs(2.4213)).toBe(2421);
@@ -172,7 +233,12 @@ describe("rekeyCaptionRecords", () => {
 });
 
 describe("wordsInSpan", () => {
-  const ws = words([["a", 0, 1], ["b", 1, 2], ["c", 2, 3], ["d", 3, 4]]);
+  const ws = words([
+    ["a", 0, 1],
+    ["b", 1, 2],
+    ["c", 2, 3],
+    ["d", 3, 4],
+  ]);
 
   it("takes only the words that fit WHOLLY inside the span", () => {
     expect(wordsInSpan(ws, 1, 3)).toEqual({ from: 1, to: 3 });
@@ -190,7 +256,11 @@ describe("wordsInSpan", () => {
 describe("spliceTranscript", () => {
   const transcript: Transcript = {
     language: "en",
-    words: words([["a", 0, 1], ["b", 1, 2], ["c", 2, 3]]),
+    words: words([
+      ["a", 0, 1],
+      ["b", 1, 2],
+      ["c", 2, 3],
+    ]),
   };
 
   it("replaces the range in place and carries everything else through", () => {
@@ -220,10 +290,19 @@ describe("spliceTranscript", () => {
 
 describe("addHeardWords", () => {
   const w = (text: string, start: number, end: number): Word => ({ text, start, end });
-  const join = (text: Word[], timed: Word[]) => addHeardWords(alignRestamp(text, timed, 0).words, text, timed);
+  const join = (text: Word[], timed: Word[]) =>
+    addHeardWords(alignRestamp(text, timed, 0).words, text, timed);
 
   it("adds the marker and the retake the whole-take listen dropped (Blender take)", () => {
-    const text = [w("The", 3.58, 3.7), w("people", 3.7, 4.24), w("on", 4.24, 4.42), w("the", 4.42, 4.83), w("internet", 4.83, 9.92), w("are", 9.92, 9.93), w("crazy,", 9.93, 9.97)];
+    const text = [
+      w("The", 3.58, 3.7),
+      w("people", 3.7, 4.24),
+      w("on", 4.24, 4.42),
+      w("the", 4.42, 4.83),
+      w("internet", 4.83, 9.92),
+      w("are", 9.92, 9.93),
+      w("crazy,", 9.93, 9.97),
+    ];
     const timed = [
       w("The", 3.58, 3.63),
       w("people", 3.63, 3.97),
@@ -245,13 +324,29 @@ describe("addHeardWords", () => {
     );
     expect(out.words[5]).toEqual(w("blooper.", 7.9, 8.2));
     expect(out.words[11]!.start).toBeCloseTo(8.88, 6);
-    expect(out.reports).toEqual(['second listen added "blooper. The people on the internet" after "internet"']);
+    expect(out.reports).toEqual([
+      'second listen added "blooper. The people on the internet" after "internet"',
+    ]);
   });
 
   it("adds a single word lost after a pause, and nothing where the listens agree", () => {
-    const text = [w("resumes", 370.82, 371.28), w("fixed.", 371.28, 371.78), w("hired", 374.97, 375.28)];
-    const timed = [w("resumes", 370.95, 371.44), w("fixed.", 371.44, 371.92), w("Comment", 374.89, 375.24), w("hired", 375.36, 375.54)];
-    expect(join(text, timed).words.map((x) => x.text)).toEqual(["resumes", "fixed.", "Comment", "hired"]);
+    const text = [
+      w("resumes", 370.82, 371.28),
+      w("fixed.", 371.28, 371.78),
+      w("hired", 374.97, 375.28),
+    ];
+    const timed = [
+      w("resumes", 370.95, 371.44),
+      w("fixed.", 371.44, 371.92),
+      w("Comment", 374.89, 375.24),
+      w("hired", 375.36, 375.54),
+    ];
+    expect(join(text, timed).words.map((x) => x.text)).toEqual([
+      "resumes",
+      "fixed.",
+      "Comment",
+      "hired",
+    ]);
     const same = join(text, [timed[0]!, timed[1]!, timed[3]!]);
     expect(same.words.map((x) => x.text)).toEqual(["resumes", "fixed.", "hired"]);
     expect(same.reports).toEqual([]);
@@ -265,16 +360,37 @@ describe("addHeardWords", () => {
 
   it("needs an agreed word on both sides", () => {
     const text = [w("AI", 2, 2.3), w("fail", 2.3, 2.8)];
-    expect(join(text, [w("Generic", 1.5, 1.9), w("AI", 2, 2.3), w("fail", 2.3, 2.8)]).words).toHaveLength(2);
-    expect(join(text, [w("AI", 2, 2.3), w("fail", 2.3, 2.8), w("badly", 2.8, 3.2)]).words).toHaveLength(2);
+    expect(
+      join(text, [w("Generic", 1.5, 1.9), w("AI", 2, 2.3), w("fail", 2.3, 2.8)]).words,
+    ).toHaveLength(2);
+    expect(
+      join(text, [w("AI", 2, 2.3), w("fail", 2.3, 2.8), w("badly", 2.8, 3.2)]).words,
+    ).toHaveLength(2);
   });
 
   it("refuses a bare repeat of the neighbouring words — a decode loop — but not one with the marker in it", () => {
     const text = [w("you", 1, 1.2), w("know", 1.2, 1.5), w("that", 2.5, 2.8)];
-    const loop = [w("you", 1, 1.2), w("know", 1.2, 1.5), w("you", 1.6, 1.8), w("know", 1.8, 2.1), w("that", 2.5, 2.8)];
+    const loop = [
+      w("you", 1, 1.2),
+      w("know", 1.2, 1.5),
+      w("you", 1.6, 1.8),
+      w("know", 1.8, 2.1),
+      w("that", 2.5, 2.8),
+    ];
     expect(join(text, loop).words).toHaveLength(3);
-    const retake = [w("you", 1, 1.2), w("know", 1.2, 1.5), w("blooper", 1.55, 1.6), w("you", 1.6, 1.8), w("know", 1.8, 2.1), w("that", 2.5, 2.8)];
-    expect(join(text, retake).words.map((x) => x.text).join(" ")).toBe("you know blooper you know that");
+    const retake = [
+      w("you", 1, 1.2),
+      w("know", 1.2, 1.5),
+      w("blooper", 1.55, 1.6),
+      w("you", 1.6, 1.8),
+      w("know", 1.8, 2.1),
+      w("that", 2.5, 2.8),
+    ];
+    expect(
+      join(text, retake)
+        .words.map((x) => x.text)
+        .join(" "),
+    ).toBe("you know blooper you know that");
   });
 
   it("reports, and does not add, a run longer than the cap", () => {
@@ -282,11 +398,15 @@ describe("addHeardWords", () => {
     const extra = Array.from({ length: MAX_HEARD_RUN + 1 }, (_, k) => w(`x${k}`, 2 + k, 2.5 + k));
     const out = join(text, [w("one", 1, 1.2), ...extra, w("two", 30, 30.2)]);
     expect(out.words).toHaveLength(2);
-    expect(out.reports[0]).toMatch(/^second listen heard 13 more words after "one" — too many to add unchecked/);
+    expect(out.reports[0]).toMatch(
+      /^second listen heard 13 more words after "one" — too many to add unchecked/,
+    );
   });
 
   it("does not add punctuation the second listen split off as its own word", () => {
     const text = [w("fine", 1, 1.4), w("then", 1.4, 1.8)];
-    expect(join(text, [w("fine", 1, 1.4), w(",", 1.4, 1.41), w("then", 1.45, 1.8)]).words).toHaveLength(2);
+    expect(
+      join(text, [w("fine", 1, 1.4), w(",", 1.4, 1.41), w("then", 1.45, 1.8)]).words,
+    ).toHaveLength(2);
   });
 });

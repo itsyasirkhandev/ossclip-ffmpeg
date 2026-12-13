@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { checkEditRequest } from "./edit-origin";
 import { parseCloudflaredTunnelUrl, startCloudflareTunnel } from "./edit-tunnel";
 
@@ -51,18 +51,12 @@ describe("checkEditRequest with extraAllowedHosts", () => {
 
   it("continues accepting loopback Host and Origin when extraAllowedHosts is set", () => {
     expect(
-      checkEditRequest(
-        { host: "127.0.0.1:5174", origin: "http://127.0.0.1:5174" },
-        allowedHosts,
-      ),
+      checkEditRequest({ host: "127.0.0.1:5174", origin: "http://127.0.0.1:5174" }, allowedHosts),
     ).toEqual({ ok: true });
   });
 
   it("rejects a different trycloudflare.com subdomain in Host", () => {
-    const verdict = checkEditRequest(
-      { host: "other-tunnel-9999.trycloudflare.com" },
-      allowedHosts,
-    );
+    const verdict = checkEditRequest({ host: "other-tunnel-9999.trycloudflare.com" }, allowedHosts);
     expect(verdict.ok).toBe(false);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach } from "vitest";
+import { describe, expect, it, afterEach } from "vite-plus/test";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -17,7 +17,6 @@ let close: (() => void) | undefined;
 afterEach(() => close?.());
 
 describe("publish endpoints (2026-08-26)", () => {
-
   it("unconfigured: GET says so with the fix, POST is 412 — the endpoint exists only once Postiz is set up", async () => {
     const { dir } = await publishWorkdir();
     const server = await startEditServer(dir, {

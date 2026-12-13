@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyCaptionEdits,
@@ -118,7 +118,10 @@ describe("source-anchored caption keys (§137)", () => {
 
   describe(`MIGRATION_SEARCH_RADIUS (${MIGRATION_SEARCH_RADIUS})`, () => {
     const driftLines = (n: number): CaptionLine[] => [
-      line(["batch,", 1], ...Array.from({ length: n }, (_, i): [string, number] => [`w${i}`, i + 2])),
+      line(
+        ["batch,", 1],
+        ...Array.from({ length: n }, (_, i): [string, number] => [`w${i}`, i + 2]),
+      ),
     ];
     const migrateAtDrift = (drift: number) =>
       migrateCaptionKeys(
@@ -138,7 +141,12 @@ describe("source-anchored caption keys (§137)", () => {
       expect(migration.unresolved).toEqual([
         { key: String(MIGRATION_SEARCH_RADIUS + 1), was: "batch,", reason: "out-of-range" },
       ]);
-      expect(captionEditsToKeep({ [String(MIGRATION_SEARCH_RADIUS + 1)]: { text: "bash,", was: "batch," } }, migration)).toEqual({
+      expect(
+        captionEditsToKeep(
+          { [String(MIGRATION_SEARCH_RADIUS + 1)]: { text: "bash,", was: "batch," } },
+          migration,
+        ),
+      ).toEqual({
         [String(MIGRATION_SEARCH_RADIUS + 1)]: { text: "bash,", was: "batch," },
       });
     });
@@ -206,7 +214,13 @@ describe("captionEditsToKeep — what survives a migration (§137)", () => {
   const edit = (was: string) => ({ text: was.toUpperCase(), was });
 
   it("KEEPS an unresolved edit under its original key — a repair it cannot do is not a delete", () => {
-    for (const reason of ["not-found", "out-of-range", "ambiguous", "unanchorable", "collision"] as const) {
+    for (const reason of [
+      "not-found",
+      "out-of-range",
+      "ambiguous",
+      "unanchorable",
+      "collision",
+    ] as const) {
       const before = { "3": edit("batch,") };
       const m = { edits: {}, unresolved: [{ key: "3", was: "batch,", reason }] };
       expect(captionEditsToKeep(before, m)).toEqual(before);

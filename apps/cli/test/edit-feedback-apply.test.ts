@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { FeedbackRevisionPlanSchema, addFeedbackComment, loadFeedbackFile } from "@ossclip/core";
@@ -74,7 +74,9 @@ describe("edit server feedback apply loop", () => {
     const openList = (await listRes.json()) as { comments: unknown[] };
     expect(openList.comments).toHaveLength(0);
 
-    const overridesOnDisk = JSON.parse(await readFile(join(dir, "overrides.json"), "utf8")) as Record<string, unknown>;
+    const overridesOnDisk = JSON.parse(
+      await readFile(join(dir, "overrides.json"), "utf8"),
+    ) as Record<string, unknown>;
     expect(overridesOnDisk).toBeDefined();
     expect(created.comment.id).toMatch(/^fb_/);
   });
@@ -102,9 +104,7 @@ describe("edit server feedback apply loop", () => {
         FeedbackRevisionPlanSchema.parse({
           summary: "Cannot resolve missing logo asset.",
           resolvedIds: [],
-          unresolvedNotes: [
-            { id: created.id, reason: "Missing Convex logo asset in library." },
-          ],
+          unresolvedNotes: [{ id: created.id, reason: "Missing Convex logo asset in library." }],
         }),
     };
 
@@ -120,5 +120,4 @@ describe("edit server feedback apply loop", () => {
     expect(saved.comments[0]?.status).toBe("open");
     expect(saved.comments[0]?.aiNote).toBe("Missing Convex logo asset in library.");
   });
-
 });

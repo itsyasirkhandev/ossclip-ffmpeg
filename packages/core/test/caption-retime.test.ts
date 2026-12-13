@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   CAPTION_TIMES_VERSION,
   MAX_ADDED_RUN,
@@ -15,7 +15,8 @@ import type { Segment, Word } from "../src/schema";
 
 const w = (text: string, start: number, end: number): Word => ({ text, start, end });
 const keep = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "keep" });
-const cut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "silence" } as Segment);
+const cut = (srcIn: number, srcOut: number): Segment =>
+  ({ srcIn, srcOut, kind: "remove", reason: "silence" }) as Segment;
 
 /** Source 0..10, silence 4..6 removed: two kept spans. */
 const map = new TimeMap([keep(0, 4), cut(4, 6), keep(6, 10)]);
@@ -69,7 +70,11 @@ describe("retimeWords", () => {
     // Whisper stamped "agent" past the cut, in the second span; the cut's
     // decode hears it before the cut.
     const words = [w("so", 0.2, 0.5), w("agent", 6.0, 6.1), w("then", 6.5, 6.8)];
-    const r = retimeWords(words, map, [w("so", 0.2, 0.5), w("agent", 3.5, 3.9), w("then", 6.5, 6.8)]);
+    const r = retimeWords(words, map, [
+      w("so", 0.2, 0.5),
+      w("agent", 3.5, 3.9),
+      w("then", 6.5, 6.8),
+    ]);
     expect(displayTimesOf(r.times).get(1)).toEqual({ start: 3.5, end: 3.9 });
   });
 
@@ -86,7 +91,11 @@ describe("retimeWords", () => {
     // removed (ATS take: 14 words fell back to their stamps, 2 were lost).
     const fine = new TimeMap([keep(0, 4), cut(4, 6.006), keep(6.006, 10)]);
     const words = [w("year.", 3.2, 3.9), w("Now", 6.1, 6.3), w("the", 6.3, 6.5)];
-    const r = retimeWords(words, fine, [w("year", 3.2, 3.9), w("now", 6.0, 6.15), w("the", 6.2, 6.4)]);
+    const r = retimeWords(words, fine, [
+      w("year", 3.2, 3.9),
+      w("now", 6.0, 6.15),
+      w("the", 6.2, 6.4),
+    ]);
     expect(displayTimesOf(r.times).get(1)).toEqual({ start: 6.006, end: 6.15 });
   });
 
@@ -108,7 +117,12 @@ describe("retimeWords", () => {
 });
 
 describe("retimeWords with the cutlist (which words the cut really leaves audible)", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "user" });
+  const userCut = (srcIn: number, srcOut: number): Segment => ({
+    srcIn,
+    srcOut,
+    kind: "remove",
+    reason: "user",
+  });
 
   it("restores a word whisper stamped inside a removed silence when the cut's decode hears it", () => {
     // ATS take, 2026-12-03: "For" collapsed to 6.35–6.37, inside the silence
@@ -131,7 +145,12 @@ describe("retimeWords with the cutlist (which words the cut really leaves audibl
     // Same take: the retake's "true." is stamped 55.30–55.60 and the hand cut
     // ends at 55.52, so 0.08 s of its stamp is kept — and "true. true." shipped.
     const segs = [keep(0, 28.55), userCut(28.55, 55.52), keep(55.52, 60)];
-    const words = [w("really", 27.6, 27.98), w("true.", 27.98, 28.44), w("true.", 55.3, 55.6), w("And", 55.6, 55.8)];
+    const words = [
+      w("really", 27.6, 27.98),
+      w("true.", 27.98, 28.44),
+      w("true.", 55.3, 55.6),
+      w("And", 55.6, 55.8),
+    ];
     const heard = [w("really", 27.6, 27.95), w("true", 28.0, 28.4), w("and", 55.6, 55.8)];
     const tm = new TimeMap(segs);
     const r = retimeWords(words, tm, heard, segs);
@@ -158,7 +177,12 @@ describe("retimeWords with the cutlist (which words the cut really leaves audibl
     // A retake's own "page" must not claim a decode word just because the
     // transcript mis-heard the kept one.
     const segs = [keep(0, 10), userCut(10, 30), keep(30, 40)];
-    const words = [w("one", 9, 9.4), w("paid", 9.4, 9.8), w("page", 20, 20.4), w("but", 30.2, 30.5)];
+    const words = [
+      w("one", 9, 9.4),
+      w("paid", 9.4, 9.8),
+      w("page", 20, 20.4),
+      w("but", 30.2, 30.5),
+    ];
     const heard = [w("one", 9, 9.4), w("page", 9.4, 9.8), w("but", 30.2, 30.5)];
     const r = retimeWords(words, new TimeMap(segs), heard, segs);
     expect(displayTimesOf(r.times).has(2)).toBe(false);
@@ -187,7 +211,12 @@ describe("retimeWords with the cutlist (which words the cut really leaves audibl
 
   it("counts the doubtful words the decode could not settle", () => {
     const segs = [keep(0, 28.55), userCut(28.55, 55.52), keep(55.52, 60)];
-    const words = [w("really", 27.6, 27.98), w("true.", 27.98, 28.44), w("true.", 55.3, 55.6), w("And", 55.6, 55.8)];
+    const words = [
+      w("really", 27.6, 27.98),
+      w("true.", 27.98, 28.44),
+      w("true.", 55.3, 55.6),
+      w("And", 55.6, 55.8),
+    ];
     const heard = [w("really", 27.6, 27.95), w("true", 28.0, 28.4), w("and", 55.6, 55.8)];
     expect(retimeWords(words, new TimeMap(segs), heard, segs).unsettled).toBe(1);
   });
@@ -200,13 +229,23 @@ describe("retimeWords with the cutlist (which words the cut really leaves audibl
 });
 
 describe("retimeWords: where the two listens disagree (unheard / uncaptioned)", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "user" });
+  const userCut = (srcIn: number, srcOut: number): Segment => ({
+    srcIn,
+    srcOut,
+    kind: "remove",
+    reason: "user",
+  });
 
   it("lists a captioned word the decode has no match for, and decode words nobody claimed", () => {
     // ATS take near 1:25: the cut's decode heard "Generic" before "AI" and
     // spelt "slopes" as "slops".
     const words = [w("AI", 249.73, 249.98), w("slopes", 249.98, 250.61), w("fail", 250.61, 251.17)];
-    const heard = [w("Generic", 249.4, 249.7), w("AI", 249.96, 250.15), w("slops", 250.15, 250.63), w("fail", 250.63, 251.02)];
+    const heard = [
+      w("Generic", 249.4, 249.7),
+      w("AI", 249.96, 250.15),
+      w("slops", 250.15, 250.63),
+      w("fail", 250.63, 251.02),
+    ];
     const tm = new TimeMap([keep(240, 260)]);
     for (const removals of [undefined, [keep(240, 260)]]) {
       const r = retimeWords(words, tm, heard, removals);
@@ -247,7 +286,12 @@ describe("retimeWords: where the two listens disagree (unheard / uncaptioned)", 
 
   it("a doubtful word left hidden is not listed as unheard (it is not captioned)", () => {
     const segs = [keep(0, 28.55), userCut(28.55, 55.52), keep(55.52, 60)];
-    const words = [w("really", 27.6, 27.98), w("true.", 27.98, 28.44), w("true.", 55.3, 55.6), w("And", 55.6, 55.8)];
+    const words = [
+      w("really", 27.6, 27.98),
+      w("true.", 27.98, 28.44),
+      w("true.", 55.3, 55.6),
+      w("And", 55.6, 55.8),
+    ];
     const heard = [w("really", 27.6, 27.95), w("true", 28.0, 28.4), w("and", 55.6, 55.8)];
     const r = retimeWords(words, new TimeMap(segs), heard, segs);
     expect(r.hidden).toEqual([2]);
@@ -263,7 +307,12 @@ describe("retimeWords: where the two listens disagree (unheard / uncaptioned)", 
 });
 
 describe("retimeWords: a phrase the transcript doubles across a cut", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "user" });
+  const userCut = (srcIn: number, srcOut: number): Segment => ({
+    srcIn,
+    srcOut,
+    kind: "remove",
+    reason: "user",
+  });
   // ATS take with the new intro: the discarded attempt's "And similarly," was
   // stamped BEFORE the long silence, on audio the cut keeps; the rest of the
   // attempt is in the user cut. The cut plays "And similarly," once.
@@ -295,7 +344,9 @@ describe("retimeWords: a phrase the transcript doubles across a cut", () => {
   it("hides the copy the cut's decode did not hear", () => {
     const r = retimeWords(words, tm, heard, segs);
     // One "And similarly," is captioned, whichever copy the alignment kept.
-    const shownText = words.filter((x, i) => tm.mapWord(x) !== null && !r.hidden.includes(i)).map((x) => x.text);
+    const shownText = words
+      .filter((x, i) => tm.mapWord(x) !== null && !r.hidden.includes(i))
+      .map((x) => x.text);
     expect(shownText).toEqual(["matching.", "And", "similarly,", "when", "you", "have"]);
     expect(r.unheard).toEqual([]);
     expect(r.uncaptioned).toEqual([]);
@@ -307,7 +358,9 @@ describe("retimeWords: a phrase the transcript doubles across a cut", () => {
       displayTimes: displayTimesOf(r.times),
       hiddenWords: new Set(r.hidden),
     });
-    expect(lines.flatMap((l) => l.words.map((x) => x.text)).join(" ")).toBe("matching. And similarly, when you have");
+    expect(lines.flatMap((l) => l.words.map((x) => x.text)).join(" ")).toBe(
+      "matching. And similarly, when you have",
+    );
   });
 
   it("leaves a repeat said in one breath alone: no cut between the copies", () => {
@@ -321,7 +374,12 @@ describe("retimeWords: a phrase the transcript doubles across a cut", () => {
 
   it("does not hide an unheard word that only resembles nothing across the cut", () => {
     const r = retimeWords(
-      [w("fine.", 142.9, 143.5), w("Right", 143.5, 143.68), w("so", 164.0, 164.3), w("then", 164.3, 164.6)],
+      [
+        w("fine.", 142.9, 143.5),
+        w("Right", 143.5, 143.68),
+        w("so", 164.0, 164.3),
+        w("then", 164.3, 164.6),
+      ],
       tm,
       [w("fine.", 142.9, 143.5), w("so", 164.0, 164.3), w("then", 164.3, 164.6)],
       segs,
@@ -338,7 +396,12 @@ describe("retimeWords: words only the cut's decode heard (added)", () => {
   it("adds the word the transcript lost after a pause, between two agreed words", () => {
     // "…get your resumes fixed. [pause] Comment hired in the…" — the reel's
     // own keyword, missing from the transcript.
-    const words = [w("resumes", 370.82, 371.28), w("fixed.", 371.28, 371.78), w("hired", 374.97, 375.28), w("in", 375.28, 375.42)];
+    const words = [
+      w("resumes", 370.82, 371.28),
+      w("fixed.", 371.28, 371.78),
+      w("hired", 374.97, 375.28),
+      w("in", 375.28, 375.42),
+    ];
     const heard = [
       w("resumes", 370.95, 371.44),
       w("fixed.", 371.44, 371.92),
@@ -370,9 +433,19 @@ describe("retimeWords: words only the cut's decode heard (added)", () => {
 
   it("needs an agreed word on both sides", () => {
     const words = [w("AI", 249.73, 249.98), w("fail", 250.61, 251.17)];
-    const before = retimeWords(words, tm, [w("Generic", 249.4, 249.7), w("AI", 249.96, 250.15), w("fail", 250.63, 251.02)], segs);
+    const before = retimeWords(
+      words,
+      tm,
+      [w("Generic", 249.4, 249.7), w("AI", 249.96, 250.15), w("fail", 250.63, 251.02)],
+      segs,
+    );
     expect(before.added).toEqual([]);
-    const after = retimeWords(words, tm, [w("AI", 249.96, 250.15), w("fail", 250.63, 251.02), w("badly", 251.1, 251.4)], segs);
+    const after = retimeWords(
+      words,
+      tm,
+      [w("AI", 249.96, 250.15), w("fail", 250.63, 251.02), w("badly", 251.1, 251.4)],
+      segs,
+    );
     expect(after.added).toEqual([]);
   });
 
@@ -386,14 +459,25 @@ describe("retimeWords: words only the cut's decode heard (added)", () => {
 
   it("does not add a decode that echoes its neighbour", () => {
     const words = [w("you", 1, 1.2), w("know", 1.2, 1.5), w("that", 2.5, 2.8)];
-    const heard = [w("you", 1, 1.2), w("know", 1.2, 1.5), w("you", 1.6, 1.8), w("know", 1.8, 2.1), w("that", 2.5, 2.8)];
+    const heard = [
+      w("you", 1, 1.2),
+      w("know", 1.2, 1.5),
+      w("you", 1.6, 1.8),
+      w("know", 1.8, 2.1),
+      w("that", 2.5, 2.8),
+    ];
     expect(retimeWords(words, tm, heard, segs).added).toEqual([]);
   });
 
   it("does not add a word the decode timed in removed audio", () => {
     const cutSegs = [keep(0, 4), cut(4, 6), keep(6, 10)];
     const words = [w("one", 3, 3.4), w("two", 6.5, 6.9)];
-    const r = retimeWords(words, new TimeMap(cutSegs), [w("one", 3, 3.4), w("uh", 4.5, 4.9), w("two", 6.5, 6.9)], cutSegs);
+    const r = retimeWords(
+      words,
+      new TimeMap(cutSegs),
+      [w("one", 3, 3.4), w("uh", 4.5, 4.9), w("two", 6.5, 6.9)],
+      cutSegs,
+    );
     expect(r.added).toEqual([]);
   });
 
@@ -401,7 +485,12 @@ describe("retimeWords: words only the cut's decode heard (added)", () => {
     // The cut left a spoken "blooper" in; the decode hears it between two
     // agreed words. A caption for it would dress the mistake up.
     const words = [w("resume.", 215.5, 215.93), w("And", 229.08, 229.24), w("the", 229.24, 229.32)];
-    const heard = [w("resume", 215.5, 215.93), w("blooper", 227.71, 228.08), w("and", 228.62, 228.67), w("the", 228.67, 228.88)];
+    const heard = [
+      w("resume", 215.5, 215.93),
+      w("blooper", 227.71, 228.08),
+      w("and", 228.62, 228.67),
+      w("the", 228.67, 228.88),
+    ];
     const open = retimeWords(words, tm, heard, segs);
     expect(open.added.map((a) => a.text)).toEqual(["blooper"]);
     const ruled = retimeWords(words, tm, heard, segs, { neverAdd: (text) => text === "blooper" });
@@ -412,7 +501,11 @@ describe("retimeWords: words only the cut's decode heard (added)", () => {
 
   it("adds nothing without the cutlist", () => {
     const words = [w("fixed.", 371.28, 371.78), w("hired", 374.97, 375.28)];
-    const heard = [w("fixed.", 371.44, 371.92), w("Comment", 374.89, 375.24), w("hired", 375.36, 375.54)];
+    const heard = [
+      w("fixed.", 371.44, 371.92),
+      w("Comment", 374.89, 375.24),
+      w("hired", 375.36, 375.54),
+    ];
     const r = retimeWords(words, tm, heard);
     expect(r.added).toEqual([]);
     expect(r.uncaptioned.map((x) => x.text)).toEqual(["Comment"]);
@@ -440,7 +533,10 @@ describe("coverageSatisfies", () => {
     const file: CaptionTimesFile = {
       version: CAPTION_TIMES_VERSION,
       model: "small.en",
-      coverage: [{ srcIn: 0, srcOut: 4 }, { srcIn: 6, srcOut: 10 }],
+      coverage: [
+        { srcIn: 0, srcOut: 4 },
+        { srcIn: 6, srcOut: 10 },
+      ],
       decoded: [],
     };
     expect(coverageIsExact(file, map)).toBe(true);

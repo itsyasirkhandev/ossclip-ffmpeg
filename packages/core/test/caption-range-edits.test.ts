@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   applyCaptionLayers,
   applyCaptionRangeEdits,
@@ -107,9 +107,7 @@ describe("applyCaptionRangeEdits — the whole-run stale guard", () => {
     ]);
     expect(out[0]!.words.map((w) => w.text)).toEqual(["never", "gunna", "give"]);
     // The composite pair key, and the live joined run as `found`.
-    expect(dropped).toEqual([
-      { key: "w400..w700", expected: "gonna give", found: "gunna give" },
-    ]);
+    expect(dropped).toEqual([{ key: "w400..w700", expected: "gonna give", found: "gunna give" }]);
   });
 
   it("compares NFC-normalized on both sides — decomposed live text still matches", () => {
@@ -150,9 +148,7 @@ describe("applyCaptionRangeEdits — the whole-run stale guard", () => {
       edit("w400", "w700", "   ", "gonna give"),
     ]);
     expect(out[0]!.words.map((w) => w.text)).toEqual(["never", "gonna", "give"]);
-    expect(dropped).toEqual([
-      { key: "w400..w700", expected: "gonna give", found: "gonna give" },
-    ]);
+    expect(dropped).toEqual([{ key: "w400..w700", expected: "gonna give", found: "gonna give" }]);
   });
 });
 
@@ -329,9 +325,9 @@ describe("captionRangeEdits schema", () => {
     const doc = OverrideDocSchema.parse({
       captionRangeEdits: [edit("w400", "w700", "will hand", "gonna give")],
     });
-    expect(
-      OverrideDocSchema.parse(JSON.parse(JSON.stringify(doc))).captionRangeEdits,
-    ).toEqual([{ fromKey: "w400", toKey: "w700", text: "will hand", was: "gonna give" }]);
+    expect(OverrideDocSchema.parse(JSON.parse(JSON.stringify(doc))).captionRangeEdits).toEqual([
+      { fromKey: "w400", toKey: "w700", text: "will hand", was: "gonna give" },
+    ]);
   });
 
   it("rejects keys that are not §137 source keys — parsed, never coerced", () => {

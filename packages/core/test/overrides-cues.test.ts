@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyCaptionEdits,
@@ -56,10 +56,14 @@ describe("reclampPinnedTiming (produce-side re-clamp after a re-plan)", () => {
 
 describe("applyCaptionEdits (caption retype, scope (a))", () => {
   const lines = [
-    { start: 0, end: 1, words: [
-      { text: "double", start: 0, end: 0.5, srcStart: 0 },
-      { text: "scape", start: 0.5, end: 1, srcStart: 0.5 },
-    ]},
+    {
+      start: 0,
+      end: 1,
+      words: [
+        { text: "double", start: 0, end: 0.5, srcStart: 0 },
+        { text: "scape", start: 0.5, end: 1, srcStart: 0.5 },
+      ],
+    },
     { start: 1, end: 2, words: [{ text: "quits", start: 1, end: 2, srcStart: 1 }] },
   ];
 
@@ -142,7 +146,10 @@ describe("splitCues (R16 §61 — cut a scene at the playhead)", () => {
   it("a second split of the same cue keeps the first half's ids stable", () => {
     const twice = splitCues(
       [take("take-0", 0, 10)],
-      [{ at: 6, id: "6000" }, { at: 3, id: "3000" }],
+      [
+        { at: 6, id: "6000" },
+        { at: 3, id: "3000" },
+      ],
     );
     expect(twice.map((c) => [c.id, c.startSec, c.endSec])).toEqual([
       ["take-0", 0, 3],
@@ -189,7 +196,10 @@ describe("split halves inherit the original scene's edits (R16 §68)", () => {
       },
       splits: [4],
     });
-    const { cues } = applyOverrides(splitCues([take("take-0", 0, 10)], atSplitPoints(doc.splits)), doc);
+    const { cues } = applyOverrides(
+      splitCues([take("take-0", 0, 10)], atSplitPoints(doc.splits)),
+      doc,
+    );
     const right = cues[1]!;
     expect(right.captionY).toBe(0.85);
     expect(right.captionScale).toBe(0.5);
@@ -201,7 +211,10 @@ describe("split halves inherit the original scene's edits (R16 §68)", () => {
       scenes: { "take-0": { timing: { startSec: 0, endSec: 10 }, hidden: true } },
       splits: [4],
     });
-    const { cues } = applyOverrides(splitCues([take("take-0", 0, 10)], atSplitPoints(doc.splits)), doc);
+    const { cues } = applyOverrides(
+      splitCues([take("take-0", 0, 10)], atSplitPoints(doc.splits)),
+      doc,
+    );
     const right = cues[1]!;
     expect(right.startSec).toBe(4);
     expect(right.pinned).toBeFalsy();
@@ -279,17 +292,13 @@ describe("the produce.ts / editor pipeline order (PLAN 2026-08-04 Task 1, bug 3)
     expect(left!.pinned).toBe(true);
     expect(right!.pinned).toBe(true);
     expect(left!.endSec).toBe(right!.startSec);
-    expect(cues.some((c) => c.kind === "plain" && c.startSec >= 30 && c.endSec <= 40)).toBe(
-      false,
-    );
+    expect(cues.some((c) => c.kind === "plain" && c.startSec >= 30 && c.endSec <= 40)).toBe(false);
   });
 });
 
 describe("captionEditWas (R15 §59 — re-edit keeps the base guard)", () => {
   it("a re-edit round-trips through applyCaptionEdits instead of being dropped", () => {
-    const base = [
-      { start: 0, end: 1, words: [{ text: "helo", start: 0, end: 1, srcStart: 0 }] },
-    ];
+    const base = [{ start: 0, end: 1, words: [{ text: "helo", start: 0, end: 1, srcStart: 0 }] }];
     const first = { w0: { text: "hello", was: captionEditWas({}, "w0", "helo") } };
     const second = {
       w0: { text: "hullo", was: captionEditWas(first, "w0", "hello") },

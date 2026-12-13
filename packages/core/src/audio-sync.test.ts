@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { estimateAudioOffsetMs, syncVideoWithAudio } from "./audio-sync";
 import { run } from "./exec";
 
@@ -104,21 +104,42 @@ describe("syncVideoWithAudio", () => {
         // Video has a 2-second swept chirp delayed by 200 ms relative to external audio.
         await run("ffmpeg", [
           "-y",
-          "-f", "lavfi", "-i", "color=c=black:s=160x120:r=15:d=2.5",
-          "-f", "lavfi", "-i", "aevalsrc=sin(2*PI*(300*t+250*t*t)):s=16000:d=2.0",
-          "-af", "adelay=200:all=1,apad=pad_dur=0.5",
-          "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
-          "-c:a", "aac", "-b:a", "128k",
+          "-f",
+          "lavfi",
+          "-i",
+          "color=c=black:s=160x120:r=15:d=2.5",
+          "-f",
+          "lavfi",
+          "-i",
+          "aevalsrc=sin(2*PI*(300*t+250*t*t)):s=16000:d=2.0",
+          "-af",
+          "adelay=200:all=1,apad=pad_dur=0.5",
+          "-c:v",
+          "libx264",
+          "-preset",
+          "ultrafast",
+          "-pix_fmt",
+          "yuv420p",
+          "-c:a",
+          "aac",
+          "-b:a",
+          "128k",
           "-shortest",
           videoPath,
         ]);
 
         await run("ffmpeg", [
           "-y",
-          "-f", "lavfi", "-i", "aevalsrc=sin(2*PI*(300*t+250*t*t)):s=16000:d=2.0",
-          "-af", "apad=pad_dur=0.5",
-          "-t", "2.5",
-          "-c:a", "pcm_s16le",
+          "-f",
+          "lavfi",
+          "-i",
+          "aevalsrc=sin(2*PI*(300*t+250*t*t)):s=16000:d=2.0",
+          "-af",
+          "apad=pad_dur=0.5",
+          "-t",
+          "2.5",
+          "-c:a",
+          "pcm_s16le",
           audioPath,
         ]);
 

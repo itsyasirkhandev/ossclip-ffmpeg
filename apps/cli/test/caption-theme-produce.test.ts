@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { TimeMap, type CaptionChoreography, type Transcript } from "@ossclip/core";
 import { emptyOverrideDoc } from "@ossclip/core/browser";
 import { buildProgram } from "../src/program";

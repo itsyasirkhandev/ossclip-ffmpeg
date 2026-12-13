@@ -1,11 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema } from "@ossclip/core/browser";
 import { editReducer, initialEditState } from "../src/useEdits";
 
 describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () => {
   it("scrub-on-create: removes per-word edits and hides INSIDE the interval, keeps outside, appends — ONE commit", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchCaption", srcStart: 4, text: "in-a", was: "a",
+      type: "patchCaption",
+      srcStart: 4,
+      text: "in-a",
+      was: "a",
     });
     s = editReducer(s, { type: "patchCaption", srcStart: 7, text: "out-b", was: "b" });
     s = editReducer(s, {
@@ -21,7 +24,11 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
       // the retype ("in-a c e"): this same commit scrubs the retype at 4, so
       // the run applyCaptionRangeEdits' whole-run guard reads at apply time
       // IS the base run — a live-joined `was` would drop the rewrite forever.
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "new run", was: "a c e",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "new run",
+      was: "a c e",
     });
     // Inside [w4000, w6000]: the edit at 4 and the hide at 5 are superseded
     // (they would dangle as permanent drop reports over re-minted anchors);
@@ -62,7 +69,11 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
     });
     const depth = s.past.length;
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "new run", was: "a c e",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "new run",
+      was: "a c e",
     });
     expect(s.doc.captionLineTiming).toEqual({ w9000: { lead: 0.1, tail: 0.1 } });
     // ONE commit for the whole scrub — the nudge goes with the rewrite it
@@ -91,7 +102,11 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
     });
     const depth = s.past.length;
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "new run", was: "a c e",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "new run",
+      was: "a c e",
     });
     expect(s.doc.captionLineWindows).toEqual({ w9000: { srcStart: 8.9, srcEnd: 10.2 } });
     // ONE commit for the whole scrub — the window goes with the rewrite it
@@ -116,7 +131,11 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
       }),
     });
     const s = editReducer(loaded, {
-      type: "patchCaptionRange", fromSrcStart: 0, toSrcStart: 0.9, text: "new", was: "a b",
+      type: "patchCaptionRange",
+      fromSrcStart: 0,
+      toSrcStart: 0.9,
+      text: "new",
+      was: "a b",
     });
     expect(s.doc.captionLineTiming).toEqual({ "17": { lead: 0.1, tail: 0 } });
   });
@@ -139,7 +158,11 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
       }),
     });
     const s = editReducer(loaded, {
-      type: "patchCaptionRange", fromSrcStart: 0, toSrcStart: 0.9, text: "new", was: "a b",
+      type: "patchCaptionRange",
+      fromSrcStart: 0,
+      toSrcStart: 0.9,
+      text: "new",
+      was: "a b",
     });
     // The source-keyed edit inside [0, 900]ms is scrubbed; both legacy keys
     // survive verbatim even though their coerced values land in the interval.
@@ -151,14 +174,26 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
 
   it("an OVERLAPPING existing range edit is replaced; a disjoint one is kept", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "x y", was: "a b c",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "x y",
+      was: "a b c",
     });
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 10, toSrcStart: 12, text: "p q", was: "d e f",
+      type: "patchCaptionRange",
+      fromSrcStart: 10,
+      toSrcStart: 12,
+      text: "p q",
+      was: "d e f",
     });
     // [5, 8] overlaps [4, 6] but not [10, 12].
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 5, toSrcStart: 8, text: "z", was: "y g h",
+      type: "patchCaptionRange",
+      fromSrcStart: 5,
+      toSrcStart: 8,
+      text: "z",
+      was: "y g h",
     });
     expect(s.doc.captionRangeEdits).toEqual([
       { fromKey: "w10000", toKey: "w12000", text: "p q", was: "d e f" },
@@ -168,12 +203,20 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
 
   it("a re-edit of the SAME pair keeps the base `was` — the captionEditWas rule", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "x y", was: "a b c",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "x y",
+      was: "a b c",
     });
     // The re-editor sees the LIVE rewritten text ("x y") — storing it as
     // `was` would stale the whole-run guard against the base lines.
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "z w q", was: "x y",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "z w q",
+      was: "x y",
     });
     expect(s.doc.captionRangeEdits).toEqual([
       { fromKey: "w4000", toKey: "w6000", text: "z w q", was: "a b c" },
@@ -182,12 +225,19 @@ describe("patchCaptionRange — multi-word free-text rewrite (2026-08-18)", () =
 
   it("retyping the run back to its base `was` DELETES the entry", () => {
     let s = editReducer(initialEditState(), {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "x y", was: "a b c",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "x y",
+      was: "a b c",
     });
     s = editReducer(s, {
-      type: "patchCaptionRange", fromSrcStart: 4, toSrcStart: 6, text: "a b c", was: "x y",
+      type: "patchCaptionRange",
+      fromSrcStart: 4,
+      toSrcStart: 6,
+      text: "a b c",
+      was: "x y",
     });
     expect(s.doc.captionRangeEdits).toEqual([]);
   });
-
 });

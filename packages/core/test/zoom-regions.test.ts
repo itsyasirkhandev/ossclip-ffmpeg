@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   easeZoomProgress,
   generateAutoZoomRegions,
@@ -51,7 +51,13 @@ describe("zoomRegions", () => {
   });
 
   it("supports all 5 easing options cleanly", () => {
-    for (const easing of ["smooth", "balanced", "dynamic", "gentle-spring", "bouncy-spring"] as const) {
+    for (const easing of [
+      "smooth",
+      "balanced",
+      "dynamic",
+      "gentle-spring",
+      "bouncy-spring",
+    ] as const) {
       expect(easeZoomProgress(0, easing)).toBe(0);
       expect(easeZoomProgress(1, easing)).toBeCloseTo(1, 2);
       expect(easeZoomProgress(0.5, easing)).toBeGreaterThan(0);

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { renderMediaOptions } from "../src/render-options";
 
 // Only the fields renderMediaOptions passes straight through are real here;

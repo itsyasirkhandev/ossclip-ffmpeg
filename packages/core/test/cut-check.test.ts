@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   CutCheckSchema,
   LONG_PAUSE_SEC,
@@ -18,7 +18,12 @@ import { TimeMap } from "../src/timemap";
 import type { Segment, Word } from "../src/schema";
 
 const keep = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "keep" });
-const cut = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "remove", reason: "silence" });
+const cut = (srcIn: number, srcOut: number): Segment => ({
+  srcIn,
+  srcOut,
+  kind: "remove",
+  reason: "silence",
+});
 const w = (text: string, start: number, end: number): Word => ({ text, start, end });
 
 const RATE = 16000;
@@ -26,7 +31,8 @@ const RATE = 16000;
 /** 0..1 s of a half-scale 500 Hz sine (exactly 15 periods per 30 ms window), then 1..2 s of digital silence. */
 function sineThenSilence(): Int16Array {
   const out = new Int16Array(RATE * 2);
-  for (let i = 0; i < RATE; i++) out[i] = Math.round(16384 * Math.sin((2 * Math.PI * 500 * i) / RATE));
+  for (let i = 0; i < RATE; i++)
+    out[i] = Math.round(16384 * Math.sin((2 * Math.PI * 500 * i) / RATE));
   return out;
 }
 
@@ -54,7 +60,14 @@ describe("joinsOnSpeech", () => {
   // Kept 0..1 and 2..3 and 4..5: four interior edges (1, 2, 3, 4), and the
   // outer edges 0 and 5 are never joins.
   const map = new TimeMap([keep(0, 1), cut(1, 2), keep(2, 3), cut(3, 4), keep(4, 5)]);
-  const levels = new Map([[0, -10], [1, -20], [2, -50], [3, -50], [4, -50], [5, -10]]);
+  const levels = new Map([
+    [0, -10],
+    [1, -20],
+    [2, -50],
+    [3, -50],
+    [4, -50],
+    [5, -10],
+  ]);
 
   it("finds a join whose edge is louder than the silence threshold, and only that one", () => {
     const found = joinsOnSpeech(map, (t) => levels.get(t)!, -35);
@@ -77,14 +90,19 @@ describe("joinsOnSpeech", () => {
 describe("pausesInCut", () => {
   it("measures a silence inside one piece on the output clock", () => {
     const map = new TimeMap([keep(0, 2), cut(2, 3), keep(3, 6)]);
-    expect(pausesInCut(map, [{ start: 4, end: 4.5 }], 0, 6)).toEqual([{ outSec: 3, durationSec: 0.5 }]);
+    expect(pausesInCut(map, [{ start: 4, end: 4.5 }], 0, 6)).toEqual([
+      { outSec: 3, durationSec: 0.5 },
+    ]);
   });
 
   it("sums silence kept on both sides of a join into one pause", () => {
     // 0.2 s of silence before the cut and 0.3 s after it: back to back on
     // screen, the viewer hears one 0.5 s pause.
     const map = new TimeMap([keep(0, 2), cut(2, 3), keep(3, 6)]);
-    const silences = [{ start: 1.8, end: 2.5 }, { start: 2.7, end: 3.3 }];
+    const silences = [
+      { start: 1.8, end: 2.5 },
+      { start: 2.7, end: 3.3 },
+    ];
     const [p] = pausesInCut(map, silences, 0, 6);
     expect(p!.outSec).toBeCloseTo(1.8, 9);
     expect(p!.durationSec).toBeCloseTo(0.5, 9);
@@ -92,14 +110,23 @@ describe("pausesInCut", () => {
 
   it("does not join silences that a scrap of sound separates", () => {
     const map = new TimeMap([keep(0, 2), cut(2, 3), keep(3, 6)]);
-    const silences = [{ start: 1.8, end: 1.95 }, { start: 3, end: 3.3 }];
+    const silences = [
+      { start: 1.8, end: 1.95 },
+      { start: 3, end: 3.3 },
+    ];
     expect(pausesInCut(map, silences, 0, 6)).toHaveLength(2);
   });
 
   it("leaves out the lead-in before the first word and the tail after the last", () => {
     const map = new TimeMap([keep(0, 10)]);
-    const silences = [{ start: 0, end: 1 }, { start: 4, end: 4.6 }, { start: 9, end: 10 }];
-    expect(pausesInCut(map, silences, 1, 9)).toEqual([{ outSec: 4, durationSec: expect.closeTo(0.6, 9) }]);
+    const silences = [
+      { start: 0, end: 1 },
+      { start: 4, end: 4.6 },
+      { start: 9, end: 10 },
+    ];
+    expect(pausesInCut(map, silences, 1, 9)).toEqual([
+      { outSec: 4, durationSec: expect.closeTo(0.6, 9) },
+    ]);
   });
 
   it("clips a silence that runs into the first word to the word", () => {
@@ -118,18 +145,29 @@ describe("pausesInCut", () => {
 describe("cutCheck", () => {
   const segs = [keep(0, 2), cut(2, 3), keep(3, 10)];
   const map = new TimeMap(segs);
-  const words = [w("hello", 0.2, 0.6), w("there", 1.0, 1.4), w("slopes", 3.4, 3.9), w("end", 8.5, 9)];
+  const words = [
+    w("hello", 0.2, 0.6),
+    w("there", 1.0, 1.4),
+    w("slopes", 3.4, 3.9),
+    w("end", 8.5, 9),
+  ];
 
   it("lists long pauses only, but always the longest", () => {
     const check = cutCheck({
       map,
       words,
-      silences: [{ start: 1.5, end: 1.8 }, { start: 5, end: 5 + LONG_PAUSE_SEC }, { start: 6, end: 6.2 }],
+      silences: [
+        { start: 1.5, end: 1.8 },
+        { start: 5, end: 5 + LONG_PAUSE_SEC },
+        { start: 6, end: 6.2 },
+      ],
       thresholdDb: -35,
       edgeDb: () => -60,
       captions: null,
     });
-    expect(check.longPauses).toEqual([{ outSec: 4, durationSec: expect.closeTo(LONG_PAUSE_SEC, 9) }]);
+    expect(check.longPauses).toEqual([
+      { outSec: 4, durationSec: expect.closeTo(LONG_PAUSE_SEC, 9) },
+    ]);
     expect(check.longestPauseSec).toBeCloseTo(LONG_PAUSE_SEC, 9);
 
     const short = cutCheck({
@@ -155,9 +193,13 @@ describe("cutCheck", () => {
     });
     expect(check.joinsOnSpeech).toEqual([{ outSec: 2, srcSec: 2, levelDb: -20 }]);
     expect(check.captionsUnheard).toEqual([{ text: "slopes", outSec: expect.closeTo(2.4, 9) }]);
-    expect(check.captionsUncaptioned).toEqual([{ text: "Generic", outSec: expect.closeTo(2.1, 9) }]);
+    expect(check.captionsUncaptioned).toEqual([
+      { text: "Generic", outSec: expect.closeTo(2.1, 9) },
+    ]);
     // 0.3 s apart on screen: one spot, both sides quoted.
-    expect(check.captionSpots).toEqual([{ outSec: expect.closeTo(2.1, 9), caption: "slopes", heard: "Generic" }]);
+    expect(check.captionSpots).toEqual([
+      { outSec: expect.closeTo(2.1, 9), caption: "slopes", heard: "Generic" },
+    ]);
     expect(CutCheckSchema.parse(JSON.parse(JSON.stringify(check)))).toEqual(check);
   });
 
@@ -173,7 +215,9 @@ describe("cutCheck", () => {
     });
     expect(check.markerHeard).toEqual([{ text: "blooper", outSec: expect.closeTo(2.1, 9) }]);
     expect(check.captionsUncaptioned!.map((s) => s.text)).toEqual(["Generic"]);
-    expect(check.captionSpots).toEqual([{ outSec: expect.closeTo(4, 9), caption: null, heard: "Generic" }]);
+    expect(check.captionSpots).toEqual([
+      { outSec: expect.closeTo(4, 9), caption: null, heard: "Generic" },
+    ]);
     const lines = formatCutCheck(check);
     expect(lines[0]).toMatch(/^▸ check: 1 blooper marker still in the cut · 0 joins on speech/);
     expect(lines[1]).toBe(
@@ -195,7 +239,14 @@ describe("cutCheck", () => {
   });
 
   it("says the captions were not checked when there was no second listen", () => {
-    const check = cutCheck({ map, words, silences: [], thresholdDb: -35, edgeDb: () => -60, captions: null });
+    const check = cutCheck({
+      map,
+      words,
+      silences: [],
+      thresholdDb: -35,
+      edgeDb: () => -60,
+      captions: null,
+    });
     expect(check.captionsUnheard).toBeNull();
     expect(check.captionsUncaptioned).toBeNull();
     expect(check.captionSpots).toBeNull();
@@ -205,7 +256,11 @@ describe("cutCheck", () => {
     // Kept 0..2 and 3..10. Quiet at 1.0–1.3 that the silence list (0.35 s
     // minimum) never saw, and quiet on both sides of the join: 1.9–2.0 and
     // 3.0–3.25 play back to back as one 0.35 s pause.
-    const audio = toneWithQuiet(10, [[1.0, 1.3], [1.9, 2.0], [3.0, 3.25]]);
+    const audio = toneWithQuiet(10, [
+      [1.0, 1.3],
+      [1.9, 2.0],
+      [3.0, 3.25],
+    ]);
     const check = cutCheck({
       map,
       words,
@@ -221,7 +276,10 @@ describe("cutCheck", () => {
 });
 
 /** A half-scale 500 Hz sine with digital silence in the given [start, end) stretches. */
-function toneWithQuiet(totalSec: number, quiet: ReadonlyArray<readonly [number, number]>): Int16Array {
+function toneWithQuiet(
+  totalSec: number,
+  quiet: ReadonlyArray<readonly [number, number]>,
+): Int16Array {
   const out = new Int16Array(Math.round(RATE * totalSec));
   for (let i = 0; i < out.length; i++) {
     const t = i / RATE;
@@ -236,7 +294,11 @@ describe("measuredPauses", () => {
   const map = new TimeMap([keep(0, 2), cut(2, 4), keep(4, 10)]);
 
   it("joins the quiet on the two sides of a cut, on the output clock", () => {
-    const audio = toneWithQuiet(10, [[1.9, 2.0], [4.0, 4.25], [6.0, 6.5]]);
+    const audio = toneWithQuiet(10, [
+      [1.9, 2.0],
+      [4.0, 4.25],
+      [6.0, 6.5],
+    ]);
     const pauses = measuredPauses(map, audio, RATE, -35, 0, 10);
     expect(pauses).toHaveLength(2);
     expect(pauses[0]!.outSec).toBeCloseTo(1.9, 6);
@@ -247,7 +309,10 @@ describe("measuredPauses", () => {
   });
 
   it("does not count the lead-in before the first word or the tail after the last", () => {
-    const audio = toneWithQuiet(10, [[0, 0.5], [9.5, 10]]);
+    const audio = toneWithQuiet(10, [
+      [0, 0.5],
+      [9.5, 10],
+    ]);
     expect(measuredPauses(map, audio, RATE, -35, 0.5, 9.5)).toEqual([]);
   });
 });
@@ -255,10 +320,7 @@ describe("measuredPauses", () => {
 describe("captionDifferences", () => {
   it("pairs what the captions show with what was heard at the same spot", () => {
     expect(
-      captionDifferences(
-        [{ text: "slopes", outSec: 85.36 }],
-        [{ text: "slops", outSec: 85.14 }],
-      ),
+      captionDifferences([{ text: "slopes", outSec: 85.36 }], [{ text: "slops", outSec: 85.14 }]),
     ).toEqual([{ outSec: 85.14, caption: "slopes", heard: "slops" }]);
   });
 
@@ -289,8 +351,16 @@ describe("captionDifferences", () => {
   it("keeps a different word, and a word only one listen has", () => {
     expect(
       captionDifferences(
-        [{ text: "and", outSec: 16.58 }, { text: "resumes", outSec: 132.49 }],
-        [{ text: "An", outSec: 16.95 }, { text: "resume", outSec: 132.13 }, { text: "is", outSec: 132.4 }, { text: "Comment", outSec: 140 }],
+        [
+          { text: "and", outSec: 16.58 },
+          { text: "resumes", outSec: 132.49 },
+        ],
+        [
+          { text: "An", outSec: 16.95 },
+          { text: "resume", outSec: 132.13 },
+          { text: "is", outSec: 132.4 },
+          { text: "Comment", outSec: 140 },
+        ],
       ),
     ).toEqual([
       { outSec: 16.58, caption: "and", heard: "An" },
@@ -300,7 +370,10 @@ describe("captionDifferences", () => {
   });
 
   it("groups a skipped sentence into one spot", () => {
-    const sentence = ["this", "whole", "line", "went", "unheard"].map((text, k) => ({ text, outSec: 10 + k * 0.3 }));
+    const sentence = ["this", "whole", "line", "went", "unheard"].map((text, k) => ({
+      text,
+      outSec: 10 + k * 0.3,
+    }));
     expect(captionDifferences(sentence, [])).toEqual([
       { outSec: 10, caption: "this whole line went unheard", heard: null },
     ]);
@@ -368,15 +441,23 @@ describe("formatCutCheck", () => {
         captionsUncaptioned: null,
         captionSpots: null,
       }),
-    ).toEqual(["▸ check: 0 joins on speech · no pause kept · captions not checked (no second listen)"]);
+    ).toEqual([
+      "▸ check: 0 joins on speech · no pause kept · captions not checked (no second listen)",
+    ]);
   });
 
   it(`prints at most ${MAX_CAPTION_SPOTS} caption spots and counts the rest`, () => {
-    const many = Array.from({ length: 15 }, (_, k) => ({ outSec: k, caption: `w${k}`, heard: null }));
+    const many = Array.from({ length: 15 }, (_, k) => ({
+      outSec: k,
+      caption: `w${k}`,
+      heard: null,
+    }));
     const lines = formatCutCheck({ ...base, captionSpots: many });
     expect(lines[0]).toContain("15 caption spots to listen to");
     expect(lines).toHaveLength(1 + MAX_CAPTION_SPOTS + 1);
-    expect(lines[MAX_CAPTION_SPOTS]).toBe('    0:11.0  caption "w11" — the second listen did not hear it');
+    expect(lines[MAX_CAPTION_SPOTS]).toBe(
+      '    0:11.0  caption "w11" — the second listen did not hear it',
+    );
     expect(lines.at(-1)).toBe("    … and 3 more");
   });
 });

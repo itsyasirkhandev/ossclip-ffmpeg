@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { defaultTheme } from "@ossclip/core/browser";
 import { renderRuleCard } from "./ffmpeg-scene-cards-svg";
 import { renderMetricChart } from "./ffmpeg-scene-overlays-extra-svg";
@@ -25,7 +25,9 @@ describe("scene overlay SVG layout guards", () => {
 
     expect(res.body).toContain(">4.5 MB</text>");
     expect(res.body).not.toContain(">5 MB</text>");
-    const titleFontMatch = /font-size="(\d+(?:\.\d+)?)"[^>]*>VERCEL FUNCTIONS<\/text>/.exec(res.body);
+    const titleFontMatch = /font-size="(\d+(?:\.\d+)?)"[^>]*>VERCEL FUNCTIONS<\/text>/.exec(
+      res.body,
+    );
     expect(titleFontMatch).not.toBeNull();
     expect(Number(titleFontMatch![1])).toBeLessThan(26);
   });
@@ -46,7 +48,9 @@ describe("scene overlay SVG layout guards", () => {
       edits: {},
     });
 
-    const titleFontMatch = /font-size="(\d+(?:\.\d+)?)"[^>]*>SERVER VALIDATION<\/text>/.exec(res.body);
+    const titleFontMatch = /font-size="(\d+(?:\.\d+)?)"[^>]*>SERVER VALIDATION<\/text>/.exec(
+      res.body,
+    );
     expect(titleFontMatch).not.toBeNull();
     expect(Number(titleFontMatch![1])).toBeLessThan(34);
   });

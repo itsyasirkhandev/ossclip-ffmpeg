@@ -1,8 +1,5 @@
-import { describe, expect, it } from "vitest";
-import {
-  parseTesseractWords,
-  type TesseractPageLike,
-} from "../src/index";
+import { describe, expect, it } from "vite-plus/test";
+import { parseTesseractWords, type TesseractPageLike } from "../src/index";
 
 describe("parseTesseractWords", () => {
   it("extracts and normalizes word boxes from Tesseract blocks while filtering noise", () => {
@@ -127,4 +124,3 @@ describe("parseTesseractWords", () => {
     expect(parseTesseractWords({ blocks: null, tsv: null }, 1920, 1080)).toEqual([]);
   });
 });
-

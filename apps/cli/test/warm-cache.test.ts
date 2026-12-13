@@ -1,7 +1,7 @@
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { warmFileCache, warmTargetFor } from "../src/warm-cache";
 
 describe("warmFileCache", () => {
@@ -9,7 +9,10 @@ describe("warmFileCache", () => {
     const dir = await mkdtemp(join(tmpdir(), "warm-"));
     const file = join(dir, "mezzanine.mp4");
     await writeFile(file, Buffer.alloc(3 * 1024 * 1024 + 7, 1));
-    await expect(warmFileCache(file)).resolves.toEqual({ bytes: 3 * 1024 * 1024 + 7, complete: true });
+    await expect(warmFileCache(file)).resolves.toEqual({
+      bytes: 3 * 1024 * 1024 + 7,
+      complete: true,
+    });
   });
 
   it("is best-effort: a missing file resolves instead of throwing", async () => {
@@ -32,7 +35,9 @@ describe("warmFileCache", () => {
 
 describe("warmTargetFor", () => {
   it("names the video render-props plays, inside the workdir", () => {
-    expect(warmTargetFor("/w", { videoFileName: "mezzanine.mp4" })).toBe(join("/w", "mezzanine.mp4"));
+    expect(warmTargetFor("/w", { videoFileName: "mezzanine.mp4" })).toBe(
+      join("/w", "mezzanine.mp4"),
+    );
   });
 
   it("refuses a name that escapes the workdir", () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { editReducer, initialEditState } from "../src/useEdits";
 
 describe("caption LINE timing (patchCaptionLineTiming, 2026-08-18)", () => {
@@ -94,7 +94,6 @@ describe("caption LINE timing (patchCaptionLineTiming, 2026-08-18)", () => {
       w5000: { lead: 0.2, tail: 0.2 },
     });
   });
-
 });
 
 describe("caption line WINDOWS (patchCaptionLineWindows, 2026-08-26)", () => {
@@ -146,5 +145,4 @@ describe("caption line WINDOWS (patchCaptionLineWindows, 2026-08-26)", () => {
     expect("w4000" in s.doc.captionLineWindows).toBe(false);
     expect(s.past).toHaveLength(depth + 1);
   });
-
 });

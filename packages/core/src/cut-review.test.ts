@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Segment, Transcript } from "./schema";
 import {
   applyCutDecisions,
@@ -42,12 +42,8 @@ describe("cut-review", () => {
         ],
       });
       expect(parsed.decisions).toHaveLength(2);
-      expect(
-        CutDecisionSchema.safeParse({ index: 1, action: "drop" }).success,
-      ).toBe(false);
-      expect(
-        CutDecisionSchema.safeParse({ index: -1, action: "keep" }).success,
-      ).toBe(false);
+      expect(CutDecisionSchema.safeParse({ index: 1, action: "drop" }).success).toBe(false);
+      expect(CutDecisionSchema.safeParse({ index: -1, action: "keep" }).success).toBe(false);
     });
   });
 

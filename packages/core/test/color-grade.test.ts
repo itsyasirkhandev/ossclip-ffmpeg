@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   GRADE_PRESETS,
   IDENTITY_LOOK,
@@ -177,11 +177,12 @@ describe("gradeToSvgFilterSpec", () => {
     });
     const spec = gradeToSvgFilterSpec({ params, intensity: 1 });
     const rgb: [number, number, number] = [0.3, 0.5, 0.7];
-    const viaMatrix = ([0, 1, 2] as const).map((r) =>
-      spec.colorMatrix[r * 5]! * rgb[0] +
-      spec.colorMatrix[r * 5 + 1]! * rgb[1] +
-      spec.colorMatrix[r * 5 + 2]! * rgb[2] +
-      spec.colorMatrix[r * 5 + 4]!,
+    const viaMatrix = ([0, 1, 2] as const).map(
+      (r) =>
+        spec.colorMatrix[r * 5]! * rgb[0] +
+        spec.colorMatrix[r * 5 + 1]! * rgb[1] +
+        spec.colorMatrix[r * 5 + 2]! * rgb[2] +
+        spec.colorMatrix[r * 5 + 4]!,
     );
     const viaEval = applyGrade(params, rgb);
     for (let i = 0; i < 3; i++) expect(viaMatrix[i]).toBeCloseTo(viaEval[i]!, 10);

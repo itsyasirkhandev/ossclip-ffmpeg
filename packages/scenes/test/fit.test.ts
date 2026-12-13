@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { SCENE_REGISTRY, SceneComponentIdSchema, type SceneComponentId } from "@ossclip/core";
 import {
   MAX_SCALE,
@@ -53,7 +53,10 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
   FlowDiagram: { nodes: ["LOOP", "BUILD", "VERIFY"] },
   IsometricDiagram: {
     title: "Architecture",
-    nodes: [{ id: "a", label: "Client", kind: "laptop", x: 0, y: 0 }, { id: "b", label: "API", kind: "server", x: 1.5, y: 0 }],
+    nodes: [
+      { id: "a", label: "Client", kind: "laptop", x: 0, y: 0 },
+      { id: "b", label: "API", kind: "server", x: 1.5, y: 0 },
+    ],
     edges: [{ from: "a", to: "b" }],
   },
   TerminalMock: { windows: [{ title: "ossclip", lines: ["$ run"] }] },
@@ -68,7 +71,12 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
   UploadProgress: { title: "Direct Upload", percent: 100 },
   CodeCard: { lines: [{ text: "const ok = true;", kind: "added" }] },
   KeyShortcut: { keys: ["⌘", "K"], label: "Command Palette" },
-  SplitCompare: { leftTitle: "Before", rightTitle: "After", leftItems: ["Slow"], rightItems: ["Fast"] },
+  SplitCompare: {
+    leftTitle: "Before",
+    rightTitle: "After",
+    leftItems: ["Slow"],
+    rightItems: ["Fast"],
+  },
 };
 
 /** Schema maxima — the cases that silently overflowed the safe area. */
@@ -90,12 +98,18 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
     struck: "A FORTY CHARACTER STRUCK LINE RIGHT HERE!",
   },
   StrikethroughReveal: {
-    lines: Array.from({ length: 4 }, () => ({ text: "THIRTY TWO CHARACTERS OF COPY!!!", struck: true })),
+    lines: Array.from({ length: 4 }, () => ({
+      text: "THIRTY TWO CHARACTERS OF COPY!!!",
+      struck: true,
+    })),
   },
   FlowDiagram: { nodes: Array.from({ length: 5 }, () => "SIXTEEN CHARS AB") },
   IsometricDiagram: {
     title: "Architecture Overview",
-    nodes: [{ id: "a", label: "Client", kind: "laptop", x: 0, y: 0 }, { id: "b", label: "API", kind: "server", x: 1.5, y: 0 }],
+    nodes: [
+      { id: "a", label: "Client", kind: "laptop", x: 0, y: 0 },
+      { id: "b", label: "API", kind: "server", x: 1.5, y: 0 },
+    ],
     edges: [{ from: "a", to: "b" }],
   },
   TerminalMock: {
@@ -125,7 +139,10 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
   ValidationChecklist: {
     title: "TWENTY EIGHT CHARACTERS OKAY",
     status: "EIGHTEEN CHARS OK!",
-    items: Array.from({ length: 5 }, () => ({ text: "THIRTY TWO CHARACTERS OF COPY!!!", state: "check" })),
+    items: Array.from({ length: 5 }, () => ({
+      text: "THIRTY TWO CHARACTERS OF COPY!!!",
+      state: "check",
+    })),
   },
   UploadProgress: {
     title: "TWENTY EIGHT CHARACTERS OKAY",
@@ -136,7 +153,10 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
   CodeCard: {
     title: "THIRTY TWO CHARS FILENAME OKAY!!",
     language: "typescript",
-    lines: Array.from({ length: 6 }, () => ({ text: "const uploadUrl = await generateUploadUrl();", kind: "added" })),
+    lines: Array.from({ length: 6 }, () => ({
+      text: "const uploadUrl = await generateUploadUrl();",
+      kind: "added",
+    })),
   },
   KeyShortcut: {
     keys: ["Ctrl", "Shift", "Alt", "K"],
@@ -155,7 +175,10 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
 describe("fill contract (FINDINGS §23)", () => {
   it("no component overflows its slot, at sparse or schema-max content", () => {
     for (const id of SceneComponentIdSchema.options) {
-      for (const [label, set] of [["sparse", SPARSE], ["dense", DENSE]] as const) {
+      for (const [label, set] of [
+        ["sparse", SPARSE],
+        ["dense", DENSE],
+      ] as const) {
         const { height, slotH } = fittedHeight(id, set[id]);
         expect(height, `${id} (${label}) overflows its slot`).toBeLessThanOrEqual(slotH + 1);
       }

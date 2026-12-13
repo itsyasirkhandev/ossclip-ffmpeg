@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   applyCleanupChoices,
   cleanupVetoable,
@@ -62,7 +62,10 @@ describe("applyCleanupChoices (the cleanup veto layer, cut review step 3)", () =
     ]);
     expectPartition(out, 0, 25);
     // The restored time shows up in the map: 4s of pauses came back.
-    expect(new TimeMap(out).outputDuration).toBeCloseTo(new TimeMap(proposal).outputDuration + 4, 6);
+    expect(new TimeMap(out).outputDuration).toBeCloseTo(
+      new TimeMap(proposal).outputDuration + 4,
+      6,
+    );
   });
 
   it("an individual veto matches by OVERLAP, not endpoint equality — a re-produce can shift a boundary", () => {
@@ -120,7 +123,13 @@ describe("applyCleanupChoices (the cleanup veto layer, cut review step 3)", () =
     const out = subtractRangesFromCutlist(resolved, [{ start: 9, end: 10 }]);
     // The vetoed pause's material is back EXCEPT where the user cut it.
     expect(out).toContainEqual({ srcIn: 2, srcOut: 9, kind: "keep" });
-    expect(out).toContainEqual({ srcIn: 9, srcOut: 10, kind: "remove", reason: "user", confidence: 1 });
+    expect(out).toContainEqual({
+      srcIn: 9,
+      srcOut: 10,
+      kind: "remove",
+      reason: "user",
+      confidence: 1,
+    });
     expect(out).toContainEqual({ srcIn: 10, srcOut: 14, kind: "keep" });
     expectPartition(out, 0, 25);
   });
@@ -151,7 +160,7 @@ describe("dismissedRemovals + the applyCleanupChoices union (cut-review rework, 
     expect(hit[0]!.reason).toBe("retake");
   });
 
-  it("is NOT part of vetoedRemovals — a dismissal must never read as \"kept · retake\"", () => {
+  it('is NOT part of vetoedRemovals — a dismissal must never read as "kept · retake"', () => {
     const choices = { dismissed: [{ srcIn: 5, srcOut: 7 }] };
     expect(vetoedRemovals(proposal, choices)).toEqual([]);
     expect(dismissedRemovals(proposal, choices)).toHaveLength(1);
@@ -184,7 +193,13 @@ describe("subtractRangesFromCutlist absorbs sub-frame keep slivers (§ADK crash,
   // throws "trimAfter must be greater than trimBefore" — the player blanks.
   const cutlist: Segment[] = [
     { srcIn: 0, srcOut: 3.9701880000000003, kind: "keep" },
-    { srcIn: 3.9701880000000003, srcOut: 4.884438, kind: "remove", reason: "silence", confidence: 0.9 },
+    {
+      srcIn: 3.9701880000000003,
+      srcOut: 4.884438,
+      kind: "remove",
+      reason: "silence",
+      confidence: 0.9,
+    },
     { srcIn: 4.884438, srcOut: 6.659125, kind: "keep" },
     { srcIn: 6.659125, srcOut: 7.71825, kind: "remove", reason: "silence", confidence: 0.9 },
     { srcIn: 7.71825, srcOut: 94.58, kind: "keep" },

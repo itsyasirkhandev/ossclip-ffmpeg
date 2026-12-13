@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   buildCaptionLines,
   captionKeyFor,
@@ -47,10 +47,14 @@ describe("applyWindowsOnLastRenderClock — the fallback chain's window layer", 
     ],
   };
   const lines = () =>
-    buildCaptionLines(transcript, new TimeMap([
-      { srcIn: 0, srcOut: 5, kind: "keep" },
-      { srcIn: 7, srcOut: 10, kind: "keep" },
-    ]), {});
+    buildCaptionLines(
+      transcript,
+      new TimeMap([
+        { srcIn: 0, srcOut: 5, kind: "keep" },
+        { srcIn: 7, srcOut: 10, kind: "keep" },
+      ]),
+      {},
+    );
 
   it("places a stored window through the LAST RENDER's clock — source seconds in, output out", () => {
     // The window spans source 7.5..9, which the kept spans play at output
@@ -112,7 +116,8 @@ describe("rebuildCaptionTrack over revived material", () => {
       { text: "late", start: 8, end: 8.3 },
     ],
   };
-  const texts = (lines: CaptionLine[]): string[] => lines.flatMap((l) => l.words.map((w) => w.text));
+  const texts = (lines: CaptionLine[]): string[] =>
+    lines.flatMap((l) => l.words.map((w) => w.text));
   const doc = OverrideDocSchema.parse({});
 
   it("the OLD clock genuinely cannot see the revived word — the bug this closes", () => {

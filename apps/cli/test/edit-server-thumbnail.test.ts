@@ -1,4 +1,4 @@
-import { describe, expect, it, afterEach, vi } from "vitest";
+import { describe, expect, it, afterEach, vi } from "vite-plus/test";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -59,7 +59,11 @@ describe("AI thumbnail endpoints (2026-08-17)", () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        concept: { scene: "a glowing terminal", overlayText: "AGENTS EXPLAINED", styleNotes: "dark blue" },
+        concept: {
+          scene: "a glowing terminal",
+          overlayText: "AGENTS EXPLAINED",
+          styleNotes: "dark blue",
+        },
       }),
     });
     const body = await res.json();
@@ -67,7 +71,9 @@ describe("AI thumbnail endpoints (2026-08-17)", () => {
     expect(body.ok).toBe(true);
     expect(body.imageUrl).toMatch(/^\/api\/thumbnail\/image\?ts=\d+$/);
     // The approval-file contract: the edit is on disk for future CLI replays.
-    const approved = JSON.parse(await readFile(join(dir, "thumbnail-concept-approved.json"), "utf8"));
+    const approved = JSON.parse(
+      await readFile(join(dir, "thumbnail-concept-approved.json"), "utf8"),
+    );
     expect(approved.overlayText).toBe("AGENTS EXPLAINED");
     // The generate call carried the key, the portrait bytes and the concept.
     expect(calls).toHaveLength(1);
@@ -161,7 +167,10 @@ describe("portrait override endpoints (editor face swap, 2026-08-17)", () => {
     return { dir, portrait };
   }
 
-  const serve = async (dir: string, generateThumbnail?: (o: GenerateThumbnailImageOptions) => Promise<Uint8Array>) => {
+  const serve = async (
+    dir: string,
+    generateThumbnail?: (o: GenerateThumbnailImageOptions) => Promise<Uint8Array>,
+  ) => {
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { analyze } from "../src/analyze";
 import { buildCutlist } from "../src/cutlist";
 import { TimeMap } from "../src/timemap";
@@ -109,9 +109,15 @@ describe("buildCutlist", () => {
   });
 
   it("trims leading dead air to a fast start", () => {
-    const { transcript, analysis, duration } = setup([["hello", 0.3, 0.1], ["there", 0.3, 0]], {
-      leadIn: 2.0,
-    });
+    const { transcript, analysis, duration } = setup(
+      [
+        ["hello", 0.3, 0.1],
+        ["there", 0.3, 0],
+      ],
+      {
+        leadIn: 2.0,
+      },
+    );
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard" });
     const firstSeg = cutlist[0]!;
     expect(firstSeg.kind).toBe("remove");
@@ -242,7 +248,10 @@ describe("lead and tail are decided by position in the file (§127)", () => {
   });
 
   it("still leaves the take alone when there is no dead air at either end", () => {
-    const { transcript, analysis, duration } = setup([["a", 0.4, 0], ["b", 0.4, 0]]);
+    const { transcript, analysis, duration } = setup([
+      ["a", 0.4, 0],
+      ["b", 0.4, 0],
+    ]);
     const cut = buildCutlist({ transcript, analysis, duration, level: "standard" });
     expect(cut).toEqual([{ srcIn: 0, srcOut: duration, kind: "keep" }]);
   });
@@ -290,7 +299,10 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
     const { transcript, analysis, duration } = twoSilencesWithIsland(0.4);
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard" });
     const removals = cutlist.filter((s) => s.kind === "remove");
-    expect(removals, "the two silences must merge into one removal, no keep sliver between them").toHaveLength(1);
+    expect(
+      removals,
+      "the two silences must merge into one removal, no keep sliver between them",
+    ).toHaveLength(1);
     expect(removals[0]!.reason).toBe("silence");
   });
 
@@ -309,7 +321,10 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard" });
     const kept = cutlist.filter((s) => s.kind === "keep");
     const survivor = kept.find((s) => s.srcIn > 0 && s.srcIn < 0.46 && s.srcOut - s.srcIn < 0.25);
-    expect(survivor, "the sliver holding the real word 'no' must survive as its own keep").toBeDefined();
+    expect(
+      survivor,
+      "the sliver holding the real word 'no' must survive as its own keep",
+    ).toBeDefined();
   });
 
   it("does NOT fold a wordless gap longer than the level's pauseMin", () => {
@@ -326,7 +341,10 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
     const { transcript, analysis, duration } = twoSilencesWithIsland(1.4);
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard" });
     const removals = cutlist.filter((s) => s.kind === "remove");
-    expect(removals, "a >pauseMin wordless gap must stay a separate keep, not fold away").toHaveLength(2);
+    expect(
+      removals,
+      "a >pauseMin wordless gap must stay a separate keep, not fold away",
+    ).toHaveLength(2);
   });
 
   it("folds a gap that lands exactly on the pauseMin boundary (inclusive)", () => {
@@ -337,7 +355,9 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
     const { transcript, analysis, duration } = twoSilencesWithIsland(0.32);
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "aggressive" });
     const removals = cutlist.filter((s) => s.kind === "remove");
-    expect(removals, "a gap exactly at pauseMin must still fold (inclusive boundary)").toHaveLength(1);
+    expect(removals, "a gap exactly at pauseMin must still fold (inclusive boundary)").toHaveLength(
+      1,
+    );
   });
 
   it("chains a fold across three removals with two consecutive wordless gaps", () => {
@@ -361,8 +381,10 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
     const analysis = analyze(transcript, silences, duration);
     const cutlist = buildCutlist({ transcript, analysis, duration, level: "standard" });
     const removals = cutlist.filter((s) => s.kind === "remove");
-    expect(removals, "all three silences must chain into one removal, not stop at the first merge").toHaveLength(1);
+    expect(
+      removals,
+      "all three silences must chain into one removal, not stop at the first merge",
+    ).toHaveLength(1);
     expect(removals[0]!.reason).toBe("silence");
   });
 });
-

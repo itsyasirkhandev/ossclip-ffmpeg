@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { produceScenes, producerSystem, resolveAiZoomRegions } from "../src/producer";
 import type { LlmCompleteRequest, LlmProvider } from "../src/producer/provider";
 import type { Transcript } from "../src/schema";
@@ -30,7 +30,15 @@ describe("multimodal AI director pass", () => {
   it("resolves AI word-indexed zoomRegions into output seconds", () => {
     const regions = resolveAiZoomRegions(
       [
-        { startWord: 2, endWord: 6, x: 0.72, y: 0.34, scale: 1.8, speed: "quick", easing: "dynamic" },
+        {
+          startWord: 2,
+          endWord: 6,
+          x: 0.72,
+          y: 0.34,
+          scale: 1.8,
+          speed: "quick",
+          easing: "dynamic",
+        },
       ],
       SAMPLE_TRANSCRIPT,
       12,
@@ -73,7 +81,15 @@ describe("multimodal AI director pass", () => {
               },
             ],
             zoomRegions: [
-              { startWord: 2, endWord: 6, x: 0.8, y: 0.2, scale: 1.6, speed: "mellow", easing: "balanced" },
+              {
+                startWord: 2,
+                endWord: 6,
+                x: 0.8,
+                y: 0.2,
+                scale: 1.6,
+                speed: "mellow",
+                easing: "balanced",
+              },
             ],
           } as T;
         }

@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   defaultTheme,
   NASTALIQ_FONT_NAME,
@@ -14,10 +14,7 @@ import {
 } from "@ossclip/core/browser";
 import { captionAnchorForLine, pillTextColorFor } from "@ossclip/scenes";
 import { safeAreaFor } from "@ossclip/scenes/geometry";
-import {
-  ProductionComposition,
-  type ProductionCompProps,
-} from "../src/ProductionComposition";
+import { ProductionComposition, type ProductionCompProps } from "../src/ProductionComposition";
 import { defaultProductionProps } from "../src/defaults";
 import {
   generateAssSubtitles,
@@ -55,15 +52,11 @@ function makeCue(
 }
 
 function dialogueLinesOf(ass: string): string[] {
-  return ass
-    .split("\n")
-    .filter((line) => line.startsWith("Dialogue: "));
+  return ass.split("\n").filter((line) => line.startsWith("Dialogue: "));
 }
 
 function styleLineOf(ass: string, name: string): string {
-  const found = ass
-    .split("\n")
-    .find((line) => line.startsWith(`Style: ${name},`));
+  const found = ass.split("\n").find((line) => line.startsWith(`Style: ${name},`));
   expect(found).toBeDefined();
   return found!;
 }
@@ -321,9 +314,7 @@ describe("ffmpeg-subtitles caption themes, emphasisScale, and choreography", () 
     expect(dialogues[3]).not.toContain("\\frz");
 
     // RTL guard: Urdu text is never uppercased and never tilted
-    const rtlLine = makeLine([
-      { text: "سلام", start: 0.5, end: 1.0, emphasisScale: 1.3 },
-    ]);
+    const rtlLine = makeLine([{ text: "سلام", start: 0.5, end: 1.0, emphasisScale: 1.3 }]);
     const rtlAss = generateAssSubtitles([rtlLine], 1080, 1920, defaultTheme, {
       captionTheme: "punch",
     });
@@ -398,9 +389,15 @@ describe("creator caption theme and pill cover ASS parity", () => {
         { text: "weird", start: 0.6, end: 1.0, srcStart: 0.6, emphasisScale: 1.25 },
       ],
     };
-    const ass = generateAssSubtitles([line], 1080, 1920, { ...defaultTheme, accent: "#E066FF" }, {
-      captionTheme: "creator",
-    });
+    const ass = generateAssSubtitles(
+      [line],
+      1080,
+      1920,
+      { ...defaultTheme, accent: "#E066FF" },
+      {
+        captionTheme: "creator",
+      },
+    );
     const style = styleLineOf(ass, "Default");
     const fields = style.split(",");
     expect(Number(fields[16])).toBe(0); // zero black stroke

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Word } from "../src/schema";
 import { TimeMap } from "../src/timemap";
 import { stampedTranscript } from "../src/producer/youtube";
@@ -14,10 +14,7 @@ describe("stampedTranscript", () => {
   ]);
 
   it("drops cut leading words and stamps at the first surviving word", () => {
-    const partial = [
-      word("Um", 2.5, 3),
-      word("kept.", 10.5, 11.5),
-    ];
+    const partial = [word("Um", 2.5, 3), word("kept.", 10.5, 11.5)];
     // First surviving word starts at source 10.5 → output 2.5 → "0:02".
     expect(stampedTranscript(partial, map)).toBe("[0:02] kept.");
   });
@@ -35,11 +32,7 @@ describe("stampedTranscript", () => {
   });
 
   it("skips a sentence whose words are all cut", () => {
-    const cutOnly = [
-      word("removed", 3, 4),
-      word("line.", 4, 5),
-      word("Kept.", 11, 12),
-    ];
+    const cutOnly = [word("removed", 3, 4), word("line.", 4, 5), word("Kept.", 11, 12)];
     expect(stampedTranscript(cutOnly, map)).toBe("[0:03] Kept.");
   });
 });

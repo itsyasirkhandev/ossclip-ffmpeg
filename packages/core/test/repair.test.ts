@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { LlmProvider } from "../src/producer/provider";
 import {
   applyRepairs,
@@ -43,7 +43,14 @@ describe("applyRepairs — accepts genuine mishearings", () => {
     ]);
     expect(applied.every((a) => a.applied)).toBe(true);
     expect(transcript.words.map((w) => w.text)).toEqual([
-      "the", "code", "churn", "rose", "and", "the", "tax", "fell",
+      "the",
+      "code",
+      "churn",
+      "rose",
+      "and",
+      "the",
+      "tax",
+      "fell",
     ]);
   });
 
@@ -67,8 +74,9 @@ describe("applyRepairs — refuses everything that is not a mishearing", () => {
   };
 
   it("refuses a paraphrase that sounds nothing like the span", () => {
-    expect(reject({ startWord: 1, endWord: 2, heard: "coach and", correction: "revenue" }))
-      .toMatch(/sound|length/);
+    expect(reject({ startWord: 1, endWord: 2, heard: "coach and", correction: "revenue" })).toMatch(
+      /sound|length/,
+    );
   });
 
   it("refuses the second of two overlapping repairs", () => {
@@ -133,7 +141,11 @@ describe("reconcileCopy — the overlay and the captions must agree (§21)", () 
       scene({ label: "ORCHESTRATION TAX", value: "34%" }, 4),
     ]);
     expect(transcript.words.map((w) => w.text)).toEqual([
-      "the", "orchestration", "tax", "is", "real",
+      "the",
+      "orchestration",
+      "tax",
+      "is",
+      "real",
     ]);
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatchObject({ heard: "text", correction: "tax" });
@@ -168,7 +180,9 @@ describe("reconcileCopy — the overlay and the captions must agree (§21)", () 
 
 describe("locating a repair by its quoted text (FINDINGS §39)", () => {
   const words = "code with SM which is the channel".split(" ").map((text, i) => ({
-    text, start: i * 0.4, end: i * 0.4 + 0.3,
+    text,
+    start: i * 0.4,
+    end: i * 0.4 + 0.3,
   }));
   const transcript = { language: "en", words };
 
@@ -213,7 +227,13 @@ describe("non-Latin transcripts (2026-08-18 Urdu field case)", () => {
     ]);
     expect(applied[0]).toMatchObject({ applied: true, startWord: 2, endWord: 3 });
     expect(transcript.words.map((w) => w.text)).toEqual([
-      "ہماری", "پرسٹ", "ہیکاتھون", "آن", "سائٹ", "ان", "کراچی",
+      "ہماری",
+      "پرسٹ",
+      "ہیکاتھون",
+      "آن",
+      "سائٹ",
+      "ان",
+      "کراچی",
     ]);
     expect(transcript.words[2]).toMatchObject({ start: 1, end: 2 });
   });
@@ -236,7 +256,13 @@ describe("replayStoredRepairs (the editor's view of what produce rendered)", () 
       { startWord: 1, endWord: 1, heard: "Etan,", correction: "n8n,", applied: true },
       { startWord: 3, endWord: 3, heard: "talk", correction: "autoplaced", applied: true },
     ]);
-    expect(out.transcript.words.map((w) => w.text)).toEqual(["use", "n8n,", "to", "autoplaced", "now"]);
+    expect(out.transcript.words.map((w) => w.text)).toEqual([
+      "use",
+      "n8n,",
+      "to",
+      "autoplaced",
+      "now",
+    ]);
     expect(out.applied.every((r) => r.applied)).toBe(true);
   });
 
@@ -248,13 +274,24 @@ describe("replayStoredRepairs (the editor's view of what produce rendered)", () 
   });
 
   it("shifts sliced indices back onto the full transcript by `offset`", () => {
-    const full = tr(...Array.from({ length: 40 }, (_, i) => `w${i}`), "pad", "Cloud", "code", "end");
+    const full = tr(
+      ...Array.from({ length: 40 }, (_, i) => `w${i}`),
+      "pad",
+      "Cloud",
+      "code",
+      "end",
+    );
     const out = replayStoredRepairs(
       full,
       [{ startWord: 1, endWord: 2, heard: "Cloud code", correction: "Claude Code", applied: true }],
       { offset: 40 },
     );
-    expect(out.transcript.words.slice(40).map((w) => w.text)).toEqual(["pad", "Claude", "Code", "end"]);
+    expect(out.transcript.words.slice(40).map((w) => w.text)).toEqual([
+      "pad",
+      "Claude",
+      "Code",
+      "end",
+    ]);
   });
 
   it("still refuses a repair whose heard words are gone (re-transcribed range)", () => {

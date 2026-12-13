@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { COVER_PROVENANCE_BASENAME, CoverProvenanceSchema, defaultTheme } from "@ossclip/core";
 import type { CoverProvenance } from "@ossclip/core";
 import type { CoverCompProps } from "@ossclip/renderer";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import {
   COVER_FRAME_BASENAME,
   CoverRenderPropsSchema,
@@ -161,7 +161,12 @@ describe("regenerateCover", () => {
     // The frame record survives untouched, so the NEXT regeneration is cheap
     // too — and the text is now user-owned.
     expect(written.frame).toEqual(before.frame);
-    expect(readProvenance()).toEqual({ ...before, style: "banner", text: "A brand new headline", textSource: "user" });
+    expect(readProvenance()).toEqual({
+      ...before,
+      style: "banner",
+      text: "A brand new headline",
+      textSource: "user",
+    });
     expect(lines.join("\n")).toContain("no frame extraction");
   });
 
@@ -230,8 +235,16 @@ describe("regenerateCover", () => {
           return { timeSec: 7.25 };
         },
         grabFrame: async (req) => {
-          grabbed.push({ videoPath: req.videoPath, timeSec: req.timeSec, framePath: req.framePath });
-          return { sharpness: 640, hasFace: true, face: { centerXFrac: 0.5, centerYFrac: 0.4, sizeFrac: 0.2 } };
+          grabbed.push({
+            videoPath: req.videoPath,
+            timeSec: req.timeSec,
+            framePath: req.framePath,
+          });
+          return {
+            sharpness: 640,
+            hasFace: true,
+            face: { centerXFrac: 0.5, centerYFrac: 0.4, sizeFrac: 0.2 },
+          };
         },
       }),
     );
@@ -357,9 +370,9 @@ describe("regenerateCover", () => {
 
     // The next run asking for the source gets an error, NOT the final render
     // dressed up as the original take.
-    await expect(
-      regenerateCover(dir, { atSec: 4, from: "source" }, seams()),
-    ).rejects.toThrow(/records no source video/);
+    await expect(regenerateCover(dir, { atSec: 4, from: "source" }, seams())).rejects.toThrow(
+      /records no source video/,
+    );
     expect(rendered).toHaveLength(1);
   });
 
@@ -422,9 +435,9 @@ describe("CoverRenderPropsSchema tolerates a faceless take", () => {
   });
 
   it("still accepts a measured face, and an absent key", () => {
-    expect(
-      CoverRenderPropsSchema.safeParse({ ...base, face: { subject: "face" } }).success,
-    ).toBe(true);
+    expect(CoverRenderPropsSchema.safeParse({ ...base, face: { subject: "face" } }).success).toBe(
+      true,
+    );
     expect(CoverRenderPropsSchema.safeParse(base).success).toBe(true);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { applyCaptionLineTiming, captionKeyFor } from "../src/overrides";
 import type { CaptionLine } from "../src/captions";
 import { LINE_A, LINE_B, LINE_C, packedLines } from "./caption-line-timing-fixtures";

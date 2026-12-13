@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { OverrideDocSchema, TimeMap, type SceneCue } from "@ossclip/core/browser";
 import { ghostCues } from "../src/ghosts";
 import { editReducer, initialEditState } from "../src/useEdits";
@@ -123,6 +123,8 @@ describe("ghostCues on the last render's clock (split-positions-by-source R8-2)"
   });
 
   it("no clock filters nothing", () => {
-    expect(ghostCues([before(), splitScene()], doc, undefined, null)).toEqual(ghostCues([before(), splitScene()], doc));
+    expect(ghostCues([before(), splitScene()], doc, undefined, null)).toEqual(
+      ghostCues([before(), splitScene()], doc),
+    );
   });
 });

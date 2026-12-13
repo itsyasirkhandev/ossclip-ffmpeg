@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React, { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { defaultTheme, LayoutSchema, type CaptionLine, type SceneCue } from "@ossclip/core/browser";
 import { layoutSlots } from "@ossclip/renderer/composition";
 import { Timeline } from "../src/Timeline";
@@ -29,7 +29,8 @@ afterEach(() => {
 describe("pictureHidden parity with renderer layoutSlots", () => {
   it("matches every layout whose video slot has opacity 0", () => {
     for (const layout of LayoutSchema.options) {
-      const videoOpacity = layoutSlots(layout, undefined, [], { width: 1080, height: 1920 }).video.opacity;
+      const videoOpacity = layoutSlots(layout, undefined, [], { width: 1080, height: 1920 }).video
+        .opacity;
       expect(pictureHidden(layout)).toBe(videoOpacity === 0);
     }
   });
@@ -38,7 +39,14 @@ describe("pictureHidden parity with renderer layoutSlots", () => {
 describe("Timeline lanes, graphic blocks, take trim handles, and cut seam grips", () => {
   const cues: SceneCue[] = [
     { id: "take-1", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 5 },
-    { id: "scene-1", layout: "graphic-only", component: "StatCard", props: {}, startSec: 5, endSec: 10 },
+    {
+      id: "scene-1",
+      layout: "graphic-only",
+      component: "StatCard",
+      props: {},
+      startSec: 5,
+      endSec: 10,
+    },
     { id: "take-2", kind: "plain", layout: "full-bleed", startSec: 10, endSec: 20 },
   ];
   const spans = [
@@ -67,14 +75,20 @@ describe("Timeline lanes, graphic blocks, take trim handles, and cut seam grips"
     });
     expect(container.querySelector('[data-testid="timeline-lane-divider"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="timeline-footage"]')).not.toBeNull();
-    const takeBlock = container.querySelector<HTMLElement>('[data-testid="timeline-block-take-1"]')!;
-    const graphicBlock = container.querySelector<HTMLElement>('[data-testid="timeline-block-scene-1"]')!;
+    const takeBlock = container.querySelector<HTMLElement>(
+      '[data-testid="timeline-block-take-1"]',
+    )!;
+    const graphicBlock = container.querySelector<HTMLElement>(
+      '[data-testid="timeline-block-scene-1"]',
+    )!;
     expect(takeBlock.dataset.lane).toBe("footage");
     expect(graphicBlock.dataset.lane).toBe("graphics");
     expect(graphicBlock.textContent).toContain("scene-1");
     expect(graphicBlock.textContent).toContain("StatCard");
     expect(graphicBlock.querySelectorAll(".ossclip-grip").length).toBe(2);
-    expect(container.querySelector('[data-testid="timeline-hatch-scene-1"]')?.textContent).toContain("audio only");
+    expect(
+      container.querySelector('[data-testid="timeline-hatch-scene-1"]')?.textContent,
+    ).toContain("audio only");
     expect(container.querySelector('[data-testid="take-trim-start-take-1"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="take-trim-end-take-1"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="timeline-cut-seam-start-0"]')).not.toBeNull();
@@ -101,7 +115,9 @@ describe("Inspector Show graphics toggle", () => {
     await act(async () => {
       root.render(React.createElement(Harness));
     });
-    const toggle = container.querySelector<HTMLInputElement>('[data-testid="graphics-visible-toggle"]')!;
+    const toggle = container.querySelector<HTMLInputElement>(
+      '[data-testid="graphics-visible-toggle"]',
+    )!;
     expect(toggle.checked).toBe(true);
     expect(container.querySelector('[data-testid="graphics-hidden-note"]')).toBeNull();
 
@@ -145,7 +161,8 @@ describe("TranscriptPanel backward shift-click selection", () => {
     await act(async () => {
       root.render(React.createElement(Harness));
     });
-    const word = (i: number) => container.querySelector<HTMLElement>(`[data-testid="transcript-word-${i}"]`)!;
+    const word = (i: number) =>
+      container.querySelector<HTMLElement>(`[data-testid="transcript-word-${i}"]`)!;
     const body = () => container.querySelector<HTMLElement>('[data-testid="transcript-body"]')!;
 
     await act(async () => {
@@ -155,12 +172,18 @@ describe("TranscriptPanel backward shift-click selection", () => {
     selection.removeAllRanges();
     selection.setBaseAndExtent(word(3).firstChild!, 0, word(1).firstChild!, 0);
     await act(async () => {
-      body().dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, detail: 1, shiftKey: true }));
+      body().dispatchEvent(
+        new MouseEvent("mouseup", { bubbles: true, cancelable: true, detail: 1, shiftKey: true }),
+      );
     });
     await act(async () => {
-      word(1).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }));
+      word(1).dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey: true }),
+      );
     });
-    expect(container.querySelector('[data-testid="transcript-selection-menu"]')?.textContent).toContain("3 words");
+    expect(
+      container.querySelector('[data-testid="transcript-selection-menu"]')?.textContent,
+    ).toContain("3 words");
     expect(document.getSelection()!.rangeCount).toBe(0);
   });
 });

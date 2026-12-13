@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import {
   DEFAULT_REMOTE_WHISPER_MODEL,
   WHISPER_API_KEY_ENV,
@@ -53,7 +53,11 @@ describe("resolveWhisperBackend", () => {
   });
 
   it("the API key is optional — a keyless self-hosted server is a supported install", () => {
-    const keyless = resolveWhisperBackend(undefined, { whisperUrl: "http://box.local:8000/v1" }, {});
+    const keyless = resolveWhisperBackend(
+      undefined,
+      { whisperUrl: "http://box.local:8000/v1" },
+      {},
+    );
     expect(keyless).toEqual({
       ok: true,
       backend: {
@@ -95,7 +99,10 @@ describe("resolveWhisperBackend", () => {
     expect(
       resolveWhisperBackend(
         undefined,
-        { whisperUrl: "http://box.local:8000/v1", whisperRemoteModel: " Systran/faster-whisper-large-v3 " },
+        {
+          whisperUrl: "http://box.local:8000/v1",
+          whisperRemoteModel: " Systran/faster-whisper-large-v3 ",
+        },
         {},
       ),
     ).toMatchObject({ backend: { model: "Systran/faster-whisper-large-v3" } });

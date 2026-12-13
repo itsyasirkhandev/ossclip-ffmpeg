@@ -1,13 +1,44 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
-import { appendZoomRegionFilters, buildZoomRegionExpressions, validFfmpegZoomRegions } from "../src/ffmpeg-zoom-regions";
+import {
+  appendZoomRegionFilters,
+  buildZoomRegionExpressions,
+  validFfmpegZoomRegions,
+} from "../src/ffmpeg-zoom-regions";
 
 describe("ffmpeg-zoom-regions", () => {
   it("filters out invalid or 1.0x regions", () => {
     const valid = validFfmpegZoomRegions([
-      { id: "z1", startSec: 1, endSec: 3, x: 0.2, y: 0.8, scale: 1.8, speed: "mellow", easing: "balanced" },
-      { id: "z2", startSec: 4, endSec: 5, x: 0.5, y: 0.5, scale: 1.0, speed: "quick", easing: "smooth" },
-      { id: "z3", startSec: 6, endSec: 6, x: 0.5, y: 0.5, scale: 2.0, speed: "rapid", easing: "dynamic" },
+      {
+        id: "z1",
+        startSec: 1,
+        endSec: 3,
+        x: 0.2,
+        y: 0.8,
+        scale: 1.8,
+        speed: "mellow",
+        easing: "balanced",
+      },
+      {
+        id: "z2",
+        startSec: 4,
+        endSec: 5,
+        x: 0.5,
+        y: 0.5,
+        scale: 1.0,
+        speed: "quick",
+        easing: "smooth",
+      },
+      {
+        id: "z3",
+        startSec: 6,
+        endSec: 6,
+        x: 0.5,
+        y: 0.5,
+        scale: 2.0,
+        speed: "rapid",
+        easing: "dynamic",
+      },
     ]);
     expect(valid).toHaveLength(1);
     expect(valid[0]!.id).toBe("z1");
@@ -30,7 +61,18 @@ describe("ffmpeg-zoom-regions", () => {
     const out = appendZoomRegionFilters(
       parts,
       "[vbase]",
-      [{ id: "z1", startSec: 1, endSec: 4, x: 0.3, y: 0.7, scale: 1.5, speed: "mellow", easing: "balanced" }],
+      [
+        {
+          id: "z1",
+          startSec: 1,
+          endSec: 4,
+          x: 0.3,
+          y: 0.7,
+          scale: 1.5,
+          speed: "mellow",
+          easing: "balanced",
+        },
+      ],
       1920,
       1080,
     );
@@ -43,7 +85,16 @@ describe("ffmpeg-zoom-regions", () => {
       height: 1080,
       fps: 30,
       zoomRegions: [
-        { id: "z1", startSec: 1, endSec: 4, x: 0.3, y: 0.7, scale: 1.5, speed: "mellow", easing: "gentle-spring" },
+        {
+          id: "z1",
+          startSec: 1,
+          endSec: 4,
+          x: 0.3,
+          y: 0.7,
+          scale: 1.5,
+          speed: "mellow",
+          easing: "gentle-spring",
+        },
       ],
       sceneGraphics: [
         {

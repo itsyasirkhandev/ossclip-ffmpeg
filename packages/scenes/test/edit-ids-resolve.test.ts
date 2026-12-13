@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
@@ -35,10 +35,7 @@ const BACKING: Record<string, string> = {
 };
 
 const componentSource = (id: string): string =>
-  readFileSync(
-    fileURLToPath(new URL(`../src/components/${id}.tsx`, import.meta.url)),
-    "utf8",
-  );
+  readFileSync(fileURLToPath(new URL(`../src/components/${id}.tsx`, import.meta.url)), "utf8");
 
 /**
  * Two shapes, because the components use two. A leaf either hardcodes its id
@@ -56,9 +53,9 @@ const editIdsIn = (src: string): string[] => [
 ];
 
 const propsOf = (id: SceneComponentId): string[] => {
-  const schema = z.toJSONSchema(
-    SCENE_REGISTRY[id].propsSchema as unknown as z.ZodType,
-  ) as { properties?: Record<string, unknown> };
+  const schema = z.toJSONSchema(SCENE_REGISTRY[id].propsSchema as unknown as z.ZodType) as {
+    properties?: Record<string, unknown>;
+  };
   return Object.keys(schema.properties ?? {});
 };
 

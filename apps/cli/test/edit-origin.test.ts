@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import { checkEditRequest } from "../src/edit-origin";
 
 const ok = { ok: true };
@@ -16,13 +16,16 @@ describe("checkEditRequest", () => {
     expect(checkEditRequest({ host })).toEqual(ok);
   });
 
-  it.each([["evil.example:5174"], ["127.0.0.1.evil.example:5174"], ["192.168.1.10:5174"], ["0.0.0.0:5174"], [""]])(
-    "Host %s is refused (DNS rebinding)",
-    (host) => {
-      const v = checkEditRequest({ host });
-      expect(v.ok).toBe(false);
-    },
-  );
+  it.each([
+    ["evil.example:5174"],
+    ["127.0.0.1.evil.example:5174"],
+    ["192.168.1.10:5174"],
+    ["0.0.0.0:5174"],
+    [""],
+  ])("Host %s is refused (DNS rebinding)", (host) => {
+    const v = checkEditRequest({ host });
+    expect(v.ok).toBe(false);
+  });
 
   it("a missing Host is refused", () => {
     expect(checkEditRequest({}).ok).toBe(false);

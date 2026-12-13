@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "vite-plus/test";
 import type { Redaction } from "@ossclip/core";
 import { compileRedactPattern, mergeRedactions } from "../src/produce";
 import { shouldRunOcrScan } from "../src/produce/flag-resolvers";
@@ -59,5 +59,4 @@ describe("redaction pure helpers", () => {
     expect(shouldRunOcrScan(false, true)).toBe(true);
     expect(shouldRunOcrScan(true, true)).toBe(true);
   });
-
 });
