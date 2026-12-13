@@ -122,6 +122,7 @@ ossclip produce <input> [options]
 | `--captions` / `--no-captions` | Boolean | On | Toggle burned-in word-timed captions (disabling also disables CTA keyword styling on the caption track). |
 | `--caption-theme <preset>` | `default` \| `founder` \| `punch` \| `boxed` \| `minimal` | `default` | Visual style preset for burned-in captions. Config key: `captionTheme`. |
 | `--choreograph-captions` / `--no-choreograph-captions` | Boolean | Off | Use the fast LLM to group captions into semantic phrases (`hook`, `body`, `impact`) and emphasize key words. Config key: `choreographCaptions`. |
+| `--caption-choreography <path>` | JSON file path | None | Supply a deterministic `caption-choreography.json` (`phrases` + `"w<ms>"` word `emphasisScale`), bypassing the LLM. |
 | `--no-caption-retime` | Boolean | Retime enabled | Time captions directly from source transcript stamps instead of running an extra whisper pass on the cut audio. |
 | `--transcript <path>` | File path | None | Inject an existing transcript JSON file instead of running whisper. |
 | `--dictionary <terms>` | Comma-separated string | Config `dictionary` | Terms of art (e.g. `"JSON, ossclip, Genkit"`). Biases whisper (`--prompt`), vouches terms during ASR repair, and canonicalizes caption casing. Replaces config's `dictionary` for this run. |
@@ -554,6 +555,7 @@ The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when ins
 | `ve audio <input> [-o <out>] [--preset clean\|studio\|off] [--json]` | Deterministic audio mastering (denoise, EQ, de-ess, EBU R128 loudness normalization). |
 | `ve transcribe <input> --groq --json` | Fast Groq Whisper (`GROQ_API_KEY`, `whisper-large-v3-turbo`) with automatic long-audio chunking and JSON output (`workdir`, indexed `words`, `cutCandidates`). |
 | `ve schema scenes [--json]` | Print the exact `Scene[]` JSON schema, component prop limits, and layout rules. |
+| `ve schema caption-choreography [--json]` | Print the exact `CaptionChoreography` JSON schema, `"w<ms>"` key format, and example. |
 | `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
 | `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
 | `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir> --tunnel`. |

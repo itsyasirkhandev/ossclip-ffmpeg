@@ -1,0 +1,125 @@
+# AI Agent & Sandbox Workflow Guide
+
+This guide explains how an AI agent sets up `ossclip-ffmpeg` in a fresh sandbox, invokes the CLI easily without an external LLM API key (`--no-llm`), performs all LLM-powered editorial steps itself, and walks a user through the exact same interactive workflow as the `ossclip` CLI when the user uploads a video directly.
+
+---
+
+## 1. One-Command Sandbox Setup & CLI Access
+
+Run the agent setup script from the repository root:
+
+```sh
+bash ./scripts/agent-setup.sh
+```
+
+What it does:
+1. **Installs workspace dependencies safely**: detects Node `< 20` (where `vp config` in the `prepare` script fails on `node:util` `styleText`) and runs `bun install --ignore-scripts`.
+2. **Creates global-style CLI wrappers** in `~/.local/bin/ve`, `~/.local/bin/ossclip`, and `~/.local/bin/osscliper` pointing to `bun --bun <repo>/apps/cli/src/index.ts "$@"`.
+   - If `~/.local/bin` is on `PATH`, run `ve ...` or `ossclip ...` from any folder.
+   - Otherwise, run `~/.local/bin/ve ...` or `bun --bun <repo>/apps/cli/src/index.ts ...`.
+   - Note: Always pass `--bun` when invoking TypeScript entrypoints directly if bare `bun <file>` fails to resolve workspace paths.
+3. **Runs `ve doctor`** (non-fatal): verifies `ffmpeg`, `ffprobe`, and transcription config (e.g., Groq Whisper via `OSSCLIP_WHISPER_API_KEY` / `~/.ossclip/.env` or local `whisper-cli`).
+   - Seeing `✗ LLM provider` is expected in sandboxed environments — the AI agent itself acts as the LLM and passes `--no-llm`.
+   - Seeing `✗ editor page` is expected unless `ve edit` is needed.
+
+---
+
+## 2. Agent-as-the-LLM (`--no-llm` Deterministic Pipeline)
+
+Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` without `--no-llm` when no external LLM key/CLI is configured. Instead, run deterministic CLI steps and supply agent-authored JSON files:
+
+| CLI LLM Feature | Agent Replacement (`--no-llm`) | Schema / Reference |
+| :--- | :--- | :--- |
+| **ASR Transcript Repair** | Run `ve transcribe <input> --groq --json` (or local whisper), fix misspellings/proper nouns in `transcript.json`, pass `--transcript <path>` | `transcript.json` (`words: [{ text, start, end }]`) |
+| **Cut Review** | Inspect `cutCandidates` from `ve transcribe --json`, author `cuts.json` (`keep`/`cut` decisions), pass `--cuts <path>` | `CutReviewFileSchema` |
+| **Caption Choreography** | Group kept words into semantic phrases (`hook` \| `body` \| `impact`) and set `emphasisScale` (`1.0`–`1.4`) by `"w<ms>"` (`Math.round(word.start * 1000)`), pass `--caption-choreography <path>` | `ve schema caption-choreography --json` |
+| **Motion Graphics & Title Cards** | Author `scenes.json` (`Scene[]`) anchored to transcript word indices (`startWord..endWord`), pass `--scenes <path>` | `ve schema scenes --json` |
+| **Screen Focus & Redactions** | Author `screen-plan.json` (zooms, spotlights, PII/secret blur regions), pass `--screen-plan <path>` | `loadScreenPlan` / `screen-plan.json` |
+| **YouTube Chapters** | Author `chapters.json`, pass `--chapters <path>` | `ChaptersFileSchema` |
+| **Cover Image & Headline** | Pass `--cover <path>`, then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
+| **YouTube Metadata Pack** | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters | Markdown file |
+
+### Always pass these non-interactive flags on `produce`
+- `--no-llm` (disables all internal LLM calls, including ASR repair and scene-caption reconciliation)
+- `--no-open-editor` (unless `--plan-only` + `ve edit --tunnel` is explicitly requested)
+
+---
+
+## 3. CLI-Mirrored Interactive User Workflow (Uploaded Video)
+
+When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), mirror the CLI's exact decision flow so you ask the right questions at the right time.
+
+### Step 1: Intake Questions (Ask Right After Video Upload)
+
+If the user did not already specify their preferences in their prompt, ask a concise, structured set of questions matching the CLI wizard's 6 core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+
+1. **Shape / Aspect Ratio** (`--aspect`):
+   - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
+   - `16:9` — Landscape (YouTube 1920x1080)
+   - `original` — Keep source aspect ratio
+2. **Resolution** (`--resolution`):
+   - `1080` — 1080p Full HD **[default]**
+   - `720` — 720p HD (faster render)
+3. **Cut / Cleanup Level** (`--cleanup`):
+   - `standard` — Balanced pause tightening + filler removal (`um`, `uh`) **[default]**
+   - `exact` — No cuts at all
+   - `light` — Trim long pauses only (`>= 1.2s`), keep fillers
+   - `aggressive` — Tighter pacing (`>= 0.5s` pauses)
+   - `tight` — Reel pacing (`>= 0.3s` pauses, tight hesitations)
+4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
+   - **Captions & cuts only** **[default]**
+   - **Yes, add title cards & motion graphics** → If chosen, ask: *"What's the video about / what style or key points should the graphics highlight?"*
+5. **Optional Extras** (offer as a multi-select or brief checklist; defaults are off unless noted):
+   - **Caption theme** (`--caption-theme`): `default`, `founder` (SaaS/clean), `punch` (high-contrast pill), `boxed`, `minimal`, `creator`
+   - **Choreographed captions** (agent authors `caption-choreography.json` with `hook`/`body`/`impact` phrases & word emphasis)
+   - **Speech audio enhancement** (`--audio-enhance`): `off` [default], `clean` (denoise + highpass), `studio` (denoise + de-ess + presence boost)
+   - **Source fit** (`--source-fit`): `cover` (crop to fill) vs `contain` (show full screen recording over backdrop — recommended for landscape screen recordings in `9:16`)
+   - **Jump cuts** (`--add-jump-cuts` / `--no-jump-cuts`): subtle punch-in zooms at cuts (default on for talking-head, off for screen recordings)
+   - **Speaker & dictionary** (`--speaker`, `--dictionary`): names/technical terms to spell accurately
+   - **Blooper marker word** (`--blooper-marker`): spoken word (e.g. `blooper`) that cuts a flubbed take
+   - **Highlight clip** (only if graphics/editorial planning is on): extract the strongest `N` seconds of a long take
+   - **Redaction** (`--redact` / `--redact-pii`): blur exposed API keys/tokens or PII (emails, IPs, etc.)
+   - **Cover image** (`--cover`) & **YouTube metadata** (titles, description, chapters)
+6. **Launch Mode**:
+   - **Render straight to final video** **[default for chat]**
+   - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes before rendering)
+
+*(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the user isn't hit with 15 separate prompts.)*
+
+### Step 2: Sync / Audio Prep (Only if Separate Audio Provided)
+- If the user uploaded both a video and a separate enhanced audio track:
+  - `ve sync <video> <audio> -o synced.mp4` (or `ve combine <video> <audio>` if already aligned).
+
+### Step 3: Transcribe & Inspect (`ve transcribe`)
+```sh
+ve transcribe <input> --groq --json
+```
+*(Omit `--groq` if using local `whisper-cli`.)*
+- Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
+
+### Step 4: Agent Editorial Pass (You Are the LLM)
+1. **Repair transcript**: Fix ASR mishearings, speaker names, and `--dictionary` terms in `transcript.json`.
+2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
+3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
+4. **Plan graphics / screen focus / chapters** (if requested): Run `ve schema scenes --json`, then author `scenes.json`, `screen-plan.json`, and/or `chapters.json`.
+
+### Step 5: Render & Deliver
+```sh
+ve produce <input> \
+  --no-llm \
+  --no-open-editor \
+  --aspect <aspect> \
+  --resolution <resolution> \
+  --cleanup <cleanup> \
+  --transcript <workdir>/transcript.edited.json \
+  --cuts <workdir>/cuts.json \
+  --caption-choreography <workdir>/caption-choreography.json \
+  --scenes <workdir>/scenes.json \
+  --screen-plan <workdir>/screen-plan.json \
+  --chapters <workdir>/chapters.json \
+  -o <out.mp4>
+```
+*(Include only the optional flags that apply to this run.)*
+
+- If `--cover` was requested, present the generated `.cover.jpg` and offer quick tweaks via `ve cover <workdir> --text "..." --at <sec>`.
+- Deliver the rendered `<out.mp4>` (and any `.chapters.txt` or `.youtube.md`) back to the user!

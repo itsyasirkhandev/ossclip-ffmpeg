@@ -103,6 +103,18 @@ export async function resolveCaptionChoreographyStep(args: {
   instructionsHash?: string;
   phases: PhaseTimer;
 }): Promise<CaptionChoreography | undefined> {
+  if (args.opts.captions === false) {
+    return undefined;
+  }
+  if (args.opts.captionChoreography) {
+    const raw = JSON.parse(await readFile(args.opts.captionChoreography, "utf8"));
+    const parsed = CaptionChoreographySchema.parse(raw);
+    console.log(
+      `▸ caption choreography loaded (${parsed.phrases.length} phrases, ` +
+        `${Object.keys(parsed.words).length} emphasized words)`,
+    );
+    return parsed;
+  }
   if (args.opts.scenes) {
     const prior = priorCaptionChoreography(args.work);
     if (prior) {
@@ -110,7 +122,7 @@ export async function resolveCaptionChoreographyStep(args: {
     }
     return prior;
   }
-  if (!args.choreographCaptionsOn || args.opts.captions === false || !args.provider) {
+  if (!args.choreographCaptionsOn || !args.provider) {
     return undefined;
   }
   const choreoWords: ChoreographyInputWord[] = args.transcript.words.flatMap((w) => {

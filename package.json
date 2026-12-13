@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "description": "ossclip — local-first CLI video producer (monorepo)",
   "scripts": {
+    "setup:agent": "bash scripts/agent-setup.sh",
     "ve": "bun apps/cli/src/index.ts",
     "test": "vp test run",
     "ossclip": "bun apps/cli/src/index.ts",

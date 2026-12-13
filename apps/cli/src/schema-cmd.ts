@@ -1,9 +1,11 @@
 import { z } from "zod/v4";
 import {
+  CaptionChoreographySchema,
   LayoutSchema,
   SCENE_REGISTRY,
   SceneComponentIdSchema,
   SceneSchema,
+  type CaptionChoreography,
   type Layout,
   type Scene,
   type SceneComponentId,
@@ -120,12 +122,71 @@ function formatScenesSchemaText(doc: ScenesSchemaDoc): string {
   return lines.join("\n");
 }
 
+export interface CaptionChoreographySchemaDoc {
+  topic: "caption-choreography";
+  description: string;
+  keyFormat: string;
+  roles: readonly ["hook", "body", "impact"];
+  schema: Record<string, unknown>;
+  example: CaptionChoreography;
+}
+
+export function buildCaptionChoreographySchemaDoc(): CaptionChoreographySchemaDoc {
+  const example: CaptionChoreography = CaptionChoreographySchema.parse({
+    phrases: [
+      { startSrcSec: 0.12, endSrcSec: 1.48, role: "hook" },
+      { startSrcSec: 1.55, endSrcSec: 3.9, role: "body" },
+      { startSrcSec: 4.0, endSrcSec: 5.1, role: "impact" },
+    ],
+    words: {
+      w120: { emphasisScale: 1.25 },
+      w4000: { emphasisScale: 1.35 },
+    },
+  });
+  return {
+    topic: "caption-choreography",
+    description:
+      "Schema for hand-authored caption-choreography.json passed to --caption-choreography. " +
+      "Groups kept transcript words into semantic phrases (hook | body | impact) and emphasizes key words.",
+    keyFormat: 'captionKeyFor(word.start): "w" + Math.round(srcStartSec * 1000) (e.g. 1.25s -> "w1250")',
+    roles: ["hook", "body", "impact"],
+    schema: toJsonSchemaRecord(CaptionChoreographySchema),
+    example,
+  };
+}
+
+function formatCaptionChoreographySchemaText(doc: CaptionChoreographySchemaDoc): string {
+  return [
+    `# ossclip schema: ${doc.topic}`,
+    "",
+    doc.description,
+    "",
+    `Word key format: ${doc.keyFormat}`,
+    `Phrase roles: ${doc.roles.join(" | ")}`,
+    "Emphasis scale: 1.0 .. 1.4 (omit when 1.0)",
+    "",
+    "Example caption-choreography.json:",
+    JSON.stringify(doc.example, null, 2),
+  ].join("\n");
+}
+
 export function runSchemaCommand(topic: string, opts?: { json?: boolean }): void {
   const normalized = topic.trim().toLowerCase();
-  if (normalized !== "scenes") {
-    throw new Error(`Unknown schema topic "${topic}". Supported topics: scenes`);
+  if (normalized === "scenes") {
+    const doc = buildScenesSchemaDoc();
+    const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScenesSchemaText(doc);
+    process.stdout.write(`${output}\n`);
+    return;
   }
-  const doc = buildScenesSchemaDoc();
-  const output = opts?.json ? JSON.stringify(doc, null, 2) : formatScenesSchemaText(doc);
-  process.stdout.write(`${output}\n`);
+  if (normalized === "caption-choreography" || normalized === "choreography") {
+    const doc = buildCaptionChoreographySchemaDoc();
+    const output = opts?.json
+      ? JSON.stringify(doc, null, 2)
+      : formatCaptionChoreographySchemaText(doc);
+    process.stdout.write(`${output}\n`);
+    return;
+  }
+  throw new Error(
+    `Unknown schema topic "${topic}". Supported topics: scenes, caption-choreography`,
+  );
 }

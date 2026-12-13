@@ -207,6 +207,7 @@ export function registerProduceOptions(cmd: Command): Command {
     .option("--screen-plan <path>", "deterministic screen-plan.json (zooms, spotlights, PII/secret redactions)")
     .option("--chapters <path>", "deterministic chapters.json for YouTube chapters & chunk boundaries")
     .option("--cuts <path>", "deterministic cut-review JSON (approve/veto candidate cuts)")
+    .option("--caption-choreography <path>", "deterministic caption-choreography.json (phrases + word emphasis) — no LLM in the loop")
     .option(
       "--no-repair",
       "skip the ASR mishearing repair pass (captions then show the raw transcription)",
@@ -541,6 +542,10 @@ export function parseProduceCommandOpts(
     screenPlan: typeof opts.screenPlan === "string" ? resolve(expandHome(opts.screenPlan)) : undefined,
     chapters: typeof opts.chapters === "string" ? resolve(expandHome(opts.chapters)) : undefined,
     cuts: typeof opts.cuts === "string" ? resolve(expandHome(opts.cuts)) : undefined,
+    captionChoreography:
+      typeof opts.captionChoreography === "string"
+        ? resolve(expandHome(opts.captionChoreography))
+        : undefined,
     whisperModel: opts.whisperModel,
     whisperLanguage,
     whisperTranslate: opts.whisperTranslate === true,

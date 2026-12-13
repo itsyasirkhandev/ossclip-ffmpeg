@@ -189,8 +189,9 @@ function needsLlmProvider(
   runRepair: boolean,
   choreographCaptionsOn: boolean,
 ): boolean {
+  if (opts.noLlm === true) return false;
   if (opts.produce === true || youtubeEnabled || opts.provider !== undefined) return true;
-  if (choreographCaptionsOn && !opts.scenes && opts.captions !== false) return true;
+  if (choreographCaptionsOn && !opts.scenes && !opts.captionChoreography && opts.captions !== false) return true;
   return !process.env.VITEST && runRepair;
 }
 
@@ -212,6 +213,7 @@ function createLlmProviderIfNeeded(args: {
   );
   const runRepair = shouldRepairTranscript({
     repair: opts.repair,
+    noLlm: opts.noLlm,
     captions: opts.captions,
     produce: opts.produce,
     youtube: youtubeEnabled,

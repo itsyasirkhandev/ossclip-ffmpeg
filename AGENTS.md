@@ -15,7 +15,9 @@ bun run ve --help        # run the `ve` CLI from source (alias: `bun run ossclip
 
 ## AI Agent Video Editing Workflow (`ve`)
 
-Read [`docs/cli-commands.md`](./docs/cli-commands.md) before running any `ve` / `ossclip` command to edit, sync, transcribe, analyze, render, or review videos.
+First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly (`--ignore-scripts` on Node < 20), install `~/.local/bin/ve` & `~/.local/bin/ossclip` wrappers, and run `ve doctor`.
+
+Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and the CLI-mirrored interactive user workflow (what questions to ask when a user uploads a video directly). Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
 The CLI handles every **deterministic** media step with zero internal LLM calls (`--no-llm`), while the AI agent handles **editorial taste**:
 
@@ -27,6 +29,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
 3. **Editorial Plan (Agent):**
    - Repair ASR mishearings in `transcript.json`.
    - Approve or veto candidate cuts in `cuts.json`.
+   - If choreographing captions, inspect `ve schema caption-choreography --json` and author `caption-choreography.json` (pass via `--caption-choreography`).
    - Inspect `ve schema scenes --json` and author `scenes.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.
    - Author dark-mode animated isometric 3D technical diagrams and render them with `ve diagram <spec.json> -o diagram.mp4`. For story-driven 3D diagrams with Yoga HUD cards, chat bubbles, confidence meters, and state keyframes, read [`.agents/skills/isometric-story-diagram/SKILL.md`](./.agents/skills/isometric-story-diagram/SKILL.md) first.
    - **Custom Video Graphics:** When generating custom, topic-driven 2D/3D animations or motion graphics from scratch with `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg`, read [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) first.

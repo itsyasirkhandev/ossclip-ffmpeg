@@ -336,10 +336,12 @@ export function resolveCaptionsHidden(
  */
 export function shouldRepairTranscript(opts: {
   repair?: boolean;
+  noLlm?: boolean;
   captions?: boolean;
   produce?: boolean;
   youtube?: boolean;
 }) {
+  if (opts.noLlm === true) return false;
   if (opts.repair === false) return false;
   if (opts.captions === false && opts.produce !== true && opts.youtube !== true) {
     return false;

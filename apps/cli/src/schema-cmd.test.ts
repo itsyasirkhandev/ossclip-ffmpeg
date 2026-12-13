@@ -1,7 +1,7 @@
 import { LayoutSchema, SceneComponentIdSchema, SceneSchema } from "@ossclip/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod/v4";
-import { buildScenesSchemaDoc, runSchemaCommand } from "./schema-cmd";
+import { buildCaptionChoreographySchemaDoc, buildScenesSchemaDoc, runSchemaCommand } from "./schema-cmd";
 
 describe("schema-cmd", () => {
   it("builds scenes schema doc with all 16 scene components and valid layouts", () => {
@@ -46,7 +46,27 @@ describe("schema-cmd", () => {
     }
   });
 
+  it("builds caption-choreography schema doc and outputs valid JSON", () => {
+    const doc = buildCaptionChoreographySchemaDoc();
+    expect(doc.topic).toBe("caption-choreography");
+    expect(doc.roles).toEqual(["hook", "body", "impact"]);
+    expect(doc.example.phrases.length).toBeGreaterThan(0);
+
+    let written = "";
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation((chunk) => {
+      written += String(chunk);
+      return true;
+    });
+    try {
+      runSchemaCommand("caption-choreography", { json: true });
+      const parsed: unknown = JSON.parse(written);
+      expect(parsed).toMatchObject({ topic: "caption-choreography" });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("throws on unsupported schema topics", () => {
-    expect(() => runSchemaCommand("unknown")).toThrow(/Supported topics: scenes/);
+    expect(() => runSchemaCommand("unknown")).toThrow(/Supported topics: scenes, caption-choreography/);
   });
 });

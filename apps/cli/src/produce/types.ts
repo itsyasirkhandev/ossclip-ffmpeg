@@ -120,6 +120,8 @@ export interface ProduceOptions {
   chapters?: string;
   /** Deterministic agent-verified cut decisions JSON (keep/cut overrides). */
   cuts?: string;
+  /** Deterministic agent-authored caption-choreography.json (phrases + word emphasis). */
+  captionChoreography?: string;
   /**
    * Audio enhancement preset for mastering: "off" (default) | "clean" | "studio".
    * Undefined means "not typed", so a configured audioEnhance key can supply it.
