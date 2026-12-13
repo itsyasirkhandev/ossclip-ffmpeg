@@ -3,6 +3,7 @@ import type {
   IsometricDiagram,
   IsometricNode,
 } from "../../core/src/isometric-diagram-schema";
+import { drawIsometricStoryFrame } from "./isometric-story-primitives";
 import {
   compileCustomIconPaths,
   drawCanvasPolygon,
@@ -352,6 +353,10 @@ export function drawIsometricDiagramFrame(
   timeSec: number,
   prepared?: PreparedIsometricDiagram,
 ): void {
+  if (spec.story) {
+    drawIsometricStoryFrame(ctx, spec, timeSec);
+    return;
+  }
   const prep = prepared ?? prepareIsometricDiagram(spec);
   const cam = computeCamera(timeSec);
 
