@@ -8,6 +8,7 @@ import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
+import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
 
 export function registerVeCommands(program: Command): void {
@@ -132,5 +133,22 @@ export function registerVeCommands(program: Command): void {
       const outPath = opts.out ?? `${id.replace(/[^a-z0-9-]+/gi, "-")}.svg`;
       await writeFile(outPath, bytes);
       console.log(`✓ iconify saved → ${outPath} (${bytes.byteLength} bytes)`);
+    });
+
+  program
+    .command("screen-audit")
+    .description("verify screen-plan or render-props focus cues stay stationary from START to END")
+    .argument("<video>", "source or rendered video file")
+    .option("--screen-plan <path>", "screen-plan.json path (uses srcStart/srcEnd)")
+    .option("--render-props <path>", "render-props.json path (uses outStart/outEnd)")
+    .option("--strict", "exit non-zero if any cue has scroll or transition drift", false)
+    .option("--json", "print JSON audit results to stdout", false)
+    .action((video: string, opts) => {
+      runScreenAuditCommand(video, {
+        screenPlan: opts.screenPlan,
+        renderProps: opts.renderProps,
+        strict: opts.strict === true,
+        json: opts.json === true,
+      });
     });
 }
