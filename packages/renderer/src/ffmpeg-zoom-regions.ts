@@ -55,6 +55,28 @@ function resolveSpanOutRange(
   return { outIn, outOut };
 }
 
+function collectPunchTerms(
+  spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>,
+  delta: string,
+  allowed: readonly boolean[] | undefined,
+): string[] {
+  let punched = false;
+  let cursor = 0;
+  const terms: string[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i]!;
+    const prev = i > 0 ? spans[i - 1] : undefined;
+    if (prev && sp.srcIn - prev.srcOut >= 0.15) punched = !punched;
+    const { outIn, outOut } = resolveSpanOutRange(sp, cursor);
+    cursor = outOut;
+    const isAllowed = !allowed || allowed[i] !== false;
+    if (punched && isAllowed && outOut > outIn + 0.01) {
+      terms.push(`${delta}*between(t,${fmt(outIn)},${fmt(outOut)})`);
+    }
+  }
+  return terms;
+}
+
 function computePunchScaleExpr(
   spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }> | undefined,
   punch: { scale?: number; allowed?: readonly boolean[] } | null | undefined,
@@ -63,19 +85,7 @@ function computePunchScaleExpr(
   if (!spans || spans.length < 2 || !Number.isFinite(activeScale) || activeScale <= 1.001) {
     return null;
   }
-  let punched = false;
-  let cursor = 0;
-  const delta = fmt(activeScale - 1);
-  const terms: string[] = [];
-  for (let i = 0; i < spans.length; i++) {
-    const sp = spans[i]!;
-    if (i > 0 && sp.srcIn - spans[i - 1]!.srcOut >= 0.15) punched = !punched;
-    const { outIn, outOut } = resolveSpanOutRange(sp, cursor);
-    cursor = outOut;
-    if (punched && punch?.allowed?.[i] !== false && outOut > outIn + 0.01) {
-      terms.push(`${delta}*between(t,${fmt(outIn)},${fmt(outOut)})`);
-    }
-  }
+  const terms = collectPunchTerms(spans, fmt(activeScale - 1), punch?.allowed);
   return terms.length > 0 ? `(1+${terms.join("+")})` : null;
 }
 

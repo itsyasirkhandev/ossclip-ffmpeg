@@ -28,7 +28,6 @@ export type {
 } from "./ffmpeg-filtergraph-post";
 
 import type { FfmpegOverlayInput, FfmpegTimedImageInput } from "./ffmpeg-render-args";
-export type { FfmpegOverlayInput, FfmpegTimedImageInput };
 
 export interface FfmpegStageLayoutSpec {
   cues: readonly SceneCue[];

@@ -1,6 +1,6 @@
 import type { FramingSegment } from "@ossclip/core/browser";
 
-interface SpanLike {
+export interface SpanLike {
   srcIn: number;
   srcOut: number;
   outIn?: number;
