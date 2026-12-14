@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@ossclip/core/browser";
-import { validFfmpegZoomRegions } from "./ffmpeg-zoom-regions";
+import type { FramingSegment } from "@ossclip/core/browser";
+import { hasActiveOutputZoom, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import {
   appendOverlayFilters,
@@ -70,6 +71,7 @@ interface SharedFinalizeParams {
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }
 
 interface VideoGraphResult {
@@ -260,7 +262,7 @@ function buildFrameGraph(spec: {
 function resolvePostStageSpecs(params: SharedFinalizeParams) {
   const validSceneGraphics = (params.sceneGraphics ?? []).filter(isValidSceneGraphic);
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
-  const hasExtraPost = validSceneGraphics.length > 0 || validFfmpegZoomRegions(params.zoomRegions).length > 0 || Boolean(params.watermark || params.coverInVideo);
+  const hasExtraPost = validSceneGraphics.length > 0 || hasActiveOutputZoom(params.zoomRegions, params.edlZoom) || Boolean(params.watermark || params.coverInVideo);
   return { validSceneGraphics, validOverlays, hasExtraPost };
 }
 
@@ -288,6 +290,7 @@ function finalizeWithPostStage(
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
     zoomRegions: params.zoomRegions,
+    edlZoom: params.edlZoom,
   });
   return {
     filterComplex: filterParts.join(";"),
@@ -480,9 +483,72 @@ function appendFinalSfx(videoGraph: VideoGraphResult, sfx?: readonly FfmpegSfxSp
   };
 }
 
+
+function buildFramingTimelineCropVf(
+  framingTimeline: readonly FramingSegment[] | undefined,
+  spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>,
+): string | undefined {
+  if (!framingTimeline || framingTimeline.length === 0) return undefined;
+
+  const intervals: Array<{ outStart: number; outEnd: number; x: number; y: number; w: number; h: number }> = [];
+  if (spans.length === 0) {
+    for (const seg of framingTimeline) {
+      if (!(seg.endSec > seg.startSec) || seg.window.w < 2 || seg.window.h < 2) continue;
+      intervals.push({
+        outStart: seg.startSec,
+        outEnd: seg.endSec,
+        x: Math.max(0, Math.round(seg.window.x)),
+        y: Math.max(0, Math.round(seg.window.y)),
+        w: Math.max(2, Math.round(seg.window.w / 2) * 2),
+        h: Math.max(2, Math.round(seg.window.h / 2) * 2),
+      });
+    }
+  } else {
+    let cursor = 0;
+    for (const sp of spans) {
+      const dur = Math.max(0, sp.srcOut - sp.srcIn);
+      const outIn = sp.outIn ?? cursor;
+      cursor = sp.outOut ?? outIn + dur;
+      for (const seg of framingTimeline) {
+        const oStart = Math.max(seg.startSec, sp.srcIn);
+        const oEnd = Math.min(seg.endSec, sp.srcOut);
+        if (oEnd - oStart <= 1e-6 || seg.window.w < 2 || seg.window.h < 2) continue;
+        intervals.push({
+          outStart: outIn + (oStart - sp.srcIn),
+          outEnd: outIn + (oEnd - sp.srcIn),
+          x: Math.max(0, Math.round(seg.window.x)),
+          y: Math.max(0, Math.round(seg.window.y)),
+          w: Math.max(2, Math.round(seg.window.w / 2) * 2),
+          h: Math.max(2, Math.round(seg.window.h / 2) * 2),
+        });
+      }
+    }
+  }
+
+  if (intervals.length === 0) return undefined;
+  const first = intervals[0]!;
+  const allSame = intervals.every(
+    (iv) => iv.x === first.x && iv.y === first.y && iv.w === first.w && iv.h === first.h,
+  );
+  if (allSame) {
+    return `crop=${first.w}:${first.h}:${first.x}:${first.y}`;
+  }
+
+  let xExpr = `${first.x}`;
+  let yExpr = `${first.y}`;
+  for (let i = intervals.length - 1; i >= 0; i--) {
+    const iv = intervals[i]!;
+    const cond = `between(t,${Number(iv.outStart.toFixed(4))},${Number(iv.outEnd.toFixed(4))})`;
+    xExpr = `if(${cond},${iv.x},${xExpr})`;
+    yExpr = `if(${cond},${iv.y},${yExpr})`;
+  }
+  return `crop=w=${first.w}:h=${first.h}:x='${xExpr}':y='${yExpr}'`;
+}
+
 export function buildFfmpegFilterGraph(params: {
-  spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
+  spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;
   cropVf?: string;
+  framingTimeline?: readonly FramingSegment[];
   width: number;
   height: number;
   fps?: number;
@@ -502,6 +568,7 @@ export function buildFfmpegFilterGraph(params: {
   sceneAudioCues?: readonly SceneCue[];
   sfx?: readonly FfmpegSfxSpec[];
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }) {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
@@ -515,9 +582,11 @@ export function buildFfmpegFilterGraph(params: {
   }
 
   const baseAudioLabel = appendSceneAudioVolumeFilters(filterParts, initial.audioOutLabel, params.sceneAudioCues);
-  const videoGraph = params.frame
-    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...params, frame: params.frame })
-    : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, params);
+  const resolvedCropVf = params.cropVf ?? buildFramingTimelineCropVf(params.framingTimeline, spans);
+  const graphParams = resolvedCropVf === params.cropVf ? params : { ...params, cropVf: resolvedCropVf };
+  const videoGraph = graphParams.frame
+    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...graphParams, frame: graphParams.frame })
+    : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, graphParams);
 
   return appendFinalSfx(videoGraph, params.sfx);
 }

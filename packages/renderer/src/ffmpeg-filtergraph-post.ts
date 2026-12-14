@@ -1,6 +1,6 @@
 import { escapeFilterPath } from "./ffmpeg-subtitles";
 import type { ZoomRegion } from "@ossclip/core/browser";
-import { appendZoomRegionFilters } from "./ffmpeg-zoom-regions";
+import { appendZoomRegionFilters, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";
 
@@ -335,6 +335,7 @@ function appendWatermarkAndCoverFilters(params: {
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }): { videoOutLabel: string; watermarkInput?: string; coverInput?: string } {
   let curLabel = params.inputLabel;
   let nextIdx = params.firstInputIndex;
@@ -386,6 +387,7 @@ export function appendPostStagePipeline(params: {
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }): {
   videoOutLabel: string;
   sceneGraphicInputs: Array<{ filePath: string; loop: boolean }>;
@@ -394,7 +396,7 @@ export function appendPostStagePipeline(params: {
   coverInput?: string;
 } {
   const fps = resolvePositiveFps(params.fps);
-  let curLabel = appendZoomRegionFilters(params.filterParts, params.stageOutLabel, params.zoomRegions, params.width, params.height);
+  let curLabel = appendZoomRegionFilters(params.filterParts, params.stageOutLabel, params.zoomRegions, params.width, params.height, params.edlZoom);
   let nextIdx = params.firstInputIndex;
 
   const sg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, params.sceneGraphics);
