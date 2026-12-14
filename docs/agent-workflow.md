@@ -61,7 +61,7 @@ Before asking the user anything, inspect the uploaded video in the sandbox so yo
 
 ### Step 1: Tailored Intake Questions (Grounded in What You Saw)
 
-Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then ask a concise set of questions matching the CLI wizard's core steps (use `ask_question` or a compact numbered list with defaults clearly marked):
+Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then **always prefer your structured input / `ask_question` tool** (when available in your environment) so the user can click/select options directly instead of typing out answers to a long text prompt. Group into up to 3 concise, to-the-point questions per call (using multi-select for optional extras), and fall back to a compact numbered list only if no structured question tool is available:
 
 - **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
 - **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
