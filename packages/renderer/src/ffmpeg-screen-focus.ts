@@ -109,10 +109,12 @@ function appendZoomPass(
   const cxExpr = `0.5+${cxTerms.join("+")}`;
   const cyExpr = `0.5+${cyTerms.join("+")}`;
 
+  const scaledW = `trunc(${w}*(${scaleExpr})/2)*2`;
+  const scaledH = `trunc(${h}*(${scaleExpr})/2)*2`;
   const outLabel = "[vsfocus]";
   filterParts.push(
-    `${curLabel}scale=w='trunc(iw*(${scaleExpr})/2)*2':h='trunc(ih*(${scaleExpr})/2)*2':eval=frame,` +
-      `crop=w=${w}:h=${h}:x='min(iw-ow,max(0,round(iw*(${cxExpr})-ow/2)))':y='min(ih-oh,max(0,round(ih*(${cyExpr})-oh/2)))'${outLabel}`,
+    `${curLabel}scale=w='${scaledW}':h='${scaledH}':eval=frame,` +
+      `crop=w=${w}:h=${h}:x='min((${scaledW})-ow,max(0,round((${scaledW})*(${cxExpr})-ow/2)))':y='min((${scaledH})-oh,max(0,round((${scaledH})*(${cyExpr})-oh/2)))'${outLabel}`,
   );
   return outLabel;
 }
