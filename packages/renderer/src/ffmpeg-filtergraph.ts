@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@ossclip/core/browser";
-import { validFfmpegZoomRegions } from "./ffmpeg-zoom-regions";
+import type { FramingSegment } from "@ossclip/core/browser";
+import { buildFramingTimelineCropVf } from "./ffmpeg-framing";
+import { hasActiveOutputZoom, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import {
   appendOverlayFilters,
@@ -25,15 +27,7 @@ export type {
   FfmpegWatermarkSpec,
 } from "./ffmpeg-filtergraph-post";
 
-export interface FfmpegOverlayInput {
-  filePath: string;
-  isGif: boolean;
-}
-
-export interface FfmpegTimedImageInput {
-  filePath: string;
-  loop: boolean;
-}
+import type { FfmpegOverlayInput, FfmpegTimedImageInput } from "./ffmpeg-render-args";
 
 export interface FfmpegStageLayoutSpec {
   cues: readonly SceneCue[];
@@ -70,6 +64,7 @@ interface SharedFinalizeParams {
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }
 
 interface VideoGraphResult {
@@ -260,7 +255,7 @@ function buildFrameGraph(spec: {
 function resolvePostStageSpecs(params: SharedFinalizeParams) {
   const validSceneGraphics = (params.sceneGraphics ?? []).filter(isValidSceneGraphic);
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
-  const hasExtraPost = validSceneGraphics.length > 0 || validFfmpegZoomRegions(params.zoomRegions).length > 0 || Boolean(params.watermark || params.coverInVideo);
+  const hasExtraPost = validSceneGraphics.length > 0 || hasActiveOutputZoom(params.zoomRegions, params.edlZoom) || Boolean(params.watermark || params.coverInVideo);
   return { validSceneGraphics, validOverlays, hasExtraPost };
 }
 
@@ -288,6 +283,7 @@ function finalizeWithPostStage(
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
     zoomRegions: params.zoomRegions,
+    edlZoom: params.edlZoom,
   });
   return {
     filterComplex: filterParts.join(";"),
@@ -480,9 +476,11 @@ function appendFinalSfx(videoGraph: VideoGraphResult, sfx?: readonly FfmpegSfxSp
   };
 }
 
+
 export function buildFfmpegFilterGraph(params: {
-  spans?: ReadonlyArray<{ srcIn: number; srcOut: number }>;
+  spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;
   cropVf?: string;
+  framingTimeline?: readonly FramingSegment[];
   width: number;
   height: number;
   fps?: number;
@@ -502,6 +500,7 @@ export function buildFfmpegFilterGraph(params: {
   sceneAudioCues?: readonly SceneCue[];
   sfx?: readonly FfmpegSfxSpec[];
   zoomRegions?: readonly ZoomRegion[];
+  edlZoom?: EdlZoomParams;
 }) {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
@@ -515,85 +514,13 @@ export function buildFfmpegFilterGraph(params: {
   }
 
   const baseAudioLabel = appendSceneAudioVolumeFilters(filterParts, initial.audioOutLabel, params.sceneAudioCues);
-  const videoGraph = params.frame
-    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...params, frame: params.frame })
-    : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, params);
+  const resolvedCropVf = params.cropVf ?? buildFramingTimelineCropVf(params.framingTimeline, spans);
+  const graphParams = resolvedCropVf === params.cropVf ? params : { ...params, cropVf: resolvedCropVf };
+  const videoGraph = graphParams.frame
+    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...graphParams, frame: graphParams.frame })
+    : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, graphParams);
 
   return appendFinalSfx(videoGraph, params.sfx);
 }
 
-interface RenderInputArgParams {
-  inputVideo: string;
-  concatScriptPath?: string;
-  frameInputs?: string[];
-  stageExtraInputs?: readonly string[];
-  sceneGraphicInputs?: readonly FfmpegTimedImageInput[];
-  overlayInputs?: readonly FfmpegOverlayInput[];
-  watermarkInput?: string;
-  coverInput?: string;
-  sfxInputs?: readonly string[];
-}
-
-function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
-  const inputArgs = params.concatScriptPath
-    ? ["-f", "concat", "-safe", "0", "-i", resolve(params.concatScriptPath)]
-    : ["-i", resolve(params.inputVideo)];
-  const frameArgs = (params.frameInputs ?? []).flatMap((file) => ["-framerate", fpsStr, "-i", resolve(file)]);
-  const stageArgs = (params.stageExtraInputs ?? []).flatMap((file) => ["-framerate", fpsStr, "-i", resolve(file)]);
-  return [...inputArgs, ...frameArgs, ...stageArgs];
-}
-
-function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
-  const sceneGraphicArgs = (params.sceneGraphicInputs ?? []).flatMap((item) =>
-    item.filePath.toLowerCase().endsWith(".mp4")
-      ? ["-i", resolve(item.filePath)]
-      : [...(item.loop ? ["-loop", "1"] : []), "-framerate", fpsStr, "-i", resolve(item.filePath)],
-  );
-  const overlayArgs = (params.overlayInputs ?? []).flatMap((item) =>
-    item.isGif
-      ? ["-ignore_loop", "0", "-i", resolve(item.filePath)]
-      : ["-framerate", fpsStr, "-i", resolve(item.filePath)],
-  );
-  const watermarkArgs = params.watermarkInput ? ["-framerate", fpsStr, "-i", resolve(params.watermarkInput)] : [];
-  const coverArgs = params.coverInput ? ["-framerate", fpsStr, "-i", resolve(params.coverInput)] : [];
-  const sfxArgs = (params.sfxInputs ?? []).flatMap((file) => ["-i", resolve(file)]);
-  return [...sceneGraphicArgs, ...overlayArgs, ...watermarkArgs, ...coverArgs, ...sfxArgs];
-}
-
-/**
- * Pure argv construction for ffmpeg rendering.
- */
-export function buildFfmpegRenderArgs(params: {
-  inputVideo: string;
-  concatScriptPath?: string;
-  filterScriptPath: string;
-  audioOutLabel: string;
-  outPath: string;
-  preset?: string;
-  crf?: number | string;
-  frameInputs?: string[];
-  stageExtraInputs?: readonly string[];
-  sceneGraphicInputs?: readonly FfmpegTimedImageInput[];
-  overlayInputs?: readonly FfmpegOverlayInput[];
-  watermarkInput?: string;
-  coverInput?: string;
-  sfxInputs?: readonly string[];
-  fps?: number;
-  chunkWindow?: { startSec: number; endSec: number };
-}) {
-  const fpsStr = String(params.fps ?? 30);
-  const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
-  const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
-
-  return [
-    "-v", "error", "-y",
-    ...collectPrimaryInputArgs(params, fpsStr),
-    ...collectPostInputArgs(params, fpsStr),
-    "-filter_complex_script", resolve(params.filterScriptPath),
-    "-map", "[vout]", "-map", params.audioOutLabel,
-    "-c:v", "libx264", "-preset", preset, "-crf", crf, "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-progress", "pipe:1",
-    ...(params.chunkWindow ? ["-ss", String(Math.max(0, params.chunkWindow.startSec)), "-t", String(Math.max(0.05, params.chunkWindow.endSec - Math.max(0, params.chunkWindow.startSec))), "-video_track_timescale", "90000", "-avoid_negative_ts", "make_zero"] : []),
-    resolve(params.outPath),
-  ];
-}
+export { buildFfmpegRenderArgs } from "./ffmpeg-render-args";

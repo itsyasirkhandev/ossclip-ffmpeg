@@ -1,4 +1,12 @@
-import { ZOOM_SPEED_RAMP_SEC, type ZoomEasing, type ZoomRegion } from "@ossclip/core/browser";
+import { ZOOM_SPEED_RAMP_SEC, type ZoomEasing, type ZoomRegion, type ZoomSegment } from "@ossclip/core/browser";
+
+export interface EdlZoomParams {
+  spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;
+  zoomPlan?: readonly ZoomSegment[];
+  punch?: { scale?: number; allowed?: readonly boolean[] } | null;
+  staticCamera?: boolean;
+  sourceFit?: "cover" | "contain";
+}
 
 function clamp01(v: number): number {
   if (v <= 0) return 0;
@@ -37,6 +45,76 @@ function regionScaleExpr(r: ZoomRegion): string {
   return `(1+${fmt(r.scale - 1)}*${factor})`;
 }
 
+
+function resolveSpanOutRange(
+  sp: { srcIn: number; srcOut: number; outIn?: number; outOut?: number },
+  cursor: number,
+): { outIn: number; outOut: number } {
+  const outIn = sp.outIn ?? cursor;
+  const outOut = sp.outOut ?? outIn + Math.max(0, sp.srcOut - sp.srcIn);
+  return { outIn, outOut };
+}
+
+function collectPunchTerms(
+  spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>,
+  delta: string,
+  allowed: readonly boolean[] | undefined,
+): string[] {
+  let punched = false;
+  let cursor = 0;
+  const terms: string[] = [];
+  for (let i = 0; i < spans.length; i++) {
+    const sp = spans[i]!;
+    const prev = i > 0 ? spans[i - 1] : undefined;
+    if (prev && sp.srcIn - prev.srcOut >= 0.15) punched = !punched;
+    const { outIn, outOut } = resolveSpanOutRange(sp, cursor);
+    cursor = outOut;
+    const isAllowed = !allowed || allowed[i] !== false;
+    if (punched && isAllowed && outOut > outIn + 0.01) {
+      terms.push(`${delta}*between(t,${fmt(outIn)},${fmt(outOut)})`);
+    }
+  }
+  return terms;
+}
+
+function computePunchScaleExpr(
+  spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }> | undefined,
+  punch: { scale?: number; allowed?: readonly boolean[] } | null | undefined,
+): string | null {
+  const activeScale = punch?.scale ?? 1.07;
+  if (!spans || spans.length < 2 || !Number.isFinite(activeScale) || activeScale <= 1.001) {
+    return null;
+  }
+  const terms = collectPunchTerms(spans, fmt(activeScale - 1), punch?.allowed);
+  return terms.length > 0 ? `(1+${terms.join("+")})` : null;
+}
+
+function computeZoomPlanScaleExpr(
+  zoomPlan: readonly ZoomSegment[] | undefined,
+  sourceFit: "cover" | "contain" | undefined,
+): string | null {
+  if (sourceFit === "contain" || !zoomPlan || zoomPlan.length === 0) return null;
+  const valid = zoomPlan.filter(
+    (s) =>
+      Number.isFinite(s.startSec) &&
+      Number.isFinite(s.endSec) &&
+      s.endSec > s.startSec + 0.01 &&
+      (Math.abs(s.from - 1) > 0.001 || Math.abs(s.to - 1) > 0.001),
+  );
+  if (valid.length === 0) return null;
+  let expr = "1";
+  for (let i = valid.length - 1; i >= 0; i--) {
+    const seg = valid[i]!;
+    const s = fmt(seg.startSec);
+    const e = fmt(seg.endSec);
+    const d = fmt(seg.endSec - seg.startSec);
+    const p = `clip((t-${s})/${d},0,1)`;
+    const eased = `(${fmt(seg.from)}+${fmt(seg.to - seg.from)}*(0.5-0.5*cos(PI*${p})))`;
+    expr = `if(between(t,${s},${e}),${eased},${expr})`;
+  }
+  return expr;
+}
+
 export function validFfmpegZoomRegions(regions: readonly ZoomRegion[] | undefined): ZoomRegion[] {
   if (!regions || regions.length === 0) return [];
   return regions.filter(
@@ -67,18 +145,49 @@ export function buildZoomRegionExpressions(regions: readonly ZoomRegion[]): {
   return { scaleExpr, originXExpr, originYExpr };
 }
 
+export function hasActiveOutputZoom(
+  regions: readonly ZoomRegion[] | undefined,
+  edlZoom?: EdlZoomParams,
+): boolean {
+  if (validFfmpegZoomRegions(regions).length > 0) return true;
+  if (!edlZoom || edlZoom.staticCamera) return false;
+  return Boolean(
+    computePunchScaleExpr(edlZoom.spans, edlZoom.punch) ||
+      computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit),
+  );
+}
+
 export function appendZoomRegionFilters(
   filterParts: string[],
   inputLabel: string,
   regions: readonly ZoomRegion[] | undefined,
   width: number,
   height: number,
+  edlZoom?: EdlZoomParams,
 ): string {
   const valid = validFfmpegZoomRegions(regions);
-  if (valid.length === 0) return inputLabel;
+  const punchExpr = edlZoom && !edlZoom.staticCamera ? computePunchScaleExpr(edlZoom.spans, edlZoom.punch) : null;
+  const planExpr =
+    edlZoom && !edlZoom.staticCamera ? computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit) : null;
+  if (valid.length === 0 && !punchExpr && !planExpr) return inputLabel;
+
   const w = Math.max(2, Math.round(width / 2) * 2);
   const h = Math.max(2, Math.round(height / 2) * 2);
-  const { scaleExpr, originXExpr, originYExpr } = buildZoomRegionExpressions(valid);
+
+  const edlBase =
+    punchExpr && planExpr ? `(${punchExpr})*(${planExpr})` : punchExpr ?? planExpr ?? "1";
+
+  let scaleExpr = edlBase;
+  let originXExpr = "0.5";
+  let originYExpr = "0.5";
+  if (valid.length > 0) {
+    const zr = buildZoomRegionExpressions(valid);
+    const anyRegionCond = valid.map((r) => `between(t,${fmt(r.startSec)},${fmt(r.endSec)})`).join("+");
+    scaleExpr = `if(${anyRegionCond},${zr.scaleExpr},${edlBase})`;
+    originXExpr = zr.originXExpr;
+    originYExpr = zr.originYExpr;
+  }
+
   const scaledW = `trunc(${w}*(${scaleExpr})/2)*2`;
   const scaledH = `trunc(${h}*(${scaleExpr})/2)*2`;
   const outLabel = "[vzoomreg]";

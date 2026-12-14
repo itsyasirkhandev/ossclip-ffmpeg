@@ -404,6 +404,7 @@ export async function renderProductionFfmpeg(
   const graph = buildFfmpegFilterGraph({
     spans: dims.spans,
     cropVf: props.cropVf,
+    framingTimeline: props.framingTimeline,
     width: dims.width,
     height: dims.height,
     fps: dims.fps,
@@ -418,6 +419,13 @@ export async function renderProductionFfmpeg(
     stageLayout: prepared.stageLayout,
     sceneGraphics: prepared.sceneGraphics,
     zoomRegions: props.zoomRegions,
+    edlZoom: {
+      spans: props.spans,
+      zoomPlan: props.zoomPlan,
+      punch: props.punch,
+      staticCamera: props.staticCamera,
+      sourceFit: props.sourceFit,
+    },
     overlays: prepared.overlaySpecs,
     watermark: prepared.watermark,
     coverInVideo: prepared.coverInVideo,

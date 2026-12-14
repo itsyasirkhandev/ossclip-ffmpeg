@@ -154,4 +154,52 @@ describe("ffmpeg-zoom-regions", () => {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
+
+  it("wires punch, zoomPlan, staticCamera, and framingTimeline into buildFfmpegFilterGraph", () => {
+    const graphWithEdlZoom = buildFfmpegFilterGraph({
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      spans: [
+        { srcIn: 0, srcOut: 2, outIn: 0, outOut: 2 },
+        { srcIn: 3, srcOut: 5, outIn: 2, outOut: 4 },
+      ],
+      edlZoom: {
+        spans: [
+          { srcIn: 0, srcOut: 2, outIn: 0, outOut: 2 },
+          { srcIn: 3, srcOut: 5, outIn: 2, outOut: 4 },
+        ],
+        punch: { scale: 1.07, allowed: [true, true] },
+        zoomPlan: [{ startSec: 0, endSec: 2, from: 1, to: 1.05 }],
+        staticCamera: false,
+      },
+      framingTimeline: [
+        { startSec: 0, endSec: 2, window: { x: 100, y: 0, w: 608, h: 1080 }, subject: "face", bias: { x: 0.5, y: 0.5 } },
+        { startSec: 3, endSec: 5, window: { x: 400, y: 0, w: 608, h: 1080 }, subject: "face", bias: { x: 0.5, y: 0.5 } },
+      ],
+    });
+    expect(graphWithEdlZoom.filterComplex).toContain("[vzoomreg]");
+    expect(graphWithEdlZoom.filterComplex).toContain("0.07*between(t,2,4)");
+    expect(graphWithEdlZoom.filterComplex).toContain("crop=w=608:h=1080:x='if(between(t,0,2),100,if(between(t,2,4),400,100))'");
+
+    const staticGraph = buildFfmpegFilterGraph({
+      width: 1920,
+      height: 1080,
+      fps: 30,
+      spans: [
+        { srcIn: 0, srcOut: 2, outIn: 0, outOut: 2 },
+        { srcIn: 3, srcOut: 5, outIn: 2, outOut: 4 },
+      ],
+      edlZoom: {
+        spans: [
+          { srcIn: 0, srcOut: 2, outIn: 0, outOut: 2 },
+          { srcIn: 3, srcOut: 5, outIn: 2, outOut: 4 },
+        ],
+        punch: { scale: 1.07 },
+        zoomPlan: [{ startSec: 0, endSec: 2, from: 1, to: 1.05 }],
+        staticCamera: true,
+      },
+    });
+    expect(staticGraph.filterComplex).not.toContain("[vzoomreg]");
+  });
 });
