@@ -54,4 +54,26 @@ describe("screen-audit", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test("loadAuditCues reads render-props.json and skips invalid cues", () => {
+    const dir = mkdtempSync(join(tmpdir(), "screen-audit-rp-"));
+    try {
+      const rpPath = join(dir, "render-props.json");
+      writeFileSync(
+        rpPath,
+        JSON.stringify({
+          screenFocus: [
+            { id: "valid", outStart: 1.5, outEnd: 2.5, rect: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } },
+            { id: "", outStart: 1, outEnd: 2, rect: { x: 0, y: 0, w: 1, h: 1 } },
+            { id: "bad-rect", outStart: 1, outEnd: 2, rect: { x: -1, y: 0, w: 1, h: 1 } },
+          ],
+        }),
+      );
+      expect(loadAuditCues({ renderProps: rpPath })).toEqual([
+        { id: "valid", startSec: 1.5, endSec: 2.5, rect: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 } },
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

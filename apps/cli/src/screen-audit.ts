@@ -1,18 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
-interface ScreenAuditRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 export interface ScreenAuditCue {
   id: string;
   startSec: number;
   endSec: number;
-  rect: ScreenAuditRect;
+  rect: { x: number; y: number; w: number; h: number };
 }
 
 export interface CueDriftResult {
@@ -58,18 +51,22 @@ export function classifyCueDrift(
   return { status: issues.length > 0 ? "drift" : "ok", issues };
 }
 
+function parseRect(raw: unknown): ScreenAuditCue["rect"] | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const nums = [Number(r.x), Number(r.y), Number(r.w), Number(r.h)] as const;
+  if (nums.some((v) => !Number.isFinite(v) || v < 0)) return null;
+  return { x: nums[0], y: nums[1], w: nums[2], h: nums[3] };
+}
+
 function normalizePlanCue(raw: Record<string, unknown>, isRenderProps: boolean): ScreenAuditCue | null {
-  const id = typeof raw.id === "string" ? raw.id : null;
-  const startSec = Number(isRenderProps ? raw.outStart : raw.srcStart);
-  const endSec = Number(isRenderProps ? raw.outEnd : raw.srcEnd);
-  const rect = raw.rect as Record<string, unknown> | undefined;
-  if (!id || !Number.isFinite(startSec) || !Number.isFinite(endSec) || !rect) return null;
-  const x = Number(rect.x);
-  const y = Number(rect.y);
-  const w = Number(rect.w);
-  const h = Number(rect.h);
-  if (![x, y, w, h].every((v) => Number.isFinite(v) && v >= 0)) return null;
-  return { id, startSec, endSec, rect: { x, y, w, h } };
+  if (typeof raw.id !== "string" || !raw.id) return null;
+  const [startKey, endKey] = isRenderProps ? ["outStart", "outEnd"] : ["srcStart", "srcEnd"];
+  const startSec = Number(raw[startKey]);
+  const endSec = Number(raw[endKey]);
+  const rect = parseRect(raw.rect);
+  if (!rect || !Number.isFinite(startSec) || !Number.isFinite(endSec)) return null;
+  return { id: raw.id, startSec, endSec, rect };
 }
 
 export function loadAuditCues(opts: { screenPlan?: string; renderProps?: string }): ScreenAuditCue[] {
