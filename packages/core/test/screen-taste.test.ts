@@ -87,11 +87,10 @@ describe("ScreenFocusCue resolution & overlap sanitization", () => {
     ];
 
     const resolved = resolveScreenFocus(cues, map);
-    // z1 gets trimmed at outStart=5 where z2 begins; z2 splits across the cut (5..10 and 10..13)
-    expect(resolved).toHaveLength(3);
+    // z1 gets trimmed at outStart=5 where z2 begins; z2 merges its adjacent kept halves (5..13)
+    expect(resolved).toHaveLength(2);
     expect(resolved[0]).toMatchObject({ id: "z1", outStart: 2, outEnd: 5 });
-    expect(resolved[1]).toMatchObject({ id: "z2", outStart: 5, outEnd: 10 });
-    expect(resolved[2]).toMatchObject({ id: "z2", outStart: 10, outEnd: 13 });
+    expect(resolved[1]).toMatchObject({ id: "z2", outStart: 5, outEnd: 13 });
   });
 
   it("merges auto and manual focus cues while honoring hiddenIds", () => {
