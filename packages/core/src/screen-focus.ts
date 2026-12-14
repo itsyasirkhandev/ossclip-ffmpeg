@@ -217,41 +217,46 @@ export function resolveScreenFocus(
  * AI scene cards) from resolved screen-focus cues so highlights and zooms
  * never run invisibly behind a scene card or flash tiny slivers at card edges.
  */
+interface TimeSlice {
+  start: number;
+  end: number;
+}
+
+function subtractOneWindow(slices: readonly TimeSlice[], blk: TimeSlice): TimeSlice[] {
+  const next: TimeSlice[] = [];
+  for (const s of slices) {
+    if (blk.end <= s.start + OVERLAP_EPS || blk.start >= s.end - OVERLAP_EPS) {
+      next.push(s);
+      continue;
+    }
+    if (blk.start > s.start + OVERLAP_EPS) next.push({ start: s.start, end: blk.start });
+    if (blk.end < s.end - OVERLAP_EPS) next.push({ start: blk.end, end: s.end });
+  }
+  return next;
+}
+
+function subtractAllWindows(
+  cue: ResolvedScreenFocus,
+  blocked: readonly TimeSlice[],
+): ResolvedScreenFocus[] {
+  let slices: TimeSlice[] = [{ start: cue.outStart, end: cue.outEnd }];
+  for (const blk of blocked) {
+    slices = subtractOneWindow(slices, blk);
+    if (slices.length === 0) return [];
+  }
+  return slices
+    .filter((s) => s.end - s.start >= MIN_FOCUS_FRAGMENT_SEC)
+    .map((s) => ({ ...cue, outStart: s.start, outEnd: s.end }));
+}
+
 export function excludeScreenFocusFromWindows(
   cues: readonly ResolvedScreenFocus[],
-  blockedWindows: readonly { start: number; end: number }[],
+  blockedWindows: readonly TimeSlice[],
 ): ResolvedScreenFocus[] {
   if (cues.length === 0 || blockedWindows.length === 0) return [...cues];
   const validBlocked = blockedWindows
     .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start)
     .sort((a, b) => a.start - b.start || a.end - b.end);
   if (validBlocked.length === 0) return [...cues];
-
-  const out: ResolvedScreenFocus[] = [];
-  for (const cue of cues) {
-    let slices: Array<{ start: number; end: number }> = [{ start: cue.outStart, end: cue.outEnd }];
-    for (const blk of validBlocked) {
-      const nextSlices: Array<{ start: number; end: number }> = [];
-      for (const s of slices) {
-        if (blk.end <= s.start + OVERLAP_EPS || blk.start >= s.end - OVERLAP_EPS) {
-          nextSlices.push(s);
-          continue;
-        }
-        if (blk.start > s.start + OVERLAP_EPS) {
-          nextSlices.push({ start: s.start, end: blk.start });
-        }
-        if (blk.end < s.end - OVERLAP_EPS) {
-          nextSlices.push({ start: blk.end, end: s.end });
-        }
-      }
-      slices = nextSlices;
-      if (slices.length === 0) break;
-    }
-    for (const s of slices) {
-      if (s.end - s.start >= MIN_FOCUS_FRAGMENT_SEC) {
-        out.push({ ...cue, outStart: s.start, outEnd: s.end });
-      }
-    }
-  }
-  return out;
+  return cues.flatMap((cue) => subtractAllWindows(cue, validBlocked));
 }
