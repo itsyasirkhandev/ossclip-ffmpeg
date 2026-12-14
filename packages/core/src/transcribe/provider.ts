@@ -88,12 +88,16 @@ export function dropRepetitionBursts(words: readonly Word[]): Word[] {
  * `parseWhisperJson` builds its words fresh, so this is byte-identical to the
  * in-place loop it replaces.
  */
+export const MAX_SINGLE_WORD_SEC = 2.5;
+export const CAPPED_SINGLE_WORD_SEC = 1.5;
+
 export function normalizeWords(words: readonly Word[]): Word[] {
   const kept = dropRepetitionBursts(words).map((w) => ({ ...w }));
-  // Whisper occasionally emits zero-length or inverted stamps; repair minimally.
+  // Whisper occasionally emits zero-length, inverted, or anomalously stretched stamps; repair minimally.
   for (let i = 0; i < kept.length; i++) {
     const w = kept[i]!;
     if (w.end <= w.start) w.end = w.start + 0.05;
+    else if (w.end - w.start > MAX_SINGLE_WORD_SEC) w.end = w.start + CAPPED_SINGLE_WORD_SEC;
     const next = kept[i + 1];
     if (next && next.start < w.end) next.start = w.end;
   }
