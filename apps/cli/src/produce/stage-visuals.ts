@@ -12,6 +12,7 @@ import {
   bakeCube,
   captionsNeedNastaliq,
   coverInVideoWindow,
+  excludeScreenFocusFromWindows,
   gradeToSvgFilterSpec,
   loadConfig,
   lutHash,
@@ -480,7 +481,13 @@ export async function runVisualsAndPropsStage(args: {
       colorGradeSpec,
       frameStyle,
       resolvedRedactions: args.resolvedRedactions,
-      resolvedScreenFocus: args.resolvedScreenFocus,
+      resolvedScreenFocus:
+        args.resolvedScreenFocus && args.overrideDoc.graphicsHidden !== true && args.graphicCues.length > 0
+          ? excludeScreenFocusFromWindows(
+              args.resolvedScreenFocus,
+              args.graphicCues.map((g) => ({ start: g.startSec, end: g.endSec })),
+            )
+          : args.resolvedScreenFocus,
       captionTheme: args.captionTheme,
       baseCaptionTheme: args.baseCaptionTheme,
       captionChoreography: args.captionChoreography,

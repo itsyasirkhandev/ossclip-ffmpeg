@@ -26,6 +26,7 @@ export type ScreenFocusSource = z.infer<typeof ScreenFocusSourceSchema>;
 export const DEFAULT_SCREEN_ZOOM_SCALE = 1.6;
 export const DEFAULT_SCREEN_EASE_SEC = 0.35;
 export const DEFAULT_HIGHLIGHT_COLOR = "#FACC15";
+export const MIN_FOCUS_FRAGMENT_SEC = 0.25;
 
 const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
 
@@ -69,6 +70,7 @@ export interface ResolvedScreenFocus {
 }
 
 const OVERLAP_EPS = 1e-9;
+const ADJACENT_JOIN_EPS = 0.02;
 
 export function hasZoom(kind: ScreenFocusKind): boolean {
   return kind === "zoom" || kind === "zoom+highlight";
@@ -93,6 +95,32 @@ export function mergeScreenFocus(
     ? manualCues.filter((c) => !hidden.has(c.id))
     : [...manualCues];
   return [...visibleAuto, ...visibleManual];
+}
+
+/**
+ * When a single cue straddles a removed pause in TimeMap, its kept halves
+ * become adjacent on the output timeline. Merge them back into one continuous
+ * cue so FFmpeg doesn't bounce zoom down to 1.0x and back up at the join.
+ */
+function mergeAdjacentSameIdCues(cues: ResolvedScreenFocus[]): ResolvedScreenFocus[] {
+  if (cues.length <= 1) return cues;
+  const out: ResolvedScreenFocus[] = [];
+  for (const cur of cues) {
+    let match: ResolvedScreenFocus | undefined;
+    for (let i = out.length - 1; i >= 0; i--) {
+      const prev = out[i]!;
+      if (prev.id === cur.id && cur.outStart - prev.outEnd <= ADJACENT_JOIN_EPS) {
+        match = prev;
+        break;
+      }
+    }
+    if (match) {
+      match.outEnd = Math.max(match.outEnd, cur.outEnd);
+    } else {
+      out.push({ ...cur });
+    }
+  }
+  return out;
 }
 
 /**
@@ -121,8 +149,8 @@ function sanitizeZoomOverlaps(cues: ResolvedScreenFocus[]): ResolvedScreenFocus[
       out.push(cue);
       continue;
     }
-    // Trim previous zoom so the new cue takes over cleanly if previous still has >0.25s.
-    if (cue.outStart - prev.outStart >= 0.25) {
+    // Trim previous zoom so the new cue takes over cleanly if previous still has >=0.25s.
+    if (cue.outStart - prev.outStart >= MIN_FOCUS_FRAGMENT_SEC) {
       out[lastZoomIdx] = { ...prev, outEnd: cue.outStart };
       lastZoomIdx = out.length;
       out.push(cue);
@@ -178,5 +206,52 @@ export function resolveScreenFocus(
     }
   }
   out.sort((a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd);
-  return sanitizeZoomOverlaps(out);
+  const merged = mergeAdjacentSameIdCues(out).filter(
+    (c) => c.outEnd - c.outStart >= MIN_FOCUS_FRAGMENT_SEC,
+  );
+  return sanitizeZoomOverlaps(merged);
+}
+
+/**
+ * Subtract full-screen blocked intervals (such as graphic-only or pip-bubble
+ * AI scene cards) from resolved screen-focus cues so highlights and zooms
+ * never run invisibly behind a scene card or flash tiny slivers at card edges.
+ */
+export function excludeScreenFocusFromWindows(
+  cues: readonly ResolvedScreenFocus[],
+  blockedWindows: readonly { start: number; end: number }[],
+): ResolvedScreenFocus[] {
+  if (cues.length === 0 || blockedWindows.length === 0) return [...cues];
+  const validBlocked = blockedWindows
+    .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start)
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+  if (validBlocked.length === 0) return [...cues];
+
+  const out: ResolvedScreenFocus[] = [];
+  for (const cue of cues) {
+    let slices: Array<{ start: number; end: number }> = [{ start: cue.outStart, end: cue.outEnd }];
+    for (const blk of validBlocked) {
+      const nextSlices: Array<{ start: number; end: number }> = [];
+      for (const s of slices) {
+        if (blk.end <= s.start + OVERLAP_EPS || blk.start >= s.end - OVERLAP_EPS) {
+          nextSlices.push(s);
+          continue;
+        }
+        if (blk.start > s.start + OVERLAP_EPS) {
+          nextSlices.push({ start: s.start, end: blk.start });
+        }
+        if (blk.end < s.end - OVERLAP_EPS) {
+          nextSlices.push({ start: blk.end, end: s.end });
+        }
+      }
+      slices = nextSlices;
+      if (slices.length === 0) break;
+    }
+    for (const s of slices) {
+      if (s.end - s.start >= MIN_FOCUS_FRAGMENT_SEC) {
+        out.push({ ...cue, outStart: s.start, outEnd: s.end });
+      }
+    }
+  }
+  return out;
 }

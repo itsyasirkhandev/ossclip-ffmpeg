@@ -270,7 +270,9 @@ export function buildScreenPlanSchemaDoc(): ScreenPlanSchemaDoc {
     topic: "screen-plan",
     description:
       "Schema for hand-authored screen-plan.json passed to --screen-plan. " +
-      "Defines timed screen-recording zooms, spotlights, and PII/secret redactions anchored to transcript words.",
+      "Defines timed screen-recording zooms, spotlights/box highlights, and PII/secret redactions. " +
+      "rect {x,y,w,h} is normalized 0..1 in source coordinates; anchor [srcStart,srcEnd] to stationary UI windows " +
+      "(after scrolls settle, before transitions) using highlightStyle: \"box\" for click targets.",
     schema: toJsonSchemaRecord(ScreenPlanSchema),
     example,
   };
