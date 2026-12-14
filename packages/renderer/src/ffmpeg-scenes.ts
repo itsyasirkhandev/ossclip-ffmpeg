@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
-import { join, relative, resolve } from "node:path";
+import { isAbsolute, join, relative, resolve } from "node:path";
 import { loadOverlayLibrary } from "@ossclip/core";
 import { IsometricDiagramSchema, type SceneCue, type Theme } from "@ossclip/core/browser";
 import { graphicSlotFor } from "@ossclip/scenes/geometry";
@@ -112,6 +112,7 @@ async function resolveCueImageDataUri(cue: SceneCue, publicDir: string): Promise
   const libraryPath = resolveLibraryFilePath(rawSrc);
   if (libraryPath) return encodeImageFileAsPngDataUri(libraryPath);
   if (/^https?:\/\//i.test(rawSrc)) return undefined;
+  if (isAbsolute(rawSrc) && existsSync(rawSrc)) return encodeImageFileAsPngDataUri(rawSrc);
   const candidate = resolveLocalScreenshotPath(rawSrc, publicDir);
   return candidate ? encodeImageFileAsPngDataUri(candidate) : undefined;
 }
