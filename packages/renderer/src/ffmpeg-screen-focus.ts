@@ -81,6 +81,13 @@ function zoomRampExpr(cue: ResolvedScreenFocus): string {
   return `between(t,${s},${e})*${factor}`;
 }
 
+export function clampZoomScaleToRect(zoomScale: number, rect: { w: number; h: number }): number {
+  const maxSpan = Math.min(1, Math.max(rect.w, rect.h) + 0.04);
+  if (!(maxSpan > 0)) return zoomScale;
+  const maxSafe = Math.max(1, 1 / maxSpan);
+  return Math.min(zoomScale, maxSafe);
+}
+
 function appendZoomPass(
   filterParts: string[],
   curLabel: string,
@@ -91,7 +98,8 @@ function appendZoomPass(
   const h = Math.max(2, Math.round(sourceSize.height / 2) * 2);
 
   const scaleTerms = zoomCues.map((cue) => {
-    const delta = Number((cue.zoomScale - 1).toFixed(4));
+    const safeScale = clampZoomScaleToRect(cue.zoomScale, cue.rect);
+    const delta = Number((safeScale - 1).toFixed(4));
     return `${delta}*${zoomRampExpr(cue)}`;
   });
   const scaleExpr = `1+${scaleTerms.join("+")}`;

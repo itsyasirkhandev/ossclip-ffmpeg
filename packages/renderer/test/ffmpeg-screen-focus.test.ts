@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import type { ResolvedRedaction, ResolvedScreenFocus } from "@ossclip/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
-import { appendScreenFocusFilters } from "../src/ffmpeg-screen-focus";
+import { appendScreenFocusFilters, clampZoomScaleToRect } from "../src/ffmpeg-screen-focus";
 
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
 
@@ -153,5 +153,20 @@ describe("ffmpeg-screen-focus", () => {
     );
     const springFilter = springParts.find((p) => p.includes("eval=frame")) ?? "";
     expect(springFilter).toContain("exp(-5.2*clip((t-0.5000)/0.3500,0,1))");
+  });
+
+  it("clamps zoomScale so wide highlighted rects are never cropped by their own zoom", () => {
+    expect(clampZoomScaleToRect(1.8, { w: 0.9, h: 0.12 })).toBeCloseTo(1 / 0.94, 4);
+    expect(clampZoomScaleToRect(1.6, { w: 0.25, h: 0.2 })).toBe(1.6);
+
+    const parts: string[] = [];
+    appendScreenFocusFilters(
+      parts,
+      "[0:v]",
+      [{ ...spotlightZoom, rect: { x: 0.05, y: 0.2, w: 0.9, h: 0.12 }, zoomScale: 1.8 }],
+      { width: 864, height: 1920 },
+    );
+    const zoomFilter = parts.find((p) => p.includes("eval=frame")) ?? "";
+    expect(zoomFilter).toContain("0.0638*");
   });
 });
