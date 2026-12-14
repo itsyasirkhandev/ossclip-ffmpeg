@@ -1,4 +1,5 @@
 import { hasHighlight, hasZoom, type ResolvedScreenFocus } from "@ossclip/core/browser";
+import { easingExpr } from "./ffmpeg-zoom-regions";
 
 function formatNorm(n: number): string {
   return Number(Math.min(1, Math.max(0, n)).toFixed(6)).toString();
@@ -72,8 +73,12 @@ function zoomRampExpr(cue: ResolvedScreenFocus): string {
   if (ease <= 0.01) {
     return `between(t,${s},${e})`;
   }
-  const eStr = ease.toFixed(4);
-  return `between(t,${s},${e})*min(1,min((t-${s})/${eStr},(${e}-t)/${eStr}))`;
+  const rm = ease.toFixed(4);
+  const easing = cue.easing ?? "balanced";
+  const pIn = `clip((t-${s})/${rm},0,1)`;
+  const pOut = `clip((${e}-t)/${rm},0,1)`;
+  const factor = `if(lt(t-${s},${rm}),${easingExpr(pIn, easing)},if(lt(${e}-t,${rm}),${easingExpr(pOut, easing)},1))`;
+  return `between(t,${s},${e})*${factor}`;
 }
 
 function appendZoomPass(
