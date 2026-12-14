@@ -10,7 +10,7 @@ function fmt(n: number): string {
   return Number(n.toFixed(4)).toString();
 }
 
-function easingExpr(pExpr: string, easing: ZoomEasing): string {
+export function easingExpr(pExpr: string, easing: ZoomEasing): string {
   switch (easing) {
     case "smooth":
       return `pow(${pExpr},3)*(${pExpr}*(${pExpr}*6-15)+10)`;

@@ -133,4 +133,25 @@ describe("ffmpeg-screen-focus", () => {
       }
     },
   );
+
+  it("applies default balanced cosine ease-in-out and supports web-editor easing presets", () => {
+    const defaultParts: string[] = [];
+    appendScreenFocusFilters(defaultParts, "[0:v]", [spotlightZoom], {
+      width: 1280,
+      height: 720,
+    });
+    const zoomFilter = defaultParts.find((p) => p.includes("eval=frame")) ?? "";
+    expect(zoomFilter).toContain("0.5-0.5*cos(PI*clip((t-0.5000)/0.3500,0,1))");
+    expect(zoomFilter).toContain("0.5-0.5*cos(PI*clip((2.2000-t)/0.3500,0,1))");
+
+    const springParts: string[] = [];
+    appendScreenFocusFilters(
+      springParts,
+      "[0:v]",
+      [{ ...spotlightZoom, easing: "gentle-spring" }],
+      { width: 1280, height: 720 },
+    );
+    const springFilter = springParts.find((p) => p.includes("eval=frame")) ?? "";
+    expect(springFilter).toContain("exp(-5.2*clip((t-0.5000)/0.3500,0,1))");
+  });
 });

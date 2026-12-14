@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { clampRedactionRect, RedactionRectSchema, type RedactionRect } from "./redactions-schema";
 import type { TimeMap } from "./timemap";
+import { ZoomEasingSchema, type ZoomEasing } from "./zoom-regions";
 
 /**
  * Screen-recording focus cues: region-targeted zoom and visual highlights
@@ -42,6 +43,7 @@ export const ScreenFocusCueSchema = z
       .regex(HEX_COLOR_RE, "color must be a 6-digit hex string like #FACC15")
       .default(DEFAULT_HIGHLIGHT_COLOR),
     easeSec: z.number().finite().min(0).max(1.5).default(DEFAULT_SCREEN_EASE_SEC),
+    easing: ZoomEasingSchema.optional(),
     reason: z.string().max(160).optional(),
     source: ScreenFocusSourceSchema.optional(),
   })
@@ -62,6 +64,7 @@ export interface ResolvedScreenFocus {
   highlightStyle: HighlightStyle;
   color: string;
   easeSec: number;
+  easing?: ZoomEasing;
   reason?: string;
 }
 
@@ -140,6 +143,7 @@ function normalizeFocusCue(raw: ScreenFocusCue | ScreenFocusCueInput) {
     highlightStyle = "spotlight",
     color: rawColor,
     easeSec: rawEase = DEFAULT_SCREEN_EASE_SEC,
+    easing = "balanced",
   } = raw;
   return {
     id: raw.id,
@@ -149,6 +153,7 @@ function normalizeFocusCue(raw: ScreenFocusCue | ScreenFocusCueInput) {
     highlightStyle,
     color: rawColor && HEX_COLOR_RE.test(rawColor) ? rawColor : DEFAULT_HIGHLIGHT_COLOR,
     easeSec: Math.max(0, Math.min(1.5, rawEase)),
+    easing,
     ...(raw.reason ? { reason: raw.reason } : {}),
   };
 }
