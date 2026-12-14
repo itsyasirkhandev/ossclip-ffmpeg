@@ -319,8 +319,9 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
         const graphicOnlyPng = join(dir, "t_graphic_only.png");
         extractFramePng(outPath, 3.55, graphicOnlyPng);
         const stageCenter = await sampleRegionRgb(graphicOnlyPng, 160, 80, 160, 90);
-        // RuleCard is inverted white card (theme.fg = #FFFFFF), so center is bright neutral white, NOT green video!
-        expect(stageCenter.r).toBeGreaterThan(100);
+        // RuleCard uses dark theme.cardBg with bright theme.fg text, so center is neutral dark-gray, NOT green video!
+        expect(stageCenter.r).toBeGreaterThan(20);
+        expect(stageCenter.g).toBeLessThan(100);
         expect(Math.abs(stageCenter.r - stageCenter.g)).toBeLessThan(35);
       } finally {
         rmSync(dir, { recursive: true, force: true });

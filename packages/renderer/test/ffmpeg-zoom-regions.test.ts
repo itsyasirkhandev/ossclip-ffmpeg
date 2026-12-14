@@ -1,3 +1,7 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
 import {
@@ -77,8 +81,8 @@ describe("ffmpeg-zoom-regions", () => {
       1080,
     );
     expect(out).toBe("[vzoomreg]");
-    expect(parts[0]).toContain("crop=w='iw/");
-    expect(parts[0]).toContain("scale=1920:1080");
+    expect(parts[0]).toContain("eval=frame:flags=lanczos");
+    expect(parts[0]).toContain("crop=w=1920:h=1080");
 
     const graph = buildFfmpegFilterGraph({
       width: 1920,
@@ -116,5 +120,38 @@ describe("ffmpeg-zoom-regions", () => {
     expect(graph.filterComplex).toContain("[vzoomreg]");
     expect(graph.filterComplex).toContain("geq=r='r(X,Y)'");
     expect(graph.filterComplex).toContain("overlay=x='100+round(48*pow");
+  });
+
+  const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+  it.skipIf(!hasFfmpeg)("actually zooms pixels in FFmpeg when rendering a ZoomRegion", () => {
+    const tmp = mkdtempSync(join(tmpdir(), "zr-pixel-test-"));
+    try {
+      const src = join(tmp, "src.mp4");
+      const out = join(tmp, "out.mp4");
+      execFileSync("ffmpeg", [
+        "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=640x360:r=30:d=2",
+        "-vf", "drawbox=x=240:y=135:w=160:h=90:color=red:t=fill",
+        "-pix_fmt", "yuv420p", src,
+      ]);
+      const parts: string[] = [];
+      const lbl = appendZoomRegionFilters(
+        parts,
+        "[0:v]",
+        [{ id: "z1", startSec: 0.2, endSec: 1.8, x: 0.5, y: 0.5, scale: 2.0, speed: "rapid", easing: "balanced" }],
+        640,
+        360,
+      );
+      execFileSync("ffmpeg", [
+        "-v", "error", "-y", "-i", src, "-filter_complex", parts.join(";"), "-map", lbl, "-pix_fmt", "yuv420p", out,
+      ]);
+      const px = execFileSync("ffmpeg", [
+        "-v", "error", "-ss", "1.0", "-i", out, "-vf", "crop=w=2:h=2:x=200:y=120",
+        "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+      ]);
+      expect(px[0]).toBeGreaterThan(200);
+      expect(px[2]).toBeLessThan(40);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });

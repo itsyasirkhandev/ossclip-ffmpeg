@@ -76,11 +76,15 @@ export function appendZoomRegionFilters(
 ): string {
   const valid = validFfmpegZoomRegions(regions);
   if (valid.length === 0) return inputLabel;
+  const w = Math.max(2, Math.round(width / 2) * 2);
+  const h = Math.max(2, Math.round(height / 2) * 2);
   const { scaleExpr, originXExpr, originYExpr } = buildZoomRegionExpressions(valid);
+  const scaledW = `trunc(${w}*(${scaleExpr})/2)*2`;
+  const scaledH = `trunc(${h}*(${scaleExpr})/2)*2`;
   const outLabel = "[vzoomreg]";
   filterParts.push(
-    `${inputLabel}crop=w='iw/(${scaleExpr})':h='ih/(${scaleExpr})':x='(${originXExpr})*(iw-ow)':y='(${originYExpr})*(ih-oh)',` +
-      `scale=${Math.max(2, Math.round(width))}:${Math.max(2, Math.round(height))}:flags=lanczos${outLabel}`,
+    `${inputLabel}scale=w='${scaledW}':h='${scaledH}':eval=frame:flags=lanczos,` +
+      `crop=w=${w}:h=${h}:x='min((${scaledW})-ow,max(0,round((${originXExpr})*(${scaledW}-ow))))':y='min((${scaledH})-oh,max(0,round((${originYExpr})*(${scaledH}-oh))))'${outLabel}`,
   );
   return outLabel;
 }
