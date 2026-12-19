@@ -39,9 +39,9 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: .tsbuildinfo
-          key: tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'packages/*/tsconfig.json', 'apps/*/tsconfig.json') }}-${{ github.sha }}
+          key: tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'tsconfig.scripts.json', 'packages/*/tsconfig.json', 'apps/*/tsconfig.json') }}-${{ github.sha }}
           restore-keys: |
-            tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'packages/*/tsconfig.json', 'apps/*/tsconfig.json') }}-
+            tsbuildinfo-${{ runner.os }}-${{ hashFiles('bun.lock', 'tsconfig.base.json', 'tsconfig.scripts.json', 'packages/*/tsconfig.json', 'apps/*/tsconfig.json') }}-
             tsbuildinfo-${{ runner.os }}-
       - run: bun run typecheck
       - run: bun run lint

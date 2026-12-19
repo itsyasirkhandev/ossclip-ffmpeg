@@ -448,10 +448,12 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     // configured. A remote run must not care.
     await unlink(join(dir, "ggml-base.en.bin"));
     const whisper = vi.fn();
-    const remote = vi.fn(async () => ({
-      language: "en",
-      words: [{ text: "could", start: 1.4, end: 1.9 }],
-    }));
+    const remote = vi.fn(
+      async (_audioPath: string, _opts: { language?: string; prompt?: string }) => ({
+        language: "en",
+        words: [{ text: "could", start: 1.4, end: 1.9 }],
+      }),
+    );
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,

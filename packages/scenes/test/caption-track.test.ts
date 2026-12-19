@@ -367,7 +367,7 @@ describe("creator caption theme spec", () => {
   it("clears inherited textShadow on emphasized gradient words so shadow does not paint over transparent text fill", () => {
     const spec = resolveCaptionThemeSpec("creator", { accent: "#FFE14D" }, "ltr", 64);
     const emphasized = buildThemedWordStyle({
-      w: { text: "dashboard.", start: 1.0, end: 1.6, emphasisScale: 1.35 },
+      w: { text: "dashboard.", start: 1.0, end: 1.6, srcStart: 1.0, emphasisScale: 1.35 },
       t: 1.3,
       themeSpec: spec,
       scaledFontPx: 64 * spec.fontScale,
@@ -383,7 +383,7 @@ describe("creator caption theme spec", () => {
     expect(emphasized.filter).toContain("drop-shadow(");
 
     const plain = buildThemedWordStyle({
-      w: { text: "inside", start: 0.4, end: 0.8 },
+      w: { text: "inside", start: 0.4, end: 0.8, srcStart: 0.4 },
       t: 1.3,
       themeSpec: spec,
       scaledFontPx: 64 * spec.fontScale,

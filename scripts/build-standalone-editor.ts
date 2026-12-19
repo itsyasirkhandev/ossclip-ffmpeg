@@ -105,18 +105,7 @@ function compressWallpaperPreview(src: string, dst: string): Buffer {
   try {
     execFileSync(
       "ffmpeg",
-      [
-        "-y",
-        "-i",
-        src,
-        "-vf",
-        "scale='min(720,iw)':-2",
-        "-q:v",
-        "8",
-        dst,
-        "-loglevel",
-        "error",
-      ],
+      ["-y", "-i", src, "-vf", "scale='min(720,iw)':-2", "-q:v", "8", dst, "-loglevel", "error"],
       { stdio: "ignore" },
     );
     return readFileSync(dst);
@@ -234,9 +223,11 @@ function emptyInitialProject() {
 function loadInitialProject(workdir: string | null, embedVideo: boolean) {
   if (!workdir) return emptyInitialProject();
   const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
-  const overrides = readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc();
+  const overrides =
+    readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc();
   const transcript =
-    readJsonIfExists<unknown>(join(workdir, "transcript.json")) ?? synthesizeTranscript(renderProps);
+    readJsonIfExists<unknown>(join(workdir, "transcript.json")) ??
+    synthesizeTranscript(renderProps);
   const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo);
   const name = basename(workdir);
 
@@ -258,7 +249,7 @@ function loadShimBundle(): string {
 
 function main() {
   const opts = parseArgs(process.argv.slice(2));
-  const repoRoot = resolve(import.meta.dir, "..");
+  const repoRoot = resolve(import.meta.dirname, "..");
   const distAssets = join(repoRoot, "apps", "editor", "dist", "assets");
   if (!existsSync(distAssets)) {
     throw new Error("Editor is not built yet. Run `bun run build` first.");

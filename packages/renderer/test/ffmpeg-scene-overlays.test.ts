@@ -10,7 +10,7 @@ const makeCue = (
   elements?: SceneCue["elements"],
 ): SceneCue => ({
   id: "test-1",
-  kind: "added",
+  kind: "graphic",
   component,
   layout: "blurred-behind",
   props,
@@ -76,7 +76,7 @@ describe("reusable overlay SVG renderers", () => {
       percent: 100,
       status: "200 OK",
     });
-    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT, 1);
+    const svg = renderSceneGraphicSvg(cue, defaultTheme, PORTRAIT);
     expect(svg).not.toBeNull();
     expect(svg).toContain("Direct Upload");
     expect(svg).toContain("100%");

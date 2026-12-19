@@ -213,13 +213,9 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   it("cutChunk NEVER touches a src-anchored entry at the same window — adds a second, independent entry instead", () => {
     const withAppliedCut = editReducer(initialEditState(), {
       type: "load",
-      doc: {
-        theme: {},
-        scenes: {},
-        captions: {},
-        splits: [],
+      doc: OverrideDocSchema.parse({
         cuts: [{ startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 } }],
-      },
+      }),
     });
 
     const s = editReducer(withAppliedCut, { type: "cutChunk", startSec: 10, endSec: 15 });
@@ -328,13 +324,9 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   it("restoreChunk removes an entry even when it carries a resolved src", () => {
     const withSrcOnDisk = editReducer(initialEditState(), {
       type: "load",
-      doc: {
-        theme: {},
-        scenes: {},
-        captions: {},
-        splits: [],
+      doc: OverrideDocSchema.parse({
         cuts: [{ startSec: 10, endSec: 14, src: { startSec: 43.4, endSec: 47.9 } }],
-      },
+      }),
     });
     const s = editReducer(withSrcOnDisk, { type: "restoreChunk", index: 0 });
     expect(s.doc.cuts).toEqual([]);
@@ -347,16 +339,12 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   // The ORIGINAL window-filter implementation would have deleted BOTH from
   // either click.
   it("restoreChunk by index removes exactly ONE of two entries sharing a window, never its sibling", () => {
-    const doc = {
-      theme: {},
-      scenes: {},
-      captions: {},
-      splits: [],
+    const doc = OverrideDocSchema.parse({
       cuts: [
         { startSec: 10, endSec: 15, src: { startSec: 43.4, endSec: 48.4 } }, // index 0: the seam
         { startSec: 10, endSec: 15 }, // index 1: the band
       ],
-    };
+    });
     const loaded = editReducer(initialEditState(), { type: "load", doc });
 
     // The seam's Restore (index 0) removes only the applied entry.
