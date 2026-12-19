@@ -12,14 +12,15 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { emptyOverrideDoc } from "../packages/core/src/overrides-doc-schema";
+import { SHIM_LOCAL_IO_JS } from "./standalone-shim-local-io";
+import { SHIM_ROUTES_JS } from "./standalone-shim-routes";
+import { SHIM_STATE_JS } from "./standalone-shim-state";
 
 interface CliOpts {
   workdir: string | null;
   out: string;
   embedVideo: boolean;
 }
-
-const SHIM_FILES = ["standalone-shim-state.js", "standalone-shim-routes.js", "standalone-shim-local-io.js"] as const;
 
 const DOCK_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -225,13 +226,10 @@ function loadInitialProject(workdir: string | null, embedVideo: boolean) {
   };
 }
 
-function loadShimBundle(repoRoot: string): string {
-  return SHIM_FILES.map((file) =>
-    readFileSync(join(repoRoot, "scripts", file), "utf8").replace(
-      /<\/script>/g,
-      "<\\/script>",
-    ),
-  ).join("\n");
+function loadShimBundle(): string {
+  return [SHIM_STATE_JS, SHIM_ROUTES_JS, SHIM_LOCAL_IO_JS]
+    .map((chunk) => chunk.replace(/<\/script>/g, "<\\/script>"))
+    .join("\n");
 }
 
 function main() {
@@ -250,7 +248,7 @@ function main() {
     /<\/script>/g,
     "<\\/script>",
   );
-  const shimJs = loadShimBundle(repoRoot);
+  const shimJs = loadShimBundle();
   const initial = loadInitialProject(opts.workdir, opts.embedVideo);
   const wallpapers = encodeWallpapers(join(repoRoot, "apps", "editor", "public"));
   const bootstrapJson = JSON.stringify({
