@@ -1,58 +1,38 @@
 # Cut and caption a take
 
-`ossclip transcribe` runs the pipeline up to the transcript and cut report and stops before rendering. It is the
-heart of the product: everything else consumes what it decides.
+`ossclip transcribe` runs the deterministic planning pipeline up to the transcript, cut report, framing plan, and `render-props.json` without rendering a final MP4.
 
 ## Sub-features
 
-- Transcription (whisper), or an injected transcript via `--transcript`
-- Silence and filler detection, and the measured noise floor (`--noise-db` overrides it)
-- Cutlist construction at four cleanup levels: `exact`, `light`, `standard` (default), `aggressive`
-- Caption line layout, written into `render-props.json` as `captionLines`
-- Framing: face detection, subject classification per span, crop and zoom planning
-- Non-Latin languages via `--whisper-language` (Urdu shipped 2026-08-19)
-- Remote transcription via an OpenAI-compatible server (`OSSCLIP_WHISPER_URL`, `--whisper-backend`).
-  Proven live 2026-09-01 against Groq (`whisper-large-v3-turbo`): fixture gave the same 22 words in
-  0.5s, `transcript-key.json` carried `backend: "remote:…"`, and re-running without the URL printed
-  the cache-mismatch line and re-transcribed locally. Drive it with
-  `OSSCLIP_WHISPER_URL=… pnpm ossclip transcribe fixtures/fixture.mp4 --workdir $(mktemp -d)` —
-  no `--transcript`, or branch C never runs. On a TLS-inspecting network export the corp CA and set
-  `NODE_EXTRA_CA_CERTS`, else node fetch dies with UNABLE_TO_GET_ISSUER_CERT_LOCALLY while curl works.
+- `transcribe-offline` injects a ground-truth transcript via `--transcript` and skips Whisper completely.
+- `transcribe-cleanup-levels` constructs cutlists at `exact`, `light`, `standard` (default), `aggressive`, and `tight`, removing monotonically more dead air as cleanup tightens.
+- `transcribe-json` emits machine-readable JSON (`workdir`, `sourceDurationSec`, `wordCount`, `words`, `cutCandidates`) with `--json`.
+- `transcribe-framing` detects faces or falls back to ASSUMED screen framing and writes `spans` and `captionLines` into `render-props.json`.
+- `transcribe-remote` posts audio to an OpenAI-compatible server via `OSSCLIP_WHISPER_URL` or `--groq` when `--transcript` is omitted.
 
 ## How to get to it (user POV)
 
-```sh
-npm i -g ossclip && ossclip setup      # once
-ossclip transcribe my-take.mp4
-```
+- Run `ossclip transcribe <input.mp4>` in a terminal.
+- Run `ve transcribe <input.mp4> --json` in an agent workflow.
+- Run `ossclip transcribe <input.mp4> --transcript <transcript.json> --workdir <dir>` for deterministic offline planning.
 
-The user sees a cut report in the terminal and a workdir path they can hand to `ossclip edit`.
+## Driving it with drive.sh and CLI
 
-## Driving it with the CLI
+Preconditions:
 
-```sh
-WD=$(mktemp -d)
-pnpm ossclip transcribe fixtures/fixture.mp4 \
-  --transcript fixtures/fixture.transcript.json \
-  --workdir "$WD"
-```
+- `.agents/skills/verify-ossclip/scripts/drive.sh doctor` reports green `ffmpeg` and `ffprobe`.
+- A fresh disposable directory `$WD` exists (never omit `--workdir`).
+- `fixtures/fixture.transcript.json` is unmodified in git.
 
-Ground truth is `fixtures/fixture.transcript.json`, so cut boundaries are exact by construction. The fixture is
-built to contain every case the cutlist must handle: leading dead air, a short sentence pause that must survive,
-fillers, a long mid-take pause that must be tightened, and trailing dead air.
-
-Cleanup levels are the cheapest real matrix: rerun with `--cleanup exact` and `--cleanup aggressive` and confirm
-the removed-seconds total moves monotonically. A level that changes nothing is a bug.
-
-**Proves it works:** `production.json` carries a non-empty `cutlist` whose kinds and boundaries match the report,
-and `render-props.json` carries `spans` and `captionLines` covering the output duration.
+- **Run standard offline transcribe.** Run `.agents/skills/verify-ossclip/scripts/drive.sh transcribe`. Exit code `0`, `production.json` has `version: 1`, `cleanup: "standard"`, 22 words, at least 3 cuts, `render: { width: 1080, height: 1920, fps: 30 }`, and `render-props.json` has non-empty `spans` and `captionLines`.
+- **Verify cleanup monotonicity.** In the same `drive.sh transcribe` run, `transcribe` also runs with `--cleanup exact` and `--cleanup aggressive` in sibling workdirs. Removed seconds satisfy `exact < standard <= aggressive`.
+- **Verify `--json` output.** Run `bun ./apps/cli/src/index.ts transcribe fixtures/fixture.mp4 --transcript fixtures/fixture.transcript.json --workdir "$WD/json" --json`. Exit code `0` and stdout ends with a JSON object containing `workdir`, `wordCount: 22`, `words`, and `cutCandidates`.
+- **Verify alternate framing fixtures.** Generate fixtures with `bun ./scripts/make-fixture.mjs` (then `git checkout -- fixtures/fixture.transcript.json`) and run `.agents/skills/verify-ossclip/scripts/drive.sh transcribe landscape`. Exit code `0` and `production.json` records `1080x1920` output dimensions from the 16:9 source.
+- **Proof.** Confirm `docs/verification/<timestamp>-transcribe/` contains `doctor.txt`, `stdout.txt`, `production.json`, `render-props.json`, `report.txt`, and `transcript.json` after `$WD` is removed.
 
 ## Gotchas
 
-- Always pass `--workdir`. Without it ossclip writes into `fixtures/.ossclip` and the next run is no longer clean.
-- The fixture has no face, so framing correctly falls back to ASSUMED and logs `no face detected in 9 sampled
-  frames`. That line is expected here and is **not** a failure. Use `landscape.mp4` or `mixed-framing.mp4` when the
-  change is about framing.
-- Assert on `production.json`, not the report text. The report is prose for humans and its wording changes.
-- Word count and cut count are the fixture's, not the app's. Regenerating fixtures with `pnpm fixture` can move the
-  baseline legitimately; re-baseline deliberately and say you did.
+- Always pass `--workdir "$WD"`. Omitting it writes into `fixtures/.ossclip` and contaminates subsequent runs.
+- `bun ./scripts/make-fixture.mjs` rewrites `fixtures/fixture.transcript.json` with local `espeak-ng` timestamps. Always restore `git checkout -- fixtures/fixture.transcript.json` so committed ground truth does not drift.
+- `transcribe --json` prints human progress lines before the JSON block on stdout; parse the trailing JSON object rather than assuming the entire stdout stream is pure JSON.
+- `fixtures/fixture.mp4` has no face, so `no face detected in 9 sampled frames — using the ASSUMED framing` is expected and not an error.

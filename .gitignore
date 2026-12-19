@@ -52,7 +52,7 @@ docs/local/
 apps/cli/.posthog-events.json
 apps/cli/.claude/
 
-# Verification run artifacts — regenerated per run, see .claude/skills/verify-ossclip
+# Verification run artifacts — regenerated per run, see .agents/skills/verify-ossclip
 docs/verification/
 
 # Fallow local cache

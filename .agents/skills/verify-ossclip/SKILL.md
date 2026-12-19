@@ -1,106 +1,140 @@
 ---
 name: verify-ossclip
-description: Drive the real ossclip CLI and prove a change works — deterministic fixture in, cut report and production.json out, no whisper and no LLM. Use before tagging a release, after touching the pipeline (transcribe, analyze, cutlist, captions, framing, render props), when a bug report needs reproducing, or any time a claim about ossclip's behavior needs evidence instead of a reading of the diff.
+description: Drive the real ossclip-ffmpeg CLI (and local web editor) end to end to prove user-facing behavior — deterministic offline fixture in, verified production.json, render-props.json, FCPXML markers, diagrams, and FFmpeg MP4 renders out, with no whisper and no LLM. Use before opening a PR or tagging a release, after touching the CLI, core pipeline, FFmpeg renderer, scenes, or editor server, or whenever a claim about ossclip-ffmpeg behavior needs live evidence instead of reading the diff.
 ---
 
-# Verify ossclip
+# Verify ossclip-ffmpeg
 
-ossclip's user surface is a **CLI** published to npm (`npm i -g ossclip`). The web editor (`ossclip edit`) and
-Studio (`ossclip studio`) are secondary surfaces that open on a workdir the CLI already produced.
+`ossclip-ffmpeg`'s primary user surface is the **`ossclip` / `ve` CLI** (`bun ./apps/cli/src/index.ts`, also aliased as `bun run ossclip` and `bun run ve`). Its secondary surfaces are the **local web editor** (`ossclip edit <workdir> --port <n> --no-open`) and the **standalone single-file HTML editor** (`bun ./scripts/build-standalone-editor.ts`).
 
-This skill drives the CLI the way a user does, against a deterministic fixture, and captures the artifacts that
-prove what happened. It runs fully offline: no whisper, no LLM, no network.
+This skill drives the real CLI against a deterministic offline fixture (no whisper, no LLM, no network) and captures surviving proof artifacts outside the disposable workdir.
 
 ## Launch
 
-There is no server. A CLI run is the unit of work. Two things must be true first:
+CLI commands are short-lived foreground processes — there is no long-running server to keep alive.
+
+1. Install workspace dependencies once from the repository root:
 
 ```sh
-cd /Users/amu1o5/personal/ossclip
-pnpm install            # only if node_modules is missing or stale
+bun install --frozen-lockfile
 ```
 
-Run the CLI through the workspace, never a globally installed `ossclip`:
+If the environment has Node.js `< 20` on `PATH` (where the `vp config` prepare hook fails on `node:util` `styleText`), install safely with:
 
 ```sh
-pnpm ossclip <command>   # -> tsx apps/cli/src/index.ts
+bun install --frozen-lockfile --ignore-scripts
 ```
 
-Driving the globally installed binary tests a published version, not this checkout. If you need to verify the
-published artifact specifically, say so explicitly in the evidence.
+2. Run the CLI from this checkout, never from a globally installed `ossclip` binary:
 
-Teardown is deleting the workdir you passed to `--workdir`. Nothing persists otherwise.
+```sh
+bun ./apps/cli/src/index.ts <command> [args...]
+```
+
+(On Bun 1.4+ / standard CI, `bun run ossclip <command>` and `bun run ve <command>` are aliases for the same entrypoint; invoking `bun ./apps/cli/src/index.ts` directly works across all Bun versions and working directories.)
+
+3. For the **local web editor** (`ossclip edit`), build the editor bundle once (`bun run build`, which writes `apps/cli/editor-dist`), then launch against a disposable workdir on an explicit free port:
+
+```sh
+bun ./apps/cli/src/index.ts edit "$WD" --port <free-port> --no-open &
+EDIT_PID=$!
+```
+
+Readiness for `ossclip edit` is `GET http://127.0.0.1:<free-port>/api/health` returning HTTP 200 with `{"app":"ossclip","workdir":"...","pid":<int>}`.
+
+Teardown deletes only the disposable `$WD` (and kills `$EDIT_PID` if an editor server was started).
 
 ## Doctor
 
-ossclip ships its own preflight. Run it first, always:
+Run the read-only preflight first whenever starting a verification run or when anything looks off:
 
 ```sh
-pnpm ossclip doctor
+bun ./apps/cli/src/index.ts doctor
 ```
 
-A healthy checkout prints `All checks passed` and green checks for node, ffmpeg, ffprobe, whisper-cli, the whisper
-model, an LLM provider, and the editor page. Anything red means **stop and fix that first** — a failure downstream
-is meaningless until doctor is clean. Doctor prints the exact fix for each miss; `pnpm ossclip setup` provisions
-the missing pieces into `~/.ossclip`.
+Or through the helper script:
 
-Note: the `LLM provider` check is only needed for `--produce` and `cover`. Every drive in this skill avoids the LLM,
-so a red LLM row does not block the core proof. Say so rather than claiming a clean doctor.
+```sh
+.agents/skills/verify-ossclip/scripts/drive.sh doctor
+```
+
+`doctor` checks:
+- `node` (runtime major version)
+- `ffmpeg` and `ffprobe` — **required** for all offline verification drives
+- `whisper-cli` and `whisper model` — optional for offline `--transcript` drives (required only for live ASR)
+- `LLM provider` — optional (required only for `--produce` and LLM-backed `cover`)
+- `editor page` (`apps/cli/editor-dist`) — required only when driving `ossclip edit`
+
+If `ffmpeg` or `ffprobe` is red, **stop and fix that first** — downstream results are meaningless without them. Report any red optional rows honestly rather than claiming an all-green doctor.
 
 ## Drive
 
-**The deterministic path.** `fixtures/fixture.mp4` is synthesized by `scripts/make-fixture.mjs` with one espeak-ng
-clip per word, so word boundaries are exact by construction, and `fixtures/fixture.transcript.json` is the
-ground-truth transcript. Passing `--transcript` injects it and skips whisper entirely, which makes the run fast,
-offline, and byte-stable.
+Every drive runs offline, deterministically, and isolated via `--workdir "$WD"`.
+
+### Deterministic fixture
+
+`fixtures/fixture.transcript.json` is committed in git as the ground-truth 22-word transcript (`17.90s`). `fixtures/*.mp4` is gitignored:
+- If `espeak-ng` is installed, `bun ./scripts/make-fixture.mjs` generates `fixtures/fixture.mp4`, `landscape.mp4`, `letterboxed.mp4`, and `mixed-framing.mp4`. **Important:** `make-fixture.mjs` also rewrites `fixtures/fixture.transcript.json` with local `espeak-ng` timings — restore `git checkout -- fixtures/fixture.transcript.json` afterwards so the committed ground truth does not drift.
+- If `fixtures/fixture.mp4` is absent and `espeak-ng` is unavailable, `.agents/skills/verify-ossclip/scripts/drive.sh` synthesizes a deterministic `1080x1920 @ 30fps, 17.90s` speech-envelope video inside `$WD` from `fixtures/fixture.transcript.json` using `ffmpeg` alone, leaving `fixtures/` untouched.
+
+### Core CLI drives
 
 ```sh
 WD=$(mktemp -d)
-pnpm ossclip transcribe fixtures/fixture.mp4 \
+
+# 1. Cut + caption planning (offline, ~3-6s)
+bun ./apps/cli/src/index.ts transcribe fixtures/fixture.mp4 \
   --transcript fixtures/fixture.transcript.json \
   --workdir "$WD"
+
+# 2. NLE marker export (both spellings must match)
+bun ./apps/cli/src/index.ts analyze fixtures/fixture.mp4 \
+  --transcript fixtures/fixture.transcript.json \
+  --workdir "$WD/analyze" --out "$WD/cuts.fcpxml"
+
+# 3. Isometric 3D diagram render (offline, deterministic JSON spec)
+bun ./apps/cli/src/index.ts diagram fixtures/call-router-diagram.json \
+  --preview-png "$WD/diagram.png" -o "$WD/diagram.mp4"
+
+# 4. Full native FFmpeg render (offline, ~14s)
+bun ./apps/cli/src/index.ts produce fixtures/fixture.mp4 \
+  --transcript fixtures/fixture.transcript.json \
+  --no-llm --no-open-editor --no-youtube \
+  --workdir "$WD/produce" -o "$WD/out.mp4"
 ```
 
-That is the real `transcribe` command a user runs — the pipeline up to the transcript and cut report, no render.
-It completes in about 2 seconds and writes into `"$WD"/fixture-<hash>/`.
+**Isolation.** Always pass `--workdir "$WD"`. Without `--workdir`, `ossclip` writes into `<input-dir>/.ossclip`, polluting `fixtures/` and breaking determinism for the next run. Two runs with distinct `--workdir` directories (and distinct `--port` values for `ossclip edit`) are completely independent. Never drive a workdir a user is actively editing.
 
-Other fixtures, for framing and crop work: `landscape.mp4` (16:9 source), `letterboxed.mp4`,
-`mixed-framing.mp4`. Regenerate any of them with `pnpm fixture`.
-
-**Isolation.** `--workdir` is the isolation boundary and every drive must pass it. Two runs with different
-workdirs are fully independent. Without it, ossclip writes to `<input dir>/.ossclip`, which pollutes the repo's
-`fixtures/` directory and makes the next run non-deterministic. Never drive a workdir a user is editing in.
-
-**Stable handles.** Assert on the JSON, not on the pretty terminal output. The report text is for humans and its
-wording changes; `production.json` is versioned (`version: 1`).
+**Stable handles.** Assert on versioned JSON (`production.json`, `render-props.json`), XML structure (`cuts.fcpxml`), and `ffprobe` streams/duration — not on prose formatting in terminal output.
 
 ## Evidence
 
-Copy the artifacts out of the workdir before cleanup, into `docs/verification/<date>-<slug>/`:
+Copy proof artifacts out of `$WD` into `docs/verification/<UTC-timestamp>-<mode>/` (or an explicit `--evidence-dir <dir>`) **before** cleanup. `docs/verification/` is gitignored.
 
 | Artifact | What it proves |
 |---|---|
-| `production.json` | The whole decision: `source.probe`, `cleanup`, `transcript`, `analysis.silences`, `cutlist`, `theme`, `render` dimensions. |
-| `render-props.json` | What the renderer would draw: `spans`, `captionLines`, `sceneCues`, `zoomPlan`, `face`, `watermark`. |
-| `report.txt` | The cut report as the user sees it. |
-| `transcript.json` | The transcript actually used. |
-| stdout transcript | Phase timings and the framing/zoom lines, which appear nowhere else. |
+| `doctor.txt` | Preflight environment state (`ffmpeg`, `ffprobe`, runtime, optional tools). |
+| `production.json` | Pipeline decisions: `version: 1`, `source.probe`, `cleanup`, `transcript.words`, `analysis.silences`, `cutlist`, `render` dimensions. |
+| `render-props.json` | Renderer inputs: `spans`, `captionLines`, `outputDurationSec`, `sceneCues`, `zoomPlan`, `face`. |
+| `report.txt` | Human-readable cut report matching `production.json`. |
+| `transcript.json` | Exact transcript consumed by the run. |
+| `stdout.txt` | Full command output, timings, framing/zoom diagnostics. |
+| `cuts.fcpxml` | Exported NLE markers from `analyze` / `analyse`. |
+| `ffprobe.txt` | Video/audio codecs, dimensions, duration, and byte size of rendered `out.mp4` or `diagram.mp4`. |
+| `diagram.png` | Rendered mid-animation preview frame from `ossclip diagram`. |
 
-**Proof standards.** Exercise the real command, not an internal function or a test-only entry point. Capture the
-command and its output together, not just the final file. Verify side effects — the files that landed in the
-workdir — alongside what the terminal printed. Assert on values, not on the run completing: a run that exits 0 and
-produces an empty cutlist is a failure that looks like a pass.
+**Proof standards.**
+- Drive the real CLI command, never internal helper functions or test-only entry points.
+- Capture both the command output and the persisted side effects (`production.json`, `render-props.json`, `cuts.fcpxml`, `out.mp4`).
+- Assert on values, not just exit code 0: an empty cutlist or zero-duration MP4 is a failure even if the process exits 0.
+- For `transcribe`, verify cleanup-level monotonicity (`exact` removes strictly less than `standard`, and `aggressive` removes at least as much as `standard`).
 
-Known-good baseline for the fixture drive above, at `standard` cleanup:
-
-- 22 words injected, source `1080x1920 @ 30fps · 17.90s`
-- 4 cuts, `6.32s` removed of `17.90s` (35.3%), output `11.58s`
-- cut kinds in order: silence, filler, silence, silence
-- `production.json` has `version: 1`, `cleanup: "standard"`, a 7-entry `cutlist`, `render: {width:1080, height:1920, fps:30}`
-- no face detected in 9 sampled frames, so framing falls back to ASSUMED and subject resolves to 3 screen spans
-
-A change that moves any of those numbers is either the change you meant or a regression. Say which, and show the
-before and after. If you did not know the number would move, it is a regression until proven otherwise.
+Known-good baseline for `fixtures/fixture.mp4` + `fixtures/fixture.transcript.json` at `standard` cleanup:
+- Source: `1080x1920 @ 30fps · 17.90s`, 22 injected words
+- `production.json`: `version: 1`, `cleanup: "standard"`, 8-entry `cutlist` (4 `remove`: `silence`, `filler`, `silence`, `silence`; 4 `keep` spans), `render: { width: 1080, height: 1920, fps: 30 }`
+- `render-props.json`: non-empty `spans` and `captionLines`, `outputDurationSec` ~`11.41s`
+- `produce` render: playable `h264` (`1080x1920`) + `aac` MP4 with `ffprobe` duration within `0.3s` of `outputDurationSec` (observed: `11.50s`)
+- Framing: `no face detected in 9 sampled frames` fallback to ASSUMED framing is expected on `fixture.mp4`
 
 ## Cleanup
 
@@ -108,27 +142,30 @@ before and after. If you did not know the number would move, it is a regression 
 rm -rf "$WD"
 ```
 
-Delete only the workdir this run created. Never `rm -rf` inside `fixtures/`, and never kill processes by name —
-these are short-lived foreground commands, so there is nothing to kill.
+If an `ossclip edit` server was started for the run, stop only the PID you started:
 
-Evidence survives cleanup: it lives in `docs/verification/`, outside the workdir, by construction. If the evidence
-was still inside `$WD` when you deleted it, the proof is gone and the run does not count.
+```sh
+kill "$EDIT_PID" 2>/dev/null || true
+wait "$EDIT_PID" 2>/dev/null || true
+```
+
+Never kill processes by name (`pkill`/`killall`), never `rm -rf` inside `fixtures/`, and **never delete the evidence directory** during cleanup. Confirm that proof files remain readable at `$EVIDENCE` after `$WD` is removed.
 
 ## Helpers
 
-`scripts/drive.sh` runs the deterministic path end to end and leaves evidence behind:
+`.agents/skills/verify-ossclip/scripts/drive.sh` is the executable verification harness. It runs doctor, prepares an isolated `$WD` (and deterministic fixture if needed), drives the selected feature(s), runs assertions, saves surviving evidence outside `$WD`, and removes `$WD` on exit (including on failure):
 
 ```sh
-.claude/skills/verify-ossclip/scripts/drive.sh              # evidence -> docs/verification/<timestamp>-fixture/
-.claude/skills/verify-ossclip/scripts/drive.sh landscape    # drive fixtures/landscape.mp4 instead
+.agents/skills/verify-ossclip/scripts/drive.sh doctor
+.agents/skills/verify-ossclip/scripts/drive.sh transcribe              # default fixture + cleanup monotonicity
+.agents/skills/verify-ossclip/scripts/drive.sh transcribe landscape    # drive fixtures/landscape.mp4
+.agents/skills/verify-ossclip/scripts/drive.sh analyze                 # analyze + analyse parity + FCPXML check
+.agents/skills/verify-ossclip/scripts/drive.sh diagram                 # call-router-diagram.json -> MP4 + PNG
+.agents/skills/verify-ossclip/scripts/drive.sh produce                 # full offline FFmpeg render + ffprobe check
+.agents/skills/verify-ossclip/scripts/drive.sh all                     # run full offline verification suite
+.agents/skills/verify-ossclip/scripts/drive.sh all --evidence-dir /tmp/ossclip-proof
 ```
-
-It runs doctor, drives `transcribe`, copies the artifacts out, prints the assertions above with PASS/FAIL, and
-removes the workdir. Read it before trusting it; it is 40 lines.
 
 ## Feature map
 
-`features/README.md` indexes what a user can actually do. A proof that drives only `transcribe` is incomplete when
-the change touched rendering, captions, or the cover. Check the map before claiming a change is verified.
-
-Keep the map honest with `/maintain-verification-skill`.
+[`features/README.md`](./features/README.md) indexes the mapped user-facing features. A proof that drives only `transcribe` is incomplete when a change touched rendering, NLE export, diagrams, or the web editor. Keep the map up to date with `/maintain-verification-skill`.
