@@ -59,7 +59,6 @@ export interface EditServerOptions {
   port?: number;
   pageDir?: string;
   recentDir?: string;
-  allowedHosts?: Set<string>;
   generateThumbnail?: (o: GenerateThumbnailImageOptions) => Promise<Uint8Array>;
   loadCfg?: EditLoadCfg;
   publishEnv?: NodeJS.ProcessEnv;

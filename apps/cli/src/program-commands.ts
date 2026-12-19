@@ -326,9 +326,8 @@ export function registerSecondaryCommands(
     .argument("[workdir]", "a work directory containing render-props.json")
     .option("--port <n>", "port to listen on", (v) => Number.parseInt(v, 10), 5174)
     .option("--no-open", "do not open a browser")
-    .option("--tunnel", "expose the editor via a Cloudflare Quick Tunnel (cloudflared) and print the public review URL", false)
     .action(async (workdir: string | undefined, opts, command: Command) => {
-      const { startEditServer, resolveEditorPageDir } = await import("./edit");
+      const { resolveEditorPageDir } = await import("./edit");
       const pageDir = resolveEditorPageDir();
       if (pageDir === null) {
         throw new Error(
@@ -339,31 +338,12 @@ export function registerSecondaryCommands(
       const target =
         workdir === undefined ? undefined : await resolveWorkdirArgument(workdir, "edit");
 
-      let url: string | null;
-      if (opts.tunnel === true) {
-        const { startCloudflareTunnel } = await import("./edit-tunnel");
-        const allowedHosts = new Set<string>();
-        const server = await startEditServer(target, { port: opts.port, pageDir, allowedHosts });
-        console.log(`▸ editor at ${server.url}`);
-        const tunnel = await startCloudflareTunnel(server.url).catch((err: unknown) => {
-          server.close();
-          throw err;
-        });
-        allowedHosts.add(tunnel.hostname);
-        console.log(`▸ tunnel: ${tunnel.url}`);
-        const closeAll = (): void => { tunnel.close(); server.close(); };
-        process.once("SIGINT", () => { closeAll(); process.exit(0); });
-        process.once("SIGTERM", () => { closeAll(); process.exit(0); });
-        process.once("exit", closeAll);
-        url = server.url;
-      } else {
-        const { launchEditorServer } = await import("./interactive/offer-editor");
-        url = await launchEditorServer(
-          target,
-          { port: opts.port, pinned: command.getOptionValueSource("port") === "cli" },
-          pageDir,
-        );
-      }
+      const { launchEditorServer } = await import("./interactive/offer-editor");
+      const url = await launchEditorServer(
+        target,
+        { port: opts.port, pinned: command.getOptionValueSource("port") === "cli" },
+        pageDir,
+      );
       if (url === null) return;
       if (opts.open) {
         const { openInBrowser } = await import("./open");

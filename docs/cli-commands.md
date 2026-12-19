@@ -304,7 +304,7 @@ ossclip combine <video> <audio> [-o <path>]
 Starts the local HTTP server and opens the interactive browser-based timeline, transcript, caption, graphic, overlay, redaction, cover, and publish editor.
 
 ```sh
-ossclip edit [workdir] [--port <n>] [--no-open] [--tunnel]
+ossclip edit [workdir] [--port <n>] [--no-open]
 ```
 
 **Arguments:**
@@ -313,9 +313,22 @@ ossclip edit [workdir] [--port <n>] [--no-open] [--tunnel]
 **Options:**
 - `--port <n>`: Port to listen on (default: `5174`). When explicitly passed, refuses to silently switch ports if busy.
 - `--no-open`: Start the server without opening a browser window.
-- `--tunnel`: Expose the editor via a Cloudflare Quick Tunnel (`cloudflared`) and print a public review URL.
 
-*Note:* In a source checkout, run `pnpm build` (or `pnpm --filter @ossclip/editor build`) once before running `ossclip edit`.
+*Note:* In a source checkout, run `bun run build` (or `bun --filter @ossclip/editor build`) once before running `ossclip edit`.
+
+#### Standalone single-file HTML editor (`bun run build:standalone`)
+
+To use the full web editor in static environments (such as Gemini Canvas or a saved `.html` file) without running a live server, build a self-contained HTML bundle:
+
+```sh
+bun run build:standalone [--workdir <dir>] [--embed-video] [-o <out.html>]
+```
+
+- `--workdir <dir>` (`-w`): Optional workdir to preload (`render-props.json`, `overrides.json`, `transcript.json`).
+- `--embed-video`: Optional flag to inline a lightweight 360p preview proxy of the workdir's video.
+- `-o <out.html>` (`--out`): Output HTML path (default: `apps/editor/dist/ossclip-standalone.html`).
+
+The standalone editor includes a docked top bar to stream long local videos or workdir folders directly from disk (`showDirectoryPicker` / `webkitdirectory` / local video picker), save `overrides.json` back to disk when read/write access is granted, or download/copy `overrides.json` for local CLI rendering.
 
 ---
 
@@ -562,5 +575,5 @@ The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when ins
 | `ve iconify <query> [--json]` / `ve iconify-fetch <id>` | Search Iconify for brand logos/icons and download SVGs locally for `scenes.json` or overlays. |
 | `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
 | `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
-| `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir> --tunnel`. |
+| `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir>` or `bun run build:standalone --workdir <workdir> -o editor.html`. |
 | `ve produce <input> --no-llm --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path> --clip-window <start:end>` | Fully deterministic render with zero internal LLM calls. |

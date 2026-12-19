@@ -32,18 +32,8 @@ function hostnameOf(value: string, asOrigin: boolean): string | null {
   }
 }
 
-function isAllowedHost(
-  hostname: string | null,
-  extraAllowedHosts?: ReadonlySet<string>,
-): boolean {
-  if (hostname === null) return false;
-  if (LOOPBACK_HOSTNAMES.has(hostname)) return true;
-  if (extraAllowedHosts === undefined) return false;
-  if (extraAllowedHosts.has(hostname)) return true;
-  for (const allowed of extraAllowedHosts) {
-    if (allowed.toLowerCase() === hostname) return true;
-  }
-  return false;
+function isAllowedHost(hostname: string | null): boolean {
+  return hostname !== null && LOOPBACK_HOSTNAMES.has(hostname);
 }
 
 export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
@@ -56,10 +46,9 @@ export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
  */
 export function checkEditRequest(
   headers: { host?: string; origin?: string },
-  extraAllowedHosts?: ReadonlySet<string>,
 ): EditRequestVerdict {
   const host = headers.host === undefined ? null : hostnameOf(headers.host, false);
-  if (!isAllowedHost(host, extraAllowedHosts)) {
+  if (!isAllowedHost(host)) {
     return {
       ok: false,
       reason: `refused: Host "${headers.host ?? ""}" is not this machine (DNS rebinding guard)`,
@@ -68,7 +57,7 @@ export function checkEditRequest(
   if (headers.origin !== undefined) {
     // "null" (a sandboxed iframe, a file:// page) parses to no hostname we accept.
     const origin = hostnameOf(headers.origin, true);
-    if (!isAllowedHost(origin, extraAllowedHosts)) {
+    if (!isAllowedHost(origin)) {
       return {
         ok: false,
         reason: `refused: request from another site (Origin "${headers.origin}")`,
