@@ -48,7 +48,7 @@ function evalTransferTable(table: readonly number[], x: number): number {
  * `ColorGradeFilterDefs` (`feComponentTransfer` table lookup followed by 5x4
  * `feColorMatrix`), using standard B-major -> G -> R loop order.
  */
-export function generateColorGradeCubeLut(
+function generateColorGradeCubeLut(
   grade: ColorGradeProps,
   size: number = DEFAULT_LUT_SIZE,
 ): string {

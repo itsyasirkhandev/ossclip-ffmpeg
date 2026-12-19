@@ -144,7 +144,7 @@ export function computePopoverPosition(input: PopoverPositionInput): PopoverPosi
   };
 }
 
-export function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
+function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
   const popover = el as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
   if (typeof popover?.showPopover !== "function") return;
   try {

@@ -50,9 +50,7 @@ export {
   RecordedCommandSchema,
   buildCoverRender,
   coverBannerText,
-  coverDestination,
-  coverFrameSource,
-  coverTextHold,
+      coverTextHold,
   parseCoverFlags,
   provenanceVideoPath,
   readRecordedCommand,
@@ -73,7 +71,7 @@ export async function createCoverFaceDetector(): Promise<
   };
 }
 
-export const CoverRenderPropsSchema = z.object({
+const CoverRenderPropsSchema = z.object({
   theme: ThemeSchema.optional(),
   settings: z.object({ width: z.number(), height: z.number() }).optional(),
   /** The take's whole-frame subject, for a re-pick's scoring — "screen"

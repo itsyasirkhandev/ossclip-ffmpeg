@@ -306,7 +306,7 @@ async function visitSite(
  * The domain is the one the flag gave, not the host a redirect reached,
  * because it is what the author sees on the chip.
  */
-export function homepageNote(domain: string, e: unknown): string {
+function homepageNote(domain: string, e: unknown): string {
   if (e instanceof LibraryAddError) {
     if (e.kind === "timeout") return "site timed out";
     if (e.kind === "status" && e.status !== undefined) return `${domain} answered ${e.status}`;

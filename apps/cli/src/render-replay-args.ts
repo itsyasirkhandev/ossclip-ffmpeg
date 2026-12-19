@@ -24,7 +24,7 @@ import { join } from "node:path";
 /** The reviewed plan the editor pins for a render (see the module docstring).
  * Its own name, never `scenes-<key>.json`: those are keyed to a beat sheet
  * this render may no longer match. */
-export const REVIEWED_SCENES_BASENAME = "scenes-reviewed.json";
+const REVIEWED_SCENES_BASENAME = "scenes-reviewed.json";
 
 export function renderReplayArgs(
   recorded: readonly string[],

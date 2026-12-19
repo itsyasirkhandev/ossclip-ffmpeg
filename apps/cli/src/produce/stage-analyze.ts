@@ -263,7 +263,7 @@ const CUT_BOUNDARY_TOLERANCE_SEC = 0.05;
  * True when a repair span meaningfully overlaps or straddles a removed cut,
  * ignoring small (<=50ms) Whisper timestamp bleed into an adjacent pause cut.
  */
-export function isRepairSpanCut(
+function isRepairSpanCut(
   cutlist: readonly Segment[],
   startSec: number,
   endSec: number,

@@ -34,7 +34,6 @@ export const CLIP_CONTENT = "not-a-real-video";
 export const SHARED_RECENTS = join(tmpdir(), "ossclip-test-recents");
 
 export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
-export const GIF = Buffer.from("GIF89a\x01\x00\x01\x00\x00\x00\x00;", "latin1");
 export const SVG = Buffer.from(`<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`);
 
 export async function fixtureWorkdir(prefix = "ossclip-edit-"): Promise<string> {
@@ -86,49 +85,4 @@ export async function writeLibrary(
       entries: entries.map((e) => ({ id: e.id, file: `${e.id}.${e.ext ?? "png"}`, names: e.names, kind: "logo" })),
     }),
   );
-}
-
-const PUBLISH_FIXTURE_PACK = {
-  titles: ["How agents actually work", "5 agent mistakes", "Agents in 8 minutes"],
-  description: "d",
-  hashtags: ["#agents"],
-  tags: [],
-  linkedinPost: "authored linkedin post",
-};
-
-export const PUBLISH_TEST_ENV = { OSSCLIP_POSTIZ_API_KEY: "sekret" } as NodeJS.ProcessEnv;
-export const PUBLISH_TEST_CFG = () => ({ postizUrl: "https://p.example.com" });
-export const FAKE_PROBE = { duration: 60, width: 1920, height: 1080, fps: 30, hasAudio: true };
-export const probeVideoStub = async (): Promise<typeof FAKE_PROBE> => FAKE_PROBE;
-
-export const passthroughDelivery = async (
-  _tools: unknown,
-  _workdir: string,
-  masterPath: string,
-): Promise<{ path: string; encoded: boolean; probe: typeof FAKE_PROBE }> => ({
-  path: masterPath,
-  encoded: false,
-  probe: FAKE_PROBE,
-});
-
-export const jsonRes = (status: number, body: unknown): Response =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-
-export async function publishWorkdir(): Promise<{ dir: string; out: string }> {
-  const dir = await fixtureWorkdir();
-  const out = join(dir, "final.mp4");
-  await writeFile(out, "rendered");
-  await writeFile(join(dir, "youtube-aaaaaaaa.json"), JSON.stringify(PUBLISH_FIXTURE_PACK));
-  await writeFile(
-    join(dir, "command.json"),
-    JSON.stringify({
-      execPath: process.execPath,
-      execArgv: [],
-      script: join(dir, "recorded.cjs"),
-      args: ["produce", "in.mp4"],
-      cwd: dir,
-      out,
-    }),
-  );
-  return { dir, out };
 }

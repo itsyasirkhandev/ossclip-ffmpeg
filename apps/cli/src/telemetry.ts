@@ -32,7 +32,7 @@ import { CONFIG_DIR } from "@ossclip/core";
  * hermetic-suite tests in telemetry.test.ts. Typed `string`, not the literal,
  * so the `=== POSTHOG_PLACEHOLDER` checks stay ordinary comparisons.
  */
-export const POSTHOG_PLACEHOLDER = "phc_REPLACE_ME";
+const POSTHOG_PLACEHOLDER = "phc_REPLACE_ME";
 const PUBLIC_POSTHOG_INGEST_TOKEN = "phc_B8y7hMMmHYVEmkUfiLfuBcWoWM5GjbnaT9oBZLZnyPB3";
 function resolvePosthogKey(): string {
   const override = process.env.POSTHOG_API_KEY;
@@ -67,7 +67,7 @@ const freshDefaults = () => ({
  * and an outer `.catch` so a document that isn't even an object resets whole
  * — a corrupt state file must never crash the CLI it is riding in.
  */
-export const TelemetryStateSchema = z
+const TelemetryStateSchema = z
   .object({
     anonymousId: z.string().min(1).catch(() => randomUUID()),
     enabled: z.boolean().catch(true),
@@ -79,7 +79,7 @@ export const TelemetryStateSchema = z
   .catch(freshDefaults);
 export type TelemetryState = z.infer<typeof TelemetryStateSchema>;
 
-export function defaultTelemetryState(): TelemetryState {
+function defaultTelemetryState(): TelemetryState {
   return freshDefaults();
 }
 
@@ -105,7 +105,7 @@ export function telemetryOffReason(
   return null;
 }
 
-export function telemetryDisabled(
+function telemetryDisabled(
   env: NodeJS.ProcessEnv,
   state: { enabled: boolean },
   apiKey: string = POSTHOG_KEY,
@@ -131,7 +131,7 @@ const FORBIDDEN_PROP_KEYS = [
   "text",
 ] as const;
 
-export function assertSafeProps(props: Record<string, unknown>): void {
+function assertSafeProps(props: Record<string, unknown>): void {
   for (const key of Object.keys(props)) {
     const lower = key.toLowerCase();
     for (const forbidden of FORBIDDEN_PROP_KEYS) {
@@ -145,7 +145,7 @@ export function assertSafeProps(props: Record<string, unknown>): void {
   }
 }
 
-export interface EventContext {
+interface EventContext {
   anonymousId: string;
   version: string;
   platform: string;
@@ -328,7 +328,7 @@ function buildEventContext(
   };
 }
 
-export class Telemetry {
+class Telemetry {
   private readonly events: CaptureEvent[] = [];
   private readonly ctx: EventContext;
 

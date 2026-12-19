@@ -17,9 +17,9 @@ import { rankSuggestions, scanLikelyDirs, type Suggestion } from "./suggest-inpu
  * "Browse for a folder" happily returns a folder with no video in it.
  */
 
-export const BROWSE_FILE = "__browse_file__";
-export const BROWSE_FOLDER = "__browse_folder__";
-export const TYPE_PATH = "__type_path__";
+const BROWSE_FILE = "__browse_file__";
+const BROWSE_FOLDER = "__browse_folder__";
+const TYPE_PATH = "__type_path__";
 
 export type InputSource = "suggestion" | "picker" | "typed";
 
@@ -34,7 +34,7 @@ export type InputSource = "suggestion" | "picker" | "typed";
  * was never extension-checked either, and ossclip accepts whatever ffmpeg can
  * read — a list would reject legitimate containers.
  */
-export function validateInputPath(v: string | undefined): string | undefined {
+function validateInputPath(v: string | undefined): string | undefined {
   if (!v) return "a path is required";
   if (!existsSync(v)) return `no such path: ${v}`;
   const st = statSync(v);
@@ -42,7 +42,7 @@ export function validateInputPath(v: string | undefined): string | undefined {
   return undefined;
 }
 
-export function inputChoices(
+function inputChoices(
   suggestions: Suggestion[],
   canBrowse: boolean,
 ): { value: string; label: string; hint?: string }[] {

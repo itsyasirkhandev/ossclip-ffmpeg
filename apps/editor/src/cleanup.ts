@@ -77,7 +77,7 @@ export const REMOVAL_REASON_COLOR: Record<RemovalReason, string> = {
 /** A `remove` span the producer wrote without a reason — the schema allows
  * it, so the display must too. Neutral grey, matching the ghost/plain-label
  * grey family rather than inventing a seventh reason hue. */
-export const REMOVAL_NO_REASON_COLOR = "#8a8a95";
+const REMOVAL_NO_REASON_COLOR = "#8a8a95";
 
 /** "pause · 2.3s removed" — reason first (the fact the colour encodes),
  * duration in SOURCE seconds (output duration of a removal is zero by
