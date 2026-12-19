@@ -260,17 +260,22 @@ function parseHeaderLine(
     bg: "transparent",
   };
 
+  const numBounds: Readonly<Record<string, readonly ["fps" | "duration", number, number]>> = {
+    fps: ["fps", 1, 120],
+    duration: ["duration", Number.EPSILON, 120],
+  };
   const applyHeader = (key: string, val: string): void => {
     if (key === "bg") {
       header.bg = val;
       return;
     }
+    const spec = numBounds[key];
     const n = parseNumberStrict(val);
-    const validFps = key === "fps" && n !== undefined && n >= 1 && n <= 120;
-    const validDur = key === "duration" && n !== undefined && n > 0 && n <= 120;
-    if (validFps) header.fps = n;
-    else if (validDur) header.duration = n;
-    else errors.push({ line, message: `Invalid header option '${key}=${val}'.` });
+    if (spec && n !== undefined && n >= spec[1] && n <= spec[2]) {
+      header[spec[0]] = n;
+      return;
+    }
+    errors.push({ line, message: `Invalid header option '${key}=${val}'.` });
   };
   forEachKv(tokens, 2, line, errors, applyHeader);
   return header;
@@ -494,22 +499,26 @@ function processBodyLine(state: ParserState, head: string, tokens: readonly stri
   state.errors.push({ line: lineNum, message: `Unknown or misplaced directive '${head}'.` });
 }
 
+function processHeaderOrSfx(state: ParserState, head: string, tokens: readonly string[], lineNum: number): boolean {
+  if (head === "canvas" || head === "video") {
+    if (state.header) state.errors.push({ line: lineNum, message: "Duplicate header line." });
+    else state.header = parseHeaderLine(tokens, lineNum, state.errors);
+    return true;
+  }
+  if (head === "sfx") {
+    const cue = parseSfxLine(tokens, lineNum, state.errors);
+    if (cue) state.sfx.push(cue);
+    return true;
+  }
+  return false;
+}
+
 function processLine(state: ParserState, rawLine: string, lineNum: number): void {
   const trimmed = rawLine.trim();
   if (!trimmed || trimmed.startsWith("#")) return;
   const tokens = tokenizeLine(trimmed);
   const head = tokens[0];
-  if (!head) return;
-  if (head === "canvas" || head === "video") {
-    if (state.header) state.errors.push({ line: lineNum, message: "Duplicate header line." });
-    else state.header = parseHeaderLine(tokens, lineNum, state.errors);
-    return;
-  }
-  if (head === "sfx") {
-    const cue = parseSfxLine(tokens, lineNum, state.errors);
-    if (cue) state.sfx.push(cue);
-    return;
-  }
+  if (!head || processHeaderOrSfx(state, head, tokens, lineNum)) return;
   if (!state.header) {
     state.errors.push({ line: lineNum, message: "First line must be 'canvas WxH ...'." });
     return;

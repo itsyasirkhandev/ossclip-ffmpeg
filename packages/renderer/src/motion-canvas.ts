@@ -77,47 +77,54 @@ function formatCounterText(raw: string, value: number): string {
   return raw.replaceAll("{}", Number.isInteger(value) ? String(value) : value.toFixed(1));
 }
 
-function drawTextElement(s: DrawState): void {
-  const label = formatCounterText(s.el.text ?? "", propVal(s, "value", 0));
-  if (!label) return;
-  const { ctx, el, theme } = s;
-  const x = propVal(s, "x", 0);
-  const y = propVal(s, "y", 0);
-  const size = propVal(s, "size", 64);
-  const tracking = propVal(s, "tracking", 0);
+function alignStartX(align: MotionElement["align"], x: number, totalWidth: number): number {
+  if (align === "left") return x;
+  return align === "right" ? x - totalWidth : x - totalWidth / 2;
+}
+
+function drawTextGlyphs(s: DrawState, chars: readonly string[], startX: number, y: number, tracking: number): void {
   const stagger = propVal(s, "stagger", 0);
   const rise = propVal(s, "rise", 0);
   const ldur = Math.max(0.05, propVal(s, "ldur", 0.5));
   const lstart = propVal(s, "lstart", propVal(s, "from", 0));
+  const baseAlpha = s.ctx.globalAlpha;
+  let cursorX = startX;
+  for (let i = 0; i < chars.length; i += 1) {
+    const ch = chars[i] ?? "";
+    const eased = stagger > 0
+      ? applyMotionEase(s.el.lease, (s.timeSec - s.repeatIdx * s.repeatDt - (lstart + i * stagger)) / ldur)
+      : 1;
+    s.ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, eased));
+    s.ctx.fillText(ch, cursorX, y + rise * (1 - eased));
+    cursorX += s.ctx.measureText(ch).width + tracking;
+  }
+}
+
+function drawTextElement(s: DrawState): void {
+  const label = formatCounterText(s.el.text ?? "", propVal(s, "value", 0));
+  if (!label) return;
+  const { ctx, el, theme } = s;
+  const size = propVal(s, "size", 64);
+  const y = propVal(s, "y", 0);
+  const tracking = propVal(s, "tracking", 0);
   const reveal = propVal(s, "reveal", 1);
 
-  const family = el.mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
-  ctx.font = `${el.fontWeight ?? 700} ${size}px ${family}`;
+  ctx.font = `${el.fontWeight ?? 700} ${size}px ${el.mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif'}`;
   ctx.fillStyle = resolveColor(el.fill, theme, theme.fg);
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
 
   const chars = Array.from(label);
   const totalWidth = ctx.measureText(label).width + Math.max(0, chars.length - 1) * tracking;
-  let cursorX = el.align === "left" ? x : el.align === "right" ? x - totalWidth : x - totalWidth / 2;
+  const startX = alignStartX(el.align, propVal(s, "x", 0), totalWidth);
 
   ctx.save();
   if (reveal < 0.999) {
     ctx.beginPath();
-    ctx.rect(cursorX - 8, y - size, (totalWidth + 16) * Math.max(0, reveal), size * 2);
+    ctx.rect(startX - 8, y - size, (totalWidth + 16) * Math.max(0, reveal), size * 2);
     ctx.clip();
   }
-  const baseAlpha = ctx.globalAlpha;
-  for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i] ?? "";
-    const eased =
-      stagger > 0
-        ? applyMotionEase(el.lease, (s.timeSec - s.repeatIdx * s.repeatDt - (lstart + i * stagger)) / ldur)
-        : 1;
-    ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, eased));
-    ctx.fillText(ch, cursorX, y + rise * (1 - eased));
-    cursorX += ctx.measureText(ch).width + tracking;
-  }
+  drawTextGlyphs(s, chars, startX, y, tracking);
   ctx.restore();
 }
 
@@ -248,6 +255,26 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
   rays: drawRays,
 };
 
+function isWithinWindow(el: MotionElement, effTime: number): boolean {
+  if (el.props.from !== undefined && effTime < el.props.from) return false;
+  if (el.props.to !== undefined && effTime > el.props.to) return false;
+  return true;
+}
+
+function applyElementTransform(s: DrawState): void {
+  if (s.el.kind === "repeat") return;
+  const scale = propVal(s, "scale", 1);
+  const rotate = propVal(s, "rotate", 0);
+  if (scale === 1 && rotate === 0) return;
+  const isGroup = s.el.kind === "group";
+  const px = propVal(s, "px", isGroup ? s.sceneW / 2 : propVal(s, "x", 0));
+  const py = propVal(s, "py", isGroup ? s.sceneH / 2 : propVal(s, "y", 0));
+  s.ctx.translate(px, py);
+  s.ctx.rotate((rotate * Math.PI) / 180);
+  s.ctx.scale(scale, scale);
+  s.ctx.translate(-px, -py);
+}
+
 function drawElement(
   ctx: SKRSContext2D,
   el: MotionElement,
@@ -258,26 +285,14 @@ function drawElement(
   repeatIdx = 0,
   repeatDt = 0,
 ): void {
-  const effTime = timeSec - repeatIdx * repeatDt;
-  if ((el.props.from !== undefined && effTime < el.props.from) || (el.props.to !== undefined && effTime > el.props.to)) {
-    return;
-  }
+  if (!isWithinWindow(el, timeSec - repeatIdx * repeatDt)) return;
   const s: DrawState = { ctx, el, timeSec, sceneW, sceneH, theme, repeatIdx, repeatDt };
   const opacity = Math.max(0, Math.min(1, propVal(s, "opacity", 1)));
   if (opacity <= 0.001) return;
 
   ctx.save();
   ctx.globalAlpha *= opacity;
-  const scale = propVal(s, "scale", 1);
-  const rotate = propVal(s, "rotate", 0);
-  if (el.kind !== "repeat" && (scale !== 1 || rotate !== 0)) {
-    const px = propVal(s, "px", el.kind === "group" ? sceneW / 2 : propVal(s, "x", 0));
-    const py = propVal(s, "py", el.kind === "group" ? sceneH / 2 : propVal(s, "y", 0));
-    ctx.translate(px, py);
-    ctx.rotate((rotate * Math.PI) / 180);
-    ctx.scale(scale, scale);
-    ctx.translate(-px, -py);
-  }
+  applyElementTransform(s);
   ELEMENT_HANDLERS[el.kind](s);
   ctx.restore();
 }
