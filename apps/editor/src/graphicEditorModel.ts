@@ -69,18 +69,26 @@ function isAddedOffered(component: string): component is AddedOffered {
  * prefills with `selectedText` if it fits the field's max length; lists start
  * empty; choices and numbers start unset.
  */
+function initialTextValue(selectedText: string, max: number, canPrefill: boolean): string {
+  return canPrefill && selectedText.length <= max ? selectedText : "";
+}
+
+function initialFieldValue(
+  field: AddFormField,
+  selectedText: string,
+  canPrefill: boolean,
+): unknown {
+  if (field.kind === "text") return initialTextValue(selectedText, field.max, canPrefill);
+  if (field.kind === "list" || field.kind === "messages") return [];
+  return undefined;
+}
+
 function initialAddValues(component: AddedOffered, selectedText: string): Record<string, unknown> {
   let prefilled = false;
   const values: Record<string, unknown> = {};
   for (const f of addFormFieldsFor(component)) {
-    if (f.kind === "text") {
-      values[f.key] = !prefilled && selectedText.length <= f.max ? selectedText : "";
-      prefilled = true;
-    } else if (f.kind === "list" || f.kind === "messages") {
-      values[f.key] = [];
-    } else {
-      values[f.key] = undefined;
-    }
+    values[f.key] = initialFieldValue(f, selectedText, !prefilled);
+    if (f.kind === "text") prefilled = true;
   }
   return values;
 }

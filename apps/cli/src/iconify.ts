@@ -77,6 +77,20 @@ function iconifyDisplayName(id: string): string {
     .join(" ");
 }
 
+function appendIconifyHeight(params: URLSearchParams, rawHeight: number | undefined): void {
+  const height = rawHeight ?? DEFAULT_SVG_HEIGHT;
+  if (height > 0 && Number.isFinite(height)) params.set("height", String(Math.round(height)));
+}
+
+function appendIconifyColor(params: URLSearchParams, rawColor: string | undefined): void {
+  const trimmed = rawColor?.trim();
+  if (!trimmed) return;
+  if (!isValidHexColor(rawColor!)) {
+    throw new LibraryAddError(`invalid hex color: "${rawColor}"`);
+  }
+  params.set("color", trimmed);
+}
+
 function iconifySvgUrl(
   id: string,
   opts: { color?: string; height?: number } = {},
@@ -84,14 +98,8 @@ function iconifySvgUrl(
   const parsed = parseIconifyId(id);
   if (!parsed) throw new LibraryAddError(`invalid Iconify icon id: "${id}"`);
   const params = new URLSearchParams();
-  const height = opts.height ?? DEFAULT_SVG_HEIGHT;
-  if (height > 0 && Number.isFinite(height)) params.set("height", String(Math.round(height)));
-  if (opts.color !== undefined && opts.color.trim() !== "") {
-    if (!isValidHexColor(opts.color)) {
-      throw new LibraryAddError(`invalid hex color: "${opts.color}"`);
-    }
-    params.set("color", opts.color.trim());
-  }
+  appendIconifyHeight(params, opts.height);
+  appendIconifyColor(params, opts.color);
   const qs = params.toString();
   return `${ICONIFY_API_BASE}/${parsed.prefix}/${parsed.name}.svg${qs ? `?${qs}` : ""}`;
 }
