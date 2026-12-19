@@ -260,20 +260,19 @@ function parseHeaderLine(
     bg: "transparent",
   };
 
-  forEachKv(tokens, 2, line, errors, (key, val) => {
+  const applyHeader = (key: string, val: string): void => {
     if (key === "bg") {
       header.bg = val;
       return;
     }
     const n = parseNumberStrict(val);
-    if (key === "fps" && n !== undefined && n >= 1 && n <= 120) {
-      header.fps = n;
-    } else if (key === "duration" && n !== undefined && n > 0 && n <= 120) {
-      header.duration = n;
-    } else {
-      errors.push({ line, message: `Invalid header option '${key}=${val}'.` });
-    }
-  });
+    const validFps = key === "fps" && n !== undefined && n >= 1 && n <= 120;
+    const validDur = key === "duration" && n !== undefined && n > 0 && n <= 120;
+    if (validFps) header.fps = n;
+    else if (validDur) header.duration = n;
+    else errors.push({ line, message: `Invalid header option '${key}=${val}'.` });
+  };
+  forEachKv(tokens, 2, line, errors, applyHeader);
   return header;
 }
 
@@ -308,6 +307,38 @@ function parseSfxLine(
   return cue;
 }
 
+interface TrackDraft {
+  readonly keys: MotionKeyframe[];
+  ease: MotionEase;
+  dt: number;
+}
+
+function applyKeyframeToken(tok: string, line: number, draft: TrackDraft, errors: MotionValidationError[]): void {
+  const [rawT = "", rawV = ""] = tok.split(":");
+  const time = parseNumberStrict(rawT);
+  const value = parseNumberStrict(rawV);
+  if (time !== undefined && value !== undefined) draft.keys.push({ time, value });
+  else errors.push({ line, message: `Invalid keyframe '${tok}' (expected time:value).` });
+}
+
+function applyTrackToken(tok: string, line: number, draft: TrackDraft, errors: MotionValidationError[]): void {
+  if (tok.startsWith("dt=")) {
+    const n = parseNumberStrict(tok.slice(3));
+    if (n !== undefined) draft.dt = n;
+    else errors.push({ line, message: `Invalid dt value '${tok}'.` });
+    return;
+  }
+  if (tok.includes(":")) {
+    applyKeyframeToken(tok, line, draft, errors);
+    return;
+  }
+  if (isMotionEase(tok)) {
+    draft.ease = tok;
+    return;
+  }
+  errors.push({ line, message: `Unknown track token or easing '${tok}'.` });
+}
+
 function parseTrackLine(
   tokens: readonly string[],
   line: number,
@@ -318,34 +349,61 @@ function parseTrackLine(
     errors.push({ line, message: `Unknown track property '${prop ?? ""}'.` });
     return undefined;
   }
-  const keys: MotionKeyframe[] = [];
-  let ease: MotionEase = "linear";
-  let dt = 0;
-
+  const draft: TrackDraft = { keys: [], ease: "linear", dt: 0 };
   for (let i = 1; i < tokens.length; i += 1) {
-    const tok = tokens[i] ?? "";
-    if (tok.startsWith("dt=")) {
-      const n = parseNumberStrict(tok.slice(3));
-      if (n !== undefined) dt = n;
-      else errors.push({ line, message: `Invalid dt value '${tok}'.` });
-    } else if (tok.includes(":")) {
-      const [rawT = "", rawV = ""] = tok.split(":");
-      const time = parseNumberStrict(rawT);
-      const value = parseNumberStrict(rawV);
-      if (time !== undefined && value !== undefined) keys.push({ time, value });
-      else errors.push({ line, message: `Invalid keyframe '${tok}' (expected time:value).` });
-    } else if (isMotionEase(tok)) {
-      ease = tok;
-    } else {
-      errors.push({ line, message: `Unknown track token or easing '${tok}'.` });
-    }
+    applyTrackToken(tokens[i] ?? "", line, draft, errors);
   }
-  if (keys.length === 0) {
+  if (draft.keys.length === 0) {
     errors.push({ line, message: `Track '${prop}' requires at least one time:value keyframe.` });
     return undefined;
   }
-  keys.sort((a, b) => a.time - b.time);
-  return { prop, keys, ease, dt };
+  draft.keys.sort((a, b) => a.time - b.time);
+  return { prop, keys: draft.keys, ease: draft.ease, dt: draft.dt };
+}
+
+const ELEMENT_META_SETTERS: Readonly<Record<string, (el: MotionElement, val: string) => boolean>> = {
+  fill: (el, val) => {
+    el.fill = val;
+    return true;
+  },
+  stroke: (el, val) => {
+    const n = parseNumberStrict(val);
+    if (n !== undefined) el.strokeWidth = n;
+    else el.stroke = val;
+    return true;
+  },
+  align: (el, val) => {
+    if (!isAlign(val)) return false;
+    el.align = val;
+    return true;
+  },
+  lease: (el, val) => {
+    if (!isMotionEase(val)) return false;
+    el.lease = val;
+    return true;
+  },
+  mono: (el, val) => {
+    el.mono = val === "true" || val === "1";
+    return true;
+  },
+};
+
+function applyNumericOption(el: MotionElement, key: string, val: string): boolean {
+  const num = parseNumberStrict(val);
+  if (num === undefined) return false;
+  if (key === "strokeWidth") {
+    el.strokeWidth = num;
+    return true;
+  }
+  if (key === "weight") {
+    el.fontWeight = num;
+    return true;
+  }
+  if (isNumericProp(key)) {
+    el.props[key] = num;
+    return true;
+  }
+  return false;
 }
 
 function applyElementOption(
@@ -355,35 +413,9 @@ function applyElementOption(
   line: number,
   errors: MotionValidationError[],
 ): void {
-  if (key === "fill") {
-    el.fill = val;
-    return;
-  }
-  if (key === "stroke") {
-    const n = parseNumberStrict(val);
-    if (n !== undefined) el.strokeWidth = n;
-    else el.stroke = val;
-    return;
-  }
-  if (key === "align" && isAlign(val)) {
-    el.align = val;
-    return;
-  }
-  if (key === "lease" && isMotionEase(val)) {
-    el.lease = val;
-    return;
-  }
-  if (key === "mono") {
-    el.mono = val === "true" || val === "1";
-    return;
-  }
-  const num = parseNumberStrict(val);
-  if (num !== undefined && (key === "strokeWidth" || key === "weight" || isNumericProp(key))) {
-    if (key === "strokeWidth") el.strokeWidth = num;
-    else if (key === "weight") el.fontWeight = num;
-    else el.props[key] = num;
-    return;
-  }
+  const metaSetter = ELEMENT_META_SETTERS[key];
+  if (metaSetter?.(el, val)) return;
+  if (applyNumericOption(el, key, val)) return;
   errors.push({ line, message: `Invalid property '${key}=${val}' on '${el.kind}'.` });
 }
 
@@ -431,13 +463,43 @@ interface ParserState {
   readonly errors: MotionValidationError[];
 }
 
+function popIndentStack(stack: ParserState["stack"], indent: number): { indent: number; el: MotionElement } | undefined {
+  while (stack.length > 0) {
+    const last = stack[stack.length - 1];
+    if (!last || last.indent < indent) break;
+    stack.pop();
+  }
+  return stack[stack.length - 1];
+}
+
+function attachElement(state: ParserState, top: { indent: number; el: MotionElement } | undefined, indent: number, el: MotionElement): void {
+  const isContainer = top && (top.el.kind === "group" || top.el.kind === "repeat");
+  if (isContainer) top.el.children.push(el);
+  else state.roots.push(el);
+  state.stack.push({ indent, el });
+}
+
+function processBodyLine(state: ParserState, head: string, tokens: readonly string[], indent: number, lineNum: number): void {
+  const top = popIndentStack(state.stack, indent);
+  if (top && indent > top.indent && isNumericProp(head)) {
+    const track = parseTrackLine(tokens, lineNum, state.errors);
+    if (track) top.el.tracks.push(track);
+    return;
+  }
+  if (isElementKind(head)) {
+    const el = parseElementLine(tokens, lineNum, state.errors);
+    if (el) attachElement(state, top, indent, el);
+    return;
+  }
+  state.errors.push({ line: lineNum, message: `Unknown or misplaced directive '${head}'.` });
+}
+
 function processLine(state: ParserState, rawLine: string, lineNum: number): void {
   const trimmed = rawLine.trim();
   if (!trimmed || trimmed.startsWith("#")) return;
   const tokens = tokenizeLine(trimmed);
   const head = tokens[0];
   if (!head) return;
-
   if (head === "canvas" || head === "video") {
     if (state.header) state.errors.push({ line: lineNum, message: "Duplicate header line." });
     else state.header = parseHeaderLine(tokens, lineNum, state.errors);
@@ -452,26 +514,7 @@ function processLine(state: ParserState, rawLine: string, lineNum: number): void
     state.errors.push({ line: lineNum, message: "First line must be 'canvas WxH ...'." });
     return;
   }
-
-  const indent = rawLine.search(/\S/);
-  while (state.stack.length > 0 && (state.stack[state.stack.length - 1]?.indent ?? 0) >= indent) {
-    state.stack.pop();
-  }
-  const top = state.stack[state.stack.length - 1];
-  if (top && indent > top.indent && isNumericProp(head)) {
-    const track = parseTrackLine(tokens, lineNum, state.errors);
-    if (track) top.el.tracks.push(track);
-    return;
-  }
-  if (isElementKind(head)) {
-    const el = parseElementLine(tokens, lineNum, state.errors);
-    if (!el) return;
-    if (top && (top.el.kind === "group" || top.el.kind === "repeat")) top.el.children.push(el);
-    else state.roots.push(el);
-    state.stack.push({ indent, el });
-    return;
-  }
-  state.errors.push({ line: lineNum, message: `Unknown or misplaced directive '${head}'.` });
+  processBodyLine(state, head, tokens, rawLine.search(/\S/), lineNum);
 }
 
 export function parseMotionDsl(source: string): MotionParseResult {
