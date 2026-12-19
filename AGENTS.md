@@ -27,7 +27,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
 2. **Transcribe & Analyze (CLI):**
    - `ve transcribe <input> --groq --json` — fast Groq Whisper (`GROQ_API_KEY`, auto-chunked for >24 MB recordings) emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
 3. **Editorial Plan (Agent):**
-   - Repair ASR mishearings in `transcript.json`.
+   - Repair or transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked per-index/span edits (`applyTranscriptSpanEdits` in `@ossclip/core`) so 1-to-many word expansions (e.g. Urdu → Roman Urdu) never drift downstream timestamps.
    - Approve or veto candidate cuts in `cuts.json`.
    - If choreographing captions, inspect `ve schema caption-choreography --json` and author `caption-choreography.json` (pass via `--caption-choreography`).
    - Inspect `ve schema scenes --json` and `ve schema sfx-plan --json` and author `scenes.json`, `sfx-plan.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.

@@ -112,7 +112,7 @@ ve transcribe <input> --groq --json
 - Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
 
 ### Step 4: Agent Editorial Pass (You Are the LLM)
-1. **Repair transcript**: Fix ASR mishearings, speaker names, and `--dictionary` terms in `transcript.json`.
+1. **Repair or transliterate transcript (timestamp-locked)**: Fix ASR mishearings, speaker names, `--dictionary` terms, or transliterations (e.g. Urdu → Roman Urdu) against the immutable ASR baseline `<workdir>/transcript.asr.json`. **Never remap words in flat arrays** — when one ASR token expands into multiple words (or a hallucination is dropped), flat-array remapping shifts every following word off its timestamp. Instead, anchor each edit to its exact source word index or contiguous `[startIndex..endIndex]` span using `applyTranscriptSpanEdits` from `@ossclip/core` (subdividing multi-word expansions strictly within that source token's `[start, end]` window). `ve produce --transcript` automatically preserves `transcript.asr.json` and runs `checkTranscriptSyncDrift` to flag timestamp drift.
 2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
 3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
 4. **Plan graphics / SFX / screen focus / chapters** (if requested):

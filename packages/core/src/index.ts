@@ -81,3 +81,4 @@ export * from "./isometric-diagram-schema";
 export * from "./sfx-match";
 export * from "./zoom-regions";
 export * from "./motion-dsl";
+export * from "./transcript-align";

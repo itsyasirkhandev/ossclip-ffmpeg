@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import {
+  checkTranscriptSyncDrift,
   TranscriptSchema,
   createOpenAiCompatibleProvider,
   encodeUploadAudio,
@@ -199,6 +200,42 @@ function buildRequestedTranscriptKey(
   };
 }
 
+async function loadInjectedTranscript(
+  transcriptPath: string,
+  transcriptCache: string,
+  asrBaselinePath: string,
+  transcriptKeyPath: string,
+): Promise<Transcript> {
+  if (!existsSync(asrBaselinePath) && existsSync(transcriptCache)) {
+    await writeFile(asrBaselinePath, await readFile(transcriptCache, "utf8"));
+  }
+  const transcript = TranscriptSchema.parse(
+    JSON.parse(await readFile(resolve(expandHome(transcriptPath)), "utf8")),
+  );
+  console.log(`▸ transcript injected from ${transcriptPath} (${transcript.words.length} words)`);
+  if (existsSync(asrBaselinePath)) {
+    const asrBaseline = TranscriptSchema.parse(JSON.parse(await readFile(asrBaselinePath, "utf8")));
+    for (const w of checkTranscriptSyncDrift(asrBaseline, transcript).warnings) {
+      console.warn(`  ⚠ transcript sync (${w.code}): ${w.message}`);
+    }
+  }
+  await rm(transcriptKeyPath, { force: true });
+  return transcript;
+}
+
+async function resolveCacheVerdict(
+  transcriptCache: string,
+  transcriptKeyPath: string,
+  requestedKey: TranscriptKey,
+  defaultModel: string,
+) {
+  if (!existsSync(transcriptCache)) return null;
+  const recorded = existsSync(transcriptKeyPath)
+    ? TranscriptKeySchema.parse(JSON.parse(await readFile(transcriptKeyPath, "utf8")))
+    : null;
+  return transcriptCacheReusable(recorded, requestedKey, defaultModel);
+}
+
 export async function runTranscribeStage(args: {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -211,42 +248,50 @@ export async function runTranscribeStage(args: {
 }) {
   const { opts, cfg, tools, work, audioPath, folderClipDurations, dictionary, phases } = args;
   const transcriptCache = join(work, "transcript.json");
+  const asrBaselinePath = join(work, "transcript.asr.json");
   const transcriptKeyPath = join(work, "transcript-key.json");
   const { backend, requestedKey } = buildRequestedTranscriptKey(opts, cfg, dictionary);
 
-  let cacheVerdict: ReturnType<typeof transcriptCacheReusable> | null = null;
-  if (!opts.transcript && existsSync(transcriptCache)) {
-    const recorded = existsSync(transcriptKeyPath)
-      ? TranscriptKeySchema.parse(JSON.parse(await readFile(transcriptKeyPath, "utf8")))
-      : null;
-    cacheVerdict = transcriptCacheReusable(recorded, requestedKey, cfg.model);
+  if (opts.transcript) {
+    const transcript = await loadInjectedTranscript(
+      opts.transcript,
+      transcriptCache,
+      asrBaselinePath,
+      transcriptKeyPath,
+    );
+    await writeFile(transcriptCache, JSON.stringify(transcript, null, 2));
+    return { transcript, requestedKey, backend };
   }
 
-  let transcript: Transcript;
-  if (opts.transcript) {
-    transcript = TranscriptSchema.parse(
-      JSON.parse(await readFile(resolve(expandHome(opts.transcript)), "utf8")),
-    );
-    console.log(`▸ transcript injected from ${opts.transcript} (${transcript.words.length} words)`);
-    await rm(transcriptKeyPath, { force: true });
-  } else if (cacheVerdict?.reuse) {
-    transcript = TranscriptSchema.parse(JSON.parse(await readFile(transcriptCache, "utf8")));
-    console.log(`▸ transcript cached (${transcript.words.length} words)`);
-  } else {
-    if (cacheVerdict !== null) {
-      const fmt = (k: TranscriptKey) => `${k.model}/lang ${k.language ?? "default"}`;
-      console.log(
-        `▸ transcript cache is for model ${fmt(cacheVerdict.recorded)} — ` +
-          `re-transcribing with ${fmt(requestedKey)}`,
-      );
+  const cacheVerdict = await resolveCacheVerdict(
+    transcriptCache,
+    transcriptKeyPath,
+    requestedKey,
+    cfg.model,
+  );
+  if (cacheVerdict?.reuse) {
+    const transcript = TranscriptSchema.parse(JSON.parse(await readFile(transcriptCache, "utf8")));
+    if (!existsSync(asrBaselinePath)) {
+      await writeFile(asrBaselinePath, JSON.stringify(transcript, null, 2));
     }
-    transcript =
-      backend.kind === "remote"
-        ? await runRemoteWhisper({ backend, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases })
-        : await runLocalWhisper({ cfg, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases });
-    console.log(`▸ transcribed ${transcript.words.length} words`);
-    await writeFile(transcriptKeyPath, JSON.stringify(requestedKey, null, 2));
+    console.log(`▸ transcript cached (${transcript.words.length} words)`);
+    return { transcript, requestedKey, backend };
   }
+
+  if (cacheVerdict !== null) {
+    const fmt = (k: TranscriptKey) => `${k.model}/lang ${k.language ?? "default"}`;
+    console.log(
+      `▸ transcript cache is for model ${fmt(cacheVerdict.recorded)} — ` +
+        `re-transcribing with ${fmt(requestedKey)}`,
+    );
+  }
+  const transcript =
+    backend.kind === "remote"
+      ? await runRemoteWhisper({ backend, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases })
+      : await runLocalWhisper({ cfg, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases });
+  console.log(`▸ transcribed ${transcript.words.length} words`);
+  await writeFile(asrBaselinePath, JSON.stringify(transcript, null, 2));
+  await writeFile(transcriptKeyPath, JSON.stringify(requestedKey, null, 2));
   await writeFile(transcriptCache, JSON.stringify(transcript, null, 2));
   return { transcript, requestedKey, backend };
 }
