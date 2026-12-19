@@ -19,7 +19,7 @@ interface CliOpts {
   embedVideo: boolean;
 }
 
-const SHIM_FILES = ["state.js", "routes.js", "local-io.js"] as const;
+const SHIM_FILES = ["standalone-shim-state.js", "standalone-shim-routes.js", "standalone-shim-local-io.js"] as const;
 
 const DOCK_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -227,7 +227,7 @@ function loadInitialProject(workdir: string | null, embedVideo: boolean) {
 
 function loadShimBundle(repoRoot: string): string {
   return SHIM_FILES.map((file) =>
-    readFileSync(join(repoRoot, "scripts", "standalone-shim", file), "utf8").replace(
+    readFileSync(join(repoRoot, "scripts", file), "utf8").replace(
       /<\/script>/g,
       "<\\/script>",
     ),
