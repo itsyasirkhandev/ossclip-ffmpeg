@@ -111,7 +111,6 @@ const ModalHeaderClose: React.FC<{
     return (
       <button
         type="button"
-        tabIndex={-1}
         className="ossclip-modal-chip"
         data-testid={closeTestId}
         onClick={onClose}
@@ -128,7 +127,7 @@ const ModalHeaderClose: React.FC<{
       onClick={onClose}
       aria-label="Close"
     >
-      ✕
+      <span aria-hidden="true">✕</span>
     </button>
   );
 };
@@ -146,9 +145,9 @@ const ModalInnerContent: React.FC<{
 }> = ({ titleId, title, subtitle, footer, close, closeLabel, closeTestId, onClose, children }) => (
   <>
     <div className="ossclip-modal-header">
-      <h1 id={titleId} className="ossclip-modal-title">
+      <h2 id={titleId} className="ossclip-modal-title">
         {title}
-      </h1>
+      </h2>
       <ModalHeaderClose
         close={close}
         closeLabel={closeLabel}
@@ -209,7 +208,7 @@ export const ModalShell: React.FC<ModalShellProps> = (props) => {
           subtitle={props.subtitle}
           footer={props.footer}
           close={props.close ?? "icon"}
-          closeLabel={props.closeLabel ?? "esc close"}
+          closeLabel={props.closeLabel ?? "Esc close"}
           closeTestId={props.closeTestId}
           onClose={props.onClose}
         >

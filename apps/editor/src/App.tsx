@@ -22,10 +22,10 @@ const AppErrorScreen: React.FC<{
   onRetry: () => void;
 }> = ({ error, onRetry }) => (
   <div style={shell}>
-    <div style={stateScreen}>
-      <div style={{ color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
+    <main style={stateScreen}>
+      <h1 style={{ margin: 0, fontSize: 16, color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
         Couldn&apos;t load the production: {error}
-      </div>
+      </h1>
       <button
         type="button"
         className="ossclip-btn"
@@ -34,7 +34,7 @@ const AppErrorScreen: React.FC<{
       >
         Try again
       </button>
-    </div>
+    </main>
   </div>
 );
 
@@ -52,10 +52,10 @@ const AppLoadingScreen: React.FC<{
         onClose={() => {}}
       />
     ) : (
-      <div style={stateScreen} role="status" aria-live="polite">
+      <main style={stateScreen} role="status" aria-live="polite">
         <span className="ossclip-spin" aria-hidden />
         <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
-      </div>
+      </main>
     )}
   </div>
 );

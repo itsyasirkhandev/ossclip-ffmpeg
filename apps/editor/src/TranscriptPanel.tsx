@@ -114,7 +114,12 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   const [wordMenu, setWordMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
   const [activeWordIndex, setActiveWordIndex] = useState<number | null>(null);
   return (
-    <div data-testid="transcript-panel" ref={rootRef} style={{ ...panel, width }}>
+    <div
+      data-testid="transcript-panel"
+      className="ossclip-transcript-pane"
+      ref={rootRef}
+      style={{ ...panel, "--transcript-w": `${width}px` } as React.CSSProperties}
+    >
       {wordMenu !== null && props.onAddOverlayAt ? (
         <ContextMenu
           x={wordMenu.x}

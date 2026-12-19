@@ -51,8 +51,9 @@ const SceneHiddenElementsSection: React.FC<{
             {id}
           </span>
           <button
+            type="button"
             data-testid={`restore-element-${id}`}
-            style={{ ...button, color: "#5FBF77", border: "1px solid #24402c", padding: "4px 8px" }}
+            style={{ ...button, color: "#5FBF77", border: "1px solid #468757", padding: "4px 8px" }}
             onClick={() => {
               blurActive();
               edits.restoreElement(owningSceneId, id);
@@ -136,7 +137,7 @@ const SceneTimingActionsSection: React.FC<{
       <SceneHiddenElementsSection hiddenElements={hiddenElements} edits={edits} />
       <div style={section}>
         <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-          Removes this window from the output. The preview stops playing it immediately — Restore
+          Removes this window from the output. The preview stops playing it immediately. Restore
           lives on the seam it leaves on the timeline.
         </div>
         <button
@@ -175,14 +176,15 @@ const SceneMarkedCutView: React.FC<{
         {sceneId} <span style={{ color: "#9A9AA3", fontWeight: 400 }}>(marked for removal)</span>
       </div>
       <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-        {startSec.toFixed(2)}s – {endSec.toFixed(2)}s ({(endSec - startSec).toFixed(2)}s) — dropped on
-        the next produce/Render.
+        {startSec.toFixed(2)}s – {endSec.toFixed(2)}s ({(endSec - startSec).toFixed(2)}s), dropped on
+        the next render.
       </div>
     </div>
     <div style={section}>
       <button
+        type="button"
         data-testid="restore-chunk"
-        style={{ ...button, color: "#5FBF77", border: "1px solid #24402c" }}
+        style={{ ...button, color: "#5FBF77", border: "1px solid #468757" }}
         onClick={() => {
           blurActive();
           onRestore();
@@ -239,8 +241,9 @@ const SceneRestorableList: React.FC<{
             {". Its graphic is off, so the window plays as this take."}
           </div>
           <button
+            type="button"
             data-testid={`restore-scene-${g.id}`}
-            style={{ ...button, color: "#5FBF77", border: "1px solid #24402c" }}
+            style={{ ...button, color: "#5FBF77", border: "1px solid #468757" }}
             onClick={() => {
               blurActive();
               edits.restoreScene(g.id);

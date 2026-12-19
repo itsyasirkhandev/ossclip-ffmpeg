@@ -52,6 +52,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
   return (
     <div style={{ position: "relative" }}>
       <button
+        type="button"
         ref={buttonRef}
         className="ossclip-btn"
         data-testid="youtube-menu"
@@ -61,7 +62,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
         aria-haspopup="menu"
         aria-expanded={showYoutubeMenu}
       >
-        YouTube ▾
+        YouTube <span aria-hidden="true">▾</span>
       </button>
       {showYoutubeMenu ? (
         <YoutubeMenuPopover
@@ -84,7 +85,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
 function renderButtonTitle(canRender: boolean): string {
   return canRender
     ? "Saves if needed, then replays the last completed produce command. Pipeline flags come from that run, with your saved edits applied on top."
-    : "No command.json found in this folder. Run `ossclip produce` once in a terminal so Render can replay it.";
+    : "Run ossclip produce once in a terminal to enable rendering from the editor.";
 }
 
 const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
@@ -94,6 +95,7 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
   return (
     <div style={{ display: "inline-flex", alignItems: "center" }}>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="render-button"
         style={{ ...ghostButton, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: "none" }}
@@ -101,7 +103,7 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
         disabled={disabled}
         title={renderButtonTitle(canRender)}
       >
-        {running ? "Rendering…" : "Render Now"}
+        {running ? "Rendering…" : "Render now"}
       </button>
       <button
         type="button"
@@ -138,6 +140,7 @@ const SaveToolbarButton: React.FC<{
   const { className, style } = saveButtonAppearance(dirty);
   return (
     <button
+      type="button"
       className={className}
       style={style}
       onClick={onSave}
@@ -156,6 +159,7 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
     <>
       <AppYoutubeDropdown s={s} />
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="publish-button"
         style={activeBorderStyle(showPublish)}
@@ -191,6 +195,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   return (
     <div className="ossclip-topbar-actions">
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="open-button"
         style={ghostButton}
@@ -200,6 +205,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         Open
       </button>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="undo-button"
         style={ghostButton}
@@ -211,6 +217,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         <UndoIcon />
       </button>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="redo-button"
         style={ghostButton}
@@ -234,6 +241,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         Transcript
       </button>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="cover-button"
         style={activeBorderStyle(showCover)}
@@ -243,6 +251,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         Cover
       </button>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="cleanup-button"
         style={activeBorderStyle(showCleanup)}
@@ -255,13 +264,14 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
         type="button"
         className="ossclip-btn"
         data-testid="library-button"
-        style={{ ...ghostButton, ...(showLibrary ? { borderColor: "#5b8cff" } : {}) }}
+        style={activeBorderStyle(showLibrary)}
         onClick={() => setShowLibrary(true)}
         title="Add, edit, or remove logos, images, and GIFs in your library"
       >
         Library
       </button>
       <button
+        type="button"
         className="ossclip-btn"
         data-testid="add-blur-top-button"
         style={ghostButton}
@@ -287,7 +297,15 @@ const DirtyStatusLabel: React.FC<{ dirty: boolean }> = ({ dirty }) => (
     }}
     {...(dirty ? { "data-testid": "dirty" } : {})}
   >
-    {dirty ? "● Unsaved changes" : "✓ Saved"}
+    {dirty ? (
+      <>
+        <span aria-hidden="true">●</span> Unsaved changes
+      </>
+    ) : (
+      <>
+        <span aria-hidden="true">✓</span> Saved
+      </>
+    )}
   </span>
 );
 
@@ -295,7 +313,7 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
   return (
     <header className="ossclip-topbar" style={topBar}>
-      <span style={wordmark}>ossclip</span>
+      <h1 style={wordmark}>ossclip</h1>
       {workdirPath ? (
         <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
           {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}

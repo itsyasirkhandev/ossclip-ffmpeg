@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { chunkProgressSummary, chunkStatusColor } from "../src/ChunkPipelineBar";
+import { chunkProgressSummary, chunkStatusColor } from "../src/chunkPipelineUtils";
 import type { ChunkManifestItem, ChunkStatus, ChunkWorkerSnapshot } from "../src/feedbackApi";
 
 function makeSnapshot(overrides: Partial<ChunkWorkerSnapshot> = {}): ChunkWorkerSnapshot {

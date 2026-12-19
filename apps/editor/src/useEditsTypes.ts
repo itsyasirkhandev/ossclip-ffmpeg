@@ -49,9 +49,9 @@ export interface EditState {
 
 export const COALESCE_MS = 600;
 
-export const REFUSED_LOOK_WRITE = "Can't save that look on this take — select the take again and retry.";
+export const REFUSED_LOOK_WRITE = "Can't save that look on this take. Select the take again and retry.";
 export const REFUSED_LEGACY_LOOK =
-  "Can't save that look: this project's take looks are not on source time yet — render once and try again.";
+  "Can't save that look until this take is synced. Render once and try again.";
 
 export const unseenRefusal = (last: EditState["lastRefusal"], shownSeq: number): string | null =>
   last !== null && last.seq !== shownSeq ? last.message : null;

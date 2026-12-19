@@ -12,11 +12,11 @@
   --bg-input: #0f0f14;
   --bg-input-deep: #09090d;
 
-  /* Interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116). */
+  /* Interactive borders meet WCAG 1.4.11 (>= 3:1 on #111116 and #1a1a21). */
   --border-subtle: #24242d;
-  --border-default: #646478;
-  --border-strong: #68687c;
-  --border-input: #626274;
+  --border-default: #6a6a80;
+  --border-strong: #7c7c94;
+  --border-input: #6a6a80;
 
   /* Text ladder meets WCAG AA (>= 4.5:1) on panel, modal, and elevated surfaces. */
   --text-primary: #ededf2;
@@ -199,7 +199,7 @@ textarea {
 .ossclip-btn-danger {
   color: var(--accent-danger);
   background: transparent;
-  border-color: #9e4444;
+  border-color: #b24f4f;
 }
 
 @media (hover: hover) and (pointer: fine) {

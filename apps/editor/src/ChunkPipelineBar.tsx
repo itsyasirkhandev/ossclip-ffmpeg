@@ -7,10 +7,10 @@ import {
   startChunkRenderApi,
   stitchChunksApi,
   stopChunkRenderApi,
-  type ChunkStatus,
   type ChunkWorkerSnapshot,
   type RenderChunkItem,
 } from "./feedbackApi";
+import { chunkProgressSummary, chunkStatusColor } from "./chunkPipelineUtils";
 
 export interface ChunkPipelineBarProps {
   playerRef: React.RefObject<PlayerRef | null>;
@@ -29,8 +29,7 @@ const barContainerStyle: React.CSSProperties = {
   alignItems: "center",
   gap: 8,
   padding: "5px 10px",
-  background: "rgba(17, 17, 22, 0.86)",
-  backdropFilter: "blur(8px)",
+  background: "rgba(17, 17, 22, 0.94)",
   border: "1px solid var(--border-default)",
   borderRadius: "var(--radius-lg)",
   boxShadow: "var(--shadow-hud)",
@@ -76,28 +75,6 @@ const errorTextStyle: React.CSSProperties = {
 
 function toErrorMessage(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
-}
-
-export function chunkStatusColor(status: ChunkStatus): string {
-  switch (status) {
-    case "ready":
-      return "#10b981";
-    case "rendering":
-      return "#f59e0b";
-    case "stale":
-      return "#f43f5e";
-    case "pending":
-      return "#526075";
-    default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
-    }
-  }
-}
-
-export function chunkProgressSummary(snapshot: ChunkWorkerSnapshot | null): string {
-  if (snapshot === null) return "0/0 cached";
-  return `${snapshot.readyCount}/${snapshot.totalCount} cached`;
 }
 
 function chunkTooltip(chunk: RenderChunkItem): string {

@@ -354,10 +354,10 @@ export const OverlayInspectorView: React.FC<{
     <div>
       <header style={section}>
         <span style={label}>Overlay</span>
-        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
+        <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
           {m.name}
           {statusTag ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}>{statusTag}</span> : null}
-        </h3>
+        </h2>
         <p style={{ margin: 0, fontSize: 12, color: "#9A9AA3" }}>
           anchored to word {m.word} · drag the chip to retime
         </p>

@@ -59,7 +59,7 @@ export function classifyPaste(text: string): { ok: true; source: PasteSource } |
       return { ok: false, error: "Enter a valid http(s) URL (for example, https://example.com/logo.png)." };
     }
   }
-  if (t.startsWith("~")) return { ok: false, error: "spell the full path (e.g. /Users/you/logo.png) — ~ is not expanded" };
+  if (t.startsWith("~")) return { ok: false, error: "Enter the full path (e.g. /Users/you/logo.png); ~ is not expanded." };
   // POSIX absolute, or a Windows drive path (`C:\…` / `C:/…`).
   if (t.startsWith("/") || /^[A-Za-z]:[\\/]/.test(t)) return { ok: true, source: { path: t } };
   return { ok: false, error: "paste an http(s) URL or an absolute file path" };
