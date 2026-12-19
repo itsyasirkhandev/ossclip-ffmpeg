@@ -38,3 +38,10 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - Stage `render-props.json` without waiting for a full MP4 render: `ve produce <input> --no-llm --plan-only --no-open-editor --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ...`
    - For local browser review, open `ve edit <workdir>` (spatial frame-pinned comments land in `feedback/<id>.png`, readable via `ve feedback list <workdir> --json` and `ve feedback resolve <id> <workdir>`). In static/sandboxed agent environments (such as Gemini Canvas), bundle a single-file local-streaming editor with `bun run build:standalone --workdir <workdir> [--embed-video] -o <out.html>` so the user can stream local videos or workdirs from disk and export/copy `overrides.json`.
    - Final render once approved: `ve produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`
+
+## Docs Sync Rule
+
+Any PR that adds or changes a `ve` command, flag, schema, or agent workflow must update the matching docs in the same PR (or state `Docs: N/A` in the PR description with a brief reason):
+- `docs/cli-commands.md` for new/changed `ve` subcommands, flags, or DSL syntax.
+- `AGENTS.md` for changes to the AI agent editing workflow.
+- `.agents/skills/*/SKILL.md` for new/changed agent graphics or verification capabilities.
