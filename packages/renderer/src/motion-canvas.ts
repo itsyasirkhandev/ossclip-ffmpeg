@@ -9,6 +9,7 @@ import {
   defaultTheme,
   getElementProp,
   type MotionElement,
+  type MotionElementKind,
   type MotionScene,
   type Theme,
 } from "@ossclip/core";
@@ -26,198 +27,226 @@ export interface RenderMotionOptions {
   theme?: Theme;
 }
 
-function resolveColor(token: string | undefined, theme: Theme, fallback: string): string {
-  if (!token) return fallback;
-  switch (token) {
-    case "accent":
-      return theme.accent;
-    case "surface":
-      return theme.cardBg;
-    case "text":
-      return theme.fg;
-    case "muted":
-      return theme.muted;
-    case "bg":
-      return theme.bg;
-    case "danger":
-      return theme.danger;
-    case "success":
-      return theme.success;
-    case "border":
-      return theme.cardBorder;
-    default:
-      return token;
-  }
+interface DrawState {
+  readonly ctx: SKRSContext2D;
+  readonly el: MotionElement;
+  readonly timeSec: number;
+  readonly sceneW: number;
+  readonly sceneH: number;
+  readonly theme: Theme;
+  readonly repeatIdx: number;
+  readonly repeatDt: number;
 }
 
-function roundedRectPath(
-  ctx: SKRSContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  radius: number,
-): void {
-  const r = Math.max(0, Math.min(radius, Math.min(w, h) / 2));
+function propVal(s: DrawState, name: Parameters<typeof getElementProp>[1], fallback: number): number {
+  return getElementProp(s.el, name, fallback, s.timeSec, s.repeatIdx, s.repeatDt);
+}
+
+function resolveColor(token: string | undefined, theme: Theme, fallback: string): string {
+  if (!token) return fallback;
+  const map: Readonly<Record<string, string>> = {
+    accent: theme.accent,
+    surface: theme.cardBg,
+    text: theme.fg,
+    muted: theme.muted,
+    bg: theme.bg,
+    danger: theme.danger,
+    success: theme.success,
+    border: theme.cardBorder,
+  };
+  return map[token] ?? token;
+}
+
+function roundedRectPath(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  const rad = Math.max(0, Math.min(r, Math.min(w, h) / 2));
   ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.lineTo(x + w - r, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-  ctx.lineTo(x + w, y + h - r);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  ctx.lineTo(x + r, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-  ctx.lineTo(x, y + r);
-  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.moveTo(x + rad, y);
+  ctx.lineTo(x + w - rad, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+  ctx.lineTo(x + w, y + h - rad);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+  ctx.lineTo(x + rad, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+  ctx.lineTo(x, y + rad);
+  ctx.quadraticCurveTo(x, y, x + rad, y);
   ctx.closePath();
 }
 
 function formatCounterText(raw: string, value: number): string {
   if (!raw.includes("{}")) return raw;
-  const formatted = Number.isInteger(value) ? String(value) : value.toFixed(1);
-  return raw.replaceAll("{}", formatted);
+  return raw.replaceAll("{}", Number.isInteger(value) ? String(value) : value.toFixed(1));
 }
 
-function drawTextElement(
-  ctx: SKRSContext2D,
-  el: MotionElement,
-  timeSec: number,
-  theme: Theme,
-  repeatIdx: number,
-  repeatDt: number,
-): void {
-  const x = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-  const y = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-  const size = getElementProp(el, "size", 64, timeSec, repeatIdx, repeatDt);
-  const tracking = getElementProp(el, "tracking", 0, timeSec, repeatIdx, repeatDt);
-  const value = getElementProp(el, "value", 0, timeSec, repeatIdx, repeatDt);
-  const stagger = getElementProp(el, "stagger", 0, timeSec, repeatIdx, repeatDt);
-  const rise = getElementProp(el, "rise", 0, timeSec, repeatIdx, repeatDt);
-  const ldur = Math.max(0.05, getElementProp(el, "ldur", 0.5, timeSec, repeatIdx, repeatDt));
-  const from = getElementProp(el, "from", 0, timeSec, repeatIdx, repeatDt);
-  const lstart = getElementProp(el, "lstart", from, timeSec, repeatIdx, repeatDt);
-  const reveal = getElementProp(el, "reveal", 1, timeSec, repeatIdx, repeatDt);
-
-  const label = formatCounterText(el.text ?? "", value);
+function drawTextElement(s: DrawState): void {
+  const label = formatCounterText(s.el.text ?? "", propVal(s, "value", 0));
   if (!label) return;
+  const { ctx, el, theme } = s;
+  const x = propVal(s, "x", 0);
+  const y = propVal(s, "y", 0);
+  const size = propVal(s, "size", 64);
+  const tracking = propVal(s, "tracking", 0);
+  const stagger = propVal(s, "stagger", 0);
+  const rise = propVal(s, "rise", 0);
+  const ldur = Math.max(0.05, propVal(s, "ldur", 0.5));
+  const lstart = propVal(s, "lstart", propVal(s, "from", 0));
+  const reveal = propVal(s, "reveal", 1);
 
-  const weight = el.fontWeight ?? 700;
   const family = el.mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
-  ctx.font = `${weight} ${size}px ${family}`;
+  ctx.font = `${el.fontWeight ?? 700} ${size}px ${family}`;
   ctx.fillStyle = resolveColor(el.fill, theme, theme.fg);
   ctx.textBaseline = "middle";
+  ctx.textAlign = "left";
 
   const chars = Array.from(label);
-  const totalWidth =
-    ctx.measureText(label).width + Math.max(0, chars.length - 1) * tracking;
-  const startX =
-    el.align === "left" ? x : el.align === "right" ? x - totalWidth : x - totalWidth / 2;
+  const totalWidth = ctx.measureText(label).width + Math.max(0, chars.length - 1) * tracking;
+  let cursorX = el.align === "left" ? x : el.align === "right" ? x - totalWidth : x - totalWidth / 2;
 
   ctx.save();
   if (reveal < 0.999) {
     ctx.beginPath();
-    ctx.rect(startX - 8, y - size, (totalWidth + 16) * Math.max(0, reveal), size * 2);
+    ctx.rect(cursorX - 8, y - size, (totalWidth + 16) * Math.max(0, reveal), size * 2);
     ctx.clip();
   }
-
-  let cursorX = startX;
   const baseAlpha = ctx.globalAlpha;
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i] ?? "";
-    const cw = ctx.measureText(ch).width;
-    let dy = 0;
-    let alpha = 1;
-    if (stagger > 0) {
-      const localT = (timeSec - repeatIdx * repeatDt - (lstart + i * stagger)) / ldur;
-      const eased = applyMotionEase(el.lease, localT);
-      dy = rise * (1 - eased);
-      alpha = Math.max(0, Math.min(1, eased));
-    }
-    ctx.globalAlpha = baseAlpha * alpha;
-    ctx.textAlign = "left";
-    ctx.fillText(ch, cursorX, y + dy);
-    cursorX += cw + tracking;
+    const eased =
+      stagger > 0
+        ? applyMotionEase(el.lease, (s.timeSec - s.repeatIdx * s.repeatDt - (lstart + i * stagger)) / ldur)
+        : 1;
+    ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, eased));
+    ctx.fillText(ch, cursorX, y + rise * (1 - eased));
+    cursorX += ctx.measureText(ch).width + tracking;
   }
   ctx.restore();
 }
 
-function drawBurst(
-  ctx: SKRSContext2D,
-  el: MotionElement,
-  timeSec: number,
-  theme: Theme,
-  repeatIdx: number,
-  repeatDt: number,
-): void {
-  const from = getElementProp(el, "from", 0, timeSec, repeatIdx, repeatDt);
-  const life = Math.max(0.05, getElementProp(el, "life", 0.7, timeSec, repeatIdx, repeatDt));
-  const age = timeSec - repeatIdx * repeatDt - from;
+function particleMeta(s: DrawState, defaultCount: number, defaultSeed: number) {
+  return {
+    cx: propVal(s, "x", 0),
+    cy: propVal(s, "y", 0),
+    count: Math.max(1, Math.round(propVal(s, "n", defaultCount))),
+    rand: createSeededRandom(propVal(s, "value", defaultSeed)),
+  };
+}
+
+function drawBurst(s: DrawState): void {
+  const age = s.timeSec - s.repeatIdx * s.repeatDt - propVal(s, "from", 0);
+  const life = Math.max(0.05, propVal(s, "life", 0.7));
   if (age < 0 || age > life) return;
-
   const u = age / life;
-  const cx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-  const cy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-  const count = Math.max(1, Math.round(getElementProp(el, "n", 18, timeSec, repeatIdx, repeatDt)));
-  const reach = getElementProp(el, "reach", 180, timeSec, repeatIdx, repeatDt);
-  const radius = getElementProp(el, "r", 6, timeSec, repeatIdx, repeatDt);
-  const seed = getElementProp(el, "value", 42, timeSec, repeatIdx, repeatDt);
-  const rand = createSeededRandom(seed);
-
-  ctx.fillStyle = resolveColor(el.fill, theme, theme.accent);
-  const baseAlpha = ctx.globalAlpha;
+  const { cx, cy, count, rand } = particleMeta(s, 18, 42);
+  const reach = propVal(s, "reach", 180);
+  const radius = propVal(s, "r", 6);
+  s.ctx.fillStyle = resolveColor(s.el.fill, s.theme, s.theme.accent);
+  s.ctx.globalAlpha *= 1 - u;
   for (let i = 0; i < count; i += 1) {
     const angle = rand() * Math.PI * 2;
     const dist = reach * (0.45 + 0.55 * rand()) * applyMotionEase("outcubic", u);
-    const size = radius * (0.6 + 0.7 * rand()) * (1 - u * 0.7);
-    ctx.globalAlpha = baseAlpha * (1 - u);
-    ctx.beginPath();
-    ctx.arc(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, Math.max(0.5, size), 0, Math.PI * 2);
-    ctx.fill();
+    const sz = Math.max(0.5, radius * (0.6 + 0.7 * rand()) * (1 - u * 0.7));
+    s.ctx.beginPath();
+    s.ctx.arc(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, sz, 0, Math.PI * 2);
+    s.ctx.fill();
   }
-  ctx.globalAlpha = baseAlpha;
 }
 
-function drawRays(
-  ctx: SKRSContext2D,
-  el: MotionElement,
-  timeSec: number,
-  theme: Theme,
-  repeatIdx: number,
-  repeatDt: number,
-): void {
-  const from = getElementProp(el, "from", 0, timeSec, repeatIdx, repeatDt);
-  const to = getElementProp(el, "to", from + 0.5, timeSec, repeatIdx, repeatDt);
-  const t = timeSec - repeatIdx * repeatDt;
+function drawRays(s: DrawState): void {
+  const from = propVal(s, "from", 0);
+  const to = propVal(s, "to", from + 0.5);
+  const t = s.timeSec - s.repeatIdx * s.repeatDt;
   if (t < from || t > to) return;
-
   const u = (t - from) / Math.max(0.05, to - from);
-  const cx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-  const cy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-  const count = Math.max(1, Math.round(getElementProp(el, "n", 12, timeSec, repeatIdx, repeatDt)));
-  const inner = getElementProp(el, "inner", 80, timeSec, repeatIdx, repeatDt);
-  const outer = getElementProp(el, "outer", 220, timeSec, repeatIdx, repeatDt);
-  const len = getElementProp(el, "len", 60, timeSec, repeatIdx, repeatDt);
-  const width = getElementProp(el, "width", 4, timeSec, repeatIdx, repeatDt);
-  const seed = getElementProp(el, "value", 7, timeSec, repeatIdx, repeatDt);
-  const rand = createSeededRandom(seed);
-
-  ctx.strokeStyle = resolveColor(el.fill ?? el.stroke, theme, theme.accent);
-  ctx.lineWidth = width;
-  ctx.lineCap = "round";
-  const baseAlpha = ctx.globalAlpha;
-  ctx.globalAlpha = baseAlpha * (1 - u);
-
+  const { cx, cy, count, rand } = particleMeta(s, 12, 7);
+  const inner = propVal(s, "inner", 80);
+  const outer = propVal(s, "outer", 220);
+  const len = propVal(s, "len", 60);
+  s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.accent);
+  s.ctx.lineWidth = propVal(s, "width", 4);
+  s.ctx.lineCap = "round";
+  s.ctx.globalAlpha *= 1 - u;
   for (let i = 0; i < count; i += 1) {
     const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.25;
     const r0 = inner + (outer - inner) * applyMotionEase("outcubic", u);
     const r1 = r0 + len * (1 - u * 0.6);
-    ctx.beginPath();
-    ctx.moveTo(cx + Math.cos(angle) * r0, cy + Math.sin(angle) * r0);
-    ctx.lineTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
-    ctx.stroke();
+    s.ctx.beginPath();
+    s.ctx.moveTo(cx + Math.cos(angle) * r0, cy + Math.sin(angle) * r0);
+    s.ctx.lineTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
+    s.ctx.stroke();
   }
-  ctx.globalAlpha = baseAlpha;
 }
+
+function fillAndStroke(s: DrawState, defaultFill: string, defaultStroke: string): void {
+  if (s.el.fill !== "none") {
+    s.ctx.fillStyle = resolveColor(s.el.fill, s.theme, defaultFill);
+    s.ctx.fill();
+  }
+  if (s.el.stroke || s.el.strokeWidth) {
+    s.ctx.strokeStyle = resolveColor(s.el.stroke, s.theme, defaultStroke);
+    s.ctx.lineWidth = s.el.strokeWidth ?? 3;
+    s.ctx.stroke();
+  }
+}
+
+const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => void>> = {
+  text: drawTextElement,
+  rect: (s) => {
+    const cx = propVal(s, "x", 0);
+    const cy = propVal(s, "y", 0);
+    const w = propVal(s, "w", 120);
+    const h = propVal(s, "h", 120);
+    roundedRectPath(s.ctx, cx - w / 2, cy - h / 2, w * Math.max(0, propVal(s, "reveal", 1)), h, propVal(s, "radius", 0));
+    fillAndStroke(s, s.theme.cardBg, s.theme.accent);
+  },
+  circle: (s) => {
+    s.ctx.beginPath();
+    s.ctx.arc(propVal(s, "x", 0), propVal(s, "y", 0), Math.max(0, propVal(s, "r", 50)), 0, Math.PI * 2);
+    fillAndStroke(s, s.theme.accent, s.theme.fg);
+  },
+  ring: (s) => {
+    const startRad = ((propVal(s, "angle", 0) - 90) * Math.PI) / 180;
+    s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.accent);
+    s.ctx.lineWidth = propVal(s, "width", 8);
+    s.ctx.lineCap = "round";
+    s.ctx.beginPath();
+    s.ctx.arc(propVal(s, "x", 0), propVal(s, "y", 0), Math.max(0, propVal(s, "r", 60)), startRad, startRad + (propVal(s, "sweep", 360) * Math.PI) / 180);
+    s.ctx.stroke();
+  },
+  line: (s) => {
+    const x1 = propVal(s, "x", 0);
+    const y1 = propVal(s, "y", 0);
+    const draw = Math.max(0, Math.min(1, propVal(s, "draw", 1)));
+    s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.fg);
+    s.ctx.lineWidth = propVal(s, "width", 4);
+    s.ctx.lineCap = "round";
+    s.ctx.beginPath();
+    s.ctx.moveTo(x1, y1);
+    s.ctx.lineTo(x1 + (propVal(s, "x2", x1 + 100) - x1) * draw, y1 + (propVal(s, "y2", y1) - y1) * draw);
+    s.ctx.stroke();
+  },
+  group: (s) => {
+    s.ctx.translate(propVal(s, "x", 0), propVal(s, "y", 0));
+    for (const child of s.el.children) {
+      drawElement(s.ctx, child, s.timeSec, s.sceneW, s.sceneH, s.theme, s.repeatIdx, s.repeatDt);
+    }
+  },
+  repeat: (s) => {
+    const n = Math.max(1, Math.round(s.el.props.n ?? 1));
+    const cols = Math.max(1, Math.round(s.el.props.cols ?? n));
+    const dx = s.el.props.dx ?? 0;
+    const dy = s.el.props.dy ?? 0;
+    const dt = s.el.props.dt ?? 0;
+    for (let k = 0; k < n; k += 1) {
+      s.ctx.save();
+      s.ctx.translate((k % cols) * dx, Math.floor(k / cols) * dy);
+      for (const child of s.el.children) {
+        drawElement(s.ctx, child, s.timeSec, s.sceneW, s.sceneH, s.theme, k, dt);
+      }
+      s.ctx.restore();
+    }
+  },
+  burst: drawBurst,
+  rays: drawRays,
+};
 
 function drawElement(
   ctx: SKRSContext2D,
@@ -229,146 +258,27 @@ function drawElement(
   repeatIdx = 0,
   repeatDt = 0,
 ): void {
-  const from = el.props.from;
-  const to = el.props.to;
   const effTime = timeSec - repeatIdx * repeatDt;
-  if (from !== undefined && effTime < from) return;
-  if (to !== undefined && effTime > to) return;
-
-  const opacity = Math.max(0, Math.min(1, getElementProp(el, "opacity", 1, timeSec, repeatIdx, repeatDt)));
-  if (opacity <= 0.001) return;
-
-  if (el.kind === "repeat") {
-    const n = Math.max(1, Math.round(el.props.n ?? 1));
-    const cols = Math.max(1, Math.round(el.props.cols ?? n));
-    const dx = el.props.dx ?? 0;
-    const dy = el.props.dy ?? 0;
-    const dt = el.props.dt ?? 0;
-    for (let k = 0; k < n; k += 1) {
-      ctx.save();
-      ctx.translate((k % cols) * dx, Math.floor(k / cols) * dy);
-      for (const child of el.children) {
-        drawElement(ctx, child, timeSec, sceneW, sceneH, theme, k, dt);
-      }
-      ctx.restore();
-    }
+  if ((el.props.from !== undefined && effTime < el.props.from) || (el.props.to !== undefined && effTime > el.props.to)) {
     return;
   }
-
-  const scale = getElementProp(el, "scale", 1, timeSec, repeatIdx, repeatDt);
-  const rotate = getElementProp(el, "rotate", 0, timeSec, repeatIdx, repeatDt);
-  const px = getElementProp(el, "px", el.kind === "group" ? sceneW / 2 : getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt), timeSec, repeatIdx, repeatDt);
-  const py = getElementProp(el, "py", el.kind === "group" ? sceneH / 2 : getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt), timeSec, repeatIdx, repeatDt);
+  const s: DrawState = { ctx, el, timeSec, sceneW, sceneH, theme, repeatIdx, repeatDt };
+  const opacity = Math.max(0, Math.min(1, propVal(s, "opacity", 1)));
+  if (opacity <= 0.001) return;
 
   ctx.save();
   ctx.globalAlpha *= opacity;
-
-  if (el.kind === "group") {
-    const gx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-    const gy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-    ctx.translate(gx + px, gy + py);
-    ctx.rotate((rotate * Math.PI) / 180);
-    ctx.scale(scale, scale);
-    ctx.translate(-px, -py);
-    for (const child of el.children) {
-      drawElement(ctx, child, timeSec, sceneW, sceneH, theme, repeatIdx, repeatDt);
-    }
-    ctx.restore();
-    return;
-  }
-
-  if (scale !== 1 || rotate !== 0) {
+  const scale = propVal(s, "scale", 1);
+  const rotate = propVal(s, "rotate", 0);
+  if (el.kind !== "repeat" && (scale !== 1 || rotate !== 0)) {
+    const px = propVal(s, "px", el.kind === "group" ? sceneW / 2 : propVal(s, "x", 0));
+    const py = propVal(s, "py", el.kind === "group" ? sceneH / 2 : propVal(s, "y", 0));
     ctx.translate(px, py);
     ctx.rotate((rotate * Math.PI) / 180);
     ctx.scale(scale, scale);
     ctx.translate(-px, -py);
   }
-
-  switch (el.kind) {
-    case "text":
-      drawTextElement(ctx, el, timeSec, theme, repeatIdx, repeatDt);
-      break;
-    case "rect": {
-      const cx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-      const cy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-      const w = getElementProp(el, "w", 120, timeSec, repeatIdx, repeatDt);
-      const h = getElementProp(el, "h", 120, timeSec, repeatIdx, repeatDt);
-      const radius = getElementProp(el, "radius", 0, timeSec, repeatIdx, repeatDt);
-      const reveal = getElementProp(el, "reveal", 1, timeSec, repeatIdx, repeatDt);
-      roundedRectPath(ctx, cx - w / 2, cy - h / 2, w * Math.max(0, reveal), h, radius);
-      if (el.fill !== "none") {
-        ctx.fillStyle = resolveColor(el.fill, theme, theme.cardBg);
-        ctx.fill();
-      }
-      if (el.stroke || el.strokeWidth) {
-        ctx.strokeStyle = resolveColor(el.stroke, theme, theme.accent);
-        ctx.lineWidth = el.strokeWidth ?? 3;
-        ctx.stroke();
-      }
-      break;
-    }
-    case "circle": {
-      const cx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-      const cy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-      const r = Math.max(0, getElementProp(el, "r", 50, timeSec, repeatIdx, repeatDt));
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      if (el.fill !== "none") {
-        ctx.fillStyle = resolveColor(el.fill, theme, theme.accent);
-        ctx.fill();
-      }
-      if (el.stroke || el.strokeWidth) {
-        ctx.strokeStyle = resolveColor(el.stroke, theme, theme.fg);
-        ctx.lineWidth = el.strokeWidth ?? 3;
-        ctx.stroke();
-      }
-      break;
-    }
-    case "ring": {
-      const cx = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-      const cy = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-      const r = Math.max(0, getElementProp(el, "r", 60, timeSec, repeatIdx, repeatDt));
-      const width = getElementProp(el, "width", 8, timeSec, repeatIdx, repeatDt);
-      const angle = getElementProp(el, "angle", 0, timeSec, repeatIdx, repeatDt);
-      const sweep = getElementProp(el, "sweep", 360, timeSec, repeatIdx, repeatDt);
-      const startRad = ((angle - 90) * Math.PI) / 180;
-      const endRad = startRad + (sweep * Math.PI) / 180;
-      ctx.strokeStyle = resolveColor(el.fill ?? el.stroke, theme, theme.accent);
-      ctx.lineWidth = width;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, startRad, endRad);
-      ctx.stroke();
-      break;
-    }
-    case "line": {
-      const x1 = getElementProp(el, "x", 0, timeSec, repeatIdx, repeatDt);
-      const y1 = getElementProp(el, "y", 0, timeSec, repeatIdx, repeatDt);
-      const x2 = getElementProp(el, "x2", x1 + 100, timeSec, repeatIdx, repeatDt);
-      const y2 = getElementProp(el, "y2", y1, timeSec, repeatIdx, repeatDt);
-      const width = getElementProp(el, "width", 4, timeSec, repeatIdx, repeatDt);
-      const draw = Math.max(0, Math.min(1, getElementProp(el, "draw", 1, timeSec, repeatIdx, repeatDt)));
-      ctx.strokeStyle = resolveColor(el.fill ?? el.stroke, theme, theme.fg);
-      ctx.lineWidth = width;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(x1, y1);
-      ctx.lineTo(x1 + (x2 - x1) * draw, y1 + (y2 - y1) * draw);
-      ctx.stroke();
-      break;
-    }
-    case "burst":
-      drawBurst(ctx, el, timeSec, theme, repeatIdx, repeatDt);
-      break;
-    case "rays":
-      drawRays(ctx, el, timeSec, theme, repeatIdx, repeatDt);
-      break;
-    default: {
-      const _exhaustive: never = el.kind;
-      throw new Error(`Unsupported motion element kind: ${String(_exhaustive)}`);
-    }
-  }
-
+  ELEMENT_HANDLERS[el.kind](s);
   ctx.restore();
 }
 
@@ -389,15 +299,10 @@ export function drawMotionFrame(
   }
 }
 
-export function rasterizeMotionPng(
-  scene: MotionScene,
-  timeSec: number,
-  theme: Theme = defaultTheme,
-): Buffer {
+export function rasterizeMotionPng(scene: MotionScene, timeSec: number, theme: Theme = defaultTheme): Buffer {
   ensureCanvasFonts();
   const canvas = createCanvas(scene.header.width, scene.header.height);
-  const ctx = canvas.getContext("2d");
-  drawMotionFrame(ctx, scene, timeSec, theme);
+  drawMotionFrame(canvas.getContext("2d"), scene, timeSec, theme);
   return canvas.toBuffer("image/png");
 }
 
@@ -415,24 +320,18 @@ export function renderMotionContactSheetPng(
   const thumbH = Math.max(120, Math.round((thumbW * scene.header.height) / scene.header.width));
   const pad = 12;
 
-  const sheet = createCanvas(
-    columns * thumbW + (columns + 1) * pad,
-    rows * thumbH + (rows + 1) * pad,
-  );
+  const sheet = createCanvas(columns * thumbW + (columns + 1) * pad, rows * thumbH + (rows + 1) * pad);
   const sctx = sheet.getContext("2d");
   sctx.fillStyle = "#111318";
   sctx.fillRect(0, 0, sheet.width, sheet.height);
 
   const frameCanvas = createCanvas(scene.header.width, scene.header.height);
   const fctx = frameCanvas.getContext("2d");
-
   for (let i = 0; i < count; i += 1) {
     const t = count === 1 ? 0 : (i / (count - 1)) * scene.header.duration;
     drawMotionFrame(fctx, scene, t, theme);
-    const col = i % columns;
-    const row = Math.floor(i / columns);
-    const dx = pad + col * (thumbW + pad);
-    const dy = pad + row * (thumbH + pad);
+    const dx = pad + (i % columns) * (thumbW + pad);
+    const dy = pad + Math.floor(i / columns) * (thumbH + pad);
     sctx.fillStyle = "#1b1e26";
     sctx.fillRect(dx, dy, thumbW, thumbH);
     sctx.drawImage(frameCanvas, dx, dy, thumbW, thumbH);
@@ -444,7 +343,6 @@ export function renderMotionContactSheetPng(
     sctx.textAlign = "left";
     sctx.fillText(`${t.toFixed(2)}s`, dx + 12, dy + 17);
   }
-
   return sheet.toBuffer("image/png");
 }
 
@@ -456,43 +354,37 @@ function buildFfmpegMotionArgs(
 ): string[] {
   const { width, height, fps } = scene.header;
   if (opts.alpha) {
-    const args = [
-      "-y",
-      "-f",
-      "rawvideo",
-      "-vcodec",
-      "rawvideo",
-      "-pix_fmt",
-      "rgba",
-      "-s",
-      `${width}x${height}`,
-      "-r",
-      String(fps),
-      "-i",
-      "pipe:0",
-    ];
+    const args = ["-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0"];
     if (sfxWavPath) args.push("-i", sfxWavPath);
     args.push("-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le");
     if (sfxWavPath) args.push("-c:a", "pcm_s16le", "-shortest");
     args.push(outPath);
     return args;
   }
-
   const base = buildFfmpegRawPipeArgs(width, height, fps, outPath, opts.preset, opts.crf);
   if (!sfxWavPath) return base;
-  // Insert audio input right after pipe:0 and mux AAC audio.
   const insertAt = base.indexOf("pipe:0") + 1;
-  return [
-    ...base.slice(0, insertAt),
-    "-i",
-    sfxWavPath,
-    "-c:a",
-    "aac",
-    "-b:a",
-    "192k",
-    "-shortest",
-    ...base.slice(insertAt),
-  ];
+  return [...base.slice(0, insertAt), "-i", sfxWavPath, "-c:a", "aac", "-b:a", "192k", "-shortest", ...base.slice(insertAt)];
+}
+
+async function pumpFramesToPipe(
+  stdin: NodeJS.WritableStream,
+  ctx: SKRSContext2D,
+  scene: MotionScene,
+  theme: Theme,
+  totalFrames: number,
+  frameIdx: number,
+): Promise<void> {
+  if (frameIdx >= totalFrames) {
+    stdin.end();
+    return;
+  }
+  drawMotionFrame(ctx, scene, frameIdx / scene.header.fps, theme);
+  const rgba = Buffer.from(ctx.getImageData(0, 0, scene.header.width, scene.header.height).data);
+  if (!stdin.write(rgba)) {
+    await once(stdin, "drain");
+  }
+  return pumpFramesToPipe(stdin, ctx, scene, theme, totalFrames, frameIdx + 1);
 }
 
 export async function renderMotionVideo(
@@ -505,52 +397,33 @@ export async function renderMotionVideo(
   await mkdir(dirname(absOut), { recursive: true });
 
   const hasSfx = (opts.includeSfx ?? true) && scene.sfx.length > 0;
-  let tempWavPath: string | undefined;
-  if (hasSfx) {
-    tempWavPath = join(dirname(absOut), `.motion-sfx-${Date.now()}.wav`);
-    const pcm = synthesizeMotionSfx(scene.sfx, scene.header.duration);
-    await writeFile(tempWavPath, encodeMonoWav16(pcm));
+  const tempWavPath = hasSfx ? join(dirname(absOut), `.motion-sfx-${Date.now()}.wav`) : undefined;
+  if (tempWavPath) {
+    await writeFile(tempWavPath, encodeMonoWav16(synthesizeMotionSfx(scene.sfx, scene.header.duration)));
   }
 
   const ffmpegBin = opts.ffmpegPath ?? resolveFfmpegBin();
-  const args = buildFfmpegMotionArgs(scene, absOut, opts, tempWavPath);
-  const child = spawn(ffmpegBin, args, { stdio: ["pipe", "ignore", "pipe"] });
+  const child = spawn(ffmpegBin, buildFfmpegMotionArgs(scene, absOut, opts, tempWavPath), {
+    stdio: ["pipe", "ignore", "pipe"],
+  });
   let stderr = "";
   child.stderr.on("data", (chunk: Buffer) => {
     stderr += chunk.toString("utf8");
   });
 
   const canvas = createCanvas(scene.header.width, scene.header.height);
-  const ctx = canvas.getContext("2d");
   const totalFrames = Math.max(1, Math.ceil(scene.header.duration * scene.header.fps));
-  const theme = opts.theme ?? defaultTheme;
-
   try {
-    for (let f = 0; f < totalFrames; f += 1) {
-      const t = f / scene.header.fps;
-      drawMotionFrame(ctx, scene, t, theme);
-      const rgba = Buffer.from(ctx.getImageData(0, 0, scene.header.width, scene.header.height).data);
-      if (!child.stdin.write(rgba)) {
-        await once(child.stdin, "drain");
-      }
-    }
-    child.stdin.end();
-
+    await pumpFramesToPipe(child.stdin, canvas.getContext("2d"), scene, opts.theme ?? defaultTheme, totalFrames, 0);
     await new Promise<void>((resolveExit, rejectExit) => {
       child.on("error", (err) => rejectExit(new Error(`${ffmpegBin} failed: ${err.message}`)));
       child.on("close", (code) => {
-        if (code !== 0) {
-          rejectExit(new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${stderr.slice(-2000)}`));
-        } else {
-          resolveExit();
-        }
+        if (code !== 0) rejectExit(new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${stderr.slice(-2000)}`));
+        else resolveExit();
       });
     });
   } finally {
-    if (tempWavPath) {
-      await unlink(tempWavPath).catch(() => undefined);
-    }
+    if (tempWavPath) await unlink(tempWavPath).catch(() => undefined);
   }
-
   return absOut;
 }
