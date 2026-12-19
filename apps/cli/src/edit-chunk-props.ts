@@ -4,6 +4,7 @@ import {
   CONFIG_DIR,
   applyCaptionLayers,
   applyOverrides,
+  applySfxOverrides,
   applyTakeLooks,
   atSplitPoints,
   bakeCube,
@@ -12,27 +13,38 @@ import {
   fillPlainCues,
   gradeToSvgFilterSpec,
   isAddedKey,
+  loadConfig,
+  loadSfxLibrary,
   lutHash,
   mapFromKeptSpans,
   parseCubeLut,
   previewAddedScenes,
   resolveGradeToLook,
   resolveRedactions,
+  resolveScreenFocus,
+  resolveSfxBundledPack,
+  resolveSfxCues,
   resolveSplitPoints,
   resolveSrcTimingPins,
   sceneKeyRoot,
+  sceneStartSeconds,
   splitCues,
   type CaptionLine,
   type CaptionThemeId,
   type KeptSpan,
+  type LoadedSfxSound,
   type OverrideDoc,
   type ResolvedRedaction,
+  type ResolvedScreenFocus,
   type SceneCue,
+  type SfxPlannedPlacement,
   type Theme,
   type TimeMap,
   type Transcript,
 } from "@ossclip/core";
 import type { ProductionCompProps } from "@ossclip/renderer";
+import { stageSfxSounds } from "./overlays";
+import { priorSfxPlan } from "./produce/cache-keys";
 import { stageFrameStyleAssets } from "./produce/frame-style-stage";
 
 export interface ChunkRawProps extends ProductionCompProps {
@@ -48,6 +60,10 @@ export interface ApplyChunkOverridesOptions {
   workdir?: string;
   transcript?: Transcript | null;
   lutsDir?: string;
+  /** Optional preloaded SFX library (avoids reading ~/.ossclip in tests). */
+  sfxSounds?: readonly LoadedSfxSound[];
+  /** Optional prior planned SFX placements (falls back to workdir/production.json). */
+  baseSfxPlacements?: readonly SfxPlannedPlacement[];
 }
 
 function bakeChunkCubeLut(
@@ -207,6 +223,73 @@ function mergeChunkRedactions(
   );
 }
 
+function mergeChunkScreenFocus(
+  baseFocus: readonly ResolvedScreenFocus[] | undefined,
+  overrideDoc: OverrideDoc,
+  focusMap: TimeMap,
+): ResolvedScreenFocus[] | undefined {
+  const hiddenIds = new Set(overrideDoc.hiddenScreenFocus ?? []);
+  const docFocus = overrideDoc.screenFocus ?? [];
+  if (docFocus.length === 0 && hiddenIds.size === 0) {
+    return baseFocus ? [...baseFocus] : undefined;
+  }
+  const resolvedOverride = docFocus.length > 0 ? resolveScreenFocus(docFocus, focusMap) : [];
+  const overrideIds = new Set(resolvedOverride.map((f) => f.id));
+  const keptBase = (baseFocus ?? []).filter(
+    (f) => !hiddenIds.has(f.id) && !overrideIds.has(f.id),
+  );
+  const visibleOverride = resolvedOverride.filter((f) => !hiddenIds.has(f.id));
+  return [...keptBase, ...visibleOverride].sort(
+    (a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd,
+  );
+}
+
+function hasSfxOverrides(sfx: OverrideDoc["sfx"]): boolean {
+  if (!sfx) return false;
+  return Object.keys(sfx.edits).length > 0 || sfx.added.length > 0;
+}
+
+function resolveChunkSfxSounds(opts?: ApplyChunkOverridesOptions): readonly LoadedSfxSound[] {
+  if (opts?.sfxSounds) return opts.sfxSounds;
+  const bundled = resolveSfxBundledPack(loadConfig().sfxBundledPack);
+  return loadSfxLibrary({ includeBundled: bundled.include }).sounds;
+}
+
+function resolveChunkBaseSfx(opts?: ApplyChunkOverridesOptions): readonly SfxPlannedPlacement[] {
+  if (opts?.baseSfxPlacements) return opts.baseSfxPlacements;
+  if (!opts?.workdir) return [];
+  return priorSfxPlan(opts.workdir)?.placements ?? [];
+}
+
+function resolveChunkSfxCues(
+  baseSfxCues: ProductionCompProps["sfxCues"],
+  overrideDoc: OverrideDoc,
+  sceneCues: readonly SceneCue[],
+  fallbackMap: TimeMap,
+  opts?: ApplyChunkOverridesOptions,
+): ProductionCompProps["sfxCues"] {
+  if (!hasSfxOverrides(overrideDoc.sfx)) {
+    return baseSfxCues;
+  }
+  const transcript = opts?.transcript;
+  if (!transcript) {
+    return baseSfxCues;
+  }
+  const sounds = resolveChunkSfxSounds(opts);
+  if (sounds.length === 0) {
+    return baseSfxCues;
+  }
+  const edited = applySfxOverrides(resolveChunkBaseSfx(opts), overrideDoc.sfx);
+  const resolved = resolveSfxCues(edited.placements, transcript, fallbackMap, sounds, {
+    exists: existsSync,
+    sceneStarts: sceneStartSeconds(sceneCues),
+  });
+  if (opts?.workdir && resolved.cues.length > 0) {
+    stageSfxSounds(sounds, resolved.cues, [opts.workdir]);
+  }
+  return resolved.cues.length > 0 ? resolved.cues : undefined;
+}
+
 function findCtaFromCues(cues: readonly SceneCue[]): {
   ctaKeyword: string | undefined;
   ctaWindow: { startSec: number; endSec: number } | undefined;
@@ -261,6 +344,8 @@ export function applyOverridesToChunkProps(
   const sceneCues = buildSceneCuesWithOverrides(rawProps, overrideDoc, clockMap, opts?.transcript);
   const captionLines = applyCaptionLayers(resolveBaseCaptionLines(rawProps), overrideDoc, fallbackMap).lines;
   const redactions = mergeChunkRedactions(rawProps.redactions, overrideDoc, fallbackMap);
+  const screenFocus = mergeChunkScreenFocus(rawProps.screenFocus, overrideDoc, fallbackMap);
+  const sfxCues = resolveChunkSfxCues(rawProps.sfxCues, overrideDoc, sceneCues, fallbackMap, opts);
   const { ctaKeyword, ctaWindow } = findCtaFromCues(sceneCues);
 
   return {
@@ -281,6 +366,8 @@ export function applyOverridesToChunkProps(
     frameStyle: resolveChunkFrameStyle(overrideDoc, opts?.workdir),
     ctaKeyword,
     ctaWindow,
+    sfxCues,
     ...(redactions !== undefined ? { redactions } : {}),
+    ...(screenFocus !== undefined ? { screenFocus } : {}),
   };
 }

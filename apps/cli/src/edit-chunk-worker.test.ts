@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -503,5 +504,126 @@ describe("ChunkRenderWorker", () => {
         recordedOut: null,
       }),
     ).toBe("/proj/.ossclip/clip-123/stitched.mp4");
+  });
+
+  it("applies overrideDoc.sfx edits and additions and stages SFX assets into workdir", async () => {
+    const workdir = await mkdtemp(join(tmpdir(), "ossclip-chunk-sfx-"));
+    const sfxFile = join(workdir, "source-ding.mp3");
+    await writeFile(sfxFile, "fake-mp3-data");
+    const doc = emptyOverrideDoc();
+    doc.sfx = {
+      edits: {
+        "pop@0": { muted: true },
+      },
+      added: [
+        {
+          id: "added-ding",
+          soundId: "ding",
+          word: 1,
+          gain: 0.9,
+        },
+      ],
+    };
+    const effective = applyOverridesToChunkProps(
+      {
+        videoFileName: "source.mp4",
+        spans: [{ srcIn: 0, srcOut: 10, outIn: 0, outOut: 10 }],
+        captionLines: [],
+        sceneCues: [],
+        theme: { accent: "#A855F7" } as never,
+        settings: { width: 1080, height: 1920, fps: 30 },
+        outputDurationSec: 10,
+        sfxCues: [{ soundFile: "sfx/pop.mp3", atSec: 0.2, gain: 0.8 }],
+      },
+      doc,
+      {
+        workdir,
+        transcript: {
+          language: "en",
+          words: [
+            { text: "hello", start: 0.2, end: 0.5 },
+            { text: "world", start: 2.0, end: 2.4 },
+          ],
+        },
+        baseSfxPlacements: [{ soundId: "pop", word: 0 }],
+        sfxSounds: [
+          {
+            id: "ding",
+            kind: "sound",
+            file: "source-ding.mp3",
+            whenToUse: "confirmation",
+            tags: [],
+            gain: 1.0,
+            durationSec: 0.6,
+            packName: "test",
+            absPath: sfxFile,
+          },
+          {
+            id: "pop",
+            kind: "sound",
+            file: "source-ding.mp3",
+            whenToUse: "pop",
+            tags: [],
+            gain: 1.0,
+            durationSec: 0.3,
+            packName: "test",
+            absPath: sfxFile,
+          },
+        ],
+      },
+    );
+    expect(effective.sfxCues).toHaveLength(1);
+    expect(effective.sfxCues?.[0]?.soundFile).toBe("sfx/ding.mp3");
+    expect(effective.sfxCues?.[0]?.atSec).toBeCloseTo(2.0, 2);
+    expect(existsSync(join(workdir, "sfx", "ding.mp3"))).toBe(true);
+  });
+
+  it("merges overrideDoc.screenFocus and respects hiddenScreenFocus", () => {
+    const doc = emptyOverrideDoc();
+    doc.hiddenScreenFocus = ["auto-focus-1"];
+    doc.screenFocus = [
+      {
+        id: "manual-focus-2",
+        srcStart: 3.0,
+        srcEnd: 5.0,
+        rect: { x: 0.1, y: 0.2, w: 0.5, h: 0.1 },
+        kind: "zoom+highlight",
+        zoomScale: 1.5,
+        highlightStyle: "box",
+        color: "#A855F7",
+        easeSec: 0.3,
+        easing: "smooth",
+        source: "manual",
+      },
+    ];
+    const effective = applyOverridesToChunkProps(
+      {
+        videoFileName: "source.mp4",
+        spans: [{ srcIn: 0, srcOut: 10, outIn: 0, outOut: 10 }],
+        captionLines: [],
+        sceneCues: [],
+        theme: { accent: "#A855F7" } as never,
+        settings: { width: 1080, height: 1920, fps: 30 },
+        outputDurationSec: 10,
+        screenFocus: [
+          {
+            id: "auto-focus-1",
+            outStart: 1.0,
+            outEnd: 2.5,
+            rect: { x: 0.2, y: 0.3, w: 0.4, h: 0.1 },
+            kind: "zoom",
+            zoomScale: 1.4,
+            highlightStyle: "box",
+            color: "#A855F7",
+            easeSec: 0.3,
+            easing: "smooth",
+          },
+        ],
+      },
+      doc,
+    );
+    expect(effective.screenFocus).toHaveLength(1);
+    expect(effective.screenFocus?.[0]?.id).toBe("manual-focus-2");
+    expect(effective.screenFocus?.[0]?.outStart).toBeCloseTo(3.0, 2);
   });
 });
