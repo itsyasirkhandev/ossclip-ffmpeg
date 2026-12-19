@@ -63,7 +63,7 @@ function projectContentBox(
  * OVERFLOW, which is what makes this behave like `object-position` rather than
  * an unrelated second positioning system.
  */
-export function contentCoverBox(
+function contentCoverBox(
   source: { width: number; height: number },
   rect: { x: number; y: number; w: number; h: number },
   slot: { width: number; height: number },
@@ -81,7 +81,7 @@ export function contentCoverBox(
  * rather than a fake full-frame shot. The face bias is irrelevant here —
  * nothing is cropped away, so there is nothing to bias toward.
  */
-export function contentFitBox(
+function contentFitBox(
   source: { width: number; height: number },
   rect: { x: number; y: number; w: number; h: number },
   slot: { width: number; height: number },
@@ -155,7 +155,7 @@ function sourceTimeAt(spans: readonly SpanLike[], outSec: number): number {
  * the rect (face-biased); `fit` insets the rect whole. One dispatch point so
  * the two modes cannot drift in how they treat the source frame.
  */
-export function contentBox(
+function contentBox(
   mode: ContentCropMode,
   source: { width: number; height: number },
   rect: { x: number; y: number; w: number; h: number },

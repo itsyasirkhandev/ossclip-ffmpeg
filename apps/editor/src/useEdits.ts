@@ -45,8 +45,7 @@ import {
 export {
   COALESCE_MS,
   initialEditState,
-  mintAddedSceneId,
-  REFUSED_LEGACY_LOOK,
+    REFUSED_LEGACY_LOOK,
   REFUSED_LOOK_WRITE,
   unseenRefusal,
   type AddAddedScene,

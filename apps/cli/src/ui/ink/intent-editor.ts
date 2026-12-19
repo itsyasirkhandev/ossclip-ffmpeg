@@ -10,7 +10,7 @@ export interface VisualLine {
  * - `\t` expands to two spaces
  * - printable characters and `\n` are preserved; other control chars are dropped
  */
-export function sanitizeMultilineText(raw: string): string {
+function sanitizeMultilineText(raw: string): string {
   const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   let out = "";
   for (const ch of normalized) {
@@ -83,7 +83,7 @@ export function cursorLineAndCol(
   return { lineIndex: lines.length - 1, col: Math.max(0, clamped - last.startOffset) };
 }
 
-export function moveCursorVertical(
+function moveCursorVertical(
   text: string,
   cursor: number,
   maxWidth: number,
@@ -100,7 +100,7 @@ export function moveCursorVertical(
   return target.startOffset + targetCol;
 }
 
-export function moveCursorLineEdge(text: string, cursor: number, edge: "start" | "end"): number {
+function moveCursorLineEdge(text: string, cursor: number, edge: "start" | "end"): number {
   const clamped = Math.max(0, Math.min(text.length, cursor));
   if (edge === "start") {
     const prevNl = text.lastIndexOf("\n", Math.max(0, clamped - 1));
@@ -110,7 +110,7 @@ export function moveCursorLineEdge(text: string, cursor: number, edge: "start" |
   return nextNl === -1 ? text.length : nextNl;
 }
 
-export function deleteWordBackward(
+function deleteWordBackward(
   text: string,
   cursor: number,
 ): { text: string; cursor: number } {

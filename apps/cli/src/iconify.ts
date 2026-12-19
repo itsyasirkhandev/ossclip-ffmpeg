@@ -7,7 +7,7 @@ import { updateSvgBackground } from "./svg-style";
 const ICONIFY_API_BASE = "https://api.iconify.design";
 
 /** Curated brand and developer logo collections available in Iconify. */
-export const ICONIFY_LOGO_PREFIXES = [
+const ICONIFY_LOGO_PREFIXES = [
   "logos",
   "devicon",
   "skill-icons",
@@ -65,7 +65,7 @@ export function isValidHexColor(color: string): boolean {
 
 const NOISE_SUFFIXES = new Set(["icon", "logo", "dark", "light", "plain", "original", "wordmark", "color", "solid"]);
 
-export function iconifyDisplayName(id: string): string {
+function iconifyDisplayName(id: string): string {
   const parsed = parseIconifyId(id);
   const rawName = parsed ? parsed.name : id;
   const parts = rawName.split("-").filter(Boolean);
@@ -77,21 +77,29 @@ export function iconifyDisplayName(id: string): string {
     .join(" ");
 }
 
-export function iconifySvgUrl(
+function appendIconifyHeight(params: URLSearchParams, rawHeight: number | undefined): void {
+  const height = rawHeight ?? DEFAULT_SVG_HEIGHT;
+  if (height > 0 && Number.isFinite(height)) params.set("height", String(Math.round(height)));
+}
+
+function appendIconifyColor(params: URLSearchParams, rawColor: string | undefined): void {
+  const trimmed = rawColor?.trim();
+  if (!trimmed) return;
+  if (!isValidHexColor(rawColor!)) {
+    throw new LibraryAddError(`invalid hex color: "${rawColor}"`);
+  }
+  params.set("color", trimmed);
+}
+
+function iconifySvgUrl(
   id: string,
   opts: { color?: string; height?: number } = {},
 ): string {
   const parsed = parseIconifyId(id);
   if (!parsed) throw new LibraryAddError(`invalid Iconify icon id: "${id}"`);
   const params = new URLSearchParams();
-  const height = opts.height ?? DEFAULT_SVG_HEIGHT;
-  if (height > 0 && Number.isFinite(height)) params.set("height", String(Math.round(height)));
-  if (opts.color !== undefined && opts.color.trim() !== "") {
-    if (!isValidHexColor(opts.color)) {
-      throw new LibraryAddError(`invalid hex color: "${opts.color}"`);
-    }
-    params.set("color", opts.color.trim());
-  }
+  appendIconifyHeight(params, opts.height);
+  appendIconifyColor(params, opts.color);
   const qs = params.toString();
   return `${ICONIFY_API_BASE}/${parsed.prefix}/${parsed.name}.svg${qs ? `?${qs}` : ""}`;
 }
@@ -167,7 +175,7 @@ export async function searchIconify(
   return { icons, total: parsed.data.total };
 }
 
-export function applySvgBackground(bytes: Uint8Array, bg: string): Uint8Array {
+function applySvgBackground(bytes: Uint8Array, bg: string): Uint8Array {
   return updateSvgBackground(bytes, bg);
 }
 

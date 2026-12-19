@@ -28,7 +28,7 @@ const NO_PERSIST_FLAG = "--no-session-persistence";
 const noPersistUnsupported = new Set<string>();
 
 /** Pure argv builder for one `claude -p` call (§157). */
-export function buildClaudeArgs(opts: { model?: string; persist: boolean }): string[] {
+function buildClaudeArgs(opts: { model?: string; persist: boolean }): string[] {
   return [
     "-p",
     "--output-format",
@@ -41,7 +41,7 @@ export function buildClaudeArgs(opts: { model?: string; persist: boolean }): str
 }
 
 /** Whether a failure is an older Claude Code rejecting `--no-session-persistence`. */
-export function isUnsupportedNoPersistFlag(message: string): boolean {
+function isUnsupportedNoPersistFlag(message: string): boolean {
   return /unknown option '--no-session-persistence'/.test(message);
 }
 

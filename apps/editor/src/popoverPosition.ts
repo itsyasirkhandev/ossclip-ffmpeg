@@ -144,14 +144,25 @@ export function computePopoverPosition(input: PopoverPositionInput): PopoverPosi
   };
 }
 
-export function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
-  const popover = el as (HTMLElement & { showPopover?: () => void; hidePopover?: () => void }) | null;
-  if (typeof popover?.showPopover !== "function") return;
+type TopLayerPopoverElement = HTMLElement & {
+  showPopover: () => void;
+  hidePopover?: () => void;
+};
+
+function isTopLayerPopover(el: HTMLElement | null): el is TopLayerPopoverElement {
+  return el !== null && typeof (el as Partial<TopLayerPopoverElement>).showPopover === "function";
+}
+
+function applyTopLayerPopoverState(popover: TopLayerPopoverElement, open: boolean): void {
+  if (open === popover.matches(":popover-open")) return;
+  if (open) popover.showPopover();
+  else if (popover.hidePopover) popover.hidePopover();
+}
+
+function syncTopLayerPopover(el: HTMLElement | null, open: boolean): void {
+  if (!isTopLayerPopover(el)) return;
   try {
-    const isOpen = popover.matches(":popover-open");
-    if (open === isOpen) return;
-    if (open) popover.showPopover();
-    else popover.hidePopover?.();
+    applyTopLayerPopoverState(el, open);
   } catch {
     // Ignore environments without full top-layer support (e.g. partial mocks).
   }

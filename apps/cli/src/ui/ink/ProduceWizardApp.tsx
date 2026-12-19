@@ -366,7 +366,7 @@ function handleListKey(args: {
   dispatch({ kind: "confirm" });
 }
 
-export function ProduceWizardView({
+function ProduceWizardView({
   inputPath,
   outPath,
   initialResolution = "1080",

@@ -91,32 +91,44 @@ export function updateSvgBackground(bytes: Uint8Array, bg: string | null): Uint8
   return new Uint8Array(Buffer.from(setSvgBackground(svg, hex), "utf8"));
 }
 
-export function applySvgTint(bytes: Uint8Array, color: string): Uint8Array {
+function collectDistinctShapeFills(work: string): Set<string> {
+  const fills = new Set<string>();
+  for (const m of work.matchAll(/\bfill=["']([^"']+)["']/gi)) {
+    const val = m[1]!.trim().toLowerCase();
+    if (val !== "none" && !val.startsWith("url(")) fills.add(val);
+  }
+  return fills;
+}
+
+function recolorSvgFills(work: string, hex: string): string {
+  const replaced = work.replace(/\b(fill|stroke)=["']currentColor["']/gi, `$1="${hex}"`);
+  if (collectDistinctShapeFills(replaced).size > 1) return replaced;
+  return replaced.replace(/\bfill=["'](?!none["']|url\()[^"']+["']/gi, `fill="${hex}"`);
+}
+
+function setSvgRootColor(work: string, hex: string): string {
+  const tagMatch = /<svg\b[^>]*>/i.exec(work);
+  if (!tagMatch) return work;
+  const open = tagMatch[0];
+  const nextOpen = /\bcolor=["'][^"']*["']/i.test(open)
+    ? open.replace(/\bcolor=["'][^"']*["']/i, `color="${hex}"`)
+    : open.replace(/>$/, ` color="${hex}">`);
+  return `${work.slice(0, tagMatch.index)}${nextOpen}${work.slice(tagMatch.index + open.length)}`;
+}
+
+function tintSvgMarkup(svg: string, hex: string): string {
+  const bgMatch = BG_RECT_RE.exec(svg);
+  const bgPlaceholder = "__OSSCLIP_BG_RECT_PLACEHOLDER__";
+  const masked = bgMatch ? svg.replace(BG_RECT_RE, bgPlaceholder) : svg;
+  const tinted = setSvgRootColor(recolorSvgFills(masked, hex), hex);
+  return bgMatch ? tinted.replace(bgPlaceholder, bgMatch[0]) : tinted;
+}
+
+function applySvgTint(bytes: Uint8Array, color: string): Uint8Array {
   const hex = normalizeHexColor(color);
   if (!hex) throw new LibraryAddError("invalid hex color", { kind: "invalid" });
   const svg = Buffer.from(bytes).toString("utf8");
-  const bgMatch = BG_RECT_RE.exec(svg);
-  const bgPlaceholder = "__OSSCLIP_BG_RECT_PLACEHOLDER__";
-  let work = bgMatch ? svg.replace(BG_RECT_RE, bgPlaceholder) : svg;
-  work = work.replace(/\b(fill|stroke)=["']currentColor["']/gi, `$1="${hex}"`);
-  const shapeFills = new Set<string>();
-  for (const m of work.matchAll(/\bfill=["']([^"']+)["']/gi)) {
-    const val = m[1]!.trim().toLowerCase();
-    if (val !== "none" && !val.startsWith("url(")) shapeFills.add(val);
-  }
-  if (shapeFills.size <= 1) {
-    work = work.replace(/\bfill=["'](?!none["']|url\()[^"']+["']/gi, `fill="${hex}"`);
-  }
-  const tagMatch = /<svg\b[^>]*>/i.exec(work);
-  if (tagMatch) {
-    const open = tagMatch[0];
-    const nextOpen = /\bcolor=["'][^"']*["']/i.test(open)
-      ? open.replace(/\bcolor=["'][^"']*["']/i, `color="${hex}"`)
-      : open.replace(/>$/, ` color="${hex}">`);
-    work = `${work.slice(0, tagMatch.index)}${nextOpen}${work.slice(tagMatch.index + open.length)}`;
-  }
-  if (bgMatch) work = work.replace(bgPlaceholder, bgMatch[0]);
-  return new Uint8Array(Buffer.from(work, "utf8"));
+  return new Uint8Array(Buffer.from(tintSvgMarkup(svg, hex), "utf8"));
 }
 
 export function restyleSvgBytes(

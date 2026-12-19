@@ -235,7 +235,7 @@ function buildBaseLiveProductionWithSplits(args: {
   return { base, postCarveSplits, previewBase, addedSkipped };
 }
 
-export function buildBaseLiveProduction(args: {
+function buildBaseLiveProduction(args: {
   renderProps: RawRenderProps;
   doc: OverrideDoc;
   oldClockMap: TimeMap | null;
