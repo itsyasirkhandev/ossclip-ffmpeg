@@ -30,7 +30,7 @@ const LANDSCAPE_LAYOUTS: readonly Layout[] = [
  * `graphic-only` maps to `blurred-behind`, and `video-top`/`pip-bubble` map to
  * `split-left`.
  */
-export function landscapeLayoutForAdded(layout: Layout): Layout {
+function landscapeLayoutForAdded(layout: Layout): Layout {
   if (LANDSCAPE_LAYOUTS.includes(layout)) return layout;
   return layout === "graphic-only" ? "blurred-behind" : "split-left";
 }
@@ -154,7 +154,7 @@ export interface AddGraphicWord {
 }
 
 /** The span an add stores, in source seconds: first word start to last word end. */
-export function addSpan(words: readonly AddGraphicWord[]): { srcStart: number; srcEnd: number } {
+function addSpan(words: readonly AddGraphicWord[]): { srcStart: number; srcEnd: number } {
   const first = words[0];
   const last = words[words.length - 1];
   if (!first || !last) return { srcStart: 0, srcEnd: 0 };
@@ -181,14 +181,14 @@ function addWindow(
 }
 
 /** The refusal message when an add overlaps an existing graphic cue. */
-export function addOverlapRefusal(cue: SceneCue): string {
+function addOverlapRefusal(cue: SceneCue): string {
   const totalSec = Math.max(0, Math.floor(cue.startSec));
   const at = `${Math.floor(totalSec / 60)}:${String(totalSec % 60).padStart(2, "0")}`;
   return `These words overlap the graphic \u2018${cue.component ?? cue.id}\u2019 at ${at}. Trim that block or pick other words.`;
 }
 
 /** The refusal message for a selection that is entirely cut from the video. */
-export const ADD_CUT_REFUSAL = "These words are cut from the video. Pick words that are still in it.";
+const ADD_CUT_REFUSAL = "These words are cut from the video. Pick words that are still in it.";
 
 /** Verdict computed when opening the add-graphic modal over a word selection. */
 export interface AddGraphicCheck {

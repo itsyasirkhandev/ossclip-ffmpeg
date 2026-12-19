@@ -31,7 +31,7 @@ export interface PortHolder {
  * carries its own user-facing sentence, so the wording is pinned by the pure
  * test rather than by whoever reads the terminal that day.
  */
-export type PortDecision =
+type PortDecision =
   /** Our own editor, same project: print and reuse it. */
   | { kind: "attach"; url: string; message: string }
   /** Our own editor, another project, at a TTY: the three-way prompt. */
@@ -72,7 +72,7 @@ function sameProject(a: string | null, b: string | null): boolean {
  * A process that does not identify as ossclip is NEVER killed and never
  * prompted about: it is not ours to stop.
  */
-export function resolvePortConflict(input: {
+function resolvePortConflict(input: {
   health: EditHealth | null;
   port: number;
   /** The workdir this run is opening; null when opening the picker. */

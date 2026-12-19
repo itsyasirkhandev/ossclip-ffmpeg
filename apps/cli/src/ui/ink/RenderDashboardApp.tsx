@@ -57,7 +57,7 @@ const STAGE_META_BUILDERS: Record<StageKind, (title: string, frameIndex: number)
   }),
 };
 
-export function StageMonitorView({
+function StageMonitorView({
   type,
   title,
   subtitle,
@@ -132,7 +132,7 @@ function computeRenderMetrics(props: RenderHudViewProps) {
   };
 }
 
-export function RenderHudView(props: RenderHudViewProps) {
+function RenderHudView(props: RenderHudViewProps) {
   const m = computeRenderMetrics(props);
   const maxWidth = Math.min(76, Math.max(24, (process.stdout.columns || 80) - 2));
   return (

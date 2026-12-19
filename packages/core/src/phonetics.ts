@@ -93,7 +93,7 @@ const VOWELS = /[aeiou]/g;
  *
  * A word that is all vowels keeps its first letter rather than vanishing.
  */
-export function phoneticKey(word: string): string {
+function phoneticKey(word: string): string {
   let s = word.toLowerCase().replace(/[^a-z]/g, "");
   if (s.length === 0) return "";
   for (const [re, to] of DIGRAPHS) s = s.replace(re, to);
@@ -148,7 +148,7 @@ export function levenshtein(a: string, b: string): number {
  * 0..1 similarity of two words or phrases by sound. 1 = identical skeletons.
  * Compares the phonetic keys, so spelling and vowels don't dominate.
  */
-export function soundsLike(a: string, b: string): number {
+function soundsLike(a: string, b: string): number {
   const ka = phraseKey(a);
   const kb = phraseKey(b);
   if (ka.length === 0 && kb.length === 0) return 1;
@@ -169,7 +169,7 @@ export function soundsLike(a: string, b: string): number {
  * it cannot do is fold vowels, which is why the floor below is calibrated
  * against real data instead of borrowing SOUNDS_LIKE_FLOOR.
  */
-export function textSimilarity(a: string, b: string): number {
+function textSimilarity(a: string, b: string): number {
   const na = normalizeForCompare(a);
   const nb = normalizeForCompare(b);
   if (na.length === 0 && nb.length === 0) return 1;
@@ -196,7 +196,7 @@ export function textSimilarity(a: string, b: string): number {
  * real but shallow; the span, token-count and length guards in
  * `applyRepairs` are what keep it from being a rewrite licence.
  */
-export const TEXT_SIMILARITY_FLOOR = 0.33;
+const TEXT_SIMILARITY_FLOOR = 0.33;
 
 /**
  * Default floor for "this is a repair, not a rewrite". Deliberately low,
@@ -204,7 +204,7 @@ export const TEXT_SIMILARITY_FLOOR = 0.33;
  * and" re-segments the /tʃ/), which wrecks a pure edit-distance score. The
  * onset test below does most of the discriminating.
  */
-export const SOUNDS_LIKE_FLOOR = 0.34;
+const SOUNDS_LIKE_FLOOR = 0.34;
 
 /**
  * Whether `b` is plausibly a mishearing of `a` (in either direction).

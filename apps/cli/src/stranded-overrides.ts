@@ -32,7 +32,7 @@ export interface SiblingWorkdirEntry {
 }
 
 /** Cap on printed pointers — a folder edited across many re-keys must not flood the run log. */
-export const MAX_STRANDED_POINTERS = 3;
+const MAX_STRANDED_POINTERS = 3;
 
 /**
  * Which sibling workdirs hold stranded editor edits for this folder, newest

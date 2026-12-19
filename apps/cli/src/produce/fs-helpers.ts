@@ -189,7 +189,7 @@ const WORK_ROOT_PIPELINE_NAMES: ReadonlySet<string> = new Set([
  * `audio.wav`). Pure, so the fallback chain is testable without a
  * filesystem.
  */
-export function planRenderSourceName(base: string, taken: ReadonlySet<string>): string {
+function planRenderSourceName(base: string, taken: ReadonlySet<string>): string {
   const ext = extname(base);
   const stem = basename(base, ext);
   if (!taken.has(base)) return base;
