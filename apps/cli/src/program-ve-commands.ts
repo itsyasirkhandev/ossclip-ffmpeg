@@ -4,6 +4,7 @@ import { AudioEnhancePresetSchema } from "@ossclip/core";
 import { runAudioCommand } from "./audio";
 import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
+import { runMotionCheck, runMotionRender, runMotionSheet, runMotionSound, runMotionStill } from "./motion";
 import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
@@ -97,6 +98,75 @@ export function registerVeCommands(program: Command): void {
       if (result.previewPngPath) console.log(`✓ diagram preview → ${result.previewPngPath}`);
       if (result.outPath) console.log(`✓ diagram rendered → ${result.outPath}`);
     });
+
+  const motion = program
+    .command("motion")
+    .description("declarative .motion DSL: check, still, contact sheet, procedural SFX, and render");
+
+  motion
+    .command("check")
+    .description("parse and validate a .motion file with line-numbered errors")
+    .argument("<file>", "path to .motion file")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (file: string, opts) => {
+      const result = await runMotionCheck(file);
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(result)}\n`);
+      } else if (result.ok) {
+        console.log(`✓ ${result.width}x${result.height}@${result.fps}fps (${result.duration}s) · ${result.elements} elements · ${result.sfx} sfx`);
+      } else {
+        for (const err of result.errors ?? []) {
+          console.error(`line ${err.line}: ${err.message}`);
+        }
+      }
+      if (!result.ok) process.exitCode = 1;
+    });
+
+  motion
+    .command("still")
+    .description("render a single preview PNG frame from a .motion file")
+    .argument("<file>", "path to .motion file")
+    .argument("<time>", "timestamp in seconds", parseFloat)
+    .option("-o, --out <path>", "output PNG path")
+    .action(async (file: string, time: number, opts) => {
+      const out = await runMotionStill(file, time, opts.out);
+      console.log(`✓ motion still → ${out}`);
+    });
+
+  motion
+    .command("sheet")
+    .description("render a contact sheet PNG of a .motion scene")
+    .argument("<file>", "path to .motion file")
+    .option("-o, --out <path>", "output PNG path")
+    .option("--frames <n>", "number of frames (default: 16)", (v: string) => Number.parseInt(v, 10), 16)
+    .option("--cols <n>", "grid columns (default: 4)", (v: string) => Number.parseInt(v, 10), 4)
+    .action(async (file: string, opts) => {
+      const out = await runMotionSheet(file, { out: opts.out, frames: opts.frames, cols: opts.cols });
+      console.log(`✓ motion sheet → ${out}`);
+    });
+
+  motion
+    .command("sound")
+    .description("synthesize procedural 48 kHz WAV SFX from a .motion file")
+    .argument("<file>", "path to .motion file")
+    .option("-o, --out <path>", "output WAV path")
+    .action(async (file: string, opts) => {
+      const out = await runMotionSound(file, opts.out);
+      console.log(`✓ motion sound → ${out}`);
+    });
+
+  motion
+    .command("render")
+    .description("render a .motion scene to MP4 or transparent ProRes 4444 MOV via FFmpeg")
+    .argument("<file>", "path to .motion file")
+    .option("-o, --out <path>", "output video path")
+    .option("--alpha", "render transparent ProRes 4444 .mov for overlay compositing", false)
+    .option("--no-sfx", "skip synthesizing and muxing sfx cues")
+    .action(async (file: string, opts) => {
+      const out = await runMotionRender(file, { out: opts.out, alpha: opts.alpha === true, sfx: opts.sfx !== false });
+      console.log(`✓ motion rendered → ${out}`);
+    });
+
   program
     .command("iconify")
     .description("search Iconify for brand logos and developer icons")
