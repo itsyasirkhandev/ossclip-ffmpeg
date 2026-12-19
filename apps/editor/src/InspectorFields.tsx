@@ -126,8 +126,8 @@ export const OverlayAddSection: React.FC<{ onAddAtPlayhead: () => boolean }> = (
       </div>
       {refused ? (
         <div data-testid="overlay-add-refused" style={{ fontSize: 12, color: "#FFE14D" }}>
-          No transcript word under the playhead — an image is anchored to a word, so park the
-          playhead over speech and try again.
+          No transcript word under the playhead. Images anchor to a word, so park the playhead
+          over speech and try again.
         </div>
       ) : null}
     </div>

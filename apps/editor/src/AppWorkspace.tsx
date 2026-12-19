@@ -62,6 +62,7 @@ const StageRateChip: React.FC<{ rate: number; onCycle: () => void }> = ({ rate, 
   return (
     <button
       type="button"
+      className="ossclip-rate-chip"
       data-testid="rate-chip"
       aria-label={`Playback speed ${speedText}, click to speed up`}
       onClick={onCycle}
@@ -115,7 +116,7 @@ const StageViewZoomBar: React.FC<{
       disabled={Math.abs(viewZoom - 1) < 1e-3}
       title="Fit the preview to the window"
     >
-      fit
+      Fit
     </button>
     <span style={viewZoomHint}>⌥-drag pans</span>
     {extra}

@@ -144,6 +144,7 @@ export const FontCombobox: React.FC<{
     isOpen,
     highlightedIndex,
     inputValue,
+    getLabelProps,
     getInputProps,
     getMenuProps,
     getItemProps,
@@ -199,7 +200,7 @@ export const FontCombobox: React.FC<{
 
   return (
     <div style={field}>
-      <span style={fieldLabel}>{label}</span>
+      <label {...getLabelProps({ style: fieldLabel })}>{label}</label>
       <div ref={wrapRef} style={inputWrap}>
         <input
           {...getInputProps({

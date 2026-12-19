@@ -243,7 +243,7 @@ export const ProjectPicker: React.FC<{
   return (
     <ModalShell
       onClose={onClose}
-      title={required ? "open a project" : "switch project"}
+      title={required ? "Open a project" : "Switch project"}
       subtitle={
         <>
           A project is a work directory written by `ossclip produce`, holding

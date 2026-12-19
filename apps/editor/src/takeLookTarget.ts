@@ -4,7 +4,7 @@ import type { Selection, VideoPreview } from "./overlayTypes";
 const toMs = (sec: number): number => Math.round(sec * 1000);
 
 /** The look-mode refusal with no clock to place a take's footage on. */
-export const LOOK_NEEDS_CLOCK = "Can't edit this take's look yet — render once and try again.";
+export const LOOK_NEEDS_CLOCK = "Can't edit this take's look yet. Render once and try again.";
 
 /** The source ranges a cue plays on `clock`, or none without a clock. */
 export function pieceRanges(cue: SceneCue, clock: TimeMap | null): SrcRange[] {
