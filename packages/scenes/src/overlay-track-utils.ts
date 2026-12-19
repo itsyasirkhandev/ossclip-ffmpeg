@@ -76,7 +76,7 @@ export function isGifFile(file: string): boolean {
  * outside a Remotion bundle.
  */
 export function overlaySrc(file: string, resolve: (f: string) => string = staticFile): string {
-  return /^(\/|https?:\/\/)/.test(file) ? file : resolve(file);
+  return /^(\/|(?:https?|blob|data):)/.test(file) ? file : resolve(file);
 }
 
 /**

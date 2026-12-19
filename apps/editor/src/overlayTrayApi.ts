@@ -1,3 +1,4 @@
+import { resolveEditorAssetUrl } from "./appTypes";
 import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
 import type { LibraryEntryMeta, LibraryPreview, PasteSource } from "./overlayTrayModel";
 
@@ -40,7 +41,7 @@ export function iconifySvgPreviewUrl(id: string, color?: string, bg?: string): s
   const params = new URLSearchParams({ id });
   if (color) params.set("color", color);
   if (bg) params.set("bg", bg);
-  return `/api/iconify/svg?${params.toString()}`;
+  return resolveEditorAssetUrl(`/api/iconify/svg?${params.toString()}`);
 }
 
 export async function searchIconifyIcons(

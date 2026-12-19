@@ -6,8 +6,15 @@ import "./index.css";
 import "./motion.css";
 import "./responsive.css";
 
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
-);
+const root = ReactDOM.createRoot(document.getElementById("root")!);
+let mountKey = 0;
+function renderApp() {
+  mountKey += 1;
+  root.render(
+    <React.StrictMode>
+      <App key={mountKey} />
+    </React.StrictMode>,
+  );
+}
+window.addEventListener("ossclip:reload-production", renderApp);
+renderApp();

@@ -229,7 +229,7 @@ function prepareCompositionData(args: {
   redactions?: ProductionCompProps["redactions"];
   overlayCues?: ProductionCompProps["overlayCues"];
 }) {
-  const src = /^https?:\/\//.test(args.videoFileName) ? args.videoFileName : staticFile(args.videoFileName);
+  const src = /^(?:https?|blob|data):/.test(args.videoFileName) ? args.videoFileName : staticFile(args.videoFileName);
   const punchPlan =
     args.sourceFit === "contain" || args.staticCamera === true ? null : punchPropsFor(args.punch);
   const coverInVideoProps = coverInVideoPropsFor(args.coverInVideo);

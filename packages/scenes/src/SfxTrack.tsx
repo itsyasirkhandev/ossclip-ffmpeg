@@ -41,7 +41,7 @@ export const SfxTrack: React.FC<{ cues: readonly SfxCueProps[] }> = ({ cues }) =
             // An http(s) URL (or the editor's `/media/…`) passes through
             // untouched, everything else is a name in the render's public dir
             // — CoverInVideo's exact rule.
-            src={/^https?:\/\//.test(cue.soundFile) ? cue.soundFile : staticFile(cue.soundFile)}
+            src={/^(?:https?|blob|data):/.test(cue.soundFile) ? cue.soundFile : staticFile(cue.soundFile)}
             volume={cue.gain}
           />
         </Sequence>

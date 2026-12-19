@@ -51,11 +51,22 @@ export const anchored = (props: RawRenderProps): RawRenderProps => ({
   ...anchorCaptionLines(props),
 });
 
+declare global {
+  interface Window {
+    __ossclipResolveAsset?: (path: string) => string;
+  }
+}
+
+export const resolveEditorAssetUrl = (path: string): string =>
+  typeof window !== "undefined" && typeof window.__ossclipResolveAsset === "function"
+    ? window.__ossclipResolveAsset(path)
+    : path;
+
 export const previewBackground = (bg: Background): Background =>
   bg.type === "image"
-    ? { ...bg, file: `/media/${bg.file}` }
+    ? { ...bg, file: resolveEditorAssetUrl(`/media/${bg.file}`) }
     : bg.type === "wallpaper"
-      ? { ...bg, file: `/${bg.file}` }
+      ? { ...bg, file: resolveEditorAssetUrl(`/${bg.file}`) }
       : bg;
 
 export const reportCaptionMigrationLoss = (unresolved: CaptionKeyMigration["unresolved"]): void => {

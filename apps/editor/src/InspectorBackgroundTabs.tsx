@@ -1,4 +1,5 @@
 import React from "react";
+import { resolveEditorAssetUrl } from "./appTypes";
 import {
   GRADIENT_DIRECTIONS,
   WALLPAPER_COUNT,
@@ -322,7 +323,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                       }}
                     >
                       <img
-                        src={`/${wallpaperThumb(n)}`}
+                        src={resolveEditorAssetUrl(`/${wallpaperThumb(n)}`)}
                         alt={`Wallpaper ${n}`}
                         style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover", outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }}
                       />
@@ -338,7 +339,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                 {bg.type === "image" && bg.file ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                     <img
-                      src={`/media/${bg.file}`}
+                      src={resolveEditorAssetUrl(`/media/${bg.file}`)}
                       alt="Current background preview"
                       style={{
                         width: "100%",

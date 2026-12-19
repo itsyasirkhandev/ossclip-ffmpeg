@@ -1,3 +1,4 @@
+import { resolveEditorAssetUrl } from "./appTypes";
 import { sfxPlacementKey, type OverrideDoc, type TimeMap, type Word } from "@ossclip/core/browser";
 
 export interface SfxPlanPlacement {
@@ -40,7 +41,7 @@ export interface SfxMarker {
 }
 
 export function sfxAudioUrl(soundId: string): string {
-  return `/api/sfx/audio?id=${encodeURIComponent(soundId)}`;
+  return resolveEditorAssetUrl(`/api/sfx/audio?id=${encodeURIComponent(soundId)}`);
 }
 
 export function sfxWordAnchors(
