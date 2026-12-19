@@ -16,7 +16,11 @@ Choose the lightest integration path that fits the topic and visual complexity:
 2. **3D isometric architecture / process stories (`ve diagram`)**:
    - Use `IsometricDiagram` JSON specs rendered with `ve diagram <spec.json> -o diagram.mp4` when the topic is a system topology, call router, request lifecycle, or multi-phase state transition.
    - Read `.agents/skills/isometric-story-diagram/SKILL.md` for the story schema (`phases`, `hud`, `dialogue`, `confidenceMeter`, `docStacks`).
-3. **Custom topic-driven animations from scratch**:
+3. **Declarative `.motion` overlays (`ve motion`)**:
+   - Use a flat `.motion` text file when the beat is a kinetic title (`stagger`/`rise`), animated `{}` counter, progress `ring`, `repeat` grid, speed `rays`, particle `burst`, or lightweight overlay with procedural 48 kHz SFX.
+   - Agent loop: `ve motion check <file> --json` → `ve motion sheet <file> -o sheet.png` (visual QA) → `ve motion render <file> --alpha -o overlay.mov` (transparent ProRes 4444 with SFX).
+   - Implemented in `packages/core/src/motion-dsl.ts`, `packages/core/src/motion-eval.ts`, `packages/renderer/src/motion-canvas.ts`, and `packages/renderer/src/motion-sfx.ts`.
+4. **Custom topic-driven animations from scratch**:
    - When the topic needs a bespoke visual pattern not covered by the built-in schemas (for example, a multi-column benchmark table morphing into a bar chart with `2.4x` multiplier brackets, a milestone timeline with counting day spans, or a custom product demo animation), author a dedicated TypeScript renderer module or generator script using `yoga-layout` + `@napi-rs/canvas` + `ffmpeg`.
    - Reuse existing repository helpers instead of duplicating boilerplate:
      - `packages/renderer/src/yoga-canvas-primitives.ts` for Yoga flex helpers, text measurement, rounded panels, and font registration (`ensureCanvasFonts`).
