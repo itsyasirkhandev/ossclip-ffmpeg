@@ -13,6 +13,12 @@ export default defineConfig({
     "*": "vp check --fix",
   },
   lint: {
+    plugins: ["typescript", "react", "import", "vitest", "unicorn"],
+    categories: {
+      correctness: "warn",
+      suspicious: "warn",
+      perf: "warn",
+    },
     ignorePatterns: [
       "node_modules/**",
       "dist/**",

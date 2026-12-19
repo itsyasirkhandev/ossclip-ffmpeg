@@ -75,8 +75,12 @@ test("drag an element, save, and the patch lands on disk", async ({ page }) => {
   await expect(page.getByTestId("dirty")).toHaveCount(0);
 
   const doc = JSON.parse(await readFile(join(WORKDIR, "overrides.json"), "utf8"));
-  const scene = Object.values(doc.scenes)[0] as { elements: Record<string, { dx: number; dy: number }> };
+  const scene = Object.values(doc.scenes)[0] as {
+    elements: Record<string, { dx: number; dy: number }>;
+  };
   const patch = Object.values(scene.elements)[0];
+  expect(patch).toBeDefined();
+  if (!patch) throw new Error("expected a recorded element transform patch");
 
   // Guard against the smoke test passing while the drag path is broken: a
   // stale `overrides.json` satisfies `expect.any(Number)` even when this

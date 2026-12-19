@@ -264,8 +264,8 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
                 start: 0.6,
                 end: 1.4,
                 words: [
-                  { text: "Comment", start: 0.6, end: 0.95 },
-                  { text: "parity", start: 1.0, end: 1.4 },
+                  { text: "Comment", start: 0.6, end: 0.95, srcStart: 0.6 },
+                  { text: "parity", start: 1.0, end: 1.4, srcStart: 1.0 },
                 ],
               },
             ],

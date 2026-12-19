@@ -77,6 +77,17 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
     leftItems: ["Slow"],
     rightItems: ["Fast"],
   },
+  AnnotationSpotlight: {
+    variant: "box",
+    label: "KEY AREA",
+  },
+  MetricChart: {
+    title: "GROWTH",
+    data: [
+      { label: "Q1", value: 10 },
+      { label: "Q2", value: 25 },
+    ],
+  },
 };
 
 /** Schema maxima — the cases that silently overflowed the safe area. */
@@ -169,6 +180,25 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
     rightTitle: "TWENTY CHARS RIGHT!",
     leftItems: Array.from({ length: 4 }, () => "TWENTY EIGHT CHARACTERS OKAY"),
     rightItems: Array.from({ length: 4 }, () => "TWENTY EIGHT CHARACTERS OKAY"),
+  },
+  AnnotationSpotlight: {
+    variant: "arrow",
+    label: "THIRTY SIX CHARACTERS OF SPOTLIGHT!!",
+    targetX: 50,
+    targetY: 50,
+    targetW: 44,
+    targetH: 24,
+  },
+  MetricChart: {
+    title: "THIRTY TWO CHARS CHART TITLE!!!!",
+    chartType: "bar",
+    counterTarget: 12400,
+    counterPrefix: "$",
+    counterSuffix: "+",
+    data: Array.from({ length: 8 }, (_, i) => ({
+      label: `METRIC-${i + 1}`,
+      value: (i + 1) * 100,
+    })),
   },
 };
 

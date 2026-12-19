@@ -183,13 +183,12 @@ describe("recordedProduceArgs caption pins", () => {
 describe("rebuildCaptionTrack with choreography", () => {
   it("forwards choreography to buildCaptionLines so live editor recuts preserve phrase roles and word emphasis", () => {
     const transcript: Transcript = {
-      duration: 2,
-      segments: [{ id: 0, start: 0, end: 2, text: "Stop scrolling right now" }],
+      language: "en",
       words: [
-        { text: "Stop", start: 0.1, end: 0.4, confidence: 0.99 },
-        { text: "scrolling", start: 0.4, end: 0.8, confidence: 0.99 },
-        { text: "right", start: 0.8, end: 1.1, confidence: 0.99 },
-        { text: "now", start: 1.1, end: 1.5, confidence: 0.99 },
+        { text: "Stop", start: 0.1, end: 0.4, conf: 0.99 },
+        { text: "scrolling", start: 0.4, end: 0.8, conf: 0.99 },
+        { text: "right", start: 0.8, end: 1.1, conf: 0.99 },
+        { text: "now", start: 1.1, end: 1.5, conf: 0.99 },
       ],
     };
     const map = new TimeMap([{ kind: "keep", srcIn: 0, srcOut: 2 }]);

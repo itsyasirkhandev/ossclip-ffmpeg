@@ -159,7 +159,13 @@ describe("wizard argv survives the real commander parse", () => {
   it("--plan-only implies --no-render without forcing the editor open", async () => {
     const opts = await parse(["produce", "./take.mp4", "--plan-only", "--no-open-editor"]);
     expect(opts.planOnly).toBe(true);
-    expect(reviewFlag(false, opts.planOnly === true ? false : (opts.render as boolean | undefined), opts.openEditor as boolean | undefined)).toEqual({
+    expect(
+      reviewFlag(
+        false,
+        opts.planOnly === true ? false : opts.render !== false,
+        opts.openEditor as boolean | undefined,
+      ),
+    ).toEqual({
       render: false,
       openEditor: false,
     });
