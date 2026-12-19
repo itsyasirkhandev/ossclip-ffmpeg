@@ -125,3 +125,5 @@ export async function renderCover(
 }
 export { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
 export { rasterizeIsometricDiagramPng, renderIsometricDiagramClip, type RenderIsometricDiagramOptions } from "./isometric-diagram-render";
+export { drawMotionFrame, rasterizeMotionPng, renderMotionContactSheetPng, renderMotionVideo, type RenderMotionOptions } from "./motion-canvas";
+export { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";
