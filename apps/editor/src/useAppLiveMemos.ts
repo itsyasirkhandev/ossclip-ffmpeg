@@ -227,7 +227,7 @@ function buildBaseLiveProductionWithSplits(args: {
     graphicsHidden: doc.graphicsHidden === true,
     colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
     frameStyle: resolveFrameStylePreview(doc),
-    videoFileName: /^(?:https?|blob|data):/.test(renderProps.videoFileName)
+    videoFileName: !renderProps.videoFileName || /^(?:https?|blob|data):/.test(renderProps.videoFileName)
       ? renderProps.videoFileName
       : `/media/${renderProps.videoFileName}`,
     ...resolveCoverField(renderProps),

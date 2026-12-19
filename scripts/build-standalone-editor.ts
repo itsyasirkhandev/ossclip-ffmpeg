@@ -19,6 +19,8 @@ interface CliOpts {
   embedVideo: boolean;
 }
 
+const SHIM_FILES = ["state.js", "routes.js", "local-io.js"] as const;
+
 const DOCK_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; background: #0B0B0E; }
@@ -64,12 +66,18 @@ function parseArgs(argv: readonly string[]): CliOpts {
 
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if ((arg === "--workdir" || arg === "-w") && argv[i + 1]) {
-      workdir = resolve(argv[++i]);
-    } else if ((arg === "--out" || arg === "-o") && argv[i + 1]) {
-      out = argv[++i];
-    } else if (arg === "--embed-video") {
+    if (arg === "--embed-video") {
       embedVideo = true;
+      continue;
+    }
+    const next = argv[i + 1];
+    if (!next) continue;
+    if (arg === "--workdir" || arg === "-w") {
+      workdir = resolve(next);
+      i++;
+    } else if (arg === "--out" || arg === "-o") {
+      out = next;
+      i++;
     }
   }
   return { workdir, out: resolve(out), embedVideo };
@@ -81,48 +89,45 @@ function findAssetFile(assetsDir: string, prefix: string, ext: string): string {
   return join(assetsDir, match);
 }
 
+function compressWallpaperPreview(src: string, dst: string): Buffer {
+  try {
+    execFileSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-i",
+        src,
+        "-vf",
+        "scale='min(720,iw)':-2",
+        "-q:v",
+        "8",
+        dst,
+        "-loglevel",
+        "error",
+      ],
+      { stdio: "ignore" },
+    );
+    return readFileSync(dst);
+  } catch {
+    return readFileSync(src);
+  }
+}
+
 function encodeWallpapers(publicDir: string): Record<string, string> {
   const map: Record<string, string> = {};
   const thumbsDir = join(publicDir, "wallpapers", "thumbnails");
   const imagesDir = join(publicDir, "wallpapers", "images");
   if (!existsSync(thumbsDir) || !existsSync(imagesDir)) return map;
 
-  for (const name of readdirSync(thumbsDir)
-    .filter((f) => f.endsWith(".jpg"))
-    .sort()) {
-    const b64 = readFileSync(join(thumbsDir, name)).toString("base64");
-    map[`/wallpapers/thumbnails/${name}`] = `data:image/jpeg;base64,${b64}`;
+  for (const name of readdirSync(thumbsDir).filter((f) => f.endsWith(".jpg")).sort()) {
+    map[`/wallpapers/thumbnails/${name}`] =
+      `data:image/jpeg;base64,${readFileSync(join(thumbsDir, name)).toString("base64")}`;
   }
 
   const tmp = mkdtempSync(join(tmpdir(), "ossclip-wp-"));
   try {
-    for (const name of readdirSync(imagesDir)
-      .filter((f) => f.endsWith(".jpg"))
-      .sort()) {
-      const src = join(imagesDir, name);
-      const dst = join(tmp, name);
-      let bytes: Buffer;
-      try {
-        execFileSync(
-          "ffmpeg",
-          [
-            "-y",
-            "-i",
-            src,
-            "-vf",
-            "scale='min(720,iw)':-2",
-            "-q:v",
-            "8",
-            dst,
-            "-loglevel",
-            "error",
-          ],
-          { stdio: "ignore" },
-        );
-        bytes = readFileSync(dst);
-      } catch {
-        bytes = readFileSync(src);
-      }
+    for (const name of readdirSync(imagesDir).filter((f) => f.endsWith(".jpg")).sort()) {
+      const bytes = compressWallpaperPreview(join(imagesDir, name), join(tmp, name));
       map[`/wallpapers/images/${name}`] = `data:image/jpeg;base64,${bytes.toString("base64")}`;
     }
   } finally {
@@ -167,6 +172,31 @@ function transcodePreviewProxy(videoPath: string): string {
   }
 }
 
+function readJsonIfExists<T>(filePath: string): T | null {
+  return existsSync(filePath) ? (JSON.parse(readFileSync(filePath, "utf8")) as T) : null;
+}
+
+function synthesizeTranscript(renderProps: Record<string, unknown> | null): unknown {
+  if (!renderProps || !Array.isArray(renderProps.captionLines)) return null;
+  const words: Array<{ text: string; start: number; end: number }> = [];
+  for (const line of renderProps.captionLines as Array<{
+    words?: Array<{ text: string; start: number; end: number }>;
+  }>) {
+    for (const w of line.words ?? []) words.push({ text: w.text, start: w.start, end: w.end });
+  }
+  return words.length > 0 ? { language: "en", words } : null;
+}
+
+function loadEmbeddedVideo(
+  workdir: string,
+  renderProps: Record<string, unknown> | null,
+  embedVideo: boolean,
+): string {
+  if (!embedVideo || !renderProps || typeof renderProps.videoFileName !== "string") return "";
+  const videoPath = join(workdir, renderProps.videoFileName);
+  return existsSync(videoPath) ? transcodePreviewProxy(videoPath) : "";
+}
+
 function loadInitialProject(workdir: string | null, embedVideo: boolean) {
   if (!workdir) {
     return {
@@ -178,44 +208,30 @@ function loadInitialProject(workdir: string | null, embedVideo: boolean) {
       videoBase64: "",
     };
   }
-  const propsPath = join(workdir, "render-props.json");
-  const renderProps = existsSync(propsPath)
-    ? (JSON.parse(readFileSync(propsPath, "utf8")) as Record<string, unknown>)
-    : null;
-  const overridesPath = join(workdir, "overrides.json");
-  const overrides = existsSync(overridesPath)
-    ? JSON.parse(readFileSync(overridesPath, "utf8"))
-    : emptyOverrideDoc();
-
-  let transcript: unknown = null;
-  const transcriptPath = join(workdir, "transcript.json");
-  if (existsSync(transcriptPath)) {
-    transcript = JSON.parse(readFileSync(transcriptPath, "utf8"));
-  } else if (renderProps && Array.isArray(renderProps.captionLines)) {
-    const words: Array<{ text: string; start: number; end: number }> = [];
-    for (const line of renderProps.captionLines as Array<{
-      words?: Array<{ text: string; start: number; end: number }>;
-    }>) {
-      for (const w of line.words ?? []) words.push({ text: w.text, start: w.start, end: w.end });
-    }
-    if (words.length > 0) transcript = { language: "en", words };
-  }
-
-  let videoBase64 = "";
-  if (embedVideo && renderProps && typeof renderProps.videoFileName === "string") {
-    const videoPath = join(workdir, renderProps.videoFileName);
-    if (existsSync(videoPath)) videoBase64 = transcodePreviewProxy(videoPath);
-  }
+  const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
+  const overrides = readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc();
+  const transcript =
+    readJsonIfExists<unknown>(join(workdir, "transcript.json")) ?? synthesizeTranscript(renderProps);
+  const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo);
+  const name = basename(workdir);
 
   return {
-    workdirName: basename(workdir),
-    sourceLabel:
-      embedVideo && videoBase64 ? `${basename(workdir)} (360p proxy)` : basename(workdir),
+    workdirName: name,
+    sourceLabel: videoBase64 ? `${name} (360p proxy)` : name,
     renderProps,
     overrides,
     transcript,
     videoBase64,
   };
+}
+
+function loadShimBundle(repoRoot: string): string {
+  return SHIM_FILES.map((file) =>
+    readFileSync(join(repoRoot, "scripts", "standalone-shim", file), "utf8").replace(
+      /<\/script>/g,
+      "<\\/script>",
+    ),
+  ).join("\n");
 }
 
 function main() {
@@ -226,17 +242,15 @@ function main() {
     throw new Error("Editor is not built yet. Run `bun run build` first.");
   }
 
-  const cssRaw = readFileSync(findAssetFile(distAssets, "index-", ".css"), "utf8");
-  const cssText = cssRaw.replace(/@font-face\s*\{[^}]*?\/assets\/[^}]*?\}/g, "");
+  const cssText = readFileSync(findAssetFile(distAssets, "index-", ".css"), "utf8").replace(
+    /@font-face\s*\{[^}]*?\/assets\/[^}]*?\}/g,
+    "",
+  );
   const jsText = readFileSync(findAssetFile(distAssets, "index-", ".js"), "utf8").replace(
     /<\/script>/g,
     "<\\/script>",
   );
-  const shimJs = readFileSync(
-    join(repoRoot, "scripts", "standalone-editor-shim.js"),
-    "utf8",
-  ).replace(/<\/script>/g, "<\\/script>");
-
+  const shimJs = loadShimBundle(repoRoot);
   const initial = loadInitialProject(opts.workdir, opts.embedVideo);
   const wallpapers = encodeWallpapers(join(repoRoot, "apps", "editor", "public"));
   const bootstrapJson = JSON.stringify({
