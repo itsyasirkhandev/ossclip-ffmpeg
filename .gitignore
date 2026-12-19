@@ -58,3 +58,4 @@ docs/verification/
 # Fallow local cache
 .fallow/
 .vitest/
+.tsbuildinfo/
