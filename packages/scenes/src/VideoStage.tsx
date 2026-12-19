@@ -34,7 +34,7 @@ import { colorGradeFilterId, stageFilterFor, type ColorGradeProps } from "./colo
  * render's public dir, which is where produce stages it (see the staging block
  * there for why it never lands at the public root).
  */
-const frameImage = (file: string): string => (/^https?:\/\//.test(file) ? file : staticFile(file));
+const frameImage = (file: string): string => (/^(?:https?|blob|data):/.test(file) ? file : staticFile(file));
 
 /**
  * The stage (PHASE1 §1): a solid backdrop that fades in when a scene demotes

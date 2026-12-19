@@ -1,3 +1,4 @@
+import { resolveEditorAssetUrl } from "./appTypes";
 import {
   applyOverlayOverrides,
   resolveOverlayCues,
@@ -52,7 +53,7 @@ export function overlayDefaultDurationSec(look: "overlay" | "card"): number {
 const DEFAULT_SOUND = "pop";
 
 export function overlayMediaUrl(stagedFile: string): string {
-  return `/media/${stagedFile}`;
+  return resolveEditorAssetUrl(`/media/${stagedFile}`);
 }
 
 function stripRemovedFlags(layer: OverrideDoc["overlays"]): OverrideDoc["overlays"] {

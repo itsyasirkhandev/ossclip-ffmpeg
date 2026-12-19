@@ -30,7 +30,7 @@ const CoverImage: React.FC<{ cover: CoverInVideoProps; durationInFrames: number 
         // in the render's public dir — CoverComposition's exact rule, and the
         // one that also lets the editor hand this component a `/media/…` URL
         // (staticFile leaves an already-rooted path alone).
-        src={/^https?:\/\//.test(cover.fileName) ? cover.fileName : staticFile(cover.fileName)}
+        src={/^(?:https?|blob|data):/.test(cover.fileName) ? cover.fileName : staticFile(cover.fileName)}
         style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     </AbsoluteFill>

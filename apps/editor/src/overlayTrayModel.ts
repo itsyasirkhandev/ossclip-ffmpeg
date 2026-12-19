@@ -1,3 +1,4 @@
+import { resolveEditorAssetUrl } from "./appTypes";
 /**
  * The overlay tray's pure half (overlay-library spec §Editor, "Tray"): what a
  * pasted string IS, what a new item is called and which kind it guesses, the
@@ -20,7 +21,7 @@ export interface LibraryEntryMeta {
 /** The grid thumbnail: the library's own file, by id (`/api/sfx/audio`'s
  * rule — the query never carries a path). A GIF animates through a plain
  * `<img>`, which is the spec's "GIF thumbnails animating" for free. */
-export const libraryFileUrl = (id: string): string => `/api/library/file?id=${encodeURIComponent(id)}`;
+export const libraryFileUrl = (id: string): string => resolveEditorAssetUrl(`/api/library/file?id=${encodeURIComponent(id)}`);
 
 /** The grid's name search: case-insensitive substring over every name and the
  * id, so "gde" finds "Google Developers Expert" through its "GDE" alias. An

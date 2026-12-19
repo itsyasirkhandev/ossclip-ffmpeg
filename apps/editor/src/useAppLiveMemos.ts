@@ -227,7 +227,9 @@ function buildBaseLiveProductionWithSplits(args: {
     graphicsHidden: doc.graphicsHidden === true,
     colorGrade: liveGradeSpec(doc.colorGrade, renderProps.colorGrade),
     frameStyle: resolveFrameStylePreview(doc),
-    videoFileName: `/media/${renderProps.videoFileName}`,
+    videoFileName: /^(?:https?|blob|data):/.test(renderProps.videoFileName)
+      ? renderProps.videoFileName
+      : `/media/${renderProps.videoFileName}`,
     ...resolveCoverField(renderProps),
   };
   return { base, postCarveSplits, previewBase, addedSkipped };
