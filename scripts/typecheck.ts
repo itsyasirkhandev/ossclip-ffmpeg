@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
-import { resolve } from "node:path";
+import { mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 
 const WORKSPACES = [
   "packages/core",
@@ -10,14 +11,25 @@ const WORKSPACES = [
 ];
 
 const tscEntry = resolve("node_modules/typescript/bin/tsc");
+const cacheDir = resolve(".tsbuildinfo");
+mkdirSync(cacheDir, { recursive: true });
 
 const codes = await Promise.all(
   WORKSPACES.map(
     (pkg) =>
       new Promise<number>((res) => {
+        const buildInfoFile = join(cacheDir, `${pkg.replaceAll("/", "-")}.tsbuildinfo`);
         const child = spawn(
           process.execPath,
-          [tscEntry, "-p", `${pkg}/tsconfig.json`, "--noEmit"],
+          [
+            tscEntry,
+            "-p",
+            `${pkg}/tsconfig.json`,
+            "--noEmit",
+            "--incremental",
+            "--tsBuildInfoFile",
+            buildInfoFile,
+          ],
           {
             stdio: "inherit",
           },
