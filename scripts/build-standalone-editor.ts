@@ -11,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { parseArgs as parseCliArgs } from "node:util";
 import { emptyOverrideDoc } from "../packages/core/src/overrides-doc-schema";
 import { SHIM_LOCAL_IO_JS } from "./standalone-shim-local-io";
 import { SHIM_ROUTES_JS } from "./standalone-shim-routes";
@@ -21,6 +22,18 @@ interface CliOpts {
   out: string;
   embedVideo: boolean;
 }
+
+interface CaptionWordLike {
+  text: string;
+  start: number;
+  end: number;
+}
+
+interface CaptionLineLike {
+  words?: CaptionWordLike[];
+}
+
+const DEFAULT_OUT = "apps/editor/dist/ossclip-standalone.html";
 
 const DOCK_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -61,33 +74,31 @@ body { display: flex; flex-direction: column; background: #0B0B0E; }
 `;
 
 function parseArgs(argv: readonly string[]): CliOpts {
-  let workdir: string | null = null;
-  let out = "apps/editor/dist/ossclip-standalone.html";
-  let embedVideo = false;
-
-  for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
-    if (arg === "--embed-video") {
-      embedVideo = true;
-      continue;
-    }
-    const next = argv[i + 1];
-    if (!next) continue;
-    if (arg === "--workdir" || arg === "-w") {
-      workdir = resolve(next);
-      i++;
-    } else if (arg === "--out" || arg === "-o") {
-      out = next;
-      i++;
-    }
-  }
-  return { workdir, out: resolve(out), embedVideo };
+  const { values } = parseCliArgs({
+    args: [...argv],
+    options: {
+      workdir: { type: "string", short: "w" },
+      out: { type: "string", short: "o", default: DEFAULT_OUT },
+      "embed-video": { type: "boolean", default: false },
+    },
+  });
+  return {
+    workdir: values.workdir ? resolve(values.workdir) : null,
+    out: resolve(values.out ?? DEFAULT_OUT),
+    embedVideo: Boolean(values["embed-video"]),
+  };
 }
 
 function findAssetFile(assetsDir: string, prefix: string, ext: string): string {
   const match = readdirSync(assetsDir).find((f) => f.startsWith(prefix) && f.endsWith(ext));
   if (!match) throw new Error(`Missing built editor asset ${prefix}*${ext} in ${assetsDir}`);
   return join(assetsDir, match);
+}
+
+function listJpgFiles(dir: string): string[] {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith(".jpg"))
+    .sort();
 }
 
 function compressWallpaperPreview(src: string, dst: string): Buffer {
@@ -114,26 +125,32 @@ function compressWallpaperPreview(src: string, dst: string): Buffer {
   }
 }
 
-function encodeWallpapers(publicDir: string): Record<string, string> {
-  const map: Record<string, string> = {};
-  const thumbsDir = join(publicDir, "wallpapers", "thumbnails");
-  const imagesDir = join(publicDir, "wallpapers", "images");
-  if (!existsSync(thumbsDir) || !existsSync(imagesDir)) return map;
-
-  for (const name of readdirSync(thumbsDir).filter((f) => f.endsWith(".jpg")).sort()) {
-    map[`/wallpapers/thumbnails/${name}`] =
-      `data:image/jpeg;base64,${readFileSync(join(thumbsDir, name)).toString("base64")}`;
+function encodeWallpaperThumbs(thumbsDir: string, map: Record<string, string>): void {
+  for (const name of listJpgFiles(thumbsDir)) {
+    const b64 = readFileSync(join(thumbsDir, name)).toString("base64");
+    map[`/wallpapers/thumbnails/${name}`] = `data:image/jpeg;base64,${b64}`;
   }
+}
 
+function encodeWallpaperImages(imagesDir: string, map: Record<string, string>): void {
   const tmp = mkdtempSync(join(tmpdir(), "ossclip-wp-"));
   try {
-    for (const name of readdirSync(imagesDir).filter((f) => f.endsWith(".jpg")).sort()) {
+    for (const name of listJpgFiles(imagesDir)) {
       const bytes = compressWallpaperPreview(join(imagesDir, name), join(tmp, name));
       map[`/wallpapers/images/${name}`] = `data:image/jpeg;base64,${bytes.toString("base64")}`;
     }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+}
+
+function encodeWallpapers(publicDir: string): Record<string, string> {
+  const map: Record<string, string> = {};
+  const thumbsDir = join(publicDir, "wallpapers", "thumbnails");
+  const imagesDir = join(publicDir, "wallpapers", "images");
+  if (!existsSync(thumbsDir) || !existsSync(imagesDir)) return map;
+  encodeWallpaperThumbs(thumbsDir, map);
+  encodeWallpaperImages(imagesDir, map);
   return map;
 }
 
@@ -177,14 +194,14 @@ function readJsonIfExists<T>(filePath: string): T | null {
   return existsSync(filePath) ? (JSON.parse(readFileSync(filePath, "utf8")) as T) : null;
 }
 
+function extractLineWords(line: CaptionLineLike): CaptionWordLike[] {
+  return (line.words ?? []).map(({ text, start, end }) => ({ text, start, end }));
+}
+
 function synthesizeTranscript(renderProps: Record<string, unknown> | null): unknown {
-  if (!renderProps || !Array.isArray(renderProps.captionLines)) return null;
-  const words: Array<{ text: string; start: number; end: number }> = [];
-  for (const line of renderProps.captionLines as Array<{
-    words?: Array<{ text: string; start: number; end: number }>;
-  }>) {
-    for (const w of line.words ?? []) words.push({ text: w.text, start: w.start, end: w.end });
-  }
+  const lines = renderProps?.captionLines;
+  if (!Array.isArray(lines)) return null;
+  const words = (lines as CaptionLineLike[]).flatMap(extractLineWords);
   return words.length > 0 ? { language: "en", words } : null;
 }
 
@@ -193,22 +210,29 @@ function loadEmbeddedVideo(
   renderProps: Record<string, unknown> | null,
   embedVideo: boolean,
 ): string {
-  if (!embedVideo || !renderProps || typeof renderProps.videoFileName !== "string") return "";
-  const videoPath = join(workdir, renderProps.videoFileName);
+  const videoName = embedVideo ? renderProps?.videoFileName : null;
+  if (typeof videoName !== "string") return "";
+  const videoPath = join(workdir, videoName);
   return existsSync(videoPath) ? transcodePreviewProxy(videoPath) : "";
 }
 
+function formatSourceLabel(name: string, hasEmbeddedVideo: boolean): string {
+  return hasEmbeddedVideo ? `${name} (360p proxy)` : name;
+}
+
+function emptyInitialProject() {
+  return {
+    workdirName: "standalone",
+    sourceLabel: "Open a local video or workdir",
+    renderProps: null,
+    overrides: emptyOverrideDoc(),
+    transcript: null,
+    videoBase64: "",
+  };
+}
+
 function loadInitialProject(workdir: string | null, embedVideo: boolean) {
-  if (!workdir) {
-    return {
-      workdirName: "standalone",
-      sourceLabel: "Open a local video or workdir",
-      renderProps: null,
-      overrides: emptyOverrideDoc(),
-      transcript: null,
-      videoBase64: "",
-    };
-  }
+  if (!workdir) return emptyInitialProject();
   const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
   const overrides = readJsonIfExists<unknown>(join(workdir, "overrides.json")) ?? emptyOverrideDoc();
   const transcript =
@@ -218,7 +242,7 @@ function loadInitialProject(workdir: string | null, embedVideo: boolean) {
 
   return {
     workdirName: name,
-    sourceLabel: videoBase64 ? `${name} (360p proxy)` : name,
+    sourceLabel: formatSourceLabel(name, Boolean(videoBase64)),
     renderProps,
     overrides,
     transcript,
