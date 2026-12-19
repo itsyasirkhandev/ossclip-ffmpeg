@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { basename, join, resolve } from "node:path";
 import {
+  checkTranscriptSyncDrift,
   TranscriptSchema,
   createOpenAiCompatibleProvider,
   encodeUploadAudio,
@@ -211,6 +212,7 @@ export async function runTranscribeStage(args: {
 }) {
   const { opts, cfg, tools, work, audioPath, folderClipDurations, dictionary, phases } = args;
   const transcriptCache = join(work, "transcript.json");
+  const asrBaselinePath = join(work, "transcript.asr.json");
   const transcriptKeyPath = join(work, "transcript-key.json");
   const { backend, requestedKey } = buildRequestedTranscriptKey(opts, cfg, dictionary);
 
@@ -224,13 +226,29 @@ export async function runTranscribeStage(args: {
 
   let transcript: Transcript;
   if (opts.transcript) {
+    // Preserve the original ASR transcript before --transcript overwrites transcript.json
+    if (!existsSync(asrBaselinePath) && existsSync(transcriptCache)) {
+      await writeFile(asrBaselinePath, await readFile(transcriptCache, "utf8"));
+    }
     transcript = TranscriptSchema.parse(
       JSON.parse(await readFile(resolve(expandHome(opts.transcript)), "utf8")),
     );
     console.log(`▸ transcript injected from ${opts.transcript} (${transcript.words.length} words)`);
+    if (existsSync(asrBaselinePath)) {
+      const asrBaseline = TranscriptSchema.parse(
+        JSON.parse(await readFile(asrBaselinePath, "utf8")),
+      );
+      const syncReport = checkTranscriptSyncDrift(asrBaseline, transcript);
+      for (const w of syncReport.warnings) {
+        console.warn(`  ⚠ transcript sync (${w.code}): ${w.message}`);
+      }
+    }
     await rm(transcriptKeyPath, { force: true });
   } else if (cacheVerdict?.reuse) {
     transcript = TranscriptSchema.parse(JSON.parse(await readFile(transcriptCache, "utf8")));
+    if (!existsSync(asrBaselinePath)) {
+      await writeFile(asrBaselinePath, JSON.stringify(transcript, null, 2));
+    }
     console.log(`▸ transcript cached (${transcript.words.length} words)`);
   } else {
     if (cacheVerdict !== null) {
@@ -245,6 +263,7 @@ export async function runTranscribeStage(args: {
         ? await runRemoteWhisper({ backend, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases })
         : await runLocalWhisper({ cfg, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases });
     console.log(`▸ transcribed ${transcript.words.length} words`);
+    await writeFile(asrBaselinePath, JSON.stringify(transcript, null, 2));
     await writeFile(transcriptKeyPath, JSON.stringify(requestedKey, null, 2));
   }
   await writeFile(transcriptCache, JSON.stringify(transcript, null, 2));
