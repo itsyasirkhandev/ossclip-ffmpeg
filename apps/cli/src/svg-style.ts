@@ -91,7 +91,7 @@ export function updateSvgBackground(bytes: Uint8Array, bg: string | null): Uint8
   return new Uint8Array(Buffer.from(setSvgBackground(svg, hex), "utf8"));
 }
 
-export function applySvgTint(bytes: Uint8Array, color: string): Uint8Array {
+function applySvgTint(bytes: Uint8Array, color: string): Uint8Array {
   const hex = normalizeHexColor(color);
   if (!hex) throw new LibraryAddError("invalid hex color", { kind: "invalid" });
   const svg = Buffer.from(bytes).toString("utf8");

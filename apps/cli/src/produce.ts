@@ -6,7 +6,6 @@ import {
   fillPlainCues,
   isAddedKey,
   keptClipStarts,
-  mergeRedactions,
   pruneHidesInsideCuts,
   reclampPinnedTiming,
   remapSceneOverrides,
@@ -20,18 +19,12 @@ import { isInteractive } from "./interactive/tty";
 import { overridesWriteLine, writeOverrideDoc } from "./overrides-write";
 import { formatPhaseLine } from "./phase-timing";
 import {
-  beatCacheKeyCandidates,
-  beatSheetCacheKey,
   captionChoreographyCacheKey,
-  clipWindowCacheKey,
   priorCaptionChoreography,
-  priorSfxPlan,
-  transcriptCacheReusable,
 } from "./produce/cache-keys";
 import { dictionaryFlag, jumpCutsFlag, reviewFlag } from "./produce/editorial-resolvers";
 import {
   compileRedactPattern,
-  frameWallpaperSource,
   logCaptionThemeResolution,
   redactStyleFlag,
   resolveChoreographCaptions,
@@ -44,8 +37,6 @@ import {
   isRemoteScreenshotSrc,
   isSafeScreenshotSrc,
   orphanEditLine,
-  planRenderPublicDir,
-  planRenderSourceName,
   planScreenshotSrcCopy,
   sideImageDestRel,
 } from "./produce/fs-helpers";
@@ -63,19 +54,18 @@ import { runRenderAndMasterStage } from "./produce/stage-render";
 import { runTranscribeStage } from "./produce/stage-transcribe";
 import { recordCommandAndResolveMeta } from "./produce/stage-render-props";
 import { runVisualsAndPropsStage } from "./produce/stage-visuals";
-import { readApprovedYoutubePack, thumbnailStep, type ThumbnailStepArgs } from "./produce/thumbnail-step";
 import type { JumpCutsMode, ProduceOptions, ProduceResult } from "./produce/types";
 
 export {
-  beatCacheKeyCandidates, beatSheetCacheKey, captionChoreographyCacheKey,
-  clipWindowCacheKey, compileRedactPattern, defaultOutPath, dictionaryFlag,
-  frameWallpaperSource, isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
-  mergeRedactions, planRenderPublicDir, planRenderSourceName, planScreenshotSrcCopy,
-  priorCaptionChoreography, priorSfxPlan, readApprovedYoutubePack, redactStyleFlag,
+  captionChoreographyCacheKey,
+  compileRedactPattern, defaultOutPath, dictionaryFlag,
+  isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
+  planScreenshotSrcCopy,
+  priorCaptionChoreography, redactStyleFlag,
   renderCancellation, renderSignalAction, renderSignalPhaseOf, resolveChoreographCaptions,
   resolveProductionCaptionTheme, reviewFlag, sfxFlag, sideImageDestRel,
-  thumbnailStep, transcriptCacheReusable, type JumpCutsMode,
-  type ProduceOptions, type ProduceResult, type ThumbnailStepArgs,
+  type JumpCutsMode,
+  type ProduceOptions, type ProduceResult
 };
 
 function logAll(lines: readonly string[]): void {

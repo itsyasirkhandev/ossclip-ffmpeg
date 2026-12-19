@@ -45,7 +45,7 @@ const MENU_ITEMS: readonly MenuItem[] = [
   },
 ];
 
-export interface MainMenuViewProps {
+interface MainMenuViewProps {
   onSelect: (choice: MainMenuChoice) => void;
   onCancel: () => void;
 }
@@ -99,7 +99,7 @@ function MenuRow({ item, active }: { item: MenuItem; active: boolean }) {
   );
 }
 
-export function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
+function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
   const [cursor, setCursor] = useState(0);
 
   useInput((input, key) => {

@@ -99,7 +99,7 @@ function parseAgyUsage(usage: Record<string, unknown>): Pick<
   };
 }
 
-export function parseAgyEnvelope(stdout: string): {
+function parseAgyEnvelope(stdout: string): {
   conversationId?: string;
   status?: string;
   response?: string;
