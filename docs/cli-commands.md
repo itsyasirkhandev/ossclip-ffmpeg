@@ -574,6 +574,21 @@ The CLI is also available as `ve` (`pnpm ve ...` in a checkout, or `ve` when ins
 | `ve schema screen-plan [--json]` | Print the exact `ScreenPlan` JSON schema (zooms, spotlights, redactions) and example. |
 | `ve iconify <query> [--json]` / `ve iconify-fetch <id>` | Search Iconify for brand logos/icons and download SVGs locally for `scenes.json` or overlays. |
 | `ve diagram <spec.json> [-o <out.mp4>] [--preview-png <out.png>]` | Render a dark-mode animated isometric 3D technical diagram from a declarative JSON spec. |
+| `ve motion check <file.motion> [--json]` | Parse and validate a declarative `.motion` file with line-numbered errors. |
+| `ve motion still <file.motion> <timeSec> [-o <out.png>]` | Render a single preview PNG frame at `<timeSec>`. |
+| `ve motion sheet <file.motion> [-o <out.png>] [--frames <n>] [--cols <n>]` | Render a timestamped contact sheet PNG of the full animation (defaults: 16 frames, 4 columns). |
+| `ve motion sound <file.motion> [-o <out.wav>]` | Synthesize procedural 48 kHz mono WAV SFX (`boom`, `hit`, `tick`, `pluck`, `whoosh`, `rise`, `typing`, `bed`). |
+| `ve motion render <file.motion> [-o <out>] [--alpha] [--no-sfx]` | Render H.264 MP4 (or transparent ProRes 4444 `.mov` with `--alpha`) with optional synthesized SFX muxed via FFmpeg. |
 | `ve feedback list [workdir] [--json]` / `ve feedback resolve <id> [workdir]` | Inspect or resolve spatial frame-pinned review comments left in `ve edit` (includes annotated frame PNGs). |
 | `ve produce <input> --no-llm --plan-only --no-open-editor --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path>` | Write `render-props.json` and scene assets to `<workdir>` without rendering the final MP4 (alias for `--no-render`), ready for `ve edit <workdir>` or `bun run build:standalone --workdir <workdir> -o editor.html`. |
 | `ve produce <input> --no-llm --transcript <path> --scenes <path> --screen-plan <path> --chapters <path> --cuts <path> --clip-window <start:end>` | Fully deterministic render with zero internal LLM calls. |
+
+### Declarative `.motion` DSL (`ve motion`)
+
+Flat, line-oriented motion graphics rendered natively with `@napi-rs/canvas` and `ffmpeg` (zero external binaries):
+
+- **Header:** `canvas WxH fps=30 duration=4.0 bg=transparent` (`video` alias accepted; `fps` 1–120, `duration` ≤ 120s).
+- **Elements:** `text "..."`, `rect`, `circle`, `ring`, `line`, `group`, `repeat`, `burst`, `rays` with indented keyframe tracks (`PROP t:v t:v ... [ease] [dt=S]`).
+- **Easings:** `linear`, `in`, `out`, `inout`, `incubic`, `outcubic`, `inoutcubic`, `inback`, `outback`, `inoutback`, `elastic`, `bounce`, `snap`, `glide`.
+- **Theme color tokens:** `accent`, `surface`, `text`, `muted`, `bg`, `danger`, `success`, `border` (or any CSS/hex color).
+- **Procedural SFX:** `sfx <boom|hit|tick|pluck|whoosh|rise|typing|bed> at=S [to=S] [gain=1] [f=HZ] [len=S]` (48 kHz mono WAV, peak-limited to prevent clipping).
