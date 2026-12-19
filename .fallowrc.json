@@ -1,8 +1,14 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "workspaces": {
-    "patterns": ["packages/*", "apps/*"]
+    "patterns": [
+      "packages/*",
+      "apps/*"
+    ]
   },
+  "ignorePatterns": [
+    "scripts/**"
+  ],
   "failOnParseError": true,
   "rules": {
     "unused-files": "error",
