@@ -289,8 +289,9 @@ ossclip produce myvideo.mp4</code></pre>
 <h2 id="editor">Editing</h2>
 <img class="shot" src="./assets/editor-preview.gif" alt="The ossclip editor: preview, transform handles, inspector and timeline" />
 <p class="caption">Select, drag, retype — every edit lands in <code>overrides.json</code>, which the producer never overwrites, anchored to the words it was made against.</p>
-<pre><code>ossclip edit "&lt;work directory&gt;"     # opens http://127.0.0.1:5174 (--tunnel for remote review)
-ossclip edit                        # bare: pick from recent projects, or browse</code></pre>
+<pre><code>ossclip edit "&lt;work directory&gt;"                         # opens http://127.0.0.1:5174
+ossclip edit                                            # bare: pick from recent projects, or browse
+bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTML editor (local disk streaming)</code></pre>
 <div class="cards">
   <div class="card"><b>Direct manipulation</b><span>Click to select, drag to move, corner handles to resize, panel fields for precision. Graphic boxes, elements, video framing, pip bubble — every element on every component is grabbable.</span></div>
   <div class="card"><b>Timeline</b><span>Zoom 1–16×, scrub, drag blocks in time, resize edges, split at the playhead (⌘B — each half inherits the scene's edits), soft-delete with a way back. The view follows the cursor.</span></div>
@@ -311,6 +312,7 @@ ossclip edit                        # bare: pick from recent projects, or browse
   <div class="card"><b>Bg Render &amp; Fast Export</b><span>Background chunk pipelining and fast native FFmpeg export with 1:1 parity for cuts, <code>.cube</code> LUTs, and loudnorm audio mastering.</span></div>
   <div class="card"><b>Iconify &amp; SFX</b><span>Search Iconify logos directly on <code>TechBadge</code> scenes, and add, swap, or adjust per-placement gain on sound effects.</span></div>
   <div class="card"><b>Publish</b><span>The <code>ossclip publish</code> panel with checkboxes: pick accounts, per-platform captions, YouTube privacy, schedule or send. Channels the video is too long for are grayed out with the cap named. See <a href="#publish">publish</a>.</span></div>
+  <div class="card"><b>Standalone local-stream HTML</b><span><code>bun run build:standalone</code> packs the editor into one self-contained HTML file for static previews (like Gemini Canvas). Open long local videos or workdirs straight from disk with zero server, then save, download, or copy <code>overrides.json</code>.</span></div>
 </div>
 
 <h2 id="keybinds">Keybinds</h2>
