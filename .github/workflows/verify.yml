@@ -1,0 +1,88 @@
+name: Verify CLI
+
+# Drives the real ossclip-ffmpeg CLI end to end via the project-local
+# verification skill (.agents/skills/verify-ossclip/scripts/drive.sh) against
+# the deterministic offline fixture — no whisper, no LLM, no network.
+on:
+  pull_request:
+    paths:
+      - "apps/cli/**"
+      - "packages/**"
+      - "fixtures/**"
+      - "scripts/make-fixture.mjs"
+      - ".agents/skills/verify-ossclip/**"
+      - ".github/workflows/verify.yml"
+  push:
+    branches: [main]
+    paths:
+      - "apps/cli/**"
+      - "packages/**"
+      - "fixtures/**"
+      - "scripts/make-fixture.mjs"
+      - ".agents/skills/verify-ossclip/**"
+      - ".github/workflows/verify.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify-cli:
+    name: verify-ossclip (offline suite)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-cache-${{ runner.os }}-
+
+      - run: bun install --frozen-lockfile
+
+      - name: install ffmpeg and espeak-ng
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ffmpeg espeak-ng
+
+      - name: generate deterministic fixture (keep committed transcript)
+        run: |
+          bun ./scripts/make-fixture.mjs
+          git checkout -- fixtures/fixture.transcript.json
+
+      - name: run verification skill harness
+        run: |
+          .agents/skills/verify-ossclip/scripts/drive.sh all --evidence-dir verification-evidence
+
+      - name: confirm evidence survived cleanup
+        run: |
+          for f in \
+            verification-evidence/doctor/doctor.txt \
+            verification-evidence/transcribe/production.json \
+            verification-evidence/transcribe/render-props.json \
+            verification-evidence/analyze/cuts.fcpxml \
+            verification-evidence/diagram/ffprobe.txt \
+            verification-evidence/diagram/diagram.png \
+            verification-evidence/produce/ffprobe.txt \
+            verification-evidence/produce/production.json; do
+            test -s "$f" || { echo "::error::missing or empty evidence file: $f"; exit 1; }
+          done
+          ls -la verification-evidence/*
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verification-evidence
+          path: verification-evidence/
+          retention-days: 7
