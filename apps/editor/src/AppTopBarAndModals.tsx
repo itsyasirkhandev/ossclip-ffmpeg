@@ -313,8 +313,8 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
   return (
     <header className="clipyk-topbar" style={topBar}>
-      <h1 style={{ ...wordmark, display: "inline-flex", alignItems: "center", gap: 8 }}>
-        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 64 64" fill="none" style={{ display: "block", flexShrink: 0 }}>
+      <h1 style={{ ...wordmark, display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 64 64" fill="none" style={{ display: "block", flexShrink: 0 }}>
           <rect x="2" y="2" width="60" height="60" rx="14" fill="#111116" stroke="#2A2A33" strokeWidth="3" />
           <path d="M40 16H22C17.5817 16 14 19.5817 14 24V40C14 44.4183 17.5817 48 22 48H40" stroke="#FFE14D" strokeWidth="6" strokeLinecap="round" />
           <path d="M31 24.5L47 32L31 39.5V24.5Z" fill="#EDEDF2" />

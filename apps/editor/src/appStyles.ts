@@ -36,6 +36,8 @@ export const wordmark: React.CSSProperties = {
   letterSpacing: "-0.02em",
   color: "var(--accent-brand)",
   marginInlineEnd: 6,
+  flexShrink: 0,
+  whiteSpace: "nowrap",
 };
 
 export const workdirLabel: React.CSSProperties = {
@@ -56,6 +58,8 @@ export const statusText: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
   fontVariantNumeric: "tabular-nums",
   marginInlineStart: "auto",
+  flexShrink: 0,
+  whiteSpace: "nowrap",
 };
 
 /** Layout-only: color/hover/focus come from `.clipyk-btn` (inline
