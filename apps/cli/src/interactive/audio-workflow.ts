@@ -1,6 +1,6 @@
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { existsSync } from "node:fs";
-import { run } from "@ossclip/core";
+import { run } from "@clipyk/core";
 import {
   combineArgs,
   defaultCombinePath,
@@ -98,7 +98,7 @@ async function extractSilentAndAudio(
     log.step("Opening file location so you can drag the audio into your enhancer…");
     revealInFileManager(extractedAudio);
   } catch (err: unknown) {
-    log.error(`Unable to extract audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`ossclip doctor\`.`);
+    log.error(`Unable to extract audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`);
     throw err;
   }
 }
@@ -161,7 +161,7 @@ async function muxVideoWithAudio(
     log.success(`Combined video created: ${combined}`);
   } catch (err: unknown) {
     combining?.stop();
-    log.error(`Unable to combine video and audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`ossclip doctor\`.`);
+    log.error(`Unable to combine video and audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`);
     throw err;
   }
 }

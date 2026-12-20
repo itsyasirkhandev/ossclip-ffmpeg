@@ -423,7 +423,7 @@ describe("isometric diagram PNG rasterization", () => {
   });
 
   it.skipIf(!hasFfmpeg)("renders a valid MP4 clip via rawvideo RGBA pipe", async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), "ossclip-iso-mp4-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "clipyk-iso-mp4-"));
     try {
       const spec = IsometricDiagramSchema.parse({
         ...makeSampleDiagramInput(),
@@ -445,7 +445,7 @@ describe("isometric diagram PNG rasterization", () => {
   });
 
   it("writes a valid PNG file when renderIsometricDiagramClip targets a .png path", async () => {
-    const tempDir = await mkdtemp(join(tmpdir(), "ossclip-iso-diagram-"));
+    const tempDir = await mkdtemp(join(tmpdir(), "clipyk-iso-diagram-"));
     try {
       const spec = IsometricDiagramSchema.parse({
         ...makeSampleDiagramInput(),

@@ -1,6 +1,6 @@
 # Render animated isometric diagrams
 
-`ossclip diagram` (alias `ve diagram`) renders a dark-mode animated isometric 3D technical diagram directly from a declarative JSON specification into an H.264 MP4 and an optional mid-animation PNG preview, fully offline.
+`clipyk diagram` (alias `ve diagram`) renders a dark-mode animated isometric 3D technical diagram directly from a declarative JSON specification into an H.264 MP4 and an optional mid-animation PNG preview, fully offline.
 
 ## Sub-features
 
@@ -10,17 +10,17 @@
 
 ## How to get to it (user POV)
 
-- Run `ossclip diagram <spec.json> -o diagram.mp4` in a terminal.
+- Run `clipyk diagram <spec.json> -o diagram.mp4` in a terminal.
 - Run `ve diagram <spec.json> --preview-png preview.png -o diagram.mp4` to inspect a still frame alongside the animation.
 
 ## Driving it with drive.sh and CLI
 
 Preconditions:
 
-- `.agents/skills/verify-ossclip/scripts/drive.sh doctor` reports green `ffmpeg` and `ffprobe`.
+- `.agents/skills/verify-clipyk/scripts/drive.sh doctor` reports green `ffmpeg` and `ffprobe`.
 - `fixtures/call-router-diagram.json` exists in the repository.
 
-- **Render diagram and preview frame.** Run `.agents/skills/verify-ossclip/scripts/drive.sh diagram`. Exit code `0`, stdout prints both `✓ diagram preview → ...` and `✓ diagram rendered → ...`, `ffprobe` confirms `codec_name=h264` with duration `> 1s` (baseline: `1166x620`, `56.0s`), and `diagram.png` is non-empty.
+- **Render diagram and preview frame.** Run `.agents/skills/verify-clipyk/scripts/drive.sh diagram`. Exit code `0`, stdout prints both `✓ diagram preview → ...` and `✓ diagram rendered → ...`, `ffprobe` confirms `codec_name=h264` with duration `> 1s` (baseline: `1166x620`, `56.0s`), and `diagram.png` is non-empty.
 - **Proof.** Confirm `docs/verification/<timestamp>-diagram/` contains `doctor.txt`, `stdout.txt`, `ffprobe.txt`, and `diagram.png` after `$WD` is removed.
 
 ## Gotchas

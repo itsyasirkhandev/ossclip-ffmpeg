@@ -26,8 +26,8 @@ async function runRootAction(program: Command, path: string | undefined): Promis
     if (!existsSync(path)) {
       throw new Error(
         `no such file or directory: ${path}\n` +
-          "  bare `ossclip <path>` produces an existing video file or clips folder;\n" +
-          "  run `ossclip --help` for the commands.",
+          "  bare `clipyk <path>` produces an existing video file or clips folder;\n" +
+          "  run `clipyk --help` for the commands.",
       );
     }
     if (!isInteractive()) {
@@ -62,7 +62,7 @@ async function runBareProduceCommand(program: Command, command: Command): Promis
   );
   if (typedFlags) {
     throw new Error(
-      "pass the input file when you pass flags — bare `ossclip produce` opens the wizard instead",
+      "pass the input file when you pass flags — bare `clipyk produce` opens the wizard instead",
     );
   }
   const { isInteractive } = await import("./interactive/tty");
@@ -99,7 +99,7 @@ export function buildProgram(): Command {
   }
 
   program
-    .name("ossclip")
+    .name("clipyk")
     .description("Turn raw talking-head video into a produced clip")
     .version(cliVersion)
     .argument("[path]", "video file or folder of clips to produce")

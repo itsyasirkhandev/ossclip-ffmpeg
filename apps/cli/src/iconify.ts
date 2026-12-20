@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { LibraryAddError, sniffImageFormat } from "@ossclip/core";
+import { LibraryAddError, sniffImageFormat } from "@clipyk/core";
 import { createGuardedFetch } from "./guarded-fetch";
 import { fetchLibraryBytes } from "./library-fetch";
 import { updateSvgBackground } from "./svg-style";

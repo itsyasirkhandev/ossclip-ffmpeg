@@ -8,7 +8,7 @@ import type {
   Theme,
   TimeMap,
   ZoomRegion,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { AddedSkippedRow } from "./addedGraphics";
 import type { useEdits } from "./useEdits";
 import type { LutMenu } from "./colorPanel";

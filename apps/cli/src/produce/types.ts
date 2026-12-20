@@ -10,7 +10,7 @@ import type {
   ResolutionChoice,
   SceneComponentId,
   SfxLevel,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import type { PhaseTimings } from "../phase-timing";
 
 export const RENDER_FPS = 30;
@@ -57,7 +57,7 @@ export interface ProduceOptions {
    * false (reviewFlag resolved that in the action) and the editor opens on
    * the workdir afterwards. Produce only reads it to phrase the no-render
    * exit — "the editor is opening" instead of the `--no-render` skip line
-   * plus an `ossclip edit` hint for an editor that is about to open itself.
+   * plus an `clipyk edit` hint for an editor that is about to open itself.
    */
   review?: boolean;
   mezzanine: boolean;
@@ -336,8 +336,8 @@ export interface ProduceOptions {
   sfxLevel?: SfxLevel;
   /**
    * The overlay library folder (overlay-library plan Global Constraints, test
-   * isolation): `~/.ossclip/library/` when absent. The hidden
-   * `--library-dir` reaches it, so tests and the verify-ossclip drive point
+   * isolation): `~/.clipyk/library/` when absent. The hidden
+   * `--library-dir` reaches it, so tests and the verify-clipyk drive point
    * a fresh run at a temp library instead of the user's. Already
    * `expandHome`d by program.ts.
    */

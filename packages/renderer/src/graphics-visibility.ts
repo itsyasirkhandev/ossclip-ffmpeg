@@ -1,4 +1,4 @@
-import type { SceneCue } from "@ossclip/core/browser";
+import type { SceneCue } from "@clipyk/core/browser";
 
 /**
  * The graphics OFF switch's gate (`graphicsHidden`, 2026-11-30), pure so the

@@ -11,8 +11,8 @@ function collectEnvCandidates(cwd: string): string[] {
     dir = parent;
   }
   const candidates: string[] = [];
-  if (process.env.OSSCLIP_ENV_FILE) candidates.push(resolve(process.env.OSSCLIP_ENV_FILE));
-  candidates.push(...upward, join(homedir(), ".ossclip", ".env"));
+  if (process.env.CLIPYK_ENV_FILE) candidates.push(resolve(process.env.CLIPYK_ENV_FILE));
+  candidates.push(...upward, join(homedir(), ".clipyk", ".env"));
   return candidates;
 }
 
@@ -35,7 +35,7 @@ function applyEnvText(text: string): number {
     const [key, value] = parsed;
     // The real environment wins: never clobber what the caller set. An
     // empty value is not a choice, though — a shell exporting `KEY=` left
-    // the editor "not configured" with the Postiz key in ~/.ossclip/.env
+    // the editor "not configured" with the Postiz key in ~/.clipyk/.env
     // (2026-11-22) — so it falls through to the files.
     const current = process.env[key];
     if (current !== undefined && current !== "") continue;

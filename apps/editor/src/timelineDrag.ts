@@ -1,5 +1,5 @@
 import type React from "react";
-import type { KeptSpan, Redaction, SceneCue } from "@ossclip/core/browser";
+import type { KeptSpan, Redaction, SceneCue } from "@clipyk/core/browser";
 import { planSeamTrim, type SeamTrimResult } from "./seamTrim";
 import { planTakeTrim, type TakeTrimResult } from "./takeTrim";
 import { attachWindowDragListeners } from "./editorApi";

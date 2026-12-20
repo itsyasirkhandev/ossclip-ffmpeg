@@ -7,7 +7,7 @@ import {
   defaultTheme,
   type SceneComponentId,
   type SceneCue,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   isAnimatedGraphicOnlyCue,
   renderSceneGraphicCanvasPng,
@@ -154,7 +154,7 @@ describe("Yoga + @napi-rs/canvas + ffmpeg scene graphics engine", () => {
   });
 
   it.skipIf(!hasFfmpeg)("renders an animated graphic-only scene cue to MP4 via ffmpeg raw RGBA pipe", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-yoga-scene-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-yoga-scene-"));
     try {
       const outMp4 = join(dir, "metric-chart.mp4");
       const cue = makeCue("MetricChart", "graphic-only", {

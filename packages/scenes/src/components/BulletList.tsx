@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { BulletListProps, withStableKeys, type Theme } from "@ossclip/core/browser";
+import { BulletListProps, withStableKeys, type Theme } from "@clipyk/core/browser";
 import { rise, staggerFrames, useEnter } from "../anim";
 import { bulletMetrics } from "../fit";
 import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";

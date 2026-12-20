@@ -16,7 +16,7 @@
  *   - Tokens a provider actually reports are marked exact; anything derived
  *     from text length is marked an estimate and says so in the output.
  *   - Prices change and vary by model. The table below is the DEFAULT
- *     assumption by model family, overridable in `~/.ossclip/config.json`;
+ *     assumption by model family, overridable in `~/.clipyk/config.json`;
  *     a model that matches nothing is reported with tokens and no cost
  *     rather than a guess.
  */
@@ -66,7 +66,7 @@ export interface ModelPrice {
  * dates and revisions that change more often than the tier's pricing does.
  *
  * These are assumptions, not quotes: override them per model or per family in
- * `~/.ossclip/config.json` under `pricing` if your account differs.
+ * `~/.clipyk/config.json` under `pricing` if your account differs.
  */
 export const DEFAULT_PRICING: Record<string, ModelPrice> = {
   // Opus repriced at 4.5: $5/$25 (was $15/$75 through 4.1), unchanged through
@@ -236,7 +236,7 @@ export function formatUsageLine(
   const t = summarizeUsage(records, pricing);
   if (t.calls === 0) return "▸ llm: no calls";
   // A bare input total invites the wrong conclusion. On the CLI path ~99% of
-  // it is the harness prefix re-sent per call, not anything ossclip wrote —
+  // it is the harness prefix re-sent per call, not anything clipyk wrote —
   // "270k in" reads like a runaway prompt when the real lever is call count.
   const cachedShare = t.inputTokens > 0 ? t.cachedInputTokens / t.inputTokens : 0;
   const inPart =
@@ -246,7 +246,7 @@ export function formatUsageLine(
   const parts = [`${t.calls} calls`, inPart];
   if (t.equivalentUsd === null) {
     parts.push(
-      `cost unknown for ${t.unpricedModels.join(", ")} — set \`pricing\` in ~/.ossclip/config.json`,
+      `cost unknown for ${t.unpricedModels.join(", ")} — set \`pricing\` in ~/.clipyk/config.json`,
     );
   } else if (t.allUnbilled) {
     // Zero equivalent means an offline provider, not a generous plan — saying
@@ -331,10 +331,10 @@ function buildReportNotes(t: UsageTotals): string[] {
   if (t.unpricedModels.length > 0) {
     notes.push(
       `  No price known for ${t.unpricedModels.join(", ")} — set \`pricing\` in\n` +
-        "  ~/.ossclip/config.json to price it.",
+        "  ~/.clipyk/config.json to price it.",
     );
   } else if (t.equivalentUsd !== 0) {
-    notes.push("  Prices are the built-in per-family assumption; override in ~/.ossclip/config.json.");
+    notes.push("  Prices are the built-in per-family assumption; override in ~/.clipyk/config.json.");
   }
   return notes;
 }

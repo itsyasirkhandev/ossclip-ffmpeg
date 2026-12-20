@@ -1,14 +1,13 @@
 {
-  "name": "ossclip-monorepo",
+  "name": "clipyk-monorepo",
   "private": true,
   "version": "0.0.1",
-  "description": "ossclip — local-first CLI video producer (monorepo)",
+  "description": "clipyk — local-first CLI video producer (monorepo)",
   "scripts": {
     "setup:agent": "bash scripts/agent-setup.sh",
     "ve": "bun apps/cli/src/index.ts",
     "test": "vp test run",
-    "ossclip": "bun apps/cli/src/index.ts",
-    "osscliper": "bun apps/cli/src/index.ts",
+    "clipyk": "bun apps/cli/src/index.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "vp lint",
     "format": "vp fmt .",

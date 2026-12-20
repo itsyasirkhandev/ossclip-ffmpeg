@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { Player } from "@remotion/player";
 import type { AnyZodObject } from "remotion";
-import { ProductionComposition, safeAreaFor } from "@ossclip/renderer/composition";
+import { ProductionComposition, safeAreaFor } from "@clipyk/renderer/composition";
 import { nearestSfxWord } from "./sfxLane";
 import { Overlay } from "./Overlay";
 import { FeedbackBarControls, FeedbackOverlay, useFeedbackNotes } from "./FeedbackOverlay";
@@ -62,7 +62,7 @@ const StageRateChip: React.FC<{ rate: number; onCycle: () => void }> = ({ rate, 
   return (
     <button
       type="button"
-      className="ossclip-rate-chip"
+      className="clipyk-rate-chip"
       data-testid="rate-chip"
       aria-label={`Playback speed ${speedText}, click to speed up`}
       onClick={onCycle}
@@ -84,7 +84,7 @@ const StageViewZoomBar: React.FC<{
       type="button"
       data-testid="view-zoom-out"
       aria-label="Zoom preview out"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       style={viewZoomButton}
       onClick={() => applyViewZoom(Math.round((viewZoom - 0.25) * 100) / 100)}
       disabled={viewZoom <= 0.25}
@@ -99,7 +99,7 @@ const StageViewZoomBar: React.FC<{
       type="button"
       data-testid="view-zoom-in"
       aria-label="Zoom preview in"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       style={viewZoomButton}
       onClick={() => applyViewZoom(Math.round((viewZoom + 0.25) * 100) / 100)}
       disabled={viewZoom >= 8}
@@ -109,7 +109,7 @@ const StageViewZoomBar: React.FC<{
     </button>
     <button
       type="button"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       data-testid="view-zoom-fit"
       style={{ ...viewZoomButton, width: "auto", padding: "0 8px" }}
       onClick={() => applyViewZoom(1)}
@@ -335,7 +335,7 @@ function startSidebarResize(
   const onUp = (ev: PointerEvent): void => {
     window.removeEventListener("pointermove", onMove);
     window.removeEventListener("pointerup", onUp);
-    persistWidth("ossclip-sidebar-w", clampSidebarWidth(window.innerWidth - ev.clientX));
+    persistWidth("clipyk-sidebar-w", clampSidebarWidth(window.innerWidth - ev.clientX));
   };
   window.addEventListener("pointermove", onMove);
   window.addEventListener("pointerup", onUp);
@@ -398,7 +398,7 @@ const AppTranscriptColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ 
       />
       <div
         data-testid="transcript-divider"
-        className="ossclip-resize-handle"
+        className="clipyk-resize-handle"
         role="separator"
         tabIndex={0}
         aria-orientation="vertical"
@@ -484,7 +484,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   return (
     <aside
       aria-label="Inspector"
-      className="ossclip-sidebar"
+      className="clipyk-sidebar"
       style={{ "--sidebar-w": `${sidebarW}px` } as React.CSSProperties}
     >
       <div
@@ -497,7 +497,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         <div
           data-testid="sidebar-resize"
-          className="ossclip-resize-handle"
+          className="clipyk-resize-handle"
           role="separator"
           tabIndex={0}
           aria-orientation="vertical"
@@ -509,7 +509,7 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
               -20,
               clampSidebarWidth,
               setSidebarW,
-              "ossclip-sidebar-w",
+              "clipyk-sidebar-w",
             )
           }
           onPointerDown={(e) => startSidebarResize(e, setSidebarW)}
@@ -581,7 +581,7 @@ export const AppMainRow: React.FC<{ s: AppState; live: LiveProduction; playerW: 
   playerW,
   stageNeedsScroll,
 }) => (
-  <div className="ossclip-workspace" style={mainRow}>
+  <div className="clipyk-workspace" style={mainRow}>
     {s.showTranscript ? <AppTranscriptColumn s={s} live={live} /> : null}
     <AppStageColumn s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />
     <AppSidebarColumn s={s} live={live} />

@@ -148,7 +148,7 @@ export type ProductionSfx = z.infer<typeof ProductionSfxSchema>;
 /**
  * One library entry as a PROJECT remembers it (overlay-library spec
  * §Placement schema, "Snapshot"): the metadata a render needs, copied out of
- * `~/.ossclip/library/library.json` at the moment the entry was placed. The
+ * `~/.clipyk/library/library.json` at the moment the entry was placed. The
  * file itself is snapshotted beside it into `<workdir>/library/<id>.<ext>`,
  * which is why `ext` is here and the library's own `file` name is not — a
  * render must never depend on the library folder again (spec anti-goals).

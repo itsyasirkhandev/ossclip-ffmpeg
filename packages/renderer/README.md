@@ -1,19 +1,19 @@
-# @ossclip/renderer
+# @clipyk/renderer
 
-Part of [**ossclip**](https://github.com/itsyasirkhandev/ossclip-ffmpeg) — a local-first CLI that turns a talking-head take or screen recording into a finished video: silence and filler words cut, word-timed kinetic captions, face-aware framing, and LLM-planned code-rendered on-screen graphics.
+Part of [**clipyk**](https://github.com/itsyasirkhandev/clipyk) — a local-first CLI that turns a talking-head take or screen recording into a finished video: silence and filler words cut, word-timed kinetic captions, face-aware framing, and LLM-planned code-rendered on-screen graphics.
 
 This package contains the native FFmpeg render pipeline, the Remotion composition, and the SVG/3D isometric scene renderers.
 
 It is published so the CLI can depend on it and so the pieces are reusable, but the supported entry point is the CLI:
 
 ```sh
-npm install -g ossclip
-ossclip doctor
+npm install -g clipyk
+clipyk doctor
 ```
 
 APIs here move between rounds — pin an exact version if you depend on them directly.
 
-**Documentation:** [github.com/itsyasirkhandev/ossclip-ffmpeg](https://github.com/itsyasirkhandev/ossclip-ffmpeg)
+**Documentation:** [github.com/itsyasirkhandev/clipyk](https://github.com/itsyasirkhandev/clipyk)
 
 ## Licence
 

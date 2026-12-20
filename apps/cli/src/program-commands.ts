@@ -3,8 +3,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod/v4";
-import { CleanupLevelSchema, COVER_MAX_WORDS, buildCutCandidates } from "@ossclip/core";
-import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@ossclip/renderer";
+import { CleanupLevelSchema, COVER_MAX_WORDS, buildCutCandidates } from "@clipyk/core";
+import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@clipyk/renderer";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
 import { registerVeCommands } from "./program-ve-commands";
 import { expandHome } from "./paths";
@@ -55,7 +55,7 @@ async function runSeparateCommand(
 ): Promise<void> {
   const [{ loadConfig, run }, { separateArgs, defaultSeparatePaths }, { renderCommand }] =
     await Promise.all([
-      import("@ossclip/core"),
+      import("@clipyk/core"),
       import("./media"),
       import("./interactive/render"),
     ]);
@@ -163,7 +163,7 @@ export function registerSecondaryCommands(
       // a user drives while SETTING remote transcription up, so the half that
       // says the URL is the real switch cannot be the half that is dropped here.
       "local | remote. local (default) runs whisper.cpp on this machine; remote posts the " +
-        "audio to the OpenAI-compatible server in OSSCLIP_WHISPER_URL (config: whisperUrl) — " +
+        "audio to the OpenAI-compatible server in CLIPYK_WHISPER_URL (config: whisperUrl) — " +
         "configuring that URL already implies remote, so this flag is mainly `local` to opt out",
     )
     .option(
@@ -240,7 +240,7 @@ export function registerSecondaryCommands(
       const [{ isInteractive }, { loadConfig, run }, { combineArgs, defaultCombinePath }] =
         await Promise.all([
           import("./interactive/tty"),
-          import("@ossclip/core"),
+          import("@clipyk/core"),
           import("./media"),
         ]);
 
@@ -287,15 +287,15 @@ export function registerSecondaryCommands(
       const propsPath = resolve(expandHome(renderProps));
       const publicDir = opts.videoDir ? resolve(expandHome(opts.videoDir)) : dirname(propsPath);
       // Resolve studio CLI through module resolution instead of spawning
-      // `pnpm` — a global `npm i -g ossclip` has no pnpm and no workspace, and
+      // `pnpm` — a global `npm i -g clipyk` has no pnpm and no workspace, and
       // Windows would need the .cmd shim. `@remotion/cli` is a dependency of
-      // @ossclip/renderer, so resolving from THERE works in both a clone and a
+      // @clipyk/renderer, so resolving from THERE works in both a clone and a
       // published install, on every OS, run via the node that's running us.
       const { createRequire } = await import("node:module");
       let remotionCliJs: string;
       try {
         const require = createRequire(import.meta.url);
-        const rendererDir = dirname(require.resolve("@ossclip/renderer/package.json"));
+        const rendererDir = dirname(require.resolve("@clipyk/renderer/package.json"));
         const cliPkgPath = resolveRemotionCliPackage();
         const cliPkg = JSON.parse(readFileSync(cliPkgPath, "utf8")) as {
           bin: string | Record<string, string>;
@@ -332,7 +332,7 @@ export function registerSecondaryCommands(
       if (pageDir === null) {
         throw new Error(
           "Editor UI isn't built yet. Run `bun run build` " +
-            "(or `bun --filter @ossclip/editor build`) once, then re-run `ossclip edit`.",
+            "(or `bun --filter @clipyk/editor build`) once, then re-run `clipyk edit`.",
         );
       }
       const target =
@@ -394,7 +394,7 @@ export function registerSecondaryCommands(
       const flags = parseCoverFlags(opts);
 
       // The `edit` action's ladder, literally the same one: produce writes
-      // into <video's folder>/.ossclip/<name>/, and `ossclip cover
+      // into <video's folder>/.clipyk/<name>/, and `clipyk cover
       // ~/Downloads/MyClips` has to find that nested run exactly as `edit`
       // does. With no argument, the current directory is the target.
       const target = await resolveWorkdirArgument(workdir ?? ".", "cover");
@@ -480,8 +480,8 @@ export function registerSecondaryCommands(
   program
     .command("setup")
     .description(
-      "install everything ossclip needs (ffmpeg, whisper.cpp, the transcription model) " +
-        "into ~/.ossclip — the one-command onboarding on macOS, Linux, and Windows",
+      "install everything clipyk needs (ffmpeg, whisper.cpp, the transcription model) " +
+        "into ~/.clipyk — the one-command onboarding on macOS, Linux, and Windows",
     )
     .option("--model <name>", "transcription model to download (default: config, i.e. small.en)")
     .option("--skip-llm", "don't ask about an LLM provider (only --produce needs one)", false)
@@ -510,7 +510,7 @@ export function registerSecondaryCommands(
         await Promise.all([
           import("./doctor"),
           import("./edit"),
-          import("@ossclip/core"),
+          import("@clipyk/core"),
         ]);
       const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
       console.log(formatDoctor(checks));
@@ -529,18 +529,18 @@ export function registerSecondaryCommands(
     .description("show or change anonymous usage telemetry — on | off | status")
     .argument("[action]", "on | off | status (default: status)")
     .action(async (action: string | undefined) => {
-      // Parsed, not coerced (§93a shape): `ossclip telemetry offf` must be a
+      // Parsed, not coerced (§93a shape): `clipyk telemetry offf` must be a
       // loud error naming the typo, never a silent status print.
       const parsed = z.enum(["on", "off", "status"]).parse(action ?? "status");
       // A fresh load, not the bootstrap instance's state: with the
       // placeholder key bootstrap never reads the file, but an EXPLICIT
       // on/off is the user asking for a persisted preference — it must land
-      // in ~/.ossclip/telemetry.json either way, ready for a keyed build.
+      // in ~/.clipyk/telemetry.json either way, ready for a keyed build.
       const state = loadState();
       if (parsed === "off") {
         state.enabled = false;
         saveState(state);
-        console.log("✓ telemetry off — nothing will be sent (saved in ~/.ossclip/telemetry.json)");
+        console.log("✓ telemetry off — nothing will be sent (saved in ~/.clipyk/telemetry.json)");
         return;
       }
       if (parsed === "on") {
@@ -561,9 +561,9 @@ export function registerSecondaryCommands(
         const why: Record<typeof reason, string> = {
           "placeholder-key":
             "this build ships without a telemetry key — nothing is ever sent or stored",
-          env: `OSSCLIP_TELEMETRY=${process.env.OSSCLIP_TELEMETRY} in the environment`,
+          env: `CLIPYK_TELEMETRY=${process.env.CLIPYK_TELEMETRY} in the environment`,
           "do-not-track": `DO_NOT_TRACK=${process.env.DO_NOT_TRACK} in the environment`,
-          config: "`ossclip telemetry off` (saved in ~/.ossclip/telemetry.json)",
+          config: "`clipyk telemetry off` (saved in ~/.clipyk/telemetry.json)",
         };
         console.log(`telemetry: disabled — ${why[reason]}`);
       }

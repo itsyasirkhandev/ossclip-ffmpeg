@@ -1,5 +1,5 @@
 import React from "react";
-import { splitRootId, type SceneCue } from "@ossclip/core/browser";
+import { splitRootId, type SceneCue } from "@clipyk/core/browser";
 import { overlayDefaultDurationSec, overlayMediaUrl, type OverlayMarker } from "./overlayLane";
 import { buildArrayPatch, elementTextOf } from "./overlayUtils";
 import {

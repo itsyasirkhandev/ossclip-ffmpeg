@@ -1,17 +1,17 @@
 import { existsSync } from "node:fs";
-import type { OssclipConfig } from "@ossclip/core";
+import type { ClipykConfig } from "@clipyk/core";
 import { modelUrl, validModelSources, whisperModelPath } from "./setup/manifest";
 import { detectLlmProvider, probeBin } from "./setup/probes";
 import { WHISPER_API_KEY_ENV, resolveWhisperBackend } from "./whisper-backend";
 
 /**
- * `ossclip doctor` (R18 §90a): check every prerequisite and print the exact
+ * `clipyk doctor` (R18 §90a): check every prerequisite and print the exact
  * fix — because the install cliff is the adoption ceiling. Seven
  * preconditions stand between a first-time user and their first frame, and
  * every one that fails silently becomes a GitHub issue instead of a
  * one-line fix the tool could have printed itself.
  *
- * Since `ossclip setup` exists, doctor and setup are two halves of one
+ * Since `clipyk setup` exists, doctor and setup are two halves of one
  * contract: setup is the fix doctor prints first, and doctor is the
  * verification setup ends with. The manual command stays on every fix line
  * for people who'd rather own their toolchain.
@@ -53,7 +53,7 @@ const installHint = (
   platform === "darwin" ? brew : platform === "linux" ? apt : platform === "win32" ? win : generic;
 
 /** Every installable prerequisite leads with the one-command ramp. */
-const viaSetup = (manual: string): string => "run `ossclip setup` — or manually: " + manual;
+const viaSetup = (manual: string): string => "run `clipyk setup` — or manually: " + manual;
 
 const notNeeded = (found: string): string =>
   `${found} not found — not needed: remote transcription configured`;
@@ -64,11 +64,11 @@ function checkNode(p: DoctorProbes): DoctorCheck {
     name: "node",
     ok,
     detail: `v${p.nodeMajor}`,
-    ...(ok ? {} : { fix: "ossclip needs Node ≥ 22 — install from https://nodejs.org or via your version manager" }),
+    ...(ok ? {} : { fix: "clipyk needs Node ≥ 22 — install from https://nodejs.org or via your version manager" }),
   };
 }
 
-async function checkFfmpeg(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck> {
+async function checkFfmpeg(cfg: ClipykConfig, p: DoctorProbes): Promise<DoctorCheck> {
   const ok = await p.binRuns(cfg.ffmpegPath, "-version");
   const fix = viaSetup(
     installHint(
@@ -77,12 +77,12 @@ async function checkFfmpeg(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorC
       "sudo apt install ffmpeg",
       "winget install ffmpeg",
       "install ffmpeg from https://ffmpeg.org",
-    ) + " — or point OSSCLIP_FFMPEG (or config.json ffmpegPath) at the binary",
+    ) + " — or point CLIPYK_FFMPEG (or config.json ffmpegPath) at the binary",
   );
   return { name: "ffmpeg", ok, detail: cfg.ffmpegPath, ...(ok ? {} : { fix }) };
 }
 
-async function checkFfprobe(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck> {
+async function checkFfprobe(cfg: ClipykConfig, p: DoctorProbes): Promise<DoctorCheck> {
   const ok = await p.binRuns(cfg.ffprobePath, "-version");
   const fix = viaSetup(
     installHint(
@@ -91,13 +91,13 @@ async function checkFfprobe(cfg: OssclipConfig, p: DoctorProbes): Promise<Doctor
       "sudo apt install ffmpeg (provides ffprobe)",
       "winget install ffmpeg (provides ffprobe)",
       "ffprobe ships with ffmpeg — https://ffmpeg.org",
-    ) + " — or set OSSCLIP_FFPROBE",
+    ) + " — or set CLIPYK_FFPROBE",
   );
   return { name: "ffprobe", ok, detail: cfg.ffprobePath, ...(ok ? {} : { fix }) };
 }
 
 async function checkWhisperCli(
-  cfg: OssclipConfig,
+  cfg: ClipykConfig,
   p: DoctorProbes,
   hasRemote: boolean,
 ): Promise<DoctorCheck> {
@@ -111,12 +111,12 @@ async function checkWhisperCli(
       "download a prebuilt from https://github.com/ggml-org/whisper.cpp/releases",
       "download whisper-blas-bin-x64.zip from https://github.com/ggml-org/whisper.cpp/releases",
       "build whisper.cpp from source: https://github.com/ggml-org/whisper.cpp",
-    ) + " — or point OSSCLIP_WHISPER at your whisper-cli",
+    ) + " — or point CLIPYK_WHISPER at your whisper-cli",
   );
   return { name: "whisper-cli", ok, detail, ...(ok ? {} : { fix }) };
 }
 
-function checkWhisperModel(cfg: OssclipConfig, p: DoctorProbes, hasRemote: boolean): DoctorCheck {
+function checkWhisperModel(cfg: ClipykConfig, p: DoctorProbes, hasRemote: boolean): DoctorCheck {
   // Same resolution `produce` uses (whisperModelPath — one rule, three sites).
   const modelPath = whisperModelPath(cfg.model, cfg.modelDir);
   const modelOk = p.exists(modelPath);
@@ -151,7 +151,7 @@ async function checkLlmProvider(p: DoctorProbes): Promise<DoctorCheck> {
     ok: false,
     detail: "no agy or claude CLI on PATH and no key set — needed for --produce; cut+captions works without",
     fix:
-      "run `ossclip setup` (it can save a key for you), or " +
+      "run `clipyk setup` (it can save a key for you), or " +
       "export ANTHROPIC_API_KEY or GEMINI_API_KEY (a .env file works — see README), " +
       "or install Claude Code (https://claude.com/claude-code) and log in, " +
       "or install Google Antigravity (https://antigravity.google) and log in",
@@ -165,12 +165,12 @@ function checkEditorPage(p: DoctorProbes): DoctorCheck {
   return {
     name: "editor page",
     ok: false,
-    detail: "not built — needed for `ossclip edit` only",
-    fix: "run `bun run build` once in the ossclip checkout (npm installs ship it prebuilt)",
+    detail: "not built — needed for `clipyk edit` only",
+    fix: "run `bun run build` once in the clipyk checkout (npm installs ship it prebuilt)",
   };
 }
 
-export async function runDoctor(cfg: OssclipConfig, p: DoctorProbes): Promise<DoctorCheck[]> {
+export async function runDoctor(cfg: ClipykConfig, p: DoctorProbes): Promise<DoctorCheck[]> {
   const remote = resolveWhisperBackend(undefined, cfg, p.env);
   const remoteBackend = remote.ok && remote.backend.kind === "remote" ? remote.backend : null;
   const hasRemote = remoteBackend !== null;
@@ -195,8 +195,8 @@ export function formatDoctor(checks: DoctorCheck[]): string {
   const missing = checks.filter((c) => !c.ok).length;
   lines.push(
     missing === 0
-      ? "\nAll checks passed — you're ready to `ossclip produce`."
-      : `\n${missing} check${missing === 1 ? "" : "s"} failed — fixes above, then re-run \`ossclip doctor\`.`,
+      ? "\nAll checks passed — you're ready to `clipyk produce`."
+      : `\n${missing} check${missing === 1 ? "" : "s"} failed — fixes above, then re-run \`clipyk doctor\`.`,
   );
   return lines.join("\n");
 }

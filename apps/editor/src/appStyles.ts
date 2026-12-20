@@ -36,6 +36,8 @@ export const wordmark: React.CSSProperties = {
   letterSpacing: "-0.02em",
   color: "var(--accent-brand)",
   marginInlineEnd: 6,
+  flexShrink: 0,
+  whiteSpace: "nowrap",
 };
 
 export const workdirLabel: React.CSSProperties = {
@@ -56,9 +58,11 @@ export const statusText: React.CSSProperties = {
   fontFamily: "var(--font-mono)",
   fontVariantNumeric: "tabular-nums",
   marginInlineStart: "auto",
+  flexShrink: 0,
+  whiteSpace: "nowrap",
 };
 
-/** Layout-only: color/hover/focus come from `.ossclip-btn` (inline
+/** Layout-only: color/hover/focus come from `.clipyk-btn` (inline
  * background would outrank the class's :hover rule and freeze it). */
 export const ghostButton: React.CSSProperties = {
   fontSize: 12,
@@ -68,7 +72,7 @@ export const ghostButton: React.CSSProperties = {
   cursor: "pointer",
 };
 
-/** Only applied when it wins over `.ossclip-btn` via the primary class —
+/** Only applied when it wins over `.clipyk-btn` via the primary class —
  * kept as a spread for the Save button's dirty branch below. */
 export const primaryButton: React.CSSProperties = {
   background: "var(--accent-brand)",
@@ -98,7 +102,7 @@ export const menuPopover: React.CSSProperties = {
 };
 
 export const menuItem: React.CSSProperties = {
-  // colours/hover from `.ossclip-menu-item`
+  // colours/hover from `.clipyk-menu-item`
   padding: "8px 10px",
 };
 
@@ -157,7 +161,7 @@ export const viewZoomBar: React.CSSProperties = {
 };
 
 export const viewZoomButton: React.CSSProperties = {
-  // color/background/border live on `.ossclip-btn .ossclip-btn-sm` so hover
+  // color/background/border live on `.clipyk-btn .clipyk-btn-sm` so hover
   // and :focus-visible are not frozen by an inline background.
   fontFamily: "var(--font-sans)",
 };

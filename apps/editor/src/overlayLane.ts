@@ -10,7 +10,7 @@ import {
   type OverrideDoc,
   type TimeMap,
   type Word,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { sfxAudioUrl, type SfxLibrarySound } from "./sfxLane";
 import type { SfxPlaybackMarker } from "./sfxPlayback";
 

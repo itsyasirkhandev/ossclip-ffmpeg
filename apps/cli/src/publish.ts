@@ -9,13 +9,13 @@ import {
   loadConfig,
   probe,
   type DeliveryPlan,
-  type OssclipConfig,
+  type ClipykConfig,
   type PublishPost,
   type PublishProvider,
   type PublishTarget,
   type PublishWhen,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { readRecordedCommand, recordedOutPath } from "./cover";
 import {
   buildDeliverySource,
@@ -54,7 +54,7 @@ export {
 } from "./publish-helpers";
 
 /**
- * `ossclip publish` — push the finished render to the user's own social
+ * `clipyk publish` — push the finished render to the user's own social
  * accounts through their self-hosted Postiz instance.
  */
 
@@ -74,7 +74,7 @@ export interface PublishFlags {
 
 export interface PublishDeps {
   provider?: PublishProvider;
-  config?: OssclipConfig;
+  config?: ClipykConfig;
   env?: NodeJS.ProcessEnv;
   probeVideo?: typeof probe;
   ensureDelivery?: typeof ensureDeliveryFile;
@@ -88,7 +88,7 @@ async function loadPublishArtifacts(
   const out = cmd ? recordedOutPath(cmd) : null;
   if (out === null || !existsSync(out)) {
     throw new Error(
-      `no finished render in ${workdir} — run \`ossclip produce\` (or re-render in the editor) first`,
+      `no finished render in ${workdir} — run \`clipyk produce\` (or re-render in the editor) first`,
     );
   }
   const pack = await loadPublishPack(workdir);
@@ -113,7 +113,7 @@ async function resolvePublishInputs(
   flags: PublishFlags,
   deps: PublishDeps,
 ): Promise<{
-  config: OssclipConfig;
+  config: ClipykConfig;
   configured: { ok: true; baseUrl: string; apiKey: string };
   out: string;
   pack: YoutubePack;

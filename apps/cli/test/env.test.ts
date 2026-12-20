@@ -4,17 +4,17 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 import { loadEnvFiles } from "../src/env";
 
-const KEYS = ["OSSCLIP_TEST_A", "OSSCLIP_TEST_B", "GEMINI_API_KEY", "OSSCLIP_ENV_FILE", "HOME"];
+const KEYS = ["CLIPYK_TEST_A", "CLIPYK_TEST_B", "GEMINI_API_KEY", "CLIPYK_ENV_FILE", "HOME"];
 const saved = new Map<string, string | undefined>();
 for (const k of KEYS) saved.set(k, process.env[k]);
 
 // Point `~` at an empty temp dir: `loadEnvFiles` legitimately reads
-// `~/.ossclip/.env` (source 3 in its order), so on a machine where that file
+// `~/.clipyk/.env` (source 3 in its order), so on a machine where that file
 // EXISTS the path-list assertions below would grow an extra entry — which is
 // how this suite first broke, the day a real key landed there (2026-08-27,
 // the Postiz E2E). `os.homedir()` re-reads $HOME per call on POSIX.
 beforeEach(() => {
-  process.env.HOME = mkdtempSync(join(tmpdir(), "ossclip-home-"));
+  process.env.HOME = mkdtempSync(join(tmpdir(), "clipyk-home-"));
 });
 
 afterEach(() => {
@@ -26,88 +26,88 @@ afterEach(() => {
 });
 
 const dirWithEnv = (body: string): string => {
-  const dir = mkdtempSync(join(tmpdir(), "ossclip-env-"));
+  const dir = mkdtempSync(join(tmpdir(), "clipyk-env-"));
   writeFileSync(join(dir, ".env"), body);
   return dir;
 };
 
 describe("loadEnvFiles (R16 §77)", () => {
   it("reads KEY=value from <cwd>/.env", () => {
-    delete process.env.OSSCLIP_TEST_A;
-    const dir = dirWithEnv("OSSCLIP_TEST_A=from-file\n");
+    delete process.env.CLIPYK_TEST_A;
+    const dir = dirWithEnv("CLIPYK_TEST_A=from-file\n");
     expect(loadEnvFiles(dir)).toEqual([join(dir, ".env")]);
-    expect(process.env.OSSCLIP_TEST_A).toBe("from-file");
+    expect(process.env.CLIPYK_TEST_A).toBe("from-file");
   });
 
   it("a real environment variable WINS over the file", () => {
-    // `GEMINI_API_KEY=… ossclip produce` must not be overridden by a stale
+    // `GEMINI_API_KEY=… clipyk produce` must not be overridden by a stale
     // .env sitting in the repo the command happened to run from.
-    process.env.OSSCLIP_TEST_A = "from-shell";
-    const dir = dirWithEnv("OSSCLIP_TEST_A=from-file\n");
+    process.env.CLIPYK_TEST_A = "from-shell";
+    const dir = dirWithEnv("CLIPYK_TEST_A=from-file\n");
     loadEnvFiles(dir);
-    expect(process.env.OSSCLIP_TEST_A).toBe("from-shell");
+    expect(process.env.CLIPYK_TEST_A).toBe("from-shell");
   });
 
   it("an EMPTY environment variable does not block the file", () => {
-    process.env.OSSCLIP_TEST_A = "";
-    const dir = dirWithEnv("OSSCLIP_TEST_A=from-file\n");
+    process.env.CLIPYK_TEST_A = "";
+    const dir = dirWithEnv("CLIPYK_TEST_A=from-file\n");
     loadEnvFiles(dir);
-    expect(process.env.OSSCLIP_TEST_A).toBe("from-file");
+    expect(process.env.CLIPYK_TEST_A).toBe("from-file");
   });
 
   it("skips comments and blanks, strips `export` and quotes", () => {
-    delete process.env.OSSCLIP_TEST_A;
-    delete process.env.OSSCLIP_TEST_B;
+    delete process.env.CLIPYK_TEST_A;
+    delete process.env.CLIPYK_TEST_B;
     const dir = dirWithEnv(
-      ["# a comment", "", "export OSSCLIP_TEST_A=plain", 'OSSCLIP_TEST_B="quoted value"'].join(
+      ["# a comment", "", "export CLIPYK_TEST_A=plain", 'CLIPYK_TEST_B="quoted value"'].join(
         "\n",
       ),
     );
     loadEnvFiles(dir);
-    expect(process.env.OSSCLIP_TEST_A).toBe("plain");
-    expect(process.env.OSSCLIP_TEST_B).toBe("quoted value");
+    expect(process.env.CLIPYK_TEST_A).toBe("plain");
+    expect(process.env.CLIPYK_TEST_B).toBe("quoted value");
   });
 
   it("a value containing '=' survives", () => {
-    delete process.env.OSSCLIP_TEST_A;
-    const dir = dirWithEnv("OSSCLIP_TEST_A=a=b=c\n");
+    delete process.env.CLIPYK_TEST_A;
+    const dir = dirWithEnv("CLIPYK_TEST_A=a=b=c\n");
     loadEnvFiles(dir);
-    expect(process.env.OSSCLIP_TEST_A).toBe("a=b=c");
+    expect(process.env.CLIPYK_TEST_A).toBe("a=b=c");
   });
 
   it("walks UP to find a repo-root .env", () => {
-    // `pnpm --filter ossclip exec …` runs with the cwd at apps/cli, so a
+    // `pnpm --filter clipyk exec …` runs with the cwd at apps/cli, so a
     // repo-root .env is invisible without this — which is exactly how the
     // first §77 run still failed with 'GEMINI_API_KEY is not set'.
-    delete process.env.OSSCLIP_TEST_A;
-    const root = dirWithEnv("OSSCLIP_TEST_A=from-root\n");
+    delete process.env.CLIPYK_TEST_A;
+    const root = dirWithEnv("CLIPYK_TEST_A=from-root\n");
     const nested = join(root, "apps", "cli");
     mkdirSync(nested, { recursive: true });
     expect(loadEnvFiles(nested)).toEqual([join(root, ".env")]);
-    expect(process.env.OSSCLIP_TEST_A).toBe("from-root");
+    expect(process.env.CLIPYK_TEST_A).toBe("from-root");
   });
 
   it("the NEAREST .env wins over one further up", () => {
-    delete process.env.OSSCLIP_TEST_A;
-    const root = dirWithEnv("OSSCLIP_TEST_A=from-root\n");
+    delete process.env.CLIPYK_TEST_A;
+    const root = dirWithEnv("CLIPYK_TEST_A=from-root\n");
     const nested = join(root, "apps", "cli");
     mkdirSync(nested, { recursive: true });
-    writeFileSync(join(nested, ".env"), "OSSCLIP_TEST_A=from-nested\n");
+    writeFileSync(join(nested, ".env"), "CLIPYK_TEST_A=from-nested\n");
     loadEnvFiles(nested);
-    expect(process.env.OSSCLIP_TEST_A).toBe("from-nested");
+    expect(process.env.CLIPYK_TEST_A).toBe("from-nested");
   });
 
   it("a missing file is not an error", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-env-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-env-"));
     expect(() => loadEnvFiles(dir)).not.toThrow();
   });
 
-  it("OSSCLIP_ENV_FILE is read first", () => {
-    delete process.env.OSSCLIP_TEST_A;
-    const explicit = dirWithEnv("OSSCLIP_TEST_A=explicit\n");
-    const cwd = dirWithEnv("OSSCLIP_TEST_A=cwd\n");
-    process.env.OSSCLIP_ENV_FILE = join(explicit, ".env");
+  it("CLIPYK_ENV_FILE is read first", () => {
+    delete process.env.CLIPYK_TEST_A;
+    const explicit = dirWithEnv("CLIPYK_TEST_A=explicit\n");
+    const cwd = dirWithEnv("CLIPYK_TEST_A=cwd\n");
+    process.env.CLIPYK_ENV_FILE = join(explicit, ".env");
     loadEnvFiles(cwd);
-    expect(process.env.OSSCLIP_TEST_A).toBe("explicit");
+    expect(process.env.CLIPYK_TEST_A).toBe("explicit");
   });
 });

@@ -10,7 +10,7 @@ import {
   loudnorm,
   type AudioEnhancePreset,
   type OverrideDoc,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { recordedOutPath, type RecordedCommand } from "./cover";
 import { resolveFastExportOutPath, type ChunkRenderWorker } from "./edit-chunk-worker";
 import { resolveAudioEnhance } from "./produce/flag-resolvers";
@@ -159,7 +159,7 @@ async function runProduceNoRender(workdir: string, cmd: RecordedCommand): Promis
     const child = spawn(cmd.execPath, [...cmd.execArgv, cmd.script, ...replayArgs], {
       cwd: cmd.cwd,
       stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, INIT_CWD: cmd.cwd, OSSCLIP_REPLAY_WORKDIR: workdir },
+      env: { ...process.env, INIT_CWD: cmd.cwd, CLIPYK_REPLAY_WORKDIR: workdir },
     });
     let stderrTail = "";
     child.stderr?.on("data", (chunk: Buffer) => {

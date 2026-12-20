@@ -1,4 +1,4 @@
-import type { OverlayCue, Redaction, ResolvedRedaction, SceneCue, ZoomRegion } from "@ossclip/core/browser";
+import type { OverlayCue, Redaction, ResolvedRedaction, SceneCue, ZoomRegion } from "@clipyk/core/browser";
 import type { FeedbackBox, FeedbackTarget } from "./feedbackApi";
 import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";
 import type { OverlayMarker } from "./overlayLane";

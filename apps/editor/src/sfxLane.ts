@@ -1,5 +1,5 @@
 import { resolveEditorAssetUrl } from "./appTypes";
-import { sfxPlacementKey, type OverrideDoc, type TimeMap, type Word } from "@ossclip/core/browser";
+import { sfxPlacementKey, type OverrideDoc, type TimeMap, type Word } from "@clipyk/core/browser";
 
 export interface SfxPlanPlacement {
   soundId: string;

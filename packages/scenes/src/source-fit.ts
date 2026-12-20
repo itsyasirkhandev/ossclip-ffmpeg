@@ -1,4 +1,4 @@
-import { SCENE_REGISTRY, type Layout, type SceneCue } from "@ossclip/core/browser";
+import { SCENE_REGISTRY, type Layout, type SceneCue } from "@clipyk/core/browser";
 import {
   CAPTION_HALF_BAND,
   PORTRAIT_FRAME,
@@ -39,7 +39,7 @@ export function regionsDuring(
 /**
  * Routing around a source's own burned-in text (FINDINGS §26).
  *
- * The rule is asymmetric on purpose. ossclip's graphics must not overlap
+ * The rule is asymmetric on purpose. clipyk's graphics must not overlap
  * existing on-screen elements at all — two titles competing, one of them
  * clipped, is worse than one title. Captions are different: they are the
  * accessibility layer and must ALWAYS be present, so they move rather than

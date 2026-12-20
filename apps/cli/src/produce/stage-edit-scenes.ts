@@ -25,8 +25,8 @@ import {
   type Scene,
   type Segment,
   type Transcript,
-} from "@ossclip/core";
-import { routeAroundSourceText } from "@ossclip/scenes/geometry";
+} from "@clipyk/core";
+import { routeAroundSourceText } from "@clipyk/scenes/geometry";
 import { SIDE_IMAGE_SUBDIR } from "../paths";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";

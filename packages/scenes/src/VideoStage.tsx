@@ -9,7 +9,7 @@ import type {
   Theme,
   ZoomRegion,
   ZoomSegment,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   frameBackgroundCss,
   frameBorderCss,
@@ -17,7 +17,7 @@ import {
   frameShadowCss,
   zoomRegionTransformAt,
   zoomScaleAt,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { activeCueAt, backdropOpacityAt, contentTransformFor, videoSlotAt } from "./stage";
 import {
   activeCropBox,
@@ -336,8 +336,8 @@ function buildStageMediaStyle(
     filter: stageFilterFor(gradeId, slot.blurPx),
     transform: contentTransform,
     transformOrigin: `${originX * 100}% ${originY * 100}%`,
-    ["--ossclip-obj-y" as string]: `${slot.objectPosY * 100}%`,
-    ["--ossclip-obj-x" as string]: `${slot.objectPosX * 100}%`,
+    ["--clipyk-obj-y" as string]: `${slot.objectPosY * 100}%`,
+    ["--clipyk-obj-x" as string]: `${slot.objectPosX * 100}%`,
   };
 }
 

@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { AnnotationSpotlightProps } from "@ossclip/core/browser";
+import { AnnotationSpotlightProps } from "@clipyk/core/browser";
 import { rise, useEnter } from "../anim";
 import { editStyle, type FittedSceneProps } from "../editable";
 
@@ -13,7 +13,7 @@ const SpotlightMask: React.FC<{
 }> = ({ left, top, w, h, enter }) => (
   <>
     <defs>
-      <mask id="ossclip-spotlight-cutout">
+      <mask id="clipyk-spotlight-cutout">
         <rect x="0" y="0" width="1000" height="560" fill="white" />
         <rect x={left * 10} y={top * 5.6} width={w * 10} height={h * 5.6} rx="16" ry="16" fill="black" />
       </mask>
@@ -24,7 +24,7 @@ const SpotlightMask: React.FC<{
       width="1000"
       height="560"
       fill={`rgba(0,0,0,${0.52 * enter})`}
-      mask="url(#ossclip-spotlight-cutout)"
+      mask="url(#clipyk-spotlight-cutout)"
       rx="18"
     />
   </>

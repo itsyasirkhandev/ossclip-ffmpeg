@@ -97,7 +97,7 @@ input[type="color"] {
   cursor: not-allowed;
 }
 
-.ossclip-skip-link {
+.clipyk-skip-link {
   position: fixed;
   top: -100px;
   inset-inline-start: 12px;
@@ -111,7 +111,7 @@ input[type="color"] {
   text-decoration: none;
 }
 
-.ossclip-skip-link:focus {
+.clipyk-skip-link:focus {
   top: 10px;
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
@@ -134,7 +134,7 @@ input:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
 [role="menuitem"]:focus-visible,
-.ossclip-picker-row:focus-visible {
+.clipyk-picker-row:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
@@ -145,7 +145,7 @@ textarea {
   outline-color: transparent;
 }
 
-.ossclip-topbar-divider {
+.clipyk-topbar-divider {
   width: 1px;
   height: 18px;
   background: var(--border-subtle);
@@ -153,7 +153,7 @@ textarea {
   flex-shrink: 0;
 }
 
-.ossclip-btn {
+.clipyk-btn {
   -webkit-tap-highlight-color: transparent;
   font-family: var(--font-sans);
   font-size: 12px;
@@ -168,74 +168,74 @@ textarea {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-btn:hover:not(:disabled) {
+  .clipyk-btn:hover:not(:disabled) {
     background: #22222c;
     border-color: var(--border-strong);
   }
 }
 
-.ossclip-btn:active:not(:disabled) {
+.clipyk-btn:active:not(:disabled) {
   background: #2a2a36;
 }
 
-.ossclip-btn:disabled {
+.clipyk-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
 }
 
-.ossclip-btn-primary {
+.clipyk-btn-primary {
   background: var(--accent-brand);
   border-color: var(--accent-brand);
   color: var(--bg-app);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-btn-primary:hover:not(:disabled) {
+  .clipyk-btn-primary:hover:not(:disabled) {
     background: #ffe66a;
     border-color: #ffe66a;
   }
 }
 
-.ossclip-btn-danger {
+.clipyk-btn-danger {
   color: var(--accent-danger);
   background: transparent;
   border-color: #b24f4f;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-btn-danger:hover:not(:disabled) {
+  .clipyk-btn-danger:hover:not(:disabled) {
     background: #2a1616;
     border-color: #c95959;
   }
 }
 
-.ossclip-btn-success {
+.clipyk-btn-success {
   background: var(--accent-success);
   border: none;
   color: var(--bg-app);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-btn-success:hover:not(:disabled) {
+  .clipyk-btn-success:hover:not(:disabled) {
     background: #6ecf87;
   }
 }
 
-.ossclip-btn-ghost {
+.clipyk-btn-ghost {
   background: transparent;
   border-color: var(--border-input);
   color: var(--text-secondary);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-btn-ghost:hover:not(:disabled) {
+  .clipyk-btn-ghost:hover:not(:disabled) {
     background: var(--bg-elevated);
     border-color: var(--border-strong);
     color: var(--text-primary);
   }
 }
 
-.ossclip-btn-sm {
+.clipyk-btn-sm {
   min-width: 24px;
   min-height: 24px;
   font-size: 12px;
@@ -244,7 +244,7 @@ textarea {
   border-radius: var(--radius-sm);
 }
 
-.ossclip-frame-card-toggle {
+.clipyk-frame-card-toggle {
   background: transparent;
   border: none;
   border-radius: var(--radius-md);
@@ -254,12 +254,12 @@ textarea {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-frame-card-toggle:hover {
+  .clipyk-frame-card-toggle:hover {
     background: #1f1f28;
   }
 }
 
-.ossclip-range {
+.clipyk-range {
   width: 100%;
   height: 18px;
   margin: 0;
@@ -267,7 +267,7 @@ textarea {
   cursor: pointer;
 }
 
-.ossclip-switch {
+.clipyk-switch {
   position: relative;
   display: inline-flex;
   align-items: center;
@@ -277,7 +277,7 @@ textarea {
   cursor: pointer;
 }
 
-.ossclip-switch input {
+.clipyk-switch input {
   position: absolute;
   opacity: 0;
   width: 0;
@@ -286,7 +286,7 @@ textarea {
   pointer-events: none;
 }
 
-.ossclip-switch-track {
+.clipyk-switch-track {
   position: absolute;
   inset: 0;
   border-radius: 10px;
@@ -297,17 +297,17 @@ textarea {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-switch:hover .ossclip-switch-track {
+  .clipyk-switch:hover .clipyk-switch-track {
     border-color: var(--border-strong);
   }
 }
 
-.ossclip-switch input:checked + .ossclip-switch-track {
+.clipyk-switch input:checked + .clipyk-switch-track {
   background: var(--accent-select);
   border-color: var(--accent-select);
 }
 
-.ossclip-switch-thumb {
+.clipyk-switch-thumb {
   position: absolute;
   top: 2px;
   left: 2px;
@@ -319,17 +319,17 @@ textarea {
   transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
-.ossclip-switch input:checked + .ossclip-switch-track .ossclip-switch-thumb {
+.clipyk-switch input:checked + .clipyk-switch-track .clipyk-switch-thumb {
   transform: translateX(16px);
   background: #ffffff;
 }
 
-.ossclip-switch input:focus-visible + .ossclip-switch-track {
+.clipyk-switch input:focus-visible + .clipyk-switch-track {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
-.ossclip-menu-item {
+.clipyk-menu-item {
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
@@ -342,17 +342,17 @@ textarea {
   text-align: start;
 }
 
-.ossclip-menu-item:focus-visible {
+.clipyk-menu-item:focus-visible {
   background: #22222c;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-menu-item:hover {
+  .clipyk-menu-item:hover {
     background: #22222c;
   }
 }
 
-.ossclip-input {
+.clipyk-input {
   font-family: var(--font-sans);
   background: var(--bg-input);
   border: 1px solid var(--border-input);
@@ -361,13 +361,13 @@ textarea {
   padding: 6px 8px;
 }
 
-.ossclip-input:focus-visible {
+.clipyk-input:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
   border-color: var(--focus-ring);
 }
 
-.ossclip-modal-panel {
+.clipyk-modal-panel {
   width: 560px;
   max-width: 92vw;
   max-height: 90vh;
@@ -385,34 +385,34 @@ textarea {
 }
 
 
-.ossclip-modal-panel-flex[open] {
+.clipyk-modal-panel-flex[open] {
   display: flex;
   flex-direction: column;
 }
 
-.ossclip-modal-panel:modal {
+.clipyk-modal-panel:modal {
   overscroll-behavior: contain;
 }
 
-.ossclip-modal-panel::backdrop {
+.clipyk-modal-panel::backdrop {
   background: rgba(5, 5, 8, 0.75);
   backdrop-filter: blur(4px);
   overflow: hidden;
   overscroll-behavior: contain;
 }
 
-.ossclip-modal-form {
+.clipyk-modal-form {
   display: contents;
 }
 
-.ossclip-modal-header {
+.clipyk-modal-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 }
 
-.ossclip-modal-title {
+.clipyk-modal-title {
   margin: 0;
   font-size: 18px;
   font-weight: 700;
@@ -421,7 +421,7 @@ textarea {
   text-wrap: balance;
 }
 
-.ossclip-modal-close {
+.clipyk-modal-close {
   background: transparent;
   border: none;
   color: var(--text-muted);
@@ -433,13 +433,13 @@ textarea {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-modal-close:hover {
+  .clipyk-modal-close:hover {
     color: var(--text-primary);
     background: var(--bg-elevated);
   }
 }
 
-.ossclip-modal-chip {
+.clipyk-modal-chip {
   font-size: 13px;
   font-weight: 700;
   color: #0b0b0e;
@@ -452,7 +452,7 @@ textarea {
   font-family: inherit;
 }
 
-.ossclip-modal-subtitle {
+.clipyk-modal-subtitle {
   font-size: 13px;
   color: var(--text-muted);
   margin-top: 6px;
@@ -461,7 +461,7 @@ textarea {
   max-width: 65ch;
 }
 
-.ossclip-modal-label {
+.clipyk-modal-label {
   display: block;
   font-size: 11px;
   font-weight: 600;
@@ -471,7 +471,7 @@ textarea {
   letter-spacing: 0.06em;
 }
 
-.ossclip-modal-footer {
+.clipyk-modal-footer {
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -479,36 +479,36 @@ textarea {
   margin-top: 24px;
 }
 
-.ossclip-modal-footer-between {
+.clipyk-modal-footer-between {
   justify-content: space-between;
   width: 100%;
 }
 
-@keyframes ossclip-spin {
+@keyframes clipyk-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-.ossclip-spin {
+.clipyk-spin {
   width: 12px;
   height: 12px;
   flex-shrink: 0;
   border: 2px solid var(--border-default);
   border-top-color: var(--accent-brand);
   border-radius: 50%;
-  animation: ossclip-spin 0.8s linear infinite;
+  animation: clipyk-spin 0.8s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ossclip-spin {
+  .clipyk-spin {
     animation: none;
     border-top-color: var(--accent-brand);
     border-right-color: var(--accent-brand);
   }
 
-  .ossclip-switch-track,
-  .ossclip-switch-thumb {
+  .clipyk-switch-track,
+  .clipyk-switch-thumb {
     transition: none;
   }
 }
@@ -524,47 +524,47 @@ textarea {
   color: #111;
 }
 
-.ossclip-picker-row {
+.clipyk-picker-row {
   -webkit-tap-highlight-color: transparent;
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
 }
 
-.ossclip-picker-row.is-workdir {
+.clipyk-picker-row.is-workdir {
   color: var(--text-primary);
   background: var(--bg-elevated);
   border-color: var(--border-default);
 }
 
-.ossclip-picker-row:disabled {
+.clipyk-picker-row:disabled {
   cursor: not-allowed;
   opacity: 0.5;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-picker-row:hover:not(:disabled) {
+  .clipyk-picker-row:hover:not(:disabled) {
     background: #1f1f28;
     border-color: var(--border-strong);
   }
 }
 
-.ossclip-picker-row:focus:not(:focus-visible) {
+.clipyk-picker-row:focus:not(:focus-visible) {
   outline: none;
   background: #23232e;
   border-color: var(--focus-ring);
 }
 
-.ossclip-picker-row:focus-visible {
+.clipyk-picker-row:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 1px;
 }
 
-.ossclip-picker-row:active:not(:disabled) {
+.clipyk-picker-row:active:not(:disabled) {
   background: #2a2a36;
 }
 
-.ossclip-scroll-list {
+.clipyk-scroll-list {
   /* #6c6c78 against #12121a / #111116 is ~3.6:1 (meets WCAG 1.4.11 >= 3:1). */
   --scrollbar-thumb: #6c6c78;
   --scrollbar-track: transparent;
@@ -572,56 +572,56 @@ textarea {
 }
 
 @media (prefers-contrast: more) {
-  .ossclip-scroll-list {
+  .clipyk-scroll-list {
     --scrollbar-thumb: #ffffff;
     --scrollbar-track: #000000;
   }
 }
 
 @supports not (scrollbar-color: auto) {
-  .ossclip-scroll-list {
+  .clipyk-scroll-list {
     scrollbar-width: auto;
   }
 
-  .ossclip-scroll-list::-webkit-scrollbar {
+  .clipyk-scroll-list::-webkit-scrollbar {
     width: 10px;
     height: 10px;
   }
 
-  .ossclip-scroll-list::-webkit-scrollbar-track {
+  .clipyk-scroll-list::-webkit-scrollbar-track {
     background: var(--scrollbar-track);
   }
 
-  .ossclip-scroll-list::-webkit-scrollbar-thumb {
+  .clipyk-scroll-list::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: 4px;
   }
 }
 
 /* Timeline graphic-block grips and lane label container queries. */
-.ossclip-grip {
+.clipyk-grip {
   background: #f472b6;
   opacity: 0.8;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-edge:hover > .ossclip-grip {
+  .clipyk-edge:hover > .clipyk-grip {
     opacity: 1;
   }
 }
 
-.ossclip-edge.is-selected > .ossclip-grip {
+.clipyk-edge.is-selected > .clipyk-grip {
   background: #dbe4ff;
 }
 
 @container (max-width: 40px) {
-  .ossclip-lane-label {
+  .clipyk-lane-label {
     display: none;
   }
 }
 
 @container (max-width: 56px) {
-  .ossclip-hatch-label {
+  .clipyk-hatch-label {
     display: none;
   }
 }

@@ -1,4 +1,4 @@
-import type { OverrideDoc } from "@ossclip/core/browser";
+import type { OverrideDoc } from "@clipyk/core/browser";
 
 /**
  * Parsers for the render log stream (R13). The replayed `produce` already

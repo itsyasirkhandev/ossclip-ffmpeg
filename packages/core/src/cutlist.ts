@@ -396,7 +396,7 @@ export function vetoedRemovals(
  *
  * ONE implementation, two callers (the `buildCoverRender` pattern): produce
  * calls this between `buildCutlist` and the `TimeMap`; the editor calls it
- * (via `@ossclip/core/browser`) to mark vetoed seams. A preview that
+ * (via `@clipyk/core/browser`) to mark vetoed seams. A preview that
  * disagrees with the render is worse than no preview.
  */
 /**

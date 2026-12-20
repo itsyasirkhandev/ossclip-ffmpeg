@@ -130,18 +130,18 @@ export const FlagHintBanner: React.FC<{
       <button
         type="button"
         data-testid="feedback-flag-selected-btn"
-        className="ossclip-btn ossclip-btn-sm"
+        className="clipyk-btn clipyk-btn-sm"
         onClick={onFlagSelected}
         style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
       >
         Flag {targetLabel}
       </button>
     ) : (
-      <button type="button" data-testid="feedback-flag-frame-btn" className="ossclip-btn" onClick={onFlagCurrentFrame} style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}>Flag current frame</button>
+      <button type="button" data-testid="feedback-flag-frame-btn" className="clipyk-btn" onClick={onFlagCurrentFrame} style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}>Flag current frame</button>
     )}
     <button
       type="button"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       onClick={onExitMode}
       style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer" }}
     >
@@ -286,7 +286,7 @@ export const FeedbackNotePopover: React.FC<{
       ref={popoverRef}
       {...MANUAL_POPOVER_ATTR}
       data-testid="feedback-note-form"
-      className="ossclip-popover ossclip-top-popover"
+      className="clipyk-popover clipyk-top-popover"
       style={topLayerPopoverStyle(pos, popoverStyle)}
       onPointerDown={(e) => e.stopPropagation()}
       onSubmit={(e) => void form.submit(e)}
@@ -327,13 +327,13 @@ export const FeedbackNotePopover: React.FC<{
         {form.error ?? ""}
       </div>
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <button type="button" className="ossclip-btn ossclip-btn-sm" onClick={onExitMode} style={{ cursor: "pointer", width: "auto", height: 26, padding: "0 10px", whiteSpace: "nowrap" }}>
+        <button type="button" className="clipyk-btn clipyk-btn-sm" onClick={onExitMode} style={{ cursor: "pointer", width: "auto", height: 26, padding: "0 10px", whiteSpace: "nowrap" }}>
           Cancel
         </button>
         <button
           type="submit"
           data-testid="feedback-note-submit"
-          className="ossclip-btn ossclip-btn-sm"
+          className="clipyk-btn clipyk-btn-sm"
           disabled={form.saving}
           style={{
             cursor: form.saving ? "not-allowed" : "pointer",

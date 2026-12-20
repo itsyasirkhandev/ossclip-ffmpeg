@@ -1,5 +1,5 @@
 /**
- * The one seam between ossclip and any social-publishing backend, mirroring
+ * The one seam between clipyk and any social-publishing backend, mirroring
  * `producer/provider.ts`: no backend types leak past this interface (the
  * PHASE1 §4 posture, applied to publishing). One implementation today —
  * Postiz (`postiz.ts`) — but the CLI, the edit server and the tests all

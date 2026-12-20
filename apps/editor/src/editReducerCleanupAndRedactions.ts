@@ -1,5 +1,5 @@
 import type { EditAction } from "./useEditsTypes.js";
-import { clampRedactionRect, type OverrideDoc, type Redaction } from "@ossclip/core/browser";
+import { clampRedactionRect, type OverrideDoc, type Redaction } from "@clipyk/core/browser";
 import type { EditHandlerMap } from "./useEditsTypes.js";
 
 

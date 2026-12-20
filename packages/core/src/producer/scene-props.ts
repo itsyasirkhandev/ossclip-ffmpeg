@@ -66,7 +66,7 @@ function buildPropsPrompt(
  *
  * Call count is the only cost lever that matters here. Measured against the
  * Claude Code CLI: every invocation carries ~25-45k tokens of harness prefix
- * before ossclip's own prompt (~1-2k) is even considered, and that prefix is
+ * before clipyk's own prompt (~1-2k) is even considered, and that prefix is
  * re-sent per call rather than reused across separate CLI sessions. A 32s clip
  * spent 6 calls / 270k tokens, of which the content was a rounding error.
  *

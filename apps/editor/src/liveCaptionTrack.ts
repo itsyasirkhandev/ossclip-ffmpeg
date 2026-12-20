@@ -14,7 +14,7 @@ import {
   type OverrideDoc,
   type TimeMap,
   type Transcript,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { sourceKeyedCaptionEdits } from "./captionAnchors";
 
 /**

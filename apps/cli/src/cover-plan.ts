@@ -12,8 +12,8 @@ import {
   type CoverFace,
   type CoverProvenance,
   type Theme,
-} from "@ossclip/core";
-import type { CoverCompProps } from "@ossclip/renderer";
+} from "@clipyk/core";
+import type { CoverCompProps } from "@clipyk/renderer";
 import { artifactPath, expandHome } from "./paths";
 import { lastFlagValue } from "./thumbnail-panel";
 
@@ -78,7 +78,7 @@ export const COVER_FRAME_BASENAME = "cover-frame.png";
 const RENDER_RAW_BASENAME = "render-raw.mp4";
 
 // ---- The recorded invocation (`<workdir>/command.json`) --------------------
-// Lifted OUT of edit.ts (2026-08-19): `ossclip cover` needs the same
+// Lifted OUT of edit.ts (2026-08-19): `clipyk cover` needs the same
 // out-resolution rule the thumbnail dest, the youtube markdown and the reveal
 // endpoint already derive from, and a second spelling of it would let the CLI
 // and the editor disagree about which file a replay writes — which for a
@@ -178,7 +178,7 @@ export interface CoverFlags {
 }
 
 /**
- * `ossclip cover`'s flags, parsed rather than coerced (CLAUDE.md): a typo'd
+ * `clipyk cover`'s flags, parsed rather than coerced (CLAUDE.md): a typo'd
  * `--from finall` silently falling back to "final" is the same defect as
  * `--source-fit containn` falling back to `cover` — it renders a cover from
  * the wrong video and says nothing.
@@ -370,7 +370,7 @@ export interface CoverDestination {
  * The two destinations, which are NOT the same thing (2026-08-19).
  *
  * They were one — `--out` set the render target and was then persisted as
- * `cover.json`'s `out` — so a one-off `ossclip cover --out /tmp/preview.jpg`
+ * `cover.json`'s `out` — so a one-off `clipyk cover --out /tmp/preview.jpg`
  * permanently repointed the project's cover at /tmp: every later flagless run
  * wrote there, and the editor's panel followed it. An export is not a move.
  *
@@ -422,7 +422,7 @@ export function coverExportNote(dest: CoverDestination): string | null {
   if (dest.render === dest.canonical) return null;
   return (
     `▸ one-off --out: this project's own cover ${dest.canonical} was NOT updated — ` +
-    `re-run \`ossclip cover\` with no --out to write it there`
+    `re-run \`clipyk cover\` with no --out to write it there`
   );
 }
 
@@ -512,7 +512,7 @@ export interface CoverBannerChoice {
  * §34 suppresses the banner when the frame already shows the source's own
  * on-screen title, because a GENERATED headline restating it says the same
  * thing twice in one image — a cover with one title beats a cover with two.
- * A user who typed a headline (`ossclip cover --text`, or the editor;
+ * A user who typed a headline (`clipyk cover --text`, or the editor;
  * `textSource: "user"`) has already made that judgement themselves, so
  * suppressing it is not the §34 rule any more, it is a silent overwrite of
  * user intent — the exact failure `textSource: "user"` was introduced to

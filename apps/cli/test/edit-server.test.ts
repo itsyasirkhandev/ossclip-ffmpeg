@@ -46,7 +46,7 @@ describe("edit server", () => {
     // "clip-10"-shaped — a naive `file.startsWith(workdir)` check is fooled
     // because "/tmp/clip-10" starts with the string "/tmp/clip-1".
     const dir = await fixtureWorkdir();
-    const siblingDir = `${dir}0`; // e.g. ossclip-edit-XXXXXX -> ossclip-edit-XXXXXX0
+    const siblingDir = `${dir}0`; // e.g. clipyk-edit-XXXXXX -> clipyk-edit-XXXXXX0
     await mkdir(siblingDir, { recursive: true });
     await writeFile(join(siblingDir, "secret.txt"), "TOP SECRET NUMERIC SIBLING");
 

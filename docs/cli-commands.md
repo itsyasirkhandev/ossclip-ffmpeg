@@ -1,8 +1,8 @@
-# ossclip CLI Command Reference
+# clipyk CLI Command Reference
 
-Complete reference for the `ossclip` (alias `osscliper`) CLI (`v0.1.37`), written for AI agents and automation workflows that edit, render, export, and publish videos from the command line.
+Complete reference for the `clipyk` (alias `ve`) CLI (`v0.1.37`), written for AI agents and automation workflows that edit, render, export, and publish videos from the command line.
 
-All commands can be run as `ossclip <command> ...` (when installed globally) or from the repo root via `pnpm --filter ossclip ossclip <command> ...`.
+All commands can be run as `clipyk <command> ...` (when installed globally) or from the repo root via `pnpm --filter clipyk clipyk <command> ...`.
 
 ---
 
@@ -10,19 +10,19 @@ All commands can be run as `ossclip <command> ...` (when installed globally) or 
 
 | Command | Purpose | Non-Interactive Safe? |
 | :--- | :--- | :--- |
-| `ossclip [path]` | Root entry point. With `[path]` on a non-TTY, runs `produce <path>`. On a TTY, opens the interactive menu or produce wizard. | Yes (when `[path]` is given) |
-| `ossclip produce [input]` | Full pipeline: transcribe, analyze, cut silences/fillers/retakes, generate captions/graphics, and render final video. | Yes (pass `<input>` and `--no-open-editor`) |
-| `ossclip transcribe <input>` | Run pipeline up to transcript and cut report only (no render, no mezzanine). | Yes |
-| `ossclip analyze <input>` | Alias: `analyse`. Export planned cuts as NLE markers or a raw cut clip (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`). No render, no LLM. | Yes |
-| `ossclip separate [video]` | Split a video into a silent video track and a standalone audio file for external audio enhancement. | Yes (pass `<video>`) |
-| `ossclip combine [video] [audio]` | Mux a silent video with an enhanced audio track into a combined video. | Yes (pass both `<video>` and `<audio>`) |
-| `ossclip edit [workdir]` | Launch the local web editor UI for a produced workdir (or project picker if omitted). | Starts long-running HTTP server |
-| `ossclip cover [workdir]` | Regenerate a workdir's cover JPEG (new headline and/or new frame) in seconds without re-rendering the video. | Yes |
-| `ossclip publish [workdir]` | Publish or schedule the finished render to social accounts via a self-hosted Postiz instance. | Yes (pass `-y` and `--accounts` or `--all`) |
-| `ossclip studio <renderProps>` | Open Remotion Studio on a workdir's `render-props.json` for visual debugging. | Starts long-running Studio server |
-| `ossclip setup` | Install ffmpeg, whisper.cpp, and a transcription model into `~/.ossclip`. | Yes (pass `-y` and optionally `--skip-llm`) |
-| `ossclip doctor` | Check all prerequisites (ffmpeg, whisper, models, LLM providers, editor build) and exit `1` if any check fails. | Yes |
-| `ossclip telemetry [action]` | Show or change anonymous usage telemetry (`on`, `off`, `status`). | Yes |
+| `clipyk [path]` | Root entry point. With `[path]` on a non-TTY, runs `produce <path>`. On a TTY, opens the interactive menu or produce wizard. | Yes (when `[path]` is given) |
+| `clipyk produce [input]` | Full pipeline: transcribe, analyze, cut silences/fillers/retakes, generate captions/graphics, and render final video. | Yes (pass `<input>` and `--no-open-editor`) |
+| `clipyk transcribe <input>` | Run pipeline up to transcript and cut report only (no render, no mezzanine). | Yes |
+| `clipyk analyze <input>` | Alias: `analyse`. Export planned cuts as NLE markers or a raw cut clip (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`). No render, no LLM. | Yes |
+| `clipyk separate [video]` | Split a video into a silent video track and a standalone audio file for external audio enhancement. | Yes (pass `<video>`) |
+| `clipyk combine [video] [audio]` | Mux a silent video with an enhanced audio track into a combined video. | Yes (pass both `<video>` and `<audio>`) |
+| `clipyk edit [workdir]` | Launch the local web editor UI for a produced workdir (or project picker if omitted). | Starts long-running HTTP server |
+| `clipyk cover [workdir]` | Regenerate a workdir's cover JPEG (new headline and/or new frame) in seconds without re-rendering the video. | Yes |
+| `clipyk publish [workdir]` | Publish or schedule the finished render to social accounts via a self-hosted Postiz instance. | Yes (pass `-y` and `--accounts` or `--all`) |
+| `clipyk studio <renderProps>` | Open Remotion Studio on a workdir's `render-props.json` for visual debugging. | Starts long-running Studio server |
+| `clipyk setup` | Install ffmpeg, whisper.cpp, and a transcription model into `~/.clipyk`. | Yes (pass `-y` and optionally `--skip-llm`) |
+| `clipyk doctor` | Check all prerequisites (ffmpeg, whisper, models, LLM providers, editor build) and exit `1` if any check fails. | Yes |
+| `clipyk telemetry [action]` | Show or change anonymous usage telemetry (`on`, `off`, `status`). | Yes |
 
 ---
 
@@ -31,35 +31,35 @@ All commands can be run as `ossclip <command> ...` (when installed globally) or 
 1. **Always pass explicit file/folder paths.** Omitting `[input]`, `[video]`, or `[audio]` triggers interactive TTY wizards or errors in non-interactive shells.
 2. **Pass `--no-open-editor` on `produce` runs.** Prevents the CLI from opening a browser or prompting to launch the editor when the render finishes.
 3. **Strict enum validation.** Flags like `--cleanup`, `--resolution`, `--aspect`, `--caption-theme`, `--sfx-level`, `--audio-enhance`, `--redact-style`, `--llm`, and `--format` reject invalid values loudly instead of silently falling back.
-4. **Workdir resolution.** Commands that accept `[workdir]` (`edit`, `cover`, `publish`) accept either the `.ossclip/<name>` workdir itself or the parent folder containing the source video. If multiple runs exist in a folder, non-interactive shells error and list the exact candidate paths to pass.
-5. **Caching & reruns.** `produce` caches intermediate artifacts (transcript, cutlist, beat sheet, `production.json`, `render-props.json`, `command.json`) inside `--workdir` (default: `<input dir>/.ossclip/<name>`). Rerunning with tweaked visual/caption flags reuses cached transcription where valid.
+4. **Workdir resolution.** Commands that accept `[workdir]` (`edit`, `cover`, `publish`) accept either the `.clipyk/<name>` workdir itself or the parent folder containing the source video. If multiple runs exist in a folder, non-interactive shells error and list the exact candidate paths to pass.
+5. **Caching & reruns.** `produce` caches intermediate artifacts (transcript, cutlist, beat sheet, `production.json`, `render-props.json`, `command.json`) inside `--workdir` (default: `<input dir>/.clipyk/<name>`). Rerunning with tweaked visual/caption flags reuses cached transcription where valid.
 6. **Non-interactive publishing.** Always pass `--yes` (`-y`) and either `--accounts <ids>` or `--all` (optionally filtered by `--platforms`) when automating `publish`. Use `--dry-run` first to inspect payloads without posting.
 
 ---
 
 ## Commands
 
-### 1. Root Command: `ossclip [path]`
+### 1. Root Command: `clipyk [path]`
 
 ```sh
-ossclip [path]
-ossclip --version
-ossclip --help
+clipyk [path]
+clipyk --version
+clipyk --help
 ```
 
 - **`[path]`** (optional): Existing video file or folder of clips.
-  - On a non-TTY (scripts/agents): immediately delegates to `ossclip produce <path>`.
+  - On a non-TTY (scripts/agents): immediately delegates to `clipyk produce <path>`.
   - On a TTY: launches the interactive produce wizard pre-filled with `<path>`.
 - **No arguments**: prints `--help` on a non-TTY; opens the interactive main menu on a TTY.
 
 ---
 
-### 2. `ossclip produce [input]`
+### 2. `clipyk produce [input]`
 
 Runs the end-to-end video editing pipeline: ingest, transcribe, repair ASR mishearings, detect silences/fillers/retakes, build cutlist, plan graphics/SFX/captions (when enabled), and render the final video.
 
 ```sh
-ossclip produce <input> [options]
+clipyk produce <input> [options]
 ```
 
 **Arguments:**
@@ -69,8 +69,8 @@ ossclip produce <input> [options]
 
 | Flag | Values / Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `-o, --out <path>` | File path | `<input>.ossclip.mp4` | Output video path. |
-| `--workdir <dir>` | Directory path | `<input dir>/.ossclip` | Cache and work directory for intermediate JSON/media artifacts. |
+| `-o, --out <path>` | File path | `<input>.clipyk.mp4` | Output video path. |
+| `--workdir <dir>` | Directory path | `<input dir>/.clipyk` | Cache and work directory for intermediate JSON/media artifacts. |
 | `--sort <order>` | `name` \| `mtime` | `name` | When `<input>` is a folder, clip concatenation order: `name` (codepoint sort) or `mtime` (oldest first). |
 | `--no-render` | Boolean | Renders by default | Stop after writing `production.json` and `render-props.json` without encoding video. |
 | `--review` | Boolean | `false` | Implies `--no-render` and opens the web editor so cuts/graphics can be reviewed before rendering once. Conflicts with `--no-open-editor`. |
@@ -103,9 +103,9 @@ ossclip produce <input> [options]
 | `--aspect <ratio>` | `9:16` \| `16:9` \| `original` | `9:16` | Output frame shape: vertical (`9:16`), landscape (`16:9`, 1920x1080), or match source (`original`). |
 | `--resolution <height>` | `1080` \| `1440` \| `2160` \| `auto` | `1080` | Output resolution height; `auto` keeps source resolution capped at `2160`. Config key: `resolution`. |
 | `--source-fit <mode>` | `cover` \| `contain` | `cover` | `cover` crops source to fill the frame; `contain` shows the full source inset over a backdrop (useful for landscape screen recordings in a vertical frame). |
-| `--source-is-edited` | Boolean | `false` | Tell ossclip the source already has burned-in text/graphics so it keeps its own graphics off without waiting for detection. |
-| `--crf <value>` | Integer `0`–`51` | `18` | x264 Constant Rate Factor quality (lower = higher quality, `18` is visually near-lossless). Config key: `crf`. Env: `OSSCLIP_FFMPEG_CRF`. |
-| `--preset <preset>` | `ultrafast` \| `veryfast` \| `fast` \| `medium` \| `slow` \| `slower` \| `veryslow` | `veryfast` | x264 encoding speed/compression preset. Config key: `ffmpegPreset`. Env: `OSSCLIP_FFMPEG_PRESET`. |
+| `--source-is-edited` | Boolean | `false` | Tell clipyk the source already has burned-in text/graphics so it keeps its own graphics off without waiting for detection. |
+| `--crf <value>` | Integer `0`–`51` | `18` | x264 Constant Rate Factor quality (lower = higher quality, `18` is visually near-lossless). Config key: `crf`. Env: `CLIPYK_FFMPEG_CRF`. |
+| `--preset <preset>` | `ultrafast` \| `veryfast` \| `fast` \| `medium` \| `slow` \| `slower` \| `veryslow` | `veryfast` | x264 encoding speed/compression preset. Config key: `ffmpegPreset`. Env: `CLIPYK_FFMPEG_PRESET`. |
 
 #### Camera Motion & Subject Tracking
 
@@ -125,13 +125,13 @@ ossclip produce <input> [options]
 | `--caption-choreography <path>` | JSON file path | None | Supply a deterministic `caption-choreography.json` (`phrases` + `"w<ms>"` word `emphasisScale`), bypassing the LLM. |
 | `--no-caption-retime` | Boolean | Retime enabled | Time captions directly from source transcript stamps instead of running an extra whisper pass on the cut audio. |
 | `--transcript <path>` | File path | None | Inject an existing transcript JSON file instead of running whisper. |
-| `--dictionary <terms>` | Comma-separated string | Config `dictionary` | Terms of art (e.g. `"JSON, ossclip, Genkit"`). Biases whisper (`--prompt`), vouches terms during ASR repair, and canonicalizes caption casing. Replaces config's `dictionary` for this run. |
-| `--speaker <who>` | String | Config `speaker` | Speaker identity (e.g. `"Ahsan, host of Code with Ahsan"`). Helps ASR repair recognize proper nouns and speaker names. Env: `OSSCLIP_SPEAKER`. |
+| `--dictionary <terms>` | Comma-separated string | Config `dictionary` | Terms of art (e.g. `"JSON, clipyk, Genkit"`). Biases whisper (`--prompt`), vouches terms during ASR repair, and canonicalizes caption casing. Replaces config's `dictionary` for this run. |
+| `--speaker <who>` | String | Config `speaker` | Speaker identity (e.g. `"Ahsan, host of Code with Ahsan"`). Helps ASR repair recognize proper nouns and speaker names. Env: `CLIPYK_SPEAKER`. |
 | `--no-repair` | Boolean | Repair enabled | Skip the LLM ASR mishearing repair pass so captions use raw whisper output. |
-| `--whisper-model <name>` | String | `small.en` | Local whisper.cpp model name (e.g. `base.en`, `small.en`, `medium.en`). Config key: `model`. Env: `OSSCLIP_MODEL`. |
+| `--whisper-model <name>` | String | `small.en` | Local whisper.cpp model name (e.g. `base.en`, `small.en`, `medium.en`). Config key: `model`. Env: `CLIPYK_MODEL`. |
 | `--whisper-language <code>` | Language code | `en` | Language code for multilingual whisper models (e.g. `ur`, `de`, `auto`). Config key: `language`. |
 | `--whisper-translate` | Boolean | `false` | Translate non-English speech to English captions (`whisper -tr`). Pair with `--whisper-language` for the source language. |
-| `--whisper-backend <backend>` | `local` \| `remote` | `local` (or `remote` if `whisperUrl` is set) | `local` runs `whisper-cli` on-machine; `remote` posts audio to the OpenAI-compatible server in `OSSCLIP_WHISPER_URL` / config `whisperUrl`. Pass `local` to opt out of a configured remote URL. |
+| `--whisper-backend <backend>` | `local` \| `remote` | `local` (or `remote` if `whisperUrl` is set) | `local` runs `whisper-cli` on-machine; `remote` posts audio to the OpenAI-compatible server in `CLIPYK_WHISPER_URL` / config `whisperUrl`. Pass `local` to opt out of a configured remote URL. |
 
 #### AI Producer, Graphics, Highlight Clipping & Audio/SFX
 
@@ -143,7 +143,7 @@ ossclip produce <input> [options]
 | `--clip-window <start:end>` | Word index range | Internal | Internal replay flag written into `command.json` by `--clip` runs so re-renders replay the exact highlight window without calling the LLM again. |
 | `--scenes <path>` | JSON file path | None | Supply hand-authored `Scene[]` JSON directly, bypassing the LLM producer. |
 | `--force-component <id>` | `TitleCard` \| `StatCard` \| `RuleCard` \| `StrikethroughReveal` \| `BulletList` \| `FlowDiagram` \| `TerminalMock` \| `ChatMock` \| `ScreenshotFrame` \| `IsometricDiagram` \| `TechBadge` \| `ValidationChecklist` \| `UploadProgress` \| `CodeCard` \| `KeyShortcut` \| `SplitCompare` \| `AnnotationSpotlight` \| `MetricChart` | None | Debug option: force every planned graphic to render with the specified scene component. |
-| `--sfx` | Boolean | Off (config `sfx`) | Place sound effects from the bundled pack (and `~/.ossclip/sfx`) on producer-planned beats. Requires `--produce`. |
+| `--sfx` | Boolean | Off (config `sfx`) | Place sound effects from the bundled pack (and `~/.clipyk/sfx`) on producer-planned beats. Requires `--produce`. |
 | `--sfx-level <level>` | `subtle` \| `normal` \| `meme` | `normal` | Sound design density (`meme` unlocks meme-tagged sounds). Implies `--sfx`. Config key: `sfxLevel`. |
 | `--sfx-plan <path>` | JSON file path | None | Supply a deterministic `sfx-plan.json` (`level` + `placements`), bypassing the LLM. |
 | `--audio-enhance <preset>` | `off` \| `clean` \| `studio` | `off` | Speech audio mastering: `off` (loudness normalization only), `clean` (denoise + highpass), `studio` (denoise + de-ess + presence boost). Config key: `audioEnhance`. |
@@ -153,17 +153,17 @@ ossclip produce <input> [options]
 | `--chapters <path>` | JSON file path | None | Supply a deterministic `chapters.json` for YouTube chapters and chunk boundaries. |
 | `--cuts <path>` | JSON file path | None | Supply a deterministic cut-review JSON to approve or veto candidate cuts. |
 | `--instructions <path>` | Markdown file path | None | Path to a Markdown taste/editing guide (e.g. `INSTRUCTIONS.md`) fed to the Screen Taste Director. |
-| `--library-dir <dir>` | Directory path | `~/.ossclip/library` | Hidden/internal flag to override the overlay library directory. |
+| `--library-dir <dir>` | Directory path | `~/.clipyk/library` | Hidden/internal flag to override the overlay library directory. |
 
 #### Color Grading, Watermark & Cover Image
 
 | Flag | Values / Type | Default | Description |
 | :--- | :--- | :--- | :--- |
-| `--color-grade <look>` / `--no-color-grade` | Preset or `.cube` filename | Off (config `colorGrade`) | Apply a parametric color preset (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`) or a `.cube` LUT filename from `~/.ossclip/luts`. |
-| `--watermark` / `--no-watermark` | Boolean | Off (config `watermark`) | Toggle the `"made with ossclip"` wordmark in the top-left safe area. |
+| `--color-grade <look>` / `--no-color-grade` | Preset or `.cube` filename | Off (config `colorGrade`) | Apply a parametric color preset (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`) or a `.cube` LUT filename from `~/.clipyk/luts`. |
+| `--watermark` / `--no-watermark` | Boolean | Off (config `watermark`) | Toggle the `"made with clipyk"` wordmark in the top-left safe area. |
 | `--cover <path>` / `--no-cover` | File path | Off (`--no-cover`) | Opt-in: write a cover JPEG beside the video (e.g. `--cover reel.cover.jpg`). |
 | `--cover-in-video` / `--no-cover-in-video` | Boolean | Off (config `coverInVideo`) | Overlay the cover image onto the opening frames until the first spoken word (max `0.5s`) for platforms that use frame 1 as the thumbnail. Does not shift audio/video timing. |
-| `--cover-text-reset` | Boolean | `false` | Overwrite a user-edited cover headline (set via `ossclip cover --text`) with this run's newly generated headline. |
+| `--cover-text-reset` | Boolean | `false` | Overwrite a user-edited cover headline (set via `clipyk cover --text`) with this run's newly generated headline. |
 
 #### Redaction & Privacy (OCR)
 
@@ -181,7 +181,7 @@ ossclip produce <input> [options]
 | :--- | :--- | :--- | :--- |
 | `--llm <provider>` | `antigravity` \| `claude` \| `claude-cli` \| `gemini` \| `mock` | Auto-detected | LLM provider for `--produce`, repair, choreography, and YouTube packs. Auto-detection order: `antigravity` (if `agy` CLI installed) -> `claude-cli` (if `claude` CLI installed) -> `gemini` (if `GEMINI_API_KEY` set) -> `claude` (if `ANTHROPIC_API_KEY` set) -> `claude-cli`. |
 | `--llm-model <id>` | Model ID | Provider default | Override the provider's primary model (used for editorial beat sheets). |
-| `--llm-fast-model <id>` | Model ID or `same` | Provider default | Model for mechanical LLM calls (ASR repair, scene props). Pass `same` to disable tiering. Config key: `fastModel`. Env: `OSSCLIP_FAST_MODEL`. |
+| `--llm-fast-model <id>` | Model ID or `same` | Provider default | Model for mechanical LLM calls (ASR repair, scene props). Pass `same` to disable tiering. Config key: `fastModel`. Env: `CLIPYK_FAST_MODEL`. |
 | `--llm-effort <level>` | `low` \| `medium` \| `high` | Provider default | Reasoning effort level for the `antigravity` provider. Config key: `llmEffort`. |
 
 #### YouTube Pack & AI Thumbnail
@@ -202,12 +202,12 @@ ossclip produce <input> [options]
 
 ---
 
-### 3. `ossclip transcribe <input>`
+### 3. `clipyk transcribe <input>`
 
 Runs the pipeline only through transcription, acoustic analysis, and cutlist reporting. Does not create a mezzanine or render video.
 
 ```sh
-ossclip transcribe <input> [options]
+clipyk transcribe <input> [options]
 ```
 
 **Arguments:**
@@ -227,12 +227,12 @@ ossclip transcribe <input> [options]
 
 ---
 
-### 4. `ossclip analyze <input>` (alias: `analyse`)
+### 4. `clipyk analyze <input>` (alias: `analyse`)
 
 Analyzes a take (or folder of clips) and exports the planned cuts as NLE timeline markers, a Premiere project with cuts/camera keyframes/SRT captions, or a standalone cut MP4 clip. Runs with no LLM calls and no full Remotion render.
 
 ```sh
-ossclip analyze <input> [options]
+clipyk analyze <input> [options]
 ```
 
 **Arguments:**
@@ -247,7 +247,7 @@ ossclip analyze <input> [options]
 | `--cleanup <level>` | `exact` \| `light` \| `standard` \| `aggressive` \| `tight` | `standard` | Cleanup aggressiveness. |
 | `--transcript <path>` | File path | None | Inject transcript JSON instead of running whisper. |
 | `--noise-db <db>` | Float | Auto-measured | Override silence threshold in dB. |
-| `--workdir <dir>` | Directory path | `<input dir>/.ossclip` | Cache/work directory. |
+| `--workdir <dir>` | Directory path | `<input dir>/.clipyk` | Cache/work directory. |
 | `--whisper-model <name>` | String | `small.en` | Whisper model for this run. |
 | `--whisper-language <code>` | Language code | `en` | Language code for multilingual whisper models. |
 | `--whisper-backend <backend>` | `local` \| `remote` | Auto | Local whisper.cpp or remote OpenAI-compatible whisper server. |
@@ -264,12 +264,12 @@ ossclip analyze <input> [options]
 
 ---
 
-### 5. `ossclip separate [video]`
+### 5. `clipyk separate [video]`
 
 Splits a video into a silent video file (video stream copied, audio stripped) and a standalone audio file for external audio processing (e.g. Adobe Podcast Enhance, Audacity, iZotope).
 
 ```sh
-ossclip separate <video> [--silent-out <path>] [--audio-out <path>]
+clipyk separate <video> [--silent-out <path>] [--audio-out <path>]
 ```
 
 **Arguments:**
@@ -281,12 +281,12 @@ ossclip separate <video> [--silent-out <path>] [--audio-out <path>]
 
 ---
 
-### 6. `ossclip combine [video] [audio]`
+### 6. `clipyk combine [video] [audio]`
 
 Muxes a silent video with an enhanced audio track into a single combined video file.
 
 ```sh
-ossclip combine <video> <audio> [-o <path>]
+clipyk combine <video> <audio> [-o <path>]
 ```
 
 **Arguments:**
@@ -299,12 +299,12 @@ ossclip combine <video> <audio> [-o <path>]
 
 ---
 
-### 7. `ossclip edit [workdir]`
+### 7. `clipyk edit [workdir]`
 
 Starts the local HTTP server and opens the interactive browser-based timeline, transcript, caption, graphic, overlay, redaction, cover, and publish editor.
 
 ```sh
-ossclip edit [workdir] [--port <n>] [--no-open]
+clipyk edit [workdir] [--port <n>] [--no-open]
 ```
 
 **Arguments:**
@@ -314,7 +314,7 @@ ossclip edit [workdir] [--port <n>] [--no-open]
 - `--port <n>`: Port to listen on (default: `5174`). When explicitly passed, refuses to silently switch ports if busy.
 - `--no-open`: Start the server without opening a browser window.
 
-*Note:* In a source checkout, run `bun run build` (or `bun --filter @ossclip/editor build`) once before running `ossclip edit`.
+*Note:* In a source checkout, run `bun run build` (or `bun --filter @clipyk/editor build`) once before running `clipyk edit`.
 
 #### Standalone single-file HTML editor (`bun run build:standalone`)
 
@@ -326,18 +326,18 @@ bun run build:standalone [--workdir <dir>] [--embed-video] [-o <out.html>]
 
 - `--workdir <dir>` (`-w`): Optional workdir to preload (`render-props.json`, `overrides.json`, `transcript.json`).
 - `--embed-video`: Optional flag to inline a lightweight 360p preview proxy of the workdir's video.
-- `-o <out.html>` (`--out`): Output HTML path (default: `apps/editor/dist/ossclip-standalone.html`).
+- `-o <out.html>` (`--out`): Output HTML path (default: `apps/editor/dist/clipyk-standalone.html`).
 
 The standalone editor includes a docked top bar to stream long local videos or workdir folders directly from disk (`showDirectoryPicker` / `webkitdirectory` / local video picker), save `overrides.json` back to disk when read/write access is granted, or download/copy `overrides.json` for local CLI rendering.
 
 ---
 
-### 8. `ossclip cover [workdir]`
+### 8. `clipyk cover [workdir]`
 
 Regenerates a produced workdir's cover JPEG with a new headline and/or a different frame timestamp in seconds, without re-rendering the video.
 
 ```sh
-ossclip cover [workdir] [--text <headline>] [--at <seconds>] [--from final|source] [--out <path>]
+clipyk cover [workdir] [--text <headline>] [--at <seconds>] [--from final|source] [--out <path>]
 ```
 
 **Arguments:**
@@ -354,17 +354,17 @@ ossclip cover [workdir] [--text <headline>] [--at <seconds>] [--from final|sourc
 
 ---
 
-### 9. `ossclip publish [workdir]`
+### 9. `clipyk publish [workdir]`
 
 Publishes or schedules a finished render to connected social accounts through a self-hosted [Postiz](https://postiz.com) instance. Requires a finished render and a YouTube/social pack in the workdir (generated via `produce --youtube` or approved in the editor).
 
 ```sh
-ossclip publish [workdir] [options]
+clipyk publish [workdir] [options]
 ```
 
 **Prerequisites:**
-- `postizUrl` set in `~/.ossclip/config.json` (e.g. `"https://postiz.example.com"` or `"http://localhost:5000"`).
-- `OSSCLIP_POSTIZ_API_KEY` set in the environment or `~/.ossclip/.env`.
+- `postizUrl` set in `~/.clipyk/config.json` (e.g. `"https://postiz.example.com"` or `"http://localhost:5000"`).
+- `CLIPYK_POSTIZ_API_KEY` set in the environment or `~/.clipyk/.env`.
 
 **Arguments:**
 - `[workdir]` (optional): Work directory or parent folder (default: current directory `.`).
@@ -385,12 +385,12 @@ ossclip publish [workdir] [options]
 
 ---
 
-### 10. `ossclip studio <renderProps>`
+### 10. `clipyk studio <renderProps>`
 
 Opens Remotion Studio on a workdir's `render-props.json` for frame-by-frame visual debugging.
 
 ```sh
-ossclip studio <renderProps> [--video-dir <dir>]
+clipyk studio <renderProps> [--video-dir <dir>]
 ```
 
 **Arguments:**
@@ -401,12 +401,12 @@ ossclip studio <renderProps> [--video-dir <dir>]
 
 ---
 
-### 11. `ossclip setup`
+### 11. `clipyk setup`
 
-One-command onboarding that installs `ffmpeg`, `whisper.cpp`, and a transcription model into `~/.ossclip`, and optionally configures an LLM provider.
+One-command onboarding that installs `ffmpeg`, `whisper.cpp`, and a transcription model into `~/.clipyk`, and optionally configures an LLM provider.
 
 ```sh
-ossclip setup [--model <name>] [--skip-llm] [--force] [-y]
+clipyk setup [--model <name>] [--skip-llm] [--force] [-y]
 ```
 
 **Options:**
@@ -417,28 +417,28 @@ ossclip setup [--model <name>] [--skip-llm] [--force] [-y]
 
 ---
 
-### 12. `ossclip doctor`
+### 12. `clipyk doctor`
 
 Verifies all runtime prerequisites (ffmpeg, ffprobe, whisper-cli, model file, browser/renderer, editor build, LLM provider credentials) and prints actionable fixes for anything missing. Exits with code `1` if any check fails.
 
 ```sh
-ossclip doctor
+clipyk doctor
 ```
 
 ---
 
-### 13. `ossclip telemetry [action]`
+### 13. `clipyk telemetry [action]`
 
-Inspects or toggles anonymous usage telemetry (stored in `~/.ossclip/telemetry.json`).
+Inspects or toggles anonymous usage telemetry (stored in `~/.clipyk/telemetry.json`).
 
 ```sh
-ossclip telemetry [on|off|status]
+clipyk telemetry [on|off|status]
 ```
 
 **Arguments:**
 - `[action]`: `on`, `off`, or `status` (default: `status`).
 
-Can also be disabled via environment variables `OSSCLIP_TELEMETRY=0` or `DO_NOT_TRACK=1`.
+Can also be disabled via environment variables `CLIPYK_TELEMETRY=0` or `DO_NOT_TRACK=1`.
 
 ---
 
@@ -446,7 +446,7 @@ Can also be disabled via environment variables `OSSCLIP_TELEMETRY=0` or `DO_NOT_
 
 ### Fast Rough Cut (Silence + Fillers Removed, Captions Burned In, No LLM)
 ```sh
-ossclip produce raw.mp4 \
+clipyk produce raw.mp4 \
   --cleanup standard \
   --aspect 9:16 \
   --caption-theme founder \
@@ -455,7 +455,7 @@ ossclip produce raw.mp4 \
 
 ### Full AI-Produced Short with Graphics, SFX & Audio Cleanup
 ```sh
-ossclip produce raw.mp4 \
+clipyk produce raw.mp4 \
   --produce \
   --intent "60-second developer tip about TypeScript generics" \
   --speaker "Jane Doe" \
@@ -472,7 +472,7 @@ ossclip produce raw.mp4 \
 
 ### Extract Best 45-Second Highlight Clip from a Long Recording
 ```sh
-ossclip produce podcast-take.mp4 \
+clipyk produce podcast-take.mp4 \
   --produce \
   --clip 45 \
   --aspect 9:16 \
@@ -482,7 +482,7 @@ ossclip produce podcast-take.mp4 \
 
 ### Screen Recording with Landscape Fit, Redaction & Screen Taste Director
 ```sh
-ossclip produce demo-recording.mp4 \
+clipyk produce demo-recording.mp4 \
   --aspect 16:9 \
   --source-fit contain \
   --screen-taste \
@@ -495,7 +495,7 @@ ossclip produce demo-recording.mp4 \
 
 ### Concatenate a Folder of Clips Recorded with Blooper Markers
 ```sh
-ossclip produce ./takes-folder \
+clipyk produce ./takes-folder \
   --sort mtime \
   --blooper-marker blooper \
   --cleanup aggressive \
@@ -505,37 +505,37 @@ ossclip produce ./takes-folder \
 
 ### External Audio Enhancement Roundtrip (`separate` -> enhance -> `combine` -> `produce`)
 ```sh
-ossclip separate raw.mp4 --silent-out raw_silent.mp4 --audio-out raw_audio.mp3
+clipyk separate raw.mp4 --silent-out raw_silent.mp4 --audio-out raw_audio.mp3
 # ... run external audio enhancer producing raw_enhanced.wav ...
-ossclip combine raw_silent.mp4 raw_enhanced.wav -o raw_clean.mp4
-ossclip produce raw_clean.mp4 --no-open-editor
+clipyk combine raw_silent.mp4 raw_enhanced.wav -o raw_clean.mp4
+clipyk produce raw_clean.mp4 --no-open-editor
 ```
 
 ### Export Cuts to DaVinci Resolve or Premiere Pro (No Render)
 ```sh
 # DaVinci Resolve coloured timeline markers
-ossclip analyze raw.mp4 --format resolve-edl --cleanup standard
+clipyk analyze raw.mp4 --format resolve-edl --cleanup standard
 
 # Premiere Pro sequence with cuts, camera keyframes, and .srt captions
-ossclip analyze raw.mp4 --format premiere-project --cleanup standard
+clipyk analyze raw.mp4 --format premiere-project --cleanup standard
 ```
 
 ### Regenerate Cover Thumbnail Headline or Frame Without Re-Rendering
 ```sh
-ossclip cover ./raw.mp4-folder --text "Stop Writing Boilerplate" --at 12.4 --from final
+clipyk cover ./raw.mp4-folder --text "Stop Writing Boilerplate" --at 12.4 --from final
 ```
 
 ### Dry-Run and Schedule Publishing via Postiz
 ```sh
-ossclip publish . --platforms youtube,linkedin --all --dry-run
-ossclip publish . --platforms youtube,linkedin --all --youtube-privacy unlisted --at 2026-09-01T08:00:00+02:00 -y
+clipyk publish . --platforms youtube,linkedin --all --dry-run
+clipyk publish . --platforms youtube,linkedin --all --youtube-privacy unlisted --at 2026-09-01T08:00:00+02:00 -y
 ```
 
 ---
 
 ## Configuration & Environment Reference
 
-### Config File (`~/.ossclip/config.json`)
+### Config File (`~/.clipyk/config.json`)
 CLI flags always override `config.json` for a single run. Common keys:
 - Binaries & models: `ffmpegPath`, `ffprobePath`, `whisperPath`, `modelDir`, `model`, `modelSources`, `browserExecutable`
 - Remote whisper: `whisperUrl` (OpenAI-compatible `/v1` base URL), `whisperRemoteModel`
@@ -544,18 +544,18 @@ CLI flags always override `config.json` for a single run. Common keys:
 - YouTube & publishing: `youtube`, `portrait`, `audience`, `thumbnailBrief`, `thumbnailModel`, `postizUrl`
 
 ### Environment Variables & `.env` Loading
-`ossclip` automatically loads `.env` files in precedence order (real shell environment always wins over files):
-1. `OSSCLIP_ENV_FILE` (if set)
+`clipyk` automatically loads `.env` files in precedence order (real shell environment always wins over files):
+1. `CLIPYK_ENV_FILE` (if set)
 2. `.env` walking upward from the current working directory
-3. `~/.ossclip/.env`
+3. `~/.clipyk/.env`
 
 Key environment variables:
 - **LLM providers**: `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`
-- **Postiz publishing**: `OSSCLIP_POSTIZ_API_KEY`
-- **Remote Whisper**: `OSSCLIP_WHISPER_URL`, `OSSCLIP_WHISPER_API_KEY`, `OSSCLIP_WHISPER_REMOTE_MODEL`
-- **Binary & model overrides**: `OSSCLIP_FFMPEG`, `OSSCLIP_FFPROBE`, `OSSCLIP_WHISPER`, `OSSCLIP_MODEL_DIR`, `OSSCLIP_MODEL`, `OSSCLIP_FAST_MODEL`, `OSSCLIP_BROWSER`
-- **Encoding & behavior**: `OSSCLIP_FFMPEG_PRESET`, `OSSCLIP_FFMPEG_CRF`, `OSSCLIP_SPEAKER`, `OSSCLIP_OPEN_EDITOR`
-- **Telemetry**: `OSSCLIP_TELEMETRY=0`, `DO_NOT_TRACK=1`
+- **Postiz publishing**: `CLIPYK_POSTIZ_API_KEY`
+- **Remote Whisper**: `CLIPYK_WHISPER_URL`, `CLIPYK_WHISPER_API_KEY`, `CLIPYK_WHISPER_REMOTE_MODEL`
+- **Binary & model overrides**: `CLIPYK_FFMPEG`, `CLIPYK_FFPROBE`, `CLIPYK_WHISPER`, `CLIPYK_MODEL_DIR`, `CLIPYK_MODEL`, `CLIPYK_FAST_MODEL`, `CLIPYK_BROWSER`
+- **Encoding & behavior**: `CLIPYK_FFMPEG_PRESET`, `CLIPYK_FFMPEG_CRF`, `CLIPYK_SPEAKER`, `CLIPYK_OPEN_EDITOR`
+- **Telemetry**: `CLIPYK_TELEMETRY=0`, `DO_NOT_TRACK=1`
 
 ---
 

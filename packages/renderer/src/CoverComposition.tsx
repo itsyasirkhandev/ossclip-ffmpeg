@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, Img, staticFile } from "remotion";
-import type { CoverStyleId, Theme } from "@ossclip/core/browser";
-import type { Rect } from "@ossclip/scenes";
+import type { CoverStyleId, Theme } from "@clipyk/core/browser";
+import type { Rect } from "@clipyk/scenes";
 import { coverBannerMetrics, coverPillMetrics } from "./cover-metrics";
 
 /**

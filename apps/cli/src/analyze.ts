@@ -17,7 +17,7 @@ import {
   loadConfig,
   run,
   type CleanupLevel,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { expandHome } from "./paths";
 import { produce } from "./produce";
 import type { PhaseTimings } from "./phase-timing";

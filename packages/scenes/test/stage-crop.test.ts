@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SceneCue } from "@ossclip/core";
+import type { SceneCue } from "@clipyk/core";
 import {
   COVER_GRID_RECT,
   COVER_TEXT_RECT,

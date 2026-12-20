@@ -54,7 +54,7 @@ export interface LoadedSfxSound extends SfxSound {
 /**
  * Why a pack, or one entry in it, is not in the library. Every path that
  * skips something emits one of these; nothing here throws, because a
- * hand-written pack in `~/.ossclip/sfx` is user input and a typo in it must
+ * hand-written pack in `~/.clipyk/sfx` is user input and a typo in it must
  * cost sound effects, not the produce run.
  */
 export interface SfxPackIssue {
@@ -78,7 +78,7 @@ export function bundledSfxDir(): string {
   return fileURLToPath(new URL("../assets/sfx", import.meta.url));
 }
 
-/** Where user packs live: `~/.ossclip/sfx/<pack>/pack.json`. */
+/** Where user packs live: `~/.clipyk/sfx/<pack>/pack.json`. */
 export function userSfxDir(): string {
   return join(CONFIG_DIR, "sfx");
 }
@@ -145,7 +145,7 @@ function readPack(dir: string, label: string): SfxLibrary {
  * name, which is also what `readPack` falls back to when its manifest is
  * unreadable and there is no declared name to quote.
  */
-const BUNDLED_PACK_LABEL = "ossclip-starter";
+const BUNDLED_PACK_LABEL = "clipyk-starter";
 
 /**
  * The `sfxBundledPack` config key, resolved. Default TRUE — the bundled pack is
@@ -183,7 +183,7 @@ export function resolveSfxBundledPack(configValue: unknown): {
  * The bundled pack plus every user pack under `userDir`, merged by id.
  *
  * `includeBundled: false` (config `sfxBundledPack`) drops the bundled pack
- * entirely, so ONLY `~/.ossclip/sfx` feeds the placement menu. It is not the
+ * entirely, so ONLY `~/.clipyk/sfx` feeds the placement menu. It is not the
  * same as overriding ids one by one: a user with their own pack still met
  * `pop`, `click` and `riser-short` in every prompt, and the only way to get
  * them out of the model's menu is to not load them.

@@ -116,7 +116,7 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
   return (
     <div
       data-testid="transcript-panel"
-      className="ossclip-transcript-pane"
+      className="clipyk-transcript-pane"
       ref={rootRef}
       style={{ ...panel, "--transcript-w": `${width}px` } as React.CSSProperties}
     >
@@ -181,7 +181,7 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
               color: "var(--text-muted)",
             }}
           >
-            No captions to edit yet. Run <code style={{ color: "var(--text-secondary)" }}>ossclip produce</code>{" "}
+            No captions to edit yet. Run <code style={{ color: "var(--text-secondary)" }}>clipyk produce</code>{" "}
             with captions enabled, then reopen this panel.
           </div>
         ) : null}

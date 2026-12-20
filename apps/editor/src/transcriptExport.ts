@@ -1,4 +1,4 @@
-import type { CaptionLine } from "@ossclip/core/browser";
+import type { CaptionLine } from "@clipyk/core/browser";
 
 /**
  * The transcript as plain text: one line per caption, words joined with a

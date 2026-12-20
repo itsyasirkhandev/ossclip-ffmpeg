@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { ChatMockProps, withStableKeys, type Theme } from "@ossclip/core/browser";
+import { ChatMockProps, withStableKeys, type Theme } from "@clipyk/core/browser";
 import { pop, useEnter } from "../anim";
 import { chatBubbles, chatMetrics } from "../fit";
 import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";

@@ -1,6 +1,6 @@
 import type { Command } from "commander";
 import { z } from "zod/v4";
-import { AudioEnhancePresetSchema } from "@ossclip/core";
+import { AudioEnhancePresetSchema } from "@clipyk/core";
 import { runAudioCommand } from "./audio";
 import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
@@ -79,7 +79,7 @@ export function registerVeCommands(program: Command): void {
         await runFeedbackCommand(resolved, { action: "apply", json: opts.json === true });
         return;
       }
-      if (!target) throw new Error("Missing comment ID. Run `ossclip feedback list` to find an ID, then pass `ossclip feedback resolve <id> [workdir]`.");
+      if (!target) throw new Error("Missing comment ID. Run `clipyk feedback list` to find an ID, then pass `clipyk feedback resolve <id> [workdir]`.");
       const resolved = await resolveWorkdirArgument(workdir ?? ".", "feedback resolve");
       await runFeedbackCommand(resolved, { action: "resolve", id: target, json: opts.json === true });
     });

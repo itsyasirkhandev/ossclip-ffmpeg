@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
-import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@ossclip/core/browser";
-import type { FramingSegment } from "@ossclip/core/browser";
+import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@clipyk/core/browser";
+import type { FramingSegment } from "@clipyk/core/browser";
 import { buildFramingTimelineCropVf } from "./ffmpeg-framing";
 import { hasActiveOutputZoom, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";

@@ -56,7 +56,7 @@ export class ClaudeCliProvider implements LlmProvider {
 
   constructor(
     private model?: string,
-    private bin: string = process.env.OSSCLIP_CLAUDE_BIN ?? "claude",
+    private bin: string = process.env.CLIPYK_CLAUDE_BIN ?? "claude",
   ) {}
 
 

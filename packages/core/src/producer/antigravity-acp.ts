@@ -244,7 +244,7 @@ export async function runAgyAcpPrompt(req: AcpPromptRequest): Promise<AcpPromptR
   try {
     await request("initialize", {
       protocolVersion: 1,
-      clientInfo: { name: "ossclip", version: "1.0.0" },
+      clientInfo: { name: "clipyk", version: "1.0.0" },
       clientCapabilities: {},
     });
     const sessionRes = await request("session/new", { cwd, mcpServers: [] });

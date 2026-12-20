@@ -4,7 +4,7 @@
  *
  * This exists because of #6 (§145, §146): the ffmpeg pin was a BtbN *daily*
  * autobuild tag, which upstream prunes after ~2 weeks. When it rotated away,
- * `ossclip setup` could not install ffmpeg on ANY platform it provisions for,
+ * `clipyk setup` could not install ffmpeg on ANY platform it provisions for,
  * and the first anyone heard of it was a stranger's bug report.
  *
  * The whole platform×arch matrix is probed, not just this machine's: the

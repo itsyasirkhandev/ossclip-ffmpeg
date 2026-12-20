@@ -6,7 +6,7 @@ import { configDefaults, defineConfig } from "vite-plus";
 export default defineConfig({
   resolve: {
     alias: {
-      "@ossclip/scenes/geometry": resolve(__dirname, "packages/scenes/src/geometry.ts"),
+      "@clipyk/scenes/geometry": resolve(__dirname, "packages/scenes/src/geometry.ts"),
     },
   },
   staged: {
@@ -26,7 +26,7 @@ export default defineConfig({
       "apps/editor/test-results/**",
       "apps/editor/playwright-report/**",
       "fixtures/**",
-      ".ossclip/**",
+      ".clipyk/**",
       ".agents/**",
     ],
     options: {
@@ -53,8 +53,8 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "apps/editor/e2e/**", "docs/local/**"],
     // Force telemetry off and pin recents dir to a tmp path during tests.
     env: {
-      OSSCLIP_TELEMETRY: "0",
-      OSSCLIP_RECENTS_DIR: join(tmpdir(), "ossclip-test-recents-env"),
+      CLIPYK_TELEMETRY: "0",
+      CLIPYK_RECENTS_DIR: join(tmpdir(), "clipyk-test-recents-env"),
     },
     testTimeout: 15_000,
   },
@@ -71,7 +71,7 @@ export default defineConfig({
       "apps/cli/editor-dist/",
       "apps/editor/test-results/",
       "apps/editor/playwright-report/",
-      ".ossclip/",
+      ".clipyk/",
       ".agents/",
       "fixtures/",
       "docs/assets/",

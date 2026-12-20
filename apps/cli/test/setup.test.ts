@@ -2,19 +2,19 @@ import { describe, expect, it } from "vite-plus/test";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { OssclipConfig } from "@ossclip/core";
+import type { ClipykConfig } from "@clipyk/core";
 import { formatPlan, planSetup, type SetupProbes } from "../src/setup/plan";
 import { PinnedAssetGoneError, download } from "../src/setup/download";
 
-const CFG: OssclipConfig = {
+const CFG: ClipykConfig = {
   ffmpegPath: "ffmpeg",
   ffprobePath: "ffprobe",
   whisperPath: "whisper-cli",
-  modelDir: "/home/u/.ossclip/models",
+  modelDir: "/home/u/.clipyk/models",
   model: "small.en",
 };
 
-const OPTS = { configDir: "/home/u/.ossclip", model: "small.en", force: false, skipLlm: false };
+const OPTS = { configDir: "/home/u/.clipyk", model: "small.en", force: false, skipLlm: false };
 
 /** Everything present — individual tests break exactly one thing (doctor's pattern). */
 const healthy = (over: Partial<SetupProbes> = {}): SetupProbes => ({
@@ -44,7 +44,7 @@ describe("setup planner", () => {
     const managed = await planSetup(
       {
         ...CFG,
-        ffmpegPath: join("/home/u/.ossclip", "bin", "ffmpeg-x/bin/ffmpeg"),
+        ffmpegPath: join("/home/u/.clipyk", "bin", "ffmpeg-x/bin/ffmpeg"),
       },
       healthy(),
       forced,
@@ -85,7 +85,7 @@ describe("download (resume + integrity)", () => {
   const body = (text: string) => new Response(new TextEncoder().encode(text), { status: 200 });
 
   it("fresh download lands, is hash-checked, and .part disappears", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
     // sha256 of "hello"
     const sha = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
@@ -95,7 +95,7 @@ describe("download (resume + integrity)", () => {
   });
 
   it("an existing .part resumes with a Range header and appends on 206", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
     writeFileSync(`${dest}.part`, "hel");
     let range: string | null = null;
@@ -111,7 +111,7 @@ describe("download (resume + integrity)", () => {
   });
 
   it("a checksum mismatch removes the partial and throws — never a corrupt install", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
     await expect(
       download("https://x/file", dest, {
@@ -130,7 +130,7 @@ describe("download (resume + integrity)", () => {
    * identically to the user (§145).
    */
   it("a 404 is a STALE PIN, typed separately from any other HTTP failure", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
     const err = await download("https://x/gone", dest, {
       fetchImpl: async () => new Response(null, { status: 404 }),
@@ -144,7 +144,7 @@ describe("download (resume + integrity)", () => {
   });
 
   it("other HTTP failures keep the generic message — they really might be transient", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-dl-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
     const err = await download("https://x/file", dest, {
       fetchImpl: async () => new Response(null, { status: 503 }),

@@ -10,7 +10,7 @@ import {
   frameGeometry,
   wallpaperFile,
   type FrameStyle,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 const OUT = { width: 1080, height: 1920 };
 
@@ -58,7 +58,7 @@ describe("buildFrameAssetPlan — lavfi expression safety", () => {
 
 describe("ensureFrameAssets — SVG background & wallpaper fallback", () => {
   it("rasterizes an SVG background image via sharp at exact frame dimensions without calling ffmpeg", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-svg-bg-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-svg-bg-"));
     try {
       const svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100">',
@@ -98,7 +98,7 @@ describe("ensureFrameAssets — SVG background & wallpaper fallback", () => {
   it.skipIf(!hasFfmpeg)(
     "falls back to bundled apps/editor/public wallpaper when not pre-copied to publicDir",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-wp-fallback-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-wp-fallback-"));
       try {
         const style: FrameStyle = {
           ...defaultFrameStyle(),

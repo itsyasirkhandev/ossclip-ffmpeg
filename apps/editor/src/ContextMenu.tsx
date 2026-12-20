@@ -101,7 +101,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
       ref={menuRef}
       {...MANUAL_POPOVER_ATTR}
       data-testid="context-menu"
-      className="ossclip-context-menu ossclip-top-popover"
+      className="clipyk-context-menu clipyk-top-popover"
       role="menu"
       style={topLayerPopoverStyle(pos, menu)}
       onKeyDown={(e) => handleMenuArrowNavigation(e, menuRef.current)}
@@ -112,7 +112,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
         <button
           key={item.label}
           type="button"
-          className="ossclip-menu-item"
+          className="clipyk-menu-item"
           role="menuitem"
           data-testid={`context-menu-item-${item.label}`}
           style={row}

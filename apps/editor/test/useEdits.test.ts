@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { OverrideDocSchema, atSplitPoints, splitCues, type SceneCue } from "@ossclip/core/browser";
+import { OverrideDocSchema, atSplitPoints, splitCues, type SceneCue } from "@clipyk/core/browser";
 import {
   COALESCE_MS,
   editReducer,

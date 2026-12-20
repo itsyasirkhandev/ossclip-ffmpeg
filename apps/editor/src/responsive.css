@@ -1,32 +1,33 @@
 /* Shell, responsive layout, and coarse-pointer touch targets. */
 
-.ossclip-shell {
+.clipyk-shell {
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
 }
 
-.ossclip-topbar {
+.clipyk-topbar {
   gap: 10px;
   padding: 10px 16px;
 }
 
-.ossclip-topbar-actions {
+.clipyk-topbar-actions {
   display: flex;
   flex-wrap: wrap;
+  flex-shrink: 0;
   gap: 6px;
   align-items: center;
 }
 
-.ossclip-workspace {
+.clipyk-workspace {
   flex-direction: row;
 }
 
-.ossclip-workspace > * {
+.clipyk-workspace > * {
   min-width: 0;
 }
 
-.ossclip-sidebar {
+.clipyk-sidebar {
   width: var(--sidebar-w, 260px);
   flex-shrink: 0;
   position: relative;
@@ -35,18 +36,18 @@
   min-height: 0;
 }
 
-.ossclip-transcript-pane {
+.clipyk-transcript-pane {
   width: var(--transcript-w, 280px);
 }
 
-.ossclip-shortcut-row {
+.clipyk-shortcut-row {
   display: flex;
   gap: 16px;
   padding: 3px 0;
   align-items: baseline;
 }
 
-.ossclip-shortcut-key {
+.clipyk-shortcut-key {
   width: 260px;
   max-width: 100%;
   flex-shrink: 0;
@@ -58,62 +59,66 @@
 }
 
 @media (max-width: 960px) {
-  .ossclip-topbar {
+  .clipyk-topbar {
     flex-wrap: wrap;
     padding: 8px 14px;
     gap: 8px;
   }
+
+  .clipyk-topbar-actions {
+    flex-shrink: 1;
+  }
 }
 
 @media (max-width: 820px) {
-  .ossclip-shell {
+  .clipyk-shell {
     height: auto;
     min-height: 100vh;
     min-height: 100dvh;
     overflow: visible;
   }
 
-  .ossclip-workspace {
+  .clipyk-workspace {
     flex-direction: column;
   }
 
-  .ossclip-sidebar,
-  .ossclip-transcript-pane {
+  .clipyk-sidebar,
+  .clipyk-transcript-pane {
     width: 100%;
   }
 
-  .ossclip-resize-handle {
+  .clipyk-resize-handle {
     display: none;
   }
 }
 
 @media (max-width: 560px) {
-  .ossclip-modal-panel {
+  .clipyk-modal-panel {
     padding: 18px 16px;
   }
 
-  .ossclip-shortcut-row {
+  .clipyk-shortcut-row {
     flex-direction: column;
     gap: 2px;
     padding: 6px 0;
   }
 
-  .ossclip-shortcut-key {
+  .clipyk-shortcut-key {
     width: auto;
   }
 }
 
 @media (pointer: coarse) {
-  .ossclip-btn,
-  .ossclip-menu-item,
-  .ossclip-modal-close,
-  .ossclip-picker-row,
-  .ossclip-rate-chip {
+  .clipyk-btn,
+  .clipyk-menu-item,
+  .clipyk-modal-close,
+  .clipyk-picker-row,
+  .clipyk-rate-chip {
     min-height: 44px;
     min-width: 44px;
   }
 
-  .ossclip-input {
+  .clipyk-input {
     min-height: 44px;
     font-size: 16px;
   }

@@ -403,7 +403,7 @@ function ProduceWizardView({
 
   return (
     <TuiPanel
-      title="ossclip produce"
+      title="clipyk produce"
       subtitle="Studio wizard"
       footer={footerHintForStep(state.step)}
     >

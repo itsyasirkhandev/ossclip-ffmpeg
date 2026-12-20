@@ -62,7 +62,7 @@ export function colorGradeFilterId(spec: ColorGradeProps): string {
       hash = Math.imul(hash, 0x01000193);
     }
   }
-  return `ossclip-grade-${(hash >>> 0).toString(16)}`;
+  return `clipyk-grade-${(hash >>> 0).toString(16)}`;
 }
 
 /**

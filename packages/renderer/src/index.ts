@@ -15,17 +15,17 @@ export type { CoverCompProps } from "./CoverComposition";
 export type { RenderJobOptions, RenderPhase } from "./render-options";
 export { DEFAULT_OFFTHREAD_VIDEO_CACHE_BYTES, renderMediaOptions } from "./render-options";
 // Re-exported so the CLI can build a cancel signal without depending on
-// @remotion/renderer directly — @ossclip/renderer is the only door onto
+// @remotion/renderer directly — @clipyk/renderer is the only door onto
 // Remotion this repo opens (2026-08-19 Ctrl-C fix).
 export { makeCancelSignal } from "@remotion/renderer";
 export type { CancelSignal } from "@remotion/renderer";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** Entry point path — also used by `ossclip studio` to launch studio. */
+/** Entry point path — also used by `clipyk studio` to launch studio. */
 export const STUDIO_ENTRY = join(HERE, "entry.tsx");
 
-/** Resolve `@remotion/cli/package.json` through `@ossclip/renderer` so `ossclip studio` never depends on Remotion directly. */
+/** Resolve `@remotion/cli/package.json` through `@clipyk/renderer` so `clipyk studio` never depends on Remotion directly. */
 export function resolveRemotionCliPackage(): string {
   return createRequire(import.meta.url).resolve("@remotion/cli/package.json");
 }
@@ -55,7 +55,7 @@ export async function renderProduction(
   props: ProductionCompProps,
   opts: RenderJobOptions,
 ): Promise<void> {
-  if (opts.chunkWindow !== undefined || process.env.OSSCLIP_RENDERER !== "remotion") {
+  if (opts.chunkWindow !== undefined || process.env.CLIPYK_RENDERER !== "remotion") {
     return renderProductionFfmpeg(props, opts);
   }
   // The phase report exists because `opts.cancelSignal` only reaches
@@ -102,7 +102,7 @@ export async function renderCover(
   props: CoverCompProps,
   opts: { publicDir: string; outPath: string; browserExecutable?: string },
 ): Promise<void> {
-  if (process.env.OSSCLIP_RENDERER !== "remotion") {
+  if (process.env.CLIPYK_RENDERER !== "remotion") {
     return renderCoverFfmpeg(props, opts);
   }
   const serveUrl = await bundle({ entryPoint: STUDIO_ENTRY, publicDir: opts.publicDir });

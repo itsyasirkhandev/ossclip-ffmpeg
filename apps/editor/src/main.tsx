@@ -16,5 +16,5 @@ function renderApp() {
     </React.StrictMode>,
   );
 }
-window.addEventListener("ossclip:reload-production", renderApp);
+window.addEventListener("clipyk:reload-production", renderApp);
 renderApp();

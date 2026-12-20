@@ -4,9 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { loadConfig } from "@ossclip/core";
-import type { Layout, SceneCue } from "@ossclip/core/browser";
-import { layoutSlots } from "@ossclip/scenes/geometry";
+import { loadConfig } from "@clipyk/core";
+import type { Layout, SceneCue } from "@clipyk/core/browser";
+import { layoutSlots } from "@clipyk/scenes/geometry";
 import {
   appendSceneAudioVolumeFilters,
   appendStageLayoutFilters,
@@ -64,7 +64,7 @@ afterEach(() => {
 
 describe("preparePipMasks", () => {
   it("generates deduplicated grayscale rounded-rect/circle PNG masks and skips cornerRadius 0", async () => {
-    const publicDir = makeTempDir("ossclip-pip-masks-");
+    const publicDir = makeTempDir("clipyk-pip-masks-");
     const cues: SceneCue[] = [
       makeCue("p1", "pip-bubble", 1, 3),
       makeCue("p2", "pip-bubble", 4, 6, { pip: { x: 0.1, y: 0.2 } }),
@@ -104,7 +104,7 @@ async function sampleRgb(pngPath: string, x: number, y: number): Promise<[number
 
 describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
   it("renders split-left, pip-bubble, blurred-behind, and graphic-only with pixel-verified parity", async () => {
-    const workDir = makeTempDir("ossclip-stage-render-");
+    const workDir = makeTempDir("clipyk-stage-render-");
     const inputPath = join(workDir, "input.mp4");
     const outputPath = join(workDir, "output.mp4");
     const filterPath = join(workDir, "filter.txt");

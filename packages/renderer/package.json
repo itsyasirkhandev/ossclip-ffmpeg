@@ -1,12 +1,12 @@
 {
-  "name": "@ossclip/renderer",
+  "name": "@clipyk/renderer",
   "version": "0.1.37",
-  "description": "ossclip's video composition and programmatic render entry",
+  "description": "clipyk's video composition and programmatic render entry",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AhsanAyaz/ossclip.git",
+    "url": "git+https://github.com/itsyasirkhandev/clipyk.git",
     "directory": "packages/renderer"
   },
   "exports": {
@@ -20,8 +20,8 @@
   ],
   "dependencies": {
     "@napi-rs/canvas": "^1.2.1",
-    "@ossclip/core": "workspace:*",
-    "@ossclip/scenes": "workspace:*",
+    "@clipyk/core": "workspace:*",
+    "@clipyk/scenes": "workspace:*",
     "@remotion/bundler": "^4.0.0",
     "@remotion/cli": "^4.0.0",
     "@remotion/renderer": "^4.0.0",
@@ -35,9 +35,9 @@
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0"
   },
-  "homepage": "https://github.com/AhsanAyaz/ossclip#readme",
+  "homepage": "https://github.com/itsyasirkhandev/clipyk#readme",
   "bugs": {
-    "url": "https://github.com/AhsanAyaz/ossclip/issues"
+    "url": "https://github.com/itsyasirkhandev/clipyk/issues"
   },
   "author": "Muhammad Ahsan Ayaz",
   "scripts": {

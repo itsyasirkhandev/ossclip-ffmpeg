@@ -12,7 +12,7 @@ import {
   type SceneCue,
   type TimeMap,
   type Word,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { addBaseIds, addGraphicCheck, type AddGraphicWord } from "./addedGraphics";
 import { editModalInput, graphicModalStale } from "./graphicEditorModel";
 import { sfxLaneMarkers, sfxWordAnchors, type SfxWordAnchor } from "./sfxLane";
@@ -23,7 +23,7 @@ import { identitySec, type PlayerProductionProps, type RawRenderProps } from "./
 import { useAppBaseState, type AppBaseState } from "./useAppBaseState";
 import { useAppProductionLoader } from "./useAppProductionLoader";
 import { useAppOverlayState } from "./useAppOverlayState";
-import { generateAutoZoomRegions, ZOOM_REGION_DEFAULTS, type ZoomRegion } from "@ossclip/core/browser";
+import { generateAutoZoomRegions, ZOOM_REGION_DEFAULTS, type ZoomRegion } from "@clipyk/core/browser";
 import { useAppCaptionMemos, useAppRedactionMemos } from "./useAppAuxMemos";
 import { safeSpansMap, useAppLiveMemos } from "./useAppLiveMemos";
 
@@ -389,7 +389,7 @@ function useAppSyncEffects(args: {
 
   useEffect(() => {
     if (!dropNoticeSignature) return;
-    for (const line of dropNoticeSignature.split("\n")) console.warn(`ossclip §137: ${line}`);
+    for (const line of dropNoticeSignature.split("\n")) console.warn(`clipyk §137: ${line}`);
   }, [dropNoticeSignature]);
 
   const syncCuesRef = useRef(syncCues);
@@ -403,7 +403,7 @@ function useAppSyncEffects(args: {
   useEffect(() => {
     if (!retimeReportSignature) return;
     for (const line of retimeReportSignature.split("\n")) {
-      console.warn(`ossclip cut preview: ${line}`);
+      console.warn(`clipyk cut preview: ${line}`);
     }
   }, [retimeReportSignature]);
 

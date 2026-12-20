@@ -30,7 +30,7 @@ import {
   type ProviderName,
   type Segment,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { PhaseTimer } from "../phase-timing";
 import type { Wav16Mono } from "../wav";
 import { actualProvider, clipWindowCacheKey } from "./cache-keys";

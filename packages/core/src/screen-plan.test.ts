@@ -9,7 +9,7 @@ import { loadScreenPlan, mergeScreenPlanWithExisting, ScreenPlanSchema } from ".
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "ossclip-screen-plan-"));
+  const dir = await mkdtemp(join(tmpdir(), "clipyk-screen-plan-"));
   tempDirs.push(dir);
   return dir;
 }

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import { createInterface, type Interface } from "node:readline/promises";
-import { CONFIG_DIR, loadConfig, saveConfigPatch, type OssclipConfig } from "@ossclip/core";
+import { CONFIG_DIR, loadConfig, saveConfigPatch, type ClipykConfig } from "@clipyk/core";
 import {
   MODELS,
   WHISPER_BUILD_HINT,
@@ -25,11 +25,11 @@ import { extractArchive, findFile, markExecutable } from "./extract";
 import { promptForProvider } from "./provider";
 
 /**
- * `ossclip setup` — the whole install, one command (§90: the install cliff
+ * `clipyk setup` — the whole install, one command (§90: the install cliff
  * is the adoption ceiling; this is the ramp). Downloads pinned static
  * ffmpeg and prebuilt whisper.cpp where upstream publishes them, brews on
  * macOS, fetches the transcription model with resume + checksum, offers to
- * save an LLM key, and records absolute paths in ~/.ossclip/config.json so
+ * save an LLM key, and records absolute paths in ~/.clipyk/config.json so
  * nothing touches PATH — that last part is the entire Windows story.
  *
  * Setup fills gaps and never takes over a working install: whatever
@@ -54,30 +54,30 @@ export interface SetupCliOptions {
 const FFMPEG_MANUAL_BY_PLATFORM: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "brew install ffmpeg",
   linux: "sudo apt install ffmpeg",
-  win32: "winget install ffmpeg — then point OSSCLIP_FFMPEG/OSSCLIP_FFPROBE (or config.json) at the binaries",
+  win32: "winget install ffmpeg — then point CLIPYK_FFMPEG/CLIPYK_FFPROBE (or config.json) at the binaries",
 };
 
 function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
-  if (kind === "model") return "download it by hand — `ossclip doctor` prints the exact curl";
+  if (kind === "model") return "download it by hand — `clipyk doctor` prints the exact curl";
   if (kind === "provider") return "set an API key, or install the agy or claude CLI";
   if (kind === "ffmpeg") {
     return (
       FFMPEG_MANUAL_BY_PLATFORM[platform] ??
-      "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG"
+      "install ffmpeg from https://ffmpeg.org and set CLIPYK_FFMPEG"
     );
   }
   return platform === "darwin" ? "brew install whisper-cpp" : WHISPER_BUILD_HINT;
 }
 
 interface StepContext {
-  cfg: OssclipConfig;
+  cfg: ClipykConfig;
   opts: SetupCliOptions;
   model: string;
-  patch: Partial<OssclipConfig>;
+  patch: Partial<ClipykConfig>;
   rl: Interface | null;
 }
 
-async function runFfmpegStep(step: SetupStep, patch: Partial<OssclipConfig>): Promise<void> {
+async function runFfmpegStep(step: SetupStep, patch: Partial<ClipykConfig>): Promise<void> {
   if (step.status === "download" && step.asset) {
     const [ffmpegBin, ffprobeBin] = step.asset.bins;
     if (!ffmpegBin || !ffprobeBin) throw new Error("manifest bug: ffmpeg asset needs two bins");
@@ -99,7 +99,7 @@ async function runFfmpegStep(step: SetupStep, patch: Partial<OssclipConfig>): Pr
   }
 }
 
-async function runWhisperStep(step: SetupStep, patch: Partial<OssclipConfig>): Promise<void> {
+async function runWhisperStep(step: SetupStep, patch: Partial<ClipykConfig>): Promise<void> {
   if (step.status === "download" && step.asset) {
     const [whisperBin] = step.asset.bins;
     if (!whisperBin) throw new Error("manifest bug: whisper asset needs a bin");
@@ -131,7 +131,7 @@ function logModelNotes(model: string): (typeof MODELS)[string] | undefined {
   return info;
 }
 
-function resolveModelSources(cfg: OssclipConfig): Record<string, string> | undefined {
+function resolveModelSources(cfg: ClipykConfig): Record<string, string> | undefined {
   const sources = validModelSources(cfg.modelSources);
   if (cfg.modelSources !== undefined && sources === undefined) {
     console.log("⚠ config modelSources ignored — expected an object of name → URL strings");
@@ -234,13 +234,13 @@ export async function setup(
     skipLlm: opts.skipLlm,
   });
 
-  console.log("ossclip setup — plan:\n");
+  console.log("clipyk setup — plan:\n");
   console.log(formatPlan(steps));
   console.log("");
 
   const interactive = process.stdin.isTTY === true && !opts.yes;
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-  const patch: Partial<OssclipConfig> = {};
+  const patch: Partial<ClipykConfig> = {};
   let failures: string[] = [];
   try {
     if (!(await shouldProceed(steps, rl))) {

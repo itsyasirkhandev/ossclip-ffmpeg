@@ -8,7 +8,7 @@ import {
   timeAtX,
   zoomedScrollLeft,
 } from "../src/timing";
-import type { KeptSpan, SceneCue } from "@ossclip/core/browser";
+import type { KeptSpan, SceneCue } from "@clipyk/core/browser";
 
 const cues = [
   { id: "a", startSec: 0, endSec: 5 },

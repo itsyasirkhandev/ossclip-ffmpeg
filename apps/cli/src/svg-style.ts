@@ -1,8 +1,8 @@
-import { LibraryAddError } from "@ossclip/core";
+import { LibraryAddError } from "@clipyk/core";
 
 const HEX_COLOR_RE = /^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
-const BG_RECT_RE = /<rect\b[^>]*data-ossclip-bg="1"[^>]*\/?>/i;
-const ORIG_VB_ATTR_RE = /\sdata-ossclip-orig-vb="([^"]*)"/i;
+const BG_RECT_RE = /<rect\b[^>]*data-clipyk-bg="1"[^>]*\/?>/i;
+const ORIG_VB_ATTR_RE = /\sdata-clipyk-orig-vb="([^"]*)"/i;
 const VIEWBOX_ATTR_RE = /viewBox=["']([^"']*)["']/i;
 
 function normalizeHexColor(color: string): string | null {
@@ -75,8 +75,8 @@ function setSvgBackground(svg: string, hex: string): string {
   let updatedOpenTag = VIEWBOX_ATTR_RE.test(openTag)
     ? openTag.replace(VIEWBOX_ATTR_RE, nextViewBox)
     : openTag.replace(/>$/, ` ${nextViewBox}>`);
-  updatedOpenTag = updatedOpenTag.replace(/>$/, ` data-ossclip-orig-vb="${origVb}">`);
-  const rect = `<rect data-ossclip-bg="1" x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="${rx}" fill="${hex}"/>`;
+  updatedOpenTag = updatedOpenTag.replace(/>$/, ` data-clipyk-orig-vb="${origVb}">`);
+  const rect = `<rect data-clipyk-bg="1" x="${vx}" y="${vy}" width="${vw}" height="${vh}" rx="${rx}" fill="${hex}"/>`;
   const idx = tagMatch.index;
   return `${svg.slice(0, idx)}${updatedOpenTag}${rect}${svg.slice(idx + openTag.length)}`;
 }
@@ -118,7 +118,7 @@ function setSvgRootColor(work: string, hex: string): string {
 
 function tintSvgMarkup(svg: string, hex: string): string {
   const bgMatch = BG_RECT_RE.exec(svg);
-  const bgPlaceholder = "__OSSCLIP_BG_RECT_PLACEHOLDER__";
+  const bgPlaceholder = "__CLIPYK_BG_RECT_PLACEHOLDER__";
   const masked = bgMatch ? svg.replace(BG_RECT_RE, bgPlaceholder) : svg;
   const tinted = setSvgRootColor(recolorSvgFills(masked, hex), hex);
   return bgMatch ? tinted.replace(bgPlaceholder, bgMatch[0]) : tinted;

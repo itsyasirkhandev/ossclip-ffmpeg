@@ -20,7 +20,7 @@ import {
   type ProviderName,
   type ThumbnailConcept,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { artifactPath } from "../paths";
 import { actualProvider } from "./cache-keys";
 
@@ -153,7 +153,7 @@ function thumbnailSkipReason(
   portraitPath: string | undefined,
 ): string {
   if (decision === "skip-no-portrait") {
-    return "no portrait — set `portrait` in ~/.ossclip/config.json or pass --portrait";
+    return "no portrait — set `portrait` in ~/.clipyk/config.json or pass --portrait";
   }
   if (decision === "skip-no-key") return "GEMINI_API_KEY not set";
   return `portrait not found: ${portraitPath}`;

@@ -1,4 +1,4 @@
-import type { FramingSegment } from "@ossclip/core/browser";
+import type { FramingSegment } from "@clipyk/core/browser";
 
 export interface SpanLike {
   srcIn: number;

@@ -1,19 +1,19 @@
-# @ossclip/scenes
+# @clipyk/scenes
 
-Part of [**ossclip**](https://github.com/AhsanAyaz/ossclip) — a local-first CLI that turns a talking-head take into a finished short: silence and filler words cut, word-timed kinetic captions, face-aware framing, and LLM-planned code-rendered on-screen graphics.
+Part of [**clipyk**](https://github.com/itsyasirkhandev/clipyk) — a local-first CLI that turns a talking-head take into a finished short: silence and filler words cut, word-timed kinetic captions, face-aware framing, and LLM-planned code-rendered on-screen graphics.
 
 This package is the scene library and stage geometry — React components shared by the editor preview and the render.
 
 It is published so the CLI can depend on it and so the pieces are reusable, but the supported entry point is the CLI:
 
 ```sh
-npm install -g ossclip
-ossclip doctor
+npm install -g clipyk
+clipyk doctor
 ```
 
 APIs here move between rounds — pin an exact version if you depend on them directly.
 
-**Documentation:** [github.com/AhsanAyaz/ossclip](https://github.com/AhsanAyaz/ossclip)
+**Documentation:** [github.com/itsyasirkhandev/clipyk](https://github.com/itsyasirkhandev/clipyk)
 
 ## Licence
 

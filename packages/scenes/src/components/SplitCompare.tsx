@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { SplitCompareProps, type Theme } from "@ossclip/core/browser";
+import { SplitCompareProps, type Theme } from "@clipyk/core/browser";
 import { pop, rise, staggerFrames, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type ElementEdits, type FittedSceneProps } from "../editable";
 

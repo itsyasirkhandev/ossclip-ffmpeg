@@ -1,4 +1,4 @@
-import { ZOOM_SPEED_RAMP_SEC, type ZoomEasing, type ZoomRegion, type ZoomSegment } from "@ossclip/core/browser";
+import { ZOOM_SPEED_RAMP_SEC, type ZoomEasing, type ZoomRegion, type ZoomSegment } from "@clipyk/core/browser";
 
 export interface EdlZoomParams {
   spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;

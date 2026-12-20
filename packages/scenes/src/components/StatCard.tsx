@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { StatCardProps, type Theme } from "@ossclip/core/browser";
+import { StatCardProps, type Theme } from "@clipyk/core/browser";
 import { pop, rise, useEnter } from "../anim";
 import { editStyle, type ElementEdits } from "../editable";
 

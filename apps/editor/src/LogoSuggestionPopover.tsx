@@ -1,6 +1,6 @@
 import React, { useRef, useState } from "react";
 import { onImeSafeEnter } from "./editorApi";
-import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
+import type { OverlayEntrySnapshot } from "@clipyk/core/browser";
 import { logoCandidateUrl, type SuggestionChip } from "./overlayLane";
 import { addLibraryOverlay, stageOverlayEntry } from "./overlayTrayApi";
 import { parseAliases } from "./overlayTrayModel";

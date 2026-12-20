@@ -1,5 +1,5 @@
-import { splitCoverPillHeadline } from "@ossclip/core/browser";
-import { coverTextRect, type Rect } from "@ossclip/scenes";
+import { splitCoverPillHeadline } from "@clipyk/core/browser";
+import { coverTextRect, type Rect } from "@clipyk/scenes";
 
 export interface CoverBannerMetrics {
   words: string[];

@@ -1,7 +1,7 @@
 import React from "react";
 import { Easing, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
-import { UploadProgressProps } from "@ossclip/core/browser";
+import { UploadProgressProps } from "@clipyk/core/browser";
 import { pop, useEnter } from "../anim";
 import { editStyle, type FittedSceneProps } from "../editable";
 

@@ -6,7 +6,7 @@ import {
   applyCaptionWordHides,
   mergeRedactions,
   type AppliedCaptionEdits,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { applyWindowsOnLastRenderClock } from "./liveCaptionTrack";
 import { migrationLossNotices, sourceKeyedCaptionEdits } from "./captionAnchors";
 import type { AppBaseState } from "./useAppBaseState";

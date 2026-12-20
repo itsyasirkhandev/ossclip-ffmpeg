@@ -1,5 +1,5 @@
 import { isAbsolute, join } from "node:path";
-import type { OssclipConfig } from "@ossclip/core";
+import type { ClipykConfig } from "@clipyk/core";
 import {
   type BinaryAsset,
   MODELS,
@@ -13,13 +13,13 @@ import { detectLlmProvider } from "./probes";
 import { resolveWhisperBackend } from "../whisper-backend";
 
 /**
- * The planning half of `ossclip setup` — pure over injected probes, like
+ * The planning half of `clipyk setup` — pure over injected probes, like
  * doctor (R18 §90a), so every branch is unit-testable without a network or
  * a second OS. The IO half (download/extract/brew/prompt) lives in setup.ts.
  *
  * Ground rules:
  *  - Anything that already works is `satisfied` and never touched. A user's
- *    own ffmpeg on PATH, a hand-set OSSCLIP_WHISPER, a model already on
+ *    own ffmpeg on PATH, a hand-set CLIPYK_WHISPER, a model already on
  *    disk — setup's job is to fill gaps, not to take over working installs.
  *  - `--force` re-provisions only what setup itself manages (paths under
  *    `<configDir>/bin`, or bare names that were never resolved) — it must
@@ -53,7 +53,7 @@ export interface SetupProbes {
 }
 
 export interface SetupOptions {
-  /** Resolved `~/.ossclip` (injected so tests don't touch the real home). */
+  /** Resolved `~/.clipyk` (injected so tests don't touch the real home). */
   configDir: string;
   model: string;
   force: boolean;
@@ -67,7 +67,7 @@ const isManaged = (path: string, configDir: string): boolean =>
   !isAbsolute(path) || path.startsWith(managedBinDir(configDir));
 
 async function planFfmpegStep(
-  cfg: OssclipConfig,
+  cfg: ClipykConfig,
   p: SetupProbes,
   opts: SetupOptions,
   brewAvailable: boolean,
@@ -97,13 +97,13 @@ async function planFfmpegStep(
     detail: "no automated path for this platform",
     hint:
       p.platform === "darwin"
-        ? "install Homebrew (https://brew.sh) then `brew install ffmpeg`, or set OSSCLIP_FFMPEG"
-        : "install ffmpeg from https://ffmpeg.org and set OSSCLIP_FFMPEG",
+        ? "install Homebrew (https://brew.sh) then `brew install ffmpeg`, or set CLIPYK_FFMPEG"
+        : "install ffmpeg from https://ffmpeg.org and set CLIPYK_FFMPEG",
   };
 }
 
 async function planWhisperStep(
-  cfg: OssclipConfig,
+  cfg: ClipykConfig,
   p: SetupProbes,
   opts: SetupOptions,
   brewAvailable: boolean,
@@ -135,13 +135,13 @@ async function planWhisperStep(
     detail: "no automated path for this platform",
     hint:
       p.platform === "darwin"
-        ? "install Homebrew (https://brew.sh) then `brew install whisper-cpp`, or set OSSCLIP_WHISPER"
-        : "see https://github.com/ggml-org/whisper.cpp — build from source, then set OSSCLIP_WHISPER",
+        ? "install Homebrew (https://brew.sh) then `brew install whisper-cpp`, or set CLIPYK_WHISPER"
+        : "see https://github.com/ggml-org/whisper.cpp — build from source, then set CLIPYK_WHISPER",
   };
 }
 
 function planModelStep(
-  cfg: OssclipConfig,
+  cfg: ClipykConfig,
   p: SetupProbes,
   opts: SetupOptions,
   remoteDetail: string | null,
@@ -184,7 +184,7 @@ async function planProviderStep(p: SetupProbes, opts: SetupOptions): Promise<Set
 }
 
 export async function planSetup(
-  cfg: OssclipConfig,
+  cfg: ClipykConfig,
   p: SetupProbes,
   opts: SetupOptions,
 ): Promise<SetupStep[]> {
@@ -221,6 +221,6 @@ export function formatPlan(steps: SetupStep[]): string {
     return `${mark} ${s.kind.padEnd(10)} ${action}`;
   });
   const totalMB = steps.reduce((n, s) => n + (s.status === "download" ? (s.sizeMB ?? 0) : 0), 0);
-  if (totalMB > 0) lines.push(`\n  total download ~${totalMB} MB → everything lands under ~/.ossclip`);
+  if (totalMB > 0) lines.push(`\n  total download ~${totalMB} MB → everything lands under ~/.clipyk`);
   return lines.join("\n");
 }

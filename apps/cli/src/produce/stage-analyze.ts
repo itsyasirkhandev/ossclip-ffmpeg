@@ -34,7 +34,7 @@ import {
   type Transcript,
   type Word,
   type WordedTakeCut,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { readWav16Mono, type Wav16Mono } from "../wav";
 import { binOnPath, detectionLine, fallbackLine } from "../llm-detect";
 import { PhaseTimer } from "../phase-timing";

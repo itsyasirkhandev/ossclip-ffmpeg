@@ -20,7 +20,7 @@ import {
   smallestSource,
   type ContentRect,
   type RedactionStyle,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { ensureParentDir, expandHome } from "../paths";
 import { PhaseTimer } from "../phase-timing";
 import {
@@ -223,10 +223,10 @@ async function maybeConcatFolderInput(args: {
       `  ${result.nonVideoCount} non-video file${result.nonVideoCount === 1 ? "" : "s"} ignored`,
     );
   }
-  if (result.ossclipOutputCount > 0) {
+  if (result.clipykOutputCount > 0) {
     console.log(
-      `▸ folder: skipped ${result.ossclipOutputCount} ossclip output ` +
-        `file${result.ossclipOutputCount === 1 ? "" : "s"}`,
+      `▸ folder: skipped ${result.clipykOutputCount} clipyk output ` +
+        `file${result.clipykOutputCount === 1 ? "" : "s"}`,
     );
   }
   result.clips.forEach((c, i) => {
@@ -327,7 +327,7 @@ async function prepareWorkdirAndSource(args: {
   const work = deriveWorkdir(input, hash, explicitWork, landscape, opts.aspect);
   await mkdir(work, { recursive: true });
   console.log(`▸ workdir ${work}`);
-  const replayWarning = replayWorkdirWarning(process.env.OSSCLIP_REPLAY_WORKDIR, work);
+  const replayWarning = replayWorkdirWarning(process.env.CLIPYK_REPLAY_WORKDIR, work);
   if (replayWarning !== null) console.log(replayWarning);
   let folderClipDurations: number[] | null = null;
   if (folderListing) {
@@ -363,8 +363,8 @@ export async function runIngestStage(inputArg: string, opts: ProduceOptions) {
   const compiledRedactPatterns = (opts.redactPattern ?? []).map((pt) => compileRedactPattern(pt));
   const outPath = resolveValidatedOutPath(opts, originalInput, isFolder, baseCwd);
 
-  await preflight(cfg.ffmpegPath, "Run `ossclip setup`, install ffmpeg yourself (brew/apt/winget), or set OSSCLIP_FFMPEG.");
-  await preflight(cfg.ffprobePath, "Run `ossclip setup`, install ffmpeg (provides ffprobe), or set OSSCLIP_FFPROBE.");
+  await preflight(cfg.ffmpegPath, "Run `clipyk setup`, install ffmpeg yourself (brew/apt/winget), or set CLIPYK_FFMPEG.");
+  await preflight(cfg.ffprobePath, "Run `clipyk setup`, install ffmpeg (provides ffprobe), or set CLIPYK_FFPROBE.");
   const tools: MediaTools = { ffmpegPath: cfg.ffmpegPath, ffprobePath: cfg.ffprobePath };
 
   const { frame, landscape, resolution, output, folderListing: initialListing } =

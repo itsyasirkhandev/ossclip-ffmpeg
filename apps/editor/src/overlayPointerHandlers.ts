@@ -1,5 +1,5 @@
 import type React from "react";
-import { lookAt, type Redaction, type SceneCue, type SrcRange, type TimeMap } from "@ossclip/core/browser";
+import { lookAt, type Redaction, type SceneCue, type SrcRange, type TimeMap } from "@clipyk/core/browser";
 import {
   LOOK_NEEDS_CLOCK,
   hullOf,
@@ -9,7 +9,7 @@ import {
   stagePressTarget,
   type StagePressTarget,
 } from "./takeLookTarget";
-import { clampGraphicRect, layoutSlots, safeAreaFor } from "@ossclip/renderer/composition";
+import { clampGraphicRect, layoutSlots, safeAreaFor } from "@clipyk/renderer/composition";
 import { attachWindowDragListeners } from "./editorApi";
 import { guideSnap, THRESHOLD_FRAC, type Guide } from "./guides";
 import {

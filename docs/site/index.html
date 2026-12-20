@@ -3,25 +3,26 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>ossclip — turn a talking-head take into a finished short, locally</title>
+<title>clipyk — turn a talking-head take into a finished short, locally</title>
 <meta name="description" content="A local-first CLI video producer: cuts silence and fillers, word-timed captions, face-aware framing, LLM-planned code-rendered graphics, and a direct-manipulation editor. Local transcription and rendering." />
-<link rel="canonical" href="https://itsyasirkhandev.github.io/ossclip-ffmpeg/" />
+<link rel="icon" type="image/svg+xml" href="./assets/clipyk-logo.svg" />
+<link rel="canonical" href="https://itsyasirkhandev.github.io/clipyk/" />
 
 <!-- Link previews (R22 §110). Absolute URLs on purpose: a relative og:image
      is ignored by most unfurlers, so the card would silently not appear. -->
 <meta property="og:type" content="website" />
-<meta property="og:site_name" content="ossclip" />
-<meta property="og:url" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/" />
-<meta property="og:title" content="ossclip — a talking-head take in, a finished short out, locally" />
+<meta property="og:site_name" content="clipyk" />
+<meta property="og:url" content="https://itsyasirkhandev.github.io/clipyk/" />
+<meta property="og:title" content="clipyk — a talking-head take in, a finished short out, locally" />
 <meta property="og:description" content="Cuts silence and fillers, word-timed captions, face-aware framing, and LLM-planned on-screen graphics rendered as code. Transcription and rendering stay on your machine." />
-<meta property="og:image" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/assets/social-card.png" />
+<meta property="og:image" content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
-<meta property="og:image:alt" content="ossclip — a talking-head take in, a finished short out, locally" />
+<meta property="og:image:alt" content="clipyk — a talking-head take in, a finished short out, locally" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="ossclip — a talking-head take in, a finished short out, locally" />
+<meta name="twitter:title" content="clipyk — a talking-head take in, a finished short out, locally" />
 <meta name="twitter:description" content="Cuts silence and fillers, word-timed captions, face-aware framing, and LLM-planned on-screen graphics rendered as code. Local transcription and rendering." />
-<meta name="twitter:image" content="https://itsyasirkhandev.github.io/ossclip-ffmpeg/assets/social-card.png" />
+<meta name="twitter:image" content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png" />
 <meta name="theme-color" content="#0B0B0E" />
 <style>
   :root {
@@ -98,9 +99,9 @@
 <body>
 <div class="layout">
 <nav class="side" aria-label="Documentation navigation">
-  <div class="brand">ossclip</div>
+  <div class="brand" style="display:flex;align-items:center;gap:8px;"><img src="./assets/clipyk-logo.svg" alt="" width="22" height="22" style="display:block;flex-shrink:0;" />clipyk</div>
   <div class="tag">a talking-head take in, a finished short out — locally</div>
-  <a class="gh" href="https://github.com/itsyasirkhandev/ossclip-ffmpeg"><span class="star">★</span> GitHub <span class="gh-stars" hidden></span></a>
+  <a class="gh" href="https://github.com/itsyasirkhandev/clipyk"><span class="star">★</span> GitHub <span class="gh-stars" hidden></span></a>
   <div class="group">start</div>
   <a href="#install">Install</a>
   <a href="#quickstart">Quick start</a>
@@ -125,93 +126,93 @@
 </nav>
 <main>
 
-<h1>ossclip<span class="dot">.</span></h1>
-<p class="lede">A local-first CLI (<code>ossclip</code> / <code>ve</code>) that turns a talking-head take or screen recording into a finished video: filler words and dead air cut, word-timed kinetic captions, face-aware framing, and <strong>LLM-planned, code-rendered on-screen graphics</strong> — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — planned against 18 Zod-typed scene components. Plus an opt-in cover image sized for the platform.</p>
+<h1 style="display:flex;align-items:center;gap:12px;"><img src="./assets/clipyk-logo.svg" alt="" width="38" height="38" style="display:block;flex-shrink:0;" /><span>clipyk<span class="dot">.</span></span></h1>
+<p class="lede">A local-first CLI (<code>clipyk</code> / <code>ve</code>) that turns a talking-head take or screen recording into a finished video: filler words and dead air cut, word-timed kinetic captions, face-aware framing, and <strong>LLM-planned, code-rendered on-screen graphics</strong> — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — planned against 18 Zod-typed scene components. Plus an opt-in cover image sized for the platform.</p>
 <p><strong>Your footage never leaves your machine.</strong> Transcription is local (whisper.cpp), rendering is local via a fast native <strong>FFmpeg</strong> pipeline with <strong>Remotion</strong> Studio parity; the only network calls are the LLM planning ones — on your own API key, or on your existing Google Antigravity / Claude Code subscription. One opt-in exception, off unless you configure it: <a href="#tut-remote-whisper">remote transcription</a>, for a machine whose CPU makes whisper the whole cost of a run.</p>
-<p>Scope, honestly: ossclip is at its best <strong>polishing a take you have already cut down</strong>. For long-form input, <code>--clip &lt;seconds&gt;</code> selects the single strongest window (the producer's judgement, sentence-snapped) and produces only that — one clip, not N. Without it, 20 minutes in is a polished 20 minutes out.</p>
+<p>Scope, honestly: clipyk is at its best <strong>polishing a take you have already cut down</strong>. For long-form input, <code>--clip &lt;seconds&gt;</code> selects the single strongest window (the producer's judgement, sentence-snapped) and produces only that — one clip, not N. Without it, 20 minutes in is a polished 20 minutes out.</p>
 <p>AI can make mistakes: the cut, captions and graphics are generated — review the output before publishing.</p>
 <span class="status">working end to end · pre-1.0</span>
-<a class="gh" href="https://github.com/itsyasirkhandev/ossclip-ffmpeg"><span class="star">★</span> Star on GitHub <span class="gh-stars" hidden></span></a>
+<a class="gh" href="https://github.com/itsyasirkhandev/clipyk"><span class="star">★</span> Star on GitHub <span class="gh-stars" hidden></span></a>
 
 <!-- Video, not the GIF: the site can play one, and it is a fifth the size at
      twice the resolution. The GIF still exists for the README, where GitHub
      renders an <img> inline but ignores a repo-relative <video> entirely. -->
 <video class="shot" src="./assets/demo.mp4" autoplay muted loop playsinline controls
-       aria-label="Before and after: the raw announcement take beside the short ossclip produced from it"></video>
-<p class="caption">Left: the raw take. Right: what <code>ossclip produce</code> returns — this is the announcement reel, cut and captioned by ossclip itself. Starts muted; unmute for the audio, which is the produced cut.</p>
+       aria-label="Before and after: the raw announcement take beside the short clipyk produced from it"></video>
+<p class="caption">Left: the raw take. Right: what <code>clipyk produce</code> returns — this is the announcement reel, cut and captioned by clipyk itself. Starts muted; unmute for the audio, which is the produced cut.</p>
 <img class="shot" src="./assets/render-example.png" alt="A produce run in the terminal: transcribe, analyze, cut, captions, scenes, render — each step reporting what it did" />
-<p class="caption">One <code>ossclip produce</code> run, end to end — every stage says what it did and why.</p>
+<p class="caption">One <code>clipyk produce</code> run, end to end — every stage says what it did and why.</p>
 
 <h2 id="install">Install</h2>
 <p>Two commands, on macOS, Linux, or Windows (plain PowerShell — no WSL, no admin rights). The only prerequisite is Node ≥ 22 from <a href="https://nodejs.org">nodejs.org</a>.</p>
-<pre><code>npm install -g ossclip
-ossclip setup</code></pre>
-<p><code>ossclip setup</code> provisions everything into one folder (<code>~/.ossclip</code>): a static <a href="https://ffmpeg.org">ffmpeg</a> build, a prebuilt <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> <code>whisper-cli</code> (on macOS both come via Homebrew), and the transcription model — <code>small.en</code>, ~466&nbsp;MB, the biggest piece of a ~600&nbsp;MB total. It shows the plan with sizes and asks before downloading, resumes interrupted downloads, verifies checksums, and skips anything you already have — an ffmpeg already on your PATH stays yours. Paths are recorded in <code>~/.ossclip/config.json</code>, so nothing edits your PATH. Uninstall = <code>npm rm -g ossclip</code> plus deleting <code>~/.ossclip</code>.</p>
-<p>Setup also offers to save an LLM key for <code>--produce</code>: a logged-in Google Antigravity (<code>agy</code>) or Claude Code CLI is detected automatically, or paste an <code>ANTHROPIC_API_KEY</code> or <code>GEMINI_API_KEY</code>. Skip it freely — cut + captions run fully local without one. If anything looks wrong later, <code>ossclip doctor</code> prints a line per prerequisite and the exact fix.</p>
+<pre><code>npm install -g clipyk
+clipyk setup</code></pre>
+<p><code>clipyk setup</code> provisions everything into one folder (<code>~/.clipyk</code>): a static <a href="https://ffmpeg.org">ffmpeg</a> build, a prebuilt <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> <code>whisper-cli</code> (on macOS both come via Homebrew), and the transcription model — <code>small.en</code>, ~466&nbsp;MB, the biggest piece of a ~600&nbsp;MB total. It shows the plan with sizes and asks before downloading, resumes interrupted downloads, verifies checksums, and skips anything you already have — an ffmpeg already on your PATH stays yours. Paths are recorded in <code>~/.clipyk/config.json</code>, so nothing edits your PATH. Uninstall = <code>npm rm -g clipyk</code> plus deleting <code>~/.clipyk</code>.</p>
+<p>Setup also offers to save an LLM key for <code>--produce</code>: a logged-in Google Antigravity (<code>agy</code>) or Claude Code CLI is detected automatically, or paste an <code>ANTHROPIC_API_KEY</code> or <code>GEMINI_API_KEY</code>. Skip it freely — cut + captions run fully local without one. If anything looks wrong later, <code>clipyk doctor</code> prints a line per prerequisite and the exact fix.</p>
 <p>Licence note, since setup downloads binaries: the static ffmpeg builds it fetches (<a href="https://github.com/BtbN/FFmpeg-Builds">BtbN</a>) are GPL, downloaded onto your machine at your request — nothing GPL ships inside the MIT npm package.</p>
 <h3>Manual install (if you'd rather own the toolchain)</h3>
 <pre><code>brew install ffmpeg whisper-cpp        # macOS; Linux/Windows: ffmpeg from your package manager,
                                        # whisper-cli from https://github.com/ggml-org/whisper.cpp/releases
 
-mkdir -p ~/.ossclip/models
-curl -L -o ~/.ossclip/models/ggml-small.en.bin \
+mkdir -p ~/.clipyk/models
+curl -L -o ~/.clipyk/models/ggml-small.en.bin \
   https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en.bin</code></pre>
-<p><code>ossclip doctor</code> checks all of it — with the per-platform command for anything missing. Binaries can live anywhere: point <code>OSSCLIP_FFMPEG</code> / <code>OSSCLIP_WHISPER</code> (or <code>config.json</code>) at them. Setup and manual install compose — setup only ever fills the gaps doctor would flag.</p>
-<p><code>small.en</code> is the default. A mistranscribed word ends up in your captions <em>and</em> on a graphic, so accuracy beats speed here — and <code>--produce</code> runs a repair pass over the transcript before anything is drawn. <code>ossclip setup --model &lt;name&gt;</code> downloads <code>base.en</code> (~142&nbsp;MB) or <code>medium.en</code> (~1.5&nbsp;GB) instead.</p>
-<p>Non-English footage works too: drop any converted whisper.cpp GGML model (Hugging Face fine-tunes included) into <code>~/.ossclip/models</code> and it's usable by name — the wizard lists whatever is installed — with <code>--whisper-language ur|de|auto</code> so a multilingual model decodes its own language. RTL captions (Urdu, Arabic, Hebrew) lay out right-to-left with the word highlight following spoken order, field-proven on a real Urdu run.</p>
+<p><code>clipyk doctor</code> checks all of it — with the per-platform command for anything missing. Binaries can live anywhere: point <code>CLIPYK_FFMPEG</code> / <code>CLIPYK_WHISPER</code> (or <code>config.json</code>) at them. Setup and manual install compose — setup only ever fills the gaps doctor would flag.</p>
+<p><code>small.en</code> is the default. A mistranscribed word ends up in your captions <em>and</em> on a graphic, so accuracy beats speed here — and <code>--produce</code> runs a repair pass over the transcript before anything is drawn. <code>clipyk setup --model &lt;name&gt;</code> downloads <code>base.en</code> (~142&nbsp;MB) or <code>medium.en</code> (~1.5&nbsp;GB) instead.</p>
+<p>Non-English footage works too: drop any converted whisper.cpp GGML model (Hugging Face fine-tunes included) into <code>~/.clipyk/models</code> and it's usable by name — the wizard lists whatever is installed — with <code>--whisper-language ur|de|auto</code> so a multilingual model decodes its own language. RTL captions (Urdu, Arabic, Hebrew) lay out right-to-left with the word highlight following spoken order, field-proven on a real Urdu run.</p>
 
 <h2 id="quickstart">Quick start</h2>
 <pre><code># The whole thing: cut + captions + LLM-planned graphics + cover
-ossclip produce input.mp4 --produce -o out.mp4
+clipyk produce input.mp4 --produce -o out.mp4
 
 # Just the cut and captions — no LLM, no network
-ossclip produce input.mp4 -o out.mp4
+clipyk produce input.mp4 -o out.mp4
 
 # See what would be cut and why, without rendering
-ossclip produce input.mp4 --no-render
+clipyk produce input.mp4 --no-render
 
 # Long-form in, one short out: the strongest ~60s window
-ossclip produce podcast.mp4 --produce --clip 60 -o clip.mp4
+clipyk produce podcast.mp4 --produce --clip 60 -o clip.mp4
 
 # Keep your own editor: export the planned cuts as labelled markers — no LLM, no render
-ossclip analyze input.mp4 --format premiere-xml   # Premiere Pro
-ossclip analyze input.mp4 --format resolve-edl    # DaVinci Resolve (coloured)
-ossclip analyze input.mp4                         # Final Cut Pro (fcpxml)
+clipyk analyze input.mp4 --format premiere-xml   # Premiere Pro
+clipyk analyze input.mp4 --format resolve-edl    # DaVinci Resolve (coloured)
+clipyk analyze input.mp4                         # Final Cut Pro (fcpxml)
 
 # A folder of clips: sorted (--sort name|mtime), normalized, concatenated, produced as one
-ossclip produce ./clips --produce -o out.mp4
+clipyk produce ./clips --produce -o out.mp4
 
 # Check the whole toolchain first
-ossclip doctor
+clipyk doctor
 
 # Open the editor over what a run produced (bare `edit` opens a project picker)
-ossclip edit "&lt;work directory&gt;"
+clipyk edit "&lt;work directory&gt;"
 
 # Landscape (YouTube/desktop) or source aspect instead of the 9:16 default
-ossclip produce input.mp4 --produce --aspect 16:9 -o out.mp4
+clipyk produce input.mp4 --produce --aspect 16:9 -o out.mp4
 
 # Screen recording with Screen Taste Director & PII/secret redaction
-ossclip produce demo.mp4 --aspect 16:9 --source-fit contain --screen-taste --redact --redact-pii -o demo-out.mp4</code></pre>
+clipyk produce demo.mp4 --aspect 16:9 --source-fit contain --screen-taste --redact --redact-pii -o demo-out.mp4</code></pre>
 
 <h2 id="tutorials">Tutorials</h2>
-<p>Four walkthroughs, one per use case. Each is the shortest honest path — real commands, what you'll see, and the trap you'd otherwise hit. All of them assume <a href="#install">install</a> is done and <code>ossclip doctor</code> is green.</p>
+<p>Four walkthroughs, one per use case. Each is the shortest honest path — real commands, what you'll see, and the trap you'd otherwise hit. All of them assume <a href="#install">install</a> is done and <code>clipyk doctor</code> is green.</p>
 
 <h3 id="tut-first-short">1 · Your first short</h3>
 <p>You have a talking-head take (30–70&nbsp;s is the sweet spot). You want the finished vertical short.</p>
 <pre><code># The whole pipeline: cut, captions, graphics, cover
-ossclip produce take.mp4 --produce -o short.mp4</code></pre>
+clipyk produce take.mp4 --produce -o short.mp4</code></pre>
 <ol>
   <li>The run narrates itself: transcription, the measured silence threshold, every cut with a reason, the LLM's beat sheet, then the render. The same account is written to <code>report.txt</code> beside the video.</li>
   <li>First runs are dominated by the render — measured at ~85% of wall time. A 7-minute take is roughly a coffee; re-runs answer from the work directory's cache and are near-instant.</li>
   <li>When it finishes you get <code>short.mp4</code> (add <code>--cover short.cover.jpg</code> for a cover JPEG), and an offer to open the editor. Take it: drag what the cut got wrong, retype a caption, delete a scene — your edits live in <code>overrides.json</code> and survive every re-run — each anchored to the words it was made against, so it follows its moment even when a re-plan renumbers the scenes.</li>
 </ol>
-<div class="note"><strong>No LLM key? Drop <code>--produce</code>.</strong> Cut + captions run fully local, no network. And if you're unsure of any flag, run bare <code>ossclip</code> — the wizard asks, then prints the exact command it's about to run, which is also how you learn the flags.</div>
+<div class="note"><strong>No LLM key? Drop <code>--produce</code>.</strong> Cut + captions run fully local, no network. And if you're unsure of any flag, run bare <code>clipyk</code> — the wizard asks, then prints the exact command it's about to run, which is also how you learn the flags.</div>
 
 <h3 id="tut-markers">2 · Keep your own editor: the cuts as markers</h3>
-<p>You (or your editor) already cut in Premiere, Resolve, or Final&nbsp;Cut, and want ossclip's analysis without its rendering. <code>analyze</code> runs the pipeline to the cut report — no LLM, no render, roughly transcription time — and writes a marker file. Every marker is a <em>span</em>: where the cut starts <em>and</em> where content resumes, named like <code>silence -1.77s (conf 0.95)</code>. Nothing is applied for you.</p>
-<pre><code>ossclip analyze take.mp4 --format premiere-xml   # Premiere Pro
-ossclip analyze take.mp4 --format resolve-edl    # DaVinci Resolve
-ossclip analyze take.mp4                         # Final Cut Pro (fcpxml)</code></pre>
+<p>You (or your editor) already cut in Premiere, Resolve, or Final&nbsp;Cut, and want clipyk's analysis without its rendering. <code>analyze</code> runs the pipeline to the cut report — no LLM, no render, roughly transcription time — and writes a marker file. Every marker is a <em>span</em>: where the cut starts <em>and</em> where content resumes, named like <code>silence -1.77s (conf 0.95)</code>. Nothing is applied for you.</p>
+<pre><code>clipyk analyze take.mp4 --format premiere-xml   # Premiere Pro
+clipyk analyze take.mp4 --format resolve-edl    # DaVinci Resolve
+clipyk analyze take.mp4                         # Final Cut Pro (fcpxml)</code></pre>
 <p><strong>The format choice is the feature</strong> — these three are not interchangeable: Premiere does not read modern fcpxml at all, and Resolve's fcpxml import silently drops markers.</p>
 <ul>
   <li><strong>Premiere:</strong> File → Import → the <code>.xml</code>; relink the media if it shows offline. Markers arrive at the sequence level <em>and</em> on the clip itself — the clip-level ones are anchored to the footage, so they stay on the right words through your own razor cuts and ripple deletes. Work clip-markers-first if you remove as you go.</li>
@@ -222,7 +223,7 @@ ossclip analyze take.mp4                         # Final Cut Pro (fcpxml)</code>
 
 <h3 id="tut-clip">3 · One strong short from a long take</h3>
 <p>Twenty minutes of podcast in, one ~60-second short out — the window chosen editorially, not by trimming from the front.</p>
-<pre><code>ossclip produce podcast.mp4 --produce --clip 60 -o clip.mp4</code></pre>
+<pre><code>clipyk produce podcast.mp4 --produce --clip 60 -o clip.mp4</code></pre>
 <ol>
   <li>The producer picks the strongest ~60&nbsp;s in the same editorial call that plans the graphics, snapped to sentence boundaries. The report says which window, its share of the take, and the model's stated reason — a tool that discards 19 of 20 minutes owes you that account.</li>
   <li>The chosen window is pinned into <code>command.json</code>, so the editor's re-render replays the <em>same</em> window with zero LLM calls — it can never drift to a different clip between renders.</li>
@@ -232,10 +233,10 @@ ossclip analyze take.mp4                         # Final Cut Pro (fcpxml)</code>
 <h3 id="tut-nonenglish">4 · Non-English footage</h3>
 <p>Any converted whisper.cpp GGML model works, Hugging Face fine-tunes included. Urdu, field-tested end to end:</p>
 <pre><code># 1. Drop the model into the models folder (any GGML fine-tune)
-curl -L -o ~/.ossclip/models/ggml-medium-urdu.bin &lt;model URL&gt;
+curl -L -o ~/.clipyk/models/ggml-medium-urdu.bin &lt;model URL&gt;
 
 # 2. Name the model AND the language — both flags matter
-ossclip produce take.mp4 --whisper-model medium-urdu --whisper-language ur -o out.mp4</code></pre>
+clipyk produce take.mp4 --whisper-model medium-urdu --whisper-language ur -o out.mp4</code></pre>
 <ul>
   <li><strong>Don't skip <code>--whisper-language</code>:</strong> whisper defaults to English decoding, and a multilingual model forced through English produces garbage, not a warning. <code>auto</code> works when the take mixes languages.</li>
   <li>RTL captions (Urdu, Arabic, Hebrew) lay out right-to-left with the active-word highlight following spoken order.</li>
@@ -243,15 +244,15 @@ ossclip produce take.mp4 --whisper-model medium-urdu --whisper-language ur -o ou
 </ul>
 
 <h3 id="tut-remote-whisper">5 · A weak CPU: transcribe somewhere else</h3>
-<p>Transcription runs on your machine by default, and nothing here changes that. But on an older CPU whisper is the dominant cost of a run — minutes of decode per minute of video — so ossclip can post the audio to any OpenAI-compatible <code>/v1/audio/transcriptions</code> server instead. <a href="https://console.groq.com">Groq</a> has a free tier with word-level timestamps that covers any realistic creator volume:</p>
+<p>Transcription runs on your machine by default, and nothing here changes that. But on an older CPU whisper is the dominant cost of a run — minutes of decode per minute of video — so clipyk can post the audio to any OpenAI-compatible <code>/v1/audio/transcriptions</code> server instead. <a href="https://console.groq.com">Groq</a> has a free tier with word-level timestamps that covers any realistic creator volume:</p>
 <pre><code># 1. Get a free key at console.groq.com
-export OSSCLIP_WHISPER_URL=https://api.groq.com/openai/v1
-export OSSCLIP_WHISPER_API_KEY=gsk_...
+export CLIPYK_WHISPER_URL=https://api.groq.com/openai/v1
+export CLIPYK_WHISPER_API_KEY=gsk_...
 
-ossclip produce myvideo.mp4</code></pre>
+clipyk produce myvideo.mp4</code></pre>
 <ul>
-  <li>Configuring the URL is the whole switch — every run then transcribes remotely, and <code>--whisper-backend local</code> opts a single run back out. The durable spelling is <code>"whisperUrl"</code> in <code>~/.ossclip/config.json</code> (with <code>"whisperRemoteModel"</code> for the model name, default <code>whisper-large-v3-turbo</code>); the key stays environment-only, like every secret. With a server configured, <code>ossclip doctor</code> and <code>ossclip setup</code> stop asking for whisper.cpp and the model file — neither is needed.</li>
-  <li><strong>Self-hosted works and needs no key:</strong> <a href="https://github.com/speaches-ai/speaches">speaches</a>, a whisper.cpp server, anything speaking that API shape. It must answer <code>response_format=verbose_json</code> with <code>timestamp_granularities[]=word</code> — ossclip's cuts, captions and zooms are all word-stamp driven, so a text-only answer is an error, not a degraded success.</li>
+  <li>Configuring the URL is the whole switch — every run then transcribes remotely, and <code>--whisper-backend local</code> opts a single run back out. The durable spelling is <code>"whisperUrl"</code> in <code>~/.clipyk/config.json</code> (with <code>"whisperRemoteModel"</code> for the model name, default <code>whisper-large-v3-turbo</code>); the key stays environment-only, like every secret. With a server configured, <code>clipyk doctor</code> and <code>clipyk setup</code> stop asking for whisper.cpp and the model file — neither is needed.</li>
+  <li><strong>Self-hosted works and needs no key:</strong> <a href="https://github.com/speaches-ai/speaches">speaches</a>, a whisper.cpp server, anything speaking that API shape. It must answer <code>response_format=verbose_json</code> with <code>timestamp_granularities[]=word</code> — clipyk's cuts, captions and zooms are all word-stamp driven, so a text-only answer is an error, not a degraded success.</li>
   <li><strong>One file per run, ~24&nbsp;MB.</strong> The upload is a 32&nbsp;kbps opus sidecar, about <strong>100 minutes</strong> of speech under the cap. A longer take errors before anything is uploaded, naming the size; transcribe it with <code>--whisper-backend local</code>, or split it.</li>
   <li><strong>Your audio leaves the machine</strong> on this path — that is the trade. The local backend is the default precisely because it is the private one.</li>
 </ul>
@@ -277,20 +278,20 @@ ossclip produce myvideo.mp4</code></pre>
 </ul>
 
 <h2 id="workdir">The work directory</h2>
-<p>Every run writes <code>&lt;input dir&gt;/.ossclip/&lt;name&gt;-&lt;hash&gt;/</code> — the hash is of the source's CONTENT, so the same footage reuses its cache (rename it and you still land in the same place; <code>--workdir</code> starts a separate project, deleting the directory forces a clean run): the transcript, the analysis, <code>production.json</code>, <code>render-props.json</code>, <code>report.txt</code>, <code>usage.json</code>, the cached LLM plan, and <code>command.json</code> — the recorded invocation the editor's Render button replays. It is a cache: delete it to force a clean run; keep it and re-runs are near-instant.</p>
+<p>Every run writes <code>&lt;input dir&gt;/.clipyk/&lt;name&gt;-&lt;hash&gt;/</code> — the hash is of the source's CONTENT, so the same footage reuses its cache (rename it and you still land in the same place; <code>--workdir</code> starts a separate project, deleting the directory forces a clean run): the transcript, the analysis, <code>production.json</code>, <code>render-props.json</code>, <code>report.txt</code>, <code>usage.json</code>, the cached LLM plan, and <code>command.json</code> — the recorded invocation the editor's Render button replays. It is a cache: delete it to force a clean run; keep it and re-runs are near-instant.</p>
 <p>Each run appends to <code>usage.json</code> — one entry per run with its provider, models, tokens and cost — and stamps the same provenance onto <code>production.json</code>, so a workdir always says who planned it even when a later run answers entirely from cache.</p>
 <div class="note"><strong>Edits survive re-runs.</strong> Everything you change in the editor lands in <code>overrides.json</code> — a file the producer never writes. Re-running <code>produce</code> re-plans the video and keeps your edits. Re-rendering from the editor replays the <em>same configuration</em> as the recorded run — flags, aspect, and provider (the resolved provider is pinned into <code>command.json</code>, so an env-detected choice can't drift).</div>
 
 <h2 id="providers">Models &amp; cost</h2>
-<p>Without <code>--llm</code>, ossclip picks: the Google Antigravity CLI (<code>agy</code>) → the Claude Code CLI (both subscription auth — plan usage, not API credits) → <code>GEMINI_API_KEY</code> → <code>ANTHROPIC_API_KEY</code> → the Claude Code CLI fallback. On <code>antigravity</code> and <code>gemini</code> (defaulting to Gemini 4 Hydrogen low with 3.5 Flash Lite fallback), ossclip builds a lightweight <code>director-proxy.mp4</code> so the model reads on-screen text and visual context alongside the transcript. Calls are tiered: editorial judgement (the beat sheet, transcript repair) goes to the main model; mechanical calls go to a smaller sibling.</p>
+<p>Without <code>--llm</code>, clipyk picks: the Google Antigravity CLI (<code>agy</code>) → the Claude Code CLI (both subscription auth — plan usage, not API credits) → <code>GEMINI_API_KEY</code> → <code>ANTHROPIC_API_KEY</code> → the Claude Code CLI fallback. On <code>antigravity</code> and <code>gemini</code> (defaulting to Gemini 4 Hydrogen low with 3.5 Flash Lite fallback), clipyk builds a lightweight <code>director-proxy.mp4</code> so the model reads on-screen text and visual context alongside the transcript. Calls are tiered: editorial judgement (the beat sheet, transcript repair) goes to the main model; mechanical calls go to a smaller sibling.</p>
 <pre><code>▸ llm: 3 calls · 130,749 in / 8,321 out tokens · ~$0.72 of API-rate work, covered by the subscription · 92s</code></pre>
 <p>Reported token counts are exact where the provider reports them and marked <code>(est)</code> where derived; a model with no known price gets tokens and <strong>no cost guess</strong>. Per-call breakdown in <code>report.txt</code>, raw records in <code>usage.json</code>.</p>
 
 <h2 id="editor">Editing</h2>
-<img class="shot" src="./assets/editor-preview.gif" alt="The ossclip editor: preview, transform handles, inspector and timeline" />
+<img class="shot" src="./assets/editor-preview.gif" alt="The clipyk editor: preview, transform handles, inspector and timeline" />
 <p class="caption">Select, drag, retype — every edit lands in <code>overrides.json</code>, which the producer never overwrites, anchored to the words it was made against.</p>
-<pre><code>ossclip edit "&lt;work directory&gt;"                         # opens http://127.0.0.1:5174
-ossclip edit                                            # bare: pick from recent projects, or browse
+<pre><code>clipyk edit "&lt;work directory&gt;"                         # opens http://127.0.0.1:5174
+clipyk edit                                            # bare: pick from recent projects, or browse
 bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTML editor (local disk streaming)</code></pre>
 <div class="cards">
   <div class="card"><b>Direct manipulation</b><span>Click to select, drag to move, corner handles to resize, panel fields for precision. Graphic boxes, elements, video framing, pip bubble — every element on every component is grabbable.</span></div>
@@ -299,7 +300,7 @@ bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTM
   <div class="card"><b>Deleted, not lost</b><span>A deleted scene's window keeps playing as a plain take with every take control on it — layout, framing, captions, timing. The covering take's panel grows a <em>Deleted here</em> section with a Restore chip per scene it covers, and selecting into that window lands on the take that is actually rendering, so a slider you drag there is one the player reads.</span></div>
   <div class="card"><b>Per-take audio</b><span>A volume slider, 0–400%, for the one clip in a folder run recorded quieter than the rest. Above 100% really amplifies — preview and render both. The timeline block carries a read-only badge (50%, MUTE), so a changed take is visible where time lives.</span></div>
   <div class="card"><b>SFX lane</b><span>On a <code>--sfx</code> run every planned placement is a diamond: drag to retime, swap the sound, set a per-placement gain, <em>Hear it</em> before committing. Deleting a planned sound leaves a restorable ghost; the palette adds your own at the word under the playhead. They play in the preview on the player's own clock.</span></div>
-  <div class="card"><b>Color</b><span>Pick the whole video's look — a preset, a <code>.cube</code> from <code>~/.ossclip/luts</code>, Off, or your config's Default — plus intensity, exposure, temperature, saturation, contrast. Presets preview live; a LUT bakes in at render time and the panel says so instead of faking it.</span></div>
+  <div class="card"><b>Color</b><span>Pick the whole video's look — a preset, a <code>.cube</code> from <code>~/.clipyk/luts</code>, Off, or your config's Default — plus intensity, exposure, temperature, saturation, contrast. Presets preview live; a LUT bakes in at render time and the panel says so instead of faking it.</span></div>
   <div class="card"><b>Cover</b><span>Retype the headline or re-cut the frame from the top bar — <em>Use current playhead</em> takes the frame you are looking at, put on the original take's clock when you ask for a source frame, and it says so when that instant was cut away. <em>Preview</em> tries a frame without spending the cover you already have. Seconds, not a re-render; the video is never touched.</span></div>
   <div class="card"><b>Captions</b><span>Double-click a word to retype it (1:1 — timings stay). Position and scale per scene, or applied to every scene at once. A global Show-captions toggle hides the track everywhere — instant, undo-able, survives re-produces.</span></div>
   <div class="card"><b>Transcript view</b><span>The whole transcript, searchable — ‹ › chevrons (or Enter/⇧Enter) walk the matches — in a drag-resizable pane that follows playback; click a word to jump the preview, double-click to fix it.</span></div>
@@ -311,7 +312,7 @@ bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTM
   <div class="card"><b>Spatial frame-pinned feedback</b><span>Flag any frame or element directly on the canvas to save an annotated PNG (<code>feedback/&lt;id&gt;.png</code>), then apply revisions with AI or inspect/resolve via <code>ve feedback</code>.</span></div>
   <div class="card"><b>Bg Render &amp; Fast Export</b><span>Background chunk pipelining and fast native FFmpeg export with 1:1 parity for cuts, <code>.cube</code> LUTs, and loudnorm audio mastering.</span></div>
   <div class="card"><b>Iconify &amp; SFX</b><span>Search Iconify logos directly on <code>TechBadge</code> scenes, and add, swap, or adjust per-placement gain on sound effects.</span></div>
-  <div class="card"><b>Publish</b><span>The <code>ossclip publish</code> panel with checkboxes: pick accounts, per-platform captions, YouTube privacy, schedule or send. Channels the video is too long for are grayed out with the cap named. See <a href="#publish">publish</a>.</span></div>
+  <div class="card"><b>Publish</b><span>The <code>clipyk publish</code> panel with checkboxes: pick accounts, per-platform captions, YouTube privacy, schedule or send. Channels the video is too long for are grayed out with the cap named. See <a href="#publish">publish</a>.</span></div>
   <div class="card"><b>Standalone local-stream HTML</b><span><code>bun run build:standalone</code> packs the editor into one self-contained HTML file for static previews (like Gemini Canvas). Open long local videos or workdirs straight from disk with zero server, then save, download, or copy <code>overrides.json</code>.</span></div>
 </div>
 
@@ -395,7 +396,7 @@ bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTM
   <tr><td>--aspect &lt;ratio&gt;</td><td><em>9:16</em> (default), <em>16:9</em>, or <em>original</em> — landscape or source-aspect export with aspect-native layouts</td></tr>
   <tr><td>--source-fit &lt;mode&gt;</td><td><em>cover</em> crops to fill; <em>contain</em> shows the whole frame inset — the landscape-source escape hatch</td></tr>
   <tr><td>--resolution &lt;height&gt;</td><td><em>1080</em> (default) | <em>1440</em> | <em>2160</em> | <em>auto</em> — <em>auto</em> keeps the pixels a 4K source still has after the crop, never under 1080p, capped at 2160. Config key <code>"resolution"</code></td></tr>
-  <tr><td>--color-grade &lt;look&gt;</td><td>a preset (<em>talking-head | teal-orange | filmic-fade | cwa | punchy | mono</em>) or a <code>.cube</code> LUT filename from <code>~/.ossclip/luts</code>. <em>--no-color-grade</em> is a hard off. See <a href="#grading">Color grading</a></td></tr>
+  <tr><td>--color-grade &lt;look&gt;</td><td>a preset (<em>talking-head | teal-orange | filmic-fade | cwa | punchy | mono</em>) or a <code>.cube</code> LUT filename from <code>~/.clipyk/luts</code>. <em>--no-color-grade</em> is a hard off. See <a href="#grading">Color grading</a></td></tr>
   <tr><td>--sfx / --sfx-level &lt;level&gt;</td><td>sound effects on the producer's beats — <em>subtle | normal | meme</em> (<em>--sfx-level</em> implies <em>--sfx</em>; requires <em>--produce</em>). See <a href="#sfx">Sound effects</a></td></tr>
   <tr><td>--youtube / --no-youtube</td><td>a YouTube pack beside the video: SEO title options, description, hashtags and tags in <code>&lt;out&gt;.youtube.md</code>, plus an AI thumbnail (<code>&lt;out&gt;.thumbnail.png</code>) whose concept you approve before the render. Brings its own LLM provider, so it works without <em>--produce</em>. Config key <code>"youtube"</code></td></tr>
   <tr><td>--portrait &lt;path&gt;</td><td>your portrait photo, the likeness reference for the <em>--youtube</em> thumbnail. Without one (or without a <code>GEMINI_API_KEY</code>) the frame-grab cover stands, and the run says which was missing. Config key <code>"portrait"</code></td></tr>
@@ -405,18 +406,18 @@ bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTM
   <tr><td>--llm &lt;provider&gt;</td><td><em>antigravity | claude | claude-cli | gemini | mock</em></td></tr>
   <tr><td>--llm-model / --llm-fast-model</td><td>override the editorial / mechanical model (<em>same</em> disables tiering)</td></tr>
   <tr><td>--llm-effort &lt;level&gt;</td><td><em>low | medium | high</em> — reasoning effort, on the antigravity provider only</td></tr>
-  <tr><td>--whisper-model &lt;name&gt;</td><td>transcription model for this run (<em>base.en | small.en | medium.en</em>, or any converted GGML model in <code>~/.ossclip/models</code>)</td></tr>
+  <tr><td>--whisper-model &lt;name&gt;</td><td>transcription model for this run (<em>base.en | small.en | medium.en</em>, or any converted GGML model in <code>~/.clipyk/models</code>)</td></tr>
   <tr><td>--whisper-language &lt;code&gt;</td><td>language for a multilingual model, e.g. <em>ur | de | auto</em> (whisper defaults to <em>en</em>)</td></tr>
   <tr><td>--whisper-translate</td><td>English captions from non-English speech — whisper translates instead of transcribing verbatim (its <code>-tr</code>). Pair with <em>--whisper-language</em> for the SOURCE language. Local backend only</td></tr>
-  <tr><td>--dictionary &lt;terms&gt;</td><td>comma-separated terms of art the speaker uses (<em>"JSON, ossclip, Genkit"</em>) — biases transcription toward these spellings, vouches them for repair, canonicalizes their casing in captions. Replaces the config's <code>dictionary</code> for the run</td></tr>
+  <tr><td>--dictionary &lt;terms&gt;</td><td>comma-separated terms of art the speaker uses (<em>"JSON, clipyk, Genkit"</em>) — biases transcription toward these spellings, vouches them for repair, canonicalizes their casing in captions. Replaces the config's <code>dictionary</code> for the run</td></tr>
   <tr><td>--whisper-backend &lt;where&gt;</td><td><em>local</em> (default) or <em>remote</em> — post the audio to an OpenAI-compatible server instead of decoding it here (<a href="#tut-remote-whisper">weak-CPU tutorial</a>). Configuring the URL already implies <em>remote</em>, so this flag is mostly <em>local</em>, the per-run opt-out</td></tr>
   <tr><td>--no-repair</td><td>skip the ASR mishearing repair</td></tr>
   <tr><td>--scenes &lt;path&gt;</td><td>hand-authored scenes JSON — no LLM in the loop</td></tr>
-  <tr><td>--source-is-edited</td><td>the source already has burned-in graphics — keep ossclip's off them <em>(also what turns the source-text scan on)</em></td></tr>
+  <tr><td>--source-is-edited</td><td>the source already has burned-in graphics — keep clipyk's off them <em>(also what turns the source-text scan on)</em></td></tr>
   <tr><td>--blooper-marker &lt;word&gt;</td><td>say the word on camera and the flubbed take is cut, back to the start of the sentence it spoiled. Matching is fuzzy (edit distance), so a mishearing like <em>looker</em> still counts — every fuzzy hit is named in the report. Off unless given</td></tr>
   <tr><td>--collapse-retakes</td><td>legacy no-op, kept parseable for recorded-run replays. Retake collapsing — consecutive near-identical sentences reduced to the last complete attempt, every kept/cut decision named in the report — runs automatically with <code>--blooper-marker</code>; no marker, no retake cuts</td></tr>
   <tr><td>--sort &lt;order&gt;</td><td>folder input only: <em>name</em> (default, plain codepoint sort, matches <code>ls</code>) or <em>mtime</em> (oldest first) — the concatenation order</td></tr>
-  <tr><td>--watermark / --no-watermark</td><td>opt-in credit: a small "made with ossclip" wordmark in the top-left safe area. Off by default; <code>"watermark": true</code> in <code>config.json</code> defaults it on, a typed <em>--no-watermark</em> still wins</td></tr>
+  <tr><td>--watermark / --no-watermark</td><td>opt-in credit: a small "made with clipyk" wordmark in the top-left safe area. Off by default; <code>"watermark": true</code> in <code>config.json</code> defaults it on, a typed <em>--no-watermark</em> still wins</td></tr>
   <tr><td>--no-captions</td><td>no burned-in captions — everything else intact. The CTA keyword styling rides the caption track, so it goes too</td></tr>
   <tr><td>--no-jump-cuts / --add-jump-cuts</td><td>the subtle punch-in zooms that conceal jump cuts, off or forced on. Narrower than <em>--no-zoom</em>; a screen share is never punched either way</td></tr>
   <tr><td>--no-zoom</td><td>static camera: no idle push, no cut punch-in — for close framings where any motion crops the head. Per-scene control stays in the editor</td></tr>
@@ -431,27 +432,27 @@ bun run build:standalone -w "&lt;work directory&gt;" -o e.html # single-file HTM
   <tr><td>--mezzanine / --no-mezzanine</td><td>re-encode a dense-keyframe mezzanine before rendering vs. rendering directly from source (default: <code>--no-mezzanine</code>)</td></tr>
   <tr><td>--noise-db &lt;db&gt;</td><td>override the measured silence threshold, e.g. <em>-30</em></td></tr>
   <tr><td>--cover &lt;path&gt;</td><td>write a cover image beside the video — off by default, so an untyped run and the produce wizard write none. <em>--no-cover</em> still parses and does nothing</td></tr>
-  <tr><td>--cover-text-reset</td><td>use this run's generated cover headline even if <code>ossclip cover --text</code> set one — that headline is user-owned and kept by default</td></tr>
+  <tr><td>--cover-text-reset</td><td>use this run's generated cover headline even if <code>clipyk cover --text</code> set one — that headline is user-owned and kept by default</td></tr>
   <tr><td>--review</td><td>produce without rendering, then open the editor to review the cut before rendering once</td></tr>
   <tr><td>--open-editor / --no-open-editor</td><td>open the editor when the run finishes (or never ask), on <code>--editor-port</code></td></tr>
   <tr><td>--concurrency &lt;n&gt;</td><td>how many browser tabs render frames in parallel (default: CPU cores − 2, floor 2). Turn it DOWN if the render logs a browser crash — that is memory, not one bad frame</td></tr>
   <tr><td>--no-render</td><td>stop after writing the props</td></tr>
   <tr><td>--workdir &lt;dir&gt;</td><td>where the cache lives</td></tr>
 </table>
-<p>That is the list worth typing. The debug and replay flags — <code>--transcript</code>, <code>--no-mezzanine</code>, <code>--force-component</code>, <code>--clip-window</code>, and the positive halves that exist only so a recorded run can pin its own state — live in <code>ossclip produce --help</code>, which is always complete.</p>
+<p>That is the list worth typing. The debug and replay flags — <code>--transcript</code>, <code>--no-mezzanine</code>, <code>--force-component</code>, <code>--clip-window</code>, and the positive halves that exist only so a recorded run can pin its own state — live in <code>clipyk produce --help</code>, which is always complete.</p>
 
 <h3 id="grading">Color grading</h3>
-<p>Two engines behind one flag. A <strong>preset</strong> — <em>talking-head</em>, <em>teal-orange</em>, <em>filmic-fade</em>, <em>cwa</em>, <em>punchy</em>, <em>mono</em> — is parametric and rides the render props as an sRGB filter, so the editor's player previews <em>exactly</em> what renders. A <strong><code>.cube</code> LUT</strong> you drop in <code>~/.ossclip/luts</code> is baked into the mezzanine by ffmpeg instead; its filename carries the LUT's hash, so a warm work directory can never hand you ungraded frames. LUT grades therefore apply on the next render and the editor says so rather than faking a preview no render would match.</p>
-<pre><code>ossclip produce take.mp4 --produce --color-grade cwa
-ossclip produce take.mp4 --produce --color-grade kodak-2383.cube
-ossclip produce take.mp4 --produce --no-color-grade      # hard off, even if the config sets one</code></pre>
-<p>The editor's <strong>Color</strong> section (no selection) picks the look for the whole video and exposes intensity, exposure, temperature, saturation and contrast. Precedence: <code>overrides.json</code> (what you set in the editor) beats <code>--color-grade</code>/<code>--no-color-grade</code>, which beats <code>"colorGrade"</code> in <code>~/.ossclip/config.json</code> — <code>{"preset": "cwa"}</code> or <code>{"lut": "kodak-2383.cube"}</code>, plus the same optional tweaks — which beats off. An unknown preset or a missing LUT earns one warning naming the layer it came from, and the run proceeds ungraded.</p>
+<p>Two engines behind one flag. A <strong>preset</strong> — <em>talking-head</em>, <em>teal-orange</em>, <em>filmic-fade</em>, <em>cwa</em>, <em>punchy</em>, <em>mono</em> — is parametric and rides the render props as an sRGB filter, so the editor's player previews <em>exactly</em> what renders. A <strong><code>.cube</code> LUT</strong> you drop in <code>~/.clipyk/luts</code> is baked into the mezzanine by ffmpeg instead; its filename carries the LUT's hash, so a warm work directory can never hand you ungraded frames. LUT grades therefore apply on the next render and the editor says so rather than faking a preview no render would match.</p>
+<pre><code>clipyk produce take.mp4 --produce --color-grade cwa
+clipyk produce take.mp4 --produce --color-grade kodak-2383.cube
+clipyk produce take.mp4 --produce --no-color-grade      # hard off, even if the config sets one</code></pre>
+<p>The editor's <strong>Color</strong> section (no selection) picks the look for the whole video and exposes intensity, exposure, temperature, saturation and contrast. Precedence: <code>overrides.json</code> (what you set in the editor) beats <code>--color-grade</code>/<code>--no-color-grade</code>, which beats <code>"colorGrade"</code> in <code>~/.clipyk/config.json</code> — <code>{"preset": "cwa"}</code> or <code>{"lut": "kodak-2383.cube"}</code>, plus the same optional tweaks — which beats off. An unknown preset or a missing LUT earns one warning naming the layer it came from, and the run proceeds ungraded.</p>
 
 <h3 id="sfx">Sound effects</h3>
 <p><code>--sfx</code> places sounds on the beats the producer planned — so it needs <code>--produce</code>; without it the run warns and stays silent. <code>--sfx-level</code> sets how much: <em>subtle</em>, <em>normal</em> (the default), or <em>meme</em>, which is the only level that unlocks the meme-tagged sounds (record scratch, tape stop, dramatic boom). The level is also the density budget — 2, 4 and 8 placements per minute — and unknown ids, out-of-range anchors and anything under 1.5&nbsp;s apart are dropped deterministically after the model answers, never clamped.</p>
-<pre><code>ossclip produce take.mp4 --produce --sfx
-ossclip produce take.mp4 --produce --sfx-level meme      # implies --sfx</code></pre>
-<p>The library is a bundled CC0 starter pack (whooshes, a riser, ding, pop, click, error buzz, plus the meme three). Your own packs live in <code>~/.ossclip/sfx/&lt;pack&gt;/pack.json</code> — a <code>whenToUse</code> line per sound, which is the menu entry the model plans against — and a user pack beats the bundled one on a shared id. <code>"sfxBundledPack": false</code> in <code>~/.ossclip/config.json</code> takes the starter pack out of the menu entirely, for someone who wants only their own sounds. <code>"sfx"</code> and <code>"sfxLevel"</code> are the config keys for the flags themselves.</p>
+<pre><code>clipyk produce take.mp4 --produce --sfx
+clipyk produce take.mp4 --produce --sfx-level meme      # implies --sfx</code></pre>
+<p>The library is a bundled CC0 starter pack (whooshes, a riser, ding, pop, click, error buzz, plus the meme three). Your own packs live in <code>~/.clipyk/sfx/&lt;pack&gt;/pack.json</code> — a <code>whenToUse</code> line per sound, which is the menu entry the model plans against — and a user pack beats the bundled one on a shared id. <code>"sfxBundledPack": false</code> in <code>~/.clipyk/config.json</code> takes the starter pack out of the menu entirely, for someone who wants only their own sounds. <code>"sfx"</code> and <code>"sfxLevel"</code> are the config keys for the flags themselves.</p>
 <p>Placements are anchored to <strong>words</strong>, not timecodes, so they survive the next re-cut — and the editor owns them from there: see the SFX lane in <a href="#editor">Editing</a>.</p>
 
 <h2 id="ve-agent">Agent workflow (<code>ve</code>)</h2>
@@ -468,7 +469,7 @@ ossclip produce take.mp4 --produce --sfx-level meme      # implies --sfx</code><
 </table>
 
 <h2 id="analyze">analyze — cut suggestions in your own editor</h2>
-<p>For editors who already have a workflow and just want the analysis: <code>ossclip analyze &lt;input&gt;</code> runs the pipeline up to the cut report — <strong>no LLM, no render</strong>, so it finishes in roughly transcription time — and writes a marker file your NLE imports. Every marker is a <strong>span</strong> covering the whole suggested cut (where it starts <em>and</em> where content resumes), named in the report's vocabulary: <code>silence −1.77s (conf 0.95)</code>. Nothing is cut for you — they are labels to review. Pauses the analyzer <em>detected but kept</em> export too (<code>pause 0.40s (kept)</code>), so a gap you can see in your waveform is never unexplained.</p>
+<p>For editors who already have a workflow and just want the analysis: <code>clipyk analyze &lt;input&gt;</code> runs the pipeline up to the cut report — <strong>no LLM, no render</strong>, so it finishes in roughly transcription time — and writes a marker file your NLE imports. Every marker is a <strong>span</strong> covering the whole suggested cut (where it starts <em>and</em> where content resumes), named in the report's vocabulary: <code>silence −1.77s (conf 0.95)</code>. Nothing is cut for you — they are labels to review. Pauses the analyzer <em>detected but kept</em> export too (<code>pause 0.40s (kept)</code>), so a gap you can see in your waveform is never unexplained.</p>
 <p>Each NLE reads a different dialect — Premiere does not read modern fcpxml at all, and Resolve's fcpxml import silently drops markers — so pick the format for yours:</p>
 <table>
   <tr><th>format</th><th>for</th><th>how to import</th></tr>
@@ -481,11 +482,11 @@ ossclip produce take.mp4 --produce --sfx-level meme      # implies --sfx</code><
 <p><code>--out &lt;path&gt;</code> overrides the destination (default: beside the input). The analysis flags above — <code>--cleanup</code>, <code>--blooper-marker</code>, <code>--whisper-model</code> — all apply. <code>analyse</code> works too.</p>
 
 <h2 id="publish">publish — the finished short to your socials</h2>
-<p><code>ossclip publish</code> pushes a produced render to your social accounts through <strong>your own self-hosted <a href="https://postiz.com">Postiz</a> instance</strong> — no ossclip service in the middle. Set <code>"postizUrl"</code> in <code>~/.ossclip/config.json</code> and <code>OSSCLIP_POSTIZ_API_KEY</code> in the environment (secrets stay environment-only, like every key here).</p>
-<pre><code>ossclip publish "&lt;work directory&gt;" --dry-run              # the targets and the exact payload, nothing sent
-ossclip publish --platforms linkedin,youtube               # or --accounts &lt;ids&gt;, or --all
-ossclip publish --at 2026-09-01T08:00:00+02:00             # schedule instead of now
-ossclip publish --youtube-privacy unlisted                 # private is the default</code></pre>
+<p><code>clipyk publish</code> pushes a produced render to your social accounts through <strong>your own self-hosted <a href="https://postiz.com">Postiz</a> instance</strong> — no clipyk service in the middle. Set <code>"postizUrl"</code> in <code>~/.clipyk/config.json</code> and <code>CLIPYK_POSTIZ_API_KEY</code> in the environment (secrets stay environment-only, like every key here).</p>
+<pre><code>clipyk publish "&lt;work directory&gt;" --dry-run              # the targets and the exact payload, nothing sent
+clipyk publish --platforms linkedin,youtube               # or --accounts &lt;ids&gt;, or --all
+clipyk publish --at 2026-09-01T08:00:00+02:00             # schedule instead of now
+clipyk publish --youtube-privacy unlisted                 # private is the default</code></pre>
 <ul>
   <li><strong>Captions come from the run's <code>--youtube</code> pack</strong> — LinkedIn, Instagram, TikTok, X and Facebook each get their own — and can be generated or regenerated from the editor's Publish panel without re-running produce. Bare <code>publish</code> resolves the run under the current directory, like <code>edit</code>; a workdir that already published refuses to double-post without <code>--force</code>.</li>
   <li><strong>What uploads is a delivery encode, not the master.</strong> ≤1080p h264/aac at ~10&nbsp;Mbps with <code>+faststart</code>, built lazily and cached in the work directory. This is not a preference: the first real multi-platform publish sent the master (589&nbsp;MB, ~56&nbsp;Mbps, a <code>--resolution auto</code> 4K render) and failed 5 of 6 channels. Every platform re-encodes to 6–12&nbsp;Mbps on ingest, so the extra bytes bought nothing but failures. The master stays untouched for your archive; <code>--delivery master</code> uploads it anyway.</li>
@@ -495,33 +496,33 @@ ossclip publish --youtube-privacy unlisted                 # private is the defa
 </ul>
 
 <h2 id="config">Configuration</h2>
-<p><code>~/.ossclip/config.json</code> — all optional:</p>
+<p><code>~/.clipyk/config.json</code> — all optional:</p>
 <pre><code>{
   "model": "small.en",
   "speaker": "Ahsan, host of the Code with Ahsan channel",
   "fastModel": "claude-haiku-4-5-20251001",
   "ffmpegPath": "ffmpeg",
   "whisperPath": "whisper-cli",
-  "modelDir": "~/.ossclip/models",
+  "modelDir": "~/.clipyk/models",
   "browserExecutable": "/path/to/chrome",
   "pricing": { "claude-opus-5": { "inputPerMTok": 15, "outputPerMTok": 75 } }
 }</code></pre>
-<p><strong>Provider keys</strong> come from the environment, and ossclip loads <code>.env</code> files before choosing a provider — first hit wins per key, a real environment variable always beats a file: <code>$OSSCLIP_ENV_FILE</code> → <code>.env</code> walking up from the cwd → <code>~/.ossclip/.env</code>.</p>
-<p>Env vars override the file: <code>OSSCLIP_FFMPEG</code>, <code>OSSCLIP_FFPROBE</code>, <code>OSSCLIP_WHISPER</code>, <code>OSSCLIP_MODEL_DIR</code>, <code>OSSCLIP_MODEL</code>, <code>OSSCLIP_FAST_MODEL</code>, <code>OSSCLIP_SPEAKER</code>, <code>OSSCLIP_BROWSER</code>, <code>OSSCLIP_CLAUDE_BIN</code>, <code>OSSCLIP_AGY_BIN</code>, <code>OSSCLIP_WHISPER_URL</code>, <code>OSSCLIP_WHISPER_REMOTE_MODEL</code>.</p>
+<p><strong>Provider keys</strong> come from the environment, and clipyk loads <code>.env</code> files before choosing a provider — first hit wins per key, a real environment variable always beats a file: <code>$CLIPYK_ENV_FILE</code> → <code>.env</code> walking up from the cwd → <code>~/.clipyk/.env</code>.</p>
+<p>Env vars override the file: <code>CLIPYK_FFMPEG</code>, <code>CLIPYK_FFPROBE</code>, <code>CLIPYK_WHISPER</code>, <code>CLIPYK_MODEL_DIR</code>, <code>CLIPYK_MODEL</code>, <code>CLIPYK_FAST_MODEL</code>, <code>CLIPYK_SPEAKER</code>, <code>CLIPYK_BROWSER</code>, <code>CLIPYK_CLAUDE_BIN</code>, <code>CLIPYK_AGY_BIN</code>, <code>CLIPYK_WHISPER_URL</code>, <code>CLIPYK_WHISPER_REMOTE_MODEL</code>.</p>
 
 <h2 id="telemetry">Telemetry</h2>
-<p>ossclip reports a few <strong>anonymous usage events</strong> — command counts, wall-clock durations, the provider <em>name</em>, the source length as a bucket (<code>&lt;1m</code>…<code>&gt;15m</code>) — so effort goes where the tool is actually used. On by default; the first run prints a notice saying so. <strong>Never sent:</strong> footage, transcripts, file names, paths, <code>--intent</code> text, prompts, or keys — enforced by a guard in the code the test suite pins, not just by policy. The full event list is in the README's Telemetry section.</p>
-<pre><code>ossclip telemetry off    # persisted in ~/.ossclip/telemetry.json
-OSSCLIP_TELEMETRY=0      # per shell or per run
+<p>clipyk reports a few <strong>anonymous usage events</strong> — command counts, wall-clock durations, the provider <em>name</em>, the source length as a bucket (<code>&lt;1m</code>…<code>&gt;15m</code>) — so effort goes where the tool is actually used. On by default; the first run prints a notice saying so. <strong>Never sent:</strong> footage, transcripts, file names, paths, <code>--intent</code> text, prompts, or keys — enforced by a guard in the code the test suite pins, not just by policy. The full event list is in the README's Telemetry section.</p>
+<pre><code>clipyk telemetry off    # persisted in ~/.clipyk/telemetry.json
+CLIPYK_TELEMETRY=0      # per shell or per run
 DO_NOT_TRACK=1           # the ecosystem-wide standard, honored too</code></pre>
-<p><code>ossclip telemetry status</code> shows the current state, names the switch that wins when it is off, and prints the anonymous id — a random UUID in <code>~/.ossclip/telemetry.json</code>, tied to nothing.</p>
+<p><code>clipyk telemetry status</code> shows the current state, names the switch that wins when it is off, and prints the anonymous id — a random UUID in <code>~/.clipyk/telemetry.json</code>, tied to nothing.</p>
 
 <h2 id="licensing">Licensing</h2>
-<p>ossclip's own code is <strong>MIT</strong> — see the repo's <code>LICENSE</code>.</p>
-<p>Default rendering runs via a native <strong>FFmpeg</strong> pipeline, with <a href="https://www.remotion.dev/">Remotion</a> Studio parity (<code>ossclip studio</code>). Remotion is <strong>source-available under its own two-tier licence</strong>, not MIT: free for individuals, non-profits, and for-profit companies up to the size stated in its terms; larger for-profit companies need a paid <a href="https://www.remotion.dev/license">Remotion Company Licence</a>. If you use ossclip inside a company, check <a href="https://github.com/remotion-dev/remotion/blob/main/LICENSE.md">Remotion's LICENSE</a> — its terms are authoritative.</p>
+<p>clipyk's own code is <strong>MIT</strong> — see the repo's <code>LICENSE</code>.</p>
+<p>Default rendering runs via a native <strong>FFmpeg</strong> pipeline, with <a href="https://www.remotion.dev/">Remotion</a> Studio parity (<code>clipyk studio</code>). Remotion is <strong>source-available under its own two-tier licence</strong>, not MIT: free for individuals, non-profits, and for-profit companies up to the size stated in its terms; larger for-profit companies need a paid <a href="https://www.remotion.dev/license">Remotion Company Licence</a>. If you use clipyk inside a company, check <a href="https://github.com/remotion-dev/remotion/blob/main/LICENSE.md">Remotion's LICENSE</a> — its terms are authoritative.</p>
 
 <div class="foot">
-  ossclip is built findings-first: every fix traces to a numbered defect from a real render — the running log lives in <code>docs/PHASE1-FINDINGS.md</code>. This page: <code>docs/site/index.html</code>, self-contained, ready for GitHub Pages.
+  clipyk is built findings-first: every fix traces to a numbered defect from a real render — the running log lives in <code>docs/PHASE1-FINDINGS.md</code>. This page: <code>docs/site/index.html</code>, self-contained, ready for GitHub Pages.
 </div>
 
 </main>
@@ -538,14 +539,14 @@ DO_NOT_TRACK=1           # the ecosystem-wide standard, honored too</code></pre>
     els.forEach(function (el) { el.textContent = s; el.hidden = false; });
   }
   try {
-    var cached = JSON.parse(sessionStorage.getItem("ossclip-stars") || "null");
+    var cached = JSON.parse(sessionStorage.getItem("clipyk-stars") || "null");
     if (cached && Date.now() - cached.t < 36e5) { show(cached.n); return; }
   } catch (e) {}
-  fetch("https://api.github.com/repos/itsyasirkhandev/ossclip-ffmpeg")
+  fetch("https://api.github.com/repos/itsyasirkhandev/clipyk")
     .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
     .then(function (d) {
       if (typeof d.stargazers_count !== "number") return;
-      try { sessionStorage.setItem("ossclip-stars", JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {}
+      try { sessionStorage.setItem("clipyk-stars", JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {}
       show(d.stargazers_count);
     })
     .catch(function () {});

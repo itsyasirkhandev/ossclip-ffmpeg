@@ -1,5 +1,5 @@
 import type React from "react";
-import { captionKeyFor, type CaptionLine, type CaptionWord } from "@ossclip/core/browser";
+import { captionKeyFor, type CaptionLine, type CaptionWord } from "@clipyk/core/browser";
 import { peaksForWindow } from "./waveform";
 import {
   clampCaptionSpan,

@@ -47,7 +47,7 @@ import {
   type SfxValidationIssue,
   type Theme,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
 import { faceSubject, resolveJumpCuts } from "./editorial-resolvers";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { OverrideDocSchema, type CaptionLine } from "@ossclip/core/browser";
+import { OverrideDocSchema, type CaptionLine } from "@clipyk/core/browser";
 import { editReducer, initialEditState } from "../src/useEdits";
 import {
   anchorCaptionLines,

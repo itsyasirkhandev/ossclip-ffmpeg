@@ -5,7 +5,7 @@ import {
   type Redaction,
   type RedactionStyle,
   type ResolvedRedaction,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { SfxMarker } from "./sfxLane";
 import {
   button,

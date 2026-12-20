@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expandHome } from "../paths";
-import type { OssclipConfig } from "@ossclip/core";
+import type { ClipykConfig } from "@clipyk/core";
 import { MODELS, bareWhisperModelName, modelImpliedLanguage } from "../setup/manifest";
 
 const EXTRAS = [
@@ -46,7 +46,7 @@ const EXTRAS = [
   { value: "sfx", label: "Add sound effects (whoosh, ding…)", hint: "--sfx" },
   { value: "cover", label: "Generate a cover image file", hint: "--cover" },
   { value: "coverInVideo", label: "Overlay cover image on opening frames", hint: "--cover-in-video" },
-  { value: "watermark", label: 'Credit the tool with a small "made with ossclip"', hint: "--watermark" },
+  { value: "watermark", label: 'Credit the tool with a small "made with clipyk"', hint: "--watermark" },
   // The hint says the approval part out loud (thumbnail UX, 2026-08-16):
   // ticking this adds an interactive stop before the render, and a surprise
   // prompt mid-run reads as a hang to someone who didn't expect it.
@@ -103,7 +103,7 @@ export function extrasFor(
  * Which follow-up prompts the youtube extra asks, given what the config
  * already supplies — `watermarkFromConfig`'s gating idea applied to the
  * follow-up tier: a question whose answer is already in
- * ~/.ossclip/config.json is noise, not a prompt (the flag still overrides
+ * ~/.clipyk/config.json is noise, not a prompt (the flag still overrides
  * the config for a one-off; that is a typed-flags surface, not a wizard
  * one). `typeof`+trim, not truthiness: config.json is hand-edited and
  * unparsed, and a `"audience": true` typo must mean "still ask", never a
@@ -146,14 +146,14 @@ export function rememberPatch(
   typed: { audience?: string; portrait?: string; thumbnailBrief?: string },
   cfg: { audience?: string; portrait?: string; thumbnailBrief?: string },
   home?: string,
-): Partial<OssclipConfig> | null {
+): Partial<ClipykConfig> | null {
   const asked = new Set(youtubeFollowups(cfg));
   // Same typeof+trim rule as youtubeFollowups: a whitespace answer was
   // already dropped by the prompts, but a durable config write deserves the
   // same parse-don't-coerce guard as the read side.
   const fresh = (v: string | undefined): v is string =>
     typeof v === "string" && v.trim() !== "";
-  const patch: Partial<OssclipConfig> = {};
+  const patch: Partial<ClipykConfig> = {};
   if (asked.has("audience") && fresh(typed.audience)) patch.audience = typed.audience;
   if (asked.has("portrait") && fresh(typed.portrait)) {
     patch.portrait = resolve(expandHome(typed.portrait, home));
@@ -170,7 +170,7 @@ export const CUSTOM_MODEL = "__custom__";
 // Moved to the setup manifest (its language/URL tables need the same
 // stripping); re-exported so this module's callers and tests keep one home.
 
-/** The three names `ossclip setup` knows how to download, with their hints. */
+/** The three names `clipyk setup` knows how to download, with their hints. */
 const CANONICAL_MODELS = [
   { value: "base.en", hint: "fastest, least accurate" },
   { value: "small.en", hint: "default" },
@@ -180,7 +180,7 @@ const CANONICAL_MODELS = [
 /**
  * modelDir listing → select choices. Pure so the enumeration rules —
  * `ggml-*.bin` stripped to bare names, everything else ignored — are testable
- * without a TTY or a real ~/.ossclip. Exists because the fixed .en-only list
+ * without a TTY or a real ~/.clipyk. Exists because the fixed .en-only list
  * made a downloaded fine-tune unpickable from the wizard (Urdu field test
  * 2026-08-05: ggml-medium-urdu.bin was installed and working via
  * `--whisper-model medium-urdu`, and the wizard could not name it).

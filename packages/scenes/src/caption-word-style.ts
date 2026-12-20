@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import type { CaptionWord } from "@ossclip/core/browser";
+import type { CaptionWord } from "@clipyk/core/browser";
 import type { ActiveWordPillSpec, CaptionThemeSpec } from "./caption-themes";
 import { CAPTION_POP_SEC, easeOutQuad } from "./motion";
 

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import type { ProviderName } from "@ossclip/core";
+import type { ProviderName } from "@clipyk/core";
 
 /**
  * Provider auto-detection helpers (FINDINGS §132, antigravity provider):
@@ -25,7 +25,7 @@ export function binOnPath(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform,
 ): boolean {
-  // A path-ish override (OSSCLIP_AGY_BIN=/opt/agy) names a file, not a PATH
+  // A path-ish override (CLIPYK_AGY_BIN=/opt/agy) names a file, not a PATH
   // entry — check it verbatim. `\` counts on win32 only; it is a legal
   // filename character on posix.
   if (bin.includes("/") || (platform === "win32" && bin.includes("\\"))) {

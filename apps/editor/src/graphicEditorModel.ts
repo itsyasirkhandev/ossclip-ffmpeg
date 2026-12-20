@@ -16,9 +16,9 @@ import {
   type SceneTiming,
   type TimeMap,
   type Word,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
-/** Matches `SCENE_GAP_SEC` in `@ossclip/core` (`assemble.ts`). */
+/** Matches `SCENE_GAP_SEC` in `@clipyk/core` (`assemble.ts`). */
 const SCENE_GAP_SEC = 0.05;
 /** Lead-in before the chosen start word when pinning the graphic start. */
 const ENTRY_LEAD_SEC = 0.15;

@@ -11,9 +11,9 @@ import {
   type SceneCue,
   type TimeMap,
   type Word,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
-/** Matches `MAX_SCENE_SEC` in `@ossclip/core` (`assemble.ts`). */
+/** Matches `MAX_SCENE_SEC` in `@clipyk/core` (`assemble.ts`). */
 const MAX_SCENE_SEC = 15;
 
 const LANDSCAPE_LAYOUTS: readonly Layout[] = [
@@ -26,7 +26,7 @@ const LANDSCAPE_LAYOUTS: readonly Layout[] = [
 
 /**
  * Nearest landscape-appropriate layout (matches `landscapeLayout` in
- * `@ossclip/core/src/framing.ts`). Identity for landscape-native layouts;
+ * `@clipyk/core/src/framing.ts`). Identity for landscape-native layouts;
  * `graphic-only` maps to `blurred-behind`, and `video-top`/`pip-bubble` map to
  * `split-left`.
  */

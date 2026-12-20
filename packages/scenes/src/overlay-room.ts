@@ -1,4 +1,4 @@
-import type { CaptionLine, CaptionThemeId, FaceCrop, SceneCue } from "@ossclip/core/browser";
+import type { CaptionLine, CaptionThemeId, FaceCrop, SceneCue } from "@clipyk/core/browser";
 import { showCaptions } from "./caption-visibility";
 import { captionBottomAtFor, captionTopAtFor } from "./caption-track-utils";
 import { graphicRectAtFor, overlayBoxForCue, overlayFits } from "./overlay-rect";

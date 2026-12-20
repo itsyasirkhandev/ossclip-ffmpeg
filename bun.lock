@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "ossclip-monorepo",
+      "name": "clipyk-monorepo",
       "devDependencies": {
         "@types/jsdom": "^30.0.0",
         "@types/node": "^22.10.0",
@@ -17,18 +17,17 @@
       },
     },
     "apps/cli": {
-      "name": "ossclip",
+      "name": "clipyk",
       "version": "0.1.37",
       "bin": {
-        "ve": "./bin/ossclip.mjs",
-        "ossclip": "./bin/ossclip.mjs",
-        "osscliper": "./bin/ossclip.mjs",
+        "ve": "./bin/clipyk.mjs",
+        "clipyk": "./bin/clipyk.mjs",
       },
       "dependencies": {
         "@clack/prompts": "^1.7.0",
-        "@ossclip/core": "workspace:*",
-        "@ossclip/renderer": "workspace:*",
-        "@ossclip/scenes": "workspace:*",
+        "@clipyk/core": "workspace:*",
+        "@clipyk/renderer": "workspace:*",
+        "@clipyk/scenes": "workspace:*",
         "commander": "^12.1.0",
         "ink": "^5.2.1",
         "react": "^18.3.1",
@@ -41,13 +40,13 @@
       },
     },
     "apps/editor": {
-      "name": "@ossclip/editor",
+      "name": "@clipyk/editor",
       "version": "0.0.1",
       "dependencies": {
+        "@clipyk/core": "workspace:*",
+        "@clipyk/renderer": "workspace:*",
+        "@clipyk/scenes": "workspace:*",
         "@fontsource-variable/inter": "^5.3.0",
-        "@ossclip/core": "workspace:*",
-        "@ossclip/renderer": "workspace:*",
-        "@ossclip/scenes": "workspace:*",
         "@remotion/player": "^4.0.0",
         "downshift": "^9.4.0",
         "react": "^18.3.1",
@@ -65,7 +64,7 @@
       },
     },
     "packages/core": {
-      "name": "@ossclip/core",
+      "name": "@clipyk/core",
       "version": "0.1.37",
       "dependencies": {
         "@anthropic-ai/sdk": "^0.115.0",
@@ -75,12 +74,12 @@
       },
     },
     "packages/renderer": {
-      "name": "@ossclip/renderer",
+      "name": "@clipyk/renderer",
       "version": "0.1.37",
       "dependencies": {
+        "@clipyk/core": "workspace:*",
+        "@clipyk/scenes": "workspace:*",
         "@napi-rs/canvas": "^1.2.1",
-        "@ossclip/core": "workspace:*",
-        "@ossclip/scenes": "workspace:*",
         "@remotion/bundler": "^4.0.0",
         "@remotion/cli": "^4.0.0",
         "@remotion/renderer": "^4.0.0",
@@ -96,10 +95,10 @@
       },
     },
     "packages/scenes": {
-      "name": "@ossclip/scenes",
+      "name": "@clipyk/scenes",
       "version": "0.1.37",
       "dependencies": {
-        "@ossclip/core": "workspace:*",
+        "@clipyk/core": "workspace:*",
         "@remotion/gif": "4.0.499",
         "zod": "^3.25.0",
       },
@@ -179,6 +178,14 @@
     "@clack/core": ["@clack/core@1.4.3", "", { "dependencies": { "fast-wrap-ansi": "0.2.2", "sisteransi": "1.0.5" } }, "sha512-/kr3UWNtdJfxZtPgDqUOmG2pvwlmcLGheex5yiZKdwbzZJxhV+HMNR9QNmyY5cGwTNV6LrR7Jtp+KjhUAP1qBQ=="],
 
     "@clack/prompts": ["@clack/prompts@1.7.0", "", { "dependencies": { "@clack/core": "1.4.3", "fast-string-width": "3.0.2", "fast-wrap-ansi": "0.2.2", "sisteransi": "1.0.5" } }, "sha512-y7/yvZ2TPAnR9+jnc00klvNNLkJiXFFrQA/hlLCcxA9a2A4zQIOimyFQ9XfwYKiGD1fb5GY8vbKIIgO8d5Tb2A=="],
+
+    "@clipyk/core": ["@clipyk/core@workspace:packages/core"],
+
+    "@clipyk/editor": ["@clipyk/editor@workspace:apps/editor"],
+
+    "@clipyk/renderer": ["@clipyk/renderer@workspace:packages/renderer"],
+
+    "@clipyk/scenes": ["@clipyk/scenes@workspace:packages/scenes"],
 
     "@csstools/color-helpers": ["@csstools/color-helpers@5.1.0", "", {}, "sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA=="],
 
@@ -425,14 +432,6 @@
     "@opentelemetry/sdk-trace-base": ["@opentelemetry/sdk-trace-base@2.12.0", "", { "dependencies": { "@opentelemetry/core": "2.12.0", "@opentelemetry/resources": "2.12.0", "@opentelemetry/sdk-trace": "2.12.0", "@opentelemetry/semantic-conventions": "1.45.0" }, "peerDependencies": { "@opentelemetry/api": ">=1.3.0 <1.10.0" } }, "sha512-JOERgZCxRM06FEJ5kEWxlSRChah6MmXDx3KwCruqEv/iEyLkTokCSemf2y1w8oIHtfrr8EVTpzebq/31vn2Cpg=="],
 
     "@opentelemetry/semantic-conventions": ["@opentelemetry/semantic-conventions@1.45.0", "", {}, "sha512-aOP45mbcOKbQVvFWfQmgoOPT8R2iwbbbgl83k4CujGV9BrJhFr3qG55MFpwFs4YLabpuW3HhzUY9eQxPlDqaZw=="],
-
-    "@ossclip/core": ["@ossclip/core@workspace:packages/core"],
-
-    "@ossclip/editor": ["@ossclip/editor@workspace:apps/editor"],
-
-    "@ossclip/renderer": ["@ossclip/renderer@workspace:packages/renderer"],
-
-    "@ossclip/scenes": ["@ossclip/scenes@workspace:packages/scenes"],
 
     "@oxc-parser/binding-android-arm-eabi": ["@oxc-parser/binding-android-arm-eabi@0.148.0", "", { "os": "android", "cpu": "arm" }, "sha512-pHASv9g5pASxb7akHERZNSkrEqPhFaUix98o7d9hbTpolnnFWl7UiRrcMhCsV1+iVO4/cJwKsbKRJTFNs2tdBQ=="],
 
@@ -958,6 +957,8 @@
 
     "cli-truncate": ["cli-truncate@4.0.0", "", { "dependencies": { "slice-ansi": "5.0.0", "string-width": "7.2.0" } }, "sha512-nPdaFdQ0h/GEigbPClz11D0v/ZJEwxmeVZGeMo3Z5StPtUTkA9o1lD6QwoirYiSDzbcwn2XcjwmCp68W1IS4TA=="],
 
+    "clipyk": ["clipyk@workspace:apps/cli"],
+
     "code-excerpt": ["code-excerpt@4.0.0", "", { "dependencies": { "convert-to-spaces": "2.0.1" } }, "sha512-xxodCmBen3iy2i0WtAK8FlFNrRzjUqjRsMfho58xT/wvZU1YTM3fCnRjcy1gJPMepaRlgm/0e6w8SpWHpn3/cA=="],
 
     "combined-stream": ["combined-stream@1.0.8", "", { "dependencies": { "delayed-stream": "1.0.0" } }, "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg=="],
@@ -1367,8 +1368,6 @@
     "opencollective-postinstall": ["opencollective-postinstall@2.0.3", "", { "bin": { "opencollective-postinstall": "index.js" } }, "sha512-8AV/sCtuzUeTo8gQK5qDZzARrulB3egtLzFgteqB2tcT4Mw7B8Kt7JcDHmltjz6FOAHsvTevk70gZEbhM4ZS9Q=="],
 
     "optionator": ["optionator@0.9.4", "", { "dependencies": { "deep-is": "0.1.4", "fast-levenshtein": "2.0.6", "levn": "0.4.1", "prelude-ls": "1.2.1", "type-check": "0.4.0", "word-wrap": "1.2.5" } }, "sha512-6IpQ7mKUxRcZNLIObR0hz7lxsapSSIYNZJwXPGeF0mTVqGKFIXj1DQcMoT22S3ROcLyY/rz0PWaWZ9ayWmad9g=="],
-
-    "ossclip": ["ossclip@workspace:apps/cli"],
 
     "oxc-parser": ["oxc-parser@0.148.0", "", { "dependencies": { "@oxc-project/types": "0.148.0" }, "optionalDependencies": { "@oxc-parser/binding-android-arm-eabi": "0.148.0", "@oxc-parser/binding-android-arm64": "0.148.0", "@oxc-parser/binding-darwin-arm64": "0.148.0", "@oxc-parser/binding-darwin-x64": "0.148.0", "@oxc-parser/binding-freebsd-x64": "0.148.0", "@oxc-parser/binding-linux-arm-gnueabihf": "0.148.0", "@oxc-parser/binding-linux-arm-musleabihf": "0.148.0", "@oxc-parser/binding-linux-arm64-gnu": "0.148.0", "@oxc-parser/binding-linux-arm64-musl": "0.148.0", "@oxc-parser/binding-linux-ppc64-gnu": "0.148.0", "@oxc-parser/binding-linux-riscv64-gnu": "0.148.0", "@oxc-parser/binding-linux-riscv64-musl": "0.148.0", "@oxc-parser/binding-linux-s390x-gnu": "0.148.0", "@oxc-parser/binding-linux-x64-gnu": "0.148.0", "@oxc-parser/binding-linux-x64-musl": "0.148.0", "@oxc-parser/binding-openharmony-arm64": "0.148.0", "@oxc-parser/binding-win32-arm64-msvc": "0.148.0", "@oxc-parser/binding-win32-ia32-msvc": "0.148.0", "@oxc-parser/binding-win32-x64-msvc": "0.148.0" } }, "sha512-syxUKHeUll89RIABQADcI7sikYrwyssvA6gj4phSSIPezKVM8yMaLAiLLSc7fmzVvrwybfFGFbW5zme9sX87rg=="],
 

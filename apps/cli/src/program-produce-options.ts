@@ -17,7 +17,7 @@ import {
   SfxLevelSchema,
   type CaptionThemeId,
   type CoverStyleId,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { expandHome } from "./paths";
 import {
   compileRedactPattern,
@@ -57,7 +57,7 @@ function coverStyleFlag(v: string): CoverStyleId {
 
 export function registerProduceOptions(cmd: Command): Command {
   cmd
-    .option("-o, --out <path>", "output video path (default: <input>.ossclip.mp4)")
+    .option("-o, --out <path>", "output video path (default: <input>.clipyk.mp4)")
     .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--no-render", "stop after writing production.json / render props")
@@ -71,7 +71,7 @@ export function registerProduceOptions(cmd: Command): Command {
       "render straight from the source instead of a dense-keyframe mezzanine (default)",
     )
     .option("--noise-db <db>", "override the measured silence threshold, e.g. -30", parseFloat)
-    .option("--workdir <dir>", "cache/work directory (default: <input dir>/.ossclip)")
+    .option("--workdir <dir>", "cache/work directory (default: <input dir>/.clipyk)")
     .option(
       "--sort <order>",
       "when <input> is a folder: order its clips before concatenating them — " +
@@ -140,7 +140,7 @@ export function registerProduceOptions(cmd: Command): Command {
       // No commander default, the `--watermark` contract: untyped must stay
       // UNDEFINED so the config's `sfx` key can supply it — a `false` default
       // here would make every run's flag beat the config it was written for.
-      "place sound effects from the bundled pack (and any pack in ~/.ossclip/sfx) " +
+      "place sound effects from the bundled pack (and any pack in ~/.clipyk/sfx) " +
         "on the beats the producer planned. Requires --produce. Config key: \"sfx\"",
     )
     .option(
@@ -174,7 +174,7 @@ export function registerProduceOptions(cmd: Command): Command {
       },
     )
     .addOption(
-      new Option("--library-dir <dir>", "internal: overlay library folder (default ~/.ossclip/library)").hideHelp(),
+      new Option("--library-dir <dir>", "internal: overlay library folder (default ~/.clipyk/library)").hideHelp(),
     )
     .option(
       "--llm <provider>",
@@ -220,7 +220,7 @@ export function registerProduceOptions(cmd: Command): Command {
     // and commander offers no way to give the positional priority.
     .option(
       "--dictionary <terms>",
-      'comma-separated terms of art the speaker uses, e.g. "JSON, ossclip, Genkit" — ' +
+      'comma-separated terms of art the speaker uses, e.g. "JSON, clipyk, Genkit" — ' +
         "biases transcription toward these spellings, vouches them for repair, and " +
         "canonicalizes their casing in captions. Replaces the config's dictionary for " +
         "this run. Needs a whisper-cli new enough to know --prompt (older builds " +
@@ -239,7 +239,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--source-is-edited",
-      "the source is already an edited reel with burned-in text — keep ossclip's graphics off it without waiting on detection",
+      "the source is already an edited reel with burned-in text — keep clipyk's graphics off it without waiting on detection",
     )
     .option(
       "--blooper-marker <word>",
@@ -259,8 +259,8 @@ export function registerProduceOptions(cmd: Command): Command {
     // --no-watermark still beats a config-on.
     .option(
       "--watermark",
-      'credit the tool: a small "made with ossclip" wordmark in the top-left safe area ' +
-        "(set it once with watermark: true in ~/.ossclip/config.json)",
+      'credit the tool: a small "made with clipyk" wordmark in the top-left safe area ' +
+        "(set it once with watermark: true in ~/.clipyk/config.json)",
     )
     .option("--no-watermark", "no wordmark, even when the config turns it on")
     .option("--no-caption-retime", "time captions from the transcript's stamps instead of re-timing them on the cut audio (one extra whisper pass)")
@@ -274,7 +274,7 @@ export function registerProduceOptions(cmd: Command): Command {
       "overlay the cover image on the video's first frames, for the platforms that ignore " +
         "an uploaded cover and use frame 1. Nothing is inserted — the overlay ends at the " +
         "first spoken word (max 0.5s), so no timing moves " +
-        "(set it once with coverInVideo: true in ~/.ossclip/config.json)",
+        "(set it once with coverInVideo: true in ~/.clipyk/config.json)",
     )
     .option("--no-cover-in-video", "no cover overlay, even when the config turns it on")
     // The watermark's tri-state carrying a VALUE: commander folds the pair
@@ -288,8 +288,8 @@ export function registerProduceOptions(cmd: Command): Command {
     .option(
       "--color-grade <look>",
       "color grade the footage: a preset (talking-head | teal-orange | filmic-fade | " +
-        "cwa | punchy | mono) or a .cube LUT filename from ~/.ossclip/luts " +
-        '(set it once with colorGrade: {"preset": "..."} in ~/.ossclip/config.json)',
+        "cwa | punchy | mono) or a .cube LUT filename from ~/.clipyk/luts " +
+        '(set it once with colorGrade: {"preset": "..."} in ~/.clipyk/config.json)',
     )
     .option("--no-color-grade", "no color grade, even when the config sets one")
     // Same tri-state shape as --watermark above (positive declared first so
@@ -300,26 +300,26 @@ export function registerProduceOptions(cmd: Command): Command {
       "--youtube",
       "write a YouTube pack beside the video: SEO title options, description, hashtags " +
         "and comma-separated tags (<out>.youtube.md), plus an AI thumbnail " +
-        "(set it once with youtube: true in ~/.ossclip/config.json)",
+        "(set it once with youtube: true in ~/.clipyk/config.json)",
     )
     .option("--no-youtube", "no YouTube pack, even when the config turns it on")
     .option(
       "--portrait <path>",
       "your portrait photo, the likeness reference for the --youtube AI thumbnail " +
-        "(default: `portrait` in ~/.ossclip/config.json; without one the frame-grab " +
+        "(default: `portrait` in ~/.clipyk/config.json; without one the frame-grab " +
         "cover stands)",
     )
     .option(
       "--audience <text>",
       'who watches the channel, e.g. "junior web devs learning AI tooling" — steers ' +
         "the --youtube pack's titles/tags and the AI thumbnail's concept " +
-        "(default: `audience` in ~/.ossclip/config.json)",
+        "(default: `audience` in ~/.clipyk/config.json)",
     )
     .option(
       "--thumbnail-brief <text>",
       "a standing instruction the AI thumbnail concept must honor, e.g. " +
         '"always show the terminal, never stock imagery" ' +
-        "(default: `thumbnailBrief` in ~/.ossclip/config.json)",
+        "(default: `thumbnailBrief` in ~/.clipyk/config.json)",
     )
     // Same tri-state shape as --watermark above (positive declared first so
     // commander's default stays undefined = "not typed"), though captions
@@ -394,7 +394,7 @@ export function registerProduceOptions(cmd: Command): Command {
     .option("--cover-style <style>", 'cover layout style: banner (default) | pill (config key: "coverStyle")', coverStyleFlag)
     .option(
       "--cover-text-reset",
-      "use this run's generated cover headline even if `ossclip cover --text` set one — " +
+      "use this run's generated cover headline even if `clipyk cover --text` set one — " +
         "that headline is user-owned and kept by default (deleting cover.json does the same)",
     )
     .option("--open-editor", "open the editor when the run finishes")

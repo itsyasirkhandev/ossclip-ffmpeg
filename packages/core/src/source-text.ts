@@ -6,7 +6,7 @@ import { buildScaledGrayVf, extractGrayFrame } from "./gray-frame";
 /**
  * Burned-in text detection (FINDINGS §26, rebuilt for §32).
  *
- * ossclip assumes raw footage. Fed a finished reel it has no idea anything is
+ * clipyk assumes raw footage. Fed a finished reel it has no idea anything is
  * already on screen, so it crops through the source's own title and then says
  * much the same thing in different words directly beneath — two competing
  * titles, one of them clipped.
@@ -14,7 +14,7 @@ import { buildScaledGrayVf, extractGrayFrame } from "./gray-frame";
  * The product rule is asymmetric, and deliberately so:
  *   - CAPTIONS ALWAYS GO IN. They are the accessibility layer, so they move
  *     rather than disappear.
- *   - ossclip's own graphics must not overlap existing elements at all. If no
+ *   - clipyk's own graphics must not overlap existing elements at all. If no
  *     free region can hold a scene, that scene is skipped.
  *
  * The first version reported zero regions on the exact footage it was built
@@ -253,7 +253,7 @@ export function regionsFromSamples(
  * Bands a conservative run assumes are occupied when detection is skipped
  * (`--source-is-edited`). Burned-in titles sit in the upper third and burned-in
  * captions in the lower-middle — the two places an editor puts them, and the
- * two places ossclip most wants to draw. Assumed regions span the whole clip,
+ * two places clipyk most wants to draw. Assumed regions span the whole clip,
  * because without detection there is no way to know when they are up.
  */
 export const ASSUMED_EDITED_REGIONS: TextRegion[] = [

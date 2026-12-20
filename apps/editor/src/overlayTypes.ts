@@ -7,7 +7,7 @@ import {
   type SceneCue,
   type SrcRange,
   type TimeMap,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { DeletePlan } from "./deleteScene";
 import type { GraphicRect, useEdits } from "./useEdits";
 

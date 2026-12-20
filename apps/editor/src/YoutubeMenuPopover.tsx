@@ -39,7 +39,7 @@ export const YoutubeMenuPopover: React.FC<{
       <div
         ref={popoverRef}
         {...MANUAL_POPOVER_ATTR}
-        className="ossclip-popover ossclip-top-popover"
+        className="clipyk-popover clipyk-top-popover"
         style={topLayerPopoverStyle(pos, menuPopover)}
         role="menu"
         onKeyDown={(e) => {
@@ -51,7 +51,7 @@ export const YoutubeMenuPopover: React.FC<{
       >
         <button
           data-testid="youtube-menu-thumbnail"
-          className="ossclip-menu-item"
+          className="clipyk-menu-item"
           style={menuItem}
           role="menuitem"
           onClick={onThumbnail}
@@ -60,7 +60,7 @@ export const YoutubeMenuPopover: React.FC<{
         </button>
         <button
           data-testid="youtube-menu-seo"
-          className="ossclip-menu-item"
+          className="clipyk-menu-item"
           style={menuItem}
           role="menuitem"
           onClick={onSeo}

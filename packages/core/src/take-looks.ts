@@ -10,7 +10,7 @@ import type { SceneOverride } from "./overrides";
 /**
  * Take looks attached to source time (docs/designs/take-looks-by-source.md).
  *
- * ossclip never stores its takes: each run, and the editor live, rebuilds
+ * clipyk never stores its takes: each run, and the editor live, rebuilds
  * them from the gaps graphics leave and names them by position. A look saved
  * under that positional name moved onto other footage whenever anything
  * renumbered the takes — a cut in front, a graphic added or moved, a kept

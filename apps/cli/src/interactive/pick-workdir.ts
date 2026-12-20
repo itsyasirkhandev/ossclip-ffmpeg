@@ -3,7 +3,7 @@ import type { Candidate } from "./resolve-workdir";
 import { assertInteractive, select, unwrap } from "./prompts";
 
 /**
- * The "several runs under .ossclip" rung. Newest first is already guaranteed
+ * The "several runs under .clipyk" rung. Newest first is already guaranteed
  * by resolveWorkdir; this only renders the choice.
  */
 export async function pickWorkdir(candidates: Candidate[]): Promise<string> {

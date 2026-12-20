@@ -32,7 +32,7 @@ import {
   type Segment,
   type TimeMap,
   type Word,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { addedSkippedRows, previewBaseCues, previewDropCovered } from "./addedGraphics";
 import { rebuildCaptionTrack, type LiveCaptionTrack } from "./liveCaptionTrack";
 import { liveGradeSpec } from "./colorPanel";

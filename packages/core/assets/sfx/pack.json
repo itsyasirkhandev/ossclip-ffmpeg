@@ -1,5 +1,5 @@
 {
-  "name": "ossclip-starter",
+  "name": "clipyk-starter",
   "sounds": [
     { "id": "whoosh-soft", "kind": "sound", "file": "whoosh-soft.mp3", "whenToUse": "A graphic or scene sliding in; gentle transitions between points.", "tags": [], "gain": 0.9, "durationSec": 0.7 },
     { "id": "whoosh-fast", "kind": "sound", "file": "whoosh-fast.mp3", "whenToUse": "Quick cuts, list items landing, fast pace moments.", "tags": [], "gain": 0.9, "durationSec": 0.35 },

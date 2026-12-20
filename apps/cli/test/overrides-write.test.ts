@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { OverrideDocSchema } from "@ossclip/core";
+import { OverrideDocSchema } from "@clipyk/core";
 import { overridesWriteLine, writeOverrideDoc } from "../src/overrides-write";
 
 /**
@@ -38,7 +38,7 @@ describe("writeOverrideDoc — which write may spend the `.bak` (§137)", () => 
   );
 
   const workdir = (): { path: string; bak: string } => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-overrides-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-overrides-"));
     const path = join(dir, "overrides.json");
     writeFileSync(path, DAMAGED);
     writeFileSync(`${path}.bak`, PRE_CUT);
@@ -83,7 +83,7 @@ describe("writeOverrideDoc — which write may spend the `.bak` (§137)", () => 
   });
 
   it("does not invent a `.bak` for a workdir that never had one", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-overrides-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-overrides-"));
     const path = join(dir, "overrides.json");
     // First cut ever applied here: nothing on disk to copy. The write must
     // still land rather than throwing on the missing read.

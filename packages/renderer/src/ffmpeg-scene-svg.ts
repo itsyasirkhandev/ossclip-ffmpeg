@@ -1,5 +1,5 @@
-import type { SceneComponentId, SceneCue, Theme } from "@ossclip/core/browser";
-import { chatBubbles, chatMetrics, fitScale, flowMetrics, graphicSlotFor } from "@ossclip/scenes/geometry";
+import type { SceneComponentId, SceneCue, Theme } from "@clipyk/core/browser";
+import { chatBubbles, chatMetrics, fitScale, flowMetrics, graphicSlotFor } from "@clipyk/scenes/geometry";
 import {
   renderBulletList,
   renderRuleCard,

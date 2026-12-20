@@ -18,7 +18,7 @@ import {
   type FeedbackTranscriptContext,
   type LlmProvider,
   type OverrideDoc,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { captionRegenProvider } from "./caption-regen-panel";
 import type { ChunkRenderWorker } from "./edit-chunk-worker";
 import type { SendFn } from "./edit-http";

@@ -1,5 +1,5 @@
-import type { Theme } from "@ossclip/core/browser";
-import { bulletMetrics, revealMetrics, revealRows } from "@ossclip/scenes/geometry";
+import type { Theme } from "@clipyk/core/browser";
+import { bulletMetrics, revealMetrics, revealRows } from "@clipyk/scenes/geometry";
 import {
   asArray,
   asBoolean,

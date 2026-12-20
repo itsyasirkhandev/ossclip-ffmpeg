@@ -20,7 +20,7 @@ import {
   type FeedbackComment,
   type FeedbackStatus,
   type LlmProvider,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { recordedOutPath } from "./cover";
 import {
   ChunkRenderWorker,

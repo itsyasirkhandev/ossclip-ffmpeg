@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
-import { CONFIG_DIR } from "@ossclip/core";
+import { CONFIG_DIR } from "@clipyk/core";
 
 /**
  * Anonymous opt-out usage telemetry (FINDINGS §134).
@@ -21,14 +21,14 @@ import { CONFIG_DIR } from "@ossclip/core";
 /**
  * The baked-in default is the project's WRITE-ONLY ingest key — public by
  * design (every shipped analytics client carries one; it can only capture,
- * never read), and baked rather than env-read because ossclip is a
+ * never read), and baked rather than env-read because clipyk is a
  * distributed CLI: an end user who installed from npm has no POSTHOG_API_KEY
  * in their environment, so an env-only key would mean telemetry that never
  * reports from exactly the machines it exists to count (§134). The env var
  * still OVERRIDES the default for development against another project.
  *
  * With the key real, the test suite's hermeticity comes from vitest.config.ts
- * exporting OSSCLIP_TELEMETRY=0 into every test process — see the
+ * exporting CLIPYK_TELEMETRY=0 into every test process — see the
  * hermetic-suite tests in telemetry.test.ts. Typed `string`, not the literal,
  * so the `=== POSTHOG_PLACEHOLDER` checks stay ordinary comparisons.
  */
@@ -90,7 +90,7 @@ export type TelemetryOffReason = "placeholder-key" | "env" | "do-not-track" | "c
  * a keyless build can never send (§134's hard-off invariant), an exported env
  * var is the user's word in THIS shell, DO_NOT_TRACK is the ecosystem-wide
  * spelling of the same word, and the config file is the persisted preference.
- * The reason (not just the boolean) exists for `ossclip telemetry status`,
+ * The reason (not just the boolean) exists for `clipyk telemetry status`,
  * which must name the switch that won.
  */
 export function telemetryOffReason(
@@ -99,7 +99,7 @@ export function telemetryOffReason(
   apiKey: string = POSTHOG_KEY,
 ): TelemetryOffReason | null {
   if (apiKey === POSTHOG_PLACEHOLDER) return "placeholder-key";
-  if (["0", "false", "off"].includes(env.OSSCLIP_TELEMETRY ?? "")) return "env";
+  if (["0", "false", "off"].includes(env.CLIPYK_TELEMETRY ?? "")) return "env";
   if (["1", "true"].includes(env.DO_NOT_TRACK ?? "")) return "do-not-track";
   if (state.enabled === false) return "config";
   return null;
@@ -232,13 +232,13 @@ function parseRating(line: string): number | null {
  * floor in the same breath.
  */
 const NOTICE = [
-  "▸ ossclip collects anonymous usage events — command counts, durations, the LLM",
+  "▸ clipyk collects anonymous usage events — command counts, durations, the LLM",
   "  provider name. It NEVER sends your footage, transcripts, file names, paths,",
-  "  or prompts. Turn it off any time: `ossclip telemetry off` or OSSCLIP_TELEMETRY=0.",
+  "  or prompts. Turn it off any time: `clipyk telemetry off` or CLIPYK_TELEMETRY=0.",
   '  Details and the full event list: README, "Telemetry".',
 ].join("\n");
 
-const RATING_PROMPT = "Rate ossclip so far? 1-5, Enter to skip: ";
+const RATING_PROMPT = "Rate clipyk so far? 1-5, Enter to skip: ";
 
 // ---------------------------------------------------------------------------
 // I/O
@@ -403,7 +403,7 @@ function maybeShowNotice(
  * The per-invocation entry point program.ts calls before dispatch. With the
  * placeholder key this returns an inert instance WITHOUT touching disk —
  * shipping keyless must be silent (§134), and it is also what keeps every
- * `buildProgram()` in the test suite from writing ~/.ossclip.
+ * `buildProgram()` in the test suite from writing ~/.clipyk.
  */
 export function bootstrapTelemetry(
   env: NodeJS.ProcessEnv = process.env,
@@ -412,10 +412,10 @@ export function bootstrapTelemetry(
   if (POSTHOG_KEY === POSTHOG_PLACEHOLDER) {
     return new Telemetry(env, defaultTelemetryState());
   }
-  // Env-level off (OSSCLIP_TELEMETRY / DO_NOT_TRACK) returns BEFORE any disk
-  // touch: a run the user switched off must not read or create ~/.ossclip
+  // Env-level off (CLIPYK_TELEMETRY / DO_NOT_TRACK) returns BEFORE any disk
+  // touch: a run the user switched off must not read or create ~/.clipyk
   // state — and it is also what keeps the test suite (which exports
-  // OSSCLIP_TELEMETRY=0 from vitest.config.ts) out of the real home dir.
+  // CLIPYK_TELEMETRY=0 from vitest.config.ts) out of the real home dir.
   if (telemetryDisabled(env, { enabled: true })) {
     return new Telemetry(env, defaultTelemetryState());
   }

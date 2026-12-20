@@ -4,7 +4,7 @@
 // bundles the composition from .tsx at render time, so shipping sources is
 // the design, and tsx runs them. tsx is registered here as a library from
 // this package's own dependencies — a plain `#!/usr/bin/env tsx` shebang
-// would demand a GLOBAL tsx, which a fresh `npm i -g ossclip` does not have.
+// would demand a GLOBAL tsx, which a fresh `npm i -g clipyk` does not have.
 import { register } from "tsx/esm/api";
 
 register();

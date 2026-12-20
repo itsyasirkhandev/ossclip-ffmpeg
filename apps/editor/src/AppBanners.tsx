@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { withStableKeys } from "@ossclip/core/browser";
+import { withStableKeys } from "@clipyk/core/browser";
 import type { AppState } from "./useAppController";
 import {
   AppRenderFailedRow,
@@ -16,7 +16,7 @@ const RenderLogsToggle: React.FC<{
   <button
     type="button"
     data-testid="render-logs-toggle"
-    className="ossclip-btn"
+    className="clipyk-btn"
     style={{ ...ghostButton, padding: "2px 8px" }}
     onClick={onToggle}
     aria-expanded={logsOpen}
@@ -67,7 +67,7 @@ const DismissibleNotice: React.FC<{
   <div data-testid={testId} style={reanchorNotice}>
     {children}
     <button
-      className="ossclip-btn"
+      className="clipyk-btn"
       style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
       onClick={onDismiss}
     >

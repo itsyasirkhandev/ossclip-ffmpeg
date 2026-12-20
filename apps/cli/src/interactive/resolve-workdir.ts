@@ -2,13 +2,13 @@ import { sep as hostSep } from "node:path";
 import { renderCommand } from "./render";
 
 /**
- * Resolving what a user meant by `ossclip edit <path>`.
+ * Resolving what a user meant by `clipyk edit <path>`.
  *
  * The bug this exists for: `produce` writes into
- * `<input dir>/.ossclip/<name>/`, `edit` wants that nested directory, and the
- * old failure — "no render-props.json in <dir> — run `ossclip produce` there
+ * `<input dir>/.clipyk/<name>/`, `edit` wants that nested directory, and the
+ * old failure — "no render-props.json in <dir> — run `clipyk produce` there
  * first" — named a fix the user had already performed. It also pointed away
- * from `ossclip edit` with no argument, which has opened a picker over recent
+ * from `clipyk edit` with no argument, which has opened a picker over recent
  * runs since R17 §83 and would have solved it instantly.
  *
  * Pure by construction: the caller passes a probe record and this decides.
@@ -34,7 +34,7 @@ export interface ProbeFailure {
 export interface WorkdirProbe {
   /** Does `dir` itself hold a render-props.json? */
   isWorkdir: boolean;
-  /** Directories under `dir/.ossclip/` that hold a render-props.json. */
+  /** Directories under `dir/.clipyk/` that hold a render-props.json. */
   candidates: Candidate[];
   /**
    * Absent when the path was read fine. The probe carries the fact; the
@@ -56,7 +56,7 @@ export function resolveWorkdir(
   sep: string = hostSep,
 ): Resolution {
   // Checked BEFORE descending: a workdir that happens to contain its own
-  // .ossclip must not be skipped in favour of its children.
+  // .clipyk must not be skipped in favour of its children.
   if (probe.isWorkdir) return { kind: "resolved", workdir: dir, via: "direct" };
 
   const newestFirst = [...probe.candidates].sort((a, b) => b.mtimeMs - a.mtimeMs);
@@ -66,7 +66,7 @@ export function resolveWorkdir(
   }
   if (newestFirst.length > 1) return { kind: "choose", candidates: newestFirst };
 
-  // Before the layout explanation, because "no ossclip output under X — run
+  // Before the layout explanation, because "no clipyk output under X — run
   // produce" is a lie in both of these cases, and it is the exact lie this
   // branch exists to kill. A typo'd path was told to produce into
   // `<the typo>/your-video.mp4`, a path that can never exist; an unreadable
@@ -77,7 +77,7 @@ export function resolveWorkdir(
       message:
         `no such path: ${dir}\n\n` +
         `  Nothing of yours is there to edit — check the spelling.\n\n` +
-        `  Or pick from recent runs:   ossclip edit`,
+        `  Or pick from recent runs:   clipyk edit`,
     };
   }
   if (probe.reason === "unreadable") {
@@ -93,11 +93,11 @@ export function resolveWorkdir(
   return {
     kind: "none",
     message:
-      `no ossclip output under ${dir}\n\n` +
-      `  produce writes into <video's folder>${sep}.ossclip${sep}<name>${sep} —\n` +
+      `no clipyk output under ${dir}\n\n` +
+      `  produce writes into <video's folder>${sep}.clipyk${sep}<name>${sep} —\n` +
       `  that nested folder is what \`edit\` wants, not the folder you ran produce in.\n\n` +
-      `  Produce one:                ossclip produce ${dir}${sep}your-video.mp4\n` +
-      `  Or pick from recent runs:   ossclip edit`,
+      `  Produce one:                clipyk produce ${dir}${sep}your-video.mp4\n` +
+      `  Or pick from recent runs:   clipyk edit`,
   };
 }
 
@@ -108,7 +108,7 @@ export function resolveWorkdir(
  * argument — an unquoted list defeats the only thing this branch is for.
  *
  * `command` is the subcommand the user actually ran: this ladder is shared
- * with `ossclip cover`, and printing `ossclip edit <path>` to someone who
+ * with `clipyk cover`, and printing `clipyk edit <path>` to someone who
  * typed `cover` sends them to a different command than the one they wanted.
  * Defaults to "edit", the only caller when this was written.
  */

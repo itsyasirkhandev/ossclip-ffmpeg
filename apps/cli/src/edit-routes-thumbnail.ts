@@ -14,7 +14,7 @@ import {
   portraitMimeType,
   thumbnailImageCacheName,
   type ThumbnailConcept,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { SIDE_IMAGE_SUBDIR } from "./paths";
 import { PORTRAIT_OVERRIDE_BASENAME, portraitExtensionForMime } from "./portrait-override";
 import {

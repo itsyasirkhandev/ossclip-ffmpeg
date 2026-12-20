@@ -1,6 +1,6 @@
 import React from "react";
 import type { PlayerRef } from "@remotion/player";
-import { ADDED_OFFERED, type AddedOffered, type SceneCue } from "@ossclip/core/browser";
+import { ADDED_OFFERED, type AddedOffered, type SceneCue } from "@clipyk/core/browser";
 import { ADD_TYPE_COPY } from "./graphicEditorModel";
 import {
   colHead,

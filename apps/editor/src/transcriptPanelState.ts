@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { CaptionLine } from "@ossclip/core/browser";
+import type { CaptionLine } from "@clipyk/core/browser";
 import type { AddGraphicWord } from "./addedGraphics";
 import type { useEdits } from "./useEdits";
 import type { DeleteWordsPlan } from "./deleteWords";

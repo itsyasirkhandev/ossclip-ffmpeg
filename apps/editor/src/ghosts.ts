@@ -5,7 +5,7 @@ import {
   type OverrideDoc,
   type SceneCue,
   type TimeMap,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * Deleted cues, split-aware, at their override-applied timing.

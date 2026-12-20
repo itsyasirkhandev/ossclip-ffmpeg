@@ -7,7 +7,7 @@ import { CONFIG_DIR } from "./config";
 import { autoMatchableName } from "./overlay-match";
 
 /**
- * The global overlay library — `~/.ossclip/library/` — discovered and grown.
+ * The global overlay library — `~/.clipyk/library/` — discovered and grown.
  * The `lut-library.ts` / `sfx-pack.ts` shape: the loader is a thin fs layer
  * that never throws and reports per-file issues, because `library.json` is
  * hand-editable user input and one typo must cost one logo, not the produce
@@ -61,7 +61,7 @@ export const LibraryEntrySchema: z.ZodType<LibraryEntry> = z.object({
   sound: z.string().min(1).nullable().optional(),
 });
 
-/** Where the library lives: `~/.ossclip/library/`. */
+/** Where the library lives: `~/.clipyk/library/`. */
 export function userLibraryDir(): string {
   return join(CONFIG_DIR, "library");
 }

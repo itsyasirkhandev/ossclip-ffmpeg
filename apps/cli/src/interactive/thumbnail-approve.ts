@@ -6,7 +6,7 @@ import {
   type GenerateThumbnailImageOptions,
   type ThumbnailConcept,
   type ThumbnailConceptApproved,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { openInViewer } from "../open";
 import { clackUnwrappedPrompts, type UnwrappedPrompts } from "./prompts";
 

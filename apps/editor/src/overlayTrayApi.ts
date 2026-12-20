@@ -1,5 +1,5 @@
 import { resolveEditorAssetUrl } from "./appTypes";
-import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
+import type { OverlayEntrySnapshot } from "@clipyk/core/browser";
 import type { LibraryEntryMeta, LibraryPreview, PasteSource } from "./overlayTrayModel";
 
 export type IconifyScope = "logos" | "all";

@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import { probeWorkdir } from "../src/interactive/workdir-probe";
 
-const scratch = (): string => mkdtempSync(join(tmpdir(), "ossclip-probe-"));
+const scratch = (): string => mkdtempSync(join(tmpdir(), "clipyk-probe-"));
 
 const makeRun = (root: string, name: string): string => {
-  const dir = join(root, ".ossclip", name);
+  const dir = join(root, ".clipyk", name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "render-props.json"), "{}");
   return dir;
@@ -22,7 +22,7 @@ describe("probeWorkdir", () => {
     expect(probe.isWorkdir).toBe(true);
   });
 
-  it("finds runs nested under .ossclip", async () => {
+  it("finds runs nested under .clipyk", async () => {
     const root = scratch();
     const a = makeRun(root, "take-aaa");
     const b = makeRun(root, "take-bbb");
@@ -43,10 +43,10 @@ describe("probeWorkdir", () => {
     expect(probe.candidates.map((c) => c.path)).toEqual([run]);
   });
 
-  it("ignores .ossclip children that never finished producing", async () => {
+  it("ignores .clipyk children that never finished producing", async () => {
     const root = scratch();
     const good = makeRun(root, "take-good");
-    mkdirSync(join(root, ".ossclip", "take-halfdone"), { recursive: true });
+    mkdirSync(join(root, ".clipyk", "take-halfdone"), { recursive: true });
     const { probe } = await probeWorkdir(root);
     expect(probe.candidates.map((c) => c.path)).toEqual([good]);
   });
@@ -61,7 +61,7 @@ describe("probeWorkdir", () => {
     });
   });
 
-  it("reports a readable folder with no .ossclip as no failure at all", async () => {
+  it("reports a readable folder with no .clipyk as no failure at all", async () => {
     const { probe } = await probeWorkdir(scratch());
     expect(probe).toEqual({ isWorkdir: false, candidates: [] });
   });
@@ -72,11 +72,11 @@ describe("probeWorkdir", () => {
   // Windows (no POSIX permission bits — chmod 0o000 does not deny access
   // there, so the EACCES state under test cannot be staged at all).
   it.skipIf(process.getuid?.() === 0 || process.platform === "win32")(
-    "reports an unreadable .ossclip as unreadable, not as missing output",
+    "reports an unreadable .clipyk as unreadable, not as missing output",
     async () => {
       const root = scratch();
       makeRun(root, "take-aaa");
-      chmodSync(join(root, ".ossclip"), 0o000);
+      chmodSync(join(root, ".clipyk"), 0o000);
       try {
         const { probe } = await probeWorkdir(root);
         expect(probe.candidates).toEqual([]);
@@ -85,7 +85,7 @@ describe("probeWorkdir", () => {
       } finally {
         // Leaving it at 000 makes the OS's tmp reaper — and any later run of
         // this suite — unable to clean the tree up.
-        chmodSync(join(root, ".ossclip"), 0o755);
+        chmodSync(join(root, ".clipyk"), 0o755);
       }
     },
   );

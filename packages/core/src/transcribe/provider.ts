@@ -1,7 +1,7 @@
 import type { Transcript, Word } from "../schema";
 
 /**
- * The seam between ossclip and any transcription backend (2026-09-01, the
+ * The seam between clipyk and any transcription backend (2026-09-01, the
  * weak-CPU field report: whisper is the dominant cost on an i3 2nd gen, and a
  * free remote tier makes it disappear). Two implementations today —
  * whisper.cpp on the box (`whisper-cli.ts`) and any OpenAI-compatible

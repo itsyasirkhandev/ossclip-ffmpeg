@@ -5,18 +5,18 @@ import { join } from "node:path";
 import { z } from "zod/v4";
 
 /**
- * A phrase every ossclip planner prompt carries and a person's own chat
+ * A phrase every clipyk planner prompt carries and a person's own chat
  * almost never does. Both CLI providers build their prompt from this constant,
  * so the Claude backlog detector cannot drift from what they send.
  */
-export const OSSCLIP_PROMPT_MARKER = "No markdown fences, no commentary, no tool use";
+export const CLIPYK_PROMPT_MARKER = "No markdown fences, no commentary, no tool use";
 
 /**
- * `OSSCLIP_KEEP_LLM_SESSIONS=1` keeps CLI sessions for debugging. Parsed
+ * `CLIPYK_KEEP_LLM_SESSIONS=1` keeps CLI sessions for debugging. Parsed
  * strictly so a typo never silently re-enables session clutter.
  */
 export function keepLlmSessions(env: NodeJS.ProcessEnv): boolean {
-  return z.enum(["1", "true"]).safeParse(env.OSSCLIP_KEEP_LLM_SESSIONS?.trim().toLowerCase())
+  return z.enum(["1", "true"]).safeParse(env.CLIPYK_KEEP_LLM_SESSIONS?.trim().toLowerCase())
     .success;
 }
 
@@ -155,7 +155,7 @@ function deleteAgyIndexRows(
 }
 
 async function rewriteFileAtomic(path: string, content: string | Uint8Array): Promise<void> {
-  const tmp = `${path}.ossclip-${process.pid}.tmp`;
+  const tmp = `${path}.clipyk-${process.pid}.tmp`;
   await writeFile(tmp, content, { mode: 0o600 });
   await rename(tmp, path);
 }
@@ -189,7 +189,7 @@ async function pruneAgyFilesAndHistory(
 }
 
 /**
- * Delete conversations agy saved for ossclip's own calls. Best effort: never
+ * Delete conversations agy saved for clipyk's own calls. Best effort: never
  * throws, and all-or-nothing around the index so an unknown layout or locked
  * DB leaves the store untouched.
  */
@@ -228,8 +228,8 @@ function extractUserMessageText(content: unknown): string {
     .join("");
 }
 
-function isOssclipClaudeUserLine(line: string): boolean {
-  if (!line.includes(OSSCLIP_PROMPT_MARKER)) return false;
+function isClipykClaudeUserLine(line: string): boolean {
+  if (!line.includes(CLIPYK_PROMPT_MARKER)) return false;
   try {
     const row = JSON.parse(line) as {
       type?: unknown;
@@ -237,17 +237,17 @@ function isOssclipClaudeUserLine(line: string): boolean {
       message?: { role?: unknown; content?: unknown };
     };
     if (row.type !== "user" || row.entrypoint !== "sdk-cli") return false;
-    return extractUserMessageText(row.message?.content).includes(OSSCLIP_PROMPT_MARKER);
+    return extractUserMessageText(row.message?.content).includes(CLIPYK_PROMPT_MARKER);
   } catch {
     return false;
   }
 }
 
 /**
- * Whether a Claude Code session JSONL is one of ossclip's calls. Requires both
- * `sdk-cli` entrypoint and `OSSCLIP_PROMPT_MARKER` in a user message.
+ * Whether a Claude Code session JSONL is one of clipyk's calls. Requires both
+ * `sdk-cli` entrypoint and `CLIPYK_PROMPT_MARKER` in a user message.
  */
-export function isOssclipClaudeSession(jsonl: string): boolean {
+export function isClipykClaudeSession(jsonl: string): boolean {
   if (!jsonl.includes('"entrypoint":"sdk-cli"')) return false;
-  return jsonl.split("\n").some(isOssclipClaudeUserLine);
+  return jsonl.split("\n").some(isClipykClaudeUserLine);
 }

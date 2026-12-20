@@ -5,7 +5,7 @@ import { esc } from "./export-xmeml-util";
 import type { Production, Segment } from "./schema";
 
 /**
- * FCPXML 1.10 marker export — the file format half of `ossclip analyse`
+ * FCPXML 1.10 marker export — the file format half of `clipyk analyse`
  * (next-directions §2; design doc 2026-08-12-analyse-fcpxml-export-design.md).
  * Pure by the house split: Production in, XML string out; the CLI owns the
  * file write. The document is a project whose single asset-clip is the
@@ -103,8 +103,8 @@ export function buildFcpxmlMarkers(production: Production): string {
     </asset>
   </resources>
   <library>
-    <event name="ossclip">
-      <project name="${esc(`${name} — ossclip markers`)}">
+    <event name="clipyk">
+      <project name="${esc(`${name} — clipyk markers`)}">
         <sequence format="r1" duration="${dur}" tcStart="0/${fd.den}s">
           <spine>
             <asset-clip ref="r2" offset="0/${fd.den}s" name="${esc(name)}" start="0/${fd.den}s" duration="${dur}" format="r1">

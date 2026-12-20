@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
 import { Player, type PlayerRef } from "@remotion/player";
 import type { AnyZodObject } from "remotion";
-import type { SceneCue } from "@ossclip/core/browser";
-import { ProductionComposition } from "@ossclip/renderer/composition";
+import type { SceneCue } from "@clipyk/core/browser";
+import { ProductionComposition } from "@clipyk/renderer/composition";
 import { addPreviewCue } from "./addedGraphics";
 import { GraphicEditorModal } from "./GraphicEditorModal";
 import { previousGraphicEndSec } from "./graphicEditorModel";

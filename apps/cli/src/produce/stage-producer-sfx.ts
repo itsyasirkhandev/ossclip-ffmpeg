@@ -18,7 +18,7 @@ import {
   type SfxValidationIssue,
   type TimeMap,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { PhaseTimer } from "../phase-timing";
 import { SfxPlanCacheSchema, priorSfxPlan, sfxCacheKey } from "./cache-keys";
 import { resolveAudioEnhance, resolveSfx, resolveSfxLevel } from "./flag-resolvers";

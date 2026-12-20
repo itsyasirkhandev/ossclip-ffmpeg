@@ -3,12 +3,12 @@ import {
   type CaptionThemeId,
   type CaptionWord,
   type Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   resolveCaptionThemeSpec,
   type ActiveWordPillSpec,
   type CaptionThemeSpec,
-} from "@ossclip/scenes";
+} from "@clipyk/scenes";
 
 export interface AssStyleMetrics {
   fontSize: number;

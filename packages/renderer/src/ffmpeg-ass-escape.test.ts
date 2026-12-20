@@ -51,7 +51,7 @@ describe("escapeFilterPath & assFilterExpr", () => {
   });
 
   it.skipIf(!hasFfmpeg())("renders an ASS file inside a ttl=63d directory via real ffmpeg", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-ttl=63d-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-ttl=63d-"));
     try {
       const assPath = join(dir, "subtitles.ass");
       writeFileSync(assPath, MINIMAL_ASS, "utf8");

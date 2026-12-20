@@ -6,7 +6,7 @@ are copied unmodified from [ScreenArc](https://github.com/tamnguyenvan/screenarc
 GNU General Public License v3.0 — the full text is in `LICENSE` beside this
 file.
 
-They are redistributed here as an unmodified aggregate alongside ossclip's
+They are redistributed here as an unmodified aggregate alongside clipyk's
 own work; no ScreenArc code is included. Selecting one in the editor stages it
 into the project's render directory on every `produce` run, exactly like a
 picked image.

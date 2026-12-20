@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { applySnap, snapTargets } from "../src/timing";
-import type { SceneCue } from "@ossclip/core/browser";
+import type { SceneCue } from "@clipyk/core/browser";
 
 describe("snapTargets", () => {
   it("includes neighbour cue edges, the playhead, and the clip bounds", () => {

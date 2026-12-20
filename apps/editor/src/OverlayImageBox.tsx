@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { OverlayRect } from "@ossclip/core/browser";
+import type { OverlayRect } from "@clipyk/core/browser";
 import { guideSnap, THRESHOLD_FRAC, type Guide, type SafeArea } from "./guides";
 import {
   canvasBoxFor,

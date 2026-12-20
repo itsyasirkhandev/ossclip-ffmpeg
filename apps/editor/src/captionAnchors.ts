@@ -11,7 +11,7 @@ import {
   type CaptionLine,
   type KeptSpan,
   type OverrideDoc,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * The parts of `render-props.json` the caption repair reads. Deliberately NOT

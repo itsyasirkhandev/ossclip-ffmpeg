@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { basename, isAbsolute, join, resolve } from "node:path";
-import { wallpaperFile, wallpaperIndex, type OverrideDoc } from "@ossclip/core";
+import { wallpaperFile, wallpaperIndex, type OverrideDoc } from "@clipyk/core";
 import { resolveEditorPageDir } from "../edit-http";
 import { SIDE_IMAGE_SUBDIR } from "../paths";
 import { frameWallpaperSource } from "./flag-resolvers";

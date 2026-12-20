@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { OverlayRectSchema } from "@ossclip/core";
-import { safeAreaFor } from "@ossclip/scenes/geometry";
+import { OverlayRectSchema } from "@clipyk/core";
+import { safeAreaFor } from "@clipyk/scenes/geometry";
 import {
   canvasBoxFor,
   handPlacedStartRect,

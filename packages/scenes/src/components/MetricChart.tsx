@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { MetricChartProps, type Theme } from "@ossclip/core/browser";
+import { MetricChartProps, type Theme } from "@clipyk/core/browser";
 import { pop, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type FittedSceneProps } from "../editable";
 

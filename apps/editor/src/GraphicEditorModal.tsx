@@ -1,6 +1,6 @@
 import React, { useId } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { AddedOffered, SceneCue, SceneTiming, TimeMap, Word } from "@ossclip/core/browser";
+import type { AddedOffered, SceneCue, SceneTiming, TimeMap, Word } from "@clipyk/core/browser";
 import type { AddGraphicCheck } from "./addedGraphics";
 import { GraphicEditorForm } from "./GraphicEditorForm";
 import { useGraphicEditorController, type GraphicEditorController } from "./graphicEditorHooks";
@@ -119,7 +119,7 @@ const GraphicEditorFooter: React.FC<{
       <button
         type="button"
         data-testid="graphic-editor-cancel"
-        className="ossclip-btn ossclip-btn-ghost"
+        className="clipyk-btn clipyk-btn-ghost"
         onClick={onClose}
         title="Close (Esc)"
       >
@@ -129,7 +129,7 @@ const GraphicEditorFooter: React.FC<{
         <button
           type="button"
           data-testid="graphic-editor-save"
-          className="ossclip-btn ossclip-btn-primary"
+          className="clipyk-btn clipyk-btn-primary"
           disabled={blocker !== null}
           aria-describedby={footId}
           title={blocker ?? undefined}

@@ -7,7 +7,7 @@ import { parseFfmpegProgress, type FfmpegProgress } from "./progress";
 import type { Probe } from "../schema";
 
 /**
- * Delivery encode for `ossclip publish` (2026-08-29 handoff, item 1).
+ * Delivery encode for `clipyk publish` (2026-08-29 handoff, item 1).
  *
  * The first real multi-platform publish uploaded the MASTER render — 589MB at
  * ~56 Mbps after `--resolution auto` kept the 4K source's pixels — and failed

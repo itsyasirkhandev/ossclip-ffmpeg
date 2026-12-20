@@ -1,6 +1,6 @@
 /* UI motion rules: CSS transitions and @starting-style entrances gated by reduced-motion and fine-pointer hover. */
 
-.ossclip-btn {
+.clipyk-btn {
   transition:
     background-color 140ms var(--ease-out),
     border-color 140ms var(--ease-out),
@@ -8,11 +8,11 @@
     transform 150ms var(--ease-out);
 }
 
-.ossclip-btn:active:not(:disabled) {
+.clipyk-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
-.ossclip-modal-panel {
+.clipyk-modal-panel {
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
@@ -21,25 +21,25 @@
 }
 
 @starting-style {
-  .ossclip-modal-panel[open] {
+  .clipyk-modal-panel[open] {
     opacity: 0;
     transform: scale(0.98) translateY(8px);
   }
 }
 
-.ossclip-modal-instant,
-.ossclip-modal-instant[open] {
+.clipyk-modal-instant,
+.clipyk-modal-instant[open] {
   transition: none;
 }
 
 @starting-style {
-  .ossclip-modal-instant[open] {
+  .clipyk-modal-instant[open] {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
 }
 
-.ossclip-popover {
+.clipyk-popover {
   transform-origin: var(--transform-origin, top left);
   opacity: 1;
   transform: translateY(0) scale(1);
@@ -49,13 +49,13 @@
 }
 
 @starting-style {
-  .ossclip-popover {
+  .clipyk-popover {
     opacity: 0;
     transform: translateY(-4px) scale(0.97);
   }
 }
 
-.ossclip-drawer {
+.clipyk-drawer {
   opacity: 1;
   transform: scale(1) translateY(0);
   transition:
@@ -64,68 +64,68 @@
 }
 
 @starting-style {
-  .ossclip-drawer {
+  .clipyk-drawer {
     opacity: 0;
     transform: scale(0.98) translateY(8px);
   }
 }
 
-.ossclip-context-menu {
+.clipyk-context-menu {
   transform-origin: var(--transform-origin, top left);
 }
 
-.ossclip-resize-handle {
+.clipyk-resize-handle {
   transition: background-color 150ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .ossclip-resize-handle:hover {
+  .clipyk-resize-handle:hover {
     background-color: var(--accent-select);
   }
 }
 
-.ossclip-resize-handle:focus-visible {
+.clipyk-resize-handle:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: -1px;
   background-color: var(--accent-select);
 }
 
-.ossclip-progress-fill {
+.clipyk-progress-fill {
   transition: transform 240ms var(--ease-out);
 }
 
-.ossclip-swatch-btn {
+.clipyk-swatch-btn {
   transition: transform 120ms var(--ease-out);
 }
 
-.ossclip-swatch-btn:active:not(:disabled) {
+.clipyk-swatch-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ossclip-resize-handle,
-  .ossclip-progress-fill,
-  .ossclip-swatch-btn {
+  .clipyk-resize-handle,
+  .clipyk-progress-fill,
+  .clipyk-swatch-btn {
     transition: none;
   }
 
-  .ossclip-modal-panel,
-  .ossclip-popover,
-  .ossclip-drawer {
+  .clipyk-modal-panel,
+  .clipyk-popover,
+  .clipyk-drawer {
     transition: opacity 150ms var(--ease-out);
   }
 
   @starting-style {
-    .ossclip-modal-panel[open],
-    .ossclip-popover,
-    .ossclip-drawer {
+    .clipyk-modal-panel[open],
+    .clipyk-popover,
+    .clipyk-drawer {
       opacity: 0;
       transform: none;
     }
   }
 }
 
-.ossclip-ai-working-dot {
+.clipyk-ai-working-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
@@ -136,7 +136,7 @@
 
 /* Top-layer popovers override UA [popover] centering (`inset: 0; margin: auto`)
  * so JS-computed viewport coordinates place them adjacent to their anchor. */
-.ossclip-top-popover {
+.clipyk-top-popover {
   position: fixed;
   inset: auto;
   margin: 0;

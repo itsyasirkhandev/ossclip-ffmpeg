@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { SceneCue } from "@ossclip/core";
+import type { SceneCue } from "@clipyk/core";
 import {
   CAPTION_HALF_BAND,
   DEFAULT_FACE,
@@ -20,7 +20,7 @@ import {
   LayoutSchema,
   SCENE_REGISTRY,
   SceneComponentIdSchema,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 const cue = (layout: SceneCue["layout"], startSec: number, endSec: number): SceneCue => ({
   id: `${layout}-${startSec}`,

@@ -1,12 +1,12 @@
 ---
 name: custom-video-graphics
-description: Design and render custom, topic-driven animated video graphics from scratch using yoga-layout, @napi-rs/canvas, and ffmpeg inside ossclip-ffmpeg. Use whenever asked to create custom explainer animations, motion graphics, 3D isometric architecture stories, animated benchmark tables or bar charts with multiplier callouts, milestone timelines with counting spans, or topic-tailored video overlays from a script, repo, or reference clip.
+description: Design and render custom, topic-driven animated video graphics from scratch using yoga-layout, @napi-rs/canvas, and ffmpeg inside clipyk. Use whenever asked to create custom explainer animations, motion graphics, 3D isometric architecture stories, animated benchmark tables or bar charts with multiplier callouts, milestone timelines with counting spans, or topic-tailored video overlays from a script, repo, or reference clip.
 ---
 # Custom Video Graphics
 
-A self-contained workflow for designing, laying out, animating, and verifying custom motion-graphics videos from scratch using `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg` inside `ossclip-ffmpeg`.
+A self-contained workflow for designing, laying out, animating, and verifying custom motion-graphics videos from scratch using `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg` inside `clipyk`.
 
-## Repo Integration Rules (`ossclip-ffmpeg`)
+## Repo Integration Rules (`clipyk`)
 
 Choose the lightest integration path that fits the topic and visual complexity:
 
@@ -26,8 +26,8 @@ Choose the lightest integration path that fits the topic and visual complexity:
      - `packages/renderer/src/yoga-canvas-primitives.ts` for Yoga flex helpers, text measurement, rounded panels, and font registration (`ensureCanvasFonts`).
      - `packages/renderer/src/isometric-story-primitives.ts` for dark-mode isometric cards, dialogue bubbles, and meters.
      - `packages/renderer/src/isometric-diagram-render.ts` (`buildFfmpegRawPipeArgs`) for streaming raw RGBA frames into `ffmpeg`.
-     - `@ossclip/core/browser` (`defaultTheme`) for shared theme tokens.
-   - Composite custom `.mp4` / alpha `.mov` clips into the final edit via `ffmpeg` (`overlay` / `concat`) or expose them as a new `SceneComponentId` in `@ossclip/core` + `@ossclip/renderer` when the pattern should be reusable by `ve produce`.
+     - `@clipyk/core/browser` (`defaultTheme`) for shared theme tokens.
+   - Composite custom `.mp4` / alpha `.mov` clips into the final edit via `ffmpeg` (`overlay` / `concat`) or expose them as a new `SceneComponentId` in `@clipyk/core` + `@clipyk/renderer` when the pattern should be reusable by `ve produce`.
 
 ## Core Workflow
 

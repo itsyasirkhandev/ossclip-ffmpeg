@@ -1,9 +1,9 @@
 @echo off
-cd /d "C:\Users\Admin\Desktop\ossclip"
+cd /d "C:\Users\Admin\Desktop\clipyk"
 echo ===================================================
-echo   ossclip Combine ^& Produce Wizard
+echo   clipyk Combine ^& Produce Wizard
 echo ===================================================
-pnpm ossclip combine %*
+pnpm clipyk combine %*
 if %ERRORLEVEL% NEQ 0 (
   echo.
   pause

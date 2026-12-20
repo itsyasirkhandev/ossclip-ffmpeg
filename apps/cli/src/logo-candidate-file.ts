@@ -13,7 +13,7 @@
  * inside `<workdir>/logo-candidates/` so a schema change cannot loosen it.
  */
 import { isAbsolute, join, relative, resolve } from "node:path";
-import { ProductionOverlaysSchema } from "@ossclip/core";
+import { ProductionOverlaysSchema } from "@clipyk/core";
 import { LOGO_CANDIDATES_DIR } from "./logo-finder";
 
 /** The one error both candidate routes answer with (Task 6 ruling, verbatim). */

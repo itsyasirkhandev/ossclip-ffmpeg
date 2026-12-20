@@ -224,16 +224,16 @@ export const FontCombobox: React.FC<{
         <div
           ref={popoverRef}
           {...MANUAL_POPOVER_ATTR}
-          className="ossclip-popover ossclip-top-popover"
+          className="clipyk-popover clipyk-top-popover"
           style={popoverPlacementStyle(pos, anchorWidth, isOpen)}
         >
-          <ul {...getMenuProps()} className="ossclip-scroll-list" style={{ ...list, maxHeight: listMaxHeight }}>
+          <ul {...getMenuProps()} className="clipyk-scroll-list" style={{ ...list, maxHeight: listMaxHeight }}>
             {isOpen
               ? items.map((item, index) => (
                   <li
                     key={item.name}
                     {...getItemProps({ item, index })}
-                    className="ossclip-menu-item"
+                    className="clipyk-menu-item"
                     style={{
                       ...itemRow,
                       ...(highlightedIndex === index ? itemActive : null),

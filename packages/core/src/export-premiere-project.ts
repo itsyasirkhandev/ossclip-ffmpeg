@@ -360,7 +360,7 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
       (m) =>
         `    <marker>\n` +
         `      <name>${esc(m.label)}</name>\n` +
-        `      <comment>ossclip detected pause - kept, below the cut bar</comment>\n` +
+        `      <comment>clipyk detected pause - kept, below the cut bar</comment>\n` +
         `      <in>${toFrames(m.start)}</in>\n` +
         `      <out>${Math.max(toFrames(m.start) + 1, toFrames(m.end))}</out>\n` +
         `    </marker>`,
@@ -370,8 +370,8 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
 <xmeml version="4">
-  <sequence id="ossclip-project">
-    <name>${name} - ossclip cut</name>
+  <sequence id="clipyk-project">
+    <name>${name} - clipyk cut</name>
     <duration>${durFrames}</duration>
 ${rateXml("    ")}
     <timecode>

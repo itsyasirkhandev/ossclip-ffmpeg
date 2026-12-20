@@ -28,7 +28,7 @@ const AppErrorScreen: React.FC<{
       </h1>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         style={{ marginTop: 16, alignSelf: "flex-start" }}
         onClick={onRetry}
       >
@@ -53,7 +53,7 @@ const AppLoadingScreen: React.FC<{
       />
     ) : (
       <main style={stateScreen} role="status" aria-live="polite">
-        <span className="ossclip-spin" aria-hidden />
+        <span className="clipyk-spin" aria-hidden />
         <span style={{ color: "var(--text-muted)" }}>Loading production…</span>
       </main>
     )}
@@ -157,8 +157,8 @@ export const App: React.FC = () => {
   );
 
   return (
-    <div className="ossclip-shell" style={shell}>
-      <a href="#editor-main" className="ossclip-skip-link">
+    <div className="clipyk-shell" style={shell}>
+      <a href="#editor-main" className="clipyk-skip-link">
         Skip to editor
       </a>
       <AppTopBar s={s} live={live} />

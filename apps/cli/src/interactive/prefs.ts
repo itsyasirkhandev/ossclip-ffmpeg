@@ -1,4 +1,4 @@
-import type { OpenEditorPref } from "@ossclip/core";
+import type { OpenEditorPref } from "@clipyk/core";
 
 export type OpenEditorDecision = "open" | "skip" | "ask";
 
@@ -21,8 +21,8 @@ export function decideOpenEditor(i: {
   if (i.flag === true) return "open";
   if (i.flag === false) return "skip";
   // Above the stored preference, not below it: a persisted "always" (or
-  // OSSCLIP_OPEN_EDITOR=always) is not a per-run instruction, and starting a
-  // long-lived edit server in `ossclip produce take.mp4 > build.log 2>&1`
+  // CLIPYK_OPEN_EDITOR=always) is not a per-run instruction, and starting a
+  // long-lived edit server in `clipyk produce take.mp4 > build.log 2>&1`
   // holds the event loop open with nobody there to see it or close it. Only
   // the explicit flag above may do that.
   if (!i.interactive) return "skip";

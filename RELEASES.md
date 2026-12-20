@@ -1,4 +1,4 @@
-# Releasing ossclip
+# Releasing clipyk
 
 The authoritative runbook. Written after 0.1.16, whose release run had to
 reconstruct all of this from CLAUDE.md + eleven releases of git history —
@@ -10,25 +10,25 @@ Four packages move in **lockstep** — one version, one bump commit:
 
 | Package             | Directory            |
 | ------------------- | -------------------- |
-| `ossclip`           | `apps/cli`           |
-| `@ossclip/core`     | `packages/core`      |
-| `@ossclip/renderer` | `packages/renderer`  |
-| `@ossclip/scenes`   | `packages/scenes`    |
+| `clipyk`           | `apps/cli`           |
+| `@clipyk/core`     | `packages/core`      |
+| `@clipyk/renderer` | `packages/renderer`  |
+| `@clipyk/scenes`   | `packages/scenes`    |
 
 Cross-dependencies use `workspace:*`, so bumping the four `version` fields is
 the whole edit — no cross-version strings to chase.
 
 `apps/editor` stays at `0.0.1` forever: it is not published standalone. The
-CLI's `prepack` builds it (`pnpm --filter @ossclip/editor build`) and ships
-the output inside the `ossclip` tarball as `editor-dist/` — expect that build
+CLI's `prepack` builds it (`pnpm --filter @clipyk/editor build`) and ships
+the output inside the `clipyk` tarball as `editor-dist/` — expect that build
 to run during publish.
 
-This repo (`AhsanAyaz/ossclip`) **is** the public repo. No subtree mirrors,
+This repo (`AhsanAyaz/clipyk`) **is** the public repo. No subtree mirrors,
 no separate release repo.
 
 ## The order (bump LAST)
 
-The 0.1.4 → 0.1.5 lesson, permanently: the fix for `ossclip edit` crashing on
+The 0.1.4 → 0.1.5 lesson, permanently: the fix for `clipyk edit` crashing on
 Windows/Linux landed one commit *after* the version bump, so npm shipped the
 crash to every non-macOS user for the life of the release. The bump commit is
 the LAST commit before publishing, and nothing lands between it and the tag.
@@ -89,14 +89,14 @@ the LAST commit before publishing, and nothing lands between it and the tag.
 6. **Verify** — the release is not done until all of these hold:
 
    ```sh
-   npm view ossclip version              # → 0.1.X (check all four packages)
+   npm view clipyk version              # → 0.1.X (check all four packages)
    curl -s -o /dev/null -w "%{http_code}" \
-     https://github.com/AhsanAyaz/ossclip/releases/tag/v0.1.X   # → 200
+     https://github.com/itsyasirkhandev/clipyk/releases/tag/v0.1.X   # → 200
    ```
 
 ## Invariants worth re-checking per release
 
-- The npm page (npmjs.com/package/ossclip) renders `apps/cli/README.md` from
+- The npm page (npmjs.com/package/clipyk) renders `apps/cli/README.md` from
   the published tarball — README changes only appear after a publish.
 - The telemetry key baked in `apps/cli/src/telemetry.ts` is the write-only
   PostHog ingest key (EU). If it ever rotates, rotate before the bump commit

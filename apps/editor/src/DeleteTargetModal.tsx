@@ -61,7 +61,7 @@ export function DeleteTargetModal<T extends string>({
           <button
             type="button"
             data-testid={cancelTestId}
-            className="ossclip-btn ossclip-btn-ghost"
+            className="clipyk-btn clipyk-btn-ghost"
             onClick={onCancel}
           >
             Cancel
@@ -70,7 +70,7 @@ export function DeleteTargetModal<T extends string>({
             ref={confirmRef}
             type="submit"
             data-testid={confirmTestId}
-            className="ossclip-btn ossclip-btn-danger"
+            className="clipyk-btn clipyk-btn-danger"
           >
             {confirmLabel}
           </button>

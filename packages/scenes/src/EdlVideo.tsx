@@ -1,9 +1,9 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import type { KeptSpan, ResolvedRedaction } from "@ossclip/core/browser";
+import type { KeptSpan, ResolvedRedaction } from "@clipyk/core/browser";
 import { frameWindow, playableSpans } from "./frames";
 import { gainAtSec, type GainSegment } from "./edl-audio";
-import { withStableKeys } from "@ossclip/core/browser";
+import { withStableKeys } from "@clipyk/core/browser";
 import { punchScalesFor, type PunchPlan } from "./punch-plan";
 import { activeRedactionsAt, redactionOverlayStyle } from "./redactions";
 
@@ -119,7 +119,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
                   objectFit: "cover",
                   // Crop bias set by VideoStage per layout (§11) — vertical
                   // for a portrait source, horizontal for a landscape one.
-                  objectPosition: "var(--ossclip-obj-x, 50%) var(--ossclip-obj-y, 50%)",
+                  objectPosition: "var(--clipyk-obj-x, 50%) var(--clipyk-obj-y, 50%)",
                 }}
                 volume={(f) => {
                   // Checked before the fade so a muted copy reports 0 for the

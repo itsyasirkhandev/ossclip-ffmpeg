@@ -388,7 +388,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(false);
-    expect(body.error).toContain("ossclip setup");
+    expect(body.error).toContain("clipyk setup");
   });
 
   it("answers {ok:false} with the doctor hint when whisper is not configured", async () => {
@@ -401,7 +401,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     close = server.close;
     const body = await (await post(server.url, { srcIn: 3, srcOut: 6 })).json();
     expect(body.ok).toBe(false);
-    expect(body.error).toContain("ossclip doctor");
+    expect(body.error).toContain("clipyk doctor");
   });
 
   it("answers {ok:false} when the decode itself fails, leaving transcript.json alone", async () => {
@@ -464,7 +464,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
         // The dictionary/language rules are shared with the local path, so
         // the bias must still reach the provider.
         language: "ur",
-        dictionary: ["ossclip"],
+        dictionary: ["clipyk"],
       }),
       sliceAudio: async () => {},
       runWhisper: whisper,
@@ -479,7 +479,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     // audio — with the same language and dictionary prompt local would use.
     expect(remote.mock.calls[0]![0]).toBe(join(dir, "whisper-range.wav"));
     expect(remote.mock.calls[0]![1]).toMatchObject({ language: "ur" });
-    expect(String(remote.mock.calls[0]![1].prompt)).toContain("ossclip");
+    expect(String(remote.mock.calls[0]![1].prompt)).toContain("clipyk");
     const written = JSON.parse(await readFile(join(dir, "transcript.json"), "utf8"));
     expect(written.words[0]).toEqual({ text: "could", start: 4.4, end: 4.9 });
   });
@@ -494,7 +494,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
       sliceAudio: async () => {},
       transcribeRemote: async () => {
         throw new Error(
-          "remote transcription POST https://api.groq.com/openai/v1/audio/transcriptions failed: 401 — the server rejected OSSCLIP_WHISPER_API_KEY",
+          "remote transcription POST https://api.groq.com/openai/v1/audio/transcriptions failed: 401 — the server rejected CLIPYK_WHISPER_API_KEY",
         );
       },
     });
@@ -505,7 +505,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.ok).toBe(false);
-    expect(body.error).toContain("OSSCLIP_WHISPER_API_KEY");
+    expect(body.error).toContain("CLIPYK_WHISPER_API_KEY");
     expect(await readFile(join(dir, "transcript.json"), "utf8")).toBe(before);
   });
 
@@ -519,7 +519,7 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     close = server.close;
     const body = await (await post(server.url, { srcIn: 3, srcOut: 6 })).json();
     expect(body.ok).toBe(false);
-    expect(body.error).toContain("ossclip doctor");
+    expect(body.error).toContain("clipyk doctor");
   });
 
   it("400s an inverted or negative range, and 409s with no workdir open", async () => {

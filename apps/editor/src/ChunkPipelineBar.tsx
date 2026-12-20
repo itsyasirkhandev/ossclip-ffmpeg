@@ -279,7 +279,7 @@ export const ChunkPipelineBar: React.FC<ChunkPipelineBarProps> = ({ playerRef, f
       <button
         type="button"
         data-testid="chunk-worker-toggle"
-        className="ossclip-btn ossclip-btn-sm"
+        className="clipyk-btn clipyk-btn-sm"
         disabled={toggling}
         aria-pressed={isRunning}
         onClick={state.toggleWorker}
@@ -307,7 +307,7 @@ export const ChunkPipelineBar: React.FC<ChunkPipelineBarProps> = ({ playerRef, f
       <button
         type="button"
         data-testid="chunk-stitch-btn"
-        className="ossclip-btn ossclip-btn-sm"
+        className="clipyk-btn clipyk-btn-sm"
         disabled={!view.canStitch}
         onClick={state.triggerStitch}
         style={actionBtnStyle(!view.canStitch, stitchAccent)}

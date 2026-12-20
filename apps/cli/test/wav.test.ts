@@ -87,7 +87,7 @@ describe("parseWav16Mono", () => {
 
 describe("readWav16Mono", () => {
   it("reads a file from disk", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-wav-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-wav-"));
     try {
       const path = join(dir, "audio.wav");
       writeFileSync(path, wav({ samples: [3, 2, 1] }));

@@ -37,7 +37,7 @@ export function separateArgs(
   return { videoArgs, audioArgs };
 }
 
-/** Default output paths for `ossclip separate <video>` (separate.sh naming). */
+/** Default output paths for `clipyk separate <video>` (separate.sh naming). */
 export function defaultSeparatePaths(video: string): { silent: string; audio: string } {
   const dir = dirname(video);
   const ext = extname(video);

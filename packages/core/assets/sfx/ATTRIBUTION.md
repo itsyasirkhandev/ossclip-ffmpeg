@@ -26,4 +26,4 @@ dedicated to the public domain under CC0. Rerun the script to regenerate.
 
 The originally-planned "vine-boom"/"bruh" style voice memes are deliberately
 NOT bundled — no CC0 source exists for them. Users who want them drop their
-own files into `~/.ossclip/sfx/<pack>/` with a `pack.json`.
+own files into `~/.clipyk/sfx/<pack>/` with a `pack.json`.

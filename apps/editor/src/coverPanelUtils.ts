@@ -5,7 +5,7 @@ import {
   TimeMap,
   type CoverStyleId,
   type Segment,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /** The frame's video: the finished render or the original take. */
 export type CoverFrom = "final" | "source";
@@ -60,8 +60,8 @@ export function coverUnavailableMessage(reason: CoverReason | undefined): string
     case "no-destination":
       return (
         "This workdir has no cover.json and no recorded --out, so there is nowhere to " +
-        "write a cover. Run `ossclip produce` once with an output path, or " +
-        "`ossclip cover --out <path>` from a terminal."
+        "write a cover. Run `clipyk produce` once with an output path, or " +
+        "`clipyk cover --out <path>` from a terminal."
       );
     default:
       return "The cover is unavailable for this project.";
@@ -130,7 +130,7 @@ export function sourceFrameOption(provenance: CoverProvenanceView | null): Sourc
     enabled: false,
     note:
       "There is no record of the original take for this project, so only the finished " +
-      "video can be read. The next `ossclip produce` records one.",
+      "video can be read. The next `clipyk produce` records one.",
   };
 }
 
@@ -149,7 +149,7 @@ export function frameSourceNote(from: CoverFrom): string {
  * server agree about what the body is for.
  *
  * `text` is omitted when it still matches what is persisted, mirroring
- * `ossclip cover --at <t>` with no `--text`: that reuses the stored headline
+ * `clipyk cover --at <t>` with no `--text`: that reuses the stored headline
  * AND its `textSource`. Sending it back unchanged would flip `textSource` to
  * "user" and quietly pin the generated headline against every future produce
  * — for someone who only wanted a different frame.
@@ -172,7 +172,7 @@ export function coverRegenerateBody(args: {
 /*
  * The two clock-crossing gestures (handoff-cover-panel §1). The seconds field
  * has exactly ONE meaning: seconds on the SELECTED video's own clock — the
- * same thing `ossclip cover --at` means, so the server keeps re-mapping
+ * same thing `clipyk cover --at` means, so the server keeps re-mapping
  * nothing. The clocks only ever meet inside the panel: the playhead arrives
  * in the finished mp4's output time (the `playheadSec` prop contract below),
  * and the from-toggle changes which clock the field is denominated in. Both

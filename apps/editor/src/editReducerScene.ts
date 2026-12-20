@@ -21,7 +21,7 @@ import {
   type SceneOverride,
   type TakeLook,
   type TakeLookEntry,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   REFUSED_LEGACY_LOOK,
   refuseEdit,

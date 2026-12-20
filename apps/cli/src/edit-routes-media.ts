@@ -23,7 +23,7 @@ import {
   resolveColorGrade,
   sniffImageFormat,
   type Word,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { NO_SUCH_LOGO_CANDIDATE } from "./logo-candidate-file";
 import { snapshotEntry, stageOverlayFiles } from "./overlays";
 import {

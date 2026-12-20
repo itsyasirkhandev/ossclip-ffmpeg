@@ -6,7 +6,7 @@
  * - END grip moves the cut's source end: right cuts more after the seam,
  *   left brings the tail of the cut back.
  */
-import type { KeptSpan } from "@ossclip/core/browser";
+import type { KeptSpan } from "@clipyk/core/browser";
 
 const SEAM_MIN_PIECE_SEC = 0.3;
 

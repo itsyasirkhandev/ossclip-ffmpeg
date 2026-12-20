@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { ValidationChecklistProps, withStableKeys, type Theme } from "@ossclip/core/browser";
+import { ValidationChecklistProps, withStableKeys, type Theme } from "@clipyk/core/browser";
 import { pop, rise, staggerFrames, useEnter } from "../anim";
 import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
 

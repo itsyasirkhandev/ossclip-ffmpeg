@@ -1,5 +1,5 @@
 import type React from "react";
-import type { Layout } from "@ossclip/core/browser";
+import type { Layout } from "@clipyk/core/browser";
 import type { SuggestionChip } from "./overlayLane";
 import type { SfxPlaybackMarker } from "./sfxPlayback";
 

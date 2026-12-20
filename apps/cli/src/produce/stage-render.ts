@@ -17,8 +17,8 @@ import {
   type Scene,
   type TimeMap,
   type Transcript,
-} from "@ossclip/core";
-import { makeCancelSignal, renderProduction, type RenderPhase } from "@ossclip/renderer";
+} from "@clipyk/core";
+import { makeCancelSignal, renderProduction, type RenderPhase } from "@clipyk/renderer";
 import { approveThumbnailConcept } from "../interactive/thumbnail-approve";
 import { moveFile } from "../paths";
 import { PhaseTimer } from "../phase-timing";
@@ -131,7 +131,7 @@ function startRenderProgressUi(args: {
     }).start();
     return { renderHud, onProgress: (p) => renderHud.setProgress(p) };
   }
-  const tabsNote = process.env.OSSCLIP_RENDERER === "remotion" ? ` (${args.concurrency} parallel tabs)` : "";
+  const tabsNote = process.env.CLIPYK_RENDERER === "remotion" ? ` (${args.concurrency} parallel tabs)` : "";
   console.log(`▸ rendering…${tabsNote}`);
   let lastPct = -10;
   return {

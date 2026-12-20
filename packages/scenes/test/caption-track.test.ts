@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultTheme, type CaptionLine, type SceneCue } from "@ossclip/core/browser";
+import { defaultTheme, type CaptionLine, type SceneCue } from "@clipyk/core/browser";
 import {
   captionAnchorForLine,
   captionBlockBottom,

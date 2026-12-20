@@ -7,7 +7,7 @@ import {
   NASTALIQ_FONT_REL,
   type CaptionLine,
   type CaptionWord,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type {
   TranscriptPanelProps,
   useTranscriptDraftState,

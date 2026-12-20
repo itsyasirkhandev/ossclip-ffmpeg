@@ -6,7 +6,7 @@ import {
   isLegacyCaptionKey,
   rekeyCaptionRecords,
   type OverrideDoc,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { EditHandlerMap } from "./useEditsTypes.js";
 
 

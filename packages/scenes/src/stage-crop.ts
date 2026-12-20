@@ -1,4 +1,4 @@
-import { ZOOM_MAX_SCALE, type FaceCrop } from "@ossclip/core/browser";
+import { ZOOM_MAX_SCALE, type FaceCrop } from "@clipyk/core/browser";
 
 /** Fractions of the 1080×1920 frame. */
 export interface Rect {
@@ -39,7 +39,7 @@ export interface FrameSize {
   height: number;
 }
 
-/** The vertical frame ossclip was built for, and its landscape sibling (R15). */
+/** The vertical frame clipyk was built for, and its landscape sibling (R15). */
 export const PORTRAIT_FRAME: FrameSize = { width: 1080, height: 1920 };
 export const LANDSCAPE_FRAME: FrameSize = { width: 1920, height: 1080 };
 

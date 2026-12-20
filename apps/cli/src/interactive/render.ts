@@ -26,5 +26,5 @@ function quoteArg(arg: string, platform: NodeJS.Platform = process.platform): st
 }
 
 export function renderCommand(argv: string[], platform: NodeJS.Platform = process.platform): string {
-  return ["ossclip", ...argv].map((a) => quoteArg(a, platform)).join(" ");
+  return ["clipyk", ...argv].map((a) => quoteArg(a, platform)).join(" ");
 }

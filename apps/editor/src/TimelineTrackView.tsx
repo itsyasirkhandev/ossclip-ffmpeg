@@ -1,5 +1,5 @@
 import React from "react";
-import { withStableKeys } from "@ossclip/core/browser";
+import { withStableKeys } from "@clipyk/core/browser";
 import { pieceSelection } from "./takeLookTarget";
 import { formatTimecode, timeAtX } from "./timing";
 import { TimelineCutItem } from "./TimelineCutItem";
@@ -145,7 +145,7 @@ const TimelineGraphicBlockHandles: React.FC<{
   onStartDrag: (e: React.MouseEvent) => void;
   onEndDrag: (e: React.MouseEvent) => void;
 }> = ({ pinned, isSelected, onStartDrag, onEndDrag }) => {
-  const edgeClass = isSelected ? "ossclip-edge is-selected" : "ossclip-edge";
+  const edgeClass = isSelected ? "clipyk-edge is-selected" : "clipyk-edge";
   return (
     <>
       {pinned ? <span style={{ ...pinBadge, right: 8 }}>PIN</span> : null}
@@ -155,7 +155,7 @@ const TimelineGraphicBlockHandles: React.FC<{
         onMouseDown={onStartDrag}
         style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }}
       >
-        <span className="ossclip-grip" style={{ ...grip, left: 2 }} />
+        <span className="clipyk-grip" style={{ ...grip, left: 2 }} />
       </div>
       <div
         role="presentation"
@@ -163,7 +163,7 @@ const TimelineGraphicBlockHandles: React.FC<{
         onMouseDown={onEndDrag}
         style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }}
       >
-        <span className="ossclip-grip" style={{ ...grip, right: 2 }} />
+        <span className="clipyk-grip" style={{ ...grip, right: 2 }} />
       </div>
     </>
   );
@@ -175,7 +175,7 @@ const TimelineTakeTrimHandles: React.FC<{
   onStartTrim: (e: React.MouseEvent) => void;
   onEndTrim: (e: React.MouseEvent) => void;
 }> = ({ cueId, isSelected, onStartTrim, onEndTrim }) => {
-  const edgeClass = isSelected ? "ossclip-edge is-selected" : "ossclip-edge";
+  const edgeClass = isSelected ? "clipyk-edge is-selected" : "clipyk-edge";
   const tip = "Drag to trim this take: inward cuts, outward brings back a cut you made";
   return (
     <>
@@ -187,7 +187,7 @@ const TimelineTakeTrimHandles: React.FC<{
         title={tip}
         style={{ ...edgeHandle, left: 0, cursor: "ew-resize" }}
       >
-        <span className="ossclip-grip" style={{ ...grip, left: 2 }} />
+        <span className="clipyk-grip" style={{ ...grip, left: 2 }} />
       </div>
       <div
         role="presentation"
@@ -197,7 +197,7 @@ const TimelineTakeTrimHandles: React.FC<{
         title={tip}
         style={{ ...edgeHandle, right: 0, cursor: "ew-resize" }}
       >
-        <span className="ossclip-grip" style={{ ...grip, right: 2 }} />
+        <span className="clipyk-grip" style={{ ...grip, right: 2 }} />
       </div>
     </>
   );
@@ -278,7 +278,7 @@ const GraphicBlockLabel: React.FC<{
   const paddingInlineEnd = graphicBadges === 2 ? 76 : graphicBadges === 1 ? 44 : 8;
   const showComp = Boolean(component) && String(component) !== "ClipScene";
   return (
-    <span className="ossclip-lane-label" style={{ ...blockLabel, paddingInlineEnd }}>
+    <span className="clipyk-lane-label" style={{ ...blockLabel, paddingInlineEnd }}>
       <span style={{ fontWeight: 600, textTransform: "none", color: isSelected ? "#dbe4ff" : "#FBCFE8" }}>
         {id}
       </span>
@@ -401,7 +401,7 @@ const TimelineBlockHatch: React.FC<{
     data-piece-start={cue.startSec.toFixed(3)}
     style={{ ...hatch, ...V1_BOX, left: `${left}%`, width: `${width}%` }}
   >
-    <span className="ossclip-lane-label ossclip-hatch-label" style={hatchLabel}>
+    <span className="clipyk-lane-label clipyk-hatch-label" style={hatchLabel}>
       {cue.video?.volume === 0 ? "no picture · muted" : "audio only"}
     </span>
   </div>

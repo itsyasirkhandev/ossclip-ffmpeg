@@ -17,15 +17,15 @@ export const AppRenderRunningRow: React.FC<{
   const pct = renderProgress(render.lines);
   return (
     <div data-testid="render-status" style={renderStatusRow}>
-      <span className="ossclip-spin" aria-hidden />
+      <span className="clipyk-spin" aria-hidden />
       <span style={{ color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{formatRunningLabel(render, pct)}</span>
       {pct !== null ? (
         <div style={progressOuter}>
-          <div data-testid="render-progress-bar" className="ossclip-progress-fill" style={{ ...progressInner, transform: `scaleX(${pct / 100})` }} />
+          <div data-testid="render-progress-bar" className="clipyk-progress-fill" style={{ ...progressInner, transform: `scaleX(${pct / 100})` }} />
         </div>
       ) : null}
       <button
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="render-cancel"
         style={{ ...ghostButton, padding: "2px 8px" }}
         onClick={() => void fetch("/api/render/cancel", { method: "POST" })}
@@ -51,7 +51,7 @@ export const AppRenderSucceededRow: React.FC<{
     <div data-testid="render-succeeded" style={renderStatusRow}>
       <span style={{ color: "var(--accent-success)", fontVariantNumeric: "tabular-nums" }}>✓ done{elapsed}</span>
       <button
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="render-open-folder"
         style={{ ...ghostButton, padding: "2px 8px" }}
         onClick={() => void fetch("/api/reveal-output", { method: "POST" }).catch(() => {})}
@@ -60,7 +60,7 @@ export const AppRenderSucceededRow: React.FC<{
         Open folder
       </button>
       <button
-        className="ossclip-btn"
+        className="clipyk-btn"
         style={{ ...ghostButton, padding: "2px 8px" }}
         onClick={() => setRender(null)}
       >
@@ -89,7 +89,7 @@ export const AppRenderFailedRow: React.FC<{
     <div style={{ color: ui.color, marginBottom: 4 }} data-testid={ui.testId}>
       {ui.label}
       <button
-        className="ossclip-btn"
+        className="clipyk-btn"
         style={{ ...ghostButton, marginLeft: 10, padding: "2px 8px" }}
         onClick={() => setRender(null)}
       >

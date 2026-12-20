@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { loadConfig } from "@ossclip/core";
-import type { ResolvedRedaction } from "@ossclip/core/browser";
+import { loadConfig } from "@clipyk/core";
+import type { ResolvedRedaction } from "@clipyk/core/browser";
 import { renderProductionFfmpeg } from "../src/ffmpeg-renderer";
 import type { ProductionCompProps } from "../src/ProductionComposition";
 import { defaultProductionProps } from "../src/defaults";
@@ -47,7 +47,7 @@ describe("buildFfmpegFilterGraph — redaction styles & ordering", () => {
   it.skipIf(!hasFfmpeg)(
     "safely clamps thin token boxes and edge coordinates without crashing ffmpeg",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-redact-render-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-redact-render-"));
       try {
         const cfg = loadConfig();
         const ffmpeg = cfg.ffmpegPath || "ffmpeg";
@@ -98,7 +98,7 @@ describe("buildFfmpegFilterGraph — redaction styles & ordering", () => {
   it.skipIf(!hasFfmpeg)(
     "blurs across the full width of the redacted box rather than shrinking to 1/10th",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-redact-fullbox-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-redact-fullbox-"));
       try {
         const cfg = loadConfig();
         const ffmpeg = cfg.ffmpegPath || "ffmpeg";

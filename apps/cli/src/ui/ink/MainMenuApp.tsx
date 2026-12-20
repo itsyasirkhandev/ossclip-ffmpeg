@@ -115,7 +115,7 @@ function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
 
   return (
     <TuiPanel
-      title="ossclip"
+      title="clipyk"
       subtitle="Local-first video producer"
       footer="↑/↓ move · 1–5 quick pick · Enter confirm · Esc quit"
     >

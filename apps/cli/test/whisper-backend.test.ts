@@ -46,7 +46,7 @@ describe("resolveWhisperBackend", () => {
     const r = resolveWhisperBackend("remote", {}, {});
     expect(r.ok).toBe(false);
     if (r.ok) throw new Error("expected a failure");
-    expect(r.message).toContain("OSSCLIP_WHISPER_URL");
+    expect(r.message).toContain("CLIPYK_WHISPER_URL");
     expect(r.message).toContain("whisperUrl");
     // The fix is only actionable with the shape of the value named.
     expect(r.message).toContain("https://api.groq.com/openai/v1");

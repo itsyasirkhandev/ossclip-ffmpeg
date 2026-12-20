@@ -2,9 +2,9 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
-import { parseFfmpegProgress } from "@ossclip/core";
+import { parseFfmpegProgress } from "@clipyk/core";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
-import { defaultTheme, frameGeometry } from "@ossclip/core/browser";
+import { defaultTheme, frameGeometry } from "@clipyk/core/browser";
 import {
   captionThemeFor,
   cardRect,
@@ -17,7 +17,7 @@ import {
   sfxCuesFor,
   showCaptions,
   showWatermark,
-} from "@ossclip/scenes";
+} from "@clipyk/scenes";
 import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
 import {

@@ -9,7 +9,7 @@ import {
   parseCssColor,
   type FrameGeometry,
   type FrameStyle,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * The four PNGs the ffmpeg path composites around the picture.

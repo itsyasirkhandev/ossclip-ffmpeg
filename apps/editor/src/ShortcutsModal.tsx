@@ -70,8 +70,8 @@ export const ShortcutsModal: React.FC<{ onClose: () => void }> = ({ onClose }) =
       <section key={s.title} style={{ marginTop: 18 }}>
         <h2 style={sectionTitle}>{s.title}</h2>
         {s.rows.map(([keys, action]) => (
-          <div key={keys} className="ossclip-shortcut-row">
-            <kbd className="ossclip-shortcut-key">{keys}</kbd>
+          <div key={keys} className="clipyk-shortcut-row">
+            <kbd className="clipyk-shortcut-key">{keys}</kbd>
             <span style={actionText}>{action}</span>
           </div>
         ))}

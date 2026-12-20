@@ -18,7 +18,7 @@ import {
   type ProviderName,
   type Scene,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { existingProducerStamp } from "./cache-keys";
 
 export async function adoptAndCacheScenesResult(args: {

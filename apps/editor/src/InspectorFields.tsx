@@ -40,7 +40,7 @@ export const SfxAddSection: React.FC<{
       </div>
       {library.length === 0 ? (
         <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-          No sounds installed. Drop a pack in ~/.ossclip/sfx.
+          No sounds installed. Drop a pack in ~/.clipyk/sfx.
         </div>
       ) : (
         <>
@@ -93,7 +93,7 @@ export const SfxAddSection: React.FC<{
         <SfxManagerModal
           library={library}
           onClose={() => setManaging(false)}
-          onChanged={(sounds) => window.dispatchEvent(new CustomEvent("ossclip:sfx-library-changed", { detail: sounds }))}
+          onChanged={(sounds) => window.dispatchEvent(new CustomEvent("clipyk:sfx-library-changed", { detail: sounds }))}
         />
       ) : null}
     </div>
@@ -282,7 +282,7 @@ export const SliderField: React.FC<{
     </div>
     <input
       type="range"
-      className="ossclip-range"
+      className="clipyk-range"
       data-testid={`slider-${id}`}
       aria-label={labelText ?? id}
       min={min}
@@ -377,7 +377,7 @@ export const FrameCard: React.FC<{
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       <button
         type="button"
-        className="ossclip-frame-card-toggle"
+        className="clipyk-frame-card-toggle"
         data-testid={`${testId}-toggle`}
         aria-expanded={open}
         onClick={() => {
@@ -417,7 +417,7 @@ export const FrameCard: React.FC<{
       {onReset ? (
         <button
           type="button"
-          className="ossclip-btn ossclip-btn-ghost"
+          className="clipyk-btn clipyk-btn-ghost"
           data-testid={`${testId}-reset`}
           title={`Reset ${title.toLowerCase()}`}
           aria-label={`Reset ${title}`}
@@ -492,7 +492,7 @@ export const InspectorToggleRow: React.FC<{
   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 0" }}>
     <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>{labelText}</span>
     <label
-      className="ossclip-switch"
+      className="clipyk-switch"
       data-testid={switchTestId}
       style={disabled ? { opacity: 0.4, cursor: "not-allowed" } : { opacity: 1, cursor: "pointer" }}
     >
@@ -509,14 +509,14 @@ export const InspectorToggleRow: React.FC<{
       />
       <span
         aria-hidden="true"
-        className="ossclip-switch-track"
+        className="clipyk-switch-track"
         style={{
           background: checked ? "var(--accent-select)" : "var(--bg-input)",
           borderColor: checked ? "var(--accent-select)" : "var(--border-default)",
         }}
       >
         <span
-          className="ossclip-switch-thumb"
+          className="clipyk-switch-thumb"
           style={{
             transform: checked ? "translateX(16px)" : "translateX(0px)",
             background: checked ? "#ffffff" : "var(--text-muted)",

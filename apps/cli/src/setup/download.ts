@@ -16,7 +16,7 @@ export class PinnedAssetGoneError extends Error {
   constructor(readonly url: string) {
     super(
       `the pinned download is gone upstream (HTTP 404)\n  ${url}\n` +
-        "  This is a stale pin in ossclip's manifest, not a problem on your machine.",
+        "  This is a stale pin in clipyk's manifest, not a problem on your machine.",
     );
     this.name = "PinnedAssetGoneError";
   }

@@ -5,7 +5,7 @@ import {
   loadConfig,
   loudnorm,
   type AudioEnhancePreset,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { ensureParentDir, expandHome } from "./paths";
 
 const AUDIO_ONLY_EXTS = new Set([".wav", ".mp3", ".flac", ".ogg", ".opus", ".aac", ".m4a", ".wma"]);

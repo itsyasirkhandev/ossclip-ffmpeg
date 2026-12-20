@@ -17,7 +17,7 @@ import {
   type SceneComponentId,
   type SfxLevel,
   type SfxPlacement,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 function hashCacheTuple(items: readonly unknown[]): string {
   return createHash("sha1").update(JSON.stringify(items)).digest("hex").slice(0, 8);
@@ -339,7 +339,7 @@ export const SfxPlanCacheSchema = SfxPlanSchema.extend({
  * framing, clip window…) rather than restating it: the graphics plan is IN the
  * placement prompt, so a re-plan of the beats is a different question about
  * the same words. `libraryHash` is pack METADATA only (`sfxLibraryHash`), so
- * dropping a user pack in `~/.ossclip/sfx` invalidates while re-encoding an
+ * dropping a user pack in `~/.clipyk/sfx` invalidates while re-encoding an
  * mp3 does not.
  */
 export function sfxCacheKey(parts: {

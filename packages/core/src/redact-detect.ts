@@ -478,7 +478,7 @@ export async function detectRedactions(
   const cachedResult = await tryReadCachedRedactions(cachePath, plan, probe.duration, opts);
   if (cachedResult) return cachedResult;
 
-  const tmpDir = await mkdtemp(join(tmpdir(), "ossclip-redact-"));
+  const tmpDir = await mkdtemp(join(tmpdir(), "clipyk-redact-"));
   try {
     const sampled = await extractCandidateFrames({
       ffmpegPath: tools.ffmpegPath,

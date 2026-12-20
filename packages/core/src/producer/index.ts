@@ -150,7 +150,7 @@ export function createTieredProvider(
   opts: TieringOptions = {},
 ): LlmProvider {
   // The §143 effort knob rides the editorial call only — see TieringOptions.
-  const agyModel = process.env.OSSCLIP_AGY_MODEL ?? "gemini-4-hydrogen-low";
+  const agyModel = process.env.CLIPYK_AGY_MODEL ?? "gemini-4-hydrogen-low";
   let editorial = createProvider(
     name,
     opts.model ?? (name === "antigravity" ? agyModel : undefined),
@@ -200,8 +200,8 @@ export function defaultProviderName(
   env: NodeJS.ProcessEnv = process.env,
   hasBin: (bin: string) => boolean = () => false,
 ): ProviderName {
-  if (hasBin(env.OSSCLIP_AGY_BIN ?? "agy")) return "antigravity";
-  if (hasBin(env.OSSCLIP_CLAUDE_BIN ?? "claude")) return "claude-cli";
+  if (hasBin(env.CLIPYK_AGY_BIN ?? "agy")) return "antigravity";
+  if (hasBin(env.CLIPYK_CLAUDE_BIN ?? "claude")) return "claude-cli";
   if (env.GEMINI_API_KEY) return "gemini";
   if (env.ANTHROPIC_API_KEY) return "claude";
   return "claude-cli";
@@ -223,7 +223,7 @@ export function fallbackProviderName(
   hasBin: (bin: string) => boolean = () => false,
 ): ProviderName | undefined {
   if (primary !== "antigravity") return undefined;
-  if (hasBin(env.OSSCLIP_CLAUDE_BIN ?? "claude")) return "claude-cli";
+  if (hasBin(env.CLIPYK_CLAUDE_BIN ?? "claude")) return "claude-cli";
   if (env.GEMINI_API_KEY) return "gemini";
   return undefined;
 }

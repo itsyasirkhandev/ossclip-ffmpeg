@@ -21,7 +21,7 @@ const MenuItem: React.FC<
 > = ({ children, ...rest }) => (
   <button
     role="menuitem"
-    className="ossclip-menu-item"
+    className="clipyk-menu-item"
     {...rest}
     style={{
       ...menuItem,

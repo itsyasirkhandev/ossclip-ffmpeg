@@ -1,5 +1,5 @@
 import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import Yoga from "yoga-layout";
 import { asArray, asRecord, asString, type ElementEdits, isHidden } from "./ffmpeg-scene-svg-utils";
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";

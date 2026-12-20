@@ -1,4 +1,4 @@
-import { VIDEO_EXTENSIONS, run } from "@ossclip/core";
+import { VIDEO_EXTENSIONS, run } from "@clipyk/core";
 import { binOnPath } from "../llm-detect";
 
 /**
@@ -9,7 +9,7 @@ import { binOnPath } from "../llm-detect";
  * Split the way `open.ts` is split, and for the same reason: the platform
  * matrix is decided by pure functions with a table test, so a Linux or
  * Windows user is not the one who discovers the command was wrong. The
- * `ossclip edit` crash that shipped in 0.1.4 for every non-macOS user is what
+ * `clipyk edit` crash that shipped in 0.1.4 for every non-macOS user is what
  * this shape exists to prevent.
  */
 
@@ -46,7 +46,7 @@ const psQuote = (s: string): string => s.replace(/'/g, "''");
  */
 export function pickerAvailable(d: PickerDeps): boolean {
   // Truthiness not presence, matching `isInteractive`'s treatment of CI.
-  if (d.env.OSSCLIP_NO_PICKER) return false;
+  if (d.env.CLIPYK_NO_PICKER) return false;
   // "Am I over SSH" is a PROXY for a signal these two platforms don't have
   // (§136): neither macOS nor Windows exposes anything that says whether a
   // reachable window server exists, so the remote-session hint is the best
@@ -77,7 +77,7 @@ export function pickerAvailable(d: PickerDeps): boolean {
 
 function darwinSaveClause(startDir?: string): string {
   const hasFile = Boolean(startDir && !startDir.endsWith("/"));
-  const defaultName = hasFile ? startDir!.split("/").pop()! : "video.ossclip.mp4";
+  const defaultName = hasFile ? startDir!.split("/").pop()! : "video.clipyk.mp4";
   const dir = hasFile ? startDir!.slice(0, startDir!.lastIndexOf("/")) : (startDir ?? "");
   const dirClause = dir ? ` default location POSIX file ${JSON.stringify(dir)}` : "";
   return `choose file name with prompt "Save rendered video as" default name ${JSON.stringify(defaultName)}${dirClause}`;
@@ -97,7 +97,7 @@ function darwinPickerCommand(mode: PickMode, startDir?: string): { bin: string; 
 }
 
 function win32SaveScript(prefix: string, filter: string, startDir?: string): string {
-  const defaultName = startDir ? startDir.split(/[\\/]/).pop()! : "video.ossclip.mp4";
+  const defaultName = startDir ? startDir.split(/[\\/]/).pop()! : "video.clipyk.mp4";
   const lastSep = startDir ? Math.max(startDir.lastIndexOf("\\"), startDir.lastIndexOf("/")) : -1;
   const dir = startDir && lastSep >= 0 ? startDir.slice(0, lastSep) : "";
   const start = startDir === undefined ? "" : `$d.InitialDirectory = '${psQuote(dir || startDir)}'; `;

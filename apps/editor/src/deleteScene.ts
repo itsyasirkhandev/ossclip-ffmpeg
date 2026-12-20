@@ -1,4 +1,4 @@
-import { isAddedKey, splitRootId, type OverrideDoc, type SceneCue } from "@ossclip/core/browser";
+import { isAddedKey, splitRootId, type OverrideDoc, type SceneCue } from "@clipyk/core/browser";
 
 /**
  * The two things "delete this scene" can mean, and they are genuinely

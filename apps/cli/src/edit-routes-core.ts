@@ -20,7 +20,7 @@ import {
   type Segment,
   type TranscribeRequest,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { EDIT_HEALTH_PATH, editHealthBody } from "./edit-health";
 import { recordedOutPath } from "./cover";
 import { resolveWhisperBackend } from "./whisper-backend";
@@ -163,7 +163,7 @@ function buildLocalRetranscribePlan(
   if (!existsSync(settings.modelPath)) {
     return {
       ok: false,
-      error: `whisper model not found at ${settings.modelPath} — run \`ossclip setup\` to download it.`,
+      error: `whisper model not found at ${settings.modelPath} — run \`clipyk setup\` to download it.`,
     };
   }
   return {
@@ -209,11 +209,11 @@ async function runRetranscribeRange(
 ): Promise<void> {
   const audio = join(dir, "audio.wav");
   if (!existsSync(audio)) {
-    return send(200, { ok: false, error: "this workdir has no audio.wav to re-decode — re-run `ossclip produce`." });
+    return send(200, { ok: false, error: "this workdir has no audio.wav to re-decode — re-run `clipyk produce`." });
   }
   const transcriptPath = join(dir, "transcript.json");
   if (!existsSync(transcriptPath)) {
-    return send(200, { ok: false, error: "this workdir has no transcript.json to re-stamp — re-run `ossclip produce`." });
+    return send(200, { ok: false, error: "this workdir has no transcript.json to re-stamp — re-run `clipyk produce`." });
   }
   const planRes = buildRetranscribePlan(ctx, outBase);
   if (!planRes.ok) return send(200, { ok: false, error: planRes.error });
@@ -250,7 +250,7 @@ async function handleRetranscribeRange(ctx: EditContext, req: IncomingMessage, s
     await runRetranscribeRange(ctx, dir, parsed.data.srcIn, parsed.data.srcOut, tmpWav, outBase, send);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    send(200, { ok: false, error: `${message} — run \`ossclip doctor\` if ffmpeg or whisper is the problem.` });
+    send(200, { ok: false, error: `${message} — run \`clipyk doctor\` if ffmpeg or whisper is the problem.` });
   } finally {
     ctx.retranscribeBusy = false;
     await unlink(tmpWav).catch(() => {});
@@ -313,14 +313,14 @@ async function handlePickSavePath(ctx: EditContext, req: IncomingMessage, send: 
   send(200, { path: picked ?? null });
 }
 
-async function listOssclipWorkdirs(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
+async function listClipykWorkdirs(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
   const entries: Array<{ name: string; path: string; isWorkdir: boolean }> = [];
   try {
-    const inner = await readdir(join(dir, ".ossclip"), { withFileTypes: true });
+    const inner = await readdir(join(dir, ".clipyk"), { withFileTypes: true });
     for (const w of inner) {
       if (!w.isDirectory()) continue;
-      const path = join(dir, ".ossclip", w.name);
-      if (isWorkdir(path)) entries.push({ name: `.ossclip/${w.name}`, path, isWorkdir: true });
+      const path = join(dir, ".clipyk", w.name);
+      if (isWorkdir(path)) entries.push({ name: `.clipyk/${w.name}`, path, isWorkdir: true });
     }
   } catch {
     // unreadable convention dir
@@ -331,18 +331,18 @@ async function listOssclipWorkdirs(dir: string): Promise<Array<{ name: string; p
 async function collectDirEntries(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
   const names = await readdir(dir, { withFileTypes: true });
   const entries: Array<{ name: string; path: string; isWorkdir: boolean }> = [];
-  let hasOssclipDir = false;
+  let hasClipykDir = false;
   for (const d of names) {
     if (!d.isDirectory()) continue;
-    if (d.name === ".ossclip") {
-      hasOssclipDir = true;
+    if (d.name === ".clipyk") {
+      hasClipykDir = true;
     } else if (!d.name.startsWith(".")) {
       const path = join(dir, d.name);
       entries.push({ name: d.name, path, isWorkdir: isWorkdir(path) });
     }
   }
-  if (hasOssclipDir) {
-    entries.push(...(await listOssclipWorkdirs(dir)));
+  if (hasClipykDir) {
+    entries.push(...(await listClipykWorkdirs(dir)));
   }
   return entries.sort((a, b) =>
     a.isWorkdir !== b.isWorkdir ? (a.isWorkdir ? -1 : 1) : a.name.localeCompare(b.name),

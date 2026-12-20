@@ -10,7 +10,7 @@ import {
   applyOverridesToChunkProps,
   resolveFastExportOutPath,
 } from "./edit-chunk-worker";
-import { FrameStyleSchema, emptyOverrideDoc } from "@ossclip/core";
+import { FrameStyleSchema, emptyOverrideDoc } from "@clipyk/core";
 
 interface Deferred {
   promise: Promise<void>;
@@ -44,7 +44,7 @@ function findChunk(snap: ChunkWorkerSnapshot, id: string) {
 }
 
 async function makeTempWorkdir(): Promise<{ workdir: string; sourceVideoPath: string }> {
-  const workdir = await mkdtemp(join(tmpdir(), "ossclip-chunk-worker-"));
+  const workdir = await mkdtemp(join(tmpdir(), "clipyk-chunk-worker-"));
   const sourceVideoPath = join(workdir, "source.mp4");
   await writeFile(sourceVideoPath, "fake-video-bytes");
   return { workdir, sourceVideoPath };
@@ -468,27 +468,27 @@ describe("ChunkRenderWorker", () => {
   it("resolves fast export output path in the terminal working directory as <name>.fast-export.mp4", () => {
     expect(
       resolveFastExportOutPath({
-        workdir: "/proj/.ossclip/clip-123",
+        workdir: "/proj/.clipyk/clip-123",
         lastRenderOut: null,
         cmd: { cwd: "/proj", args: ["clip.mp4"] },
-        recordedOut: "/proj/clip.ossclip.mp4",
+        recordedOut: "/proj/clip.clipyk.mp4",
       }),
     ).toBe("/proj/clip.fast-export.mp4");
 
     // Idempotent when lastRenderOut already points to a fast-export file
     expect(
       resolveFastExportOutPath({
-        workdir: "/proj/.ossclip/clip-123",
+        workdir: "/proj/.clipyk/clip-123",
         lastRenderOut: "/proj/clip.fast-export.mp4",
         cmd: { cwd: "/proj", args: ["clip.mp4"] },
-        recordedOut: "/proj/clip.ossclip.mp4",
+        recordedOut: "/proj/clip.clipyk.mp4",
       }),
     ).toBe("/proj/clip.fast-export.mp4");
 
     // Falls back to cmd.cwd when no recordedOut exists
     expect(
       resolveFastExportOutPath({
-        workdir: "/proj/.ossclip/clip-123",
+        workdir: "/proj/.clipyk/clip-123",
         lastRenderOut: null,
         cmd: { cwd: "/proj", args: ["produce", "demo.mp4"] },
         recordedOut: null,
@@ -498,16 +498,16 @@ describe("ChunkRenderWorker", () => {
     // Falls back to workdir/stitched.mp4 when no command record exists
     expect(
       resolveFastExportOutPath({
-        workdir: "/proj/.ossclip/clip-123",
+        workdir: "/proj/.clipyk/clip-123",
         lastRenderOut: null,
         cmd: null,
         recordedOut: null,
       }),
-    ).toBe("/proj/.ossclip/clip-123/stitched.mp4");
+    ).toBe("/proj/.clipyk/clip-123/stitched.mp4");
   });
 
   it("applies overrideDoc.sfx edits and additions and stages SFX assets into workdir", async () => {
-    const workdir = await mkdtemp(join(tmpdir(), "ossclip-chunk-sfx-"));
+    const workdir = await mkdtemp(join(tmpdir(), "clipyk-chunk-sfx-"));
     const sfxFile = join(workdir, "source-ding.mp3");
     await writeFile(sfxFile, "fake-mp3-data");
     const doc = emptyOverrideDoc();

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { AddedOffered, SceneCue, TimeMap, Word } from "@ossclip/core/browser";
+import type { AddedOffered, SceneCue, TimeMap, Word } from "@clipyk/core/browser";
 import {
   appendListItem,
   blockWords as blockWordsOf,

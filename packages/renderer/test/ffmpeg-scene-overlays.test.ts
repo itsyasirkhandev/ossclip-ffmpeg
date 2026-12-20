@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
+import { defaultTheme, type SceneCue } from "@clipyk/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 
 const PORTRAIT = { width: 1080, height: 1920 };

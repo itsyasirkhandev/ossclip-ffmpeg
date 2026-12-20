@@ -1,7 +1,7 @@
 import type React from "react";
 import { useCallback, useEffect, useRef } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { OverrideDoc, Redaction, Segment } from "@ossclip/core/browser";
+import type { OverrideDoc, Redaction, Segment } from "@clipyk/core/browser";
 import type { useEdits } from "./useEdits";
 import { fetchJsonResponse } from "./editorApi";
 import { transportReduce, type TransportKey } from "./transport";
@@ -119,7 +119,7 @@ function applyRenderReloadOverrides(
     reportCaptionMigrationLoss(migrated.unresolved);
     setCaptionMigrationLoss(migrated.unresolved);
     const lost = renderLossNotices(vanishedCaptionEdits(before, migrated.doc.captions));
-    for (const l of lost) console.warn(`ossclip §137: ${l}`);
+    for (const l of lost) console.warn(`clipyk §137: ${l}`);
     setRenderCaptionLoss(lost);
   } else {
     setCaptionMigrationLoss([]);

@@ -17,7 +17,7 @@ import {
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "ossclip-chunk-pipeline-"));
+  const dir = await mkdtemp(join(tmpdir(), "clipyk-chunk-pipeline-"));
   tempDirs.push(dir);
   return dir;
 }

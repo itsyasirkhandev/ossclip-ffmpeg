@@ -1,13 +1,13 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { parseMotionDsl, type MotionScene } from "@ossclip/core";
+import { parseMotionDsl, type MotionScene } from "@clipyk/core";
 import {
   encodeMonoWav16,
   rasterizeMotionPng,
   renderMotionContactSheetPng,
   renderMotionVideo,
   synthesizeMotionSfx,
-} from "@ossclip/renderer";
+} from "@clipyk/renderer";
 
 export interface MotionCheckResult {
   readonly ok: boolean;

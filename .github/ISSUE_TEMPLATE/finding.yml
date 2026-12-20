@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        ossclip is findings-first: every fix traces to a numbered entry in
+        clipyk is findings-first: every fix traces to a numbered entry in
         `docs/PHASE1-FINDINGS.md` — a defect seen in a REAL render, what caused
         it, and what changed. This template is how a render of yours becomes
         one. It doesn't have to be a crash; "the graphic left before the point

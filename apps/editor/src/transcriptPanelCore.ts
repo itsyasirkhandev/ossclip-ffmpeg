@@ -1,6 +1,6 @@
 import type React from "react";
 import { useLayoutEffect, useMemo } from "react";
-import { captionAnchorOf, type CaptionLine, type CaptionWord } from "@ossclip/core/browser";
+import { captionAnchorOf, type CaptionLine, type CaptionWord } from "@clipyk/core/browser";
 import { deleteWordsAllPlanFor } from "./deleteWords";
 import { findOccurrences } from "./transcriptSelection";
 import { resolveMouseSelectionRange, syncTranscriptMenuPos } from "./transcriptPanelHelpers";

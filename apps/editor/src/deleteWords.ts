@@ -1,4 +1,4 @@
-import { captionAnchorOf, type CaptionWord, type OverrideDoc } from "@ossclip/core/browser";
+import { captionAnchorOf, type CaptionWord, type OverrideDoc } from "@clipyk/core/browser";
 
 export type DeleteWordsTarget = "caption" | "caption-video";
 

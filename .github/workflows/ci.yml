@@ -97,7 +97,7 @@ jobs:
         run: |
           DEBIAN_FRONTEND=noninteractive timeout 150 bunx --cwd apps/editor playwright install-deps chromium ||
           DEBIAN_FRONTEND=noninteractive timeout 150 bunx --cwd apps/editor playwright install-deps chromium
-      - run: bun --filter @ossclip/editor e2e
+      - run: bun --filter @clipyk/editor e2e
       # The report is the only way to read a failure that did not reproduce
       # locally; keep it only when there is something to explain.
       - uses: actions/upload-artifact@v4

@@ -1,4 +1,4 @@
-import { defaultTheme } from "@ossclip/core";
+import { defaultTheme } from "@clipyk/core";
 import type { CoverCompProps } from "./CoverComposition";
 import { coverBannerMetrics, coverPillMetrics } from "./cover-metrics";
 import {

@@ -63,7 +63,7 @@ describe("detectRedactions", () => {
   let workDir: string;
 
   beforeEach(() => {
-    workDir = mkdtempSync(join(tmpdir(), "ossclip-redact-test-"));
+    workDir = mkdtempSync(join(tmpdir(), "clipyk-redact-test-"));
     runMock.mockReset();
   });
 
@@ -71,7 +71,7 @@ describe("detectRedactions", () => {
     rmSync(workDir, { recursive: true, force: true });
   });
 
-  it("re-exports core redaction contract helpers from @ossclip/core index", () => {
+  it("re-exports core redaction contract helpers from @clipyk/core index", () => {
     expect(typeof detectRedactions).toBe("function");
     expect(typeof parseTesseractWords).toBe("function");
     expect(typeof matchSecretTokens).toBe("function");

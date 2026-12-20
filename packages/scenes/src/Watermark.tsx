@@ -1,10 +1,10 @@
 import React from "react";
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import type { FrameSize } from "./stage";
 import { watermarkLayout } from "./watermark-layout";
 
 /**
- * The opt-in "made with ossclip" wordmark (see watermark-layout.ts for the
+ * The opt-in "made with clipyk" wordmark (see watermark-layout.ts for the
  * why and the placement rules). Styled from the THEME's display font and
  * foreground — never hardcoded — so a themed production credits the tool in
  * its own voice.

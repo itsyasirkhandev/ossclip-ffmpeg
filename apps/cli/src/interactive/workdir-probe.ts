@@ -12,7 +12,7 @@ const errnoOf = (err: unknown): string | undefined => {
 /**
  * Which of the three situations a failed read was. Catching them as one is
  * the founding bug of this branch in miniature: an unreadable directory got
- * reported as "no ossclip output — run produce", which tells a user to redo
+ * reported as "no clipyk output — run produce", which tells a user to redo
  * work that is sitting right there.
  *
  * An unexpected class (ELOOP, ENOTDIR, …) is reported as unreadable rather
@@ -47,7 +47,7 @@ export async function probeWorkdir(target: string): Promise<{ dir: string; probe
   const isWorkdir = existsSync(join(dir, "render-props.json"));
 
   const candidates: Candidate[] = [];
-  const nest = join(dir, ".ossclip");
+  const nest = join(dir, ".clipyk");
   let failure: ProbeFailure | undefined;
   try {
     const validPaths: string[] = [];
@@ -65,7 +65,7 @@ export async function probeWorkdir(target: string): Promise<{ dir: string; probe
     );
     candidates.push(...resolved);
   } catch (err) {
-    // ENOENT is the ordinary "no .ossclip here" — an empty candidate list,
+    // ENOENT is the ordinary "no .clipyk here" — an empty candidate list,
     // not an error. A directory that exists and cannot be read is NOT that,
     // and must not be described as if it were.
     if (errnoOf(err) !== "ENOENT") failure = failureFor(err);

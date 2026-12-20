@@ -9,7 +9,7 @@
       "apps/editor/test-results/**",
       "apps/editor/playwright-report/**",
       "fixtures/**",
-      ".ossclip/**",
+      ".clipyk/**",
       ".agents/**"
     ]
   },

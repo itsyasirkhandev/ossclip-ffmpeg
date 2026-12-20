@@ -1,12 +1,12 @@
 {
-  "name": "@ossclip/core",
+  "name": "@clipyk/core",
   "version": "0.1.37",
-  "description": "ossclip's framework-free pipeline: schema, transcription, analysis, cutlist, captions, framing, and the LLM producer",
+  "description": "clipyk's framework-free pipeline: schema, transcription, analysis, cutlist, captions, framing, and the LLM producer",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AhsanAyaz/ossclip.git",
+    "url": "git+https://github.com/itsyasirkhandev/clipyk.git",
     "directory": "packages/core"
   },
   "exports": {
@@ -24,9 +24,9 @@
     "tesseract.js": "^7.0.0",
     "zod": "^3.25.0"
   },
-  "homepage": "https://github.com/AhsanAyaz/ossclip#readme",
+  "homepage": "https://github.com/itsyasirkhandev/clipyk#readme",
   "bugs": {
-    "url": "https://github.com/AhsanAyaz/ossclip/issues"
+    "url": "https://github.com/itsyasirkhandev/clipyk/issues"
   },
   "author": "Muhammad Ahsan Ayaz",
   "scripts": {

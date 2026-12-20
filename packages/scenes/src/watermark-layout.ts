@@ -1,7 +1,7 @@
 import { PORTRAIT_FRAME, safeAreaFor, type FrameSize } from "./stage";
 
 /**
- * The opt-in "made with ossclip" wordmark. OPT-IN is the whole design: the
+ * The opt-in "made with clipyk" wordmark. OPT-IN is the whole design: the
  * default stays off for everyone, because a forced watermark on an
  * open-source tool reads as a free-tier limitation — this exists so the
  * author (or anyone who wants to) can voluntarily credit the tool on videos
@@ -12,7 +12,7 @@ import { PORTRAIT_FRAME, safeAreaFor, type FrameSize } from "./stage";
  * apart from rendering).
  */
 
-export const WATERMARK_TEXT = "made with ossclip";
+export const WATERMARK_TEXT = "made with clipyk";
 
 /**
  * Low enough to read as a credit, not a caption — it must never compete with

@@ -14,7 +14,7 @@ export function formatCutReport(production: Production): string {
   const map = new TimeMap(cutlist);
   const srcDur = production.source.probe.duration;
   const lines: string[] = [];
-  lines.push(`ossclip cut report — cleanup level: ${production.cleanup}`);
+  lines.push(`clipyk cut report — cleanup level: ${production.cleanup}`);
   lines.push(`source: ${production.source.path}`);
   lines.push("");
   if (removals.length === 0) {

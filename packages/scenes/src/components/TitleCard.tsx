@@ -1,7 +1,7 @@
 import React from "react";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import { z } from "zod/v4";
-import { TitleCardProps, type TextAnimation, type Theme } from "@ossclip/core/browser";
+import { TitleCardProps, type TextAnimation, type Theme } from "@clipyk/core/browser";
 import { rise, useEnter } from "../anim";
 import { CAPTION_POP_SEC, easeOutQuad } from "../motion";
 import { editStyle, keyByOccurrence, type ElementEdits } from "../editable";

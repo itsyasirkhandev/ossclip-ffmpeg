@@ -6,7 +6,7 @@ import { join } from "node:path";
 // into a fresh OS temp directory before either webServer starts and points
 // both this env var and the edit server at that same copy — so this test
 // can never pass on a leftover `overrides.json` from a previous run.
-const WORKDIR = process.env.OSSCLIP_E2E_WORKDIR!;
+const WORKDIR = process.env.CLIPYK_E2E_WORKDIR!;
 
 test("drag an element, save, and the patch lands on disk", async ({ page }) => {
   await page.goto("/");

@@ -14,7 +14,7 @@ export const ColorGradeSchema = z
   .strictObject({
     /** Bundled parametric look id — one of `Object.keys(GRADE_PRESETS)`. */
     preset: z.string().optional(),
-    /** `.cube` filename in `~/.ossclip/luts`, basename only. */
+    /** `.cube` filename in `~/.clipyk/luts`, basename only. */
     lut: z.string().optional(),
     /** 0..1 blend toward the graded image. Default: the preset's own, or 1 for a LUT. */
     intensity: z.number().min(0).max(1).optional(),
@@ -453,7 +453,7 @@ export function bakeCube(opts: {
     const sampled = opts.base ? sampleCubeLut(opts.base, p) : p;
     return opts.params ? applyGrade(opts.params, sampled) : sampled;
   };
-  const lines: string[] = ['TITLE "ossclip"', `LUT_3D_SIZE ${size}`];
+  const lines: string[] = ['TITLE "clipyk"', `LUT_3D_SIZE ${size}`];
   for (let b = 0; b < size; b++) {
     for (let g = 0; g < size; g++) {
       for (let r = 0; r < size; r++) {
@@ -470,7 +470,7 @@ export function bakeCube(opts: {
 
 /**
  * Short fingerprint of baked .cube text, for cache filenames. FNV-1a 64-bit,
- * not sha256: this module is in `@ossclip/core/browser`'s graph (overrides.ts
+ * not sha256: this module is in `@clipyk/core/browser`'s graph (overrides.ts
  * imports the schema), so a top-level `node:crypto` import broke the editor's
  * Vite build outright. A cache key needs determinism, not cryptography, and
  * 64 bits is collision-safe at the scale of one user's LUT directory.
@@ -517,7 +517,7 @@ export function resolveColorGrade(
 
 export interface ResolvedLutGrade {
   kind: "lut";
-  /** The `.cube` basename — the caller resolves it under `~/.ossclip/luts`. */
+  /** The `.cube` basename — the caller resolves it under `~/.clipyk/luts`. */
   lutRef: string;
   /** User tweaks as a look, applied ON TOP of the LUT sample. */
   tweaks: LookParams;

@@ -18,7 +18,7 @@
  *
  * Pure and browser-safe by construction (the cover-headline.ts split): this
  * module's whole import graph — cutlist, recut, timemap, and types — has
- * zero node built-ins, so it rides `@ossclip/core/browser` into the editor
+ * zero node built-ins, so it rides `@clipyk/core/browser` into the editor
  * bundle, and every function here is testable without a TTY or a filesystem.
  */
 

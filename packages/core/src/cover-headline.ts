@@ -4,7 +4,7 @@
  * Split out of `./cover` (2026-08-19) for the reason `content-rect` is split
  * from `content-rect-detect`: the EDITOR's cover panel shows the trimmed
  * headline live as you type, so it needs this function at RUNTIME — and it
- * imports `@ossclip/core/browser`, whose whole contract is "no node built-ins
+ * imports `@clipyk/core/browser`, whose whole contract is "no node built-ins
  * anywhere in this module graph". `./cover` is node all the way down
  * (`node:fs`, `./exec`'s child_process), so re-exporting `coverHeadline` from
  * there would have put ffmpeg's process runner in the Vite bundle.
@@ -13,7 +13,7 @@
  * strictly worse: the server re-caps whatever the panel sends, so a second
  * copy would drift into showing a preview the render disagrees with.
  *
- * `./cover` re-exports this file, so `@ossclip/core`'s surface is unchanged.
+ * `./cover` re-exports this file, so `@clipyk/core`'s surface is unchanged.
  */
 
 /**

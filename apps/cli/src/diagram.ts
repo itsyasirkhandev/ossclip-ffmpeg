@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { IsometricDiagramSchema } from "@ossclip/core";
-import { renderIsometricDiagramClip } from "@ossclip/renderer";
+import { IsometricDiagramSchema } from "@clipyk/core";
+import { renderIsometricDiagramClip } from "@clipyk/renderer";
 
 export interface DiagramCommandOptions {
   out?: string;
