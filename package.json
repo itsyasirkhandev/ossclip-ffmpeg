@@ -22,7 +22,7 @@
     "check:react:changed": "react-doctor --yes --no-telemetry --scope changed",
     "check:fallow": "fallow",
     "check:fallow:audit": "fallow audit",
-    "prepare": "vp config",
+    "prepare": "bunx --bun vp config",
     "build:standalone": "bun scripts/build-standalone-editor.ts"
   },
   "devDependencies": {
