@@ -1,65 +1,71 @@
 # clipyk
 
-**A local-first CLI (`clipyk` / `ve`) that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, and has an LLM plan **code-rendered on-screen graphics** across 18 dark developer-friendly components — title cards, stat cards, 3D animated isometric diagrams, code cards, metric charts, terminal and chat mockups — from what was actually said.
+**A local-first CLI (`clipyk` / `ve`) and direct-manipulation web editor that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, plans 18 Zod-typed code-rendered graphic components, renders standalone 3D animated isometric diagrams and declarative `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
 
-Transcription is local (whisper.cpp — a remote server or Groq is opt-in, see below), rendering is local via a fast native **FFmpeg** pipeline with **Remotion** Studio parity; the only network calls are the LLM planning ones, on your own key or your existing Google Antigravity / Claude Code subscription. Vertical 9:16 by default, landscape 16:9 or `original` with `--aspect`.
+Transcription runs locally via `whisper.cpp` (with opt-in remote Whisper or Groq), and rendering runs locally via a fast native FFmpeg pipeline with Remotion Studio parity. Network calls happen only when you opt into LLM planning or self-hosted Postiz publishing.
 
-![Left: the raw take. Right: the same take after clipyk produce — cut down, reframed on the measured face, word-timed captions](https://raw.githubusercontent.com/AhsanAyaz/clipyk/main/docs/site/assets/before-after.gif)
+- **Docs and demos:** [itsyasirkhandev.github.io/clipyk](https://itsyasirkhandev.github.io/clipyk/)
+- **Live web editor:** [itsyasirkhandev.github.io/clipyk/editor.html](https://itsyasirkhandev.github.io/clipyk/editor.html)
+- **Source:** [github.com/itsyasirkhandev/clipyk](https://github.com/itsyasirkhandev/clipyk)
 
-*Left: the raw take. Right: the same take after `clipyk produce` — cut down, reframed on the measured face, word-timed kinetic captions.*
+![Before and after: raw take beside the clipyk produce output](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/site/assets/demo.gif)
 
-![A produced frame](https://raw.githubusercontent.com/AhsanAyaz/clipyk/main/docs/site/assets/render-example.png)
+![Animated 3D isometric technical architecture diagram rendered by ve diagram](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/site/assets/diagram-demo.gif)
+
+![Native .motion DSL graphic with procedural SFX](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/site/assets/motion-demo.gif)
+
+![Terminal output of clipyk produce](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/site/assets/render-example.png)
+
+## Install
 
 ```sh
 npm install -g clipyk
-clipyk doctor             # checks every prerequisite, prints the exact fix per line
+clipyk setup
+clipyk doctor
 ```
 
-`clipyk doctor` checks Node ≥ 22, `ffmpeg`/`ffprobe`, [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`whisper-cli`), the transcription model, and an LLM provider — printing the per-platform install command for anything missing.
+Requires Node 22 or newer. `clipyk setup` installs `ffmpeg`, `whisper-cli`, and the `small.en` model into `~/.clipyk` without touching your `PATH`.
+
+## Quick start
 
 ```sh
-# The whole thing: cut + captions + LLM-planned graphics + cover
-clipyk produce input.mp4 --produce -o out.mp4
+# Full pipeline: cut + captions + LLM-planned graphics + cover image
+clipyk produce input.mp4 --produce --cover out.cover.jpg -o out.mp4
 
-# Just the cut and captions — no LLM, no network
-clipyk produce input.mp4 -o out.mp4
+# Cut and captions only (fully offline, zero LLM calls)
+clipyk produce input.mp4 --caption-theme founder -o out.mp4
 
-# Long-form in, one short out: the strongest ~60s window, chosen by the producer
+# Extract the strongest ~60s highlight clip from a long recording
 clipyk produce podcast.mp4 --produce --clip 60 -o clip.mp4
 
-# Keep your own editor: export the planned cuts as labelled markers, no render, no LLM
-clipyk analyze input.mp4 --format premiere-xml   # Premiere Pro; resolve-edl for Resolve, fcpxml for FCP
+# Screen recording with Screen Taste Director and OCR secret/PII redaction
+clipyk produce demo.mp4 --aspect 16:9 --source-fit contain \
+  --screen-taste --redact --redact-pii --no-jump-cuts -o demo-out.mp4
 
-# Edit what it produced — direct manipulation, in the browser
-clipyk edit "<work directory>"
+# Open the direct-manipulation web editor
+clipyk edit
+
+# Render a 3D isometric diagram or native .motion graphic
+ve diagram diagram.json -o diagram.mp4
+ve motion render intro.motion --alpha -o intro.mov
+
+# Export planned cuts to Premiere Pro, DaVinci Resolve, Final Cut Pro, or raw cut MP4
+clipyk analyze input.mp4 --format premiere-xml
+clipyk analyze input.mp4 --format premiere-project
+clipyk analyze input.mp4 --format resolve-edl
+clipyk analyze input.mp4 --format cut-clip
+clipyk analyze input.mp4
 ```
 
-**Not sure what to run?** `clipyk` with no arguments opens a menu, and every choice prints the equivalent command before it runs. Choose **produce a video** and the wizard's first question offers the newest videos in your working directory, Downloads and Movies (Videos on Linux and Windows); a **Browse…** row that opens your operating system's own file picker; and typing a path. Over SSH on macOS or Windows, or on a Linux box with no display or no `zenity`/`kdialog`, the Browse rows are simply not shown — there is no window to open. `CLIPYK_NO_PICKER` set to a non-empty value hides them too, leaving suggestions and typing — truthiness, not presence, so an empty `CLIPYK_NO_PICKER=` leaves the picker on.
+## Highlights
 
-**Your edits survive a re-produce:** everything you change in the editor lands in `overrides.json`, which the producer never overwrites. Each edit is anchored to the words it was made against, so it follows its moment even when a re-plan renumbers the scenes — and an edit whose words are gone is parked and reported, never silently applied to whatever now sits in that slot.
+- **18 Zod-typed scene components:** `TitleCard`, `StatCard`, `RuleCard`, `StrikethroughReveal`, `BulletList`, `CodeCard`, `TerminalMock`, `KeyShortcut`, `TechBadge`, `ChatMock`, `IsometricDiagram`, `FlowDiagram`, `MetricChart`, `SplitCompare`, `ValidationChecklist`, `UploadProgress`, `ScreenshotFrame`, and `AnnotationSpotlight`.
+- **Direct-manipulation web editor (`clipyk edit`):** canvas handles, multi-lane timeline, cut marker chips with 1-click restore and retake dismissal, SFX diamond lane, live color grading and `.cube` LUTs, word-level transcript editing, spatial frame-pinned feedback, Cover/YouTube/Postiz Publish panels, and standalone single-file HTML export.
+- **Deterministic agent workflow (`ve` + `--no-llm`):** `ve sync` (GCC-PHAT audio sync), `ve audio` (denoise, EQ, de-ess, EBU R128 loudness), `ve transcribe --groq --json`, `ve schema`, `ve diagram`, `ve motion`, `ve iconify`, `ve screen-audit`, and `ve feedback`.
+- **Captions and languages:** 5 caption themes (`default`, `founder`, `punch`, `boxed`, `minimal`), semantic phrase choreography (`--choreograph-captions`), timestamp-locked repairs/transliteration, and RTL support (Urdu, Arabic, Hebrew).
 
-**Scope, honestly:** clipyk is at its best polishing a take you have already cut down. `--clip` selects a single strongest window from long-form input — one clip, not N.
+Full command reference: [docs/cli-commands.md](https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md).
 
-**Color grading:** `--color-grade <preset|file.cube>` grades the footage — six presets (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`), or any `.cube` LUT you drop in `~/.clipyk/luts`. Presets preview live in the editor, where intensity, exposure, temperature, saturation and contrast are sliders; a LUT bakes into the mezzanine at render time. `"colorGrade"` in `~/.clipyk/config.json` sets a channel's look once, and `--no-color-grade` is a hard off for one run.
+## Licensing
 
-**Sound effects:** `--sfx` places whooshes, dings and risers on the beats the producer planned (`--sfx-level subtle|normal|meme` — `meme` is what unlocks the record scratch). Needs `--produce`. A CC0 starter pack ships with the CLI; your own packs live in `~/.clipyk/sfx`. The editor gets an SFX lane: retime, swap, gain, mute-with-a-way-back, or add one at the playhead, audible in the preview.
-
-**Keep a 4K source's pixels:** `--resolution auto` renders at what the source still has after the crop (capped at 2160, never under 1080p) instead of forcing 1080p — invisible on the platforms that cap at 1080p, real on YouTube. `1080` (default), `1440` and `2160` are the fixed choices.
-
-**Frame 1 is the cover on some platforms:** `--cover-in-video` overlays the cover image on the opening frames — nothing is inserted, the overlay ends at the first spoken word, so no audio or caption timing moves. Off by default; `"coverInVideo": true` in the config turns it on for good.
-
-**Keep your own editor:** `clipyk analyze` exports every suggested cut as a labelled span marker — reason, duration, confidence — in the dialect your NLE actually reads (`premiere-xml`, `resolve-edl` with colours, or `fcpxml` for Final Cut). Review the markers, cut in your own timeline; nothing is applied for you. Import steps per NLE are in the repo README.
-
-**Weak CPU?** On an older machine whisper is the dominant cost of a run, so transcription can go to any OpenAI-compatible `/v1/audio/transcriptions` server instead — [Groq](https://console.groq.com)'s free tier, or your own [speaches](https://github.com/speaches-ai/speaches)/whisper.cpp server, which needs no key. Export `CLIPYK_WHISPER_URL` (plus `CLIPYK_WHISPER_API_KEY` where the server wants one) and every run transcribes remotely; `--whisper-backend local` opts a single run back out, and `clipyk doctor` and `clipyk setup` stop asking for whisper.cpp and the model file. Your audio leaves the machine on that path — which is why it is off until you configure it. Caps and self-hosting notes in the repo README.
-
-AI can make mistakes: the cut, the captions and every graphic are generated — review the output before publishing.
-
-**Telemetry:** clipyk sends anonymous usage events (counts, durations, provider name) — never footage, transcripts, file names or paths. Turn it off any time with `clipyk telemetry off`, `CLIPYK_TELEMETRY=0`, or `DO_NOT_TRACK=1`. Full detail in the repo README's Telemetry section.
-
-**Screen recordings & privacy:** `--screen-taste` plans zooms, spotlight highlights, and contextual PII blur; `--redact` / `--redact-pii` scans frames with OCR to blur exposed API keys, secrets, and personal info. `--audio-enhance clean|studio` masters speech audio deterministically.
-
-**Full documentation, flags, keybinds and the findings log:** [github.com/itsyasirkhandev/clipyk](https://github.com/itsyasirkhandev/clipyk)
-
-## Licence
-
-MIT. Rendering depends on [Remotion](https://www.remotion.dev/), which is source-available under [its own two-tier licence](https://github.com/remotion-dev/remotion/blob/main/LICENSE.md) — for-profit companies above its stated size need a company licence.
+clipyk is **MIT**. Default rendering runs via native FFmpeg; optional Remotion Studio debugging (`clipyk studio`) uses Remotion under its own two-tier source-available license.
