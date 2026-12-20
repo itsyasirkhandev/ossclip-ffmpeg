@@ -154,19 +154,23 @@ function transcodePreviewProxy(videoPath: string): string {
         "-i",
         videoPath,
         "-vf",
-        "scale=-2:360",
+        "scale='if(gt(iw,ih),-2,min(iw,480))':'if(gt(iw,ih),min(ih,480),-2)'",
         "-c:v",
         "libx264",
         "-preset",
         "fast",
         "-crf",
-        "30",
+        "24",
+        "-pix_fmt",
+        "yuv420p",
         "-movflags",
         "+faststart",
         "-c:a",
         "aac",
         "-b:a",
-        "64k",
+        "128k",
+        "-ar",
+        "44100",
         dst,
         "-loglevel",
         "error",
@@ -206,7 +210,7 @@ function loadEmbeddedVideo(
 }
 
 function formatSourceLabel(name: string, hasEmbeddedVideo: boolean): string {
-  return hasEmbeddedVideo ? `${name} (360p proxy)` : name;
+  return hasEmbeddedVideo ? `${name} (preview proxy)` : name;
 }
 
 function emptyInitialProject() {
