@@ -1,4 +1,4 @@
-import { LayoutSchema, SceneComponentIdSchema, SceneSchema } from "@ossclip/core";
+import { LayoutSchema, SceneComponentIdSchema, SceneSchema } from "@clipyk/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod/v4";
 import { buildCaptionChoreographySchemaDoc, buildScenesSchemaDoc, buildScreenPlanSchemaDoc, buildSfxPlanSchemaDoc, runSchemaCommand } from "./schema-cmd";

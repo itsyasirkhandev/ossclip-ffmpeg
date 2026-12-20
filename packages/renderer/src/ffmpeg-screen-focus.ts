@@ -1,4 +1,4 @@
-import { hasHighlight, hasZoom, type ResolvedScreenFocus } from "@ossclip/core/browser";
+import { hasHighlight, hasZoom, type ResolvedScreenFocus } from "@clipyk/core/browser";
 import { easingExpr } from "./ffmpeg-zoom-regions";
 
 function formatNorm(n: number): string {

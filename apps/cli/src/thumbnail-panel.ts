@@ -1,10 +1,10 @@
-import { THUMBNAIL_MODEL_DEFAULT, thumbnailDecision } from "@ossclip/core";
+import { THUMBNAIL_MODEL_DEFAULT, thumbnailDecision } from "@clipyk/core";
 import { resolvePortrait, type PortraitSource } from "./portrait-override";
 
 /**
  * The editor thumbnail panel's availability decision (2026-08-17), pure so
  * the whole pins × config × env matrix is a table test with no server, no
- * filesystem and no real ~/.ossclip. The I/O half lives in edit.ts's
+ * filesystem and no real ~/.clipyk. The I/O half lives in edit.ts's
  * /api/thumbnail handler, which gathers command.json, loadConfig() and the
  * env and hands them here.
  *

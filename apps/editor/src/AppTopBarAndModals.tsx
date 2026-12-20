@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 import { YoutubeMenuPopover } from "./YoutubeMenuPopover";
-import { cutRangeToOldClock, sceneKeyRoot } from "@ossclip/core/browser";
+import { cutRangeToOldClock, sceneKeyRoot } from "@clipyk/core/browser";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { DeleteSceneModal } from "./DeleteSceneModal";
 import { DeleteWordsModal } from "./DeleteWordsModal";
@@ -54,7 +54,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
       <button
         type="button"
         ref={buttonRef}
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="youtube-menu"
         style={activeBorderStyle(isYoutubeMenuHighlighted(s))}
         onClick={() => setShowYoutubeMenu((v) => !v)}
@@ -85,7 +85,7 @@ const AppYoutubeDropdown: React.FC<{ s: AppState }> = ({ s }) => {
 function renderButtonTitle(canRender: boolean): string {
   return canRender
     ? "Saves if needed, then replays the last completed produce command. Pipeline flags come from that run, with your saved edits applied on top."
-    : "Run ossclip produce once in a terminal to enable rendering from the editor.";
+    : "Run clipyk produce once in a terminal to enable rendering from the editor.";
 }
 
 const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
@@ -96,7 +96,7 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
     <div style={{ display: "inline-flex", alignItems: "center" }}>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="render-button"
         style={{ ...ghostButton, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: "none" }}
         onClick={() => void onRender(defaultOutPath)}
@@ -107,7 +107,7 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="render-destination-button"
         aria-label="Choose export file destination"
         style={{ ...ghostButton, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, padding: "7px 8px" }}
@@ -127,9 +127,9 @@ function saveButtonTitle(running: boolean): string | undefined {
 
 function saveButtonAppearance(dirty: boolean): { className: string; style: React.CSSProperties } {
   if (dirty) {
-    return { className: "ossclip-btn ossclip-btn-primary", style: { ...ghostButton, ...primaryButton } };
+    return { className: "clipyk-btn clipyk-btn-primary", style: { ...ghostButton, ...primaryButton } };
   }
-  return { className: "ossclip-btn", style: ghostButton };
+  return { className: "clipyk-btn", style: ghostButton };
 }
 
 const SaveToolbarButton: React.FC<{
@@ -160,7 +160,7 @@ const AppYoutubeMenu: React.FC<{ s: AppState }> = ({ s }) => {
       <AppYoutubeDropdown s={s} />
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="publish-button"
         style={activeBorderStyle(showPublish)}
         onClick={() => setShowPublish(true)}
@@ -193,10 +193,10 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
     ? `Open another project (currently ${workdirPath})`
     : "Open another project";
   return (
-    <div className="ossclip-topbar-actions">
+    <div className="clipyk-topbar-actions">
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="open-button"
         style={ghostButton}
         onClick={() => setShowPicker(true)}
@@ -206,7 +206,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="undo-button"
         style={ghostButton}
         onClick={() => edits.undo()}
@@ -218,7 +218,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="redo-button"
         style={ghostButton}
         onClick={() => edits.redo()}
@@ -228,9 +228,9 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         <RedoIcon />
       </button>
-      <span className="ossclip-topbar-divider" aria-hidden="true" />
+      <span className="clipyk-topbar-divider" aria-hidden="true" />
       <button
-        className="ossclip-btn"
+        className="clipyk-btn"
         type="button"
         data-testid="transcript-toggle"
         aria-pressed={showTranscript}
@@ -242,7 +242,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="cover-button"
         style={activeBorderStyle(showCover)}
         onClick={() => setShowCover(true)}
@@ -252,7 +252,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="cleanup-button"
         style={activeBorderStyle(showCleanup)}
         onClick={() => setShowCleanup(true)}
@@ -262,7 +262,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="library-button"
         style={activeBorderStyle(showLibrary)}
         onClick={() => setShowLibrary(true)}
@@ -272,7 +272,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       </button>
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="add-blur-top-button"
         style={ghostButton}
         onClick={addBlurAtPlayhead}
@@ -281,7 +281,7 @@ const AppTopBarActions: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       >
         + Blur
       </button>
-      <span className="ossclip-topbar-divider" aria-hidden="true" />
+      <span className="clipyk-topbar-divider" aria-hidden="true" />
       <AppYoutubeMenu s={s} />
     </div>
   );
@@ -312,8 +312,16 @@ const DirtyStatusLabel: React.FC<{ dirty: boolean }> = ({ dirty }) => (
 export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
   const { edits, workdirPath, showShortcuts, setShowShortcuts } = s;
   return (
-    <header className="ossclip-topbar" style={topBar}>
-      <h1 style={wordmark}>ossclip</h1>
+    <header className="clipyk-topbar" style={topBar}>
+      <h1 style={{ ...wordmark, display: "inline-flex", alignItems: "center", gap: 8 }}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 64 64" fill="none" style={{ display: "block", flexShrink: 0 }}>
+          <rect x="2" y="2" width="60" height="60" rx="14" fill="#111116" stroke="#2A2A33" strokeWidth="3" />
+          <path d="M40 16H22C17.5817 16 14 19.5817 14 24V40C14 44.4183 17.5817 48 22 48H40" stroke="#FFE14D" strokeWidth="6" strokeLinecap="round" />
+          <path d="M31 24.5L47 32L31 39.5V24.5Z" fill="#EDEDF2" />
+          <circle cx="48" cy="46" r="3.5" fill="#FFE14D" />
+        </svg>
+        clipyk
+      </h1>
       {workdirPath ? (
         <span data-testid="workdir-label" style={workdirLabel} title={workdirPath}>
           {workdirPath.split("/").filter(Boolean).slice(-2).join("/")}
@@ -323,7 +331,7 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
       <DirtyStatusLabel dirty={edits.dirty} />
       <button
         type="button"
-        className="ossclip-btn"
+        className="clipyk-btn"
         data-testid="shortcuts-button"
         aria-label="Keyboard shortcuts"
         aria-expanded={showShortcuts}
@@ -408,7 +416,7 @@ function cutSceneWithoutSourceAnchor(
     );
     return;
   }
-  if (range.kind === "shrunk") console.warn(`ossclip cut preview: ${range.report}`);
+  if (range.kind === "shrunk") console.warn(`clipyk cut preview: ${range.report}`);
   s.edits.cutChunk(range.startSec, range.endSec);
 }
 

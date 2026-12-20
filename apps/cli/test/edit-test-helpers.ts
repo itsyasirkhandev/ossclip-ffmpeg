@@ -31,12 +31,12 @@ export const startTestEditServer = (async (...args: Parameters<typeof startEditS
 }) as typeof startEditServerActual;
 
 export const CLIP_CONTENT = "not-a-real-video";
-export const SHARED_RECENTS = join(tmpdir(), "ossclip-test-recents");
+export const SHARED_RECENTS = join(tmpdir(), "clipyk-test-recents");
 
 export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
 export const SVG = Buffer.from(`<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`);
 
-export async function fixtureWorkdir(prefix = "ossclip-edit-"): Promise<string> {
+export async function fixtureWorkdir(prefix = "clipyk-edit-"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
   await writeFile(
     join(dir, "render-props.json"),

@@ -31,7 +31,7 @@ import {
   type TimeMap,
   type Transcript,
   type Word,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 const CAPTION_TIMES_BASENAME = "caption-times.json";
 

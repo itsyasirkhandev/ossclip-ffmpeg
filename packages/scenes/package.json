@@ -1,12 +1,12 @@
 {
-  "name": "@ossclip/scenes",
+  "name": "@clipyk/scenes",
   "version": "0.1.37",
-  "description": "ossclip's scene library and stage geometry — React components shared by preview and render",
+  "description": "clipyk's scene library and stage geometry — React components shared by preview and render",
   "type": "module",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/AhsanAyaz/ossclip.git",
+    "url": "git+https://github.com/itsyasirkhandev/clipyk.git",
     "directory": "packages/scenes"
   },
   "exports": {
@@ -18,7 +18,7 @@
     "src"
   ],
   "dependencies": {
-    "@ossclip/core": "workspace:*",
+    "@clipyk/core": "workspace:*",
     "zod": "^3.25.0",
     "@remotion/gif": "4.0.499"
   },
@@ -31,9 +31,9 @@
     "react": "^18.3.1",
     "remotion": "^4.0.499"
   },
-  "homepage": "https://github.com/AhsanAyaz/ossclip#readme",
+  "homepage": "https://github.com/itsyasirkhandev/clipyk#readme",
   "bugs": {
-    "url": "https://github.com/AhsanAyaz/ossclip/issues"
+    "url": "https://github.com/itsyasirkhandev/clipyk/issues"
   },
   "author": "Muhammad Ahsan Ayaz",
   "scripts": {

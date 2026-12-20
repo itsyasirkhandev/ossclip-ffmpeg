@@ -1,4 +1,4 @@
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import {
   asArray,
   asRecord,

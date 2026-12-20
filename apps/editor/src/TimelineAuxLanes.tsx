@@ -1,6 +1,6 @@
 import { handleBlurBlockKey } from "./timelineDrag";
 import React from "react";
-import type { Redaction, ResolvedRedaction } from "@ossclip/core/browser";
+import type { Redaction, ResolvedRedaction } from "@clipyk/core/browser";
 import { chipMenuLabels, removalSeams, type RemovalSeam } from "./cleanup";
 import { ContextMenu } from "./ContextMenu";
 import type { SfxMarker } from "./sfxLane";

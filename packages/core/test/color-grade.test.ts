@@ -114,7 +114,7 @@ describe("bakeCube", () => {
     const text = bakeCube({ params: GRADE_PRESETS.punchy, intensity: 0.7, size: 5 });
     const lut = parseCubeLut(text);
     expect(lut.size).toBe(5);
-    expect(lut.title).toBe("ossclip");
+    expect(lut.title).toBe("clipyk");
     expect(lut.data).toHaveLength(3 * 125);
   });
 

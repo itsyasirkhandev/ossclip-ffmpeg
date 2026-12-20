@@ -18,8 +18,8 @@ import {
   type CoverProvenance,
   type CoverStyleId,
   type Theme,
-} from "@ossclip/core";
-import type { CoverCompProps } from "@ossclip/renderer";
+} from "@clipyk/core";
+import type { CoverCompProps } from "@clipyk/renderer";
 import { ensureParentDir } from "./paths";
 import {
   COVER_FRAME_BASENAME,
@@ -149,7 +149,7 @@ export interface CoverSeams {
 /**
  * Regenerate a workdir's cover: seconds, and no video re-encode.
  *
- * THE call site for both `ossclip cover` and the editor's regenerate
+ * THE call site for both `clipyk cover` and the editor's regenerate
  * endpoint. A second spelling of this would drift — a cover rebuilt with a
  * different frame, a dropped face or the wrong theme is not the same image,
  * and nothing on disk would say so.
@@ -276,7 +276,7 @@ function resolveCoverBrowser(
 function resolveCoverRenderer(seams: CoverSeams): NonNullable<CoverSeams["renderCover"]> {
   if (seams.renderCover) return seams.renderCover;
   return async (props, o) => {
-    const { renderCover } = await import("@ossclip/renderer");
+    const { renderCover } = await import("@clipyk/renderer");
     await renderCover(props, o);
   };
 }

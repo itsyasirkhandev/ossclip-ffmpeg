@@ -95,7 +95,7 @@ describe("syncVideoWithAudio", () => {
   it.runIf(hasFfmpeg())(
     "estimates offset in dryRun mode on a real ffmpeg-generated video/audio pair",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-audio-sync-test-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-audio-sync-test-"));
       try {
         const videoPath = join(dir, "video.mp4");
         const audioPath = join(dir, "external.wav");

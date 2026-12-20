@@ -13,7 +13,7 @@ import {
   type SceneTransition,
   type TextAnimation,
   type SceneCue,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { graphicDeleteFor } from "./deleteScene";
 import {
   button,

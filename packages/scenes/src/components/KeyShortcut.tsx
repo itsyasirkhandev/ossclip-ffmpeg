@@ -1,6 +1,6 @@
 import React from "react";
 import { z } from "zod/v4";
-import { KeyShortcutProps } from "@ossclip/core/browser";
+import { KeyShortcutProps } from "@clipyk/core/browser";
 import { pop, rise, useEnter } from "../anim";
 import { editStyle, keyByOccurrence, type FittedSceneProps } from "../editable";
 

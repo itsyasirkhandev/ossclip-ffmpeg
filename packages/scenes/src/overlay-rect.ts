@@ -1,4 +1,4 @@
-import type { SceneCue } from "@ossclip/core/browser";
+import type { SceneCue } from "@clipyk/core/browser";
 import { frameWindow } from "./frames";
 import {
   CAPTION_HALF_BAND,

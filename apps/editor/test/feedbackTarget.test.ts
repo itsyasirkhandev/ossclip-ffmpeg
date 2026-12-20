@@ -5,7 +5,7 @@ import type {
   ResolvedRedaction,
   SceneCue,
   ZoomRegion,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   detectStageTargetAtPointOrBox,
   seedFromCurrentSelection,

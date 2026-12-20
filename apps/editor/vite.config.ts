@@ -16,7 +16,7 @@ export default defineConfig({
     // (and its webServer readiness probe) hit 127.0.0.1 specifically.
     host: "127.0.0.1",
     // e2e port overrides (overlay-library ruling R15, playwright.config.ts):
-    // a run beside the developer's own `ossclip edit` on 5174 points both
+    // a run beside the developer's own `clipyk edit` on 5174 points both
     // ends elsewhere. Defaults unchanged; an overridden port is strict, so a
     // busy one fails the run instead of vite drifting to a port nobody probes.
     port: Number(process.env.E2E_VITE_PORT ?? 5173),

@@ -9,7 +9,7 @@ import {
   type RetakeGroup,
   type Segment,
   type Theme,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { modelImpliedLanguage } from "../setup/manifest";
 import type { JumpCutsMode } from "./types";
 

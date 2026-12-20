@@ -13,14 +13,14 @@ import {
   formatMinSec,
   type DeliveryPlan,
   type DurationViolation,
-  type OssclipConfig,
+  type ClipykConfig,
   type PublishPost,
   type PublishProvider,
   type PublishReceipt,
   type PublishTarget,
   type PublishWhen,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 /** The double-post guard's file — holds the last `PublishReceipt`. */
 const PUBLISH_RECEIPT_BASENAME = "publish-receipt.json";
@@ -64,17 +64,17 @@ export function accountsFlag(v: string): string[] {
   return list;
 }
 
-export const POSTIZ_API_KEY_ENV = "OSSCLIP_POSTIZ_API_KEY";
+export const POSTIZ_API_KEY_ENV = "CLIPYK_POSTIZ_API_KEY";
 
 export function publishConfigured(
-  config: Pick<OssclipConfig, "postizUrl">,
+  config: Pick<ClipykConfig, "postizUrl">,
   env: NodeJS.ProcessEnv,
 ): { ok: true; baseUrl: string; apiKey: string } | { ok: false; message: string } {
   const url = typeof config.postizUrl === "string" ? config.postizUrl.trim() : "";
   const key = env[POSTIZ_API_KEY_ENV]?.trim() ?? "";
   const missing: string[] = [];
-  if (url.length === 0) missing.push(`"postizUrl" in ~/.ossclip/config.json (your Postiz instance's URL)`);
-  if (key.length === 0) missing.push(`${POSTIZ_API_KEY_ENV} in the environment or ~/.ossclip/.env (Postiz → Settings → Public API)`);
+  if (url.length === 0) missing.push(`"postizUrl" in ~/.clipyk/config.json (your Postiz instance's URL)`);
+  if (key.length === 0) missing.push(`${POSTIZ_API_KEY_ENV} in the environment or ~/.clipyk/.env (Postiz → Settings → Public API)`);
   if (missing.length > 0) {
     return {
       ok: false,

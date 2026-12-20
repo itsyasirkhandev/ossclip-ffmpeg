@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
 import { FeedbackNotePopover, FlagHintBanner, type PendingFeedbackDraft } from "./FeedbackNotePopover";
-import type { OverrideDoc } from "@ossclip/core/browser";
+import type { OverrideDoc } from "@clipyk/core/browser";
 import type { PlayerRef } from "@remotion/player";
 import {
   deleteFeedbackCommentApi,
@@ -396,7 +396,7 @@ const AiWorkingPill: React.FC<{ openCount: number }> = ({ openCount }) => (
       flexShrink: 0,
     }}
   >
-    <span className="ossclip-ai-working-dot" aria-hidden="true" />
+    <span className="clipyk-ai-working-dot" aria-hidden="true" />
     AI working on {openCount} {openCount === 1 ? "fix" : "fixes"}…
   </span>
 );
@@ -414,7 +414,7 @@ const FeedbackBarButtons: React.FC<{
     <button
       type="button"
       data-testid="feedback-flag-toggle"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       onClick={onToggleFlag}
       aria-pressed={active}
       title="Draw a box on the video or click a timeline element (graphic, SFX, logo, zoom) to leave a fix note for the AI"
@@ -434,7 +434,7 @@ const FeedbackBarButtons: React.FC<{
       ref={listButtonRef}
       type="button"
       data-testid="feedback-list-toggle"
-      className="ossclip-btn ossclip-btn-sm"
+      className="clipyk-btn clipyk-btn-sm"
       onClick={onToggleList}
       aria-expanded={openList}
       style={{

@@ -6,12 +6,12 @@ import { parseCubeLut } from "./color-grade";
 /**
  * The user's .cube LUT directory, discovered — the `sfx-pack.ts` shape for
  * color grades. `parseCubeLut` stays pure; this module is the thin fs layer
- * that walks `~/.ossclip/luts` and reports, per file, either a usable LUT or
+ * that walks `~/.clipyk/luts` and reports, per file, either a usable LUT or
  * the reason it is not one. Nothing here throws: a hand-dropped .cube is user
  * input, and a broken one must cost that one menu entry, not the editor.
  */
 
-/** Where user LUTs live: `~/.ossclip/luts/<name>.cube`. */
+/** Where user LUTs live: `~/.clipyk/luts/<name>.cube`. */
 export function userLutDir(): string {
   return join(CONFIG_DIR, "luts");
 }

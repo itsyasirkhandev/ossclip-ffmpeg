@@ -1,6 +1,6 @@
 import React from "react";
 import { ModalShell } from "./ModalShell";
-import type { Segment } from "@ossclip/core/browser";
+import type { Segment } from "@clipyk/core/browser";
 import type { useEdits } from "./useEdits";
 import {
   REMOVAL_REASON_COLOR,
@@ -79,7 +79,7 @@ const CleanupDismissedSection: React.FC<{
           </span>
           <button
             type="button"
-            className="ossclip-btn"
+            className="clipyk-btn"
             data-testid={`cleanup-restore-dismissed-${d.srcIn}-${d.srcOut}`}
             style={restoreBtn}
             onClick={() => onRestore(d.srcIn, d.srcOut)}

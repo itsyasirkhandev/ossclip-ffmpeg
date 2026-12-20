@@ -1,5 +1,5 @@
 import React, { useId } from "react";
-import type { AddFormField } from "@ossclip/core/browser";
+import type { AddFormField } from "@clipyk/core/browser";
 import { entryText, withEntryText } from "./graphicEditorModel";
 import { GraphicEditorIcon } from "./GraphicEditorPreview";
 import {

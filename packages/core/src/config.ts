@@ -9,7 +9,7 @@ import type { AudioEnhancePreset } from "./schema";
 /** Whether a finished `produce` offers to open the editor. */
 export type OpenEditorPref = "ask" | "always" | "never";
 
-export interface OssclipConfig {
+export interface ClipykConfig {
   ffmpegPath: string;
   ffprobePath: string;
   whisperPath: string;
@@ -61,7 +61,7 @@ export interface OssclipConfig {
    */
   openEditorAfterProduce?: OpenEditorPref;
   /**
-   * Opt-in "made with ossclip" wordmark on every produce run, so voluntary
+   * Opt-in "made with clipyk" wordmark on every produce run, so voluntary
    * attribution is a one-time config write instead of a flag remembered per
    * run. DEFAULT OFF for everyone — a forced watermark on an open-source
    * tool reads as a free-tier limitation, and this is a credit, not one.
@@ -102,7 +102,7 @@ export interface OssclipConfig {
   /**
    * Whether the bundled starter pack feeds the sound-effect menu. DEFAULT ON —
    * it is the whole library for anyone who never wrote a pack. Set `false` and
-   * only `~/.ossclip/sfx` is loaded, which is the ask of someone whose own pack
+   * only `~/.clipyk/sfx` is loaded, which is the ask of someone whose own pack
    * overrides a few stock ids and who wants the REST of them (pop, click,
    * riser-short…) out of the model's menu entirely — overriding ids one at a
    * time cannot do that.
@@ -116,7 +116,7 @@ export interface OssclipConfig {
    */
   sfxBundledPack?: boolean;
   /**
-   * Terms of art the speaker uses — "JSON", "ossclip", "Genkit" — biasing
+   * Terms of art the speaker uses — "JSON", "clipyk", "Genkit" — biasing
    * transcription (whisper `--prompt`), vouching repair corrections, and
    * canonicalizing caption casing on every run (F4, 2026-08-16: "Jason" for
    * JSON). `--dictionary` on a run wholesale replaces this, never merges.
@@ -198,9 +198,9 @@ export interface OssclipConfig {
   renderConcurrency?: number;
   /**
    * Base URL of the user's own self-hosted Postiz instance
-   * (https://postiz.com), the backend `ossclip publish` posts through —
+   * (https://postiz.com), the backend `clipyk publish` posts through —
    * "https://postiz.example.com" or "http://localhost:5000". Non-secret, so
-   * it may live here; the API key is `OSSCLIP_POSTIZ_API_KEY` in the
+   * it may live here; the API key is `CLIPYK_POSTIZ_API_KEY` in the
    * ENVIRONMENT only (env.ts's documented rule — secrets never live in
    * config.json). File-only like `audience`; validated at the consumer
    * (`publishConfigured` in the CLI), never coerced.
@@ -215,7 +215,7 @@ export interface OssclipConfig {
    * stays the default, and `--whisper-backend local` overrides per run.
    *
    * Non-secret, the `postizUrl` posture, so it may live here; the API key is
-   * `OSSCLIP_WHISPER_API_KEY` in the ENVIRONMENT only (env.ts's documented
+   * `CLIPYK_WHISPER_API_KEY` in the ENVIRONMENT only (env.ts's documented
    * rule) — and OPTIONAL, because self-hosted servers run keyless. Validated
    * at the consumer (`resolveWhisperBackend` in the CLI), never coerced.
    */
@@ -269,33 +269,33 @@ export interface OssclipConfig {
   pricing?: Record<string, ModelPrice>;
 }
 
-const DEFAULTS: OssclipConfig = {
+const DEFAULTS: ClipykConfig = {
   ffmpegPath: "ffmpeg",
   ffprobePath: "ffprobe",
   whisperPath: "whisper-cli",
-  modelDir: join(homedir(), ".ossclip", "models"),
+  modelDir: join(homedir(), ".clipyk", "models"),
   // small.en over base.en: a large accuracy step for accented English at
   // modest cost — base.en turned "code churn" into a company name that then
   // reached the captions and a hook label (FINDINGS §14b).
   model: "small.en",
 };
 
-/** Everything ossclip owns on disk lives under here: config.json, models/, bin/, .env. */
-export const CONFIG_DIR = join(homedir(), ".ossclip");
+/** Everything clipyk owns on disk lives under here: config.json, models/, bin/, .env. */
+export const CONFIG_DIR = join(homedir(), ".clipyk");
 
 export function configFilePath(baseDir: string = CONFIG_DIR): string {
   return join(baseDir, "config.json");
 }
 
 /**
- * Merge a patch into `~/.ossclip/config.json`, creating it if needed.
+ * Merge a patch into `~/.clipyk/config.json`, creating it if needed.
  *
- * Read-merge-write over the RAW file, not a loaded OssclipConfig: users
+ * Read-merge-write over the RAW file, not a loaded ClipykConfig: users
  * hand-edit this file, and keys the patch doesn't touch (`pricing`,
  * `speaker`, comments-by-convention like `_note`) must survive a
- * `ossclip setup` run untouched.
+ * `clipyk setup` run untouched.
  */
-export function saveConfigPatch(patch: Partial<OssclipConfig>, baseDir: string = CONFIG_DIR): string {
+export function saveConfigPatch(patch: Partial<ClipykConfig>, baseDir: string = CONFIG_DIR): string {
   const path = configFilePath(baseDir);
   let existing: Record<string, unknown> = {};
   try {
@@ -317,13 +317,13 @@ export function saveConfigPatch(patch: Partial<OssclipConfig>, baseDir: string =
 }
 
 /**
- * Resolution order per key: env (OSSCLIP_FFMPEG, OSSCLIP_FFPROBE, OSSCLIP_WHISPER,
- * OSSCLIP_MODEL_DIR, OSSCLIP_MODEL, OSSCLIP_BROWSER) → ~/.ossclip/config.json → defaults.
+ * Resolution order per key: env (CLIPYK_FFMPEG, CLIPYK_FFPROBE, CLIPYK_WHISPER,
+ * CLIPYK_MODEL_DIR, CLIPYK_MODEL, CLIPYK_BROWSER) → ~/.clipyk/config.json → defaults.
  */
-export function loadConfig(): OssclipConfig {
-  let fileCfg: Partial<OssclipConfig> = {};
+export function loadConfig(): ClipykConfig {
+  let fileCfg: Partial<ClipykConfig> = {};
   try {
-    fileCfg = JSON.parse(readFileSync(join(homedir(), ".ossclip", "config.json"), "utf8"));
+    fileCfg = JSON.parse(readFileSync(join(homedir(), ".clipyk", "config.json"), "utf8"));
   } catch {
     // no config file — fine
   }
@@ -348,25 +348,25 @@ function pickConfigString(envVal: string | undefined, fileVal: string | undefine
 }
 
 export function resolveConfig(
-  fileCfg: Partial<OssclipConfig>,
+  fileCfg: Partial<ClipykConfig>,
   env: NodeJS.ProcessEnv,
-): OssclipConfig {
+): ClipykConfig {
   return {
     ...fileCfg,
-    ffmpegPath: pickConfigString(env.OSSCLIP_FFMPEG, fileCfg.ffmpegPath, DEFAULTS.ffmpegPath),
-    ffprobePath: pickConfigString(env.OSSCLIP_FFPROBE, fileCfg.ffprobePath, DEFAULTS.ffprobePath),
-    whisperPath: pickConfigString(env.OSSCLIP_WHISPER, fileCfg.whisperPath, DEFAULTS.whisperPath),
-    modelDir: pickConfigString(env.OSSCLIP_MODEL_DIR, fileCfg.modelDir, DEFAULTS.modelDir),
-    model: pickConfigString(env.OSSCLIP_MODEL, fileCfg.model, DEFAULTS.model),
-    fastModel: pickConfigString(env.OSSCLIP_FAST_MODEL, fileCfg.fastModel),
-    speaker: pickConfigString(env.OSSCLIP_SPEAKER, fileCfg.speaker),
-    openEditorAfterProduce: pickConfigString(env.OSSCLIP_OPEN_EDITOR, fileCfg.openEditorAfterProduce) as
+    ffmpegPath: pickConfigString(env.CLIPYK_FFMPEG, fileCfg.ffmpegPath, DEFAULTS.ffmpegPath),
+    ffprobePath: pickConfigString(env.CLIPYK_FFPROBE, fileCfg.ffprobePath, DEFAULTS.ffprobePath),
+    whisperPath: pickConfigString(env.CLIPYK_WHISPER, fileCfg.whisperPath, DEFAULTS.whisperPath),
+    modelDir: pickConfigString(env.CLIPYK_MODEL_DIR, fileCfg.modelDir, DEFAULTS.modelDir),
+    model: pickConfigString(env.CLIPYK_MODEL, fileCfg.model, DEFAULTS.model),
+    fastModel: pickConfigString(env.CLIPYK_FAST_MODEL, fileCfg.fastModel),
+    speaker: pickConfigString(env.CLIPYK_SPEAKER, fileCfg.speaker),
+    openEditorAfterProduce: pickConfigString(env.CLIPYK_OPEN_EDITOR, fileCfg.openEditorAfterProduce) as
       | OpenEditorPref
       | undefined,
-    browserExecutable: pickConfigString(env.OSSCLIP_BROWSER, fileCfg.browserExecutable),
-    whisperUrl: pickConfigString(env.OSSCLIP_WHISPER_URL, fileCfg.whisperUrl),
-    whisperRemoteModel: pickConfigString(env.OSSCLIP_WHISPER_REMOTE_MODEL, fileCfg.whisperRemoteModel),
-    ffmpegPreset: pickConfigString(env.OSSCLIP_FFMPEG_PRESET, fileCfg.ffmpegPreset),
-    crf: env.OSSCLIP_FFMPEG_CRF ? Number(env.OSSCLIP_FFMPEG_CRF) : fileCfg.crf,
+    browserExecutable: pickConfigString(env.CLIPYK_BROWSER, fileCfg.browserExecutable),
+    whisperUrl: pickConfigString(env.CLIPYK_WHISPER_URL, fileCfg.whisperUrl),
+    whisperRemoteModel: pickConfigString(env.CLIPYK_WHISPER_REMOTE_MODEL, fileCfg.whisperRemoteModel),
+    ffmpegPreset: pickConfigString(env.CLIPYK_FFMPEG_PRESET, fileCfg.ffmpegPreset),
+    crf: env.CLIPYK_FFMPEG_CRF ? Number(env.CLIPYK_FFMPEG_CRF) : fileCfg.crf,
   };
 }

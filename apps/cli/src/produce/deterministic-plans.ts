@@ -13,7 +13,7 @@ import {
   type ResolvedRedaction,
   type ResolvedScreenFocus,
   type Segment,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 export async function applyReviewedCuts(
   cutsPath: string | undefined,

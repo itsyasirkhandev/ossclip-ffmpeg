@@ -1,4 +1,4 @@
-import type { SceneComponentId } from "@ossclip/core/browser";
+import type { SceneComponentId } from "@clipyk/core/browser";
 
 /**
  * The fill contract (FINDINGS §23).

@@ -358,7 +358,7 @@ const ThumbnailPanelFooter: React.FC<{ busy: boolean; onRegenerate: () => Promis
   busy,
   onRegenerate,
 }) => (
-  <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+  <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
     <div style={footNote}>
       Regenerating replaces the video&apos;s .thumbnail.png and saves this concept for future
       renders.

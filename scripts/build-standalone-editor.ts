@@ -33,12 +33,12 @@ interface CaptionLineLike {
   words?: CaptionWordLike[];
 }
 
-const DEFAULT_OUT = "apps/editor/dist/ossclip-standalone.html";
+const DEFAULT_OUT = "apps/editor/dist/clipyk-standalone.html";
 
 const DOCK_CSS = `
 html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body { display: flex; flex-direction: column; background: #0B0B0E; }
-#ossclip-local-stream-bar {
+#clipyk-local-stream-bar {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
@@ -52,7 +52,7 @@ body { display: flex; flex-direction: column; background: #0B0B0E; }
   font-size: 12px;
   z-index: 20;
 }
-#ossclip-local-stream-bar .ossclip-bar-group {
+#clipyk-local-stream-bar .clipyk-bar-group {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -122,7 +122,7 @@ function encodeWallpaperThumbs(thumbsDir: string, map: Record<string, string>): 
 }
 
 function encodeWallpaperImages(imagesDir: string, map: Record<string, string>): void {
-  const tmp = mkdtempSync(join(tmpdir(), "ossclip-wp-"));
+  const tmp = mkdtempSync(join(tmpdir(), "clipyk-wp-"));
   try {
     for (const name of listJpgFiles(imagesDir)) {
       const bytes = compressWallpaperPreview(join(imagesDir, name), join(tmp, name));
@@ -144,7 +144,7 @@ function encodeWallpapers(publicDir: string): Record<string, string> {
 }
 
 function transcodePreviewProxy(videoPath: string): string {
-  const tmp = mkdtempSync(join(tmpdir(), "ossclip-proxy-"));
+  const tmp = mkdtempSync(join(tmpdir(), "clipyk-proxy-"));
   try {
     const dst = join(tmp, "preview.mp4");
     execFileSync(
@@ -278,9 +278,9 @@ function main() {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="data:," />
-    <title>ossclip-ffmpeg Local-Stream Web Editor</title>
+    <title>clipyk Local-Stream Web Editor</title>
     <style>${cssText}\n${DOCK_CSS}</style>
-    <script>window.__OSSCLIP_STANDALONE__ = ${bootstrapJson};</script>
+    <script>window.__CLIPYK_STANDALONE__ = ${bootstrapJson};</script>
     <script>${shimJs}</script>
   </head>
   <body>

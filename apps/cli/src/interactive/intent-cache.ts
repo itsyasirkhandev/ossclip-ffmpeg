@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { CONFIG_DIR } from "@ossclip/core";
+import { CONFIG_DIR } from "@clipyk/core";
 import { z } from "zod";
 import { workdirBaseName } from "../stranded-overrides";
 
@@ -52,7 +52,7 @@ function extractIntentFromArgs(args: readonly string[]): string | undefined {
 }
 
 function readIntentFromWorkdirCommands(resolvedInput: string): string | undefined {
-  const nest = join(dirname(resolvedInput), ".ossclip");
+  const nest = join(dirname(resolvedInput), ".clipyk");
   if (!existsSync(nest)) return undefined;
   const prefix = `${workdirBaseName(resolvedInput)}-`;
   try {
@@ -90,7 +90,7 @@ function readIntentFromWorkdirCommands(resolvedInput: string): string | undefine
 /**
  * Load cached video-about (`--intent`) text for `inputPath`.
  * Checks the wizard's cache first, then falls back to any recorded `command.json`
- * in the input's `.ossclip` workdir.
+ * in the input's `.clipyk` workdir.
  */
 export function loadCachedIntent(inputPath: string, baseDir: string = CONFIG_DIR): string | undefined {
   const key = resolve(inputPath);

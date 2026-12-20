@@ -1,4 +1,4 @@
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 
 export type ElementEdits =
   | Readonly<Record<string, { dx?: number; dy?: number; scale?: number; hidden?: boolean }>>

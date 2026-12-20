@@ -1,6 +1,6 @@
 import type React from "react";
 import { useEffect, useMemo } from "react";
-import { captionAnchorOf } from "@ossclip/core/browser";
+import { captionAnchorOf } from "@clipyk/core/browser";
 import type { TranscriptCore } from "./transcriptPanelCore";
 import {
   collectTimingLines,

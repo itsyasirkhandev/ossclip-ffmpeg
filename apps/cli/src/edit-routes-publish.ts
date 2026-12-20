@@ -19,7 +19,7 @@ import {
   type PublishTarget,
   type PublishWhen,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { recordedOutPath } from "./cover";
 import { lastFlagValue } from "./thumbnail-panel";
 import {
@@ -321,7 +321,7 @@ async function handleRegenerateCaption(ctx: EditContext, req: IncomingMessage, s
   const transcript = await readTranscriptForCaptionRegen(ctx, ctx.workdir);
   if (transcript === null) {
     return send(412, {
-      error: "no transcript in this workdir — the rewrite would have nothing to ground against; re-run `ossclip produce`.",
+      error: "no transcript in this workdir — the rewrite would have nothing to ground against; re-run `clipyk produce`.",
     });
   }
   const cmd = await ctx.readCommandRecord();

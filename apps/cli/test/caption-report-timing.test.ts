@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { readFileSync } from "node:fs";
-import { OverrideDocSchema, TimeMap, type CaptionLine, type OverrideDoc } from "@ossclip/core";
+import { OverrideDocSchema, TimeMap, type CaptionLine, type OverrideDoc } from "@clipyk/core";
 import { reconcileCaptionEdits } from "../src/caption-report";
 
 const IDENTITY_MAP = new TimeMap([{ srcIn: 0, srcOut: 3600, kind: "keep" }]);

@@ -51,7 +51,7 @@ Virality grammar — follow these as hard policies:
 
 /**
  * The portrait prompt, kept as a named export because it is part of
- * @ossclip/core's public surface (`export * from "./producer/beats"`) and
+ * @clipyk/core's public surface (`export * from "./producer/beats"`) and
  * removing it would break an importer for nothing. Equal to
  * `producerSystem()` by construction — never a second copy of the text.
  */

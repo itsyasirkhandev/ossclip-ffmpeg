@@ -13,7 +13,7 @@ import {
   type ProviderName,
   type TimeMap,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import type { PhaseTimer } from "../phase-timing";
 import {
   actualProvider,

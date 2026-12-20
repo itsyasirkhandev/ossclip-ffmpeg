@@ -6,7 +6,7 @@
  * - Outward (longer take): only into a touching user cut (shrinking it, or
  *   restoring it whole if less than MIN_PIECE_SEC would remain).
  */
-import type { OverrideDoc } from "@ossclip/core/browser";
+import type { OverrideDoc } from "@clipyk/core/browser";
 
 type UserCut = OverrideDoc["cuts"][number];
 

@@ -20,10 +20,10 @@ export async function detectLlmProvider(
   binRuns: (bin: string, arg: string) => Promise<boolean>,
   env: NodeJS.ProcessEnv,
 ): Promise<string | null> {
-  if (await binRuns(env.OSSCLIP_AGY_BIN ?? "agy", "--version")) {
+  if (await binRuns(env.CLIPYK_AGY_BIN ?? "agy", "--version")) {
     return "antigravity (agy CLI on PATH)";
   }
-  if (await binRuns(env.OSSCLIP_CLAUDE_BIN ?? "claude", "--version")) {
+  if (await binRuns(env.CLIPYK_CLAUDE_BIN ?? "claude", "--version")) {
     return "claude-cli (logged-in Claude Code)";
   }
   if (env.GEMINI_API_KEY) return "gemini (GEMINI_API_KEY is set)";

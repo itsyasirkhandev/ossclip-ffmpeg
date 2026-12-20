@@ -16,7 +16,7 @@ import {
   whisperPromptFor,
   type TakeWindow,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { expandHome } from "../paths";
 import { PhaseTimer } from "../phase-timing";
 import {
@@ -111,14 +111,14 @@ async function runLocalWhisper(args: {
 }): Promise<Transcript> {
   await preflight(
     args.cfg.whisperPath,
-    "Run `ossclip setup`, install whisper.cpp yourself (https://github.com/ggml-org/whisper.cpp), or set OSSCLIP_WHISPER.",
+    "Run `clipyk setup`, install whisper.cpp yourself (https://github.com/ggml-org/whisper.cpp), or set CLIPYK_WHISPER.",
   );
   const model = args.requestedKey.model;
   const modelPath = whisperModelPath(model, args.cfg.modelDir);
   if (!existsSync(modelPath)) {
     throw new Error(
       `whisper model not found at ${modelPath}.\n` +
-        `Run \`ossclip setup${model === args.cfg.model ? "" : ` --model ${model}`}\` to download it — or manually:\n` +
+        `Run \`clipyk setup${model === args.cfg.model ? "" : ` --model ${model}`}\` to download it — or manually:\n` +
         `  curl -L -o ${modelPath} ${modelUrl(model, validModelSources(args.cfg.modelSources))}`,
     );
   }

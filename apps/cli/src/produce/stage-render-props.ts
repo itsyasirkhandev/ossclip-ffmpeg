@@ -21,7 +21,7 @@ import {
   type SfxLevel,
   type SvgGradeFilterSpec,
   type ZoomRegion,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { recordRecentProject } from "../edit";
 import { portraitOverridePath, resolvePortrait } from "../portrait-override";
 import { recordedProduceArgs } from "../replay-argv";

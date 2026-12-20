@@ -8,7 +8,7 @@ import {
   type CaptionLine,
   type Segment,
   type Transcript,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { applyWindowsOnLastRenderClock, rebuildCaptionTrack } from "../src/liveCaptionTrack";
 
 /**

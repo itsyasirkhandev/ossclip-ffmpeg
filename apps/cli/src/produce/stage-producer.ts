@@ -42,7 +42,7 @@ import {
   type SfxValidationIssue,
   type Transcript,
   type ZoomRegion,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import type { Wav16Mono } from "../wav";
 import { expandHome } from "../paths";
 import { PhaseTimer } from "../phase-timing";

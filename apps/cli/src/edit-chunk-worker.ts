@@ -14,8 +14,8 @@ import {
   type ChunkManifest,
   type RenderChunk,
   type Transcript,
-} from "@ossclip/core";
-import { renderProductionFfmpeg } from "@ossclip/renderer";
+} from "@clipyk/core";
+import { renderProductionFfmpeg } from "@clipyk/renderer";
 import { applyOverridesToChunkProps, type ChunkRawProps } from "./edit-chunk-props";
 
 export { applyOverridesToChunkProps };
@@ -511,8 +511,8 @@ export function resolveFastExportOutPath(args: {
     const name = basename(baseOut);
     const stem = name.endsWith(".fast-export.mp4")
       ? name.slice(0, -".fast-export.mp4".length)
-      : name.endsWith(".ossclip.mp4")
-        ? name.slice(0, -".ossclip.mp4".length)
+      : name.endsWith(".clipyk.mp4")
+        ? name.slice(0, -".clipyk.mp4".length)
         : name.replace(/\.[^.]+$/, "");
     return join(dir, `${stem || "video"}.fast-export.mp4`);
   }

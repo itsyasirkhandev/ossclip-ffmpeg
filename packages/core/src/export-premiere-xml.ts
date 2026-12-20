@@ -44,13 +44,13 @@ export function buildPremiereXmlMarkers(production: Production): string {
       start: s.srcIn,
       end: s.srcOut,
       label: label(s),
-      comment: "ossclip suggested cut — review before applying",
+      comment: "clipyk suggested cut — review before applying",
     }),
     (p, pauseLabel) => ({
       start: p.start,
       end: p.end,
       label: pauseLabel,
-      comment: "ossclip detected pause — kept, below the cut bar",
+      comment: "clipyk detected pause — kept, below the cut bar",
     }),
   );
   const markerXml = (indent: string) =>
@@ -91,8 +91,8 @@ export function buildPremiereXmlMarkers(production: Production): string {
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
 <xmeml version="4">
-  <sequence id="ossclip-markers">
-    <name>${name} — ossclip markers</name>
+  <sequence id="clipyk-markers">
+    <name>${name} — clipyk markers</name>
     <duration>${durFrames}</duration>
 ${rateXml("    ")}
     <timecode>

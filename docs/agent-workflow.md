@@ -1,6 +1,6 @@
 # AI Agent & Sandbox Workflow Guide
 
-This guide explains how an AI agent sets up `ossclip-ffmpeg` in a fresh sandbox, invokes the CLI easily without an external LLM API key (`--no-llm`), performs all LLM-powered editorial steps itself, and walks a user through the exact same interactive workflow as the `ossclip` CLI when the user uploads a video directly.
+This guide explains how an AI agent sets up `clipyk` in a fresh sandbox, invokes the CLI easily without an external LLM API key (`--no-llm`), performs all LLM-powered editorial steps itself, and walks a user through the exact same interactive workflow as the `clipyk` CLI when the user uploads a video directly.
 
 ---
 
@@ -14,11 +14,11 @@ bash ./scripts/agent-setup.sh
 
 What it does:
 1. **Installs workspace dependencies safely**: detects Node `< 20` (where `vp config` in the `prepare` script fails on `node:util` `styleText`) and runs `bun install --ignore-scripts`.
-2. **Creates global-style CLI wrappers** in `~/.local/bin/ve`, `~/.local/bin/ossclip`, and `~/.local/bin/osscliper` pointing to `bun --bun <repo>/apps/cli/src/index.ts "$@"`.
-   - If `~/.local/bin` is on `PATH`, run `ve ...` or `ossclip ...` from any folder.
+2. **Creates global-style CLI wrappers** in `~/.local/bin/ve` and `~/.local/bin/clipyk` pointing to `bun --bun <repo>/apps/cli/src/index.ts "$@"`.
+   - If `~/.local/bin` is on `PATH`, run `ve ...` or `clipyk ...` from any folder.
    - Otherwise, run `~/.local/bin/ve ...` or `bun --bun <repo>/apps/cli/src/index.ts ...`.
    - Note: Always pass `--bun` when invoking TypeScript entrypoints directly if bare `bun <file>` fails to resolve workspace paths.
-3. **Runs `ve doctor`** (non-fatal): verifies `ffmpeg`, `ffprobe`, and transcription config (e.g., Groq Whisper via `OSSCLIP_WHISPER_API_KEY` / `~/.ossclip/.env` or local `whisper-cli`).
+3. **Runs `ve doctor`** (non-fatal): verifies `ffmpeg`, `ffprobe`, and transcription config (e.g., Groq Whisper via `CLIPYK_WHISPER_API_KEY` / `~/.clipyk/.env` or local `whisper-cli`).
    - Seeing `✗ LLM provider` is expected in sandboxed environments — the AI agent itself acts as the LLM and passes `--no-llm`.
    - Seeing `✗ editor page` is expected unless `ve edit` is needed.
 
@@ -112,7 +112,7 @@ ve transcribe <input> --groq --json
 - Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
 
 ### Step 4: Agent Editorial Pass (You Are the LLM)
-1. **Repair or transliterate transcript (timestamp-locked)**: Fix ASR mishearings, speaker names, `--dictionary` terms, or transliterations (e.g. Urdu → Roman Urdu) against the immutable ASR baseline `<workdir>/transcript.asr.json`. **Never remap words in flat arrays** — when one ASR token expands into multiple words (or a hallucination is dropped), flat-array remapping shifts every following word off its timestamp. Instead, anchor each edit to its exact source word index or contiguous `[startIndex..endIndex]` span using `applyTranscriptSpanEdits` from `@ossclip/core` (subdividing multi-word expansions strictly within that source token's `[start, end]` window). `ve produce --transcript` automatically preserves `transcript.asr.json` and runs `checkTranscriptSyncDrift` to flag timestamp drift.
+1. **Repair or transliterate transcript (timestamp-locked)**: Fix ASR mishearings, speaker names, `--dictionary` terms, or transliterations (e.g. Urdu → Roman Urdu) against the immutable ASR baseline `<workdir>/transcript.asr.json`. **Never remap words in flat arrays** — when one ASR token expands into multiple words (or a hallucination is dropped), flat-array remapping shifts every following word off its timestamp. Instead, anchor each edit to its exact source word index or contiguous `[startIndex..endIndex]` span using `applyTranscriptSpanEdits` from `@clipyk/core` (subdividing multi-word expansions strictly within that source token's `[start, end]` window). `ve produce --transcript` automatically preserves `transcript.asr.json` and runs `checkTranscriptSyncDrift` to flag timestamp drift.
 2. **Review cuts**: Inspect `cutCandidates` and write `cuts.json` if any candidate cut should be vetoed or kept.
 3. **Choreograph captions** (if requested): Run `ve schema caption-choreography --json`, then write `caption-choreography.json` using `"w" + Math.round(word.start * 1000)` keys for emphasized words (`emphasisScale` `1.0`–`1.4`) and `phrases` with `startSrcSec`, `endSrcSec`, and `role` (`hook` | `body` | `impact`).
 4. **Plan graphics / SFX / screen focus / chapters** (if requested):

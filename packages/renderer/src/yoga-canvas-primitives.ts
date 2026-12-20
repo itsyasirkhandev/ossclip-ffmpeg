@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { createCanvas, GlobalFonts, type Image, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import Yoga, {
   Align,
   Direction,

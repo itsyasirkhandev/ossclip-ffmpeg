@@ -1,4 +1,4 @@
-import type { FaceCrop, Layout, SceneCue } from "@ossclip/core/browser";
+import type { FaceCrop, Layout, SceneCue } from "@clipyk/core/browser";
 import {
   avoidSlicingText,
   clampGraphicRect,

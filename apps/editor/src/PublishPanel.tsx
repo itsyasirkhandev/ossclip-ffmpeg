@@ -434,7 +434,7 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
       panelStyle={{ maxWidth: "calc(100vw - 48px)", maxHeight: "calc(100dvh - 96px)", padding: 24 }}
       footer={
         canPublish ? (
-          <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+          <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
               Sends through your Postiz instance on your connected accounts. Nothing goes anywhere until
               you press the button.

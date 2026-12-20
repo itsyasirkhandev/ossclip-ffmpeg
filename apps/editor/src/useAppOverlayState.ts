@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo } from "react";
-import { overlayGeometryFor, overlaysWithoutRoom } from "@ossclip/scenes";
+import { overlayGeometryFor, overlaysWithoutRoom } from "@clipyk/scenes";
 import type {
   OverlayEntrySnapshot,
   OverlayPlacement,
   OverlayRect,
   OverrideDoc,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { fetchJsonResponse } from "./editorApi";
 import { nearestSfxWord, sfxWordAnchors, type SfxMarker, type SfxWordAnchor } from "./sfxLane";
 import {

@@ -95,9 +95,9 @@ function buildDialogStyle(
 function dialogPanelClass(layout: "default" | "flex" | undefined, instant?: boolean): string {
   const base =
     layout === "flex"
-      ? "ossclip-modal-panel ossclip-modal-panel-flex"
-      : "ossclip-modal-panel";
-  return instant ? `${base} ossclip-modal-instant` : base;
+      ? "clipyk-modal-panel clipyk-modal-panel-flex"
+      : "clipyk-modal-panel";
+  return instant ? `${base} clipyk-modal-instant` : base;
 }
 
 const ModalHeaderClose: React.FC<{
@@ -111,7 +111,7 @@ const ModalHeaderClose: React.FC<{
     return (
       <button
         type="button"
-        className="ossclip-modal-chip"
+        className="clipyk-modal-chip"
         data-testid={closeTestId}
         onClick={onClose}
       >
@@ -122,7 +122,7 @@ const ModalHeaderClose: React.FC<{
   return (
     <button
       type="button"
-      className="ossclip-modal-close"
+      className="clipyk-modal-close"
       data-testid={closeTestId}
       onClick={onClose}
       aria-label="Close"
@@ -144,8 +144,8 @@ const ModalInnerContent: React.FC<{
   children: React.ReactNode;
 }> = ({ titleId, title, subtitle, footer, close, closeLabel, closeTestId, onClose, children }) => (
   <>
-    <div className="ossclip-modal-header">
-      <h2 id={titleId} className="ossclip-modal-title">
+    <div className="clipyk-modal-header">
+      <h2 id={titleId} className="clipyk-modal-title">
         {title}
       </h2>
       <ModalHeaderClose
@@ -155,9 +155,9 @@ const ModalInnerContent: React.FC<{
         onClose={onClose}
       />
     </div>
-    {subtitle != null ? <div className="ossclip-modal-subtitle">{subtitle}</div> : null}
+    {subtitle != null ? <div className="clipyk-modal-subtitle">{subtitle}</div> : null}
     {children}
-    {footer ? <div className="ossclip-modal-footer">{footer}</div> : null}
+    {footer ? <div className="clipyk-modal-footer">{footer}</div> : null}
   </>
 );
 
@@ -167,7 +167,7 @@ const ModalBodyWrap: React.FC<{
   children: React.ReactNode;
 }> = ({ asForm, onSubmit, children }) =>
   asForm ? (
-    <form onSubmit={onSubmit} className="ossclip-modal-form">
+    <form onSubmit={onSubmit} className="clipyk-modal-form">
       {children}
     </form>
   ) : (

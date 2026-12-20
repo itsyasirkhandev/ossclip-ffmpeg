@@ -4,7 +4,7 @@ import {
   resolveGradeToLook,
   type ColorGrade,
   type SvgGradeFilterSpec,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 export interface LutMenuItem {
   id: string;

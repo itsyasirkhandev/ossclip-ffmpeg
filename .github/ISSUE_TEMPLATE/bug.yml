@@ -6,13 +6,13 @@ body:
     id: command
     attributes:
       label: The command you ran
-      placeholder: ossclip produce input.mp4 --produce -o out.mp4
+      placeholder: clipyk produce input.mp4 --produce -o out.mp4
     validations:
       required: true
   - type: textarea
     id: doctor
     attributes:
-      label: "`ossclip doctor` output"
+      label: "`clipyk doctor` output"
       description: Paste the whole table — it's the fastest way to rule the environment in or out, and install friction reported here directly drives the roadmap.
       render: text
     validations:
@@ -36,6 +36,6 @@ body:
     id: os
     attributes:
       label: OS and how you installed
-      placeholder: "Windows 11, npm i -g ossclip + ossclip setup"
+      placeholder: "Windows 11, npm i -g clipyk + clipyk setup"
     validations:
       required: true

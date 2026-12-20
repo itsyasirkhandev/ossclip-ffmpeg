@@ -1,5 +1,5 @@
 /**
- * Browser-safe surface of @ossclip/core — everything the Remotion bundle may
+ * Browser-safe surface of @clipyk/core — everything the Remotion bundle may
  * import AT RUNTIME. No node built-ins, no SDKs, no fs/child_process anywhere
  * in this module graph (scene-schema + scene-registry + zod only); the rest of
  * core is re-exported as types, which erase at compile time.

@@ -8,7 +8,7 @@ import {
   isLegacyCaptionKey,
   migrateCaptionKeys,
   MIGRATION_SEARCH_RADIUS,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import type {
   AppliedCaptionEdits,
   CaptionEdit,
@@ -16,7 +16,7 @@ import type {
   CaptionLine,
   OverrideDoc,
   TimeMap,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 /**
  * What `produce` does with the user's retyped caption words, and what it says

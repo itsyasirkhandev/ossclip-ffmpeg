@@ -29,9 +29,9 @@ import {
   type TimeMap,
   type Transcript,
   type YoutubePack,
-} from "@ossclip/core";
-import { renderCover } from "@ossclip/renderer";
-import { coverTextRect, regionsDuring } from "@ossclip/scenes/geometry";
+} from "@clipyk/core";
+import { renderCover } from "@clipyk/renderer";
+import { coverTextRect, regionsDuring } from "@clipyk/scenes/geometry";
 import {
   COVER_FRAME_BASENAME,
   buildCoverRender,

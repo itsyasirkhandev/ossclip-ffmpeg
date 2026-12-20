@@ -7,7 +7,7 @@ import {
   type FaceCrop,
   type SceneCue,
   type Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { resolveCaptionThemeSpec } from "./caption-themes";
 import { frameWindow } from "./frames";
 import type { FrameSize } from "./geometry";

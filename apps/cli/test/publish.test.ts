@@ -3,14 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import type {
-  OssclipConfig,
+  ClipykConfig,
   Probe,
   PublishProvider,
   PublishReceipt,
   PublishRequest,
   PublishTarget,
   YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import {
   POSTIZ_API_KEY_ENV,
   attachDeliveryMedia,
@@ -36,7 +36,7 @@ const pack: YoutubePack = {
 
 describe("loadPublishPack", () => {
   it("prefers the approved file over a provider-keyed cache", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-pub-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-pub-"));
     await writeFile(
       join(dir, "youtube-abcd1234.json"),
       JSON.stringify({ ...pack, titles: ["cached title", "x", "y"] }),
@@ -50,7 +50,7 @@ describe("loadPublishPack", () => {
   });
 
   it("skips a corrupt candidate instead of dying on it", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-pub-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-pub-"));
     await writeFile(join(dir, "youtube-pack-approved.json"), "{not json");
     await writeFile(join(dir, "youtube-abcd1234.json"), JSON.stringify(pack));
     expect((await loadPublishPack(dir))?.titles[0]).toBe("The title");
@@ -97,7 +97,7 @@ describe("runPublish delivery flow (via the deps seam — no ffmpeg, no Postiz)"
 
   /** A workdir with the recorded out, the final mp4 and a pack on disk. */
   async function workdirWithRender(): Promise<{ dir: string; out: string }> {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-pub-run-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-pub-run-"));
     const out = join(dir, "final.mp4");
     await writeFile(out, "rendered");
     await writeFile(join(dir, "youtube-aaaaaaaa.json"), JSON.stringify(pack));
@@ -132,7 +132,7 @@ describe("runPublish delivery flow (via the deps seam — no ffmpeg, no Postiz)"
         postizUrl: "https://p.example.com",
         ffmpegPath: "ffmpeg-not-run",
         ffprobePath: "ffprobe-not-run",
-      } as OssclipConfig,
+      } as ClipykConfig,
       env: { [POSTIZ_API_KEY_ENV]: "k" } as NodeJS.ProcessEnv,
       probeVideo: async () => overrides.probe ?? masterProbe,
       ensureDelivery: async (

@@ -5,7 +5,7 @@ import {
   LibraryAddError,
   removeLibraryEntry,
   updateLibraryEntry,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { fetchIconifySvg, isValidHexColor, parseIconifyId, searchIconify } from "./iconify";
 import { restyleSvgBytes } from "./svg-style";
 import { IMAGE_SANDBOX_HEADERS, type SendFn } from "./edit-http";

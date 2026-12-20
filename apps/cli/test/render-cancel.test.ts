@@ -16,8 +16,8 @@ describe("renderCancellation", () => {
     // before the move, so there is no output file to mistake for a finished
     // render; what is left is a truncated mp4 in the workdir under the name
     // the next run reads, and THAT is what gets removed.
-    const c = renderCancellation("SIGINT", "/w/.ossclip/render-raw.mp4");
-    expect(c.removePaths).toEqual(["/w/.ossclip/render-raw.mp4"]);
+    const c = renderCancellation("SIGINT", "/w/.clipyk/render-raw.mp4");
+    expect(c.removePaths).toEqual(["/w/.clipyk/render-raw.mp4"]);
   });
 
   it("exits 130 on SIGINT and 143 on SIGTERM — 128 + the signal", () => {

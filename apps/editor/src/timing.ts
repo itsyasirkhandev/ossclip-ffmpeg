@@ -1,4 +1,4 @@
-import type { KeptSpan, SceneCue, SceneTiming } from "@ossclip/core/browser";
+import type { KeptSpan, SceneCue, SceneTiming } from "@clipyk/core/browser";
 
 /** Same floor assembly uses, so a hand nudge cannot make an unrenderable cue. */
 const MIN_SCENE_SEC = 1.2;

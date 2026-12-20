@@ -14,7 +14,7 @@ import {
   type Scene,
   type SceneComponentId,
   type ScreenPlan,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 export interface ComponentSchemaEntry {
   defaultLayout: Layout;
@@ -93,7 +93,7 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
 
 function formatScenesSchemaText(doc: ScenesSchemaDoc): string {
   const lines: string[] = [
-    `# ossclip schema: ${doc.topic}`,
+    `# clipyk schema: ${doc.topic}`,
     "",
     doc.description,
     "",
@@ -162,7 +162,7 @@ export function buildCaptionChoreographySchemaDoc(): CaptionChoreographySchemaDo
 
 function formatCaptionChoreographySchemaText(doc: CaptionChoreographySchemaDoc): string {
   return [
-    `# ossclip schema: ${doc.topic}`,
+    `# clipyk schema: ${doc.topic}`,
     "",
     doc.description,
     "",
@@ -225,7 +225,7 @@ export function buildSfxPlanSchemaDoc(): SfxPlanSchemaDoc {
 
 function formatSfxPlanSchemaText(doc: SfxPlanSchemaDoc): string {
   const lines: string[] = [
-    `# ossclip schema: ${doc.topic}`,
+    `# clipyk schema: ${doc.topic}`,
     "",
     doc.description,
     "",
@@ -280,7 +280,7 @@ export function buildScreenPlanSchemaDoc(): ScreenPlanSchemaDoc {
 
 function formatScreenPlanSchemaText(doc: ScreenPlanSchemaDoc): string {
   return [
-    `# ossclip schema: ${doc.topic}`,
+    `# clipyk schema: ${doc.topic}`,
     "",
     doc.description,
     "",

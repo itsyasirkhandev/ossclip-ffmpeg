@@ -2,9 +2,9 @@ import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 /**
- * The LLM-provider step of `ossclip setup`.
+ * The LLM-provider step of `clipyk setup`.
  *
- * A key is only ever taken interactively and saved to `~/.ossclip/.env` —
+ * A key is only ever taken interactively and saved to `~/.clipyk/.env` —
  * the file `loadEnvFiles` (R16 §77) already reads last, so a shell export
  * or a project `.env` still wins. Secrets stay out of config.json, which
  * people paste into issues.
@@ -27,16 +27,16 @@ export async function promptForProvider(io: ProviderIO, configDir: string): Prom
   io.say("  Enter) skip for now");
   const choice = (await io.ask("Choice: ")).trim();
   if (choice === "3") {
-    io.say("▸ nothing to save — ossclip finds the claude CLI on PATH by itself.");
+    io.say("▸ nothing to save — clipyk finds the claude CLI on PATH by itself.");
     return;
   }
   if (choice === "4") {
-    io.say("▸ nothing to save — ossclip finds the agy CLI on PATH by itself.");
+    io.say("▸ nothing to save — clipyk finds the agy CLI on PATH by itself.");
     return;
   }
   const envKey = choice === "1" ? "ANTHROPIC_API_KEY" : choice === "2" ? "GEMINI_API_KEY" : null;
   if (!envKey) {
-    io.say("▸ skipped — `ossclip doctor` will remind you what --produce needs.");
+    io.say("▸ skipped — `clipyk doctor` will remind you what --produce needs.");
     return;
   }
   const value = (await io.ask(`${envKey}=`)).trim();

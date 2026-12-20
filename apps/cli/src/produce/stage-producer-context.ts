@@ -6,7 +6,7 @@ import {
   type OverrideDoc,
   type ProducerDirectorContext,
   type SfxLevel,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { expandHome } from "../paths";
 import { hashInstructionsText } from "./cache-keys";
 import { resolveProductionCaptionTheme, resolveProductionColorGrade } from "./flag-resolvers";

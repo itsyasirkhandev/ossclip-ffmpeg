@@ -4,7 +4,7 @@ import type { KeptSpan } from "./timemap";
 /**
  * `--format cut-clip` — the cut as a plain video file plus a word-timing
  * sidecar on that video's own clock, so another tool can put graphics on
- * ossclip's cut and captions without re-deriving either. No camera, no
+ * clipyk's cut and captions without re-deriving either. No camera, no
  * captions burned in, no reframe: the kept pieces of the source joined, at
  * the source's resolution and frame rate.
  *
@@ -228,7 +228,7 @@ export function cutClipArgs(p: {
 export interface CutClipWordsFile {
   /** The clip's basename — the sidecar travels with it, so no directory. */
   source: string;
-  transcriber: "ossclip";
+  transcriber: "clipyk";
   /** Clip seconds. */
   duration: number;
   words: CutClipWord[];
@@ -239,5 +239,5 @@ export function cutClipWordsFile(p: {
   durationSec: number;
   words: CutClipWord[];
 }): CutClipWordsFile {
-  return { source: p.clipBasename, transcriber: "ossclip", duration: p.durationSec, words: p.words };
+  return { source: p.clipBasename, transcriber: "clipyk", duration: p.durationSec, words: p.words };
 }

@@ -6,8 +6,8 @@ import {
   type IsometricAccent,
   type IsometricNode,
   type IsometricNodeKind,
-} from "@ossclip/core/browser";
-import type { Theme } from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import type { ElementEdits } from "../editable";
 
 export type IsometricDiagramComponentProps = z.infer<typeof IsometricDiagramSceneProps>;

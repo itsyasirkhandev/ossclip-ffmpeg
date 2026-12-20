@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
-const WORKDIR = process.env.OSSCLIP_E2E_WORKDIR!;
+const WORKDIR = process.env.CLIPYK_E2E_WORKDIR!;
 const OVERRIDES = join(WORKDIR, "overrides.json");
 
 /**

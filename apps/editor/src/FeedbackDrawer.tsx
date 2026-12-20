@@ -68,7 +68,7 @@ const FeedbackNoteActions: React.FC<{
   if (isWorking) {
     return (
       <span data-testid="feedback-row-working" style={rowWorkingChipStyle}>
-        <span className="ossclip-ai-working-dot" aria-hidden="true" />
+        <span className="clipyk-ai-working-dot" aria-hidden="true" />
         AI working…
       </span>
     );
@@ -196,7 +196,7 @@ const FeedbackDrawerHeader: React.FC<{
         <button
           type="button"
           data-testid="feedback-apply-ai"
-          className="ossclip-btn ossclip-btn-sm"
+          className="clipyk-btn clipyk-btn-sm"
           disabled={applying}
           onClick={onApplyWithAi}
           style={{
@@ -212,7 +212,7 @@ const FeedbackDrawerHeader: React.FC<{
             gap: 5,
           }}
         >
-          {applying ? <span className="ossclip-ai-working-dot" aria-hidden="true" /> : null}
+          {applying ? <span className="clipyk-ai-working-dot" aria-hidden="true" /> : null}
           {applying ? "AI working…" : "Apply with AI"}
         </button>
       ) : null}
@@ -230,7 +230,7 @@ const FeedbackDrawerHeader: React.FC<{
 
 const AiWorkingBanner: React.FC<{ openCount: number }> = ({ openCount }) => (
   <div data-testid="feedback-ai-working-banner" role="status" style={workingBannerStyle}>
-    <span className="ossclip-ai-working-dot" style={{ marginTop: 4 }} aria-hidden="true" />
+    <span className="clipyk-ai-working-dot" style={{ marginTop: 4 }} aria-hidden="true" />
     <div>
       <div style={{ fontWeight: 600 }}>
         AI is working on {openCount} open {openCount === 1 ? "fix" : "fixes"}…
@@ -357,7 +357,7 @@ export const FeedbackDrawer: React.FC<{
       ref={drawerRef}
       {...MANUAL_POPOVER_ATTR}
       data-testid="feedback-drawer"
-      className="ossclip-drawer ossclip-popover ossclip-top-popover ossclip-scroll-list"
+      className="clipyk-drawer clipyk-popover clipyk-top-popover clipyk-scroll-list"
       style={topLayerPopoverStyle(pos, drawerStyle, drawerMaxHeight)}
     >
       <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />

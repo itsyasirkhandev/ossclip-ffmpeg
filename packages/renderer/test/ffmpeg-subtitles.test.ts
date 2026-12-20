@@ -11,9 +11,9 @@ import {
   type FaceCrop,
   type Layout,
   type SceneCue,
-} from "@ossclip/core/browser";
-import { captionAnchorForLine, pillTextColorFor } from "@ossclip/scenes";
-import { safeAreaFor } from "@ossclip/scenes/geometry";
+} from "@clipyk/core/browser";
+import { captionAnchorForLine, pillTextColorFor } from "@clipyk/scenes";
+import { safeAreaFor } from "@clipyk/scenes/geometry";
 import { ProductionComposition, type ProductionCompProps } from "../src/ProductionComposition";
 import { defaultProductionProps } from "../src/defaults";
 import {
@@ -139,16 +139,16 @@ describe("ffmpeg-subtitles 1:1 CaptionTrack parity", () => {
     expect(ltrOnlyAss).not.toContain("Style: Rtl,");
   });
 
-  it("resolves caption fonts directory from publicDir first and falls back to bundled @ossclip/core fonts", () => {
+  it("resolves caption fonts directory from publicDir first and falls back to bundled @clipyk/core fonts", () => {
     const ltrLines = [makeLine([{ text: "Hello", start: 0, end: 1 }])];
     const rtlLines = [makeLine([{ text: "سلام", start: 0, end: 1 }])];
 
-    const tempPublic = mkdtempSync(join(tmpdir(), "ossclip-fonts-test-"));
+    const tempPublic = mkdtempSync(join(tmpdir(), "clipyk-fonts-test-"));
     try {
       // LTR captions do not need Nastaliq
       expect(resolveCaptionFontsDir(tempPublic, ltrLines)).toBeUndefined();
 
-      // Without a copy in publicDir/fonts, falls back to bundled @ossclip/core/assets/fonts
+      // Without a copy in publicDir/fonts, falls back to bundled @clipyk/core/assets/fonts
       const bundledDir = resolveCaptionFontsDir(tempPublic, rtlLines);
       expect(bundledDir).toBeDefined();
       expect(basename(bundledDir!)).toBe("fonts");

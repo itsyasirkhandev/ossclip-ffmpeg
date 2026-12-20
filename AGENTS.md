@@ -10,12 +10,12 @@ bun run build            # builds the editor page via Vite+ (vite-plus)
 bun run check:fallow:audit  # dead code, duplication, and complexity audit on changed files
 bun run check:react:changed # React Doctor check on changed files
 bun run fixture          # generates a synthetic test video
-bun run ve --help        # run the `ve` CLI from source (alias: `bun run ossclip`)
+bun run ve --help        # run the `ve` CLI from source (alias: `bun run clipyk`)
 ```
 
 ## AI Agent Video Editing Workflow (`ve`)
 
-First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly (`--ignore-scripts` on Node < 20), install `~/.local/bin/ve` & `~/.local/bin/ossclip` wrappers, and run `ve doctor`.
+First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly (`--ignore-scripts` on Node < 20), install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
 
 Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and the CLI-mirrored interactive user workflow (what questions to ask when a user uploads a video directly). Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
@@ -27,7 +27,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
 2. **Transcribe & Analyze (CLI):**
    - `ve transcribe <input> --groq --json` — fast Groq Whisper (`GROQ_API_KEY`, auto-chunked for >24 MB recordings) emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
 3. **Editorial Plan (Agent):**
-   - Repair or transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked per-index/span edits (`applyTranscriptSpanEdits` in `@ossclip/core`) so 1-to-many word expansions (e.g. Urdu → Roman Urdu) never drift downstream timestamps.
+   - Repair or transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked per-index/span edits (`applyTranscriptSpanEdits` in `@clipyk/core`) so 1-to-many word expansions (e.g. Urdu → Roman Urdu) never drift downstream timestamps.
    - Approve or veto candidate cuts in `cuts.json`.
    - If choreographing captions, inspect `ve schema caption-choreography --json` and author `caption-choreography.json` (pass via `--caption-choreography`).
    - Inspect `ve schema scenes --json` and `ve schema sfx-plan --json` and author `scenes.json`, `sfx-plan.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), and `chapters.json`.

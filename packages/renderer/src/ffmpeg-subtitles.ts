@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { nastaliqFontFile } from "@ossclip/core";
+import { nastaliqFontFile } from "@clipyk/core";
 import {
   captionsNeedNastaliq,
   defaultTheme,
@@ -13,18 +13,18 @@ import {
   type FaceCrop,
   type SceneCue,
   type Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   captionAnchorForLine,
   resolveCaptionThemeSpec,
   type CaptionThemeSpec,
-} from "@ossclip/scenes";
+} from "@clipyk/scenes";
 import {
   captionFontSizeFor,
   safeAreaFor,
   type FrameSize,
   type OccupiedRegion,
-} from "@ossclip/scenes/geometry";
+} from "@clipyk/scenes/geometry";
 import type { CoverCompProps } from "./CoverComposition";
 import {
   buildActiveWordPillDrawing,

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { OverrideDocSchema, bakeCube } from "@ossclip/core";
+import { OverrideDocSchema, bakeCube } from "@clipyk/core";
 import { applyOverridesToChunkProps, type ChunkRawProps } from "./edit-chunk-props";
 import { ChunkRenderWorker } from "./edit-chunk-worker";
 import {
@@ -53,8 +53,8 @@ function makeBaseRawProps(): ChunkRawProps {
 
 describe("applyOverridesToChunkProps .cube LUT support", () => {
   it("bakes a .cube LUT into workdir and sets colorGradeLutFile", async () => {
-    const workdir = await makeTempDir("ossclip-lut-work-");
-    const lutsDir = await makeTempDir("ossclip-luts-");
+    const workdir = await makeTempDir("clipyk-lut-work-");
+    const lutsDir = await makeTempDir("clipyk-luts-");
     const cubeText = bakeCube({ intensity: 1, size: 5 });
     await writeFile(join(lutsDir, "cinema.cube"), cubeText, "utf8");
 
@@ -100,7 +100,7 @@ describe("resolveFastExportAudioEnhance", () => {
   });
 
   it("prefers CLI flag over production.json and config", async () => {
-    const workdir = await makeTempDir("ossclip-enhance-");
+    const workdir = await makeTempDir("clipyk-enhance-");
     await writeFile(join(workdir, "production.json"), JSON.stringify({ audioEnhance: "clean" }));
 
     const fromFlag = await resolveFastExportAudioEnhance(
@@ -130,11 +130,11 @@ describe("syncCutsAndCleanupIfNeeded", () => {
     execArgv: [],
     script: "/tmp/cli.js",
     args: ["produce", "clip.mp4"],
-    out: "/tmp/clip.ossclip.mp4",
+    out: "/tmp/clip.clipyk.mp4",
   };
 
   it("skips replanning when overrides have no cuts or cleanup changes", async () => {
-    const workdir = await makeTempDir("ossclip-nocuts-");
+    const workdir = await makeTempDir("clipyk-nocuts-");
     await writeFile(join(workdir, "render-props.json"), JSON.stringify(makeBaseRawProps()));
     await writeFile(join(workdir, "overrides.json"), JSON.stringify(OverrideDocSchema.parse({})));
 
@@ -146,7 +146,7 @@ describe("syncCutsAndCleanupIfNeeded", () => {
   });
 
   it("re-plans when cuts are newer than render-props.json, then caches the sync hash", async () => {
-    const workdir = await makeTempDir("ossclip-cuts-");
+    const workdir = await makeTempDir("clipyk-cuts-");
     const propsPath = join(workdir, "render-props.json");
     const overridesPath = join(workdir, "overrides.json");
     await writeFile(propsPath, JSON.stringify(makeBaseRawProps()));
@@ -186,8 +186,8 @@ describe("syncCutsAndCleanupIfNeeded", () => {
 
 describe("runFastExport", () => {
   it("runs cut replanning, renders pending chunks, stitches raw, and applies loudnorm mastering", async () => {
-    const workdir = await makeTempDir("ossclip-fast-export-");
-    const outDir = await makeTempDir("ossclip-fast-export-out-");
+    const workdir = await makeTempDir("clipyk-fast-export-");
+    const outDir = await makeTempDir("clipyk-fast-export-out-");
     const sourceVideoPath = join(workdir, "video.mp4");
     await writeFile(sourceVideoPath, "src");
 
@@ -237,7 +237,7 @@ describe("runFastExport", () => {
       execArgv: [],
       script: "/tmp/cli.js",
       args: ["produce", "clip.mp4", "--audio-enhance", "studio"],
-      out: join(outDir, "clip.ossclip.mp4"),
+      out: join(outDir, "clip.clipyk.mp4"),
     };
 
     const finalOut = await runFastExport({

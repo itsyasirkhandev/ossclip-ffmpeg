@@ -6,7 +6,7 @@ import {
   syncVideoWithAudio,
   type AudioEnhancePreset,
   type SyncVideoWithAudioResult,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { ensureParentDir, expandHome } from "./paths";
 
 export interface SyncCommandOptions {

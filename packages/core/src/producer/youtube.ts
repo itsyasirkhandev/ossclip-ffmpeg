@@ -20,7 +20,7 @@ import { cappedText } from "./beats";
  * deliberately NOT here (prompt v2 decision):
  *  - competitor analysis — the provider has no browsing, so "competitor
  *    research" would be confident hallucination dressed up as strategy;
- *  - a thumbnail prompt — ossclip GENERATES the actual thumbnail from the
+ *  - a thumbnail prompt — clipyk GENERATES the actual thumbnail from the
  *    real portrait (thumbnail.ts), which beats prose describing an imaginary
  *    one.
  */

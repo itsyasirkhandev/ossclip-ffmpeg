@@ -12,7 +12,7 @@ import {
   type MotionElementKind,
   type MotionScene,
   type Theme,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { buildFfmpegRawPipeArgs } from "./isometric-diagram-render";
 import { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";

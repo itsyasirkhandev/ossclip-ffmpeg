@@ -1,7 +1,7 @@
 name: Verify CLI
 
-# Drives the real ossclip-ffmpeg CLI end to end via the project-local
-# verification skill (.agents/skills/verify-ossclip/scripts/drive.sh) against
+# Drives the real clipyk CLI end to end via the project-local
+# verification skill (.agents/skills/verify-clipyk/scripts/drive.sh) against
 # the deterministic offline fixture — no whisper, no LLM, no network.
 on:
   pull_request:
@@ -10,7 +10,7 @@ on:
       - "packages/**"
       - "fixtures/**"
       - "scripts/make-fixture.mjs"
-      - ".agents/skills/verify-ossclip/**"
+      - ".agents/skills/verify-clipyk/**"
       - ".github/workflows/verify.yml"
   push:
     branches: [main]
@@ -19,7 +19,7 @@ on:
       - "packages/**"
       - "fixtures/**"
       - "scripts/make-fixture.mjs"
-      - ".agents/skills/verify-ossclip/**"
+      - ".agents/skills/verify-clipyk/**"
       - ".github/workflows/verify.yml"
   workflow_dispatch:
 
@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   verify-cli:
-    name: verify-ossclip (offline suite)
+    name: verify-clipyk (offline suite)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -63,7 +63,7 @@ jobs:
 
       - name: run verification skill harness
         run: |
-          .agents/skills/verify-ossclip/scripts/drive.sh all --evidence-dir verification-evidence
+          .agents/skills/verify-clipyk/scripts/drive.sh all --evidence-dir verification-evidence
 
       - name: confirm evidence survived cleanup
         run: |

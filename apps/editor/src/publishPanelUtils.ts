@@ -77,7 +77,7 @@ export function youtubePrivacyNote(privacy: PanelYoutubePrivacy): string | null 
 /** The plain sentences the panel's blocked states show instead of controls. */
 export const NOT_CONFIGURED_MESSAGE =
   "Publishing goes through your own self-hosted Postiz instance (postiz.com): set " +
-  '"postizUrl" in ~/.ossclip/config.json and OSSCLIP_POSTIZ_API_KEY in ~/.ossclip/.env, ' +
+  '"postizUrl" in ~/.clipyk/config.json and CLIPYK_POSTIZ_API_KEY in ~/.clipyk/.env, ' +
   "then restart the editor.";
 export const NO_PACK_MESSAGE =
   "No captions to post yet. Run produce with --youtube (or approve a pack in the SEO " +

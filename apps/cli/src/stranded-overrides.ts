@@ -72,6 +72,6 @@ export function strandedOverrideSiblings(p: {
 export function strandedPointerLine(path: string): string {
   return (
     `▸ previous project for this folder: ${path} ` +
-    `(has editor edits — they don't carry over; open it with: ossclip edit '${path}')`
+    `(has editor edits — they don't carry over; open it with: clipyk edit '${path}')`
   );
 }

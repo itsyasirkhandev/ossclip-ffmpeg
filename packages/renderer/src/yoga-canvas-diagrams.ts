@@ -1,6 +1,6 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
-import type { Theme } from "@ossclip/core/browser";
-import { chatBubbles, chatMetrics, flowMetrics } from "@ossclip/scenes/geometry";
+import type { Theme } from "@clipyk/core/browser";
+import { chatBubbles, chatMetrics, flowMetrics } from "@clipyk/scenes/geometry";
 import Yoga from "yoga-layout";
 import { asArray, asBoolean, asRecord, asString, type ElementEdits, isHidden } from "./ffmpeg-scene-svg-utils";
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";

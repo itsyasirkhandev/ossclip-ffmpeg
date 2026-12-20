@@ -138,8 +138,8 @@ describe("whisperPromptFor (F4 dictionary, 2026-08-16)", () => {
   });
 
   it("lists the terms verbatim, comma-joined, as a vocabulary sentence", () => {
-    expect(whisperPromptFor(["JSON", "ossclip", "Genkit"])).toBe(
-      "Vocabulary: JSON, ossclip, Genkit.",
+    expect(whisperPromptFor(["JSON", "clipyk", "Genkit"])).toBe(
+      "Vocabulary: JSON, clipyk, Genkit.",
     );
   });
 });

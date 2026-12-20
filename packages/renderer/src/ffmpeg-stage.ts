@@ -2,8 +2,8 @@ import { mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { writeFile } from "node:fs/promises";
 import { createCanvas } from "@napi-rs/canvas";
-import { parseCssColor, type FaceCrop, type Layout, type SceneCue } from "@ossclip/core/browser";
-import { DEFAULT_FACE, layoutSlots } from "@ossclip/scenes/geometry";
+import { parseCssColor, type FaceCrop, type Layout, type SceneCue } from "@clipyk/core/browser";
+import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
 import { FRAME_ASSET_DIR } from "./frame-assets";
 
 export interface StageLayoutFilterParams {

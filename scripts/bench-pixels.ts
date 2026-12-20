@@ -23,8 +23,8 @@ import { bandScores, scanSourceText } from "../packages/core/src/source-text";
 
 const execFileAsync = promisify(execFile);
 
-const FFMPEG = process.env.OSSCLIP_FFMPEG ?? "ffmpeg";
-const FFPROBE = process.env.OSSCLIP_FFPROBE ?? "ffprobe";
+const FFMPEG = process.env.CLIPYK_FFMPEG ?? "ffmpeg";
+const FFPROBE = process.env.CLIPYK_FFPROBE ?? "ffprobe";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const FIXTURES = join(ROOT, "fixtures");
@@ -474,7 +474,7 @@ function printReport(report: Report, l1rows: string[][], l2rows: string[][], l3r
   say("=== headline ===");
   for (const r of report.l3) say(`  ${r.stage}: kernel is ${fmt(r.kernelSharePct, 3)}% of that stage's wall clock`);
   say();
-  say("  SECOND DENOMINATOR: `ossclip produce` wall clock is dominated by whisper");
+  say("  SECOND DENOMINATOR: `clipyk produce` wall clock is dominated by whisper");
   say("  transcription and the Remotion render, both measured in minutes. Against");
   say("  that, every figure above is smaller again. Two denominators, both stated —");
   say("  one denominator is how benchmarks lie.");

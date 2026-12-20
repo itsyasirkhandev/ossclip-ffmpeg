@@ -1,5 +1,5 @@
 import React from "react";
-import { CAPTION_THEME_IDS, CaptionThemeIdSchema } from "@ossclip/core/browser";
+import { CAPTION_THEME_IDS, CaptionThemeIdSchema } from "@clipyk/core/browser";
 import { addedSkippedHeading, type AddedSkippedRow } from "./addedGraphics";
 import {
   EMPTY_LUT_MENU,

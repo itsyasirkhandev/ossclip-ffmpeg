@@ -24,7 +24,7 @@ import {
   type TimeMap,
   type Word,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { loadEnvFiles } from "./env";
 import {
   readRecordedCommand,
@@ -213,7 +213,7 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       if (!isWorkdir(dir)) {
         throw new Error(
           `no render-props.json in ${dir} — produce writes into ` +
-            `<video's folder>${sep}.ossclip${sep}<name>${sep}, and that nested folder ` +
+            `<video's folder>${sep}.clipyk${sep}<name>${sep}, and that nested folder ` +
             `is what edit opens`,
         );
       }

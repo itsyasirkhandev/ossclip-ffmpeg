@@ -1,4 +1,4 @@
-import type { ProductionCompProps } from "@ossclip/renderer/composition";
+import type { ProductionCompProps } from "@clipyk/renderer/composition";
 import type {
   Background,
   CaptionChoreography,
@@ -6,11 +6,11 @@ import type {
   CaptionThemeId,
   SceneCue,
   Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { anchorCaptionLines, migrationLossNotices } from "./captionAnchors";
 
 export const STAGE_PAD = 32;
-export const TRANSCRIPT_WIDTH_KEY = "ossclip.transcriptWidth";
+export const TRANSCRIPT_WIDTH_KEY = "clipyk.transcriptWidth";
 export const clampTranscriptWidth = (w: number): number => Math.min(640, Math.max(220, w));
 
 export type PlayerProductionProps = ProductionCompProps & {
@@ -53,13 +53,13 @@ export const anchored = (props: RawRenderProps): RawRenderProps => ({
 
 declare global {
   interface Window {
-    __ossclipResolveAsset?: (path: string) => string;
+    __clipykResolveAsset?: (path: string) => string;
   }
 }
 
 export const resolveEditorAssetUrl = (path: string): string =>
-  typeof window !== "undefined" && typeof window.__ossclipResolveAsset === "function"
-    ? window.__ossclipResolveAsset(path)
+  typeof window !== "undefined" && typeof window.__clipykResolveAsset === "function"
+    ? window.__clipykResolveAsset(path)
     : path;
 
 export const previewBackground = (bg: Background): Background =>
@@ -72,6 +72,6 @@ export const previewBackground = (bg: Background): Background =>
 export const reportCaptionMigrationLoss = (unresolved: CaptionKeyMigration["unresolved"]): void => {
   const lines = migrationLossNotices(unresolved);
   unresolved.forEach((u, i) => {
-    console.warn(`ossclip: dropped caption edit ${JSON.stringify(u)}: ${lines[i]}`);
+    console.warn(`clipyk: dropped caption edit ${JSON.stringify(u)}: ${lines[i]}`);
   });
 };

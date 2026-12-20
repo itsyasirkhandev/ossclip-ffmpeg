@@ -1,7 +1,7 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
-import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, captionThemeFor, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type CaptionTrackProps, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@ossclip/scenes";
+import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, captionThemeFor, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type CaptionTrackProps, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@clipyk/scenes";
 import {
   type CaptionChoreography,
   type CaptionLine,
@@ -18,7 +18,7 @@ import {
   type Theme,
   type ZoomRegion,
   type ZoomSegment,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * Plain-JSON props, fully precomputed by the pipeline. The composition stays
@@ -28,11 +28,11 @@ import {
  */
 /**
  * Re-exported for the editor, whose import surface is this module plus
- * `@ossclip/core/browser`: the safe-area guide it draws while dragging must
+ * `@clipyk/core/browser`: the safe-area guide it draws while dragging must
  * come from the SAME constant the stage lays out against, or the guide
  * drifts from the geometry it claims to show.
  */
-export { SAFE_AREA, clampGraphicRect, graphicSlotFor, layoutSlots, safeAreaFor } from "@ossclip/scenes";
+export { SAFE_AREA, clampGraphicRect, graphicSlotFor, layoutSlots, safeAreaFor } from "@clipyk/scenes";
 
 export interface ProductionCompProps {
   /** File name inside the render's public dir (or an absolute http(s) URL). */
@@ -87,7 +87,7 @@ export interface ProductionCompProps {
    */
   sourceFit?: "cover" | "contain";
   /**
-   * OPT-IN "made with ossclip" credit (`--watermark` / config `watermark`).
+   * OPT-IN "made with clipyk" credit (`--watermark` / config `watermark`).
    * Optional and absent-means-off so every pre-watermark render-props.json
    * parses and renders unchanged; strict `=== true` at the render gate
    * (`showWatermark`) so a hand-edited non-boolean can't coerce a credit on.

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
+import { defaultTheme, type SceneCue } from "@clipyk/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 import { rasterizeSceneGraphics } from "../src/ffmpeg-scenes";
 import { isAnimatedGraphicOnlyCue, renderSceneGraphicCanvasPng } from "../src/yoga-canvas-scenes";
@@ -15,7 +15,7 @@ const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status 
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), "ossclip-ffmpeg-scenes-"));
+  const dir = await mkdtemp(join(tmpdir(), "clipyk-scenes-"));
   tempDirs.push(dir);
   return dir;
 }
@@ -111,7 +111,7 @@ const ALL_NINE_CUES: SceneCue[] = [
     props: {
       windows: [
         {
-          title: "zsh — ossclip",
+          title: "zsh — clipyk",
           lines: ["$ pnpm render --fast", "✓ 1080x1920 @ 30fps"],
         },
       ],
@@ -295,7 +295,7 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
   it.skipIf(!hasFfmpeg)(
     "renders IsometricDiagram cues into animated MP4 scene graphics",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-iso-scene-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-iso-scene-"));
       try {
         const specs = await rasterizeSceneGraphics(
           [

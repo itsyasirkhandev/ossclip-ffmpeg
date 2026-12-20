@@ -15,12 +15,12 @@ import {
   isParkedOverrideKey,
   isPlainTakeKey,
   LayoutSchema,
-  ossclipOutputPathFor,
+  clipykOutputPathFor,
   parkedOverrideBaseKey,
   run,
   type Layout,
-} from "@ossclip/core";
-import { DEFAULT_FACE, layoutSlots } from "@ossclip/scenes/geometry";
+} from "@clipyk/core";
+import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
 import { SIDE_IMAGE_SUBDIR } from "../paths";
 import { workdirBaseName } from "../stranded-overrides";
 
@@ -70,7 +70,7 @@ export function deriveWorkdir(
   landscape: boolean,
   aspect?: string,
 ): string {
-  const workRoot = workdirOpt ? resolve(workdirOpt) : join(dirname(identity), ".ossclip");
+  const workRoot = workdirOpt ? resolve(workdirOpt) : join(dirname(identity), ".clipyk");
   // The basename half is shared with the §131 stranded-edits scan so the
   // scan's matching can never drift from the naming it scans for.
   const suffix = aspect === "original" ? "-original" : landscape ? "-16x9" : "";
@@ -82,22 +82,22 @@ export function deriveWorkdir(
  * ORIGINAL input the user typed, never from `input` after a folder run
  * reassigns it — review fix on the first cut of folder-input-brief.md: `input`
  * by render time is `<workdir>/source-concat.mp4`, so deriving the default
- * from it put `ossclip produce ~/Downloads/MyClips`'s output INSIDE the
- * hidden `.ossclip` workdir (`.../MyClips-<hash>/source-concat.ossclip.mp4`)
- * instead of beside the folder (`~/Downloads/MyClips.ossclip.mp4`), where a
+ * from it put `clipyk produce ~/Downloads/MyClips`'s output INSIDE the
+ * hidden `.clipyk` workdir (`.../MyClips-<hash>/source-concat.clipyk.mp4`)
+ * instead of beside the folder (`~/Downloads/MyClips.clipyk.mp4`), where a
  * file input's equivalent default already lands.
  */
 export function defaultOutPath(originalInput: string): string {
   // Delegates to core so the refusal message's suggestion and the actual
   // default can never drift apart (and both strip the tab-completed trailing
   // slash — the 2026-08-18 hidden-dotfile-inside-the-folder field case).
-  return ossclipOutputPathFor(originalInput);
+  return clipykOutputPathFor(originalInput);
 }
 
 /**
  * The ⚠ line a REPLAYED produce prints when it keys to a different workdir
  * than the one the editor launched it for (2026-08-18 field cascade, part
- * 3): the edit server sets OSSCLIP_REPLAY_WORKDIR to the workdir whose
+ * 3): the edit server sets CLIPYK_REPLAY_WORKDIR to the workdir whose
  * command.json it is replaying; if the run then derives another workdir —
  * the folder's content changed since the record — the edits saved in the
  * old workdir's overrides.json silently stop applying, and nothing else in
@@ -137,7 +137,7 @@ export function replayWorkdirWarning(
  * renderer-written artifact — `subtitles.ass`, `concat_list.txt`,
  * `filter_complex.txt`, `frame/`, plus the `wallpapers/`, `side-images/`,
  * `fonts/` and SFX staging that has to sit where the render reads — landed
- * BESIDE the user's video instead of inside the hidden `.ossclip` workdir
+ * BESIDE the user's video instead of inside the hidden `.clipyk` workdir
  * the rest of the run already used. The source video could not simply move
  * too: `videoFileName` must stay a bare basename (Remotion's `staticFile()`
  * and the editor's `/media/<name>` fetch both need one), so the source is
@@ -234,7 +234,7 @@ function isSameFile(a: string, b: string): boolean {
  * consumers need a bare basename.
  *
  * A HARD link, not a copy: sources run to gigabytes and the workdir sits on
- * the source's own volume by construction (`<input dir>/.ossclip/…`), so the
+ * the source's own volume by construction (`<input dir>/.clipyk/…`), so the
  * link costs no space and no encode. `linkSync` throws EXDEV for a
  * cross-volume `--workdir` and EPERM on filesystems without links; copying
  * is correct in both, just not free, so it is the fallback rather than the

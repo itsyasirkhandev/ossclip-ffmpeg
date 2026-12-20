@@ -59,7 +59,7 @@ function isReducedMotion(): boolean {
   return (
     isTruthyEnv(process.env.REDUCE_MOTION) ||
     isTruthyEnv(process.env.PREFERS_REDUCED_MOTION) ||
-    isTruthyEnv(process.env.OSSCLIP_REDUCE_MOTION) ||
+    isTruthyEnv(process.env.CLIPYK_REDUCE_MOTION) ||
     process.env.TERM === "dumb"
   );
 }

@@ -14,7 +14,7 @@ import {
   footNote,
   confirmBtn,
 } from "./coverPanelStyles";
-import { type CoverStyleId, type Segment } from "@ossclip/core/browser";
+import { type CoverStyleId, type Segment } from "@clipyk/core/browser";
 import { CoverHeadlineField, CoverStyleSection } from "./CoverPanelSections";
 import { ModalShell } from "./ModalShell";
 import { fetchJsonResponse, formatErrorMessage } from "./editorApi";
@@ -434,7 +434,7 @@ const CoverPanelFooter: React.FC<{
 }> = ({ outPath, busy, disabled, onClose, onPreview, onApply }) => {
   const disabledStyle = disabled ? { opacity: 0.6, cursor: "default" } : {};
   return (
-    <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+    <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
       <div style={footNote}>
         {outPath ? `Writes ${outPath}. The video itself is untouched.` : "The video itself is untouched."}
       </div>

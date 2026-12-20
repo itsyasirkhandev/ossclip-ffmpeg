@@ -1,4 +1,4 @@
-import type { ResolvedRedaction } from "@ossclip/core/browser";
+import type { ResolvedRedaction } from "@clipyk/core/browser";
 
 function formatNormCoord(n: number): string {
   return Number(Math.min(1, Math.max(0, n)).toFixed(6)).toString();

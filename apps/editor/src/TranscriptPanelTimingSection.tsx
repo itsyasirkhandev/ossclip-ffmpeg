@@ -26,13 +26,13 @@ const TimingHandle: React.FC<{
 }> = ({ x, active, ...rest }) => (
   <div
     {...rest}
-    className={active ? "ossclip-edge is-selected" : "ossclip-edge"}
+    className={active ? "clipyk-edge is-selected" : "clipyk-edge"}
     style={{ ...timingHandle, left: x - TIMING_HANDLE_W / 2 }}
   >
     {/* pointerEvents none so the grip never becomes the event target — the
         zone around it is the whole point. */}
     <div
-      className="ossclip-grip"
+      className="clipyk-grip"
       style={{
         ...timingGrip,
         background: active ? "#fff" : "var(--accent-brand)",

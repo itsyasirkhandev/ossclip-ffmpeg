@@ -1,7 +1,7 @@
 import React from "react";
 import { Audio, Sequence, staticFile, useVideoConfig } from "remotion";
 import { visibleSfxCues, type SfxCueProps } from "./sfx-track";
-import { withStableKeys } from "@ossclip/core/browser";
+import { withStableKeys } from "@clipyk/core/browser";
 
 /**
  * The `--sfx` sound-effect track: one `<Sequence>` per cue, each mounting an

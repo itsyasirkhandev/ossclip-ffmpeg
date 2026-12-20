@@ -1,5 +1,5 @@
 /**
- * The acquisition table `ossclip setup` provisions from — pure data.
+ * The acquisition table `clipyk setup` provisions from — pure data.
  *
  * Every entry is pinned to an exact upstream release and checksum, verified
  * at pin time; setup refuses a download whose hash doesn't match. Nothing
@@ -40,7 +40,7 @@ export interface BinaryAsset {
  * back to `autobuild-2024-09-30-15-36`, still serving all 48 assets.
  *
  * The previous pin here was a daily (`autobuild-2026-07-29-13-36`) and took
- * the whole tag with it when it rotated, so `ossclip setup` could not install
+ * the whole tag with it when it rotated, so `clipyk setup` could not install
  * ffmpeg on ANY platform it provisions for — every non-darwin branch below
  * interpolates this one base (#6, §145). Picking the month-end tag costs
  * nothing and cannot rot the same way; picking `latest` would fix the 404 but
@@ -263,4 +263,4 @@ export function validModelSources(value: unknown): Record<string, string> | unde
 export const WHISPER_BUILD_HINT =
   "build whisper.cpp from source: git clone https://github.com/ggml-org/whisper.cpp && " +
   "cd whisper.cpp && cmake -B build && cmake --build build -j --config Release " +
-  "(then point OSSCLIP_WHISPER at build/bin/whisper-cli)";
+  "(then point CLIPYK_WHISPER at build/bin/whisper-cli)";

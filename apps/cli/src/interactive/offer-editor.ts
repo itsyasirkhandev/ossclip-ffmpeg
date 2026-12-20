@@ -1,4 +1,4 @@
-import { loadConfig, saveConfigPatch, type OpenEditorPref } from "@ossclip/core";
+import { loadConfig, saveConfigPatch, type OpenEditorPref } from "@clipyk/core";
 import type { ProduceResult } from "../produce";
 import { answerToDecision, decideOpenEditor, type OpenEditorAnswer } from "./prefs";
 import { isInteractive, select, unwrap } from "./prompts";
@@ -65,7 +65,7 @@ export async function offerEditor(
   const pageDir = resolveEditorPageDir();
   if (pageDir === null) {
     // Not fatal here: the render succeeded. Say what is missing and stop.
-    // Through renderCommand like every other `ossclip edit <path>` we print:
+    // Through renderCommand like every other `clipyk edit <path>` we print:
     // hand-built, this one quoted nothing, so a workdir with a space in it
     // printed a command that fails.
     console.log(
@@ -74,7 +74,7 @@ export async function offerEditor(
     );
     return;
   }
-  // The same busy-port ladder `ossclip edit` runs (edit-port.ts): a produce
+  // The same busy-port ladder `clipyk edit` runs (edit-port.ts): a produce
   // finishing into an already-open editor on THIS project attaches to it
   // instead of dying on EADDRINUSE — which here would throw away the run's
   // whole summary behind a stack trace. `liveEditPortDeps` reads the real
@@ -90,7 +90,7 @@ export async function offerEditor(
   openInBrowser(url);
 }
 
-/** Shared busy-port ladder + startup log for `offerEditor` and `ossclip edit`. */
+/** Shared busy-port ladder + startup log for `offerEditor` and `clipyk edit`. */
 export async function launchEditorServer(
   workdir: string | undefined,
   portOpts: { port: number; pinned: boolean },

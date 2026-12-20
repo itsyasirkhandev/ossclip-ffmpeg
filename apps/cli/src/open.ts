@@ -9,7 +9,7 @@ import { dirname } from "node:path";
  * with it.
  *
  * Failure here is not an error: a headless box or WSL without a browser is
- * a normal place to run `ossclip edit` — print the URL and move on.
+ * a normal place to run `clipyk edit` — print the URL and move on.
  */
 function openCommand(
   target: string,

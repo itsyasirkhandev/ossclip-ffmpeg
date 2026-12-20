@@ -214,7 +214,7 @@ export class AntigravityProvider implements LlmProvider {
 
   constructor(
     private model?: string,
-    private bin: string = process.env.OSSCLIP_AGY_BIN ?? "agy",
+    private bin: string = process.env.CLIPYK_AGY_BIN ?? "agy",
     private opts: {
       effort?: LlmEffort;
       /** Removes the conversation agy saved for one call (seam for tests). */

@@ -1,11 +1,11 @@
 ---
-name: verify-ossclip
-description: Drive the real ossclip-ffmpeg CLI (and local web editor) end to end to prove user-facing behavior — deterministic offline fixture in, verified production.json, render-props.json, FCPXML markers, diagrams, and FFmpeg MP4 renders out, with no whisper and no LLM. Use before opening a PR or tagging a release, after touching the CLI, core pipeline, FFmpeg renderer, scenes, or editor server, or whenever a claim about ossclip-ffmpeg behavior needs live evidence instead of reading the diff.
+name: verify-clipyk
+description: Drive the real clipyk CLI (and local web editor) end to end to prove user-facing behavior — deterministic offline fixture in, verified production.json, render-props.json, FCPXML markers, diagrams, and FFmpeg MP4 renders out, with no whisper and no LLM. Use before opening a PR or tagging a release, after touching the CLI, core pipeline, FFmpeg renderer, scenes, or editor server, or whenever a claim about clipyk behavior needs live evidence instead of reading the diff.
 ---
 
-# Verify ossclip-ffmpeg
+# Verify clipyk
 
-`ossclip-ffmpeg`'s primary user surface is the **`ossclip` / `ve` CLI** (`bun ./apps/cli/src/index.ts`, also aliased as `bun run ossclip` and `bun run ve`). Its secondary surfaces are the **local web editor** (`ossclip edit <workdir> --port <n> --no-open`) and the **standalone single-file HTML editor** (`bun ./scripts/build-standalone-editor.ts`).
+`clipyk`'s primary user surface is the **`clipyk` / `ve` CLI** (`bun ./apps/cli/src/index.ts`, also aliased as `bun run clipyk` and `bun run ve`). Its secondary surfaces are the **local web editor** (`clipyk edit <workdir> --port <n> --no-open`) and the **standalone single-file HTML editor** (`bun ./scripts/build-standalone-editor.ts`).
 
 This skill drives the real CLI against a deterministic offline fixture (no whisper, no LLM, no network) and captures surviving proof artifacts outside the disposable workdir.
 
@@ -25,22 +25,22 @@ If the environment has Node.js `< 20` on `PATH` (where the `vp config` prepare h
 bun install --frozen-lockfile --ignore-scripts
 ```
 
-2. Run the CLI from this checkout, never from a globally installed `ossclip` binary:
+2. Run the CLI from this checkout, never from a globally installed `clipyk` binary:
 
 ```sh
 bun ./apps/cli/src/index.ts <command> [args...]
 ```
 
-(On Bun 1.4+ / standard CI, `bun run ossclip <command>` and `bun run ve <command>` are aliases for the same entrypoint; invoking `bun ./apps/cli/src/index.ts` directly works across all Bun versions and working directories.)
+(On Bun 1.4+ / standard CI, `bun run clipyk <command>` and `bun run ve <command>` are aliases for the same entrypoint; invoking `bun ./apps/cli/src/index.ts` directly works across all Bun versions and working directories.)
 
-3. For the **local web editor** (`ossclip edit`), build the editor bundle once (`bun run build`, which writes `apps/cli/editor-dist`), then launch against a disposable workdir on an explicit free port:
+3. For the **local web editor** (`clipyk edit`), build the editor bundle once (`bun run build`, which writes `apps/cli/editor-dist`), then launch against a disposable workdir on an explicit free port:
 
 ```sh
 bun ./apps/cli/src/index.ts edit "$WD" --port <free-port> --no-open &
 EDIT_PID=$!
 ```
 
-Readiness for `ossclip edit` is `GET http://127.0.0.1:<free-port>/api/health` returning HTTP 200 with `{"app":"ossclip","workdir":"...","pid":<int>}`.
+Readiness for `clipyk edit` is `GET http://127.0.0.1:<free-port>/api/health` returning HTTP 200 with `{"app":"clipyk","workdir":"...","pid":<int>}`.
 
 Teardown deletes only the disposable `$WD` (and kills `$EDIT_PID` if an editor server was started).
 
@@ -55,7 +55,7 @@ bun ./apps/cli/src/index.ts doctor
 Or through the helper script:
 
 ```sh
-.agents/skills/verify-ossclip/scripts/drive.sh doctor
+.agents/skills/verify-clipyk/scripts/drive.sh doctor
 ```
 
 `doctor` checks:
@@ -63,7 +63,7 @@ Or through the helper script:
 - `ffmpeg` and `ffprobe` — **required** for all offline verification drives
 - `whisper-cli` and `whisper model` — optional for offline `--transcript` drives (required only for live ASR)
 - `LLM provider` — optional (required only for `--produce` and LLM-backed `cover`)
-- `editor page` (`apps/cli/editor-dist`) — required only when driving `ossclip edit`
+- `editor page` (`apps/cli/editor-dist`) — required only when driving `clipyk edit`
 
 If `ffmpeg` or `ffprobe` is red, **stop and fix that first** — downstream results are meaningless without them. Report any red optional rows honestly rather than claiming an all-green doctor.
 
@@ -75,7 +75,7 @@ Every drive runs offline, deterministically, and isolated via `--workdir "$WD"`.
 
 `fixtures/fixture.transcript.json` is committed in git as the ground-truth 22-word transcript (`17.90s`). `fixtures/*.mp4` is gitignored:
 - If `espeak-ng` is installed, `bun ./scripts/make-fixture.mjs` generates `fixtures/fixture.mp4`, `landscape.mp4`, `letterboxed.mp4`, and `mixed-framing.mp4`. **Important:** `make-fixture.mjs` also rewrites `fixtures/fixture.transcript.json` with local `espeak-ng` timings — restore `git checkout -- fixtures/fixture.transcript.json` afterwards so the committed ground truth does not drift.
-- If `fixtures/fixture.mp4` is absent and `espeak-ng` is unavailable, `.agents/skills/verify-ossclip/scripts/drive.sh` synthesizes a deterministic `1080x1920 @ 30fps, 17.90s` speech-envelope video inside `$WD` from `fixtures/fixture.transcript.json` using `ffmpeg` alone, leaving `fixtures/` untouched.
+- If `fixtures/fixture.mp4` is absent and `espeak-ng` is unavailable, `.agents/skills/verify-clipyk/scripts/drive.sh` synthesizes a deterministic `1080x1920 @ 30fps, 17.90s` speech-envelope video inside `$WD` from `fixtures/fixture.transcript.json` using `ffmpeg` alone, leaving `fixtures/` untouched.
 
 ### Core CLI drives
 
@@ -103,7 +103,7 @@ bun ./apps/cli/src/index.ts produce fixtures/fixture.mp4 \
   --workdir "$WD/produce" -o "$WD/out.mp4"
 ```
 
-**Isolation.** Always pass `--workdir "$WD"`. Without `--workdir`, `ossclip` writes into `<input-dir>/.ossclip`, polluting `fixtures/` and breaking determinism for the next run. Two runs with distinct `--workdir` directories (and distinct `--port` values for `ossclip edit`) are completely independent. Never drive a workdir a user is actively editing.
+**Isolation.** Always pass `--workdir "$WD"`. Without `--workdir`, `clipyk` writes into `<input-dir>/.clipyk`, polluting `fixtures/` and breaking determinism for the next run. Two runs with distinct `--workdir` directories (and distinct `--port` values for `clipyk edit`) are completely independent. Never drive a workdir a user is actively editing.
 
 **Stable handles.** Assert on versioned JSON (`production.json`, `render-props.json`), XML structure (`cuts.fcpxml`), and `ffprobe` streams/duration — not on prose formatting in terminal output.
 
@@ -121,7 +121,7 @@ Copy proof artifacts out of `$WD` into `docs/verification/<UTC-timestamp>-<mode>
 | `stdout.txt` | Full command output, timings, framing/zoom diagnostics. |
 | `cuts.fcpxml` | Exported NLE markers from `analyze` / `analyse`. |
 | `ffprobe.txt` | Video/audio codecs, dimensions, duration, and byte size of rendered `out.mp4` or `diagram.mp4`. |
-| `diagram.png` | Rendered mid-animation preview frame from `ossclip diagram`. |
+| `diagram.png` | Rendered mid-animation preview frame from `clipyk diagram`. |
 
 **Proof standards.**
 - Drive the real CLI command, never internal helper functions or test-only entry points.
@@ -142,7 +142,7 @@ Known-good baseline for `fixtures/fixture.mp4` + `fixtures/fixture.transcript.js
 rm -rf "$WD"
 ```
 
-If an `ossclip edit` server was started for the run, stop only the PID you started:
+If an `clipyk edit` server was started for the run, stop only the PID you started:
 
 ```sh
 kill "$EDIT_PID" 2>/dev/null || true
@@ -153,17 +153,17 @@ Never kill processes by name (`pkill`/`killall`), never `rm -rf` inside `fixture
 
 ## Helpers
 
-`.agents/skills/verify-ossclip/scripts/drive.sh` is the executable verification harness. It runs doctor, prepares an isolated `$WD` (and deterministic fixture if needed), drives the selected feature(s), runs assertions, saves surviving evidence outside `$WD`, and removes `$WD` on exit (including on failure):
+`.agents/skills/verify-clipyk/scripts/drive.sh` is the executable verification harness. It runs doctor, prepares an isolated `$WD` (and deterministic fixture if needed), drives the selected feature(s), runs assertions, saves surviving evidence outside `$WD`, and removes `$WD` on exit (including on failure):
 
 ```sh
-.agents/skills/verify-ossclip/scripts/drive.sh doctor
-.agents/skills/verify-ossclip/scripts/drive.sh transcribe              # default fixture + cleanup monotonicity
-.agents/skills/verify-ossclip/scripts/drive.sh transcribe landscape    # drive fixtures/landscape.mp4
-.agents/skills/verify-ossclip/scripts/drive.sh analyze                 # analyze + analyse parity + FCPXML check
-.agents/skills/verify-ossclip/scripts/drive.sh diagram                 # call-router-diagram.json -> MP4 + PNG
-.agents/skills/verify-ossclip/scripts/drive.sh produce                 # full offline FFmpeg render + ffprobe check
-.agents/skills/verify-ossclip/scripts/drive.sh all                     # run full offline verification suite
-.agents/skills/verify-ossclip/scripts/drive.sh all --evidence-dir /tmp/ossclip-proof
+.agents/skills/verify-clipyk/scripts/drive.sh doctor
+.agents/skills/verify-clipyk/scripts/drive.sh transcribe              # default fixture + cleanup monotonicity
+.agents/skills/verify-clipyk/scripts/drive.sh transcribe landscape    # drive fixtures/landscape.mp4
+.agents/skills/verify-clipyk/scripts/drive.sh analyze                 # analyze + analyse parity + FCPXML check
+.agents/skills/verify-clipyk/scripts/drive.sh diagram                 # call-router-diagram.json -> MP4 + PNG
+.agents/skills/verify-clipyk/scripts/drive.sh produce                 # full offline FFmpeg render + ffprobe check
+.agents/skills/verify-clipyk/scripts/drive.sh all                     # run full offline verification suite
+.agents/skills/verify-clipyk/scripts/drive.sh all --evidence-dir /tmp/clipyk-proof
 ```
 
 ## Feature map

@@ -12,7 +12,7 @@
  * so the bytes go to `addLibraryEntry`, which sniffs them (plan review focus
  * 4, "URL that redirects to HTML").
  */
-import { LibraryAddError } from "@ossclip/core";
+import { LibraryAddError } from "@clipyk/core";
 
 const isHttp = (u: URL): boolean => u.protocol === "http:" || u.protocol === "https:";
 

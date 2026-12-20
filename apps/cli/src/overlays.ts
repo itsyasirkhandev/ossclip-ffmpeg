@@ -2,7 +2,7 @@
  * The workdir side of the overlay library (overlay-library spec §Placement
  * schema "Snapshot", §Resolve → render props "Staging"): what a `--scenes`
  * replay carries forward, what a project remembers about a library entry,
- * and the copies that make a render independent of `~/.ossclip/library`.
+ * and the copies that make a render independent of `~/.clipyk/library`.
  *
  * Its own module rather than more of produce.ts because two commands stage
  * into a workdir: produce for matches, and the edit server for tray adds
@@ -25,7 +25,7 @@ import {
   type OverlayPlacement,
   type ProductionOverlays,
   type SfxCue,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 /**
  * The `overlays` plan the workdir's LAST run wrote, or undefined.
@@ -152,7 +152,7 @@ export function stageOverlayFiles(
  * for one audio path (spec §Resolve: "there's no new audio path").
  *
  * Every dir, for the Nastaliq font's reason: the render bundles the public
- * dir, `ossclip edit` serves the workdir, and both fetch the same served
+ * dir, `clipyk edit` serves the workdir, and both fetch the same served
  * name. Only CUED sounds — the library is a menu, not a payload. `sounds` may
  * hold the same id twice (the `--sfx` load and the overlay load); the first
  * wins, which is the `--sfx` library's, so the plan's sound is what plays.

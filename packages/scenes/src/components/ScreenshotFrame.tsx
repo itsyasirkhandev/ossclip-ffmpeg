@@ -1,7 +1,7 @@
 import React from "react";
 import { z } from "zod/v4";
 import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { ScreenshotFrameProps, type Theme } from "@ossclip/core/browser";
+import { ScreenshotFrameProps, type Theme } from "@clipyk/core/browser";
 import { pop, useEnter } from "../anim";
 import { editStyle, type ElementEdits } from "../editable";
 

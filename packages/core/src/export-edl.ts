@@ -77,7 +77,7 @@ export function buildResolveMarkerEdl(production: Production): string {
     }),
   );
   const lines: string[] = [
-    `TITLE: ${basename(path)} — ossclip markers`,
+    `TITLE: ${basename(path)} — clipyk markers`,
     "FCM: NON-DROP FRAME",
     "",
   ];

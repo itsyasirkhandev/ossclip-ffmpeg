@@ -23,7 +23,7 @@ import {
   type LogoCandidate,
   type LogoFlag,
   type LogoSuggestion,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { fetchLibraryBytes } from "./library-fetch";
 import { extractLogoCandidates, manifestIcons, manifestUrl, withManifestIcons } from "./logo-candidates";
 

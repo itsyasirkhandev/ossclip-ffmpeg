@@ -13,7 +13,7 @@ import {
   readCoverProvenance,
   trimTagsToLimit,
   type YoutubePack,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { lastFlagValue } from "./thumbnail-panel";
 import { atomicWriteJson, readRequestJson, type SendFn } from "./edit-http";
 import { type EditContext, type LlmRegenResolution } from "./edit-context";
@@ -109,11 +109,11 @@ async function resolvePackGenInputs(
 ): Promise<{ ok: false; error: string } | { ok: true; input: PackGenContext }> {
   const { words, lastWordEnd } = await readTranscriptWordsForPack(ctx, ctx.workdir!);
   if (words.length === 0) {
-    return { ok: false, error: "no transcript in this workdir — the pack would have nothing to ground against; re-run `ossclip produce`." };
+    return { ok: false, error: "no transcript in this workdir — the pack would have nothing to ground against; re-run `clipyk produce`." };
   }
   const durationSec = await resolvePackDuration(ctx.propsPath(), lastWordEnd);
   if (durationSec === null) {
-    return { ok: false, error: "cannot determine the video's duration — re-run `ossclip produce`." };
+    return { ok: false, error: "cannot determine the video's duration — re-run `clipyk produce`." };
   }
   const cfg = (ctx.opts.loadCfg ?? loadConfig)();
   const intent = lastFlagValue(cmdArgs, ["--intent"]);

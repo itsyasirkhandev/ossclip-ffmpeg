@@ -8,8 +8,8 @@ import {
   type FaceBox,
   type KeptSpan,
   type WindowFace,
-} from "@ossclip/core";
-import type { RenderPhase } from "@ossclip/renderer";
+} from "@clipyk/core";
+import type { RenderPhase } from "@clipyk/renderer";
 import { faceSubject } from "./editorial-resolvers";
 import type { JumpCutsMode } from "./types";
 
@@ -108,7 +108,7 @@ export interface RenderSignalAction {
  *
  *  - "pre-render" — `bundle()` and `selectComposition()` take no cancelSignal
  *    in @remotion/renderer 4.0.499 (verified against the installed types; see
- *    RenderPhase in @ossclip/renderer). A cold bundle is tens of seconds, and
+ *    RenderPhase in @clipyk/renderer). A cold bundle is tens of seconds, and
  *    minutes when Chrome is downloaded on first run, and for all of it Ctrl-C
  *    did NOTHING while the terminal looked hung. The handler must exit itself.
  *    That can orphan the Chrome `selectComposition` opened — but a bare Ctrl-C

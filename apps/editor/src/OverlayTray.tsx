@@ -1,5 +1,5 @@
 import React from "react";
-import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
+import type { OverlayEntrySnapshot } from "@clipyk/core/browser";
 import type { OverlayTrayRequest } from "./overlayLane";
 import { ModalShell } from "./ModalShell";
 import { OverlayTrayIconify } from "./OverlayTrayIconify";

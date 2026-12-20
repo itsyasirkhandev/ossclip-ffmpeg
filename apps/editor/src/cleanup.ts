@@ -6,7 +6,7 @@ import {
   type KeptSpan,
   type RemovalReason,
   type Segment,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { sourceToOutputClamped } from "./timing";
 
 /**

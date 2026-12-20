@@ -14,8 +14,8 @@ export function openaiTranscriptionsUrl(baseUrl: string): string {
 }
 
 const STATUS_HINTS: Record<number, string> = {
-  401: " — the server rejected OSSCLIP_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
-  403: " — the server rejected OSSCLIP_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.ossclip/.env)",
+  401: " — the server rejected CLIPYK_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.clipyk/.env)",
+  403: " — the server rejected CLIPYK_WHISPER_API_KEY / GROQ_API_KEY (or none was sent — set it in the environment or ~/.clipyk/.env)",
   404: " — no /audio/transcriptions here — whisperUrl should be the OpenAI-compatible base ending in /v1 (e.g. https://api.groq.com/openai/v1)",
   413: " — audio too large for this server — free Groq caps uploads at 25MB; use --whisper-backend local or the dev tier",
   429: " — rate limited (Groq free tier: 8h audio/day)",
@@ -157,7 +157,7 @@ async function transcribeChunkedAudio(params: {
   tools: Partial<IngestTools> | undefined;
   chunkDurationSec: number | undefined;
 }): Promise<Transcript> {
-  const tmpDir = await mkdtemp(join(tmpdir(), "ossclip-groq-chunks-"));
+  const tmpDir = await mkdtemp(join(tmpdir(), "clipyk-groq-chunks-"));
   try {
     const chunks = await splitAudioIntoOpusChunks({
       audioPath: params.audioPath,

@@ -6,7 +6,7 @@ import { probe, type IngestTools } from "./ingest";
 import { run } from "./exec";
 
 /**
- * `ossclip produce <folder>` (2026-08-05 field request, verbatim intent in
+ * `clipyk produce <folder>` (2026-08-05 field request, verbatim intent in
  * .superpowers/sdd/folder-input-brief.md): a folder of camera-clip takes gets
  * concatenated into ONE source before the normal produce pipeline ever sees
  * it, instead of the user hand-concatenating with an agent first.
@@ -74,21 +74,21 @@ export function outPathInsideInput(outPath: string, inputDir: string): boolean {
  * `defaultOutPath` shape: at most the LAST dot-segment replaced).
  */
 /**
- * The default output path for an input: beside it, `.ossclip.mp4` suffix.
+ * The default output path for an input: beside it, `.clipyk.mp4` suffix.
  * Trailing separators are stripped FIRST (2026-08-18 field case, second
  * report): shells tab-complete folders with the slash, and the bare regex
  * appended after it — the "default" landed INSIDE the folder as a hidden
- * `.ossclip.mp4` dotfile, the exact self-ingesting shape
+ * `.clipyk.mp4` dotfile, the exact self-ingesting shape
  * `outPathInsideInput` exists to refuse. One definition shared by produce's
  * `defaultOutPath` and the refusal message below, so the suggestion can
  * never disagree with what omitting `--out` actually does.
  */
-export function ossclipOutputPathFor(input: string): string {
-  return input.replace(/[/\\]+$/, "").replace(/(\.[^.]+)?$/, ".ossclip.mp4");
+export function clipykOutputPathFor(input: string): string {
+  return input.replace(/[/\\]+$/, "").replace(/(\.[^.]+)?$/, ".clipyk.mp4");
 }
 
 export function outInsideInputFolderMessage(folder: string): string {
-  const suggestion = ossclipOutputPathFor(folder);
+  const suggestion = clipykOutputPathFor(folder);
   return (
     `refusing to write the output inside the input folder ${folder} — the next ` +
     `run would ingest this output as a source clip and re-plan from scratch, ` +
@@ -104,14 +104,14 @@ export function outInsideInputFolderMessage(folder: string): string {
  * pre-fix run, or moved there by hand — must never be ingested as a source
  * clip, and must be filtered BEFORE `folderManifestKey` sees the entries so
  * its presence can't re-key the workdir either. Matches any name carrying
- * the `.ossclip` marker: `X.ossclip.mp4`, `X.ossclip_fixed.mp4`, and
- * `X.ossclip.mp4.partial.mp4` leftovers all qualify (bare `.ossclip.mp4` is
+ * the `.clipyk` marker: `X.clipyk.mp4`, `X.clipyk_fixed.mp4`, and
+ * `X.clipyk.mp4.partial.mp4` leftovers all qualify (bare `.clipyk.mp4` is
  * a dotfile and already skipped upstream). A custom-named output
  * (`--out final.mp4`) is undetectable here — the out-path refusal is the
  * real gate; this only keeps a pre-fix folder from compounding further.
  */
-export function isOssclipOutputName(name: string): boolean {
-  return name.includes(".ossclip");
+export function isClipykOutputName(name: string): boolean {
+  return name.includes(".clipyk");
 }
 
 /**
@@ -393,8 +393,8 @@ export interface FolderListing {
   entries: ConcatEntry[];
   /** Files skipped for not matching a video extension (dotfiles excluded). */
   nonVideoCount: number;
-  /** Video files skipped as produce's own outputs (`isOssclipOutputName`). */
-  ossclipOutputCount: number;
+  /** Video files skipped as produce's own outputs (`isClipykOutputName`). */
+  clipykOutputCount: number;
 }
 
 /**
@@ -423,19 +423,19 @@ async function isRegularOrLinkedFile(folder: string, d: { name: string; isFile()
 export async function listFolderVideos(folder: string): Promise<FolderListing> {
   const dirents = await readdir(folder, { withFileTypes: true });
   let nonVideoCount = 0;
-  let ossclipOutputCount = 0;
+  let clipykOutputCount = 0;
   const entries: ConcatEntry[] = [];
   for (const d of dirents) {
     if (d.name.startsWith(".") || !(await isRegularOrLinkedFile(folder, d))) continue;
     const dot = d.name.lastIndexOf(".");
     const ext = dot >= 0 ? d.name.slice(dot + 1).toLowerCase() : "";
     if (!VIDEO_EXTENSION_SET.has(ext)) { nonVideoCount++; continue; }
-    if (isOssclipOutputName(d.name)) { ossclipOutputCount++; continue; }
+    if (isClipykOutputName(d.name)) { clipykOutputCount++; continue; }
     const st = await stat(join(folder, d.name));
     entries.push({ name: d.name, mtimeMs: st.mtimeMs, size: st.size });
   }
   if (entries.length === 0) throw noVideoFilesError(folder);
-  return { entries, nonVideoCount, ossclipOutputCount };
+  return { entries, nonVideoCount, clipykOutputCount };
 }
 
 export interface FolderConcatResult {
@@ -445,8 +445,8 @@ export interface FolderConcatResult {
   clips: Array<{ name: string; durationSec: number }>;
   /** Files skipped for not matching a video extension. */
   nonVideoCount: number;
-  /** Video files skipped as produce's own outputs (`isOssclipOutputName`). */
-  ossclipOutputCount: number;
+  /** Video files skipped as produce's own outputs (`isClipykOutputName`). */
+  clipykOutputCount: number;
   /** True when the existing `source-concat.mp4` was reused, not rebuilt. */
   cached: boolean;
   /** The concat's own total duration (ffprobe'd from the output). */
@@ -469,7 +469,7 @@ export async function concatFolder(
   sort: "name" | "mtime",
   target: { w: number; h: number },
 ): Promise<FolderConcatResult> {
-  const { entries: current, nonVideoCount, ossclipOutputCount } = listing;
+  const { entries: current, nonVideoCount, clipykOutputCount } = listing;
   if (current.length === 0) throw noVideoFilesError(folder);
   const order = planFolderConcat(current, sort);
 
@@ -484,7 +484,7 @@ export async function concatFolder(
         path: outPath,
         clips: order.map((name) => ({ name, durationSec: byName.get(name)!.durationSec })),
         nonVideoCount,
-        ossclipOutputCount,
+        clipykOutputCount,
         cached: true,
         durationSec: outProbe.duration,
       };
@@ -538,7 +538,7 @@ export async function concatFolder(
     path: outPath,
     clips: order.map((name, i) => ({ name, durationSec: probes[i]!.duration })),
     nonVideoCount,
-    ossclipOutputCount,
+    clipykOutputCount,
     cached: false,
     durationSec: outProbe.duration,
   };

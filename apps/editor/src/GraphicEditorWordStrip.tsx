@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import type { TimeMap, Word } from "@ossclip/core/browser";
+import type { TimeMap, Word } from "@clipyk/core/browser";
 import { clockText, wordOutputStart } from "./graphicEditorModel";
 import { GraphicEditorIcon } from "./GraphicEditorPreview";
 import {

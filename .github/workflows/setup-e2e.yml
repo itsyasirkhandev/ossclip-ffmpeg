@@ -1,6 +1,6 @@
 name: setup e2e
 
-# The real proof that `ossclip setup` works where the docs say it does:
+# The real proof that `clipyk setup` works where the docs say it does:
 # a cold provision on all three OSes, then doctor must show every piece
 # setup owns as green. External downloads make this inherently slower and
 # flakier than unit CI, so it runs only when the setup path changes, on
@@ -37,7 +37,7 @@ jobs:
       - run: bun run check:urls
 
   setup:
-    name: ossclip setup (${{ matrix.os }})
+    name: clipyk setup (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -57,17 +57,17 @@ jobs:
       # to test an unchanged manifest against a moving upstream. That is not
       # hypothetical — runs on 2026-08-03, 08-10 and 08-17 all passed green
       # while the pinned ffmpeg URL was already a 404, because every one of
-      # them restored ~/.ossclip and never contacted BtbN at all. A canary that
+      # them restored ~/.clipyk and never contacted BtbN at all. A canary that
       # caches the thing it is watching is not a canary (#6, §146).
       - uses: actions/cache@v4
         if: github.event_name != 'schedule'
         with:
-          path: ~/.ossclip
-          key: ossclip-setup-${{ runner.os }}-${{ hashFiles('apps/cli/src/setup/manifest.ts') }}
+          path: ~/.clipyk
+          key: clipyk-setup-${{ runner.os }}-${{ hashFiles('apps/cli/src/setup/manifest.ts') }}
 
-      - name: ossclip setup
+      - name: clipyk setup
         shell: bash
-        run: bun run ossclip setup --model tiny.en --skip-llm --yes
+        run: bun run clipyk setup --model tiny.en --skip-llm --yes
 
       # Doctor exits nonzero here by design — the runner has no LLM key and
       # no built editor page, and neither is what this workflow proves. The
@@ -75,7 +75,7 @@ jobs:
       - name: doctor shows the provisioned pieces green
         shell: bash
         run: |
-          bun run ossclip doctor | tee doctor.txt || true
+          bun run clipyk doctor | tee doctor.txt || true
           for check in ffmpeg ffprobe whisper-cli "whisper model (tiny.en)"; do
             grep -F "✓ $check" doctor.txt || { echo "::error::$check is not green"; exit 1; }
           done
@@ -91,10 +91,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends espeak-ng
           espeak-ng -v en-us -s 150 -w speech.wav \
             "The install cliff is the adoption ceiling. This sentence proves the toolchain transcribes."
-          FFMPEG=$(node -p "JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.ossclip/config.json','utf8')).ffmpegPath")
+          FFMPEG=$(node -p "JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.clipyk/config.json','utf8')).ffmpegPath")
           "$FFMPEG" -y -f lavfi -i color=c=black:s=320x240:r=30 -i speech.wav \
             -shortest -c:v libx264 -c:a aac sample.mp4
-          # Absolute paths: `pnpm --filter ossclip exec` runs with the cwd set
+          # Absolute paths: `pnpm --filter clipyk exec` runs with the cwd set
           # to apps/cli, so a relative input resolves against the wrong dir.
-          bun run ossclip transcribe "$PWD/sample.mp4" --workdir "$PWD/wd"
+          bun run clipyk transcribe "$PWD/sample.mp4" --workdir "$PWD/wd"
           grep -riq "cliff" "$PWD"/wd/*/transcript.json

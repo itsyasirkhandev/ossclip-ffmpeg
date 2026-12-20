@@ -36,7 +36,7 @@ const RecentProjectsSection: React.FC<{
     <div style={sectionTitle}>recent</div>
     <div
       ref={recentRef}
-      className="ossclip-scroll-list"
+      className="clipyk-scroll-list"
       style={overflows ? { ...recentList, ...bottomFade } : recentList}
       onScroll={onScroll}
       onKeyDown={onPickerListKeyDown}
@@ -48,7 +48,7 @@ const RecentProjectsSection: React.FC<{
           <button
             key={p}
             data-testid="project-recent"
-            className="ossclip-picker-row"
+            className="clipyk-picker-row"
             style={{ ...entryButton, ...recentRow }}
             disabled={busy}
             onClick={() => onOpen(p)}
@@ -79,7 +79,7 @@ const DirectoryBrowseSection: React.FC<{
     <div style={sectionTitle}>browse</div>
     <div style={{ color: "var(--text-faint)", fontSize: 12, marginBottom: 6 }}>
       Folders only. Hidden ones are omitted, and any projects produced inside a folder
-      show up directly as <span style={{ color: "var(--accent-brand)" }}>▸ .ossclip/…</span> entries.
+      show up directly as <span style={{ color: "var(--accent-brand)" }}>▸ .clipyk/…</span> entries.
     </div>
     {listing ? (
       <>
@@ -100,7 +100,7 @@ const DirectoryBrowseSection: React.FC<{
         </div>
         <div
           ref={listRef}
-          className="ossclip-scroll-list"
+          className="clipyk-scroll-list"
           style={overflows ? { ...entryList, ...bottomFade } : entryList}
           onScroll={onScroll}
           onKeyDown={onPickerListKeyDown}
@@ -110,7 +110,7 @@ const DirectoryBrowseSection: React.FC<{
             <button
               data-testid="project-fs-up"
               aria-label="Parent directory"
-              className="ossclip-picker-row"
+              className="clipyk-picker-row"
               style={entryButton}
               disabled={busy}
               onClick={() => onBrowse(listing.parent!)}
@@ -123,7 +123,7 @@ const DirectoryBrowseSection: React.FC<{
             <button
               key={e.path}
               data-testid={e.isWorkdir ? "project-fs-workdir" : "project-fs-dir"}
-              className={`ossclip-picker-row${e.isWorkdir ? " is-workdir" : ""}`}
+              className={`clipyk-picker-row${e.isWorkdir ? " is-workdir" : ""}`}
               style={entryButton}
               disabled={busy}
               onClick={() => (e.isWorkdir ? onOpen(e.path) : onBrowse(e.path))}
@@ -246,7 +246,7 @@ export const ProjectPicker: React.FC<{
       title={required ? "Open a project" : "Switch project"}
       subtitle={
         <>
-          A project is a work directory written by `ossclip produce`, holding
+          A project is a work directory written by `clipyk produce`, holding
           render-props.json.
         </>
       }

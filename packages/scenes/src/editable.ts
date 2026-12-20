@@ -1,5 +1,5 @@
 import type React from "react";
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 
 /** Per-element nudges from the user's edit layer, keyed by `data-edit-id`.
  * `hidden` (PLAN Task 2) is a soft-delete flag, not a nudge — see `editStyle`

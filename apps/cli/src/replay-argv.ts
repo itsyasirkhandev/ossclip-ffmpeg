@@ -5,12 +5,12 @@
  * `produce` records its invocation into the workdir so the editor's Render
  * button can replay it byte for byte. It used to record `process.argv`,
  * which is the truth for exactly one entry point — a directly typed
- * `ossclip produce …`. The wizard has always BUILT a produce argv and
- * re-entered `program.parseAsync(["node", "ossclip", ...argv])`, and the
+ * `clipyk produce …`. The wizard has always BUILT a produce argv and
+ * re-entered `program.parseAsync(["node", "clipyk", ...argv])`, and the
  * bare-path route does the same; in both, process.argv still holds the
  * ORIGINAL invocation — no `produce` literal, none of the wizard's answers —
  * so every re-entered run recorded a command that replays as
- * `ossclip <path> --llm …` and dies at commander's front door with
+ * `clipyk <path> --llm …` and dies at commander's front door with
  * "error: unknown option '--llm'" (§129's field artifact). The re-entry
  * sites in program.ts stash the argv they are about to parse here; the
  * recording prefers the stash and falls back to process.argv, which keeps
@@ -22,13 +22,13 @@
 import type { JumpCutsMode } from "./produce";
 // Type-only for the same reason: the level's own zod enum lives in core's
 // producer half, and this module must stay a pure argv builder.
-import type { AudioEnhancePreset, CaptionThemeId, SfxLevel } from "@ossclip/core";
+import type { AudioEnhancePreset, CaptionThemeId, SfxLevel } from "@clipyk/core";
 
 let stashed: string[] | null = null;
 
 /**
  * Called by every parseAsync re-entry in program.ts, immediately before the
- * parse, with the argv minus its ["node", "ossclip"] prefix. Copied so a
+ * parse, with the argv minus its ["node", "clipyk"] prefix. Copied so a
  * caller reusing its array cannot retroactively edit the record.
  */
 export function setReplayArgv(argv: string[]): void {

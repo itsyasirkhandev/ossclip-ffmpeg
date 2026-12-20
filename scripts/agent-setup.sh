@@ -4,7 +4,7 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT"
 
-echo "▸ Setting up ossclip-ffmpeg in: $REPO_ROOT"
+echo "▸ Setting up clipyk in: $REPO_ROOT"
 
 # 1. Install dependencies safely.
 #    In environments where Node.js < 20 is on PATH, `vp config` (prepare script)
@@ -25,18 +25,18 @@ else
   }
 fi
 
-# 2. Install convenient `ve` and `ossclip` wrappers in ~/.local/bin so the CLI
+# 2. Install convenient `ve` and `clipyk` wrappers in ~/.local/bin so the CLI
 #    can be invoked directly from any working directory.
 BIN_DIR="${HOME}/.local/bin"
 if mkdir -p "$BIN_DIR" 2>/dev/null; then
-  for cmd in ve ossclip osscliper; do
+  for cmd in ve clipyk; do
     cat > "${BIN_DIR}/${cmd}" <<EOF
 #!/usr/bin/env bash
 exec bun --bun "${REPO_ROOT}/apps/cli/src/index.ts" "\$@"
 EOF
     chmod +x "${BIN_DIR}/${cmd}"
   done
-  echo "▸ Installed CLI wrappers in ${BIN_DIR}: ve, ossclip, osscliper"
+  echo "▸ Installed CLI wrappers in ${BIN_DIR}: ve, clipyk"
   case ":${PATH}:" in
     *":${BIN_DIR}:"*) ;;
     *) echo "  ↳ Note: add ${BIN_DIR} to PATH or invoke ${BIN_DIR}/ve (or bun --bun ${REPO_ROOT}/apps/cli/src/index.ts)" ;;

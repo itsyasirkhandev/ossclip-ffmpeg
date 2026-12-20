@@ -3,7 +3,7 @@ import { z } from "zod/v4";
 /**
  * How big the output actually renders (2026-08-27).
  *
- * ossclip rendered 1080×1920 unconditionally, and three separate stages
+ * clipyk rendered 1080×1920 unconditionally, and three separate stages
  * enforced it: the folder-concat target, the mezzanine's scale filter, and
  * the render. A 4K take therefore lost three quarters of its pixels before
  * anything looked at it — invisible on LinkedIn/Instagram/TikTok, which cap

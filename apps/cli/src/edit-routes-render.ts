@@ -3,7 +3,7 @@ import { existsSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { type IncomingMessage } from "node:http";
 import { resolve } from "node:path";
-import { OverrideDocSchema, outInsideInputFolderMessage, outPathInsideInput } from "@ossclip/core";
+import { OverrideDocSchema, outInsideInputFolderMessage, outPathInsideInput } from "@clipyk/core";
 import { revealInFileManager } from "./open";
 import { pinReviewedScenes, renderReplayArgs } from "./render-replay-args";
 import { RecordedCommandSchema, recordedOutPath, type RecordedCommand } from "./cover";
@@ -74,7 +74,7 @@ function spawnRenderChild(ctx: EditContext, cmd: RecordedCommand, args: string[]
   const child = spawn(cmd.execPath, [...cmd.execArgv, cmd.script, ...args], {
     cwd: cmd.cwd,
     stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, INIT_CWD: cmd.cwd, OSSCLIP_REPLAY_WORKDIR: ctx.workdir! },
+    env: { ...process.env, INIT_CWD: cmd.cwd, CLIPYK_REPLAY_WORKDIR: ctx.workdir! },
   });
   ctx.renderChild = child;
   child.stdout?.on("data", ctx.pushLines);
@@ -96,7 +96,7 @@ async function handlePostRender(ctx: EditContext, req: IncomingMessage, send: Se
   if (!existsSync(ctx.commandPath())) {
     return send(412, {
       error:
-        "no command.json in this workdir — run `ossclip produce` once from " +
+        "no command.json in this workdir — run `clipyk produce` once from " +
         "the terminal so the invocation is recorded, then Render can replay it",
     });
   }

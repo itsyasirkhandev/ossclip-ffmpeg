@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import type { Redaction } from "@ossclip/core/browser";
+import type { Redaction } from "@clipyk/core/browser";
 import { handleInlineEditKeyDown } from "./editorApi";
 import {
   boxHandleBase,

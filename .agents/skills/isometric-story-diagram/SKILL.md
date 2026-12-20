@@ -4,7 +4,7 @@ description: Author and render dark-mode 3D isometric story-driven architecture 
 ---
 # Isometric 3D Story Diagram Workflow
 
-Use this full-stop workflow whenever generating animated dark-mode 3D isometric technical diagrams (such as call routers, agent pipelines, multi-turn routing decisions, or tool-calling architectures) in `ossclip`.
+Use this full-stop workflow whenever generating animated dark-mode 3D isometric technical diagrams (such as call routers, agent pipelines, multi-turn routing decisions, or tool-calling architectures) in `clipyk`.
 
 ## Full-Stop Workflow
 

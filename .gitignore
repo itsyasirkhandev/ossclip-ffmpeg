@@ -1,6 +1,6 @@
 node_modules/
 dist/
-.ossclip/
+.clipyk/
 *.log
 .DS_Store
 fixtures/*.mp4
@@ -52,7 +52,7 @@ docs/local/
 apps/cli/.posthog-events.json
 apps/cli/.claude/
 
-# Verification run artifacts — regenerated per run, see .agents/skills/verify-ossclip
+# Verification run artifacts — regenerated per run, see .agents/skills/verify-clipyk
 docs/verification/
 
 # Fallow local cache

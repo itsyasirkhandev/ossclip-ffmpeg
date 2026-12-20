@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export const WORKDIR = process.env.OSSCLIP_E2E_WORKDIR!;
+export const WORKDIR = process.env.CLIPYK_E2E_WORKDIR!;
 
 export const isPlaying = async (page: Page) =>
   (await page.getByTestId("stage").getAttribute("data-playing")) === "true";

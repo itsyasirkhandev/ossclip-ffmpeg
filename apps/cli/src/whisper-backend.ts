@@ -1,4 +1,4 @@
-import type { OssclipConfig } from "@ossclip/core";
+import type { ClipykConfig } from "@clipyk/core";
 
 /**
  * Which transcription backend a run uses — local whisper.cpp (the default,
@@ -18,7 +18,7 @@ import type { OssclipConfig } from "@ossclip/core";
  */
 
 /** Env-only, like every other secret (env.ts's rule): keys never live in config.json. */
-export const WHISPER_API_KEY_ENV = "OSSCLIP_WHISPER_API_KEY";
+export const WHISPER_API_KEY_ENV = "CLIPYK_WHISPER_API_KEY";
 
 const GROQ_API_KEY_ENV = "GROQ_API_KEY";
 const GROQ_WHISPER_BASE_URL = "https://api.groq.com/openai/v1";
@@ -40,7 +40,7 @@ export type WhisperBackendResult =
   | { ok: true; backend: WhisperBackend }
   | { ok: false; message: string };
 
-function resolveRemoteModel(cfg: Pick<OssclipConfig, "whisperRemoteModel">): string {
+function resolveRemoteModel(cfg: Pick<ClipykConfig, "whisperRemoteModel">): string {
   return typeof cfg.whisperRemoteModel === "string" && cfg.whisperRemoteModel.trim().length > 0
     ? cfg.whisperRemoteModel.trim()
     : DEFAULT_REMOTE_WHISPER_MODEL;
@@ -51,7 +51,7 @@ function resolveGroqFlagBackend(model: string, groqKey: string, whisperKey: stri
   if (apiKey.length === 0) {
     return {
       ok: false,
-      message: "--groq needs an API key: set GROQ_API_KEY in the environment (or ~/.ossclip/.env).",
+      message: "--groq needs an API key: set GROQ_API_KEY in the environment (or ~/.clipyk/.env).",
     };
   }
   return {
@@ -92,7 +92,7 @@ function resolveConfiguredUrlBackend(
  */
 export function resolveWhisperBackend(
   flag: "local" | "remote" | undefined,
-  cfg: Pick<OssclipConfig, "whisperUrl" | "whisperRemoteModel">,
+  cfg: Pick<ClipykConfig, "whisperUrl" | "whisperRemoteModel">,
   env: NodeJS.ProcessEnv,
   opts?: { groq?: boolean },
 ): WhisperBackendResult {
@@ -120,8 +120,8 @@ export function resolveWhisperBackend(
     return {
       ok: false,
       message:
-        "--whisper-backend remote needs a transcription server: set GROQ_API_KEY or OSSCLIP_WHISPER_URL in the " +
-        'environment (or ~/.ossclip/.env), or "whisperUrl" in ~/.ossclip/config.json — the ' +
+        "--whisper-backend remote needs a transcription server: set GROQ_API_KEY or CLIPYK_WHISPER_URL in the " +
+        'environment (or ~/.clipyk/.env), or "whisperUrl" in ~/.clipyk/config.json — the ' +
         "OpenAI-compatible base ending in /v1, e.g. https://api.groq.com/openai/v1.",
     };
   }

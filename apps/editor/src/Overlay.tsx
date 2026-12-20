@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { safeAreaFor } from "@ossclip/renderer/composition";
+import { safeAreaFor } from "@clipyk/renderer/composition";
 import { captionSrcFromAttribute } from "./captionAnchors";
 import { type Guide } from "./guides";
 import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";

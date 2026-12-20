@@ -1,5 +1,5 @@
 import React from "react";
-import { clampGraphicRect, graphicSlotFor, layoutSlots } from "@ossclip/renderer/composition";
+import { clampGraphicRect, graphicSlotFor, layoutSlots } from "@clipyk/renderer/composition";
 import {
   button,
   label,

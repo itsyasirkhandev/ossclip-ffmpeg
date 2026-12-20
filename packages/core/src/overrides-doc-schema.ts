@@ -44,7 +44,7 @@ export const OverrideDocSchema = z.object({
   theme: ThemeOverrideSchema.default({}),
   /**
    * Optional per-project caption theme preset (`default`, `founder`, `punch`,
-   * `boxed`, `minimal`). Wins over `--caption-theme` and `~/.ossclip/config.json`.
+   * `boxed`, `minimal`). Wins over `--caption-theme` and `~/.clipyk/config.json`.
    */
   captionTheme: CaptionThemeIdSchema.optional(),
   /**

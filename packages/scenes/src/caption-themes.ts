@@ -2,7 +2,7 @@ import {
   CaptionThemeIdSchema,
   type CaptionThemeId,
   type Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 export interface ActiveWordPillSpec {
   backgroundColor: string;

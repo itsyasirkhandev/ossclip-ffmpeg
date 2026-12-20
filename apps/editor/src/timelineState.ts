@@ -8,7 +8,7 @@ import type {
   Segment,
   TimeMap,
   ZoomRegion,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { removalSeams, type RemovalSeam } from "./cleanup";
 import type { OverlayMarker, SuggestionChip } from "./overlayLane";
 import type { Selection } from "./Overlay";

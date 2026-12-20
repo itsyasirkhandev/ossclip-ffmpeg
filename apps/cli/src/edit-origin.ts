@@ -1,5 +1,5 @@
 /**
- * Which requests the `ossclip edit` server answers at all.
+ * Which requests the `clipyk edit` server answers at all.
  *
  * The server listens on 127.0.0.1 only, but that alone does not keep other
  * websites out:
@@ -42,7 +42,7 @@ export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
  * Pure: headers in, verdict out, so the matrix is tested without a server.
  * A missing `Host` is refused (HTTP/1.1 requires it, and every real client
  * sends one). A missing `Origin` is allowed: same-origin GETs, the second
- * `ossclip edit` probing `/api/health`, and curl send none.
+ * `clipyk edit` probing `/api/health`, and curl send none.
  */
 export function checkEditRequest(
   headers: { host?: string; origin?: string },

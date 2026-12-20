@@ -23,7 +23,7 @@ import {
   type ResolutionChoice,
   type ResolvedRedaction,
   type SfxLevel,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { artifactPath, expandHome } from "../paths";
 
 export function resolveWatermark(
@@ -77,7 +77,7 @@ export function resolveCoverInVideo(
 
 /**
  * `--color-grade`'s value classified into the ColorGradeSchema shape: a value
- * ending in `.cube` names a LUT file in `~/.ossclip/luts`, anything else
+ * ending in `.cube` names a LUT file in `~/.clipyk/luts`, anything else
  * names a preset. Sniffed by extension rather than split into two flags
  * because the user already knows which they typed — `kodak.cube` cannot be a
  * preset id (presets never carry a dot) and a preset id cannot be a LUT

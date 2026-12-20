@@ -4,7 +4,7 @@ import type { EditServer } from "./edit";
 import { assertInteractive, isInteractive, select, unwrap } from "./interactive/prompts";
 
 /**
- * What `ossclip edit` does when its port is already taken.
+ * What `clipyk edit` does when its port is already taken.
  *
  * The failure this replaces was a raw Node `EADDRINUSE` stack plus an
  * `ELIFECYCLE` from the package manager — recurring, and almost always the
@@ -69,7 +69,7 @@ function sameProject(a: string | null, b: string | null): boolean {
  * port has a reason (a bookmark, a tunnel, a proxy config), and quietly serving
  * on a different one hands them a page that never loads.
  *
- * A process that does not identify as ossclip is NEVER killed and never
+ * A process that does not identify as clipyk is NEVER killed and never
  * prompted about: it is not ours to stop.
  */
 function resolvePortConflict(input: {
@@ -89,7 +89,7 @@ function resolvePortConflict(input: {
       ? {
           kind: "refuse",
           message:
-            `port ${port} is taken by something that isn't ossclip — stop it, ` +
+            `port ${port} is taken by something that isn't clipyk — stop it, ` +
             "or pass a different `--port <n>`.",
         }
       : {
@@ -145,7 +145,7 @@ function isAddrInUse(err: unknown): boolean {
 
 /**
  * Ask whoever answered on `port` who they are. Null for anything that is not a
- * well-formed ossclip health body — a timeout, a refused connection, a page
+ * well-formed clipyk health body — a timeout, a refused connection, a page
  * that 404s, an unrelated JSON API.
  *
  * The timeout is short on purpose: this sits between the user and their editor
@@ -248,7 +248,7 @@ export async function openEditServer(
   if (answer === "next") return await bumpFrom(opts.port + 1);
 
   // "Stop it and take the port". The pid came from a body that had to say
-  // `app: "ossclip"` to parse at all, so this can only ever signal our own
+  // `app: "clipyk"` to parse at all, so this can only ever signal our own
   // editor. A kill that throws (ESRCH — it exited between the probe and now)
   // is the outcome we wanted anyway, so it falls through to the same retry.
   try {

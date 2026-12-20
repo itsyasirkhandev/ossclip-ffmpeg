@@ -21,7 +21,7 @@ import {
   type ModelPrice,
   type TranscribeRequest,
   type Transcript,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { type CoverSeams } from "./cover";
 import { modelImpliedLanguage, whisperModelPath } from "./setup/manifest";
 
@@ -140,8 +140,8 @@ export function retranscribeSettings(
   if (!cfg.ffmpegPath || !cfg.ffprobePath || !cfg.whisperPath || !cfg.model || !cfg.modelDir) {
     return {
       error:
-        "ffmpeg or whisper is not configured — run `ossclip doctor` to see what is missing, " +
-        "then `ossclip setup` to install it.",
+        "ffmpeg or whisper is not configured — run `clipyk doctor` to see what is missing, " +
+        "then `clipyk setup` to install it.",
     };
   }
   return {
@@ -160,8 +160,8 @@ export function retranscribeRemoteSettings(
   if (!cfg.ffmpegPath || !cfg.ffprobePath) {
     return {
       error:
-        "ffmpeg is not configured — run `ossclip doctor` to see what is missing, " +
-        "then `ossclip setup` to install it. (Remote transcription still slices the span locally.)",
+        "ffmpeg is not configured — run `clipyk doctor` to see what is missing, " +
+        "then `clipyk setup` to install it. (Remote transcription still slices the span locally.)",
     };
   }
   return {
@@ -174,7 +174,7 @@ export const isWorkdir = (dir: string): boolean => existsSync(join(dir, "render-
 
 const recentsPath = (dir?: string): string =>
   join(
-    dir ?? process.env.OSSCLIP_RECENTS_DIR ?? join(homedir(), ".ossclip"),
+    dir ?? process.env.CLIPYK_RECENTS_DIR ?? join(homedir(), ".clipyk"),
     "recent-projects.json",
   );
 

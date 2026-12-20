@@ -1,6 +1,6 @@
 import { basename, dirname, extname, resolve } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { GEMINI_FLASH_LITE_MODEL, GEMINI_HYDROGEN_MODEL, loadConfig, saveConfigPatch } from "@ossclip/core";
+import { GEMINI_FLASH_LITE_MODEL, GEMINI_HYDROGEN_MODEL, loadConfig, saveConfigPatch } from "@clipyk/core";
 import { hasAudioStream } from "../media";
 import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
@@ -84,7 +84,7 @@ async function promptYoutubeExtras(cfg: ProduceWizardConfig, extras: ProduceExtr
   if (patch === null) return;
   const remember = unwrap(
     await confirm({
-      message: "Remember these for future runs? (saves to ~/.ossclip/config.json)",
+      message: "Remember these for future runs? (saves to ~/.clipyk/config.json)",
       initialValue: true,
     }),
   ) as boolean;
@@ -155,7 +155,7 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
       message: "Caption theme",
       initialValue: "founder",
       options: [
-        { value: "default", label: "default", hint: "classic OSSClip captions" },
+        { value: "default", label: "default", hint: "classic clipyk captions" },
         { value: "founder", label: "founder", hint: "clean SaaS founder / Ali Abdaal aesthetic" },
         { value: "punch", label: "punch", hint: "high-contrast Hormozi / Submagic pill highlight" },
         { value: "boxed", label: "boxed", hint: "semi-opaque backdrop card behind the phrase" },

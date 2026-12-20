@@ -32,7 +32,7 @@ import {
   type TimeMap,
   type Transcript,
   type Word,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { retimeCaptions } from "../caption-retime-run";
 import { PhaseTimer } from "../phase-timing";
 import { whisperModelPath } from "../setup/manifest";

@@ -1,5 +1,5 @@
 import type React from "react";
-import { captionAnchorOf } from "@ossclip/core/browser";
+import { captionAnchorOf } from "@clipyk/core/browser";
 import { deleteWordsPlanFor, type DeleteWordsTarget } from "./deleteWords";
 import type { TranscriptCore } from "./transcriptPanelCore";
 import { isSingleUncoveredWordRewrite } from "./transcriptPanelHelpers";

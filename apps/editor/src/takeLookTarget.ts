@@ -1,4 +1,4 @@
-import { isLookPieceKey, pieceSourceRanges, type SceneCue, type SrcRange, type TimeMap } from "@ossclip/core/browser";
+import { isLookPieceKey, pieceSourceRanges, type SceneCue, type SrcRange, type TimeMap } from "@clipyk/core/browser";
 import type { Selection, VideoPreview } from "./overlayTypes";
 
 const toMs = (sec: number): number => Math.round(sec * 1000);

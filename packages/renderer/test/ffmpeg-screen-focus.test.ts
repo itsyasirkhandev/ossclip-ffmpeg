@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import type { ResolvedRedaction, ResolvedScreenFocus } from "@ossclip/core/browser";
+import type { ResolvedRedaction, ResolvedScreenFocus } from "@clipyk/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-filtergraph";
 import { appendScreenFocusFilters, clampZoomScaleToRect } from "../src/ffmpeg-screen-focus";
 
@@ -60,7 +60,7 @@ describe("ffmpeg-screen-focus", () => {
   it.skipIf(!hasFfmpeg)(
     "renders a real synthetic video with redaction + spotlight + smooth region zoom via ffmpeg",
     () => {
-      const tmp = mkdtempSync(join(tmpdir(), "ossclip-focus-test-"));
+      const tmp = mkdtempSync(join(tmpdir(), "clipyk-focus-test-"));
       try {
         const srcMp4 = join(tmp, "src.mp4");
         const outMp4 = join(tmp, "out.mp4");

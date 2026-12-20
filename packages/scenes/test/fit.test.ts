@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { SCENE_REGISTRY, SceneComponentIdSchema, type SceneComponentId } from "@ossclip/core";
+import { SCENE_REGISTRY, SceneComponentIdSchema, type SceneComponentId } from "@clipyk/core";
 import {
   MAX_SCALE,
   bulletMetrics,
@@ -59,7 +59,7 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
     ],
     edges: [{ from: "a", to: "b" }],
   },
-  TerminalMock: { windows: [{ title: "ossclip", lines: ["$ run"] }] },
+  TerminalMock: { windows: [{ title: "clipyk", lines: ["$ run"] }] },
   ChatMock: { messages: [{ from: "user", text: "can it cut my ums?" }] },
   ScreenshotFrame: { label: "REVIEW" },
   BulletList: { items: ["AI HARNESS", "CONTEXT ENGINEERING"] },

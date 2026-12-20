@@ -95,7 +95,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
       testId="render-modal"
       footer={
         <>
-          <button type="button" className="ossclip-btn ossclip-btn-ghost" onClick={onCancel}>
+          <button type="button" className="clipyk-btn clipyk-btn-ghost" onClick={onCancel}>
             Cancel
           </button>
           <label
@@ -118,7 +118,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
           <button
             type="button"
             data-testid="render-confirm-btn"
-            className="ossclip-btn ossclip-btn-success"
+            className="clipyk-btn clipyk-btn-success"
             style={{ padding: "9px 20px", fontSize: 13, fontWeight: 700 }}
             onClick={() => onConfirm(outPath.trim() ? outPath.trim() : undefined, replan)}
           >
@@ -128,7 +128,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
       }
     >
       <div style={{ marginTop: 20 }}>
-        <label className="ossclip-modal-label" htmlFor="render-outpath">
+        <label className="clipyk-modal-label" htmlFor="render-outpath">
           Export file destination
         </label>
         <div style={{ display: "flex", gap: 8 }}>
@@ -140,7 +140,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
             value={outPath}
             onChange={(e) => handlePathChange(e.target.value)}
             placeholder="e.g. /Users/name/Movies/final-cut.mp4"
-            className="ossclip-input"
+            className="clipyk-input"
             style={{
               flex: 1,
               padding: "10px 14px",
@@ -150,7 +150,7 @@ export const RenderModal: React.FC<RenderModalProps> = ({
           <button
             type="button"
             data-testid="render-browse-btn"
-            className="ossclip-btn"
+            className="clipyk-btn"
             style={{ padding: "0 16px", fontSize: 13, whiteSpace: "nowrap" }}
             onClick={handleBrowse}
             disabled={isPicking}

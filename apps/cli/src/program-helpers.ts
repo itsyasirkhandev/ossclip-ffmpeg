@@ -56,7 +56,7 @@ export function addWhisperOptions(cmd: Command, includeTranslate = true): Comman
   return cmd.option(
     "--whisper-backend <backend>",
     "local | remote. local (default) runs whisper.cpp on this machine; remote posts the " +
-      "audio to the OpenAI-compatible server in OSSCLIP_WHISPER_URL (config: whisperUrl) — " +
+      "audio to the OpenAI-compatible server in CLIPYK_WHISPER_URL (config: whisperUrl) — " +
       "configuring that URL already implies remote, so this flag is mainly `local` to opt out",
   );
 }
@@ -82,13 +82,13 @@ export async function reenterProgramArgv(program: Command, argv: string[]): Prom
   const { renderCommand } = await import("./interactive/render");
   console.log(`\n▸ running:\n    ${renderCommand(argv)}\n`);
   setReplayArgv(argv);
-  await program.parseAsync(["node", "ossclip", ...argv]);
+  await program.parseAsync(["node", "clipyk", ...argv]);
 }
 
 export async function runProduceWizardAndReenter(program: Command, input?: string): Promise<void> {
   const [{ produceWizard }, { loadConfig }] = await Promise.all([
     import("./interactive/produce-wizard"),
-    import("@ossclip/core"),
+    import("@clipyk/core"),
   ]);
   const cfg = loadConfig();
   const argv = await produceWizard({

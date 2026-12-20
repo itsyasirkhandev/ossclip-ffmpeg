@@ -1,7 +1,7 @@
 import React from "react";
 import { Img, staticFile } from "remotion";
 import { z } from "zod/v4";
-import { TechBadgeProps, type Theme } from "@ossclip/core/browser";
+import { TechBadgeProps, type Theme } from "@clipyk/core/browser";
 import { pop, rise, useEnter } from "../anim";
 import { editStyle, type FittedSceneProps } from "../editable";
 

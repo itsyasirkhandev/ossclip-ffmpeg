@@ -15,7 +15,7 @@ import {
   type StoredRepair,
   type TimeMap,
   type Word,
-} from "@ossclip/core";
+} from "@clipyk/core";
 
 const StoredRepairsSchema = z.array(StoredRepairSchema);
 

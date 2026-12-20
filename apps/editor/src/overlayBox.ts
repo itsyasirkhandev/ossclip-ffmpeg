@@ -1,5 +1,5 @@
-import type { OverlayRect } from "@ossclip/core/browser";
-import { OVERLAY_WIDTH_FRAC, safeAreaFor } from "@ossclip/scenes/geometry";
+import type { OverlayRect } from "@clipyk/core/browser";
+import { OVERLAY_WIDTH_FRAC, safeAreaFor } from "@clipyk/scenes/geometry";
 
 /**
  * Move/resize geometry for a library overlay's on-canvas box

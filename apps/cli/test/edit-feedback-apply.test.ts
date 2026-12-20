@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { FeedbackRevisionPlanSchema, addFeedbackComment, loadFeedbackFile } from "@ossclip/core";
+import { FeedbackRevisionPlanSchema, addFeedbackComment, loadFeedbackFile } from "@clipyk/core";
 import { applyOpenFeedback } from "../src/edit-feedback-apply";
 import {
   SHARED_RECENTS,

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Deterministic ossclip-ffmpeg verification harness.
+# Deterministic clipyk verification harness.
 # Usage:
 #   drive.sh [doctor|transcribe|analyze|diagram|produce|all] [fixture-name] [--evidence-dir <dir>]
 # Examples:
-#   .agents/skills/verify-ossclip/scripts/drive.sh transcribe
-#   .agents/skills/verify-ossclip/scripts/drive.sh all --evidence-dir verification-evidence
+#   .agents/skills/verify-clipyk/scripts/drive.sh transcribe
+#   .agents/skills/verify-clipyk/scripts/drive.sh all --evidence-dir verification-evidence
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -61,7 +61,7 @@ else
   EVIDENCE="$REPO/docs/verification/$STAMP-$MODE"
 fi
 
-WD="$(mktemp -d "${TMPDIR:-/tmp}/ossclip-verify-XXXXXX")"
+WD="$(mktemp -d "${TMPDIR:-/tmp}/clipyk-verify-XXXXXX")"
 mkdir -p "$EVIDENCE"
 
 # Evidence lives outside $WD on purpose so cleanup can never delete proof artifacts.

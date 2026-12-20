@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
-import type { OverrideDoc } from "@ossclip/core";
+import type { OverrideDoc } from "@clipyk/core";
 
 /**
  * Replace `overrides.json`, optionally refreshing `overrides.json.bak` first.

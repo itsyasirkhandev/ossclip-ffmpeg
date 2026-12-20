@@ -23,14 +23,14 @@ export function isInteractive(deps: TtyDeps = liveDeps()): boolean {
   // Truthiness, not presence: some shells export CI= (empty) merely because
   // the variable is declared, and that must not silence prompts on a real
   // terminal.
-  if (deps.env.OSSCLIP_NO_INTERACTIVE) return false;
+  if (deps.env.CLIPYK_NO_INTERACTIVE) return false;
   if (deps.env.CI) return false;
   return deps.stdinIsTty && deps.stdoutIsTty;
 }
 
 /**
  * Cancelling is not a failure. Ctrl-C or Esc at any prompt exits 0 with the
- * same wording `ossclip setup` already uses for the same situation — never a
+ * same wording `clipyk setup` already uses for the same situation — never a
  * stack trace, never a half-run.
  */
 export const exitOnCancel = (): never => {

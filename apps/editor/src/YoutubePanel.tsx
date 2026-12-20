@@ -9,7 +9,7 @@ import {
   mediaPanelSubtitle as subtitle,
   mediaPanelTextInput as textInput,
 } from "./mediaPanelStyles";
-import { withStableKeys } from "@ossclip/core/browser";
+import { withStableKeys } from "@clipyk/core/browser";
 import {
   angleLabel,
   chapterStampLabel,
@@ -418,7 +418,7 @@ const YoutubePanelFooter: React.FC<{ busy: boolean; onSave: () => Promise<void> 
   busy,
   onSave,
 }) => (
-  <div className="ossclip-modal-footer-between" style={{ gap: 12 }}>
+  <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
     <div style={footNote}>
       Saves for future renders and rewrites the .youtube.md file now. Delete
       youtube-pack-approved.json in the workdir to let the AI regenerate.

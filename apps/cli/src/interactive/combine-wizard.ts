@@ -1,6 +1,6 @@
 import { basename, extname, resolve } from "node:path";
 import { existsSync } from "node:fs";
-import { loadConfig } from "@ossclip/core";
+import { loadConfig } from "@clipyk/core";
 import { scanVideos } from "../media";
 import {
   audioWorkflowLiveDeps,
@@ -116,7 +116,7 @@ export async function combineWizard(
   opts: { video?: string; audio?: string } = {},
 ): Promise<string[]> {
   assertInteractive("combine wizard");
-  intro("ossclip combine & produce");
+  intro("clipyk combine & produce");
 
   const cfg = loadConfig();
   const ffmpeg = cfg.ffmpegPath || "ffmpeg";

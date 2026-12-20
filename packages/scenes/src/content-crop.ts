@@ -3,7 +3,7 @@ import {
   type ContentRect,
   type ContentRectSegment,
   type FramingSegment,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * Rendering a source whose framing changes mid-take (PLAN Task C).

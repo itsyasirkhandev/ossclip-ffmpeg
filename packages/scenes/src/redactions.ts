@@ -5,7 +5,7 @@ import {
   RedactionStyleSchema,
   type RedactionStyle,
   type ResolvedRedaction,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * Pure Remotion/preview helpers for credential redaction overlays.

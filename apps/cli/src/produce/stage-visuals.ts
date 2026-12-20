@@ -50,8 +50,8 @@ import {
   type SvgGradeFilterSpec,
   type Theme,
   type TimeMap,
-} from "@ossclip/core";
-import { DEFAULT_FACE, layoutSlots } from "@ossclip/scenes/geometry";
+} from "@clipyk/core";
+import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
 import { recordRecentProject, resolveEditorPageDir } from "../edit";
 import { SIDE_IMAGE_SUBDIR } from "../paths";
 import { portraitOverridePath, resolvePortrait } from "../portrait-override";
@@ -292,7 +292,7 @@ async function stageCoverInVideoAsset(args: CoverInVideoArgs): Promise<{
   if (source === undefined) {
     console.log(
       `  ⚠ cover in video: no cover image yet (looked for ${candidates.join(", ")}) — no overlay this run; ` +
-        "it uses the cover a previous run or `ossclip cover` leaves behind",
+        "it uses the cover a previous run or `clipyk cover` leaves behind",
     );
     return { coverInVideoOn, coverGenerated };
   }
@@ -423,7 +423,7 @@ export async function runVisualsAndPropsStage(args: {
   const { watermark } = args;
   if (watermark) {
     console.log(
-      `▸ watermark: "made with ossclip" in the top-left safe area` +
+      `▸ watermark: "made with clipyk" in the top-left safe area` +
         `${args.opts.watermark === undefined ? " (from config; --no-watermark overrides)" : ""}`,
     );
   }

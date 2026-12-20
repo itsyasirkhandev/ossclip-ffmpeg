@@ -2,7 +2,7 @@ import {
   captionAnchorOf,
   type CaptionRangeEdit,
   type CaptionWord,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /**
  * "Apply to all" and "Delete all" candidate search for the transcript

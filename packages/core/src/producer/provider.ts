@@ -2,7 +2,7 @@ import type { z } from "zod/v4";
 import type { LlmUsage } from "./usage";
 
 /**
- * The one seam between ossclip and any LLM. Implementations must return a
+ * The one seam between clipyk and any LLM. Implementations must return a
  * value that already validates against `schema` (they may use native
  * structured output or parse-and-validate); on failure they throw.
  * No provider types leak past this interface (PHASE1 §4).

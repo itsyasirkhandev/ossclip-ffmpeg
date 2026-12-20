@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
-import type { Theme } from "@ossclip/core/browser";
+import type { Theme } from "@clipyk/core/browser";
 import {
   COVER_IN_VIDEO_FADE_FRAMES,
   coverInVideoFrames,
@@ -10,7 +10,7 @@ import {
   watermarkLayout,
   type ColorGradeProps,
   type CoverInVideoProps,
-} from "@ossclip/scenes";
+} from "@clipyk/scenes";
 import { FRAME_ASSET_DIR } from "./frame-assets";
 
 const DEFAULT_LUT_SIZE = 17;
@@ -55,7 +55,7 @@ function generateColorGradeCubeLut(
   const n = Math.max(2, Math.round(size));
   const m = grade.colorMatrix;
   const lines: string[] = [
-    'TITLE "ossclip-color-grade"',
+    'TITLE "clipyk-color-grade"',
     `LUT_3D_SIZE ${n}`,
     "DOMAIN_MIN 0.0 0.0 0.0",
     "DOMAIN_MAX 1.0 1.0 1.0",
@@ -92,7 +92,7 @@ export async function writeColorGradeLut(
 }
 
 /**
- * Renders the opt-in "made with ossclip" wordmark to a transparent RGBA PNG
+ * Renders the opt-in "made with clipyk" wordmark to a transparent RGBA PNG
  * using `watermarkLayout(frame)` so FFmpeg overlays match `<Watermark />`.
  */
 export async function renderWatermarkPng(

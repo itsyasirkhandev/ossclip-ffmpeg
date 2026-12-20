@@ -117,8 +117,8 @@ export class MockProvider implements LlmProvider {
       FlowDiagram_props: { nodes: ["RAW TAKE", "CUT", "PRODUCED"], emphasizeLast: true },
       TerminalMock_props: {
         windows: [
-          { title: "ossclip-01", lines: ["$ ossclip produce raw.mp4", "▸ transcribing…", "▸ cutting…"] },
-          { title: "ossclip-02", lines: ["▸ rendering…", "✓ done"] },
+          { title: "clipyk-01", lines: ["$ clipyk produce raw.mp4", "▸ transcribing…", "▸ cutting…"] },
+          { title: "clipyk-02", lines: ["▸ rendering…", "✓ done"] },
         ],
         fanOut: "OUTPUT ×1",
       },

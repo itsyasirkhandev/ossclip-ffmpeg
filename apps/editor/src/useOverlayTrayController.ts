@@ -1,6 +1,6 @@
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { OverlayEntrySnapshot } from "@ossclip/core/browser";
+import type { OverlayEntrySnapshot } from "@clipyk/core/browser";
 import type { OverlayTrayRequest } from "./overlayLane";
 import {
   addLibraryOverlay,

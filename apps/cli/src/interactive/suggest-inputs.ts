@@ -1,7 +1,7 @@
 import { readdir, stat } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { VIDEO_EXTENSIONS } from "@ossclip/core";
+import { VIDEO_EXTENSIONS } from "@clipyk/core";
 
 /**
  * The rows above "Browse…" in the input prompt (§136). A non-technical user
@@ -97,9 +97,9 @@ export function rankSuggestions(
     .filter((file) => {
       const name = basename(file.path);
       if (name.startsWith(".")) return false;
-      // ossclip's own output. Cutting an already-cut video compounds the
+      // clipyk's own output. Cutting an already-cut video compounds the
       // trims and is never what somebody means to do from this menu.
-      if (name.toLowerCase().endsWith(".ossclip.mp4")) return false;
+      if (name.toLowerCase().endsWith(".clipyk.mp4")) return false;
       // Case-folded before the lookup because VIDEO_EXTENSIONS is lowercase
       // and cameras and screen recorders write `.MP4`/`.MOV` — the same fold
       // `listFolderVideos` does, for the same reason.

@@ -281,7 +281,7 @@ describe("cutClipWordsFile", () => {
     const words = [{ text: "hi", start: 0, end: 0.2 }];
     expect(cutClipWordsFile({ clipBasename: "ats.cut.mp4", durationSec: 1.5, words })).toEqual({
       source: "ats.cut.mp4",
-      transcriber: "ossclip",
+      transcriber: "clipyk",
       duration: 1.5,
       words,
     });

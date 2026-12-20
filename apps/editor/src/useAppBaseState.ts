@@ -1,7 +1,7 @@
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PlayerRef } from "@remotion/player";
-import type { CaptionKeyMigration, Redaction, Segment } from "@ossclip/core/browser";
+import type { CaptionKeyMigration, Redaction, Segment } from "@clipyk/core/browser";
 import type { AddGraphicCheck, AddGraphicWord } from "./addedGraphics";
 import { unseenRefusal, useEdits } from "./useEdits";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
@@ -85,7 +85,7 @@ function useAppNoticeFlags(edits: ReturnType<typeof useEdits>) {
 function useAppDismissals() {
   const [dismissedDrops, setDismissedDropsState] = useState<string | null>(() => {
     try {
-      return localStorage.getItem("ossclip-dismissed-drops");
+      return localStorage.getItem("clipyk-dismissed-drops");
     } catch {
       return null;
     }
@@ -93,15 +93,15 @@ function useAppDismissals() {
   const setDismissedDrops = useCallback((sig: string | null) => {
     setDismissedDropsState(sig);
     try {
-      if (sig === null) localStorage.removeItem("ossclip-dismissed-drops");
-      else localStorage.setItem("ossclip-dismissed-drops", sig);
+      if (sig === null) localStorage.removeItem("clipyk-dismissed-drops");
+      else localStorage.setItem("clipyk-dismissed-drops", sig);
     } catch {
       // Blocked storage — the dismissal still holds for this session.
     }
   }, []);
   const [dismissedMigration, setDismissedMigrationState] = useState<string | null>(() => {
     try {
-      return localStorage.getItem("ossclip-dismissed-migration");
+      return localStorage.getItem("clipyk-dismissed-migration");
     } catch {
       return null;
     }
@@ -109,7 +109,7 @@ function useAppDismissals() {
   const setDismissedMigration = useCallback((sig: string) => {
     setDismissedMigrationState(sig);
     try {
-      localStorage.setItem("ossclip-dismissed-migration", sig);
+      localStorage.setItem("clipyk-dismissed-migration", sig);
     } catch {
       // Blocked storage — session-only dismissal, the old behavior.
     }
@@ -124,8 +124,8 @@ function useSfxLibraryState() {
       const detail = (e as CustomEvent<SfxLibrarySound[] | undefined>).detail;
       if (Array.isArray(detail)) setSfxLibrary(detail);
     };
-    window.addEventListener("ossclip:sfx-library-changed", onSfxChanged);
-    return () => window.removeEventListener("ossclip:sfx-library-changed", onSfxChanged);
+    window.addEventListener("clipyk:sfx-library-changed", onSfxChanged);
+    return () => window.removeEventListener("clipyk:sfx-library-changed", onSfxChanged);
   }, []);
   return [sfxLibrary, setSfxLibrary] as const;
 }
@@ -186,7 +186,7 @@ function parseSidebarWidth(raw: string | null): number {
 
 function readStoredSidebarWidth(): number {
   try {
-    return parseSidebarWidth(localStorage.getItem("ossclip-sidebar-w"));
+    return parseSidebarWidth(localStorage.getItem("clipyk-sidebar-w"));
   } catch {
     return 260;
   }

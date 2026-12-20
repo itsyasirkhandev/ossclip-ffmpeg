@@ -2,8 +2,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { TimeMap, type CaptionChoreography, type Transcript } from "@ossclip/core";
-import { emptyOverrideDoc } from "@ossclip/core/browser";
+import { TimeMap, type CaptionChoreography, type Transcript } from "@clipyk/core";
+import { emptyOverrideDoc } from "@clipyk/core/browser";
 import { buildProgram } from "../src/program";
 import { captionThemeFlag } from "../src/program-produce-options";
 import {
@@ -122,7 +122,7 @@ describe("captionChoreographyCacheKey & priorCaptionChoreography", () => {
   });
 
   it("reads priorCaptionChoreography from production.json and tolerates missing or malformed files", () => {
-    const dir = mkdtempSync(join(tmpdir(), "ossclip-choreo-test-"));
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-choreo-test-"));
     try {
       expect(priorCaptionChoreography(dir)).toBeUndefined();
 

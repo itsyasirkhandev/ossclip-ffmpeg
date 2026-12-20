@@ -1,5 +1,5 @@
 import { escapeFilterPath } from "./ffmpeg-subtitles";
-import type { ZoomRegion } from "@ossclip/core/browser";
+import type { ZoomRegion } from "@clipyk/core/browser";
 import { appendZoomRegionFilters, type EdlZoomParams } from "./ffmpeg-zoom-regions";
 import type { FfmpegCoverSpec } from "./ffmpeg-effects";
 import type { FfmpegSceneGraphicSpec } from "./ffmpeg-scenes";

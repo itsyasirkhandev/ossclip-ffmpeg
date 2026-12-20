@@ -3,8 +3,8 @@ import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
-import { loadConfig } from "@ossclip/core";
-import { defaultTheme } from "@ossclip/core/browser";
+import { loadConfig } from "@clipyk/core";
+import { defaultTheme } from "@clipyk/core/browser";
 import { renderCover } from "../src";
 import {
   buildFfmpegFilterGraph,
@@ -193,7 +193,7 @@ describe("generateCoverAss (native cover banner)", () => {
   it.skipIf(!hasFfmpeg)(
     "renders a cover JPEG with banner overlay via FFmpeg without Remotion",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-cover-test-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-cover-test-"));
       try {
         const framePath = join(dir, "frame.png");
         const outPath = join(dir, "out.cover.jpg");

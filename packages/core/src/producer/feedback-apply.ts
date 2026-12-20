@@ -434,7 +434,7 @@ function buildFeedbackPrompt(args: {
 }): { system: string; user: string } {
   const gradePresets = Object.keys(GRADE_PRESETS).join(", ");
   const system = [
-    "You are an expert AI video editor revising an ossclip production from spatial and timeline review notes.",
+    "You are an expert AI video editor revising an clipyk production from spatial and timeline review notes.",
     "Each feedback note includes output timestampSec/endTimestampSec (seconds), normalized bounding box {x, y, w, h} (0..1), optional target ({kind, id, subId, label, startSec, endSec, details} for a specific clicked/selected timeline or stage element), and user instruction. When comment.target or targetedElements is present, prioritize editing that exact targeted element.",
     "Return minimal, accurate patches covering any requested edit:",
     "- scenePatches: edit existing sceneIds (hidden, component, layout, timing {srcStart, srcEnd}, graphicRect, video {scale, dx, dy, autoZoom, volume}, pip {cornerRadius, x, y}, captionY, captionScale, entrance, transition, textAnimation, elementPatches, propsEntries [{key, valueJson}]).",

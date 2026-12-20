@@ -1,4 +1,4 @@
-import type { AudioEnhancePreset, CaptionThemeId, LlmEffort, ProviderName, SfxLevel } from "@ossclip/core";
+import type { AudioEnhancePreset, CaptionThemeId, LlmEffort, ProviderName, SfxLevel } from "@clipyk/core";
 
 /**
  * Wizard answers → the argv a user could have typed.
@@ -20,7 +20,7 @@ export interface ProduceExtras {
   // as a parseable no-op for recorded command.json replays.
   blooperMarker?: string;
   sourceIsEdited?: boolean;
-  /** Opt-in "made with ossclip" credit. The wizard only ever turns it ON —
+  /** Opt-in "made with clipyk" credit. The wizard only ever turns it ON —
    * off is the default, and a config-on user who wants it off for one run
    * types `--no-watermark`, a flags-only surface like --sort. */
   watermark?: boolean;

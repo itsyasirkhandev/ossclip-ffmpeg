@@ -22,7 +22,7 @@ import {
   type SrcRange,
   type StampMove,
   type TakeLook,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { captionEditHandlers } from "./editReducerCaptions.js";
 import { cleanupAndRedactionHandlers } from "./editReducerCleanupAndRedactions.js";
 import { mediaEditHandlers } from "./editReducerMedia.js";

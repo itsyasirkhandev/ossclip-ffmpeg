@@ -222,12 +222,12 @@ export async function resolveTraineddataDir(override?: string): Promise<string> 
     await mkdir(override, { recursive: true });
     return override;
   }
-  const preferred = join(homedir(), ".ossclip", "tesseract");
+  const preferred = join(homedir(), ".clipyk", "tesseract");
   try {
     await mkdir(preferred, { recursive: true });
     return preferred;
   } catch {
-    const fallback = join(tmpdir(), "ossclip-tesseract");
+    const fallback = join(tmpdir(), "clipyk-tesseract");
     await mkdir(fallback, { recursive: true });
     return fallback;
   }
@@ -236,8 +236,8 @@ export async function resolveTraineddataDir(override?: string): Promise<string> 
 export async function ensureEngTraineddata(cachePath: string): Promise<void> {
   const dest = join(cachePath, "eng.traineddata");
   if (existsSync(dest)) return;
-  if (process.env.OSSCLIP_OCR_OFFLINE === "1") {
-    throw new Error("OCR traineddata unavailable (OSSCLIP_OCR_OFFLINE=1)");
+  if (process.env.CLIPYK_OCR_OFFLINE === "1") {
+    throw new Error("OCR traineddata unavailable (CLIPYK_OCR_OFFLINE=1)");
   }
   const resp = await fetch(ENG_TRAINEDDATA_URL, {
     signal: AbortSignal.timeout(TRAINEDDATA_TIMEOUT_MS),

@@ -1,5 +1,5 @@
 import React from "react";
-import { COVER_MAX_WORDS, COVER_STYLE_IDS, type CoverStyleId } from "@ossclip/core/browser";
+import { COVER_MAX_WORDS, COVER_STYLE_IDS, type CoverStyleId } from "@clipyk/core/browser";
 import { footNote, ghostBtn, labelStyle, textInput } from "./coverPanelStyles";
 import type { headlinePreview } from "./coverPanelUtils";
 

@@ -15,7 +15,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vite-plus/test";
 import { ExportFormatSchema, defaultExportPath, runAnalyze } from "../src/analyze";
 
 /**
- * `ossclip analyze` (next-directions §2; design doc 2026-08-12): the analyzer
+ * `clipyk analyze` (next-directions §2; design doc 2026-08-12): the analyzer
  * without the renderer. Pure parts first; then a behavioural run through the
  * REAL pipeline (produce-timing.test.ts's harness pattern — injected
  * transcript, no LLM, no render) asserting the export actually lands beside
@@ -75,7 +75,7 @@ describe.skipIf(!hasFfmpeg)("runAnalyze — behavioural", () => {
   let dir: string;
 
   beforeAll(() => {
-    dir = mkdtempSync(join(tmpdir(), "ossclip-analyze-"));
+    dir = mkdtempSync(join(tmpdir(), "clipyk-analyze-"));
     execFileSync("ffmpeg", [
       "-v",
       "error",
@@ -189,7 +189,7 @@ describe.skipIf(!hasFfmpeg)("runAnalyze — behavioural", () => {
       const sidecar = JSON.parse(readFileSync(result.wordsPath!, "utf8"));
       expect(Object.keys(sidecar).sort()).toEqual(["duration", "source", "transcriber", "words"]);
       expect(sidecar.source).toBe("take.cut.mp4");
-      expect(sidecar.transcriber).toBe("ossclip");
+      expect(sidecar.transcriber).toBe("clipyk");
       expect(typeof sidecar.duration).toBe("number");
       const props = JSON.parse(readFileSync(join(result.workdir, "render-props.json"), "utf8")) as {
         captionLines: { words: { text: string }[] }[];

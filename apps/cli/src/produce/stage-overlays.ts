@@ -39,8 +39,8 @@ import {
   type SfxPlacement,
   type SfxValidationIssue,
   type Transcript,
-} from "@ossclip/core";
-import { overlayGeometryFor, overlaysWithoutRoom } from "@ossclip/scenes";
+} from "@clipyk/core";
+import { overlayGeometryFor, overlaysWithoutRoom } from "@clipyk/scenes";
 import { createGuardedFetch } from "../guarded-fetch";
 import { findLogoCandidates } from "../logo-finder";
 import {

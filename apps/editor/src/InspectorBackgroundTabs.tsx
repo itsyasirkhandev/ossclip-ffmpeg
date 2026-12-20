@@ -8,7 +8,7 @@ import {
   type Background,
   type FrameStyle,
   type GradientDirection,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { button, label, row, section, textInput, type BackgroundKind } from "./inspectorTypes";
 import {
   blurActive,
@@ -88,7 +88,7 @@ const BackgroundColorGradientTab: React.FC<Pick<BackgroundTabProps, "bg" | "curr
                         type="button"
                         data-testid={`frame-color-preset-${hex.replace("#", "")}`}
                         aria-label={`Color ${hex}`}
-                        className="ossclip-swatch-btn"
+                        className="clipyk-swatch-btn"
                         aria-pressed={isSelected}
                         onClick={() => write({ background: { type: "color", color: hex } }, "frame:bg-color")}
                         style={{
@@ -368,7 +368,7 @@ const BackgroundMediaTab: React.FC<Pick<BackgroundTabProps, "bg" | "currentTab" 
                       </span>
                       <button
                         type="button"
-                        className="ossclip-btn"
+                        className="clipyk-btn"
                         onClick={() => document.getElementById("frame-image-input")?.click()}
                         style={{ padding: "4px 10px", fontSize: 12, flexShrink: 0 }}
                       >

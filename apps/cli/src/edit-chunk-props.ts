@@ -39,8 +39,8 @@ import {
   type Theme,
   type TimeMap,
   type Transcript,
-} from "@ossclip/core";
-import type { ProductionCompProps } from "@ossclip/renderer";
+} from "@clipyk/core";
+import type { ProductionCompProps } from "@clipyk/renderer";
 import { stageSfxSounds } from "./overlays";
 import { priorSfxPlan } from "./produce/cache-keys";
 import { stageFrameStyleAssets } from "./produce/frame-style-stage";
@@ -58,7 +58,7 @@ export interface ApplyChunkOverridesOptions {
   workdir?: string;
   transcript?: Transcript | null;
   lutsDir?: string;
-  /** Optional preloaded SFX library (avoids reading ~/.ossclip in tests). */
+  /** Optional preloaded SFX library (avoids reading ~/.clipyk in tests). */
   sfxSounds?: readonly LoadedSfxSound[];
   /** Optional prior planned SFX placements (falls back to workdir/production.json). */
   baseSfxPlacements?: readonly SfxPlannedPlacement[];

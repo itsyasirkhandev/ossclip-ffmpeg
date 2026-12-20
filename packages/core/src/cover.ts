@@ -10,7 +10,7 @@ import { extractGrayFrame } from "./gray-frame";
  * Cover image selection (FINDINGS §31).
  *
  * Instagram and Facebook both accept a custom uploaded cover, so nothing has
- * to be pickable from the video's own frames — which is why ossclip writes a
+ * to be pickable from the video's own frames — which is why clipyk writes a
  * separate `<out>.cover.jpg` rather than burning a title card into the head of
  * the reel. Spending the first 2-3 seconds on a static card would fight the
  * "hook in the first ~2s" policy directly, and a separate file can be
@@ -21,8 +21,8 @@ import { extractGrayFrame } from "./gray-frame";
 
 // The §35 word cap lives in ./cover-headline — this file is node all the way
 // down (node:fs, ./exec's child_process) and the EDITOR's cover panel needs
-// `coverHeadline` at runtime through @ossclip/core/browser, which forbids a
-// node built-in anywhere in its graph. Re-exported here so `@ossclip/core`'s
+// `coverHeadline` at runtime through @clipyk/core/browser, which forbids a
+// node built-in anywhere in its graph. Re-exported here so `@clipyk/core`'s
 // surface is exactly what it was.
 export {
   COVER_MAX_WORDS,
@@ -191,7 +191,7 @@ export function coverSampleTimes(
  * Measure ONE candidate frame: extract it at `timeSec` through the crop math,
  * score its sharpness, and locate the face in the cover's own geometry.
  *
- * Extracted from `pickCoverFrame`'s sampling loop because `ossclip cover --at
+ * Extracted from `pickCoverFrame`'s sampling loop because `clipyk cover --at
  * <t>` needs exactly this for a single timestamp. A second implementation of
  * the cover crop would drift from this one — and a drifted crop puts the
  * banner against geometry the cover does not have, which is the whole reason
@@ -342,7 +342,7 @@ export const CoverProvenanceSchema = z.object({
      *
      * Nullable, and never overwritten by a regeneration (2026-08-19): this
      * field once recorded "whichever video the current frame was read from",
-     * so one `ossclip cover` on its default `--from final` rewrote a
+     * so one `clipyk cover` on its default `--from final` rewrote a
      * `mezzanine.mp4` here into the FINISHED render's path — after which
      * `--from source` silently re-cut the cover from the finished video,
      * burned-in captions, graphics and watermark included, while telling the
@@ -393,7 +393,7 @@ export async function readCoverProvenance(work: string): Promise<CoverProvenance
 /**
  * Write `<work>/cover.json` atomically: tmp file, then rename.
  *
- * The editor and a `ossclip cover` run may read this at any moment, and a
+ * The editor and a `clipyk cover` run may read this at any moment, and a
  * half-written document would be worse than a stale one — the same reasoning
  * as the overrides save in edit.ts.
  */

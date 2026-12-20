@@ -12,7 +12,7 @@ import {
   resolveSrcTimingPins,
   resolveTheme,
   splitThenDropHidden,
-} from "@ossclip/core";
+} from "@clipyk/core";
 import { reconcileCaptionEdits } from "./caption-report";
 import { editHint } from "./interactive/edit-hint";
 import { isInteractive } from "./interactive/tty";

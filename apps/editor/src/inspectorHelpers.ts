@@ -1,4 +1,4 @@
-import { lookAt, type SrcRange, type TakeLook, type TimeMap } from "@ossclip/core/browser";
+import { lookAt, type SrcRange, type TakeLook, type TimeMap } from "@clipyk/core/browser";
 import {
   LOOK_NEEDS_CLOCK,
   lookCoalesceKey,
@@ -16,7 +16,7 @@ import {
   type Redaction,
   type ResolvedRedaction,
   type SceneCue,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { sfxAudioUrl, type SfxLibrarySound } from "./sfxLane";
 import {
   ALWAYS_PREIMAGE,
@@ -318,7 +318,7 @@ export function commitSceneChunkCut(args: {
     );
     return;
   }
-  if (range.kind === "shrunk") console.warn(`ossclip cut preview: ${range.report}`);
+  if (range.kind === "shrunk") console.warn(`clipyk cut preview: ${range.report}`);
   edits.cutChunk(range.startSec, range.endSec);
 }
 

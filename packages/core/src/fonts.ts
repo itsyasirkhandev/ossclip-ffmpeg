@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
  * browser-safe constants and the reason the font ships at all): the absolute
  * path produce copies into the render's public dir. Split from captions.ts
  * because `node:url` must never enter the Remotion bundle — captions.ts is
- * on the `@ossclip/core/browser` surface.
+ * on the `@clipyk/core/browser` surface.
  *
  * The URL below is face.ts's pico-cascade load shape, and the packaging test
  * (R22 §111) scans this source for exactly that shape to assert the tarball

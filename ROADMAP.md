@@ -1,6 +1,6 @@
 # Roadmap
 
-What's next for ossclip, distilled from the open items in [`docs/PHASE1-FINDINGS.md`](./docs/PHASE1-FINDINGS.md). Ordering within a band is not a promise; real-footage reports move things up. If you want to take something on, open an issue first so the design gets discussed before the code (see [CONTRIBUTING](./CONTRIBUTING.md)).
+What's next for clipyk, distilled from the open items in [`docs/PHASE1-FINDINGS.md`](./docs/PHASE1-FINDINGS.md). Ordering within a band is not a promise; real-footage reports move things up. If you want to take something on, open an issue first so the design gets discussed before the code (see [CONTRIBUTING](./CONTRIBUTING.md)).
 
 ## Next
 
@@ -53,7 +53,7 @@ Concrete, scoped, mostly logged as findings already:
   per-window, not per-frame.
 - **Long-form highlight selection** beyond one window — a real gap, not a
   rejected one.
-- **whisper.cpp darwin prebuilts** hosted as ossclip release assets, so macOS
+- **whisper.cpp darwin prebuilts** hosted as clipyk release assets, so macOS
   setup stops needing Homebrew. Recurring rebuild duty + unsigned-binary
   posture — needs a deliberate yes.
 
@@ -61,12 +61,12 @@ Concrete, scoped, mostly logged as findings already:
 
 The rejected list, so nobody builds one and finds out at review: a hosted
 version, a web uploader, a GUI installer, stock B-roll, TTS, speaker
-diarisation. (`ossclip publish` is not the rejected web uploader — that item
-is a hosted service uploading on ossclip's credentials; `publish` posts from
+diarisation. (`clipyk publish` is not the rejected web uploader — that item
+is a hosted service uploading on clipyk's credentials; `publish` posts from
 YOUR machine, on your accounts, through a Postiz instance you run, and it
 deliberately stays that.) A Dockerfile stays out until someone actually asks for it in an
 issue — for the target user, Docker Desktop is a taller cliff than
-`ossclip setup`.
+`clipyk setup`.
 
 **Freeform TSX** stays out too: seven systems are keyed to the closed
 component enum (`SceneComponentIdSchema`) — four of which fail *silently* on an

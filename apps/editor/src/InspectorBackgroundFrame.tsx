@@ -6,7 +6,7 @@ import {
   wallpaperFile,
   type Background,
   type FrameStyle,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { useEdits } from "./useEdits";
 import { button, label, row, section, textInput, type BackgroundKind } from "./inspectorTypes";
 import { backgroundTabFor, blurActive, gradientPreviewCss } from "./inspectorHelpers";
@@ -238,7 +238,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   };
   const uploadBackground = (file: File): void => {
     const reader = new FileReader();
-    reader.onerror = () => console.warn(`ossclip: could not read ${file.name}`);
+    reader.onerror = () => console.warn(`clipyk: could not read ${file.name}`);
     reader.onload = () => {
       void (async () => {
         const res = await fetch("/api/frame-background", {
@@ -247,7 +247,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
           body: JSON.stringify({ name: file.name, data: String(reader.result) }),
         });
         if (!res.ok) {
-          console.warn(`ossclip: background upload failed (${res.status})`);
+          console.warn(`clipyk: background upload failed (${res.status})`);
           return;
         }
         const { file: stored } = (await res.json()) as { file: string };
@@ -328,7 +328,7 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
         <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>
           Enable background
         </span>
-        <label className="ossclip-switch" data-testid="frame-enable-switch">
+        <label className="clipyk-switch" data-testid="frame-enable-switch">
           <input
             type="checkbox"
             role="switch"
@@ -348,14 +348,14 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
           />
           <span
             aria-hidden="true"
-            className="ossclip-switch-track"
+            className="clipyk-switch-track"
             style={{
               background: active ? "var(--accent-select)" : "var(--bg-input)",
               borderColor: active ? "var(--accent-select)" : "var(--border-default)",
             }}
           >
             <span
-              className="ossclip-switch-thumb"
+              className="clipyk-switch-thumb"
               style={{
                 transform: active ? "translateX(16px)" : "translateX(0px)",
                 background: active ? "#ffffff" : "var(--text-muted)",

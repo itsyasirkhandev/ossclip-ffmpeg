@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import type { EntrancePreset, SceneCue, SceneTransition, Theme } from "@ossclip/core/browser";
+import type { EntrancePreset, SceneCue, SceneTransition, Theme } from "@clipyk/core/browser";
 import { graphicSlotFor } from "./stage";
 import { fitScale } from "./fit";
 import { frameWindow } from "./frames";

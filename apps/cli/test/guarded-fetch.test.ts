@@ -5,7 +5,7 @@ import {
   type Server as NetServer,
 } from "node:net";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { LibraryAddError } from "@ossclip/core";
+import { LibraryAddError } from "@clipyk/core";
 import { createGuardedFetch, isPublicAddress, type LookupFn } from "../src/guarded-fetch";
 import { fetchLibraryBytes } from "../src/library-fetch";
 

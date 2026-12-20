@@ -200,7 +200,7 @@ describe("feedback-apply", () => {
   });
 
   it("passes targeted transcript, removed spans, and compact scene cues to LlmProvider", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-fb-apply-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-fb-apply-"));
     await mkdir(join(dir, "feedback"), { recursive: true });
     await writeFile(join(dir, "feedback", "fb_1.png"), "png-bytes");
 
@@ -295,7 +295,7 @@ describe("feedback-apply", () => {
   });
 
   it("passes targeted timeline elements and resolved properties to the AI provider", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "ossclip-fb-target-"));
+    const dir = await mkdtemp(join(tmpdir(), "clipyk-fb-target-"));
     let capturedUser = "";
     const provider: LlmProvider = {
       name: "mock",

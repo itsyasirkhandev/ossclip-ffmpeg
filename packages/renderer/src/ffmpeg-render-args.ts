@@ -69,8 +69,8 @@ export function buildFfmpegRenderArgs(params: {
   chunkWindow?: { startSec: number; endSec: number };
 }) {
   const fpsStr = String(params.fps ?? 30);
-  const preset = params.preset ?? process.env.OSSCLIP_FFMPEG_PRESET ?? "veryfast";
-  const crf = params.crf !== undefined ? String(params.crf) : (process.env.OSSCLIP_FFMPEG_CRF ?? "20");
+  const preset = params.preset ?? process.env.CLIPYK_FFMPEG_PRESET ?? "veryfast";
+  const crf = params.crf !== undefined ? String(params.crf) : (process.env.CLIPYK_FFMPEG_CRF ?? "20");
 
   return [
     "-v", "error", "-y",

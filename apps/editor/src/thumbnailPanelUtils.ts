@@ -63,12 +63,12 @@ export function unavailableMessage(reason: ThumbnailReason | undefined): string 
       return (
         "This project was produced without the YouTube pack. The AI thumbnail needs " +
         "--youtube. Run produce with it (or set \"youtube\": true in " +
-        "~/.ossclip/config.json) and render once."
+        "~/.clipyk/config.json) and render once."
       );
     case "no-portrait":
       return (
         "No portrait photo is configured. The thumbnail uses it as the likeness " +
-        "reference. Set \"portrait\" in ~/.ossclip/config.json or run produce with " +
+        "reference. Set \"portrait\" in ~/.clipyk/config.json or run produce with " +
         "--portrait <path>."
       );
     case "no-key":

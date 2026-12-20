@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 import sharp from "sharp";
-import { GRADE_PRESETS, gradeToSvgFilterSpec } from "@ossclip/core";
-import { defaultFrameStyle, defaultTheme, type SceneCue } from "@ossclip/core/browser";
+import { GRADE_PRESETS, gradeToSvgFilterSpec } from "@clipyk/core";
+import { defaultFrameStyle, defaultTheme, type SceneCue } from "@clipyk/core/browser";
 import { renderProductionFfmpeg, buildFfmpegFilterGraph } from "../src/ffmpeg-renderer";
 import { defaultProductionProps } from "../src/defaults";
 
@@ -124,7 +124,7 @@ describe("FFmpeg full web-preview parity (end-to-end)", () => {
   it.skipIf(!hasFfmpeg)(
     "renders a full multi-feature production (frameStyle, colorGrade, stage layouts, AI graphics, captions, solid redaction, watermark, coverInVideo, SVG overlay, SFX) via FFmpeg",
     async () => {
-      const dir = mkdtempSync(join(tmpdir(), "ossclip-full-parity-"));
+      const dir = mkdtempSync(join(tmpdir(), "clipyk-full-parity-"));
       try {
         const videoPath = join(dir, "input.mp4");
         const coverPath = join(dir, "cover.png");

@@ -12,7 +12,7 @@ name: render e2e
 # Windows because that is where the coverage is zero: ci.yml is ubuntu-only
 # and never renders, setup-e2e has a Windows runner but only provisions and
 # runs doctor. macOS renders constantly on the maintainer's machine; nobody
-# renders on Windows until a user does. The 0.1.4 `ossclip edit` crash is the
+# renders on Windows until a user does. The 0.1.4 `clipyk edit` crash is the
 # standing reminder of what that costs (adding `ubuntu-latest` to the matrix
 # would cover the other half of the nvenc branch, at the price of Chrome's
 # system libs on Linux).
@@ -40,7 +40,7 @@ concurrency:
 
 jobs:
   render:
-    name: ossclip produce (windows)
+    name: clipyk produce (windows)
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -55,7 +55,7 @@ jobs:
         shell: pwsh
         run: |
           try {
-            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, "$env:USERPROFILE\.bun", "$env:USERPROFILE\.ossclip"
+            Add-MpPreference -ExclusionPath $env:GITHUB_WORKSPACE, "$env:USERPROFILE\.bun", "$env:USERPROFILE\.clipyk"
           } catch {
             Write-Host "Skipping Defender exclusion: $_"
           }
@@ -74,10 +74,10 @@ jobs:
       # asking whether a render works, not whether the pin is alive, so it
       # should spend its time rendering rather than re-downloading ffmpeg.
       - uses: actions/cache@v4
-        id: ossclip-cache
+        id: clipyk-cache
         with:
-          path: ~/.ossclip
-          key: ossclip-render-${{ runner.os }}-${{ hashFiles('apps/cli/src/setup/manifest.ts') }}
+          path: ~/.clipyk
+          key: clipyk-render-${{ runner.os }}-${{ hashFiles('apps/cli/src/setup/manifest.ts') }}
 
       # Remotion downloads Chrome Headless Shell (~190 MB) into
       # node_modules/.remotion on first render. Key on the resolved renderer
@@ -103,9 +103,9 @@ jobs:
       # normalisation out), so the render needs the provisioned toolchain.
       # tiny.en keeps the model download small — whisper never runs here.
       - name: provision the toolchain
-        if: steps.ossclip-cache.outputs.cache-hit != 'true'
+        if: steps.clipyk-cache.outputs.cache-hit != 'true'
         shell: bash
-        run: bun run ossclip setup --model tiny.en --skip-llm --yes
+        run: bun run clipyk setup --model tiny.en --skip-llm --yes
 
       # `fixtures/*.mp4` is gitignored — `pnpm fixture` generates it from
       # espeak-ng, which is an apt one-liner on Linux and a yak shave on
@@ -118,7 +118,7 @@ jobs:
       - name: synthesize a source
         shell: bash
         run: |
-          FFMPEG=$(node -p "try{JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.ossclip/config.json','utf8')).ffmpegPath||'ffmpeg'}catch(e){'ffmpeg'}")
+          FFMPEG=$(node -p "try{JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.clipyk/config.json','utf8')).ffmpegPath||'ffmpeg'}catch(e){'ffmpeg'}")
           "$FFMPEG" -y -v error \
             -f lavfi -i testsrc2=s=1080x1920:r=30:d=17.9 \
             -f lavfi -i sine=frequency=220:duration=17.9 \
@@ -133,7 +133,7 @@ jobs:
       - name: render it
         shell: bash
         run: |
-          bun run ossclip produce "$PWD/sample.mp4" \
+          bun run clipyk produce "$PWD/sample.mp4" \
             --transcript "$PWD/fixtures/fixture.transcript.json" \
             --workdir "$PWD/wd" \
             -o "$PWD/out.mp4"
@@ -144,7 +144,7 @@ jobs:
       - name: the output is a real video
         shell: bash
         run: |
-          FFPROBE=$(node -p "try{JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.ossclip/config.json','utf8')).ffprobePath||'ffprobe'}catch(e){'ffprobe'}")
+          FFPROBE=$(node -p "try{JSON.parse(require('fs').readFileSync(require('os').homedir()+'/.clipyk/config.json','utf8')).ffprobePath||'ffprobe'}catch(e){'ffprobe'}")
           "$FFPROBE" -v error -show_entries stream=codec_name -show_entries format=duration,size \
             -of default=noprint_wrappers=1 "$PWD/out.mp4" | tee probe.txt
           grep -q "codec_name=h264" probe.txt || { echo "::error::no h264 video stream"; exit 1; }

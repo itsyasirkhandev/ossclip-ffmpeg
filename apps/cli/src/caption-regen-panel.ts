@@ -1,5 +1,5 @@
 import { z } from "zod/v4";
-import { defaultProviderName, providerOfLog, type ProviderName } from "@ossclip/core";
+import { defaultProviderName, providerOfLog, type ProviderName } from "@clipyk/core";
 import { lastFlagValue } from "./thumbnail-panel";
 
 /**
@@ -58,8 +58,8 @@ export function captionRegenProvider(inputs: CaptionRegenProviderInputs): Captio
   // restates its four detections as an availability gate and only then takes
   // its pick.
   const reachable =
-    inputs.hasBin(inputs.env.OSSCLIP_AGY_BIN ?? "agy") ||
-    inputs.hasBin(inputs.env.OSSCLIP_CLAUDE_BIN ?? "claude") ||
+    inputs.hasBin(inputs.env.CLIPYK_AGY_BIN ?? "agy") ||
+    inputs.hasBin(inputs.env.CLIPYK_CLAUDE_BIN ?? "claude") ||
     Boolean(inputs.env.GEMINI_API_KEY) ||
     Boolean(inputs.env.ANTHROPIC_API_KEY);
   if (!reachable) {
@@ -67,7 +67,7 @@ export function captionRegenProvider(inputs: CaptionRegenProviderInputs): Captio
       status: "unavailable",
       reason:
         "no LLM provider available — set GEMINI_API_KEY or ANTHROPIC_API_KEY in " +
-        "~/.ossclip/.env, or install the claude or agy CLI, then try again",
+        "~/.clipyk/.env, or install the claude or agy CLI, then try again",
     };
   }
   return { status: "ready", provider: defaultProviderName(inputs.env, inputs.hasBin) };

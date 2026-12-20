@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { PORTRAIT_MIME_TYPES } from "@ossclip/core";
+import { PORTRAIT_MIME_TYPES } from "@clipyk/core";
 import { expandHome } from "./paths";
 
 /**

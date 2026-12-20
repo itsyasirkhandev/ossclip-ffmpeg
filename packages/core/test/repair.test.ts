@@ -200,14 +200,14 @@ describe("locating a repair by its quoted text (FINDINGS §39)", () => {
 
 describe("dictionary-vouched corrections (F4, 2026-08-16)", () => {
   const transcript = mk(["the", "boss", "tool", "renders", "reels"]);
-  const proposal = [{ startWord: 1, endWord: 1, heard: "boss", correction: "ossclip" }];
+  const proposal = [{ startWord: 1, endWord: 1, heard: "boss", correction: "clipyk" }];
 
   it("allows it when every word of the correction is a dictionary term", () => {
     const { applied, transcript: out } = applyRepairs(transcript, proposal, {
-      dictionary: ["ossclip"],
+      dictionary: ["clipyk"],
     });
     expect(applied[0]!.applied).toBe(true);
-    expect(out.words[1]!.text).toBe("ossclip");
+    expect(out.words[1]!.text).toBe("clipyk");
   });
 });
 

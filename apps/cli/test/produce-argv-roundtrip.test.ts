@@ -50,7 +50,7 @@ const parse = async (argv: string[]): Promise<Record<string, unknown>> => {
       jumpCutsTyped: produce.getOptionValueSource("jumpCuts") === "cli",
     };
   });
-  await program.parseAsync(["node", "ossclip", ...argv]);
+  await program.parseAsync(["node", "clipyk", ...argv]);
   return captured;
 };
 

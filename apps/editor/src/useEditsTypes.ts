@@ -20,7 +20,7 @@ import {
   type SrcRange,
   type StampMove,
   type TakeLook,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 
 /** A hand-set graphic slot, frame fractions (R11 Task 2). */
 export interface GraphicRect {

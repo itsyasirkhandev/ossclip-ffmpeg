@@ -1,4 +1,4 @@
-import { run } from "@ossclip/core";
+import { run } from "@clipyk/core";
 
 /**
  * Whether the file has at least one audio stream. Cheap ffprobe (select only

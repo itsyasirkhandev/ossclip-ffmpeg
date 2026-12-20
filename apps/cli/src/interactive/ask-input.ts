@@ -31,7 +31,7 @@ export type InputSource = "suggestion" | "picker" | "typed";
  * from the prompt this replaced.
  *
  * There is deliberately no extension whitelist, on any branch: typing a path
- * was never extension-checked either, and ossclip accepts whatever ffmpeg can
+ * was never extension-checked either, and clipyk accepts whatever ffmpeg can
  * read — a list would reject legitimate containers.
  */
 function validateInputPath(v: string | undefined): string | undefined {
@@ -73,7 +73,7 @@ export function inputSourceUsed(): InputSource | "argv" {
 
 /**
  * Module state outlives a single wizard, and "argv" is a real answer — the
- * value the telemetry reads when `ossclip <path>` prefilled the input and
+ * value the telemetry reads when `clipyk <path>` prefilled the input and
  * `askInput` never ran. So a second run in the same process (a batch or REPL
  * caller, and every test file, where module state persists across `it`s)
  * would report the PREVIOUS run's branch with nothing to signal the staleness.
@@ -126,7 +126,7 @@ const liveAskInputDeps = (): AskInputDeps => ({
 const typePath = async (deps: AskInputDeps): Promise<string> => {
   const typed = unwrap(
     await deps.text({
-      // Finding 1 (final-review fix wave): `ossclip produce <folder>` shipped
+      // Finding 1 (final-review fix wave): `clipyk produce <folder>` shipped
       // (folder-input-brief.md) but this prompt still rejected a directory —
       // the wizard was the only way in that couldn't do what the CLI could.
       // A folder is concatenated by name (codepoint order, like `ls`); --sort

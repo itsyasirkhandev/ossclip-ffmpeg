@@ -20,7 +20,7 @@ import {
   type FaceCrop,
   type SceneCue,
   type Theme,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import { safeAreaFor } from "./stage";
 import {
   captionAnchorForLine,

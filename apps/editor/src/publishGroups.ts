@@ -36,7 +36,7 @@ export interface PublishGroup {
 
 /**
  * A provider's network. Only LinkedIn folds today; every other provider is
- * its own network, INCLUDING one ossclip has never seen — the publish path
+ * its own network, INCLUDING one clipyk has never seen — the publish path
  * resolves providers from the live instance, so an unknown one must still
  * appear rather than vanish into a bucket.
  */

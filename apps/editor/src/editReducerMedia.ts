@@ -4,7 +4,7 @@ import type {
   OverrideDoc,
   SfxAddedPlacement,
   SfxPlacementEdit,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import type { CommitFn, EditAction, EditHandlerMap, EditState } from "./useEditsTypes.js";
 
 

@@ -1,4 +1,4 @@
-import type { OverrideDoc } from "@ossclip/core/browser";
+import type { OverrideDoc } from "@clipyk/core/browser";
 
 export interface FeedbackBox {
   x: number;

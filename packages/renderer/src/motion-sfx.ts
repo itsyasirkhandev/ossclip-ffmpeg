@@ -1,4 +1,4 @@
-import { createSeededRandom, type MotionSfxCue, type MotionSfxKind } from "@ossclip/core";
+import { createSeededRandom, type MotionSfxCue, type MotionSfxKind } from "@clipyk/core";
 
 const DEFAULT_SAMPLE_RATE = 48_000;
 

@@ -8,7 +8,7 @@ import {
   type ZoomEasing,
   type ZoomRegion,
   type ZoomSpeed,
-} from "@ossclip/core/browser";
+} from "@clipyk/core/browser";
 import {
   button,
   label,

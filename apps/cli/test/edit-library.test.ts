@@ -19,8 +19,8 @@ afterEach(() => close?.());
 async function boot(
   opts: { work?: string; lib?: string } = {},
 ): Promise<{ url: string; work: string; lib: string }> {
-  const work = opts.work ?? (await fixtureWorkdir("ossclip-edit-lib-"));
-  const lib = opts.lib ?? (await mkdtemp(join(tmpdir(), "ossclip-lib-")));
+  const work = opts.work ?? (await fixtureWorkdir("clipyk-edit-lib-"));
+  const lib = opts.lib ?? (await mkdtemp(join(tmpdir(), "clipyk-lib-")));
   const server = await startEditServer(work, {
     port: 0,
     recentDir: SHARED_RECENTS,
@@ -104,7 +104,7 @@ describe("content-type gate (ruling R14)", () => {
     const { url, work, lib } = await boot();
     await writeLibrary(lib, [{ id: "alpha", names: ["alpha"] }]);
     const before = readdirSync(lib).sort();
-    const src = join(await mkdtemp(join(tmpdir(), "ossclip-src-")), "logo.png");
+    const src = join(await mkdtemp(join(tmpdir(), "clipyk-src-")), "logo.png");
     await writeFile(src, PNG);
     const add = await simplePost(`${url}/api/library`, { name: "Stolen", source: { path: src } });
     expect(add.status).toBe(415);

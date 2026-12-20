@@ -36,7 +36,7 @@ const FIXTURE_DIR = fileURLToPath(new URL("./e2e/fixtures/workdir", import.meta.
 // the webServer is this process's parent; in the main process, it's this
 // process itself.
 const rootPid = process.env.TEST_WORKER_INDEX !== undefined ? process.ppid : process.pid;
-const WORKDIR = join(tmpdir(), `ossclip-e2e-${rootPid}`);
+const WORKDIR = join(tmpdir(), `clipyk-e2e-${rootPid}`);
 const readyMarker = join(WORKDIR, ".fixture-ready");
 if (!existsSync(readyMarker)) {
   rmSync(WORKDIR, { recursive: true, force: true });
@@ -47,21 +47,21 @@ if (!existsSync(readyMarker)) {
 // The spec itself reads `overrides.json` back out of this same directory —
 // exposing it via the env var it already looked for keeps that code
 // unchanged and keeps the two ends (webServer + spec) unambiguously in sync.
-process.env.OSSCLIP_E2E_WORKDIR = WORKDIR;
+process.env.CLIPYK_E2E_WORKDIR = WORKDIR;
 
 const HOME_DIR = `${WORKDIR}-home`;
 const homeMarker = join(HOME_DIR, ".fixture-ready");
 if (!existsSync(homeMarker)) {
   rmSync(HOME_DIR, { recursive: true, force: true });
-  mkdirSync(join(HOME_DIR, ".ossclip"), { recursive: true });
-  cpSync(fileURLToPath(new URL("./e2e/fixtures/library", import.meta.url)), join(HOME_DIR, ".ossclip", "library"), {
+  mkdirSync(join(HOME_DIR, ".clipyk"), { recursive: true });
+  cpSync(fileURLToPath(new URL("./e2e/fixtures/library", import.meta.url)), join(HOME_DIR, ".clipyk", "library"), {
     recursive: true,
   });
   mkdirSync(join(HOME_DIR, "assets"), { recursive: true });
   cpSync(fileURLToPath(new URL("./e2e/fixtures/clean-edit.png", import.meta.url)), join(HOME_DIR, "assets", "clean-edit.png"));
   writeFileSync(homeMarker, "");
 }
-process.env.OSSCLIP_E2E_HOME = HOME_DIR;
+process.env.CLIPYK_E2E_HOME = HOME_DIR;
 
 const EDIT_PORT = Number(process.env.E2E_EDIT_PORT ?? 5174);
 const VITE_PORT = Number(process.env.E2E_VITE_PORT ?? 5173);
@@ -104,8 +104,8 @@ export default defineConfig({
     // exact revision this @playwright/test version pins — point at it instead
     // of downloading. Unset locally, only the autoplay arg applies.
     launchOptions: {
-      ...(process.env.OSSCLIP_E2E_CHROMIUM
-        ? { executablePath: process.env.OSSCLIP_E2E_CHROMIUM }
+      ...(process.env.CLIPYK_E2E_CHROMIUM
+        ? { executablePath: process.env.CLIPYK_E2E_CHROMIUM }
         : {}),
       // The Task-5 SPACE test starts playback with no prior pointer input;
       // headless Chromium's autoplay policy would otherwise reject the
@@ -116,18 +116,18 @@ export default defineConfig({
   },
   webServer: [
     {
-      // `pnpm ossclip` is a root-level script (apps/editor has no such
+      // `pnpm clipyk` is a root-level script (apps/editor has no such
       // script of its own), so this must run from the monorepo root rather
       // than the default cwd (this config file's directory).
       command: `bun apps/cli/src/index.ts edit ${WORKDIR} --no-open --port ${EDIT_PORT}`,
       cwd: "../..",
       // Opening WORKDIR records it as a recent project (edit.ts's
       // `recordRecentProject`). Aim that write at a tmp dir, or every e2e run
-      // prepends `ossclip-e2e-<pid>` to the developer's real picker list and,
+      // prepends `clipyk-e2e-<pid>` to the developer's real picker list and,
       // at the 12-entry cap, evicts a project they actually produced
       // (2026-09-29). `recentDir` cannot help here — this is the CLI, not a
       // test harness — so the env seam on recentsPath is the only lever.
-      env: { HOME: HOME_DIR, USERPROFILE: HOME_DIR, OSSCLIP_RECENTS_DIR: join(tmpdir(), "ossclip-e2e-recents") },
+      env: { HOME: HOME_DIR, USERPROFILE: HOME_DIR, CLIPYK_RECENTS_DIR: join(tmpdir(), "clipyk-e2e-recents") },
       port: EDIT_PORT,
       // Deliberately NOT reused: this server's whole identity is the fresh
       // per-run WORKDIR above. Reusing a server left running from a prior
@@ -135,6 +135,6 @@ export default defineConfig({
       // (possibly already-mutated) directory instead of this one's.
       reuseExistingServer: false,
     },
-    { command: "bun --filter @ossclip/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
+    { command: "bun --filter @clipyk/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
   ],
 });

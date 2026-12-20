@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { defaultTheme, type SceneCue } from "@ossclip/core/browser";
+import { defaultTheme, type SceneCue } from "@clipyk/core/browser";
 import { buildFfmpegFilterGraph } from "../src/ffmpeg-renderer";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 

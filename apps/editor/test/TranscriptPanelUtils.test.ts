@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { CaptionLine } from "@ossclip/core/browser";
+import type { CaptionLine } from "@clipyk/core/browser";
 import {
   captionWindowEntries,
   clampCaptionSpan,

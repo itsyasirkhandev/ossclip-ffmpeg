@@ -1,5 +1,5 @@
 import type React from "react";
-import { SPLIT_MIN_PIECE_SEC, type TimeMap } from "@ossclip/core/browser";
+import { SPLIT_MIN_PIECE_SEC, type TimeMap } from "@clipyk/core/browser";
 import { pieceSelection, walkPiece } from "./takeLookTarget";
 import { deletePlanFor } from "./deleteScene";
 import type { CaptionEditState, OverlayProps, Selection } from "./overlayTypes";
