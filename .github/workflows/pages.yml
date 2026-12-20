@@ -1,7 +1,7 @@
 name: Docs
 
-# Publishes `docs/site/` (the self-contained single-page reference) as the
-# GitHub Pages site root. Deliberately NOT Pages' "deploy from /docs folder"
+# Publishes `docs/site/` (the self-contained single-page reference and live editor)
+# as the GitHub Pages site root. Deliberately NOT Pages' "deploy from /docs folder"
 # mode: that would also serve PHASE0.md, PHASE1.md and the findings log as
 # raw markdown at public URLs. Only the site directory ships.
 on:
@@ -24,16 +24,21 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: docs/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
