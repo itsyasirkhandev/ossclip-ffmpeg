@@ -4,7 +4,7 @@
 
 ```sh
 bun run test             # Vite+ / Vitest, whole workspace — must be green before anything ships
-bun run typecheck        # tsc --noEmit across every package, in parallel
+bun run typecheck        # bun check across every package, in parallel
 bun run check            # Vite+ format, lint, and checks
 bun run build            # builds the editor page via Vite+ (vite-plus)
 bun run check:fallow:audit  # dead code, duplication, and complexity audit on changed files

@@ -37,7 +37,7 @@
     "ve": "bun src/index.ts",
     "clipyk": "bun src/index.ts",
     "prepack": "bun --filter @clipyk/editor build && bun scripts/prepack.mjs",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "bun check --no-script -p tsconfig.json"
   },
   "dependencies": {
     "@clack/prompts": "^1.7.0",

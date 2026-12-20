@@ -41,6 +41,6 @@
   },
   "author": "Muhammad Ahsan Ayaz",
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "bun check --no-script -p tsconfig.json"
   }
 }
