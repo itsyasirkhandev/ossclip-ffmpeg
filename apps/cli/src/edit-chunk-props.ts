@@ -4,6 +4,7 @@ import {
   CONFIG_DIR,
   applyCaptionLayers,
   applyOverrides,
+  applySfxOverrides,
   applyTakeLooks,
   atSplitPoints,
   bakeCube,
@@ -12,27 +13,36 @@ import {
   fillPlainCues,
   gradeToSvgFilterSpec,
   isAddedKey,
+  loadConfig,
+  loadSfxLibrary,
   lutHash,
   mapFromKeptSpans,
   parseCubeLut,
   previewAddedScenes,
   resolveGradeToLook,
   resolveRedactions,
+  resolveScreenFocus,
+  resolveSfxBundledPack,
+  resolveSfxCues,
   resolveSplitPoints,
   resolveSrcTimingPins,
   sceneKeyRoot,
+  sceneStartSeconds,
   splitCues,
   type CaptionLine,
   type CaptionThemeId,
   type KeptSpan,
+  type LoadedSfxSound,
   type OverrideDoc,
-  type ResolvedRedaction,
   type SceneCue,
+  type SfxPlannedPlacement,
   type Theme,
   type TimeMap,
   type Transcript,
 } from "@ossclip/core";
 import type { ProductionCompProps } from "@ossclip/renderer";
+import { stageSfxSounds } from "./overlays";
+import { priorSfxPlan } from "./produce/cache-keys";
 import { stageFrameStyleAssets } from "./produce/frame-style-stage";
 
 export interface ChunkRawProps extends ProductionCompProps {
@@ -48,6 +58,10 @@ export interface ApplyChunkOverridesOptions {
   workdir?: string;
   transcript?: Transcript | null;
   lutsDir?: string;
+  /** Optional preloaded SFX library (avoids reading ~/.ossclip in tests). */
+  sfxSounds?: readonly LoadedSfxSound[];
+  /** Optional prior planned SFX placements (falls back to workdir/production.json). */
+  baseSfxPlacements?: readonly SfxPlannedPlacement[];
 }
 
 function bakeChunkCubeLut(
@@ -186,25 +200,76 @@ function buildSceneCuesWithOverrides(
   return buildSceneCuesFromBase(rawProps, pinnedDoc, clockMap, transcript);
 }
 
-function mergeChunkRedactions(
-  baseRedactions: readonly ResolvedRedaction[] | undefined,
-  overrideDoc: OverrideDoc,
-  redactionMap: TimeMap,
-): ResolvedRedaction[] | undefined {
-  const hiddenIds = new Set(overrideDoc.hiddenRedactions);
-  const docRedactions = overrideDoc.redactions;
-  if (docRedactions.length === 0 && hiddenIds.size === 0) {
-    return baseRedactions ? [...baseRedactions] : undefined;
+type TimedEntry = { readonly id: string; readonly outStart: number; readonly outEnd: number };
+
+function mergeTimedOverrides<TInput, TResolved extends TimedEntry>(params: {
+  base: readonly TResolved[] | undefined;
+  docItems: readonly TInput[] | undefined;
+  hidden: readonly string[] | undefined;
+  resolve: (items: readonly TInput[], map: TimeMap) => TResolved[];
+  map: TimeMap;
+}): TResolved[] | undefined {
+  const { base, resolve, map } = params;
+  const docItems = params.docItems ?? [];
+  const hiddenIds = new Set(params.hidden);
+  if (docItems.length === 0 && hiddenIds.size === 0) {
+    return base ? [...base] : undefined;
   }
-  const resolvedOverride = docRedactions.length > 0 ? resolveRedactions(docRedactions, redactionMap) : [];
-  const overrideIds = new Set(resolvedOverride.map((r) => r.id));
-  const keptBase = (baseRedactions ?? []).filter(
-    (r) => !hiddenIds.has(r.id) && !overrideIds.has(r.id),
+  const resolvedOverride = docItems.length > 0 ? resolve(docItems, map) : [];
+  const overrideIds = new Set(resolvedOverride.map((item) => item.id));
+  const keptBase = (base ?? []).filter(
+    (item) => !hiddenIds.has(item.id) && !overrideIds.has(item.id),
   );
-  const visibleOverride = resolvedOverride.filter((r) => !hiddenIds.has(r.id));
+  const visibleOverride = resolvedOverride.filter((item) => !hiddenIds.has(item.id));
   return [...keptBase, ...visibleOverride].sort(
     (a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd,
   );
+}
+
+function hasSfxOverrides(sfx: OverrideDoc["sfx"]): boolean {
+  if (!sfx) return false;
+  return Object.keys(sfx.edits).length > 0 || sfx.added.length > 0;
+}
+
+function resolveChunkSfxSounds(opts?: ApplyChunkOverridesOptions): readonly LoadedSfxSound[] {
+  if (opts?.sfxSounds) return opts.sfxSounds;
+  const bundled = resolveSfxBundledPack(loadConfig().sfxBundledPack);
+  return loadSfxLibrary({ includeBundled: bundled.include }).sounds;
+}
+
+function resolveChunkBaseSfx(opts?: ApplyChunkOverridesOptions): readonly SfxPlannedPlacement[] {
+  if (opts?.baseSfxPlacements) return opts.baseSfxPlacements;
+  if (!opts?.workdir) return [];
+  return priorSfxPlan(opts.workdir)?.placements ?? [];
+}
+
+function resolveChunkSfxCues(
+  baseSfxCues: ProductionCompProps["sfxCues"],
+  overrideDoc: OverrideDoc,
+  sceneCues: readonly SceneCue[],
+  fallbackMap: TimeMap,
+  opts?: ApplyChunkOverridesOptions,
+): ProductionCompProps["sfxCues"] {
+  const transcript = opts?.transcript;
+  if (!transcript || !hasSfxOverrides(overrideDoc.sfx)) {
+    return baseSfxCues;
+  }
+  const sounds = resolveChunkSfxSounds(opts);
+  if (sounds.length === 0) {
+    return baseSfxCues;
+  }
+  const edited = applySfxOverrides(resolveChunkBaseSfx(opts), overrideDoc.sfx);
+  const { cues } = resolveSfxCues(edited.placements, transcript, fallbackMap, sounds, {
+    exists: existsSync,
+    sceneStarts: sceneStartSeconds(sceneCues),
+  });
+  if (cues.length === 0) {
+    return undefined;
+  }
+  if (opts.workdir) {
+    stageSfxSounds(sounds, cues, [opts.workdir]);
+  }
+  return cues;
 }
 
 function findCtaFromCues(cues: readonly SceneCue[]): {
@@ -260,7 +325,21 @@ export function applyOverridesToChunkProps(
   const fallbackMap = resolveFallbackMap(clockMap, rawProps.outputDurationSec);
   const sceneCues = buildSceneCuesWithOverrides(rawProps, overrideDoc, clockMap, opts?.transcript);
   const captionLines = applyCaptionLayers(resolveBaseCaptionLines(rawProps), overrideDoc, fallbackMap).lines;
-  const redactions = mergeChunkRedactions(rawProps.redactions, overrideDoc, fallbackMap);
+  const redactions = mergeTimedOverrides({
+    base: rawProps.redactions,
+    docItems: overrideDoc.redactions,
+    hidden: overrideDoc.hiddenRedactions,
+    resolve: resolveRedactions,
+    map: fallbackMap,
+  });
+  const screenFocus = mergeTimedOverrides({
+    base: rawProps.screenFocus,
+    docItems: overrideDoc.screenFocus,
+    hidden: overrideDoc.hiddenScreenFocus,
+    resolve: resolveScreenFocus,
+    map: fallbackMap,
+  });
+  const sfxCues = resolveChunkSfxCues(rawProps.sfxCues, overrideDoc, sceneCues, fallbackMap, opts);
   const { ctaKeyword, ctaWindow } = findCtaFromCues(sceneCues);
 
   return {
@@ -281,6 +360,8 @@ export function applyOverridesToChunkProps(
     frameStyle: resolveChunkFrameStyle(overrideDoc, opts?.workdir),
     ctaKeyword,
     ctaWindow,
+    sfxCues,
     ...(redactions !== undefined ? { redactions } : {}),
+    ...(screenFocus !== undefined ? { screenFocus } : {}),
   };
 }
