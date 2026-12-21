@@ -1,0 +1,3 @@
+[test]
+timeout = 15000
+pathIgnorePatterns = ["apps/editor/e2e/**", "docs/local/**"]

@@ -58,13 +58,9 @@ jobs:
           fi
 
   test:
-    name: unit tests (${{ matrix.shard }}/2)
+    name: unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -80,7 +76,7 @@ jobs:
           restore-keys: |
             bun-cache-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-      - run: bunx vp test run --shard=${{ matrix.shard }}/2
+      - run: bun run test --dots
 
   e2e:
     name: editor e2e

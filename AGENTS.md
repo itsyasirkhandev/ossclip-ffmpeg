@@ -3,7 +3,7 @@
 ## Commands
 
 ```sh
-bun run test             # Vite+ / Vitest, whole workspace — must be green before anything ships
+bun run test             # bun test, whole workspace — must be green before anything ships
 bun run typecheck        # bun check across every package, in parallel
 bun run check            # Vite+ format, lint, and checks
 bun run build            # builds the editor page via Vite+ (vite-plus)
@@ -42,6 +42,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
 ## Docs Sync Rule
 
 Any PR that adds or changes a `ve` command, flag, schema, or agent workflow must update the matching docs in the same PR (or state `Docs: N/A` in the PR description with a brief reason):
+
 - `docs/cli-commands.md` for new/changed `ve` subcommands, flags, or DSL syntax.
 - `AGENTS.md` for changes to the AI agent editing workflow.
 - `.agents/skills/*/SKILL.md` for new/changed agent graphics or verification capabilities.
