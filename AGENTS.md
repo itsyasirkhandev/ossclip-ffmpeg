@@ -2,20 +2,24 @@
 
 ## Commands
 
+Requires Bun `>= 1.5` (pinned to `bun@1.5.0` via `packageManager` in `package.json`).
+
 ```sh
-bun run test             # bun test, whole workspace — must be green before anything ships
-bun run typecheck        # bun check across every package, in parallel
-bun run check            # Vite+ format, lint, and checks
-bun run build            # builds the editor page via Vite+ (vite-plus)
+bun run test                # bun test --parallel across the workspace — must be green before anything ships
+bun run typecheck           # bun check across every package, in parallel
+bun run lint                # vp lint across the workspace (0 warnings)
+bun run format              # vp fmt . (CI runs vp fmt --check on PR-changed files; check locally with bun run format:check)
+bun run check               # Vite+ format, lint, and checks
+bun run build               # builds the editor page via Vite+ (vite-plus)
 bun run check:fallow:audit  # dead code, duplication, and complexity audit on changed files
 bun run check:react:changed # React Doctor check on changed files
-bun run fixture          # generates a synthetic test video
-bun run ve --help        # run the `ve` CLI from source (alias: `bun run clipyk`)
+bun run fixture             # generates a synthetic test video
+bun run ve --help           # run the `ve` CLI from source (alias: `bun run clipyk`)
 ```
 
 ## AI Agent Video Editing Workflow (`ve`)
 
-First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly (`--ignore-scripts` on Node < 20), install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
+First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly, install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
 
 Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and the CLI-mirrored interactive user workflow (what questions to ask when a user uploads a video directly). Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
