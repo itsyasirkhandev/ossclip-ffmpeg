@@ -21,7 +21,8 @@ bun run ve --help           # run the `ve` CLI from source (alias: `bun run clip
 
 First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly, install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
 
-Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and the CLI-mirrored interactive user workflow (what questions to ask when a user uploads a video directly). Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
+- **Video Production Intake & Workflow Skill:** Whenever a user uploads a video or asks to edit/produce a video, read [`.agents/skills/produce-video/SKILL.md`](./.agents/skills/produce-video/SKILL.md) first so you inspect the media silently and ask the same progressive, plain-language questions as the CLI wizard without confusing the user.
+- Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and flag/schema mapping. Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
 The CLI handles every **deterministic** media step with zero internal LLM calls (`--no-llm`), while the AI agent handles **editorial taste**:
 
@@ -49,4 +50,4 @@ Any PR that adds or changes a `ve` command, flag, schema, or agent workflow must
 
 - `docs/cli-commands.md` for new/changed `ve` subcommands, flags, or DSL syntax.
 - `AGENTS.md` for changes to the AI agent editing workflow.
-- `.agents/skills/*/SKILL.md` for new/changed agent graphics or verification capabilities.
+- `.agents/skills/*/SKILL.md` for new/changed agent graphics, production intake, or verification capabilities.

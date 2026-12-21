@@ -4,15 +4,14 @@ import { runMainMenuInk, type MainMenuChoice } from "../ui/ink/MainMenuApp";
 export type MenuChoice = MainMenuChoice;
 
 /**
- * What each menu entry runs. Produce and combine are exceptions — they need
- * answers before they have an argv, so they return null and the caller hands off
- * to their respective wizards.
+ * What each menu entry runs. Produce, combine, and analyze are exceptions —
+ * they need answers before they have an argv, so they return null and the
+ * caller hands off to their respective wizards.
  */
 export function menuArgv(choice: MenuChoice): string[] | null {
-  if (choice === "produce" || choice === "combine") return null;
-  // Edit with NO argument is deliberate: that is the project picker over
-  // recent runs (R17 §83), which is exactly what somebody who reached a menu
-  // instead of typing a command needs.
+  if (choice === "produce" || choice === "combine" || choice === "analyze") return null;
+  // Edit and publish with NO argument are deliberate: edit opens the project
+  // picker over recent runs (R17 §83), and publish resolves the run under cwd.
   return [choice];
 }
 

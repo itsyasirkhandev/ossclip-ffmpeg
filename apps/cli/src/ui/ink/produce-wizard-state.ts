@@ -1,5 +1,6 @@
+import type { ResolutionChoice } from "@clipyk/core";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
-import { extrasFor } from "../../interactive/produce-wizard-options";
+import { extrasFor, type ExtraOption } from "../../interactive/produce-wizard-options";
 import {
   applyIntentEditAction,
   type IntentEditAction,
@@ -8,7 +9,7 @@ import {
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
-  resolution: NonNullable<ProduceAnswers["resolution"]>;
+  resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
   intent: string | undefined;
@@ -37,8 +38,11 @@ export const ASPECT_OPTIONS: readonly OptionItem<ProduceAnswers["aspect"]>[] = [
   { value: "original", label: "Original", hint: "Keep source aspect ratio" },
 ];
 
-export const RESOLUTION_OPTIONS: readonly OptionItem<"1080" | "720">[] = [
+export const RESOLUTION_OPTIONS: readonly OptionItem<ResolutionChoice>[] = [
   { value: "1080", label: "1080p", hint: "Full HD (recommended)" },
+  { value: "auto", label: "Auto (match source)", hint: "Preserve source resolution up to 4K" },
+  { value: "2160", label: "2160p (4K)", hint: "Ultra HD for YouTube" },
+  { value: "1440", label: "1440p (2K)", hint: "QHD" },
   { value: "720", label: "720p", hint: "HD (faster render)" },
 ];
 
@@ -77,7 +81,7 @@ export interface WizardState {
   step: StepKind;
   cursor: number;
   aspect: ProduceAnswers["aspect"];
-  resolution: "720" | "1080";
+  resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
   intent: string;
@@ -93,10 +97,13 @@ export type WizardAction =
   | { kind: "back" };
 
 export function createInitialWizardState(opts: {
-  initialResolution: "720" | "1080";
+  initialResolution: ResolutionChoice;
   initialIntent?: string;
+  /** When known to be portrait (`false`), skip landscape-to-9:16 contain/no-jump-cuts defaults. */
+  sourceIsLandscape?: boolean;
 }): WizardState {
   const intent = opts.initialIntent ?? "";
+  const defaultExtras = opts.sourceIsLandscape === false ? [] : ["sourceFit", "jumpCutsOff"];
   return {
     step: "aspect",
     cursor: 0,
@@ -107,7 +114,7 @@ export function createInitialWizardState(opts: {
     intent,
     intentCursor: intent.length,
     intentFromCache: intent.length > 0,
-    selectedExtras: new Set(["sourceFit", "jumpCutsOff"]),
+    selectedExtras: new Set(defaultExtras),
   };
 }
 
@@ -207,6 +214,7 @@ function confirmStep(state: WizardState): WizardState {
       if (!graphics) {
         nextExtras.delete("graphicsClip");
         nextExtras.delete("sfx");
+        nextExtras.delete("screenTaste");
       }
       return {
         ...state,
@@ -277,6 +285,9 @@ export function buildWizardSelection(state: WizardState): ProduceWizardSelection
   };
 }
 
-export function extrasOptionsForState(state: WizardState, watermarkFromConfig: boolean) {
+export function extrasOptionsForState(
+  state: WizardState,
+  watermarkFromConfig: boolean,
+): ExtraOption[] {
   return extrasFor(state.graphics, { watermarkFromConfig });
 }

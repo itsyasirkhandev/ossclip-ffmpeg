@@ -3,7 +3,14 @@ import { Box, Text, useInput, type Key } from "ink";
 import { runInkPrompt, TUI_COLORS } from "./theme";
 import { isCancelKey, navDelta, TuiPanel } from "./TuiPanel";
 
-export type MainMenuChoice = "produce" | "combine" | "edit" | "setup" | "doctor";
+export type MainMenuChoice =
+  | "produce"
+  | "combine"
+  | "edit"
+  | "analyze"
+  | "publish"
+  | "setup"
+  | "doctor";
 
 interface MenuItem {
   readonly value: MainMenuChoice;
@@ -22,8 +29,8 @@ const MENU_ITEMS: readonly MenuItem[] = [
   {
     value: "combine",
     key: "2",
-    label: "Combine & produce",
-    hint: "Merge silent video with enhanced audio, then produce",
+    label: "Combine / sync audio & produce",
+    hint: "Merge or GCC-PHAT sync external audio, then produce",
   },
   {
     value: "edit",
@@ -32,14 +39,26 @@ const MENU_ITEMS: readonly MenuItem[] = [
     hint: "Pick from recent runs and open the web editor",
   },
   {
-    value: "setup",
+    value: "analyze",
     key: "4",
+    label: "Export NLE markers / cut-clip",
+    hint: "Export FCPXML, Premiere, Resolve EDL, or cut-clip",
+  },
+  {
+    value: "publish",
+    key: "5",
+    label: "Publish a rendered project",
+    hint: "Push finished video to social accounts via Postiz",
+  },
+  {
+    value: "setup",
+    key: "6",
     label: "Set up your install",
     hint: "Install or verify FFmpeg, Whisper, and models",
   },
   {
     value: "doctor",
-    key: "5",
+    key: "7",
     label: "Check what's missing",
     hint: "Run environment diagnostics",
   },
@@ -92,7 +111,8 @@ function MenuRow({ item, active }: { item: MenuItem; active: boolean }) {
       </Box>
       <Box flexShrink={1}>
         <Text color={TUI_COLORS.muted} wrap="truncate-end">
-          {"  "}{item.hint}
+          {"  "}
+          {item.hint}
         </Text>
       </Box>
     </Box>
@@ -107,7 +127,8 @@ function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
       input,
       key,
       cursor,
-      onMove: (delta) => setCursor((prev) => (prev + delta + MENU_ITEMS.length) % MENU_ITEMS.length),
+      onMove: (delta) =>
+        setCursor((prev) => (prev + delta + MENU_ITEMS.length) % MENU_ITEMS.length),
       onSelect,
       onCancel,
     });
@@ -117,7 +138,7 @@ function MainMenuView({ onSelect, onCancel }: MainMenuViewProps) {
     <TuiPanel
       title="clipyk"
       subtitle="Local-first video producer"
-      footer="↑/↓ move · 1–5 quick pick · Enter confirm · Esc quit"
+      footer="↑/↓ move · 1–7 quick pick · Enter confirm · Esc quit"
     >
       <Box marginBottom={1}>
         <Text bold color={TUI_COLORS.text}>

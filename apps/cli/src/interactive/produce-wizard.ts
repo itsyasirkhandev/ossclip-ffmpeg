@@ -3,10 +3,13 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import {
   GEMINI_FLASH_LITE_MODEL,
   GEMINI_HYDROGEN_MODEL,
+  ResolutionChoiceSchema,
   loadConfig,
+  loadLutLibrary,
   saveConfigPatch,
+  type ResolutionChoice,
 } from "@clipyk/core";
-import { hasAudioStream } from "../media";
+import { hasAudioStream, probeVideoDimensions } from "../media";
 import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
 import { runProduceWizardInk } from "../ui/ink/ProduceWizardApp";
@@ -18,6 +21,7 @@ import { produceArgv, type ProduceExtras } from "./produce-argv";
 import { assertInteractive, confirm, exitOnCancel, select, text, unwrap } from "./prompts";
 import {
   CUSTOM_MODEL,
+  colorGradeChoices,
   rememberPatch,
   whisperLanguagePrefill,
   whisperModelChoices,
@@ -145,6 +149,18 @@ const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => vo
     },
   ],
   [
+    "groq",
+    (e) => {
+      e.groq = true;
+    },
+  ],
+  [
+    "whisperTranslate",
+    (e) => {
+      e.whisperTranslate = true;
+    },
+  ],
+  [
     "captionsOff",
     (e) => {
       e.captions = false;
@@ -160,6 +176,12 @@ const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => vo
     "jumpCutsOff",
     (e) => {
       e.jumpCuts = false;
+    },
+  ],
+  [
+    "zoomOff",
+    (e) => {
+      e.zoom = false;
     },
   ],
   [
@@ -231,6 +253,17 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
   ) as ProduceExtras["captionTheme"];
 }
 
+async function promptColorGrade(): Promise<string> {
+  const luts = loadLutLibrary().items;
+  return unwrap<string>(
+    await select({
+      message: "Color grade look",
+      initialValue: "talking-head",
+      options: colorGradeChoices(luts),
+    }),
+  );
+}
+
 async function promptAudioEnhance(): Promise<ProduceExtras["audioEnhance"]> {
   return unwrap(
     await select({
@@ -243,6 +276,30 @@ async function promptAudioEnhance(): Promise<ProduceExtras["audioEnhance"]> {
       ],
     }),
   ) as ProduceExtras["audioEnhance"];
+}
+
+async function promptRedactionFollowups(extras: ProduceExtras): Promise<void> {
+  extras.redactStyle = unwrap(
+    await select({
+      message: "Redaction style",
+      initialValue: "blur",
+      options: [
+        { value: "blur", label: "blur", hint: "smooth Gaussian blur (default)" },
+        { value: "pixelate", label: "pixelate", hint: "mosaic blocks" },
+        { value: "solid", label: "solid", hint: "opaque black bar" },
+      ],
+    }),
+  ) as ProduceExtras["redactStyle"];
+  const customTerms = await promptTrimmedOptional(
+    "Extra literal text to redact (comma-separated, optional)",
+    "acme-internal.dev, sk-live-",
+  );
+  if (customTerms) {
+    extras.redactText = customTerms
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+  }
 }
 
 async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras): Promise<void> {
@@ -313,7 +370,7 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
   }
 }
 
-async function promptCoverPath(outPath: string): Promise<string> {
+async function promptCoverExtras(outPath: string, extras: ProduceExtras): Promise<void> {
   const defaultCover = artifactPath(outPath, ".cover.jpg");
   const answer = unwrap<string>(
     await text({
@@ -322,7 +379,17 @@ async function promptCoverPath(outPath: string): Promise<string> {
       initialValue: defaultCover,
     }),
   ).trim();
-  return answer || defaultCover;
+  extras.cover = answer || defaultCover;
+  extras.coverStyle = unwrap(
+    await select({
+      message: "Cover layout style",
+      initialValue: "banner",
+      options: [
+        { value: "banner", label: "banner", hint: "full-width headline banner (default)" },
+        { value: "pill", label: "pill", hint: "compact floating pill headline" },
+      ],
+    }),
+  ) as ProduceExtras["coverStyle"];
 }
 
 async function promptTextExtras(
@@ -337,6 +404,12 @@ async function promptTextExtras(
         placeholder: "Ahsan, host of Code with Ahsan",
         initialValue: cfg.speaker ?? "",
       }),
+    );
+  }
+  if (chosen.has("dictionary")) {
+    extras.dictionary = await promptTrimmedOptional(
+      "Comma-separated terms/names for accurate spelling",
+      "clipyk, Genkit, TypeScript",
     );
   }
   if (chosen.has("blooperMarker")) {
@@ -359,10 +432,19 @@ async function promptExtras(
   await promptTextExtras(chosen, cfg, extras);
   if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
   if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
-  if (chosen.has("cover")) extras.cover = await promptCoverPath(outPath);
+  if (chosen.has("colorGrade")) extras.colorGrade = await promptColorGrade();
+  if (chosen.has("redact") || chosen.has("redactPii")) {
+    await promptRedactionFollowups(extras);
+  }
+  if (chosen.has("cover")) await promptCoverExtras(outPath, extras);
   if (chosen.has("audioEnhance")) extras.audioEnhance = await promptAudioEnhance();
   await promptSfxAndLlmExtras(chosen, extras);
   return extras;
+}
+
+function resolveInitialResolution(raw: string | undefined): ResolutionChoice {
+  const parsed = ResolutionChoiceSchema.safeParse(raw);
+  return parsed.success ? parsed.data : "1080";
 }
 
 export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<string[]> {
@@ -375,12 +457,15 @@ export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<stri
     defaultName: basename(defaultOutPath(resolvedInput)),
   });
 
+  const ffprobe = loadConfig().ffprobePath || "ffprobe";
+  const dims = await probeVideoDimensions(ffprobe, resolvedInput);
   const cachedIntent = loadCachedIntent(resolvedInput);
   const selection = await runProduceWizardInk({
     inputPath: resolvedInput,
     outPath: out,
-    initialResolution: cfg.resolution === "720" ? "720" : "1080",
+    initialResolution: resolveInitialResolution(cfg.resolution),
     initialIntent: cachedIntent,
+    sourceIsLandscape: dims?.isLandscape,
     watermarkFromConfig: cfg.watermark === true,
   });
   if (selection === null) return exitOnCancel();
@@ -425,7 +510,7 @@ async function maybeAudioWorkflow(input: string): Promise<string> {
   const ffprobe = cfg.ffprobePath || "ffprobe";
   if (!(await hasAudioStream(ffprobe, resolved))) return input;
 
-  const choice = unwrap<"asis" | "extract" | "already">(
+  const choice = unwrap<"asis" | "extract" | "already" | "sync">(
     await select({
       message: "Audio workflow",
       initialValue: "asis",
@@ -437,6 +522,11 @@ async function maybeAudioWorkflow(input: string): Promise<string> {
           hint: "recommended",
         },
         { value: "already", label: "I already have the enhanced audio ready" },
+        {
+          value: "sync",
+          label: "Sync external mic audio automatically (GCC-PHAT)",
+          hint: "auto-aligns external recording",
+        },
       ],
     }),
   );

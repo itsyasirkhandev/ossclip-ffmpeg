@@ -9,6 +9,7 @@ import {
   scanAudios,
   separateArgs,
 } from "../media";
+import { runSyncCommand } from "../sync";
 import { livePickerDeps, pickPath, pickerAvailable, type PickerDeps } from "./picker";
 import { log, promptExistingFilePath, select, unwrap } from "./prompts";
 import { isInteractive } from "./tty";
@@ -18,7 +19,7 @@ const BROWSE_FILE = "__browse_file__";
 const TYPE_PATH = "__type_path__";
 const REFRESH_AUDIO = "__refresh_audio__";
 
-export type AudioWorkflowChoice = "extract" | "already";
+export type AudioWorkflowChoice = "extract" | "already" | "sync";
 
 export interface AudioWorkflowDeps {
   ffmpeg: string;
@@ -27,9 +28,9 @@ export interface AudioWorkflowDeps {
 }
 
 /**
- * The extract / already-ready select shared by the produce wizard's gated
- * audio-workflow step and the combine wizard. Pure prompt — no I/O — so the
- * choice matrix stays testable without a TTY.
+ * The extract / already-ready / auto-sync select shared by the produce wizard's
+ * gated audio-workflow step and the combine wizard. Pure prompt — no I/O — so
+ * the choice matrix stays testable without a TTY.
  *
  * `firstExtract` flips the extract label when `_audio` already exists on
  * disk (re-extract vs first extract).
@@ -50,6 +51,11 @@ export function audioWorkflowOptions(firstExtract: boolean): Array<{
     {
       value: "already",
       label: "Audio is already extracted / I have the enhanced audio ready",
+    },
+    {
+      value: "sync",
+      label: "Sync external mic audio automatically (GCC-PHAT)",
+      hint: "aligns unaligned external audio to scratch track",
     },
   ];
 }
@@ -76,12 +82,14 @@ export function audioWorkflowPaths(videoPath: string): {
 
 /**
  * Run the separate → (user enhances externally) → pick enhanced → combine
- * sub-flow. Returns the path the rest of the wizard should use as input.
+ * sub-flow, or the GCC-PHAT auto-sync sub-flow. Returns the path the rest of
+ * the wizard should use as input.
  *
  * `mode: "extract"` runs the ffmpeg split and reveals the audio file so the
  * user can drag it into their enhancer; `mode: "already"` skips the split and
  * goes straight to picking the enhanced track (combine falls back to the
- * original video when no `_silent` exists, muxing the new audio over it).
+ * original video when no `_silent` exists, muxing the new audio over it);
+ * `mode: "sync"` picks an external mic recording and runs `runSyncCommand`.
  */
 async function extractSilentAndAudio(
   videoPath: string,
@@ -125,6 +133,7 @@ async function selectEnhancedAudioPath(
   baseName: string,
   deps: AudioWorkflowDeps,
   initialAudio?: string,
+  promptMessage = "Select enhanced audio file",
 ): Promise<string> {
   let audioPath = initialAudio ? resolve(initialAudio) : undefined;
   while (!audioPath || !existsSync(audioPath)) {
@@ -141,7 +150,7 @@ async function selectEnhancedAudioPath(
     const audioChoices = [...scanned, ...actions];
 
     const chosenAudio = unwrap<string>(
-      await select({ message: "Select enhanced audio file", options: audioChoices }),
+      await select({ message: promptMessage, options: audioChoices }),
     );
     audioPath = await resolveAudioChoice(chosenAudio, baseName, deps);
   }
@@ -183,6 +192,18 @@ export async function runAudioWorkflow(opts: {
 }): Promise<string> {
   const { videoPath, mode, deps } = opts;
   const { silent, audio: extractedAudio, combined, baseName } = audioWorkflowPaths(videoPath);
+
+  if (mode === "sync") {
+    const audioPath = await selectEnhancedAudioPath(
+      videoPath,
+      baseName,
+      deps,
+      opts.audio,
+      "Select external mic audio file to sync",
+    );
+    const result = await runSyncCommand(videoPath, audioPath, {});
+    return result.outPath;
+  }
 
   if (mode === "extract") {
     await extractSilentAndAudio(videoPath, silent, extractedAudio, deps.ffmpeg);

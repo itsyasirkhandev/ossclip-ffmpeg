@@ -1,7 +1,9 @@
 import { basename } from "node:path";
 import React, { useReducer } from "react";
 import { Box, Text, useInput, useStdout, type Key } from "ink";
+import type { ResolutionChoice } from "@clipyk/core";
 import type { ProduceAnswers } from "../../interactive/produce-argv";
+import type { ExtraOption } from "../../interactive/produce-wizard-options";
 import { cursorLineAndCol, intentActionFromKey, wrapIntentLines } from "./intent-editor";
 import {
   ASPECT_OPTIONS,
@@ -30,8 +32,9 @@ export type { ProduceWizardSelection };
 export interface ProduceWizardViewProps {
   inputPath: string;
   outPath?: string;
-  initialResolution?: "720" | "1080";
+  initialResolution?: ResolutionChoice;
   initialIntent?: string;
+  sourceIsLandscape?: boolean;
   watermarkFromConfig?: boolean;
   onComplete: (selection: ProduceWizardSelection) => void;
   onCancel: () => void;
@@ -74,11 +77,15 @@ function StepBreadcrumb({ step }: { step: StepKind }) {
   );
 }
 
+function formatResolutionBadge(resolution: ResolutionChoice): string {
+  return resolution === "auto" ? "auto" : `${resolution}p`;
+}
+
 function SummaryStrip(props: {
   inputName: string;
   outName: string;
   aspect: ProduceAnswers["aspect"];
-  resolution: "720" | "1080";
+  resolution: ResolutionChoice;
   cleanup: ProduceAnswers["cleanup"];
   graphics: boolean;
   extrasCount: number;
@@ -105,7 +112,8 @@ function SummaryStrip(props: {
       </Box>
       <Box flexWrap="wrap">
         <Text color={TUI_COLORS.muted}>
-          {props.aspect} · {props.resolution}p · cut:{props.cleanup} · graphics:
+          {props.aspect} · {formatResolutionBadge(props.resolution)} · cut:{props.cleanup} ·
+          graphics:
           {props.graphics ? "on" : "off"} · extras:{props.extrasCount}
         </Text>
       </Box>
@@ -142,7 +150,8 @@ function ChoiceList<T extends string>({
             {opt.hint ? (
               <Box flexShrink={1}>
                 <Text color={TUI_COLORS.muted} wrap="truncate-end">
-                  {"  "}{opt.hint}
+                  {"  "}
+                  {opt.hint}
                 </Text>
               </Box>
             ) : null}
@@ -158,7 +167,7 @@ function ExtrasMultiSelect({
   cursor,
   selected,
 }: {
-  options: readonly { value: string; label: string; hint: string }[];
+  options: readonly ExtraOption[];
   cursor: number;
   selected: ReadonlySet<string>;
 }) {
@@ -166,41 +175,61 @@ function ExtrasMultiSelect({
   const windowStart = Math.min(maxStart, Math.max(0, cursor - Math.floor(EXTRAS_WINDOW / 2)));
   const visible = options.slice(windowStart, windowStart + EXTRAS_WINDOW);
   const below = Math.max(0, options.length - (windowStart + visible.length));
+  const activeCategory = options[cursor]?.category;
 
   return (
     <Box flexDirection="column">
       <Box justifyContent="space-between" marginBottom={1}>
         <Text bold color={TUI_COLORS.text}>
           Extras and polish
+          {activeCategory ? (
+            <Text color={TUI_COLORS.accent} bold={false}>
+              {" "}
+              · {activeCategory}
+            </Text>
+          ) : null}
         </Text>
         <Text color={TUI_COLORS.highlight}>{selected.size} selected</Text>
       </Box>
-      {windowStart > 0 && <Text color={TUI_COLORS.muted}>  ↑ {windowStart} more above</Text>}
+      {windowStart > 0 && <Text color={TUI_COLORS.muted}> ↑ {windowStart} more above</Text>}
       {visible.map((opt, offset) => {
-        const active = windowStart + offset === cursor;
+        const absIdx = windowStart + offset;
+        const active = absIdx === cursor;
         const checked = selected.has(opt.value);
+        const prevCategory = offset > 0 ? visible[offset - 1]?.category : undefined;
+        const showHeader = offset === 0 || opt.category !== prevCategory;
         return (
-          <Box key={opt.value} flexWrap="wrap">
-            <Box flexShrink={0}>
-              <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
-                {active ? "▸ " : "  "}
-              </Text>
-              <Text color={checked ? TUI_COLORS.success : TUI_COLORS.muted} bold={checked}>
-                {checked ? "[✓] " : "[ ] "}
-              </Text>
-              <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
-                {opt.label}
-              </Text>
-            </Box>
-            <Box flexShrink={1}>
-              <Text color={TUI_COLORS.muted} wrap="truncate-end">
-                {"  "}{opt.hint}
-              </Text>
+          <Box key={opt.value} flexDirection="column">
+            {showHeader ? (
+              <Box marginTop={offset === 0 ? 0 : 1}>
+                <Text color={TUI_COLORS.muted} bold>
+                  {opt.category}
+                </Text>
+              </Box>
+            ) : null}
+            <Box flexWrap="wrap">
+              <Box flexShrink={0}>
+                <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
+                  {active ? "▸ " : "  "}
+                </Text>
+                <Text color={checked ? TUI_COLORS.success : TUI_COLORS.muted} bold={checked}>
+                  {checked ? "[✓] " : "[ ] "}
+                </Text>
+                <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
+                  {opt.label}
+                </Text>
+              </Box>
+              <Box flexShrink={1}>
+                <Text color={TUI_COLORS.muted} wrap="truncate-end">
+                  {"  "}
+                  {opt.hint}
+                </Text>
+              </Box>
             </Box>
           </Box>
         );
       })}
-      {below > 0 && <Text color={TUI_COLORS.muted}>  ↓ {below} more below</Text>}
+      {below > 0 && <Text color={TUI_COLORS.muted}> ↓ {below} more below</Text>}
     </Box>
   );
 }
@@ -279,17 +308,21 @@ function StepBody({
   maxIntentWidth,
 }: {
   state: WizardState;
-  extraOptions: readonly { value: string; label: string; hint: string }[];
+  extraOptions: readonly ExtraOption[];
   maxIntentWidth: number;
 }) {
   if (state.step === "aspect") {
     return <ChoiceList title="Choose video shape" options={ASPECT_OPTIONS} cursor={state.cursor} />;
   }
   if (state.step === "resolution") {
-    return <ChoiceList title="Choose resolution" options={RESOLUTION_OPTIONS} cursor={state.cursor} />;
+    return (
+      <ChoiceList title="Choose resolution" options={RESOLUTION_OPTIONS} cursor={state.cursor} />
+    );
   }
   if (state.step === "cleanup") {
-    return <ChoiceList title="How hard should it cut?" options={CLEANUP_OPTIONS} cursor={state.cursor} />;
+    return (
+      <ChoiceList title="How hard should it cut?" options={CLEANUP_OPTIONS} cursor={state.cursor} />
+    );
   }
   if (state.step === "graphics") {
     return (
@@ -342,7 +375,7 @@ function handleListKey(args: {
   input: string;
   key: Key;
   state: WizardState;
-  extraOptions: readonly { value: string; label: string; hint: string }[];
+  extraOptions: readonly ExtraOption[];
   dispatch: (a: WizardAction) => void;
   onComplete: (selection: ProduceWizardSelection) => void;
 }): void {
@@ -371,6 +404,7 @@ function ProduceWizardView({
   outPath,
   initialResolution = "1080",
   initialIntent,
+  sourceIsLandscape,
   watermarkFromConfig = false,
   onComplete,
   onCancel,
@@ -379,7 +413,7 @@ function ProduceWizardView({
   const maxIntentWidth = intentMaxWidth(stdout?.columns);
   const [state, dispatch] = useReducer(
     wizardReducer,
-    { initialResolution, initialIntent },
+    { initialResolution, initialIntent, sourceIsLandscape },
     createInitialWizardState,
   );
   const extraOptions = extrasOptionsForState(state, watermarkFromConfig);

@@ -496,18 +496,18 @@ export function registerProduceOptions(cmd: Command): Command {
     .option(
       "--redact-text <text>",
       "literal secret text to redact in addition to built-in patterns (repeatable; commas preserved)",
-      (val: string, prev: string[]) => [...prev, val],
+      (val: string, prev: string[] | undefined) => [...(prev ?? []), val],
     )
     .option(
       "--redact-pattern <regex>",
       "custom regular expression to redact in addition to built-in patterns (repeatable)",
-      (val: string, prev: string[]) => {
+      (val: string, prev: string[] | undefined) => {
         try {
           compileRedactPattern(val);
         } catch (err) {
           throw new InvalidArgumentError(err instanceof Error ? err.message : String(err));
         }
-        return [...prev, val];
+        return [...(prev ?? []), val];
       },
     );
   return cmd;

@@ -2,6 +2,8 @@
 
 This guide explains how an AI agent sets up `clipyk` in a fresh sandbox, invokes the CLI easily without an external LLM API key (`--no-llm`), performs all LLM-powered editorial steps itself, and walks a user through the exact same interactive workflow as the `clipyk` CLI when the user uploads a video directly.
 
+> **Agent Skill**: For the concise, triggerable intake and production checklist, load [`.agents/skills/produce-video/SKILL.md`](../.agents/skills/produce-video/SKILL.md).
+
 ---
 
 ## 1. One-Command Sandbox Setup & CLI Access
@@ -39,7 +41,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 | **Logos & Icons (Iconify)** | Search Iconify via `ve iconify <query> --json` and download SVGs via `ve iconify-fetch <id> -o icon.svg` for `scenes.json` | `ve iconify --help` |
 | **Highlight Clipping** | Pick the strongest word range from `ve transcribe --json` and pass `--clip-window <start:end>` with `--no-llm` | `--clip-window <start:end>` |
 | **YouTube Chapters** | Author `chapters.json`, pass `--chapters <path>` | `ChaptersFileSchema` |
-| **Cover Image & Headline** | Pass `--cover <path>`, then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
+| **Cover Image & Headline** | Pass `--cover <path>` (`--cover-style banner \| pill`), then refine headline/frame in seconds with `ve cover <workdir> --text "..." --at <sec>` | `ve cover --help` |
 | **YouTube Metadata Pack** | Write `<out>.youtube.md` (titles, description, timestamps, hashtags, tags) directly from the repaired transcript & chapters | Markdown file |
 
 ### Always pass these non-interactive flags on `produce`
@@ -50,7 +52,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 
 ## 3. CLI-Mirrored Interactive User Workflow (Uploaded Video)
 
-When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), mirror the CLI's exact decision flow so you ask the right questions at the right time.
+When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), load [`.agents/skills/produce-video/SKILL.md`](../.agents/skills/produce-video/SKILL.md) and mirror the CLI's exact decision flow so you ask the right questions at the right time.
 
 ### Step 0: Inspect the Uploaded Video First (Pre-Flight)
 
@@ -66,6 +68,7 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
 - **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
 - **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
 - **If separate audio file uploaded**: Plan `ve sync` automatically without asking.
+- **If 4K/high-res source (`> 1080p`)**: Offer preserving source resolution (`--resolution auto` or `2160`) instead of silently downscaling.
 
 1. **Shape / Aspect Ratio** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
@@ -73,6 +76,9 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
    - `original` — Keep source aspect ratio
 2. **Resolution** (`--resolution`):
    - `1080` — 1080p Full HD **[default]**
+   - `auto` — Match source resolution (up to 4K)
+   - `2160` — 4K Ultra HD (YouTube)
+   - `1440` — 1440p QHD
    - `720` — 720p HD (faster render)
 3. **Cut / Cleanup Level** (`--cleanup`):
    - `standard` — Balanced pause tightening + filler removal (`um`, `uh`) **[default]**
@@ -83,20 +89,15 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: *"What's the video about / what style or key points should the graphics highlight?"*
-5. **Optional Extras** (offer as a multi-select or brief checklist; defaults are off unless noted):
-   - **Caption theme** (`--caption-theme`): `default`, `founder` (SaaS/clean), `punch` (high-contrast pill), `boxed`, `minimal`, `creator`
-   - **Choreographed captions** (agent authors `caption-choreography.json` with `hook`/`body`/`impact` phrases & word emphasis)
-   - **Speech audio enhancement** (`--audio-enhance`): `off` [default], `clean` (denoise + highpass), `studio` (denoise + de-ess + presence boost)
-   - **Source fit** (`--source-fit`): `cover` (crop to fill) vs `contain` (show full screen recording over backdrop — recommended for landscape screen recordings in `9:16`)
-   - **Jump cuts** (`--add-jump-cuts` / `--no-jump-cuts`): subtle punch-in zooms at cuts (default on for talking-head, off for screen recordings)
-   - **Speaker & dictionary** (`--speaker`, `--dictionary`): names/technical terms to spell accurately
-   - **Blooper marker word** (`--blooper-marker`): spoken word (e.g. `blooper`) that cuts a flubbed take
-   - **Highlight clip** (only if graphics/editorial planning is on): extract the strongest `N` seconds of a long take
-   - **Redaction** (`--redact` / `--redact-pii`): blur exposed API keys/tokens or PII (emails, IPs, etc.)
-   - **Cover image** (`--cover`) & **YouTube metadata** (titles, description, chapters)
+5. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
+   - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--groq`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
+   - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
+   - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
+   - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
+   - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
 6. **Launch Mode**:
    - **Render straight to final video** **[default for chat]**
-   - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes before rendering)
+   - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
 *(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the user isn't hit with 15 separate prompts.)*
 

@@ -4,21 +4,42 @@ import { loadEnvFiles } from "./env";
 import { phaseBucketProps } from "./phase-timing";
 import { produce } from "./produce";
 import { inputSourceUsed, resetInputSource } from "./interactive/ask-input";
-import {
-  reenterProgramArgv,
-  runProduceWizardAndReenter,
-} from "./program-helpers";
+import { reenterProgramArgv, runProduceWizardAndReenter } from "./program-helpers";
 import { parseProduceCommandOpts, registerProduceOptions } from "./program-produce-options";
 import { registerSecondaryCommands } from "./program-commands";
-import {
-  bootstrapTelemetry,
-  durationBucket,
-  maybeAskRating,
-  saveState,
-} from "./telemetry";
-
+import { bootstrapTelemetry, durationBucket, maybeAskRating, saveState } from "./telemetry";
 
 const envFiles = loadEnvFiles();
+
+async function runAnalyzeFromMenu(program: Command): Promise<void> {
+  const [{ askInput }, { select, unwrap }] = await Promise.all([
+    import("./interactive/ask-input"),
+    import("./interactive/prompts"),
+  ]);
+  const input = await askInput();
+  const format = unwrap<string>(
+    await select({
+      message: "Export format",
+      initialValue: "fcpxml",
+      options: [
+        { value: "fcpxml", label: "FCPXML", hint: "Final Cut Pro" },
+        { value: "premiere-xml", label: "Premiere XML", hint: "Premiere Pro markers" },
+        {
+          value: "premiere-project",
+          label: "Premiere Project",
+          hint: "cuts applied + camera keyframes + .srt captions",
+        },
+        { value: "resolve-edl", label: "Resolve EDL", hint: "DaVinci Resolve coloured markers" },
+        {
+          value: "cut-clip",
+          label: "Cut clip (.mp4 + .words.json)",
+          hint: "pre-cut video at source resolution",
+        },
+      ],
+    }),
+  );
+  await reenterProgramArgv(program, ["analyze", input, "--format", format]);
+}
 
 async function runRootAction(program: Command, path: string | undefined): Promise<void> {
   const { isInteractive } = await import("./interactive/tty");
@@ -51,6 +72,10 @@ async function runRootAction(program: Command, path: string | undefined): Promis
   if (choice === "combine") {
     const { combineWizard } = await import("./interactive/combine-wizard");
     await reenterProgramArgv(program, await combineWizard());
+    return;
+  }
+  if (choice === "analyze") {
+    await runAnalyzeFromMenu(program);
     return;
   }
   await runProduceWizardAndReenter(program);
@@ -91,7 +116,12 @@ export function buildProgram(): Command {
     const pkg: unknown = JSON.parse(
       readFileSync(new URL("../package.json", import.meta.url), "utf8"),
     );
-    if (typeof pkg === "object" && pkg !== null && "version" in pkg && typeof pkg.version === "string") {
+    if (
+      typeof pkg === "object" &&
+      pkg !== null &&
+      "version" in pkg &&
+      typeof pkg.version === "string"
+    ) {
       cliVersion = pkg.version;
     }
   } catch {
@@ -116,45 +146,47 @@ export function buildProgram(): Command {
       "path to source video file, or a folder of clips to concatenate (omit on a TTY to open the wizard)",
     );
   registerProduceOptions(produceCmd);
-  produceCmd.action(async (input: string | undefined, opts: Record<string, any>, command: Command) => {
-    if (input === undefined) {
-      await runBareProduceCommand(program, command);
-      return;
-    }
-    if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
-    const { produceOpts, render, openEditor, aspect } = parseProduceCommandOpts(opts, command);
-    const startedMs = Date.now();
-    try {
-      const result = await produce(input, produceOpts);
-      telemetry.record("produce_completed", {
-        duration_ms: Date.now() - startedMs,
-        llm_provider: result.llmProvider ?? "none",
-        produced: opts.produce === true,
-        aspect: aspect,
-        clip: opts.clip !== undefined,
-        render: render,
-        source_duration_bucket: durationBucket(result.sourceDurationSec),
-        scenes: result.sceneCount,
-        ...phaseBucketProps(result.phaseTimings),
-        input_source: inputSourceUsed(),
-      });
-      recordProduceCount(telemetry);
-      const { offerEditor } = await import("./interactive/offer-editor");
-      await offerEditor(result, {
-        flag: openEditor,
-        port: opts.editorPort,
-        portPinned: command.getOptionValueSource("editorPort") === "cli",
-      });
-      await maybeAskRating(telemetry);
-    } catch (err) {
-      telemetry.record("produce_failed", {
-        error_class: err instanceof Error ? err.constructor.name : "NonError",
-      });
-      throw err;
-    } finally {
-      await telemetry.flush();
-    }
-  });
+  produceCmd.action(
+    async (input: string | undefined, opts: Record<string, any>, command: Command) => {
+      if (input === undefined) {
+        await runBareProduceCommand(program, command);
+        return;
+      }
+      if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
+      const { produceOpts, render, openEditor, aspect } = parseProduceCommandOpts(opts, command);
+      const startedMs = Date.now();
+      try {
+        const result = await produce(input, produceOpts);
+        telemetry.record("produce_completed", {
+          duration_ms: Date.now() - startedMs,
+          llm_provider: result.llmProvider ?? "none",
+          produced: opts.produce === true,
+          aspect: aspect,
+          clip: opts.clip !== undefined,
+          render: render,
+          source_duration_bucket: durationBucket(result.sourceDurationSec),
+          scenes: result.sceneCount,
+          ...phaseBucketProps(result.phaseTimings),
+          input_source: inputSourceUsed(),
+        });
+        recordProduceCount(telemetry);
+        const { offerEditor } = await import("./interactive/offer-editor");
+        await offerEditor(result, {
+          flag: openEditor,
+          port: opts.editorPort,
+          portPinned: command.getOptionValueSource("editorPort") === "cli",
+        });
+        await maybeAskRating(telemetry);
+      } catch (err) {
+        telemetry.record("produce_failed", {
+          error_class: err instanceof Error ? err.constructor.name : "NonError",
+        });
+        throw err;
+      } finally {
+        await telemetry.flush();
+      }
+    },
+  );
 
   registerSecondaryCommands(program, telemetry, envFiles);
   return program;
