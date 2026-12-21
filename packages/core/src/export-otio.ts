@@ -228,14 +228,27 @@ function parseOtioMarkers(videoTrack: OtioTrack | undefined): OtioRoundTripData[
   }));
 }
 
+function resolveFallbackSourceUrl(videoTrack: OtioTrack | undefined): string {
+  const firstClip = videoTrack?.children[0];
+  return firstClip ? firstClip.media_reference.target_url : "";
+}
+
 function resolveOtioMeta(doc: OtioTimelineDocument, videoTrack: OtioTrack | undefined) {
-  const meta = doc.metadata?.clipyk;
-  const fallbackUrl = videoTrack?.children[0]?.media_reference.target_url ?? "";
+  const meta = doc.metadata ? doc.metadata.clipyk : undefined;
+  if (meta) {
+    return {
+      fps: meta.fps,
+      sourceUrl: meta.sourceUrl,
+      sceneCues: meta.sceneCues,
+      screenFocus: meta.screenFocus,
+    };
+  }
+  const fallbackFps = doc.global_start_time ? doc.global_start_time.rate : 30;
   return {
-    fps: meta?.fps ?? doc.global_start_time?.rate ?? 30,
-    sourceUrl: meta?.sourceUrl ?? fallbackUrl,
-    sceneCues: meta?.sceneCues ?? [],
-    screenFocus: meta?.screenFocus ?? [],
+    fps: fallbackFps,
+    sourceUrl: resolveFallbackSourceUrl(videoTrack),
+    sceneCues: [] as OtioSceneCueInput[],
+    screenFocus: [] as OtioScreenFocusInput[],
   };
 }
 
