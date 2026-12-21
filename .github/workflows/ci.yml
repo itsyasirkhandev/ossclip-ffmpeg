@@ -116,10 +116,8 @@ jobs:
       # The OS-level libs are not in the cached directory, so they are still
       # needed on a cache hit — but this is seconds, not a browser download.
       - if: steps.pw-cache.outputs.cache-hit == 'true'
-        timeout-minutes: 4
-        run: |
-          DEBIAN_FRONTEND=noninteractive timeout 150 bunx --cwd apps/editor playwright install-deps chromium ||
-          DEBIAN_FRONTEND=noninteractive timeout 150 bunx --cwd apps/editor playwright install-deps chromium
+        timeout-minutes: 5
+        run: DEBIAN_FRONTEND=noninteractive bunx --cwd apps/editor playwright install-deps chromium
       - run: bun --filter @clipyk/editor e2e
       # The report is the only way to read a failure that did not reproduce
       # locally; keep it only when there is something to explain.
