@@ -43,7 +43,7 @@ export function scanVideos(dirs: string[]): Array<{ path: string; label: string;
   const seen = new Set<string>();
   const results: VideoEntry[] = [];
   for (const dir of dirs) scanVideoDir(dir, seen, results);
-  return results.sort((a, b) => b.mtime - a.mtime);
+  return results.toSorted((a, b) => b.mtime - a.mtime);
 }
 
 /** Find audio files in a folder, prioritizing _enhanced files. */
@@ -80,7 +80,7 @@ export function scanAudios(
       }
     }
 
-    return audios.sort((a, b) => b.score - a.score);
+    return audios.toSorted((a, b) => b.score - a.score);
   } catch {
     return [];
   }

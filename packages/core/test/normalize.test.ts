@@ -22,17 +22,17 @@ const seg = (startSec: number, endSec: number, rect: typeof STRIP): ContentRectS
   rect,
 });
 
+const sized = (sizeFrac: number, centerYFrac = 0.4): WindowFace => ({
+  centerXFrac: 0.5,
+  centerYFrac,
+  sizeFrac,
+  sizeFracMax: sizeFrac,
+  framesDetected: 3,
+  framesSampled: 4,
+});
+
 describe("planNormalization (option (a) — one framing for the whole take)", () => {
   const timeline = [seg(0, 10, STRIP), seg(10, 20, FULL), seg(20, 30, STRIP)];
-
-  const sized = (sizeFrac: number): WindowFace => ({
-    centerXFrac: 0.5,
-    centerYFrac: 0.4,
-    sizeFrac,
-    sizeFracMax: sizeFrac,
-    framesDetected: 3,
-    framesSampled: 4,
-  });
 
   const subjectOnCanvas = (plan: ReturnType<typeof planNormalization>, fs: WindowFace[]) =>
     plan.segments.map((s, i) => (fs[i]!.sizeFrac * timeline[i]!.rect.h) / s.window.h);
@@ -74,10 +74,12 @@ describe("planNormalization (option (a) — one framing for the whole take)", ()
       const maxFace = f.sizeFracMax * r.h;
       const headTop = faceY - 0.85 * maxFace;
       const headBottom = faceY + 0.7 * maxFace;
-      if (headTop >= r.y && headBottom <= r.y + r.h && headBottom - headTop <= s.window.h) {
-        expect(s.window.y).toBeLessThanOrEqual(headTop + 2);
-        expect(s.window.y + s.window.h).toBeGreaterThanOrEqual(headBottom - 2);
-      }
+      const checkHead =
+        headTop >= r.y && headBottom <= r.y + r.h && headBottom - headTop <= s.window.h;
+      expect(checkHead ? s.window.y : headTop).toBeLessThanOrEqual(headTop + 2);
+      expect(checkHead ? s.window.y + s.window.h : headBottom).toBeGreaterThanOrEqual(
+        headBottom - 2,
+      );
     });
   });
 
@@ -107,18 +109,19 @@ describe("planNormalization (option (a) — one framing for the whole take)", ()
   });
 });
 
+const pip = (): WindowFace => ({
+  centerXFrac: 0.88,
+  centerYFrac: 0.76,
+  sizeFrac: 0.119,
+  sizeFracMax: 0.119,
+  framesDetected: 3,
+  framesSampled: 4,
+});
+
 describe("duration weighting + picture-loss gate (2026-08-16 incident)", () => {
   it("a sub-5% framing class cannot set the canvas aspect", () => {
     const wide = { x: 0, y: 0, w: 3384, h: 2234, full: false };
     const dark = { x: 0, y: 0, w: 2848, h: 2234, full: false };
-    const pip = (): WindowFace => ({
-      centerXFrac: 0.88,
-      centerYFrac: 0.76,
-      sizeFrac: 0.119,
-      sizeFracMax: 0.119,
-      framesDetected: 3,
-      framesSampled: 4,
-    });
     const plan = planNormalization(
       [seg(0, 700, wide), seg(700, 715.4, dark), seg(715.4, 1435, wide)],
       [pip(), pip(), pip()],
@@ -149,24 +152,7 @@ describe("face-only subjects + non-destructive screen windows (Task 5a)", () => 
   const wide = { x: 0, y: 0, w: 3384, h: 2234, full: false };
   const dark = { x: 0, y: 0, w: 2848, h: 2234, full: false };
   const OUT_169 = { width: 1920, height: 1080 };
-  const pip = (): WindowFace => ({
-    centerXFrac: 0.88,
-    centerYFrac: 0.76,
-    sizeFrac: 0.119,
-    sizeFracMax: 0.119,
-    framesDetected: 3,
-    framesSampled: 4,
-  });
   const incident = [seg(0, 700, wide), seg(700, 715.4, dark), seg(715.4, 1435, wide)];
-
-  const sized = (sizeFrac: number, centerYFrac = 0.4): WindowFace => ({
-    centerXFrac: 0.5,
-    centerYFrac,
-    sizeFrac,
-    sizeFracMax: sizeFrac,
-    framesDetected: 3,
-    framesSampled: 4,
-  });
 
   it("a PiP face (0.119) never gets a face-anchored window (2026-08-16 incident)", () => {
     const plan = planNormalization(incident, [pip(), pip(), pip()], OUT_169);
@@ -211,11 +197,12 @@ describe("face-only subjects + non-destructive screen windows (Task 5a)", () => 
   });
 });
 
+const sample = (tSec: number, rect: { x: number; y: number; w: number; h: number }) => ({
+  ...rect,
+  tSec,
+});
+
 describe("pickTransition (boundary refinement)", () => {
-  const sample = (tSec: number, rect: { x: number; y: number; w: number; h: number }) => ({
-    ...rect,
-    tSec,
-  });
   const stripPx = { x: 0, y: 876, w: 1440, h: 808 };
   const fullPx = { x: 0, y: 0, w: W, h: H };
 
@@ -232,16 +219,17 @@ describe("pickTransition (boundary refinement)", () => {
   });
 });
 
+const cue = (layout: string, w: number, h: number) => ({
+  id: `c-${layout}`,
+  layout,
+  startSec: 5,
+  endSec: 10,
+  slot: { width: w, height: h },
+});
+
 describe("assessCueFraming (plan step D — per-scene framing)", () => {
   const canvas = { width: 450, height: 800 };
   const segs = [{ startSec: 0, endSec: 30 }];
-  const cue = (layout: string, w: number, h: number) => ({
-    id: `c-${layout}`,
-    layout,
-    startSec: 5,
-    endSec: 10,
-    slot: { width: w, height: h },
-  });
 
   it("flags exactly the crown-trimming case the render showed", () => {
     const issues = assessCueFraming(

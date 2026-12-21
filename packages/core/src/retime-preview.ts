@@ -104,7 +104,9 @@ export function livePreviewMap(
       proposal.length > 0
         ? applyCleanupChoices(proposal, choices)
         : oldSpans.map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut, kind: "keep" as const }));
-    const newMap = new TimeMap(absorbKeepIslands(subtractRangesFromCutlist(rekept, ranges)).cutlist);
+    const newMap = new TimeMap(
+      absorbKeepIslands(subtractRangesFromCutlist(rekept, ranges)).cutlist,
+    );
     const oldMap = mapFromKeptSpans(oldSpans);
     return mapsClose(oldMap, newMap, EPS) ? null : { oldMap, newMap };
   } catch {
@@ -181,6 +183,8 @@ export interface PreviewClockMappers {
  * bit-identical values to what it computed before the mapping existed — the
  * same regression anchor the `live` memo's null branch holds to.
  */
+const identity = (sec: number): number => sec;
+
 export function previewClockMappers(
   clocks: LivePreviewClocks | null,
   opts: {
@@ -194,7 +198,6 @@ export function previewClockMappers(
   } = {},
 ): PreviewClockMappers {
   if (clocks === null) {
-    const identity = (sec: number): number => sec;
     return {
       toLive: identity,
       fromLive: identity,

@@ -17,7 +17,7 @@ export const UploadProgress: React.FC<FittedSceneProps<z.infer<typeof UploadProg
   const target = Math.max(0, Math.min(100, props.percent ?? 100));
   const fillFrames = Math.max(12, Math.round(fps * 1.1));
   const animatedPct = interpolate(frame, [4, 4 + fillFrames], [0, target], {
-    easing: Easing.out(Easing.quad),
+    easing: Easing.out((t) => Easing.quad(t)),
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
@@ -41,7 +41,14 @@ export const UploadProgress: React.FC<FittedSceneProps<z.infer<typeof UploadProg
         gap: 16,
       }}
     >
-      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 20 }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 20,
+        }}
+      >
         <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
           <div
             data-edit-id="title"

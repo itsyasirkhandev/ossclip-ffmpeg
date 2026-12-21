@@ -176,10 +176,11 @@ describe("sourceToOutputClamped (PLAN 2026-08-04 Task 4c fix wave, review findin
   });
 });
 
+const toSource = (sec: number): number => sec - 2;
+
 describe("pinTiming (source-anchored scene timing, 2026-08-26)", () => {
   // The live clock the field bug is about: a kept (revived) range put 2s
   // back at the head of the timeline, so live second 5 is source second 3.
-  const toSource = (sec: number): number => sec - 2;
 
   it("converts the preview window to SOURCE seconds when a mapper exists", () => {
     expect(pinTiming(5, 9, toSource)).toEqual({ srcStart: 3, srcEnd: 7 });

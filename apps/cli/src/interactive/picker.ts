@@ -92,7 +92,8 @@ function darwinPickerCommand(mode: PickMode, startDir?: string): { bin: string; 
     mode === "folder"
       ? 'choose folder with prompt "Pick a folder of clips"'
       : `choose file with prompt "Pick your video" of type {${types}}`;
-  const loc = startDir === undefined ? "" : ` default location POSIX file ${JSON.stringify(startDir)}`;
+  const loc =
+    startDir === undefined ? "" : ` default location POSIX file ${JSON.stringify(startDir)}`;
   return { bin: "osascript", args: ["-e", `POSIX path of (${clause}${loc})`] };
 }
 
@@ -100,7 +101,8 @@ function win32SaveScript(prefix: string, filter: string, startDir?: string): str
   const defaultName = startDir ? startDir.split(/[\\/]/).pop()! : "video.clipyk.mp4";
   const lastSep = startDir ? Math.max(startDir.lastIndexOf("\\"), startDir.lastIndexOf("/")) : -1;
   const dir = startDir && lastSep >= 0 ? startDir.slice(0, lastSep) : "";
-  const start = startDir === undefined ? "" : `$d.InitialDirectory = '${psQuote(dir || startDir)}'; `;
+  const start =
+    startDir === undefined ? "" : `$d.InitialDirectory = '${psQuote(dir || startDir)}'; `;
   return (
     prefix +
     "$d = New-Object System.Windows.Forms.SaveFileDialog; " +
@@ -115,7 +117,10 @@ function win32PickerCommand(mode: PickMode, startDir?: string): { bin: string; a
   const filter = `Video|${VIDEO_EXTENSIONS.map((e) => `*.${e}`).join(";")}|All files|*.*`;
   const prefix = "Add-Type -AssemblyName System.Windows.Forms; ";
   if (mode === "save") {
-    return { bin: "powershell", args: ["-NoProfile", "-STA", "-Command", win32SaveScript(prefix, filter, startDir)] };
+    return {
+      bin: "powershell",
+      args: ["-NoProfile", "-STA", "-Command", win32SaveScript(prefix, filter, startDir)],
+    };
   }
   const isFolder = mode === "folder";
   const dialog = isFolder ? "FolderBrowserDialog" : "OpenFileDialog";
@@ -243,20 +248,15 @@ const BENIGN_STDERR_PREFIXES = ["Gtk-Message:", "Gdk-", "qt.", "kf."];
  *
  * Pure so the wording is pinned without a dialog, which blocks on a human.
  */
-function pickerFailureNotice(
-  bin: string,
-  stdout: string,
-  stderr: string,
-): string | undefined {
+function pickerFailureNotice(bin: string, stdout: string, stderr: string): string | undefined {
   if (parsePickerResult(stdout) !== undefined) return undefined;
   if (OSASCRIPT_CANCEL.test(stderr)) return undefined;
-  const real = stderr
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => l !== "" && !BENIGN_STDERR_PREFIXES.some((p) => l.startsWith(p)));
   // First real line only: the rest is a stack or a usage dump on every backend
   // that produces more than one.
-  const first = real[0];
+  const first = stderr
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l !== "" && !BENIGN_STDERR_PREFIXES.some((p) => l.startsWith(p)));
   if (first === undefined) return undefined; // a genuine cancel
   const detail = first.length > MAX_STDERR_CHARS ? `${first.slice(0, MAX_STDERR_CHARS)}…` : first;
   return `▸ ${bin} could not open a picker: ${detail} — type the path instead`;

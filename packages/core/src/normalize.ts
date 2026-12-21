@@ -165,7 +165,7 @@ const even = (v: number): number => 2 * Math.floor(v / 2);
 const clamp = (v: number, lo: number, hi: number): number => Math.min(Math.max(v, lo), hi);
 
 const median = (xs: number[]): number => {
-  const s = [...xs].sort((a, b) => a - b);
+  const s = [...xs].toSorted((a, b) => a - b);
   const m = Math.floor(s.length / 2);
   return s.length % 2 ? s[m]! : (s[m - 1]! + s[m]!) / 2;
 };
@@ -184,8 +184,7 @@ export function segmentIsFaceOnly(face: WindowFace | null): boolean {
   if (!face) return false;
   if (face.sizeFrac < FACE_ONLY_MIN_FRAC) return false;
   return (
-    face.framesSampled > 0 &&
-    face.framesDetected / face.framesSampled >= FACE_MIN_DETECTION_RATIO
+    face.framesSampled > 0 && face.framesDetected / face.framesSampled >= FACE_MIN_DETECTION_RATIO
   );
 }
 

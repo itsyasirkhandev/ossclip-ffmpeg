@@ -48,7 +48,7 @@ function makeCue(
     endSec: 4,
     layout: "graphic-only",
     ...overrides,
-  } as SceneCue;
+  };
 }
 
 const ALL_NINE_CUES: SceneCue[] = [
@@ -174,11 +174,12 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
 
     for (const spec of specs) {
       expect(existsSync(spec.filePath)).toBe(true);
-      if (spec.isVideo) {
-        expect(spec.filePath.endsWith(".mp4")).toBe(true);
-        expect(statSync(spec.filePath).size).toBeGreaterThan(1000);
-        continue;
-      }
+    }
+    for (const spec of specs.filter((s) => s.isVideo)) {
+      expect(spec.filePath.endsWith(".mp4")).toBe(true);
+      expect(statSync(spec.filePath).size).toBeGreaterThan(1000);
+    }
+    for (const spec of specs.filter((s) => !s.isVideo)) {
       const meta = await sharp(spec.filePath).metadata();
       expect(meta.width).toBe(spec.w);
       expect(meta.height).toBe(spec.h);
@@ -187,13 +188,12 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       expect(opaque).toBeGreaterThan(50);
     }
 
-    if (!hasFfmpeg) {
-      for (const cue of ALL_NINE_CUES.filter(isAnimatedGraphicOnlyCue)) {
-        const png = await renderSceneGraphicCanvasPng(cue, defaultTheme, PORTRAIT);
-        expect(png).not.toBeNull();
-        const meta = await sharp(png!).metadata();
-        expect(meta.channels).toBe(4);
-      }
+    const fallbackCues = hasFfmpeg ? [] : ALL_NINE_CUES.filter(isAnimatedGraphicOnlyCue);
+    for (const cue of fallbackCues) {
+      const png = await renderSceneGraphicCanvasPng(cue, defaultTheme, PORTRAIT);
+      expect(png).not.toBeNull();
+      const meta = await sharp(png!).metadata();
+      expect(meta.channels).toBe(4);
     }
   });
 

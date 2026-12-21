@@ -10,7 +10,7 @@ import {
   separateArgs,
 } from "../media";
 import { livePickerDeps, pickPath, pickerAvailable, type PickerDeps } from "./picker";
-import { log, promptExistingFilePath, select, text, unwrap } from "./prompts";
+import { log, promptExistingFilePath, select, unwrap } from "./prompts";
 import { isInteractive } from "./tty";
 import { StageAnimator } from "../ui/animation";
 
@@ -98,7 +98,9 @@ async function extractSilentAndAudio(
     log.step("Opening file location so you can drag the audio into your enhancer…");
     revealInFileManager(extractedAudio);
   } catch (err: unknown) {
-    log.error(`Unable to extract audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`);
+    log.error(
+      `Unable to extract audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`,
+    );
     throw err;
   }
 }
@@ -113,7 +115,8 @@ async function resolveAudioChoice(
     const picked = await pickPath("file", deps.pickerDeps);
     return picked && existsSync(picked) ? resolve(picked) : undefined;
   }
-  if (chosenAudio === TYPE_PATH) return promptExistingFilePath("Path to enhanced audio file", `${baseName}_enhanced.wav`);
+  if (chosenAudio === TYPE_PATH)
+    return promptExistingFilePath("Path to enhanced audio file", `${baseName}_enhanced.wav`);
   return resolve(chosenAudio);
 }
 
@@ -137,9 +140,9 @@ async function selectEnhancedAudioPath(
     ];
     const audioChoices = [...scanned, ...actions];
 
-    const chosenAudio = unwrap(
+    const chosenAudio = unwrap<string>(
       await select({ message: "Select enhanced audio file", options: audioChoices }),
-    ) as string;
+    );
     audioPath = await resolveAudioChoice(chosenAudio, baseName, deps);
   }
   return audioPath;
@@ -153,7 +156,10 @@ async function muxVideoWithAudio(
 ): Promise<void> {
   log.info(`Combining video and audio…\n  Video: ${sourceVideo}\n  Audio: ${audioPath}`);
   const combining = isInteractive()
-    ? new StageAnimator("COMBINE", `Muxing ${basename(sourceVideo)} + ${basename(audioPath)}`).start()
+    ? new StageAnimator(
+        "COMBINE",
+        `Muxing ${basename(sourceVideo)} + ${basename(audioPath)}`,
+      ).start()
     : null;
   try {
     await run(ffmpeg, combineArgs(sourceVideo, audioPath, combined));
@@ -161,7 +167,9 @@ async function muxVideoWithAudio(
     log.success(`Combined video created: ${combined}`);
   } catch (err: unknown) {
     combining?.stop();
-    log.error(`Unable to combine video and audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`);
+    log.error(
+      `Unable to combine video and audio with FFmpeg: ${err instanceof Error ? err.message : String(err)}. Verify FFmpeg is installed with \`clipyk doctor\`.`,
+    );
     throw err;
   }
 }

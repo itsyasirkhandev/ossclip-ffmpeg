@@ -26,8 +26,8 @@ export interface UnwrappedPrompts {
 /** Live clack-backed unwrapped prompts; tests inject a scripted replacement. */
 export function clackUnwrappedPrompts(): UnwrappedPrompts {
   return {
-    select: async (opts) => unwrap(await select(opts)) as string,
-    text: async (opts) => unwrap(await text({ ...opts, defaultValue: "" })) as string,
+    select: async (opts) => unwrap<string>(await select(opts)),
+    text: async (opts) => unwrap<string>(await text({ ...opts, defaultValue: "" })),
   };
 }
 
@@ -35,12 +35,12 @@ export async function promptExistingFilePath(
   message: string,
   placeholder: string,
 ): Promise<string | undefined> {
-  const typed = unwrap(
+  const typed = unwrap<string>(
     await text({
       message,
       placeholder,
       validate: (v) => (!v || !existsSync(v) ? "File does not exist" : undefined),
     }),
-  ) as string;
+  );
   return typed ? resolve(typed) : undefined;
 }

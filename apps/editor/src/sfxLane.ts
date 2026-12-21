@@ -44,10 +44,7 @@ export function sfxAudioUrl(soundId: string): string {
   return resolveEditorAssetUrl(`/api/sfx/audio?id=${encodeURIComponent(soundId)}`);
 }
 
-export function sfxWordAnchors(
-  words: readonly Word[],
-  map: TimeMap | null,
-): SfxWordAnchor[] {
+export function sfxWordAnchors(words: readonly Word[], map: TimeMap | null): SfxWordAnchor[] {
   if (map === null) return [];
   const anchors: SfxWordAnchor[] = [];
   for (let i = 0; i < words.length; i++) {
@@ -107,7 +104,11 @@ function resolvePlannedSoundId(p: SfxPlanPlacement, edit: SfxEdit | undefined): 
   return edit && edit.soundId !== undefined ? edit.soundId : p.soundId;
 }
 
-function buildPlannedSnapshot(p: SfxPlanPlacement): { soundId: string; word: number; gain?: number } {
+function buildPlannedSnapshot(p: SfxPlanPlacement): {
+  soundId: string;
+  word: number;
+  gain?: number;
+} {
   const base = { soundId: p.soundId, word: p.word };
   return p.gain !== undefined ? { ...base, gain: p.gain } : base;
 }
@@ -188,6 +189,6 @@ export function sfxLaneMarkers(
   ];
   return markers
     .map((m, i) => ({ m, i }))
-    .sort((a, b) => a.m.atSec - b.m.atSec || a.i - b.i)
+    .toSorted((a, b) => a.m.atSec - b.m.atSec || a.i - b.i)
     .map((e) => e.m);
 }

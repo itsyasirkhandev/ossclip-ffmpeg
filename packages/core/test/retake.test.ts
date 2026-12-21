@@ -2,12 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { analyze } from "../src/analyze";
 import { findBloopSpans } from "../src/blooper";
 import { buildCutlist } from "../src/cutlist";
-import {
-  RETAKE_MIN_TOKENS,
-  RETAKE_SIM_THRESHOLD,
-  findRetakeGroups,
-  formatRetakeGroup,
-} from "../src/retake";
+import { RETAKE_SIM_THRESHOLD, findRetakeGroups, formatRetakeGroup } from "../src/retake";
 import { TimeMap } from "../src/timemap";
 import type { Span, Transcript, Word } from "../src/schema";
 import { speak, wordsIn } from "./retake-test-helpers";

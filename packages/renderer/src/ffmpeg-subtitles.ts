@@ -3,7 +3,6 @@ import { dirname, join } from "node:path";
 import { nastaliqFontFile } from "@clipyk/core";
 import {
   captionsNeedNastaliq,
-  defaultTheme,
   lineDirection,
   NASTALIQ_FONT_NAME,
   NASTALIQ_FONT_REL,
@@ -25,7 +24,6 @@ import {
   type FrameSize,
   type OccupiedRegion,
 } from "@clipyk/scenes/geometry";
-import type { CoverCompProps } from "./CoverComposition";
 import {
   buildActiveWordPillDrawing,
   buildFacebookLogoAssPath,
@@ -147,7 +145,7 @@ function sortedWords(line: CaptionLine): CaptionWord[] {
   if (!line.words || line.words.length === 0) return [];
   return line.words
     .filter((w) => w.text && w.text.trim().length > 0)
-    .sort((a, b) => a.start - b.start);
+    .toSorted((a, b) => a.start - b.start);
 }
 
 function buildLegacyMultiWordDialogues(
@@ -226,8 +224,14 @@ function formatParityWordText(
 ): string {
   const { ctaKeyword, ctaWindow } = options;
   let rendered = word.text;
-  if (ctaKeyword && ctaWindow && isWithinPaddedRange(word.start, ctaWindow.startSec, ctaWindow.endSec)) {
-    const match = word.text.match(/^([^A-Za-z0-9]*)([A-Za-z0-9](?:.*[A-Za-z0-9])?)([^A-Za-z0-9]*)$/);
+  if (
+    ctaKeyword &&
+    ctaWindow &&
+    isWithinPaddedRange(word.start, ctaWindow.startSec, ctaWindow.endSec)
+  ) {
+    const match = word.text.match(
+      /^([^A-Za-z0-9]*)([A-Za-z0-9](?:.*[A-Za-z0-9])?)([^A-Za-z0-9]*)$/,
+    );
     if (match && match[2]!.toLowerCase() === ctaKeyword.toLowerCase()) {
       rendered = `${match[1]}"${match[2]!.toUpperCase()}"${match[3]}`;
     }
@@ -246,7 +250,8 @@ function resolveParityLineContext(args: {
   theme: Theme | undefined;
   options: AssSubtitleOptions;
 }): ParityLineContext {
-  const { line, words, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } = args;
+  const { line, words, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } =
+    args;
   const { anchor, scale } = captionAnchorForLine(
     options.cues ?? [],
     options.sourceTextRegions ?? [],
@@ -304,8 +309,20 @@ function emitCreatorLogoLayers(
       posY: ctx.posY,
     });
     const fade = idx === activeIndex ? `\\blur6\\alpha&HAA&\\t(0,120,\\blur0\\alpha&H00&)` : "";
-    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`, ctx.styleName, 0);
-    out += dialogueLine(seg.start, seg.end, `{\\an5\\pos(${iconX},${iconY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`, ctx.styleName, 1);
+    out += dialogueLine(
+      seg.start,
+      seg.end,
+      `{\\an5\\pos(${iconX},${iconY + 3})\\p1\\c&H000000&\\3c&H000000&\\bord5.5\\shad0\\blur16\\alpha&H14&}${path}{\\p0}`,
+      ctx.styleName,
+      0,
+    );
+    out += dialogueLine(
+      seg.start,
+      seg.end,
+      `{\\an5\\pos(${iconX},${iconY})\\p1\\bord0\\shad0\\1c&HFFFFFF&\\1a&H00&${fade}}${path}{\\p0}`,
+      ctx.styleName,
+      1,
+    );
   }
   return out;
 }
@@ -317,7 +334,14 @@ function emitCreatorLayers(
   visFormatted: readonly string[],
   activeIndex: number | null,
 ): string {
-  const shadowBody = formatCreatorShadowWords(visWords, visFormatted, ctx.spec, ctx.resetTag, activeIndex, CAPTION_POP_MS);
+  const shadowBody = formatCreatorShadowWords(
+    visWords,
+    visFormatted,
+    ctx.spec,
+    ctx.resetTag,
+    activeIndex,
+    CAPTION_POP_MS,
+  );
   const shadowPrefix = `{\\an5\\pos(${ctx.posX},${ctx.posY + 3})}`;
   let out = dialogueLine(seg.start, seg.end, `${shadowPrefix}${shadowBody}`, ctx.styleName, 0);
   out += emitCreatorLogoLayers(ctx, seg, visFormatted, activeIndex);
@@ -331,8 +355,23 @@ function emitCreatorLayers(
       [ctx.posY + Math.round(ctx.scaledFontPx * 0.16), "00", 6],
     ];
     for (const [yStart, alphaHex, layer] of bands) {
-      const body = formatCreatorGradientWords(visWords, visFormatted, ctx.spec, ctx.accentAss, ctx.resetTag, alphaHex, activeIndex, CAPTION_POP_MS);
-      out += dialogueLine(seg.start, seg.end, `${ctx.linePrefix}{\\clip(0,${yStart},${ctx.frame.width},${maxY})}${body}`, ctx.styleName, layer);
+      const body = formatCreatorGradientWords(
+        visWords,
+        visFormatted,
+        ctx.spec,
+        ctx.accentAss,
+        ctx.resetTag,
+        alphaHex,
+        activeIndex,
+        CAPTION_POP_MS,
+      );
+      out += dialogueLine(
+        seg.start,
+        seg.end,
+        `${ctx.linePrefix}{\\clip(0,${yStart},${ctx.frame.width},${maxY})}${body}`,
+        ctx.styleName,
+        layer,
+      );
     }
   }
   return out;
@@ -424,7 +463,15 @@ function buildParityMultiWordDialogues(
   let out = "";
 
   if (!isWordBuild && words[0]!.start > line.start + 0.01) {
-    out += emitVisibleDialogues(ctx, line.start, words[0]!.start, renderWordsBody(words, formattedWords, null, ctx), null, words, formattedWords);
+    out += emitVisibleDialogues(
+      ctx,
+      line.start,
+      words[0]!.start,
+      renderWordsBody(words, formattedWords, null, ctx),
+      null,
+      words,
+      formattedWords,
+    );
   }
 
   for (let i = 0; i < words.length; i++) {
@@ -435,10 +482,27 @@ function buildParityMultiWordDialogues(
     const visFormatted = isWordBuild ? formattedWords.slice(0, i + 1) : formattedWords;
 
     const activeBody = renderWordsBody(visWords, visFormatted, i, ctx);
-    out += emitVisibleDialogues(ctx, current.start, activeEnd, activeBody, pillForContext(visWords, visFormatted, i, ctx), visWords, visFormatted, i);
+    out += emitVisibleDialogues(
+      ctx,
+      current.start,
+      activeEnd,
+      activeBody,
+      pillForContext(visWords, visFormatted, i, ctx),
+      visWords,
+      visFormatted,
+      i,
+    );
 
     if (nextWord && nextWord.start > activeEnd + 0.01) {
-      out += emitVisibleDialogues(ctx, activeEnd, nextWord.start, renderWordsBody(visWords, visFormatted, null, ctx), null, visWords, visFormatted);
+      out += emitVisibleDialogues(
+        ctx,
+        activeEnd,
+        nextWord.start,
+        renderWordsBody(visWords, visFormatted, null, ctx),
+        null,
+        visWords,
+        visFormatted,
+      );
     }
   }
   return out;
@@ -477,7 +541,15 @@ function buildParityLineDialogues(args: {
     const held = Math.max(w.end, w.start + WORD_MIN_HOLD_SEC);
     const startSec = ctx.spec.revealMode === "word-build" ? w.start : Math.min(line.start, w.start);
     const activeBody = renderWordsBody(words, formattedWords, 0, ctx);
-    return emitVisibleDialogues(ctx, startSec, Math.max(line.end, held), activeBody, pillForContext(words, formattedWords, 0, ctx), words, formattedWords);
+    return emitVisibleDialogues(
+      ctx,
+      startSec,
+      Math.max(line.end, held),
+      activeBody,
+      pillForContext(words, formattedWords, 0, ctx),
+      words,
+      formattedWords,
+    );
   }
 
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);
@@ -502,12 +574,25 @@ function generateParityAssSubtitles(
   const fgAss = cssColorToAss(theme?.fg ?? "white", "&H00FFFFFF&");
   const rawFontName = theme?.fontDisplay?.split(",")[0]?.trim().replace(/['"]/g, "") || "Inter";
   const fontName =
-    options.captionTheme === "creator" && rawFontName === "Inter" ? "Inter Extra Bold" : rawFontName;
-  const baseStyle = { fgAss, marginL, marginR, baseFontSize, theme, captionTheme: options.captionTheme };
+    options.captionTheme === "creator" && rawFontName === "Inter"
+      ? "Inter Extra Bold"
+      : rawFontName;
+  const baseStyle = {
+    fgAss,
+    marginL,
+    marginR,
+    baseFontSize,
+    theme,
+    captionTheme: options.captionTheme,
+  };
 
-  const styles = [formatAssStyleLine({ ...baseStyle, name: "Default", font: fontName, direction: "ltr" })];
+  const styles = [
+    formatAssStyleLine({ ...baseStyle, name: "Default", font: fontName, direction: "ltr" }),
+  ];
   if (captionsNeedNastaliq(lines)) {
-    styles.push(formatAssStyleLine({ ...baseStyle, name: "Rtl", font: NASTALIQ_FONT_NAME, direction: "rtl" }));
+    styles.push(
+      formatAssStyleLine({ ...baseStyle, name: "Rtl", font: NASTALIQ_FONT_NAME, direction: "rtl" }),
+    );
   }
 
   const header = `[Script Info]
@@ -574,4 +659,3 @@ export function resolveCaptionFontsDir(
   if (existsSync(bundledFontPath)) return dirname(bundledFontPath);
   return undefined;
 }
-

@@ -39,9 +39,12 @@ export function silenceDetectArgs(wav: string): string[] {
   return [
     "-hide_banner",
     "-nostats",
-    "-i", wav,
-    "-af", "silencedetect=n=-35dB:d=0.35",
-    "-f", "null",
+    "-i",
+    wav,
+    "-af",
+    "silencedetect=n=-35dB:d=0.35",
+    "-f",
+    "null",
     "-",
   ];
 }
@@ -70,7 +73,7 @@ export function parseSilences(stderr: string, durationSec: number): SilenceSpan[
 
 /** Speech runs over the audio: the gaps between silences. */
 export function speechRuns(silences: readonly SilenceSpan[], durationSec: number): TakeWindow[] {
-  const sorted = [...silences].sort((a, b) => a.start - b.start);
+  const sorted = [...silences].toSorted((a, b) => a.start - b.start);
   const runs: TakeWindow[] = [];
   let at = 0;
   for (const s of sorted) {
@@ -87,7 +90,10 @@ export function speechRuns(silences: readonly SilenceSpan[], durationSec: number
  * over the whole concat; each take is then planned on its own, so a take's
  * compressed decode is what its per-take slice would have heard.
  */
-export function silencesInWindow(silences: readonly SilenceSpan[], window: TakeWindow): SilenceSpan[] {
+export function silencesInWindow(
+  silences: readonly SilenceSpan[],
+  window: TakeWindow,
+): SilenceSpan[] {
   const out: SilenceSpan[] = [];
   for (const s of silences) {
     const start = Math.max(s.start, window.startSec);
@@ -132,7 +138,7 @@ export function compressionPlan(
   const padSec = opts.padSec ?? 0.15;
   const endUnits = durationSec * GRID_PER_SEC;
   const merged: Array<{ start: number; end: number }> = [];
-  for (const r of [...runs].sort((a, b) => a.startSec - b.startSec)) {
+  for (const r of [...runs].toSorted((a, b) => a.startSec - b.startSec)) {
     const start = Math.max(0, gridFloor(r.startSec - padSec));
     const end = Math.min(endUnits, gridCeil(r.endSec + padSec));
     if (end <= start) continue;
@@ -215,7 +221,14 @@ export function compressArgs(
   }
   const path = `${out}.filter`;
   return {
-    args: ["-y", "-hide_banner", "-i", src, ...filterScriptArgs(scriptStyle, "audio", path), ...tail],
+    args: [
+      "-y",
+      "-hide_banner",
+      "-i",
+      src,
+      ...filterScriptArgs(scriptStyle, "audio", path),
+      ...tail,
+    ],
     script: { path, text: filter },
   };
 }
@@ -275,7 +288,10 @@ export function remapWords<W extends Word>(
       w.end - next.dstStart > next.dstStart - w.start
     ) {
       const start = next.srcStart;
-      const end = Math.max(Math.min(next.srcStart + (w.end - next.dstStart), next.srcEnd), start + MIN_WORD_SEC);
+      const end = Math.max(
+        Math.min(next.srcStart + (w.end - next.dstStart), next.srcEnd),
+        start + MIN_WORD_SEC,
+      );
       return { ...w, start, end };
     }
     const seg = plan[at.k]!;

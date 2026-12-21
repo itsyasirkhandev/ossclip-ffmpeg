@@ -153,8 +153,14 @@ export interface EditContext {
   currentCoverImage: (provenance: CoverProvenance | null) => Promise<string | null>;
   coverImageUrl: (image: string | null) => string | null;
   resolveServerPortrait: () => Promise<ResolvedPortrait | undefined>;
-  portraitResponse: (resolved: ResolvedPortrait | undefined) => { url: string; source: string } | null;
-  computeThumbnailState: (flags: { approvedSkip: boolean; hasConcept: boolean; hasImage: boolean }) => Promise<{ state: ThumbnailPanelState; key: string | undefined }>;
+  portraitResponse: (
+    resolved: ResolvedPortrait | undefined,
+  ) => { url: string; source: string } | null;
+  computeThumbnailState: (flags: {
+    approvedSkip: boolean;
+    hasConcept: boolean;
+    hasImage: boolean;
+  }) => Promise<{ state: ThumbnailPanelState; key: string | undefined }>;
   resolvePublishConfig: () => ReturnType<typeof publishConfigured>;
   publishTools: () => { ffmpegPath: string; ffprobePath: string };
   sfxLibrary: () => ReturnType<typeof loadSfxLibrary>;
@@ -169,14 +175,18 @@ export interface EditContext {
   logoCandidateFile: (suggestion: string, n: number) => Promise<string | null>;
   isCandidateFile: (file: string) => boolean;
   libraryEntryWithBytes: (bytes: Uint8Array) => Promise<LoadedLibraryEntry | undefined>;
-  librarySourceBytes: (source: z.infer<typeof LibraryAddBodySchema>["source"]) => Promise<SourceBytes>;
+  librarySourceBytes: (
+    source: z.infer<typeof LibraryAddBodySchema>["source"],
+  ) => Promise<SourceBytes>;
   currentYoutubePack: () => Promise<YoutubePack | null>;
   pushLines: (chunk: Buffer) => void;
   resolveLlmRegenProvider: (cmd: RecordedCommand | null) => Promise<LlmRegenResolution>;
   runLlmAndRecordUsage: <T>(
     llm: Extract<LlmRegenResolution, { ok: true }>,
     run: (provider: ReturnType<typeof createProvider>) => Promise<T>,
-  ) => Promise<{ ok: true; value: T; pricing: Record<string, ModelPrice> } | { ok: false; error: string }>;
+  ) => Promise<
+    { ok: true; value: T; pricing: Record<string, ModelPrice> } | { ok: false; error: string }
+  >;
 }
 
 export function createEditContext(opts: EditServerOptions): EditContext {
@@ -184,7 +194,7 @@ export function createEditContext(opts: EditServerOptions): EditContext {
   const configDictionary = (): string[] | undefined => {
     const rawDict = (opts.loadCfg ?? loadConfig)().dictionary;
     return Array.isArray(rawDict) && rawDict.every((t) => typeof t === "string")
-      ? (rawDict as string[])
+      ? rawDict
       : undefined;
   };
   const ctx: EditContext = {
@@ -223,7 +233,10 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       warmAbort?.abort();
       warmAbort = new AbortController();
       try {
-        const target = warmTargetFor(dir, JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")));
+        const target = warmTargetFor(
+          dir,
+          JSON.parse(await readFile(join(dir, "render-props.json"), "utf8")),
+        );
         if (target !== null) void warmFileCache(target, warmAbort.signal);
       } catch {
         // Warm-up is best-effort; corrupt render-props is reported by endpoints that need it.
@@ -236,7 +249,7 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       const names = (await readdir(ctx.workdir!)).filter(test);
       const paths = names
         .map((n) => join(ctx.workdir!, n))
-        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+        .toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
       return paths[0] ?? null;
     },
     currentThumbnailImage: async () => {
@@ -303,7 +316,8 @@ export function createEditContext(opts: EditServerOptions): EditContext {
     },
     sfxLibrary: () =>
       (opts.loadSfx ?? loadSfxLibrary)({
-        includeBundled: resolveSfxBundledPack((opts.loadCfg ?? loadConfig)().sfxBundledPack).include,
+        includeBundled: resolveSfxBundledPack((opts.loadCfg ?? loadConfig)().sfxBundledPack)
+          .include,
       }),
     repairedWords: (production: Record<string, unknown>) =>
       repairedWordsFromProduction(production, configDictionary()),
@@ -322,12 +336,19 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       format: e.format,
     }),
     scrubLibraryPath: (message: string) =>
-      [resolve(ctx.libraryDir()), ctx.libraryDir()].reduce((m, dir) => m.split(dir).join("<library>"), message),
+      [resolve(ctx.libraryDir()), ctx.libraryDir()].reduce(
+        (m, dir) => m.split(dir).join("<library>"),
+        message,
+      ),
     logoCandidateFile: async (suggestion: string, n: number) => {
       if (!ctx.workdir) return null;
       let overlays: unknown;
       try {
-        overlays = (JSON.parse(await readFile(join(ctx.workdir, "production.json"), "utf8")) as { overlays?: unknown })?.overlays;
+        overlays = (
+          JSON.parse(await readFile(join(ctx.workdir, "production.json"), "utf8")) as {
+            overlays?: unknown;
+          }
+        )?.overlays;
       } catch {
         return null;
       }
@@ -346,7 +367,12 @@ export function createEditContext(opts: EditServerOptions): EditContext {
       for (const entry of ctx.overlayLibrary()) {
         try {
           if (statSync(entry.absPath).size !== bytes.byteLength) continue;
-          if (createHash("sha1").update(await readFile(entry.absPath)).digest("hex") === digest) return entry;
+          if (
+            createHash("sha1")
+              .update(await readFile(entry.absPath))
+              .digest("hex") === digest
+          )
+            return entry;
         } catch {
           continue;
         }
@@ -364,23 +390,33 @@ export function createEditContext(opts: EditServerOptions): EditContext {
         return { ok: true, bytes };
       }
       if ("path" in source) {
-        if (!isAbsolute(source.path)) return refuseSource("the path must be absolute (e.g. /Users/you/logo.png)");
+        if (!isAbsolute(source.path))
+          return refuseSource("the path must be absolute (e.g. /Users/you/logo.png)");
         return readBoundedLocalFile(source.path, "no file at that path", "that path is not a file");
       }
       if ("candidate" in source) {
         const file = await ctx.logoCandidateFile(source.candidate.suggestion, source.candidate.n);
         if (file === null) return refuseSource(NO_SUCH_LOGO_CANDIDATE);
-        return readBoundedLocalFile(file, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE, NO_SUCH_LOGO_CANDIDATE);
+        return readBoundedLocalFile(
+          file,
+          NO_SUCH_LOGO_CANDIDATE,
+          NO_SUCH_LOGO_CANDIDATE,
+          NO_SUCH_LOGO_CANDIDATE,
+        );
       }
       if ("iconify" in source) return readIconifySourceBytes(source.iconify, opts.libraryFetch);
       return { ok: true, bytes: Buffer.from(source.data, "base64") };
     },
     currentYoutubePack: async () => {
       const caches = (await readdir(ctx.workdir!))
-        .filter((n) => n.startsWith("youtube-") && n.endsWith(".json") && n !== YOUTUBE_APPROVED_BASENAME)
+        .filter(
+          (n) => n.startsWith("youtube-") && n.endsWith(".json") && n !== YOUTUBE_APPROVED_BASENAME,
+        )
         .map((n) => join(ctx.workdir!, n))
-        .sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
-      const candidates = existsSync(ctx.approvedPackPath()) ? [ctx.approvedPackPath(), ...caches] : caches;
+        .toSorted((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs);
+      const candidates = existsSync(ctx.approvedPackPath())
+        ? [ctx.approvedPackPath(), ...caches]
+        : caches;
       for (const path of candidates) {
         try {
           const parsed = YoutubePackSchema.safeParse(JSON.parse(await readFile(path, "utf8")));

@@ -157,7 +157,7 @@ function buildCoveredSpans(
   const n = words.length;
   const sortedRaw = [...rawPhrases]
     .filter((p) => Number.isInteger(p.startWord) && Number.isInteger(p.endWord))
-    .sort((a, b) => a.startWord - b.startWord);
+    .toSorted((a, b) => a.startWord - b.startWord);
 
   const spans: IndexedSpan[] = [];
   let cursor = 0;
@@ -209,7 +209,7 @@ function rankEmphasisCandidates(
   }
   return [...deduped.entries()]
     .map(([word, scale]) => ({ word, scale }))
-    .sort((a, b) => (b.scale !== a.scale ? b.scale - a.scale : a.word - b.word));
+    .toSorted((a, b) => (b.scale !== a.scale ? b.scale - a.scale : a.word - b.word));
 }
 
 function resolveEmphasisMap(
@@ -276,11 +276,18 @@ function applySpatialBudget(
     if (s.role === "hook" && isEligibleHook(idx, hookCount, firstWord.start)) {
       role = "hook";
       hookCount++;
-    } else if (s.role === "impact" && isEligibleImpact(s, firstWord.start, lastImpactEndSec, acceptedEmphasis)) {
+    } else if (
+      s.role === "impact" &&
+      isEligibleImpact(s, firstWord.start, lastImpactEndSec, acceptedEmphasis)
+    ) {
       role = "impact";
       lastImpactEndSec = lastWord.end;
     }
-    return { startSrcSec: firstWord.srcStart, endSrcSec: lastWord.srcStart, ...(role ? { role } : {}) };
+    return {
+      startSrcSec: firstWord.srcStart,
+      endSrcSec: lastWord.srcStart,
+      ...(role ? { role } : {}),
+    };
   });
 }
 

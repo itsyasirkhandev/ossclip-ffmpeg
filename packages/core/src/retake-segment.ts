@@ -96,9 +96,7 @@ export function rawSimilarity(a: Instance, b: Instance): number {
   if (a.complete && b.complete) return fullSimilarity(a.tokens, b.tokens);
   const aIsShorter = a.tokens.length <= b.tokens.length;
   if (!a.complete && !b.complete) {
-    return aIsShorter
-      ? prefixSimilarity(a.tokens, b.tokens)
-      : prefixSimilarity(b.tokens, a.tokens);
+    return aIsShorter ? prefixSimilarity(a.tokens, b.tokens) : prefixSimilarity(b.tokens, a.tokens);
   }
   const [incomplete, other] = a.complete ? [b, a] : [a, b];
   return incomplete.tokens.length <= other.tokens.length
@@ -174,7 +172,12 @@ function createInstance(
   };
 }
 
-function lastWordBefore(words: readonly Word[], start: number, end: number, timeSec: number): number {
+function lastWordBefore(
+  words: readonly Word[],
+  start: number,
+  end: number,
+  timeSec: number,
+): number {
   let after = -1;
   for (let i = start; i <= end; i++) {
     if (words[i]!.start < timeSec) after = i;
@@ -205,7 +208,7 @@ function collectSplitIndices(
     const after = lastWordBefore(words, sent.start, sent.end, s.start);
     if (after >= sent.start && after < sent.end) splitAfterSet.add(after);
   }
-  return [...splitAfterSet].sort((a, b) => a - b);
+  return [...splitAfterSet].toSorted((a, b) => a - b);
 }
 
 export function buildInstances(
@@ -224,13 +227,44 @@ export function buildInstances(
     const splitAfter = collectSplitIndices(words, analysis.silences, sent);
     let fragStart = sent.start;
     for (const at of splitAfter) {
-      fragments.push(createInstance(words, analysis.silences, fillerIndices, marker, fragStart, at, false, false));
+      fragments.push(
+        createInstance(
+          words,
+          analysis.silences,
+          fillerIndices,
+          marker,
+          fragStart,
+          at,
+          false,
+          false,
+        ),
+      );
       fragStart = at + 1;
     }
     const complete = isSentenceEnd(transcript, sent.end);
-    fragments.push(createInstance(words, analysis.silences, fillerIndices, marker, fragStart, sent.end, complete, true));
+    fragments.push(
+      createInstance(
+        words,
+        analysis.silences,
+        fillerIndices,
+        marker,
+        fragStart,
+        sent.end,
+        complete,
+        true,
+      ),
+    );
     sentences.push({
-      ...createInstance(words, analysis.silences, fillerIndices, marker, sent.start, sent.end, complete, true),
+      ...createInstance(
+        words,
+        analysis.silences,
+        fillerIndices,
+        marker,
+        sent.start,
+        sent.end,
+        complete,
+        true,
+      ),
       wasSplit: splitAfter.length > 0,
     });
   }

@@ -117,12 +117,16 @@ function renderFloorGrid(
   for (let gx = Math.floor(minGx) - 1; gx <= Math.ceil(maxGx) + 1; gx += 1) {
     const a = projectIsoPoint(gx, minGy - 1, zFloor, cam);
     const b = projectIsoPoint(gx, maxGy + 1, zFloor, cam);
-    lines.push(`<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`);
+    lines.push(
+      `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`,
+    );
   }
   for (let gy = Math.floor(minGy) - 1; gy <= Math.ceil(maxGy) + 1; gy += 1) {
     const a = projectIsoPoint(minGx - 1, gy, zFloor, cam);
     const b = projectIsoPoint(maxGx + 1, gy, zFloor, cam);
-    lines.push(`<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`);
+    lines.push(
+      `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`,
+    );
   }
   return `<g>${lines.join("")}</g>`;
 }
@@ -155,7 +159,7 @@ function renderEdge(
 
   const edgeIdAttr = escapeXml(`${edge.from}->${edge.to}`);
   const pulseStartSec = effectiveStep * stepDurationSec;
-  const baseCycle = (((timeSec - pulseStartSec) * 0.68 + index * 0.17) % 1 + 1) % 1;
+  const baseCycle = ((((timeSec - pulseStartSec) * 0.68 + index * 0.17) % 1) + 1) % 1;
 
   const packets = [0, 0.33, 0.66].map((offset, k) => {
     const cycle = (baseCycle + offset) % 1;
@@ -344,7 +348,10 @@ export function renderIsometricDiagramSvg(spec: IsometricDiagram, timeSec: numbe
   const safeLeft = frameInset + 48;
   const safeRight = spec.width - frameInset - 48;
   const baseScale = clamp(
-    Math.min(Math.max(200, safeRight - safeLeft) / rawW, Math.max(160, safeBottom - safeTop) / rawH),
+    Math.min(
+      Math.max(200, safeRight - safeLeft) / rawW,
+      Math.max(160, safeBottom - safeTop) / rawH,
+    ),
     0.35,
     1.35,
   );
@@ -357,7 +364,7 @@ export function renderIsometricDiagramSvg(spec: IsometricDiagram, timeSec: numbe
 
   const activeStep = Math.floor(safeTime / Math.max(0.2, spec.stepDurationSec));
   const floorGrid = renderFloorGrid(bounds.minGx, bounds.maxGx, bounds.minGy, bounds.maxGy, cam);
-  const sortedNodes = [...rawNodes].sort((a, b) => a.depth - b.depth);
+  const sortedNodes = [...rawNodes].toSorted((a, b) => a.depth - b.depth);
   const edgesSvg = spec.edges
     .map((edge, idx) => renderEdge(edge, idx, nodeMap, safeTime, spec.stepDurationSec))
     .join("");

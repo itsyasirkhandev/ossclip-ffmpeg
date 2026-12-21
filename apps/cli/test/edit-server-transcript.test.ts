@@ -11,6 +11,26 @@ import {
 let close: (() => void) | undefined;
 afterEach(() => close?.());
 
+const repairs = (offset: number) => [
+  {
+    startWord: 1 - offset,
+    endWord: 1 - offset,
+    heard: "Cloud",
+    correction: "Claude",
+    applied: true,
+    byUser: true,
+  },
+  {
+    startWord: 3 - offset,
+    endWord: 3 - offset,
+    heard: "Etan",
+    correction: "n8n",
+    applied: true,
+    byUser: true,
+  },
+  { startWord: 2 - offset, endWord: 2 - offset, heard: "or", correction: "and", applied: false },
+];
+
 describe("GET /api/transcript (captions over revived material)", () => {
   it("serves the workdir's transcript verbatim, and null when absent or corrupt", async () => {
     const dir = await fixtureWorkdir();
@@ -33,25 +53,6 @@ describe("GET /api/transcript (captions over revived material)", () => {
     { text: "Cloud", start: 0.3, end: 0.7 },
     { text: "or", start: 0.7, end: 0.9 },
     { text: "Etan", start: 0.9, end: 1.3 },
-  ];
-  const repairs = (offset: number) => [
-    {
-      startWord: 1 - offset,
-      endWord: 1 - offset,
-      heard: "Cloud",
-      correction: "Claude",
-      applied: true,
-      byUser: true,
-    },
-    {
-      startWord: 3 - offset,
-      endWord: 3 - offset,
-      heard: "Etan",
-      correction: "n8n",
-      applied: true,
-      byUser: true,
-    },
-    { startWord: 2 - offset, endWord: 2 - offset, heard: "or", correction: "and", applied: false },
   ];
 
   it("serves transcript.json with produce's applied repairs laid back on", async () => {
@@ -232,6 +233,30 @@ describe("GET /api/transcript (captions over revived material)", () => {
   });
 });
 
+async function retranscribeWorkdir(
+  words: Array<{ text: string; start: number; end: number }>,
+): Promise<{ dir: string; cfg: () => Record<string, unknown> }> {
+  const dir = await fixtureWorkdir();
+  await writeFile(join(dir, "audio.wav"), "not-a-real-wav");
+  await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words }));
+  await writeFile(join(dir, "ggml-base.en.bin"), "not-a-real-model");
+  return {
+    dir,
+    cfg: () => ({
+      ffmpegPath: "ffmpeg",
+      ffprobePath: "ffprobe",
+      whisperPath: "whisper-cli",
+      model: "base.en",
+      modelDir: dir,
+    }),
+  };
+}
+
+const post = (url: string, body: unknown): Promise<Response> =>
+  fetch(`${url}/api/retranscribe-range`, { method: "POST", body: JSON.stringify(body) });
+
+let release: () => void = () => {};
+
 describe("POST /api/retranscribe-range (stamps-only splice)", () => {
   /**
    * A workdir with the two files the endpoint reads, plus a fake model file
@@ -239,27 +264,6 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
    * on purpose: BOTH shell-outs are injected below, so nothing here ever runs
    * ffmpeg or whisper (the `generateThumbnail` seam rule).
    */
-  async function retranscribeWorkdir(
-    words: Array<{ text: string; start: number; end: number }>,
-  ): Promise<{ dir: string; cfg: () => Record<string, unknown> }> {
-    const dir = await fixtureWorkdir();
-    await writeFile(join(dir, "audio.wav"), "not-a-real-wav");
-    await writeFile(join(dir, "transcript.json"), JSON.stringify({ language: "en", words }));
-    await writeFile(join(dir, "ggml-base.en.bin"), "not-a-real-model");
-    return {
-      dir,
-      cfg: () => ({
-        ffmpegPath: "ffmpeg",
-        ffprobePath: "ffprobe",
-        whisperPath: "whisper-cli",
-        model: "base.en",
-        modelDir: dir,
-      }),
-    };
-  }
-
-  const post = (url: string, body: unknown): Promise<Response> =>
-    fetch(`${url}/api/retranscribe-range`, { method: "POST", body: JSON.stringify(body) });
 
   it("re-stamps the range, writes transcript.json atomically and returns the mapping", async () => {
     const { dir, cfg } = await retranscribeWorkdir([
@@ -358,7 +362,6 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
 
   it("409s a second decode while one is running", async () => {
     const { dir, cfg } = await retranscribeWorkdir([{ text: "could", start: 4, end: 4.5 }]);
-    let release: () => void = () => {};
     const blocked = new Promise<void>((r) => (release = r));
     const server = await startEditServer(dir, {
       port: 0,
@@ -425,7 +428,10 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
 
   it("succeeds with an empty mapping when no word lies wholly inside the range", async () => {
     const { dir, cfg } = await retranscribeWorkdir([{ text: "could", start: 40, end: 40.5 }]);
-    const whisper = vi.fn();
+    const whisper =
+      vi.fn<
+        () => Promise<{ language: string; words: { text: string; start: number; end: number }[] }>
+      >();
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,
@@ -447,13 +453,19 @@ describe("POST /api/retranscribe-range (stamps-only splice)", () => {
     // The whole local install is gone: no model file, no whisper binary
     // configured. A remote run must not care.
     await unlink(join(dir, "ggml-base.en.bin"));
-    const whisper = vi.fn();
-    const remote = vi.fn(
-      async (_audioPath: string, _opts: { language?: string; prompt?: string }) => ({
-        language: "en",
-        words: [{ text: "could", start: 1.4, end: 1.9 }],
-      }),
-    );
+    const whisper =
+      vi.fn<
+        () => Promise<{ language: string; words: { text: string; start: number; end: number }[] }>
+      >();
+    const remote = vi.fn<
+      (
+        audioPath: string,
+        opts: { language?: string; prompt?: string },
+      ) => Promise<{ language: string; words: { text: string; start: number; end: number }[] }>
+    >(async (_audioPath, _opts) => ({
+      language: "en",
+      words: [{ text: "could", start: 1.4, end: 1.9 }],
+    }));
     const server = await startEditServer(dir, {
       port: 0,
       recentDir: SHARED_RECENTS,

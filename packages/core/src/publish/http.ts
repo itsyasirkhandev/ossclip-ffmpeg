@@ -23,7 +23,7 @@ export async function fetchTextWithTimeout(
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : String(err);
-    throw new Error(`${opts.unreachableLabel}: ${reason}`);
+    throw new Error(`${opts.unreachableLabel}: ${reason}`, { cause: err });
   } finally {
     clearTimeout(timer);
   }

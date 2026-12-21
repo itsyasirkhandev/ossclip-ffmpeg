@@ -108,24 +108,25 @@ describe("§124's fold does not eat a filler light promises to keep (fix wave fi
  * removal is a `retake` cut; silence/silence worded gaps keep the full §124
  * protection.
  */
+function retakeThenSilence(debris: Word) {
+  const words: Word[] = [
+    { text: "keep", start: 0, end: 0.4 },
+    { text: "Wrong", start: 1.0, end: 1.4 },
+    { text: "take", start: 1.4, end: 1.8 },
+    debris,
+    { text: "good", start: 5.7, end: 6.1 },
+    { text: "after.", start: 6.1, end: 6.5 },
+  ];
+  const transcript: Transcript = { language: "en", words };
+  const duration = 6.5;
+  const silences: Span[] = [{ start: debris.end, end: 5.6 }];
+  const analysis = analyze(transcript, silences, duration);
+  const retakes = [{ startWord: 1, endWord: 2, startSec: 1.0, endSec: 4.0 }];
+  return { transcript, analysis, duration, retakes };
+}
+
 describe("worded sliver fold next to a retake cut (MIN_KEEP_AFTER_RETAKE, 2026-08-16)", () => {
   /** Retake cut, debris word, then an acoustic pause — the incident's shape. */
-  function retakeThenSilence(debris: Word) {
-    const words: Word[] = [
-      { text: "keep", start: 0, end: 0.4 },
-      { text: "Wrong", start: 1.0, end: 1.4 },
-      { text: "take", start: 1.4, end: 1.8 },
-      debris,
-      { text: "good", start: 5.7, end: 6.1 },
-      { text: "after.", start: 6.1, end: 6.5 },
-    ];
-    const transcript: Transcript = { language: "en", words };
-    const duration = 6.5;
-    const silences: Span[] = [{ start: debris.end, end: 5.6 }];
-    const analysis = analyze(transcript, silences, duration);
-    const retakes = [{ startWord: 1, endWord: 2, startSec: 1.0, endSec: 4.0 }];
-    return { transcript, analysis, duration, retakes };
-  }
 
   it("folds a worded gap ≤0.35s when the earlier flank is a retake cut — the debris word goes", () => {
     // Debris "And" 4.0–4.25; silence removal starts 4.25+0.088=4.338, so the
@@ -235,25 +236,26 @@ describe("retake confidence plumbing (exact-prefix restart, 2026-08-16)", () => 
   });
 });
 
-describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", () => {
-  function unstampedAfterRetake(debrisEnd: number, extra: Word[] = []) {
-    const words: Word[] = [
-      { text: "keep", start: 0, end: 0.4 },
-      { text: "Wrong", start: 1.0, end: 1.4 },
-      { text: "take.", start: 1.4, end: 1.8 },
-      ...extra,
-      { text: "good", start: 7.0, end: 7.4 },
-      { text: "after.", start: 7.4, end: 7.8 },
-    ];
-    const transcript: Transcript = { language: "en", words };
-    const duration = 7.8;
-    const silences: Span[] = [{ start: debrisEnd, end: 6.9 }];
-    const analysis = analyze(transcript, silences, duration);
-    const retakes = [{ startWord: 1, endWord: 2, startSec: 1.0, endSec: 4.0 }];
-    return { transcript, analysis, duration, retakes };
-  }
-  const removed = (cutlist: Segment[]) => cutlist.filter((s) => s.kind === "remove");
+function unstampedAfterRetake(debrisEnd: number, extra: Word[] = []) {
+  const words: Word[] = [
+    { text: "keep", start: 0, end: 0.4 },
+    { text: "Wrong", start: 1.0, end: 1.4 },
+    { text: "take.", start: 1.4, end: 1.8 },
+    ...extra,
+    { text: "good", start: 7.0, end: 7.4 },
+    { text: "after.", start: 7.4, end: 7.8 },
+  ];
+  const transcript: Transcript = { language: "en", words };
+  const duration = 7.8;
+  const silences: Span[] = [{ start: debrisEnd, end: 6.9 }];
+  const analysis = analyze(transcript, silences, duration);
+  const retakes = [{ startWord: 1, endWord: 2, startSec: 1.0, endSec: 4.0 }];
+  return { transcript, analysis, duration, retakes };
+}
 
+const removed = (cutlist: Segment[]) => cutlist.filter((s) => s.kind === "remove");
+
+describe("tight cleanup and wordless audio wedged after a take cut (9fcdff9)", () => {
   it("tight closes the hesitations aggressive leaves in", () => {
     const { transcript, analysis, duration } = setup([
       ["which", 0.3, 0.4],

@@ -97,10 +97,17 @@ export function wallpaperIndex(file: string): number {
  * a hand-edited overrides.json that says `background: "bluish"` must not
  * silently become black (the parse-never-coerce rule).
  */
+const hexChan = (ch: string) => parseInt(ch + ch, 16);
+const rgbChan = (x: string) => Math.max(0, Math.min(255, Math.round(Number(x))));
+
 function parseHexColor(d: string): { r: number; g: number; b: number; a: number } | undefined {
   if (d.length === 3 || d.length === 4) {
-    const chan = (ch: string) => parseInt(ch + ch, 16);
-    return { r: chan(d[0]!), g: chan(d[1]!), b: chan(d[2]!), a: chan(d[3] ?? "f") / 255 };
+    return {
+      r: hexChan(d[0]!),
+      g: hexChan(d[1]!),
+      b: hexChan(d[2]!),
+      a: hexChan(d[3] ?? "f") / 255,
+    };
   }
   if (d.length === 6 || d.length === 8) {
     const num = (from: number, to: number) => parseInt(d.slice(from, to), 16);
@@ -110,13 +117,12 @@ function parseHexColor(d: string): { r: number; g: number; b: number; a: number 
 }
 
 function parseRgbColor(fn: RegExpExecArray): { r: number; g: number; b: number; a: number } {
-  const chan = (x: string) => Math.max(0, Math.min(255, Math.round(Number(x))));
   let a = 1;
   if (fn[5] !== undefined) {
     const raw = fn[5].endsWith("%") ? Number(fn[5].slice(0, -1)) / 100 : Number(fn[5]);
     a = Math.max(0, Math.min(1, raw));
   }
-  return { r: chan(fn[2]!), g: chan(fn[3]!), b: chan(fn[4]!), a };
+  return { r: rgbChan(fn[2]!), g: rgbChan(fn[3]!), b: rgbChan(fn[4]!), a };
 }
 
 export function parseCssColor(
@@ -125,7 +131,8 @@ export function parseCssColor(
   const s = input.trim().toLowerCase();
   const hex = /^#([0-9a-f]{3,8})$/.exec(s);
   if (hex) return parseHexColor(hex[1]!);
-  const fn = /^(rgba?)\(\s*([0-9.]+)[\s,]+([0-9.]+)[\s,]+([0-9.]+)\s*(?:[,/]\s*([0-9.]+)%?)?\s*\)$/.exec(s);
+  const fn =
+    /^(rgba?)\(\s*([0-9.]+)[\s,]+([0-9.]+)[\s,]+([0-9.]+)\s*(?:[,/]\s*([0-9.]+)%?)?\s*\)$/.exec(s);
   return fn ? parseRgbColor(fn) : undefined;
 }
 
@@ -267,7 +274,11 @@ export type GradientGeometry =
  * the smaller edge — `circle-in` is the same circle with the stops swapped,
  * because CSS cannot express a reversed radius.
  */
-export function gradientGeometry(direction: GradientDirection, w: number, h: number): GradientGeometry {
+export function gradientGeometry(
+  direction: GradientDirection,
+  w: number,
+  h: number,
+): GradientGeometry {
   const cx = w / 2;
   const cy = h / 2;
   if (direction === "circle-out" || direction === "circle-in") {
@@ -312,7 +323,10 @@ const DIRECTION_VECTORS: Partial<
   "to top right": (b) => norm(b.height, -b.width),
 };
 
-function unitVector(direction: GradientDirection, box: { width: number; height: number }): [number, number] {
+function unitVector(
+  direction: GradientDirection,
+  box: { width: number; height: number },
+): [number, number] {
   return DIRECTION_VECTORS[direction]?.(box) ?? [0, 1];
 }
 
@@ -338,7 +352,8 @@ export function frameBackgroundCss(
       return bg.color;
     case "gradient": {
       const stops = `${bg.start}, ${bg.end}`;
-      if (bg.direction === "circle-out") return `radial-gradient(circle closest-side at center, ${stops})`;
+      if (bg.direction === "circle-out")
+        return `radial-gradient(circle closest-side at center, ${stops})`;
       if (bg.direction === "circle-in")
         return `radial-gradient(circle closest-side at center, ${bg.end}, ${bg.start})`;
       return `linear-gradient(${bg.direction}, ${stops})`;
@@ -352,6 +367,10 @@ export function frameBackgroundCss(
       // a bare url() would paint at native size — a 6016px wallpaper tiles
       // and reads as a random zoomed crop of the image.
       return `url(${JSON.stringify(url)}) center / cover no-repeat`;
+    }
+    default: {
+      const exhaustive: never = bg;
+      return exhaustive;
     }
   }
 }

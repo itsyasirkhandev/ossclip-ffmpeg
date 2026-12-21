@@ -17,7 +17,6 @@ import {
   thumbnailImageCacheName,
   type GenerateThumbnailImageOptions,
   type LlmProvider,
-  type ProviderName,
   type ThumbnailConcept,
   type YoutubePack,
 } from "@clipyk/core";
@@ -162,10 +161,14 @@ function thumbnailSkipReason(
 async function readApprovedConceptState(
   work: string,
   log: (line: string) => void,
-): Promise<{ status: "declined" } | { status: "approved"; concept: ThumbnailConcept } | { status: "none" }> {
+): Promise<
+  { status: "declined" } | { status: "approved"; concept: ThumbnailConcept } | { status: "none" }
+> {
   const approvedPath = join(work, THUMBNAIL_APPROVED_BASENAME);
   if (!existsSync(approvedPath)) return { status: "none" };
-  const parsed = ThumbnailConceptApprovedSchema.parse(JSON.parse(await readFile(approvedPath, "utf8")));
+  const parsed = ThumbnailConceptApprovedSchema.parse(
+    JSON.parse(await readFile(approvedPath, "utf8")),
+  );
   if ("skip" in parsed) {
     log(
       `▸ thumbnail: skipped (declined at concept approval — delete ` +
@@ -232,7 +235,11 @@ async function ensureThumbnailImageCache(
 ): Promise<string | undefined> {
   const imageCache = join(
     args.work,
-    thumbnailImageCacheName(args.model, concept, createHash("sha256").update(portraitBytes).digest("hex")),
+    thumbnailImageCacheName(
+      args.model,
+      concept,
+      createHash("sha256").update(portraitBytes).digest("hex"),
+    ),
   );
   if (existsSync(imageCache)) {
     log("▸ thumbnail: image cached");
@@ -256,7 +263,9 @@ async function ensureThumbnailImageCache(
   }
 }
 
-export async function thumbnailStep(args: ThumbnailStepArgs): Promise<ThumbnailStepResult | undefined> {
+export async function thumbnailStep(
+  args: ThumbnailStepArgs,
+): Promise<ThumbnailStepResult | undefined> {
   const {
     generate = generateThumbnailImage,
     time = <T>(fn: () => Promise<T>) => fn(),
@@ -271,7 +280,9 @@ export async function thumbnailStep(args: ThumbnailStepArgs): Promise<ThumbnailS
   );
   if (decision !== "generate") {
     if (decision !== "skip-no-youtube") {
-      log(`▸ thumbnail: skipped (${thumbnailSkipReason(decision, args.portraitPath)}) — frame-grab cover stands`);
+      log(
+        `▸ thumbnail: skipped (${thumbnailSkipReason(decision, args.portraitPath)}) — frame-grab cover stands`,
+      );
     }
     return undefined;
   }
@@ -295,7 +306,14 @@ export async function thumbnailStep(args: ThumbnailStepArgs): Promise<ThumbnailS
   if (!concept) return undefined;
 
   const portraitBytes = await readFile(args.portraitPath!);
-  const imageCache = await ensureThumbnailImageCache(args, concept, portraitBytes, mimeType, generate, log);
+  const imageCache = await ensureThumbnailImageCache(
+    args,
+    concept,
+    portraitBytes,
+    mimeType,
+    generate,
+    log,
+  );
   if (!imageCache) return undefined;
 
   const dest = artifactPath(args.outPath, ".thumbnail.png");

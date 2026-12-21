@@ -15,16 +15,8 @@ import {
   resumeRenderState,
   type RenderState,
 } from "./renderStatus";
-import {
-  migrateLoadedDoc,
-  renderLossNotices,
-  vanishedCaptionEdits,
-} from "./captionAnchors";
-import {
-  anchored,
-  reportCaptionMigrationLoss,
-  type RawRenderProps,
-} from "./appTypes";
+import { migrateLoadedDoc, renderLossNotices, vanishedCaptionEdits } from "./captionAnchors";
+import { anchored, reportCaptionMigrationLoss, type RawRenderProps } from "./appTypes";
 import type { AppBaseState } from "./useAppBaseState";
 
 interface RawTranscriptBody {
@@ -73,10 +65,10 @@ async function postRetranscribeRange(
   srcIn: number,
   srcOut: number,
 ): Promise<{ fromMs: number; toMs: number }[] | null> {
-  const res = await fetchJsonResponse<{ ok?: boolean; mapping?: { fromMs: number; toMs: number }[] }>(
-    "/api/retranscribe-range",
-    { method: "POST", body: JSON.stringify({ srcIn, srcOut }) },
-  );
+  const res = await fetchJsonResponse<{
+    ok?: boolean;
+    mapping?: { fromMs: number; toMs: number }[];
+  }>("/api/retranscribe-range", { method: "POST", body: JSON.stringify({ srcIn, srcOut }) });
   return extractRetranscribeMapping(res);
 }
 
@@ -110,7 +102,14 @@ function applyRenderReloadOverrides(
   overrides: OverrideDoc | undefined,
   props: RawRenderProps,
 ): void {
-  const { captionsRef, setRenderCaptionLoss, setCaptionMigrationLoss, setDirtyDiscardedNotice, editsDirtyRef, edits } = b;
+  const {
+    captionsRef,
+    setRenderCaptionLoss,
+    setCaptionMigrationLoss,
+    setDirtyDiscardedNotice,
+    editsDirtyRef,
+    edits,
+  } = b;
   const reload = renderCompleteReload(overrides, editsDirtyRef.current);
   if (reload.load) {
     const before = captionsRef.current;
@@ -215,13 +214,53 @@ async function runRenderPollTick(
 }
 
 function loadAuxiliaryProjectEndpoints(b: AppBaseState): void {
-  void fetch("/api/usage").then(async (r) => b.setRunInfo(r.ok ? ((await r.json()) as RunInfo) : null)).catch(() => b.setRunInfo(null));
-  void fetch("/api/cleanup").then(async (r) => b.setCleanupCutlist(r.ok ? (((await r.json()) as { cutlist?: Segment[] }).cutlist ?? []) : [])).catch(() => b.setCleanupCutlist([]));
-  void fetchNormalizedTranscript().then((doc) => b.setTranscriptDoc(doc)).catch(() => b.setTranscriptDoc(null));
-  void fetch("/api/sfx/plan").then(async (r) => b.setSfxPlan(r.ok ? ((await r.json()) as { sfx: SfxPlan | null; words: { text: string; start: number; end: number }[] | null }) : { sfx: null, words: null })).catch(() => b.setSfxPlan({ sfx: null, words: null }));
-  void fetch("/api/sfx/library").then(async (r) => b.setSfxLibrary(r.ok ? (((await r.json()) as { sounds?: SfxLibrarySound[] }).sounds ?? []) : [])).catch(() => b.setSfxLibrary([]));
-  void fetch("/api/overlays/plan").then(async (r) => b.setOverlayPlan(r.ok ? ((await r.json()) as { overlays: OverlayPlan | null; words: { text: string; start: number; end: number }[] | null }) : { overlays: null, words: null })).catch(() => b.setOverlayPlan({ overlays: null, words: null }));
-  void fetch("/api/luts").then(async (r) => b.setLutMenu(r.ok ? ((await r.json()) as LutMenu) : EMPTY_LUT_MENU)).catch(() => b.setLutMenu(EMPTY_LUT_MENU));
+  void fetch("/api/usage")
+    .then(async (r) => b.setRunInfo(r.ok ? ((await r.json()) as RunInfo) : null))
+    .catch(() => b.setRunInfo(null));
+  void fetch("/api/cleanup")
+    .then(async (r) =>
+      b.setCleanupCutlist(
+        r.ok ? (((await r.json()) as { cutlist?: Segment[] }).cutlist ?? []) : [],
+      ),
+    )
+    .catch(() => b.setCleanupCutlist([]));
+  void fetchNormalizedTranscript()
+    .then((doc) => b.setTranscriptDoc(doc))
+    .catch(() => b.setTranscriptDoc(null));
+  void fetch("/api/sfx/plan")
+    .then(async (r) =>
+      b.setSfxPlan(
+        r.ok
+          ? ((await r.json()) as {
+              sfx: SfxPlan | null;
+              words: { text: string; start: number; end: number }[] | null;
+            })
+          : { sfx: null, words: null },
+      ),
+    )
+    .catch(() => b.setSfxPlan({ sfx: null, words: null }));
+  void fetch("/api/sfx/library")
+    .then(async (r) =>
+      b.setSfxLibrary(
+        r.ok ? (((await r.json()) as { sounds?: SfxLibrarySound[] }).sounds ?? []) : [],
+      ),
+    )
+    .catch(() => b.setSfxLibrary([]));
+  void fetch("/api/overlays/plan")
+    .then(async (r) =>
+      b.setOverlayPlan(
+        r.ok
+          ? ((await r.json()) as {
+              overlays: OverlayPlan | null;
+              words: { text: string; start: number; end: number }[] | null;
+            })
+          : { overlays: null, words: null },
+      ),
+    )
+    .catch(() => b.setOverlayPlan({ overlays: null, words: null }));
+  void fetch("/api/luts")
+    .then(async (r) => b.setLutMenu(r.ok ? ((await r.json()) as LutMenu) : EMPTY_LUT_MENU))
+    .catch(() => b.setLutMenu(EMPTY_LUT_MENU));
 }
 
 function applyResumedRenderState(
@@ -344,7 +383,17 @@ function resetStateForProjectSwitch(b: AppBaseState): void {
 }
 
 export function useAppProductionLoader(b: AppBaseState) {
-  const { edits, setTranscriptDoc, setError, setPlaying, setRate, playing, rate, playerRef, stageAreaEl } = b;
+  const {
+    edits,
+    setTranscriptDoc,
+    setError,
+    setPlaying,
+    setRate,
+    playing,
+    rate,
+    playerRef,
+    stageAreaEl,
+  } = b;
   const retranscribeBusy = useRef(false);
   const renderPollRef = useRef<number | null>(null);
 
@@ -370,7 +419,7 @@ export function useAppProductionLoader(b: AppBaseState) {
 
   useEffect(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player) return undefined;
     const onPlay = () => setPlaying(true);
     const onPause = () => setPlaying(false);
     player.addEventListener("play", onPlay);
@@ -386,10 +435,10 @@ export function useAppProductionLoader(b: AppBaseState) {
     baseRef.current = b;
   });
 
-  const beginRenderPoll = useCallback(() => {
+  const beginRenderPoll = useCallback(function startRenderPoll() {
     if (renderPollRef.current !== null) return;
     const poll = window.setInterval(() => {
-      void runRenderPollTick(baseRef.current, renderPollRef, beginRenderPoll);
+      void runRenderPollTick(baseRef.current, renderPollRef, startRenderPoll);
     }, 1000);
     renderPollRef.current = poll;
   }, []);

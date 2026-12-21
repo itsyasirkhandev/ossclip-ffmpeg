@@ -1,7 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
 import { type IncomingMessage } from "node:http";
-import { join } from "node:path";
 import { z } from "zod/v4";
 import {
   PLATFORM_DURATION_CAPS_SEC,
@@ -22,12 +20,7 @@ import {
 } from "@clipyk/core";
 import { recordedOutPath } from "./cover";
 import { lastFlagValue } from "./thumbnail-panel";
-import {
-  YOUTUBE_PRIVACIES,
-  buildPublishPosts,
-  readPublishReceipt,
-  type DeliveryMode,
-} from "./publish";
+import { YOUTUBE_PRIVACIES, buildPublishPosts, readPublishReceipt } from "./publish";
 import {
   buildDeliverySource,
   encodeCappedVariants,
@@ -56,9 +49,15 @@ async function probeDurationLenient(ctx: EditContext, out: string | null): Promi
 }
 
 async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   const configured = ctx.resolvePublishConfig();
-  if (!configured.ok) return send(200, { configured: false, reason: configured.message });
+  if (!configured.ok) {
+    send(200, { configured: false, reason: configured.message });
+    return;
+  }
   const cmd = await ctx.readCommandRecord();
   const out = cmd ? recordedOutPath(cmd) : null;
   const [pack, durationSec] = await Promise.all([
@@ -96,7 +95,9 @@ async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
   }
 }
 
-function parsePublishWhen(at: string | undefined): { ok: true; when: PublishWhen } | { ok: false; error: string } {
+function parsePublishWhen(
+  at: string | undefined,
+): { ok: true; when: PublishWhen } | { ok: false; error: string } {
   if (at === undefined) return { ok: true, when: { kind: "now" } };
   const ms = Date.parse(at);
   if (Number.isNaN(ms)) return { ok: false, error: `not an ISO-8601 time: "${at}"` };
@@ -124,8 +125,14 @@ async function encodeServerDeliveryFiles(
       onProgress: (p) => {
         ctx.publishProgress = {
           phase: "encoding",
-          pct: p.outTimeSec !== undefined && duration > 0 ? Math.min(100, Math.round((p.outTimeSec / duration) * 100)) : null,
-          etaSec: p.outTimeSec !== undefined && p.speed !== undefined ? encodeEta(duration, p.outTimeSec, p.speed) : null,
+          pct:
+            p.outTimeSec !== undefined && duration > 0
+              ? Math.min(100, Math.round((p.outTimeSec / duration) * 100))
+              : null,
+          etaSec:
+            p.outTimeSec !== undefined && p.speed !== undefined
+              ? encodeEta(duration, p.outTimeSec, p.speed)
+              : null,
           speed: p.speed ?? null,
           file: currentFile,
         };
@@ -175,7 +182,10 @@ async function resolvePublishTargetsAndCaps(
     return hit;
   });
   const masterProbe = await (ctx.opts.probeVideo ?? probe)(ctx.publishTools(), out);
-  const { kept: afterDuration, dropped } = applyServerDurationCaps(initialPicked, masterProbe.duration);
+  const { kept: afterDuration, dropped } = applyServerDurationCaps(
+    initialPicked,
+    masterProbe.duration,
+  );
   if (afterDuration.length === 0) {
     return {
       ok: false,
@@ -184,10 +194,16 @@ async function resolvePublishTargetsAndCaps(
     };
   }
   const src = await buildDeliverySource(out, masterProbe);
-  const filtered = filterSizeCapTargets(afterDuration, src, (data.delivery ?? "auto") as DeliveryMode);
+  const filtered = filterSizeCapTargets(afterDuration, src, data.delivery ?? "auto");
   for (const u of filtered.unattainable) {
     for (const t of u.group) {
-      dropped.push({ id: t.id, provider: t.provider, name: t.name, sizeCapBytes: u.capBytes, reason: "size" });
+      dropped.push({
+        id: t.id,
+        provider: t.provider,
+        name: t.name,
+        sizeCapBytes: u.capBytes,
+        reason: "size",
+      });
     }
   }
   if (filtered.picked.length === 0) {
@@ -197,7 +213,13 @@ async function resolvePublishTargetsAndCaps(
       dropped,
     };
   }
-  return { ok: true, picked: filtered.picked, capGroups: filtered.capGroups, dropped, duration: masterProbe.duration };
+  return {
+    ok: true,
+    picked: filtered.picked,
+    capGroups: filtered.capGroups,
+    dropped,
+    duration: masterProbe.duration,
+  };
 }
 
 async function executePostPublish(
@@ -216,15 +238,27 @@ async function executePostPublish(
     fetchImpl: ctx.opts.publishFetch,
   });
   const capRes = await resolvePublishTargetsAndCaps(ctx, provider, data, out);
-  if (!capRes.ok) return send(412, { error: capRes.error, dropped: capRes.dropped });
+  if (!capRes.ok) {
+    send(412, { error: capRes.error, dropped: capRes.dropped });
+    return;
+  }
 
-  const posts = buildPublishPosts(pack, capRes.picked, {
-    ...(data.youtubePrivacy !== undefined ? { youtubePrivacy: data.youtubePrivacy } : {}),
-  }).map((p) => ({ ...p, caption: data.captions?.[p.target.id] ?? p.caption }));
+  const posts = buildPublishPosts(
+    pack,
+    capRes.picked,
+    data.youtubePrivacy !== undefined ? { youtubePrivacy: data.youtubePrivacy } : {},
+  ).map((p) => ({ ...p, caption: data.captions?.[p.target.id] ?? p.caption }));
   const { uploadPath, cappedPaths } =
     data.delivery === "master"
       ? { uploadPath: out, cappedPaths: new Map<number, string>() }
-      : await encodeServerDeliveryFiles(ctx, wd, ctx.publishTools(), out, capRes.duration, capRes.capGroups);
+      : await encodeServerDeliveryFiles(
+          ctx,
+          wd,
+          ctx.publishTools(),
+          out,
+          capRes.duration,
+          capRes.capGroups,
+        );
   ctx.publishProgress = { phase: "uploading", pct: null, etaSec: null, speed: null, file: null };
   const result = await publishAndWriteReceipt(provider, wd, {
     videoPath: uploadPath,
@@ -238,40 +272,81 @@ async function executePostPublish(
 async function checkPostPublishArtifacts(
   ctx: EditContext,
   force: boolean | undefined,
-): Promise<{ ok: false; code: number; body: Record<string, unknown> } | { ok: true; out: string; pack: YoutubePack }> {
+): Promise<
+  | { ok: false; code: number; body: Record<string, unknown> }
+  | { ok: true; out: string; pack: YoutubePack }
+> {
   const cmd = await ctx.readCommandRecord();
   const out = cmd ? recordedOutPath(cmd) : null;
   if (out === null || !existsSync(out)) {
-    return { ok: false, code: 412, body: { error: "no finished render to publish — render first" } };
+    return {
+      ok: false,
+      code: 412,
+      body: { error: "no finished render to publish — render first" },
+    };
   }
   const pack = await ctx.currentYoutubePack();
   if (pack === null) {
-    return { ok: false, code: 412, body: { error: "no YouTube pack — approve one in the SEO panel first" } };
+    return {
+      ok: false,
+      code: 412,
+      body: { error: "no YouTube pack — approve one in the SEO panel first" },
+    };
   }
   const receipt = await readPublishReceipt(ctx.workdir!);
   if (receipt !== null && force !== true) {
     return {
       ok: false,
       code: 412,
-      body: { error: `already published on ${receipt.publishedAt} — pass force to publish again`, receipt },
+      body: {
+        error: `already published on ${receipt.publishedAt} — pass force to publish again`,
+        receipt,
+      },
     };
   }
   return { ok: true, out, pack };
 }
 
-async function handlePostPublish(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+async function handlePostPublish(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   const configured = ctx.resolvePublishConfig();
-  if (!configured.ok) return send(412, { error: configured.message });
+  if (!configured.ok) {
+    send(412, { error: configured.message });
+    return;
+  }
   const parsed = PublishBodySchema.safeParse(await readRequestJson(req));
-  if (!parsed.success) return send(400, { error: parsed.error.message });
+  if (!parsed.success) {
+    send(400, { error: parsed.error.message });
+    return;
+  }
   const whenRes = parsePublishWhen(parsed.data.at);
-  if (!whenRes.ok) return send(400, { error: whenRes.error });
+  if (!whenRes.ok) {
+    send(400, { error: whenRes.error });
+    return;
+  }
 
   const artifacts = await checkPostPublishArtifacts(ctx, parsed.data.force);
-  if (!artifacts.ok) return send(artifacts.code, artifacts.body);
+  if (!artifacts.ok) {
+    send(artifacts.code, artifacts.body);
+    return;
+  }
   try {
-    await executePostPublish(ctx, configured, parsed.data, whenRes.when, artifacts.out, artifacts.pack, send);
+    await executePostPublish(
+      ctx,
+      configured,
+      parsed.data,
+      whenRes.when,
+      artifacts.out,
+      artifacts.pack,
+      send,
+    );
   } catch (err) {
     send(502, { error: err instanceof Error ? err.message : String(err) });
   } finally {
@@ -304,29 +379,59 @@ async function runCaptionRegeneration(
       charCap: captionCap(data.network),
     }),
   );
-  if (!result.ok) return send(200, { ok: false, error: result.error });
+  if (!result.ok) {
+    send(200, { ok: false, error: result.error });
+    return;
+  }
   const notes = [...new Set(ungroundedTokens(result.value, transcript, speaker))].map(
     (token) => `⚠ grounding: "${token}" — not in the take`,
   );
-  send(200, { ok: true, caption: result.value, usage: formatUsageLine(llm.provider.usage, result.pricing), notes });
+  send(200, {
+    ok: true,
+    caption: result.value,
+    usage: formatUsageLine(llm.provider.usage, result.pricing),
+    notes,
+  });
 }
 
-async function handleRegenerateCaption(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
-  if (ctx.captionRegenBusy) return send(409, { error: "a caption regeneration is already running" });
+async function handleRegenerateCaption(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
+  if (ctx.captionRegenBusy) {
+    send(409, { error: "a caption regeneration is already running" });
+    return;
+  }
   const parsed = z
-    .object({ network: z.string().min(1), instruction: z.string().min(1), currentCaption: z.string() })
+    .object({
+      network: z.string().min(1),
+      instruction: z.string().min(1),
+      currentCaption: z.string(),
+    })
     .safeParse(await readRequestJson(req));
-  if (!parsed.success) return send(400, { error: parsed.error.message });
+  if (!parsed.success) {
+    send(400, { error: parsed.error.message });
+    return;
+  }
   const transcript = await readTranscriptForCaptionRegen(ctx, ctx.workdir);
   if (transcript === null) {
-    return send(412, {
-      error: "no transcript in this workdir — the rewrite would have nothing to ground against; re-run `clipyk produce`.",
+    send(412, {
+      error:
+        "no transcript in this workdir — the rewrite would have nothing to ground against; re-run `clipyk produce`.",
     });
+    return;
   }
   const cmd = await ctx.readCommandRecord();
   const llm = await ctx.resolveLlmRegenProvider(cmd);
-  if (!llm.ok) return send(412, { error: llm.error });
+  if (!llm.ok) {
+    send(412, { error: llm.error });
+    return;
+  }
 
   ctx.captionRegenBusy = true;
   try {
@@ -337,7 +442,11 @@ async function handleRegenerateCaption(ctx: EditContext, req: IncomingMessage, s
   }
 }
 
-type PublishHandler = (ctx: EditContext, req: IncomingMessage, send: SendFn) => Promise<void> | void;
+type PublishHandler = (
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+) => Promise<void> | void;
 
 const PUBLISH_ROUTES: Record<string, PublishHandler> = {
   "GET /api/publish": (ctx, _req, send) => handleGetPublish(ctx, send),

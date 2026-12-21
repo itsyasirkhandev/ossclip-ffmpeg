@@ -157,8 +157,8 @@ describe("detectRedactions", () => {
     ];
 
     let callIdx = 0;
-    const terminate = vi.fn(async () => ({}));
-    const recognize = vi.fn(async () => ({
+    const terminate = vi.fn<() => Promise<unknown>>(async () => ({}));
+    const recognize = vi.fn<() => Promise<{ data: (typeof pagesByCall)[number] }>>(async () => ({
       data: pagesByCall[callIdx++]!,
     }));
 
@@ -244,7 +244,7 @@ describe("detectRedactions", () => {
 
   it("caches OCR observations and handles cache hit, option-change re-match, and cache miss", async () => {
     stubFfmpegFrames([makePngHeader(1000, 500)]);
-    const createOcrWorker = vi.fn(async (): Promise<OcrWorkerLike> => ({
+    const createOcrWorker = vi.fn<() => Promise<OcrWorkerLike>>(async () => ({
       recognize: async () => ({
         data: {
           blocks: [
@@ -385,7 +385,7 @@ describe("detectRedactions", () => {
 
     // 3. worker.recognize failure on all frames -> terminates worker, no cache written
     stubFfmpegFrames([makePngHeader(1000, 500)]);
-    const terminate = vi.fn(async () => ({}));
+    const terminate = vi.fn<() => Promise<unknown>>(async () => ({}));
     const recFail = await detectRedactions(
       { ffmpegPath: "ffmpeg" },
       "/fake/video.mp4",

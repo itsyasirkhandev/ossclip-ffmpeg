@@ -98,6 +98,10 @@ export function easeZoomProgress(rawP: number, easing: ZoomEasing): number {
       return Math.max(0, springCurve(p, 5.2, 1.35));
     case "bouncy-spring":
       return Math.max(0, springCurve(p, 3.6, 2.35));
+    default: {
+      const exhaustive: never = easing;
+      return exhaustive;
+    }
   }
 }
 
@@ -149,7 +153,10 @@ export function generateAutoZoomRegions(
   let lastEnd = -1;
   for (const cue of sourceList) {
     const startSec = Math.max(0, Math.round(cue.startSec * 100) / 100);
-    const endSec = Math.min(durationSec, Math.round(Math.min(cue.endSec, startSec + 3.0) * 100) / 100);
+    const endSec = Math.min(
+      durationSec,
+      Math.round(Math.min(cue.endSec, startSec + 3.0) * 100) / 100,
+    );
     if (endSec - startSec < 0.8 || startSec < lastEnd + 0.5) continue;
     out.push({
       id: `auto-zoom-${out.length + 1}`,

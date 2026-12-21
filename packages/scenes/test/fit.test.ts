@@ -234,11 +234,9 @@ describe("fill contract (FINDINGS §23)", () => {
         const slot = slotOf(id);
         const k = fitScale(id, set[id], slot);
         const minWidth = estimateMinWidthPx(id, set[id]);
-        if (minWidth > 0) {
-          expect(minWidth * k, `${id} overflows its slot horizontally`).toBeLessThanOrEqual(
-            slot.widthPx + 1,
-          );
-        }
+        expect(minWidth * k, `${id} overflows its slot horizontally`).toBeLessThanOrEqual(
+          slot.widthPx + 1,
+        );
       }
     }
   });

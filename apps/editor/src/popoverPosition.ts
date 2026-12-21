@@ -61,7 +61,9 @@ function trySidePlacement(
     return fits ? { top: Math.round(belowTop), placement: "below" } : null;
   }
   const fits = aboveTop >= margin && aboveTop + effectiveHeight <= viewportHeight - margin;
-  return fits && popoverHeight <= effectiveHeight ? { top: Math.round(aboveTop), placement: "above" } : null;
+  return fits && popoverHeight <= effectiveHeight
+    ? { top: Math.round(aboveTop), placement: "above" }
+    : null;
 }
 
 function resolveVerticalPosition(
@@ -102,7 +104,8 @@ function resolveVerticalPosition(
   const maxTop = Math.max(margin, viewportHeight - margin - effectiveHeight);
   const spaceAbove = anchor.top - gap - margin;
   const spaceBelow = viewportHeight - margin - belowTop;
-  const target = preferredSide === "above" && spaceAbove >= spaceBelow ? margin : Math.min(belowTop, maxTop);
+  const target =
+    preferredSide === "above" && spaceAbove >= spaceBelow ? margin : Math.min(belowTop, maxTop);
   return {
     top: Math.round(Math.max(margin, Math.min(target, maxTop))),
     placement: "clamped",
@@ -120,7 +123,13 @@ export function computePopoverPosition(input: PopoverPositionInput): PopoverPosi
   const effectiveWidth = Math.min(input.popover.width, maxWidth);
   const effectiveHeight = Math.min(input.popover.height, maxHeight);
 
-  const left = resolveHorizontalPosition(input.anchor, effectiveWidth, input.viewport.width, align, margin);
+  const left = resolveHorizontalPosition(
+    input.anchor,
+    effectiveWidth,
+    input.viewport.width,
+    align,
+    margin,
+  );
   const { top, placement } = resolveVerticalPosition(
     input.anchor,
     input.popover.height,
@@ -210,7 +219,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
     }
     if (!options.open) {
       setPos(null);
-      return;
+      return undefined;
     }
     const update = () => {
       const target = elRef.current;
@@ -223,8 +232,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
     if (options.listenScroll) {
       window.addEventListener("scroll", update, true);
     }
-    const observer =
-      typeof ResizeObserver === "function" && el ? new ResizeObserver(update) : null;
+    const observer = typeof ResizeObserver === "function" && el ? new ResizeObserver(update) : null;
     observer?.observe(el!);
     return () => {
       observer?.disconnect();
@@ -236,6 +244,8 @@ export function usePopoverMeasure<T extends HTMLElement>(
         syncTopLayerPopover(el, false);
       }
     };
+    // Caller-supplied dependency list is intentionally forwarded to useLayoutEffect.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [elRef, options.open, options.topLayer, options.listenScroll, ...deps]);
 
   return pos;

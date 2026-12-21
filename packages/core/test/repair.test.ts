@@ -64,15 +64,15 @@ describe("applyRepairs — accepts genuine mishearings", () => {
   });
 });
 
-describe("applyRepairs — refuses everything that is not a mishearing", () => {
-  const reject = (repair: Parameters<typeof applyRepairs>[1][number], t = heardTake) => {
-    const { transcript, applied } = applyRepairs(t, [repair]);
-    expect(applied[0]!.applied).toBe(false);
-    expect(applied[0]!.rejected).toBeTruthy();
-    expect(transcript.words.map((w) => w.text)).toEqual(t.words.map((w) => w.text));
-    return applied[0]!.rejected!;
-  };
+const reject = (repair: Parameters<typeof applyRepairs>[1][number], t = heardTake) => {
+  const { transcript, applied } = applyRepairs(t, [repair]);
+  expect(applied[0]!.applied).toBe(false);
+  expect(applied[0]!.rejected).toBeTruthy();
+  expect(transcript.words.map((w) => w.text)).toEqual(t.words.map((w) => w.text));
+  return applied[0]!.rejected!;
+};
 
+describe("applyRepairs — refuses everything that is not a mishearing", () => {
   it("refuses a paraphrase that sounds nothing like the span", () => {
     expect(reject({ startWord: 1, endWord: 2, heard: "coach and", correction: "revenue" })).toMatch(
       /sound|length/,
@@ -125,16 +125,16 @@ describe("repairTranscript", () => {
   });
 });
 
-describe("reconcileCopy — the overlay and the captions must agree (§21)", () => {
-  const scene = (props: Record<string, unknown>, endWord: number): Scene => ({
-    id: "s0",
-    anchor: { startWord: 0, endWord },
-    layout: "video-top",
-    component: "StatCard",
-    props,
-    overrides: {},
-  });
+const scene = (props: Record<string, unknown>, endWord: number): Scene => ({
+  id: "s0",
+  anchor: { startWord: 0, endWord },
+  layout: "video-top",
+  component: "StatCard",
+  props,
+  overrides: {},
+});
 
+describe("reconcileCopy — the overlay and the captions must agree (§21)", () => {
   it("corrects the caption toward the graphic: 'text' → 'Tax'", () => {
     const t = mk(["the", "orchestration", "text", "is", "real"]);
     const { transcript, applied } = reconcileCopy(t, [
@@ -247,8 +247,9 @@ describe("non-Latin transcripts (2026-08-18 Urdu field case)", () => {
   });
 });
 
+const words = (...t: string[]) => t.map((text, i) => ({ text, start: i, end: i + 0.9 }));
+
 describe("replayStoredRepairs (the editor's view of what produce rendered)", () => {
-  const words = (...t: string[]) => t.map((text, i) => ({ text, start: i, end: i + 0.9 }));
   const tr = (...t: string[]) => ({ language: "en", words: words(...t) });
 
   it("replays a stored repair the rewrite gates would refuse — produce already applied it", () => {
@@ -303,9 +304,10 @@ describe("replayStoredRepairs (the editor's view of what produce rendered)", () 
   });
 });
 
+const w = (...t: string[]) => t.map((text) => ({ text }));
+
 describe("captionWordsDiffer", () => {
   it("is false only for the same texts in the same order", () => {
-    const w = (...t: string[]) => t.map((text) => ({ text }));
     expect(captionWordsDiffer(w("a", "b"), w("a", "b"))).toBe(false);
     expect(captionWordsDiffer(w("a", "b"), w("a", "B"))).toBe(true);
     expect(captionWordsDiffer(w("a", "b"), w("a", "b", "c"))).toBe(true);

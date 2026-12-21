@@ -95,6 +95,8 @@ describe("applyWindowsOnLastRenderClock — the fallback chain's window layer", 
   });
 });
 
+const texts = (lines: CaptionLine[]): string[] => lines.flatMap((l) => l.words.map((w) => w.text));
+
 describe("rebuildCaptionTrack over revived material", () => {
   /** The last render cut source 5..7; the veto puts it back. */
   const proposal: Segment[] = [
@@ -116,8 +118,6 @@ describe("rebuildCaptionTrack over revived material", () => {
       { text: "late", start: 8, end: 8.3 },
     ],
   };
-  const texts = (lines: CaptionLine[]): string[] =>
-    lines.flatMap((l) => l.words.map((w) => w.text));
   const doc = OverrideDocSchema.parse({});
 
   it("the OLD clock genuinely cannot see the revived word — the bug this closes", () => {

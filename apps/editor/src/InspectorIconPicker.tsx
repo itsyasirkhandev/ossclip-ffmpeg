@@ -254,7 +254,7 @@ export const InspectorIconPicker: React.FC<{
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) return undefined;
     let active = true;
     setLoadingLib(true);
     void fetchOverlayLibrary()

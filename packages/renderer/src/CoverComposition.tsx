@@ -81,44 +81,43 @@ const CoverBannerOverlay: React.FC<{
       gap={24}
       gradient="linear-gradient(180deg, rgba(0,0,0,0.15) 0%, rgba(0,0,0,0.55) 100%)"
     >
+      <div
+        style={{
+          background: theme.fg,
+          color: theme.bg,
+          padding: `${fontSize * 0.32}px ${fontSize * 0.42}px`,
+          borderRadius: theme.radiusPx,
+          fontFamily: theme.fontDisplay,
+          fontSize,
+          fontWeight: 900,
+          lineHeight: 1.04,
+          letterSpacing: "-0.01em",
+          textTransform: "uppercase",
+          textAlign: "center",
+          textWrap: "balance",
+          maxWidth: landscape ? "72%" : "100%",
+        }}
+      >
+        {text}
+      </div>
+      {byline ? (
         <div
           style={{
-            background: theme.fg,
-            color: theme.bg,
-            padding: `${fontSize * 0.32}px ${fontSize * 0.42}px`,
-            borderRadius: theme.radiusPx,
+            color: theme.fg,
             fontFamily: theme.fontDisplay,
-            fontSize,
-            fontWeight: 900,
-            lineHeight: 1.04,
-            letterSpacing: "-0.01em",
+            fontSize: Math.round(34 * (Math.min(outFrame.width, outFrame.height) / 1080)),
+            fontWeight: 800,
+            letterSpacing: "0.18em",
             textTransform: "uppercase",
-            textAlign: "center",
-            textWrap: "balance",
-            maxWidth: landscape ? "72%" : "100%",
+            textShadow: "0 2px 18px rgba(0,0,0,0.7)",
           }}
         >
-          {text}
+          {byline}
         </div>
-        {byline ? (
-          <div
-            style={{
-              color: theme.fg,
-              fontFamily: theme.fontDisplay,
-              fontSize: Math.round(34 * (Math.min(outFrame.width, outFrame.height) / 1080)),
-              fontWeight: 800,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              textShadow: "0 2px 18px rgba(0,0,0,0.7)",
-            }}
-          >
-            {byline}
-          </div>
-        ) : null}
+      ) : null}
     </CoverOverlayContainer>
   );
 };
-
 
 const COVER_PILL_RED = "#EF231A";
 
@@ -138,60 +137,62 @@ const CoverPillOverlay: React.FC<{
       gap={gap}
       gradient="linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.38) 100%)"
     >
-        {top ? (
-          <div
-            style={{
-              color: "#FFFFFF",
-              fontFamily: theme.fontDisplay,
-              fontSize: topFontSize,
-              fontWeight: 900,
-              lineHeight: 1.04,
-              letterSpacing: "-0.02em",
-              textAlign: "center",
-              textShadow: "0 4px 22px rgba(0,0,0,0.72), 0 1px 4px rgba(0,0,0,0.85)",
-              maxWidth: "100%",
-            }}
-          >
-            {top}
-          </div>
-        ) : null}
+      {top ? (
         <div
           style={{
-            backgroundColor: COVER_PILL_RED,
             color: "#FFFFFF",
-            padding: `${Math.round(pillFontSize * 0.22)}px ${Math.round(pillFontSize * 0.56)}px`,
-            borderRadius: 999,
             fontFamily: theme.fontDisplay,
-            fontSize: pillFontSize,
+            fontSize: topFontSize,
             fontWeight: 900,
-            lineHeight: 1,
-            letterSpacing: "-0.01em",
-            textTransform: "uppercase",
+            lineHeight: 1.04,
+            letterSpacing: "-0.02em",
             textAlign: "center",
-            border: "1px solid rgba(255,255,255,0.22)",
-            boxShadow: "0 12px 30px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.28)",
+            textShadow: "0 4px 22px rgba(0,0,0,0.72), 0 1px 4px rgba(0,0,0,0.85)",
+            maxWidth: "100%",
           }}
         >
-          {pill}
+          {top}
         </div>
-        {byline ? (
-          <div
-            style={{
-              color: theme.fg,
-              fontFamily: theme.fontDisplay,
-              fontSize: Math.round(34 * scale),
-              fontWeight: 800,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              textShadow: "0 2px 18px rgba(0,0,0,0.7)",
-            }}
-          >
-            {byline}
-          </div>
-        ) : null}
+      ) : null}
+      <div
+        style={{
+          backgroundColor: COVER_PILL_RED,
+          color: "#FFFFFF",
+          padding: `${Math.round(pillFontSize * 0.22)}px ${Math.round(pillFontSize * 0.56)}px`,
+          borderRadius: 999,
+          fontFamily: theme.fontDisplay,
+          fontSize: pillFontSize,
+          fontWeight: 900,
+          lineHeight: 1,
+          letterSpacing: "-0.01em",
+          textTransform: "uppercase",
+          textAlign: "center",
+          border: "1px solid rgba(255,255,255,0.22)",
+          boxShadow: "0 12px 30px rgba(0,0,0,0.55), inset 0 2px 3px rgba(255,255,255,0.28)",
+        }}
+      >
+        {pill}
+      </div>
+      {byline ? (
+        <div
+          style={{
+            color: theme.fg,
+            fontFamily: theme.fontDisplay,
+            fontSize: Math.round(34 * scale),
+            fontWeight: 800,
+            letterSpacing: "0.18em",
+            textTransform: "uppercase",
+            textShadow: "0 2px 18px rgba(0,0,0,0.7)",
+          }}
+        >
+          {byline}
+        </div>
+      ) : null}
     </CoverOverlayContainer>
   );
 };
+
+const DEFAULT_COVER_FRAME = { width: 1080, height: 1920 };
 
 export const CoverComposition: React.FC<CoverCompProps> = ({
   frameFileName,
@@ -199,7 +200,7 @@ export const CoverComposition: React.FC<CoverCompProps> = ({
   theme,
   byline,
   face,
-  frame: outFrame = { width: 1080, height: 1920 },
+  frame: outFrame = DEFAULT_COVER_FRAME,
   style = "banner",
 }) => {
   const { words, fontSize, rect } = coverBannerMetrics(text, outFrame, face);

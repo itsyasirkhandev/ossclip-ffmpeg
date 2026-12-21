@@ -120,7 +120,7 @@ function normalizeLoadedChunks(chunks: RenderChunk[]): RenderChunk[] {
 }
 
 function collectReadyPaths(chunks: readonly RenderChunk[]): string[] {
-  const ordered = [...chunks].sort((a, b) => a.index - b.index);
+  const ordered = [...chunks].toSorted((a, b) => a.index - b.index);
   const paths: string[] = [];
   let notReadyCount = 0;
 
@@ -144,7 +144,7 @@ export class ChunkRenderWorker {
   private readonly sourceVideoPath: string;
   private durationSec: number;
   private readonly renderChunk: ChunkRenderFn;
-  private readonly getHashExtra?: () => Promise<unknown> | unknown;
+  private readonly getHashExtra?: () => unknown;
 
   private manifest: ChunkManifest | null = null;
   private lastHashExtraKey: string | undefined = undefined;
@@ -162,7 +162,7 @@ export class ChunkRenderWorker {
     sourceVideoPath: string;
     durationSec: number;
     renderChunk?: ChunkRenderFn;
-    getHashExtra?: () => Promise<unknown> | unknown;
+    getHashExtra?: () => unknown;
   }) {
     this.workdir = opts.workdir;
     this.ffmpegPath = opts.ffmpegPath;
@@ -409,11 +409,7 @@ export class ChunkRenderWorker {
 
   private async renderSingleChunk(chunk: RenderChunk): Promise<void> {
     const expectedHash = chunk.hash;
-    const outPath = join(
-      this.workdir,
-      "chunks",
-      `${chunk.id}-${expectedHash.slice(0, 12)}.mp4`,
-    );
+    const outPath = join(this.workdir, "chunks", `${chunk.id}-${expectedHash.slice(0, 12)}.mp4`);
 
     this.markChunkStatus(chunk.id, expectedHash, "rendering");
     this.activeChunkId = chunk.id;
@@ -491,7 +487,9 @@ async function hashFileOrMissing(filePath: string): Promise<string> {
   }
 }
 
-export async function readChunkHashExtra(workdir: string): Promise<{ props: string; overrides: string }> {
+export async function readChunkHashExtra(
+  workdir: string,
+): Promise<{ props: string; overrides: string }> {
   const [props, overrides] = await Promise.all([
     hashFileOrMissing(join(workdir, "render-props.json")),
     hashFileOrMissing(join(workdir, "overrides.json")),

@@ -28,7 +28,10 @@ import type { SceneOverride } from "./overrides";
 export type SrcRange = { srcIn: number; srcOut: number };
 /** The five look fields (L1). `video` carries `volume` and `autoZoom` too —
  * they are look fields as much as the framing is. */
-export type TakeLook = Pick<SceneOverride, "video" | "pip" | "layout" | "captionY" | "captionScale">;
+export type TakeLook = Pick<
+  SceneOverride,
+  "video" | "pip" | "layout" | "captionY" | "captionScale"
+>;
 export type TakeLookEntry = SrcRange & { look: TakeLook };
 
 // Member order is fixed so one look always serializes one way: deep-equal
@@ -42,7 +45,10 @@ type MsEntry = { a: number; b: number; look: TakeLook };
 const toMs = (sec: number): number => Math.round(sec * 1000);
 const toSec = (ms: number): number => ms / 1000;
 
-function pickMembers<K extends string>(raw: unknown, members: readonly K[]): Partial<Record<K, unknown>> | undefined {
+function pickMembers<K extends string>(
+  raw: unknown,
+  members: readonly K[],
+): Partial<Record<K, unknown>> | undefined {
   if (typeof raw !== "object" || raw === null) return undefined;
   const src = raw as Record<string, unknown>;
   const out: Partial<Record<K, unknown>> = {};
@@ -161,7 +167,7 @@ function parseRawMsEntry(item: unknown): MsEntry | null {
   if (!isRecord(item)) return null;
   const { srcIn, srcOut, look } = item;
   if (!isFiniteNum(srcIn) || !isFiniteNum(srcOut) || !isRecord(look)) return null;
-  return { a: toMs(srcIn), b: toMs(srcOut), look: inScope(look as TakeLook) };
+  return { a: toMs(srcIn), b: toMs(srcOut), look: inScope(look) };
 }
 
 export function normalizeTakeLooks(raw: unknown[]): TakeLookEntry[] {
@@ -339,7 +345,13 @@ export function applyTakeLooks(
   return cues.map((cue) => {
     if (cue.kind !== "plain") return cue;
     const look = lookAt(looks, pieceSourceRanges(cue, map));
-    const { video: _video, pip: _pip, captionY: _captionY, captionScale: _captionScale, ...rest } = cue;
+    const {
+      video: _video,
+      pip: _pip,
+      captionY: _captionY,
+      captionScale: _captionScale,
+      ...rest
+    } = cue;
     return {
       ...rest,
       layout: look.layout ?? "full-bleed",

@@ -23,6 +23,9 @@ import { overridesWriteLine, writeOverrideDoc } from "../src/overrides-write";
  * worth nothing as a backup, and the thing it would overwrite is the only
  * artefact `scene-0@600` can ever be matched from again.
  */
+const doc = (captions: Record<string, { text: string; was: string }>) =>
+  OverrideDocSchema.parse({ splits: [0], captions });
+
 describe("writeOverrideDoc — which write may spend the `.bak` (§137)", () => {
   /** The user's pre-cut save. The only copy of `splits: [0.6]` in existence. */
   const PRE_CUT = JSON.stringify(
@@ -44,9 +47,6 @@ describe("writeOverrideDoc — which write may spend the `.bak` (§137)", () => 
     writeFileSync(`${path}.bak`, PRE_CUT);
     return { path, bak: `${path}.bak` };
   };
-
-  const doc = (captions: Record<string, { text: string; was: string }>) =>
-    OverrideDocSchema.parse({ splits: [0], captions });
 
   it("a caption-only re-anchor writes the doc and leaves the `.bak` byte-identical", async () => {
     // The branch's own marquee scenario: three of the four retypes recovered.

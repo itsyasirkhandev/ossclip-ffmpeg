@@ -11,7 +11,7 @@ const partitionArb = fc
     fc.boolean(),
   )
   .map(([duration, fractions, startKeep]) => {
-    const points = [...new Set(fractions.map((f) => f * duration))].sort((a, b) => a - b);
+    const points = [...new Set(fractions.map((f) => f * duration))].toSorted((a, b) => a - b);
     const bounds = [0, ...points.filter((p) => p > 0 && p < duration), duration];
     const segments: Segment[] = [];
     for (let i = 0; i < bounds.length - 1; i++) {
@@ -53,9 +53,7 @@ describe("TimeMap invariants (property-based)", () => {
             // An output instant at an exact cut boundary has two source
             // preimages, so strict roundtrip is only guaranteed in the interior…
             const interior = t > sp.srcIn && t < sp.srcOut && sp.srcOut - sp.srcIn > 1e-6;
-            if (interior) {
-              expect(map.toSource(out!)).toBeCloseTo(t, 9);
-            }
+            expect(interior ? map.toSource(out!) : t).toBeCloseTo(t, 9);
             // …but the projection identity holds everywhere: whichever preimage
             // toSource picks, it maps back to the same output instant.
             const projected = map.toOutput(map.toSource(out!));
@@ -80,12 +78,12 @@ describe("TimeMap invariants (property-based)", () => {
             prev = out!;
           }
         }
-        for (const s of segments) {
-          if (s.kind === "remove" && s.srcOut - s.srcIn > 1e-6) {
-            const mid = (s.srcIn + s.srcOut) / 2;
-            // Midpoints of removed regions map to null (edges may touch kept spans).
-            expect(map.toOutput(mid)).toBeNull();
-          }
+        for (const s of segments.filter(
+          (seg) => seg.kind === "remove" && seg.srcOut - seg.srcIn > 1e-6,
+        )) {
+          const mid = (s.srcIn + s.srcOut) / 2;
+          // Midpoints of removed regions map to null (edges may touch kept spans).
+          expect(map.toOutput(mid)).toBeNull();
         }
       }),
     );

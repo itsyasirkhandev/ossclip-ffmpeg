@@ -91,9 +91,7 @@ test("dragging a block body moves the scene in time, keeping its duration; a cli
   await page.mouse.up();
 
   // On screen: moved left, same width — a move, not a resize.
-  await expect
-    .poll(async () => (await blockSel.boundingBox())!.x)
-    .toBeLessThan(before.x - 20);
+  await expect.poll(async () => (await blockSel.boundingBox())!.x).toBeLessThan(before.x - 20);
   const after = (await blockSel.boundingBox())!;
   expect(Math.abs(after.width - before.width)).toBeLessThan(2);
   // …and it pinned, exactly like an edge drag would.
@@ -112,7 +110,7 @@ test("dragging a block body moves the scene in time, keeping its duration; a cli
   // went red on CI, and asserting either shape would let a regression back to
   // the output-clock arm pass.
   const timing = doc.scenes[cue.id].timing;
-  expect(Object.keys(timing).sort()).toEqual(["srcEnd", "srcStart"]);
+  expect(Object.keys(timing).toSorted()).toEqual(["srcEnd", "srcStart"]);
   // Comparable against the cue's OUTPUT-clock window only because this
   // project's fixture spans are the identity (the `recut` project rewrites
   // them, and playwright.config.ts serializes it behind everything else).

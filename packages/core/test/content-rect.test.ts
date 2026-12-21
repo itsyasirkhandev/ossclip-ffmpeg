@@ -86,14 +86,14 @@ describe("stableContentRect (PLAN Task 7)", () => {
   });
 });
 
+const at = (rects: Array<{ x: number; y: number; w: number; h: number }>, step = 1) =>
+  rects.map((r, i) => ({ ...r, tSec: i * step }));
+
 describe("contentRectTimeline (PLAN Task C — mixed framing)", () => {
   const W = 1440;
   const H = 2560;
   const BOX = { x: 0, y: 876, w: W, h: 808 };
   const FULL = { x: 0, y: 0, w: W, h: H };
-
-  const at = (rects: Array<{ x: number; y: number; w: number; h: number }>, step = 1) =>
-    rects.map((r, i) => ({ ...r, tSec: i * step }));
 
   it("splits a source whose framing changes mid-take", () => {
     const timeline = contentRectTimeline(
@@ -133,18 +133,18 @@ describe("contentRectTimeline (PLAN Task C — mixed framing)", () => {
   });
 });
 
-describe("materializeTimeline (2026-08-16 incident)", () => {
-  const seq = (
-    parts: Array<[number, { x: number; y: number; w: number; h: number; full: boolean }]>,
-  ) => {
-    let t = 0;
-    return parts.map(([dur, rect]) => {
-      const seg = { startSec: t, endSec: t + dur, rect };
-      t += dur;
-      return seg;
-    });
-  };
+const seq = (
+  parts: Array<[number, { x: number; y: number; w: number; h: number; full: boolean }]>,
+) => {
+  let t = 0;
+  return parts.map(([dur, rect]) => {
+    const seg = { startSec: t, endSec: t + dur, rect };
+    t += dur;
+    return seg;
+  });
+};
 
+describe("materializeTimeline (2026-08-16 incident)", () => {
   it("a 2% dark strip on one side is not a framing change (2026-08-16 incident)", () => {
     const W = 3456;
     const H = 2234;

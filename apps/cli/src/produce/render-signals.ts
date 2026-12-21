@@ -1,16 +1,11 @@
 import { createHash } from "node:crypto";
-import { cpus } from "node:os";
 import {
-  FACE_MIN_DETECTION_RATIO,
-  FACE_ONLY_MIN_FRAC,
   segmentIsFaceOnly,
   type FramingSegment,
-  type FaceBox,
   type KeptSpan,
   type WindowFace,
 } from "@clipyk/core";
 import type { RenderPhase } from "@clipyk/renderer";
-import { faceSubject } from "./editorial-resolvers";
 import type { JumpCutsMode } from "./types";
 
 export function resolveRenderConcurrency(
@@ -167,10 +162,7 @@ const FACE_PUNCH_SCALE = 1.015;
  * a face, and the guard's failure mode (sliding a screen share) is the
  * worse of the two. Pure so the lookup is testable against a fixture.
  */
-function framingSubjectAt(
-  timeline: readonly FramingSegment[],
-  srcSec: number,
-): "face" | "screen" {
+function framingSubjectAt(timeline: readonly FramingSegment[], srcSec: number): "face" | "screen" {
   if (timeline.length === 0) return "screen";
   if (srcSec < timeline[0]!.startSec) return timeline[0]!.subject;
   for (const seg of timeline) {

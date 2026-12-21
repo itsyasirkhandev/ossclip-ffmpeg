@@ -75,5 +75,5 @@ export function collectTimelineMarkers<T extends { start: number }>(
   return [
     ...removals.map(mapRemoval),
     ...keptPauses(production).map((p) => mapKeptPause(p, keptPauseLabel(p))),
-  ].sort((a, b) => a.start - b.start);
+  ].toSorted((a, b) => a.start - b.start);
 }

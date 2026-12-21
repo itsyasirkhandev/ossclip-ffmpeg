@@ -51,8 +51,16 @@ const AppRenderStatusBanner: React.FC<{ s: AppState }> = ({ s }) => {
         borderColor: render.failed !== undefined ? "#FF5C5C" : "#2A2A33",
       }}
     >
-      <AppRenderFailedRow render={render} setRender={setRender} renderLogsToggle={renderLogsToggle} />
-      <AppRenderSucceededRow render={render} setRender={setRender} renderLogsToggle={renderLogsToggle} />
+      <AppRenderFailedRow
+        render={render}
+        setRender={setRender}
+        renderLogsToggle={renderLogsToggle}
+      />
+      <AppRenderSucceededRow
+        render={render}
+        setRender={setRender}
+        renderLogsToggle={renderLogsToggle}
+      />
       <AppRenderRunningRow render={render} renderLogsToggle={renderLogsToggle} />
       {logsOpen ? <RenderLogsBody lines={render.lines} /> : null}
     </div>
@@ -96,9 +104,16 @@ function shouldShowMigrationNotice(
 
 const AppCaptionNotices: React.FC<{ s: AppState }> = ({ s }) => {
   const {
-    migrationLossLines, renderCaptionLoss, dismissedMigration, setDismissedMigration,
-    setCaptionMigrationLoss, setRenderCaptionLoss, showDropNotice, droppedEditLines,
-    setDismissedDrops, dropNoticeSignature,
+    migrationLossLines,
+    renderCaptionLoss,
+    dismissedMigration,
+    setDismissedMigration,
+    setCaptionMigrationLoss,
+    setRenderCaptionLoss,
+    showDropNotice,
+    droppedEditLines,
+    setDismissedDrops,
+    dropNoticeSignature,
   } = s;
   const combinedMigration = [...migrationLossLines, ...renderCaptionLoss];
   const showMigration = shouldShowMigrationNotice(
@@ -191,7 +206,7 @@ const LogTail: React.FC<{ lines: string[] }> = ({ lines }) => {
   const stickRef = useRef(true);
   useEffect(() => {
     const el = ref.current;
-    if (el && stickRef.current) el.scrollTop = el.scrollHeight;
+    if (el && stickRef.current && lines.length >= 0) el.scrollTop = el.scrollHeight;
   }, [lines]);
   return (
     <div

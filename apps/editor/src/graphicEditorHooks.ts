@@ -52,9 +52,13 @@ function resolveStartPin(args: {
   cueEndSec: number;
 }): { pin: { srcStart: number; srcEnd: number } } | { error: string } {
   const kept = keptSpanStartOf(args.word, args.liveMap);
-  if (kept === null) return { error: "That word is cut from the video. Pick a kept word or restore it in the transcript." };
+  if (kept === null)
+    return {
+      error: "That word is cut from the video. Pick a kept word or restore it in the transcript.",
+    };
   const pin = whenRowPin(args.word, args.liveMap, kept, args.prevGraphicEndSec, args.cueEndSec);
-  if (pin === null) return { error: "The graphic would end before it starts there. Pick an earlier word." };
+  if (pin === null)
+    return { error: "The graphic would end before it starts there. Pick an earlier word." };
   return { pin };
 }
 
@@ -82,7 +86,7 @@ function usePlayerPlayhead(
 ): void {
   useEffect(() => {
     const player = playerRef.current;
-    if (!hasCue || player === null) return;
+    if (!hasCue || player === null) return undefined;
     const onFrame = (e: { detail: { frame: number } }): void => onSec(e.detail.frame / fps);
     player.addEventListener("frameupdate", onFrame);
     return () => player.removeEventListener("frameupdate", onFrame);
@@ -102,7 +106,7 @@ function usePickingEscape(
   }, [pickingStart, containerRef]);
 
   useEffect(() => {
-    if (!pickingStart) return;
+    if (!pickingStart) return undefined;
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
       e.stopPropagation();
@@ -120,7 +124,9 @@ function useQueuedFocus(containerRef: React.RefObject<HTMLDivElement>) {
 
   useEffect(() => {
     if (focusRequest === null) return;
-    containerRef.current?.querySelector<HTMLElement>(focusRequest.selector)?.focus({ preventScroll: true });
+    containerRef.current
+      ?.querySelector<HTMLElement>(focusRequest.selector)
+      ?.focus({ preventScroll: true });
   }, [containerRef, focusRequest]);
 
   return (selector: string): void => {
@@ -142,7 +148,9 @@ function resolveStartAndNow(args: {
   const { placeable, cueWindow, startPick, playheadSec, blockW, windowW, words, liveMap } = args;
   if (!placeable || words === null || liveMap === null) return { startWord: null, nowWord: null };
   const startWord =
-    cueWindow === null ? null : (startPick ?? startWordOf(blockW, words, liveMap, cueWindow.startSec));
+    cueWindow === null
+      ? null
+      : (startPick ?? startWordOf(blockW, words, liveMap, cueWindow.startSec));
   const nowWord = playheadSec === null ? null : spokenWordAt(windowW, words, liveMap, playheadSec);
   return { startWord, nowWord };
 }
@@ -172,7 +180,10 @@ function useEditorDerived(
     [words, blockWin],
   );
   const blockW = useMemo(
-    () => (words !== null && blockWin !== null && liveMap !== null ? blockWordsOf(words, blockWin, liveMap) : []),
+    () =>
+      words !== null && blockWin !== null && liveMap !== null
+        ? blockWordsOf(words, blockWin, liveMap)
+        : [],
     [words, blockWin, liveMap],
   );
   const blockSet = useMemo(() => new Set(blockW), [blockW]);
@@ -187,11 +198,14 @@ function useEditorDerived(
     liveMap,
   });
   const tabStop = resolveTabStop(windowW, blockSet, focusWord, startWord, pickingStart);
-  const blocker = now === null ? "Choose a type on the left." : saveBlocker(now.component, now.props);
+  const blocker =
+    now === null ? "Choose a type on the left." : saveBlocker(now.component, now.props);
   return { placeable, cue, cueWindow, windowW, blockSet, startWord, nowWord, tabStop, blocker };
 }
 
-function readListField(now: ModalState | null): { now: ModalState; key: string; list: unknown[] } | null {
+function readListField(
+  now: ModalState | null,
+): { now: ModalState; key: string; list: unknown[] } | null {
   if (now === null) return null;
   const listField = listFieldOf(now.component);
   if (listField === null) return null;
@@ -216,7 +230,10 @@ function useListMutationActions(args: {
   const setEntry = (index: number, entry: unknown): void => {
     const target = readListField(now);
     if (target === null) return;
-    setProp(target.key, target.list.map((e, j) => (j === index ? entry : e)));
+    setProp(
+      target.key,
+      target.list.map((e, j) => (j === index ? entry : e)),
+    );
   };
 
   const deleteRow = (index: number): void => {
@@ -224,7 +241,9 @@ function useListMutationActions(args: {
     if (target === null) return;
     setNow(removeListItem(target.now, index));
     setPickingStart(false);
-    queueFocus(`[data-testid="graphic-editor-item-${Math.max(0, Math.min(index, target.list.length - 2))}"]`);
+    queueFocus(
+      `[data-testid="graphic-editor-item-${Math.max(0, Math.min(index, target.list.length - 2))}"]`,
+    );
     setSaid(`Item ${index + 1} deleted`);
   };
 

@@ -15,18 +15,18 @@ import {
  * this is the whole decision, and the panel can only show one of its
  * consequences at a time.
  */
-describe("postHideLineIndices", () => {
-  const line = (words: Array<[string, number]>): CaptionLine => ({
-    start: words[0]![1],
-    end: words[words.length - 1]![1] + 1,
-    words: words.map(([text, srcStart]) => ({
-      text,
-      start: srcStart,
-      end: srcStart + 1,
-      srcStart,
-    })),
-  });
+const line = (words: Array<[string, number]>): CaptionLine => ({
+  start: words[0]![1],
+  end: words[words.length - 1]![1] + 1,
+  words: words.map(([text, srcStart]) => ({
+    text,
+    start: srcStart,
+    end: srcStart + 1,
+    srcStart,
+  })),
+});
 
+describe("postHideLineIndices", () => {
   it("is the identity when nothing is hidden", () => {
     const lines = [line([["a", 1]]), line([["b", 2]]), line([["c", 3]])];
     expect(postHideLineIndices(lines, lines)).toEqual([0, 1, 2]);

@@ -312,15 +312,13 @@ export function renderLossNotices(lost: readonly CaptionEdit[]): string[] {
  * cause also asks something different of the user, and only `not-found` and
  * `ambiguous` ask for a retype at all.
  */
-export function migrationLossNotices(
-  unresolved: CaptionKeyMigration["unresolved"],
-): string[] {
+export function migrationLossNotices(unresolved: CaptionKeyMigration["unresolved"]): string[] {
   return unresolved.map((u) => {
     const older = `“${u.was}” was retyped in an older version of this project`;
     switch (u.reason) {
       case "out-of-range":
         // The word is on screen, so this must not read like the cut removed
-        // it (final review, Important 2). It also must not read like a loss —
+        // this (final review, Important 2). It also must not read like a loss —
         // the edit stays in the project — nor promise that a retype anchors
         // it, since the word the search found may itself carry no source
         // timing (final review round 2).

@@ -116,7 +116,7 @@ function mintKeptCueInHole(
   }
   const neighbour = [...out]
     .filter((c) => c.kind === "plain")
-    .sort((a, b) => Math.abs(a.startSec - outIn) - Math.abs(b.startSec - outIn))[0];
+    .toSorted((a, b) => Math.abs(a.startSec - outIn) - Math.abs(b.startSec - outIn))[0];
   const minted: SceneCue = {
     id,
     kind: "plain",
@@ -147,7 +147,9 @@ function spliceCarvedIntoHost(
   }
   const end = Math.min(outOut, host.endSec);
   if (end < outOut - 1e-6) {
-    reports.push(`${label} crosses out of take "${host.id}" — carved up to its edge (${end.toFixed(3)}s)`);
+    reports.push(
+      `${label} crosses out of take "${host.id}" — carved up to its edge (${end.toFixed(3)}s)`,
+    );
   }
   const carved: SceneCue = {
     ...host,

@@ -21,7 +21,7 @@ export function useNativeDialog(
 
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
     unmountingRef.current = false;
     if (typeof dialog.showModal === "function") {
       if (!dialog.open) dialog.showModal();
@@ -38,7 +38,7 @@ export function useNativeDialog(
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!dialog) return undefined;
     const handleCancel = (e: Event) => {
       e.preventDefault();
       if (dismissable) onClose();
@@ -58,9 +58,9 @@ export function useNativeDialog(
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog || !dismissable) return;
+    if (!dialog || !dismissable) return undefined;
     if (typeof HTMLDialogElement !== "undefined" && "closedBy" in HTMLDialogElement.prototype) {
-      return;
+      return undefined;
     }
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();

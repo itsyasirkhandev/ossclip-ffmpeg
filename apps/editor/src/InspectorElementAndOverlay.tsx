@@ -1,6 +1,5 @@
 import React from "react";
-import { splitRootId, type SceneCue } from "@clipyk/core/browser";
-import { overlayDefaultDurationSec, overlayMediaUrl, type OverlayMarker } from "./overlayLane";
+import { overlayDefaultDurationSec, overlayMediaUrl } from "./overlayLane";
 import { buildArrayPatch, elementTextOf } from "./overlayUtils";
 import {
   button,
@@ -107,53 +106,49 @@ const ElementTextSection: React.FC<{
   multiline: boolean;
 }> = ({ sceneId, elementId, cue, edits, text, multiline }) => (
   <div style={section}>
-            <div style={row}>
-              <span style={label}>Text</span>
-              {(() => {
-                // Same commit-on-change contract as every other field here
-                // (see `blurTypingElement`'s comment in Overlay.tsx: fields
-                // must never gate their write behind a blur) — shared so the
-                // window textarea can't drift from the input's behavior.
-                const commitText = (value: string) => {
-                  const props = cue.props ?? {};
-                  // Top-level string props patch directly; array-backed ids
-                  // need buildArrayPatch to rewrite the right entry — a bare
-                  // { [elementId]: text } there writes a key nothing reads.
-                  const patch = /^(line|node|message|window|item)-\d+$/.test(elementId)
-                    ? buildArrayPatch(elementId, props, value)
-                    : { [elementId]: value };
-                  if (patch) {
-                    edits.patchProps(
-                      sceneId,
-                      patch,
-                      `text:${sceneId}:${elementId}`,
-                    );
-                  }
-                };
-                return multiline ? (
-                  <textarea
-                    aria-label="Element text"
-                    style={{ ...textInput, resize: "vertical", fontFamily: "inherit" }}
-                    data-testid="element-text"
-                    // One row per terminal line — buildArrayPatch's window
-                    // arm clamps commits to the schema's 6 lines / 40 chars,
-                    // so 6 rows always shows the whole window without scroll.
-                    rows={Math.min(6, Math.max(2, text.split("\n").length))}
-                    value={text}
-                    onChange={(e) => commitText(e.target.value)}
-                  />
-                ) : (
-                  <input
-                    aria-label="Element text"
-                    style={textInput}
-                    data-testid="element-text"
-                    value={text}
-                    onChange={(e) => commitText(e.target.value)}
-                  />
-                );
-              })()}
-            </div>
-          </div>
+    <div style={row}>
+      <span style={label}>Text</span>
+      {(() => {
+        // Same commit-on-change contract as every other field here
+        // (see `blurTypingElement`'s comment in Overlay.tsx: fields
+        // must never gate their write behind a blur) — shared so the
+        // window textarea can't drift from the input's behavior.
+        const commitText = (value: string) => {
+          const props = cue.props ?? {};
+          // Top-level string props patch directly; array-backed ids
+          // need buildArrayPatch to rewrite the right entry — a bare
+          // { [elementId]: text } there writes a key nothing reads.
+          const patch = /^(line|node|message|window|item)-\d+$/.test(elementId)
+            ? buildArrayPatch(elementId, props, value)
+            : { [elementId]: value };
+          if (patch) {
+            edits.patchProps(sceneId, patch, `text:${sceneId}:${elementId}`);
+          }
+        };
+        return multiline ? (
+          <textarea
+            aria-label="Element text"
+            style={{ ...textInput, resize: "vertical", fontFamily: "inherit" }}
+            data-testid="element-text"
+            // One row per terminal line — buildArrayPatch's window
+            // arm clamps commits to the schema's 6 lines / 40 chars,
+            // so 6 rows always shows the whole window without scroll.
+            rows={Math.min(6, Math.max(2, text.split("\n").length))}
+            value={text}
+            onChange={(e) => commitText(e.target.value)}
+          />
+        ) : (
+          <input
+            aria-label="Element text"
+            style={textInput}
+            data-testid="element-text"
+            value={text}
+            onChange={(e) => commitText(e.target.value)}
+          />
+        );
+      })()}
+    </div>
+  </div>
 );
 
 const ElementTransformSection: React.FC<{
@@ -179,7 +174,12 @@ const ElementTransformSection: React.FC<{
           step={0.01}
           value={scale}
           onChange={(e) =>
-            edits.patchElement(sceneId, elementId, { scale: Number(e.target.value) }, `element:${sceneId}:${elementId}:scale`)
+            edits.patchElement(
+              sceneId,
+              elementId,
+              { scale: Number(e.target.value) },
+              `element:${sceneId}:${elementId}:scale`,
+            )
           }
         />
       </div>
@@ -188,13 +188,17 @@ const ElementTransformSection: React.FC<{
           id="x"
           value={transform.dx ?? 0}
           dragStep={1}
-          onCommit={(v) => edits.patchElement(sceneId, elementId, { dx: v }, `element:${sceneId}:${elementId}:dx`)}
+          onCommit={(v) =>
+            edits.patchElement(sceneId, elementId, { dx: v }, `element:${sceneId}:${elementId}:dx`)
+          }
         />
         <NumberField
           id="y"
           value={transform.dy ?? 0}
           dragStep={1}
-          onCommit={(v) => edits.patchElement(sceneId, elementId, { dy: v }, `element:${sceneId}:${elementId}:dy`)}
+          onCommit={(v) =>
+            edits.patchElement(sceneId, elementId, { dy: v }, `element:${sceneId}:${elementId}:dy`)
+          }
         />
       </div>
       <NumberField
@@ -203,7 +207,14 @@ const ElementTransformSection: React.FC<{
         min={0.05}
         max={4}
         dragStep={0.01}
-        onCommit={(v) => edits.patchElement(sceneId, elementId, { scale: v }, `element:${sceneId}:${elementId}:scale`)}
+        onCommit={(v) =>
+          edits.patchElement(
+            sceneId,
+            elementId,
+            { scale: v },
+            `element:${sceneId}:${elementId}:scale`,
+          )
+        }
       />
     </div>
   );
@@ -215,49 +226,59 @@ export const ElementInspectorView: React.FC<{
   props: InspectorProps;
 }> = ({ selection, cue, props }) => {
   const { edits, onSelect } = props;
-    const elementId = selection.elementId;
-    const transform = cue.elements?.[elementId] ?? {};
-    // The panel is where text editing LIVES now (R12 §49) — the inline
-    // double-click input painted over the element it edited. `elementTextOf`
-    // also reads the array-backed line-N/node-N/message-N/window-N ids, so
-    // the panel covers everything the overlay input could reach. A window-N
-    // (a TerminalMock window) reads its lines newline-joined and gets a
-    // TEXTAREA below instead of the input: its lines carry no ids of their
-    // own, so the single-line input left TerminalMock the one component
-    // whose text could not be edited at all (field report 2026-08-07).
-    const text = cue.props ? elementTextOf(elementId, cue.props) : null;
-    const multiline = /^window-\d+$/.test(elementId);
-    return (
-      <div>
-        <div style={section}>
-          <span style={label}>Selected</span>
-          <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
-            {elementId}
-          </div>
+  const elementId = selection.elementId;
+  const transform = cue.elements?.[elementId] ?? {};
+  // The panel is where text editing LIVES now (R12 §49) — the inline
+  // double-click input painted over the element it edited. `elementTextOf`
+  // also reads the array-backed line-N/node-N/message-N/window-N ids, so
+  // the panel covers everything the overlay input could reach. A window-N
+  // (a TerminalMock window) reads its lines newline-joined and gets a
+  // TEXTAREA below instead of the input: its lines carry no ids of their
+  // own, so the single-line input left TerminalMock the one component
+  // whose text could not be edited at all (field report 2026-08-07).
+  const text = cue.props ? elementTextOf(elementId, cue.props) : null;
+  const multiline = /^window-\d+$/.test(elementId);
+  return (
+    <div>
+      <div style={section}>
+        <span style={label}>Selected</span>
+        <div style={{ fontSize: 15, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
+          {elementId}
         </div>
-        <ElementArraySelectSection sceneId={selection.sceneId} elementId={elementId} cue={cue} edits={edits} />
-        {text !== null ? (
-          <ElementTextSection
-            sceneId={selection.sceneId}
-            elementId={elementId}
-            cue={cue}
-            edits={edits}
-            text={text}
-            multiline={multiline}
-          />
-        ) : null}
-<ElementTransformSection sceneId={selection.sceneId} elementId={elementId} transform={transform} edits={edits} />
-        <div style={section}>
-          <button
-            style={button}
-            onClick={() => {
-              blurActive();
-              edits.clearElement(selection.sceneId, elementId);
-            }}
-          >
-            Reset element
-          </button>
-          {/* Soft delete (PLAN Task 2), same shape as "Delete scene": the
+      </div>
+      <ElementArraySelectSection
+        sceneId={selection.sceneId}
+        elementId={elementId}
+        cue={cue}
+        edits={edits}
+      />
+      {text !== null ? (
+        <ElementTextSection
+          sceneId={selection.sceneId}
+          elementId={elementId}
+          cue={cue}
+          edits={edits}
+          text={text}
+          multiline={multiline}
+        />
+      ) : null}
+      <ElementTransformSection
+        sceneId={selection.sceneId}
+        elementId={elementId}
+        transform={transform}
+        edits={edits}
+      />
+      <div style={section}>
+        <button
+          style={button}
+          onClick={() => {
+            blurActive();
+            edits.clearElement(selection.sceneId, elementId);
+          }}
+        >
+          Reset element
+        </button>
+        {/* Soft delete (PLAN Task 2), same shape as "Delete scene": the
               element goes `display:none` (`editStyle`, packages/scenes/src/
               editable.ts — the one chokepoint every leaf renders its edit
               style through), the remaining siblings close the gap on their
@@ -269,22 +290,21 @@ export const ElementInspectorView: React.FC<{
               it. Also the path that lets a user hide ChatMock's synthetic
               CTA bubble (`message-0` in keyword mode) — their call, not
               special-cased away. */}
-          <button
-            data-testid="delete-element"
-            style={{ ...dangerButton, marginTop: 8 }}
-            onClick={() => {
-              blurActive();
-              edits.hideElement(selection.sceneId, elementId);
-              onSelect({ sceneId: selection.sceneId, elementId: null });
-            }}
-          >
-            Delete element
-          </button>
-        </div>
+        <button
+          data-testid="delete-element"
+          style={{ ...dangerButton, marginTop: 8 }}
+          onClick={() => {
+            blurActive();
+            edits.hideElement(selection.sceneId, elementId);
+            onSelect({ sceneId: selection.sceneId, elementId: null });
+          }}
+        >
+          Delete element
+        </button>
       </div>
-    );
+    </div>
+  );
 };
-
 
 const OverlayTimingSection: React.FC<{
   m: NonNullable<InspectorProps["overlayMarker"]>;
@@ -297,7 +317,10 @@ const OverlayTimingSection: React.FC<{
         <span style={label}>Look</span>
         <div style={{ display: "flex", gap: 12, fontSize: 13 }}>
           {(["overlay", "card"] as const).map((look) => (
-            <label key={look} style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}>
+            <label
+              key={look}
+              style={{ display: "flex", gap: 4, alignItems: "center", cursor: "pointer" }}
+            >
               <input
                 type="radio"
                 name={`overlay-look-${m.id}`}
@@ -314,7 +337,9 @@ const OverlayTimingSection: React.FC<{
         <label style={label} htmlFor={`overlay-duration-${m.id}`}>
           duration{"  "}
           <span style={{ color: "#EDEDF2" }}>
-            {m.durationSec !== undefined ? `${m.durationSec.toFixed(1)}s` : `default (${fallback.toFixed(1)}s)`}
+            {m.durationSec !== undefined
+              ? `${m.durationSec.toFixed(1)}s`
+              : `default (${fallback.toFixed(1)}s)`}
           </span>
         </label>
         <input
@@ -356,7 +381,9 @@ export const OverlayInspectorView: React.FC<{
         <span style={label}>Overlay</span>
         <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700 }}>
           {m.name}
-          {statusTag ? <span style={{ color: "#9A9AA3", fontWeight: 400 }}>{statusTag}</span> : null}
+          {statusTag ? (
+            <span style={{ color: "#9A9AA3", fontWeight: 400 }}>{statusTag}</span>
+          ) : null}
         </h2>
         <p style={{ margin: 0, fontSize: 12, color: "#9A9AA3" }}>
           anchored to word {m.word} · drag the chip to retime
@@ -368,14 +395,27 @@ export const OverlayInspectorView: React.FC<{
           <button
             type="button"
             data-testid="overlay-image"
-            style={{ ...button, color: "#EDEDF2", borderColor: "#2A2A33", display: "flex", gap: 8, alignItems: "center" }}
+            style={{
+              ...button,
+              color: "#EDEDF2",
+              borderColor: "#2A2A33",
+              display: "flex",
+              gap: 8,
+              alignItems: "center",
+            }}
             disabled={!onOpenOverlayTray}
             onClick={() => {
               blurActive();
               onOpenOverlayTray?.({ mode: "swap", id: m.id });
             }}
           >
-            <img src={overlayMediaUrl(m.file)} alt="" width={56} height={28} style={{ height: 28, maxWidth: 56, width: "auto", objectFit: "contain" }} />
+            <img
+              src={overlayMediaUrl(m.file)}
+              alt=""
+              width={56}
+              height={28}
+              style={{ height: 28, maxWidth: 56, width: "auto", objectFit: "contain" }}
+            />
             Swap image…
           </button>
         </div>
@@ -395,20 +435,30 @@ export const OverlayInspectorView: React.FC<{
             Reset position
           </button>
           <span style={{ fontSize: 11, color: "#9A9AA3" }}>
-            {m.placedByHand ? "drag or resize on the video" : "auto-placed · drag on the video to move"}
+            {m.placedByHand
+              ? "drag or resize on the video"
+              : "auto-placed · drag on the video to move"}
           </span>
         </div>
         {overlayNoRoom ? (
-          <div data-testid="overlay-no-room" style={{ fontSize: 11, color: "#F0B429", lineHeight: 1.4 }}>
-            Not shown: no room beside the captions ({frame.width}×{frame.height}). Switch to Card or drag on the video to show it.
+          <div
+            data-testid="overlay-no-room"
+            style={{ fontSize: 11, color: "#F0B429", lineHeight: 1.4 }}
+          >
+            Not shown: no room beside the captions ({frame.width}×{frame.height}). Switch to Card or
+            drag on the video to show it.
           </div>
         ) : null}
-        <label style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}>
+        <label
+          style={{ display: "flex", gap: 6, alignItems: "center", fontSize: 13, cursor: "pointer" }}
+        >
           <input
             type="checkbox"
             data-testid="overlay-sound"
             checked={m.sound !== null}
-            onChange={(e) => edits.patchOverlay(m.id, { sound: e.target.checked ? m.defaultSound : null })}
+            onChange={(e) =>
+              edits.patchOverlay(m.id, { sound: e.target.checked ? m.defaultSound : null })
+            }
           />
           Pop sound
         </label>
@@ -443,4 +493,3 @@ export const OverlayInspectorView: React.FC<{
     </div>
   );
 };
-

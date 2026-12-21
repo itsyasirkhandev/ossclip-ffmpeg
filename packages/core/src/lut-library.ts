@@ -59,7 +59,7 @@ export function loadLutLibrary(dir: string = userLutDir()): LutLibrary {
       .map((e) => e.name)
       // Sorted so the menu reads the same on every machine — readdir order is
       // not a promise (loadSfxLibrary's merge-order rule).
-      .sort();
+      .toSorted();
   } catch {
     return { items: [], issues: [] };
   }

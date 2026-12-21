@@ -18,7 +18,6 @@ import {
   probe,
   resolveOutputFrame,
   smallestSource,
-  type ContentRect,
   type RedactionStyle,
 } from "@clipyk/core";
 import { ensureParentDir, expandHome } from "../paths";
@@ -30,11 +29,7 @@ import {
 } from "../stranded-overrides";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
-import {
-  configuredBaseTheme,
-  resolveLlmEffort,
-  validDictionary,
-} from "./editorial-resolvers";
+import { configuredBaseTheme, resolveLlmEffort, validDictionary } from "./editorial-resolvers";
 import { compileRedactPattern, resolveResolution } from "./flag-resolvers";
 import {
   defaultOutPath,
@@ -128,11 +123,17 @@ async function probeSourceDimensions(
   input: string,
   isFolder: boolean,
   folderListing: FolderListing | undefined,
-): Promise<{ dim: { width: number; height: number } | null; folderListing: FolderListing | undefined }> {
+): Promise<{
+  dim: { width: number; height: number } | null;
+  folderListing: FolderListing | undefined;
+}> {
   try {
     if (isFolder) {
       const listing = folderListing ?? (await listFolderVideos(input));
-      return { dim: await probeFolderDimensions(tools, input, listing.entries), folderListing: listing };
+      return {
+        dim: await probeFolderDimensions(tools, input, listing.entries),
+        folderListing: listing,
+      };
     }
     const p = await probe(tools, input);
     return { dim: { width: p.width, height: p.height }, folderListing };
@@ -170,7 +171,11 @@ async function resolveFrameAndOutput(
     folderListing = probed.folderListing;
     sourceDim = probed.dim;
   }
-  const output = resolveOutputFrame({ frame, source: sourceDim ?? { width: 0, height: 0 }, resolution });
+  const output = resolveOutputFrame({
+    frame,
+    source: sourceDim ?? { width: 0, height: 0 },
+    resolution,
+  });
   if (output.scale !== 1) {
     console.log(`▸ resolution: ${output.width}x${output.height} (${resolution})`);
   }
@@ -235,11 +240,19 @@ async function maybeConcatFolderInput(args: {
   return { path: result.path, clipDurations: result.clips.map((c) => c.durationSec) };
 }
 
-async function extractAudioIfMissing(tools: MediaTools, input: string, work: string): Promise<string> {
+async function extractAudioIfMissing(
+  tools: MediaTools,
+  input: string,
+  work: string,
+): Promise<string> {
   const audioPath = join(work, "audio.wav");
   if (existsSync(audioPath)) return audioPath;
   const anim = isInteractive()
-    ? new StageAnimator("AUDIO STREAM", "Extracting 16kHz uncompressed audio stream from source...", "audio").start()
+    ? new StageAnimator(
+        "AUDIO STREAM",
+        "Extracting 16kHz uncompressed audio stream from source...",
+        "audio",
+      ).start()
     : null;
   if (!anim) console.log("▸ extracting audio…");
   await extractAudio(tools, input, audioPath);
@@ -255,7 +268,11 @@ async function extractAndDetectMedia(
 ) {
   const audioPath = await extractAudioIfMissing(tools, input, work);
   const letterboxAnim = isInteractive()
-    ? new StageAnimator("LETTERBOX SCANNER", "Scanning video for letterbox black bars & content boundaries...", "render").start()
+    ? new StageAnimator(
+        "LETTERBOX SCANNER",
+        "Scanning video for letterbox black bars & content boundaries...",
+        "render",
+      ).start()
     : null;
   const detection = await detectContentRect(tools, input, sourceProbe, { cacheDir: work });
   letterboxAnim?.stop();
@@ -269,9 +286,16 @@ async function extractAndDetectMedia(
   return { audioPath, detection, contentTimeline: detection.timeline, cropVf };
 }
 
-function resolveDictionaryOption(opts: ProduceOptions, cfg: ReturnType<typeof loadConfig>): string[] {
+function resolveDictionaryOption(
+  opts: ProduceOptions,
+  cfg: ReturnType<typeof loadConfig>,
+): string[] {
   const configDictionary = validDictionary(cfg.dictionary);
-  if (opts.dictionary === undefined && cfg.dictionary !== undefined && configDictionary === undefined) {
+  if (
+    opts.dictionary === undefined &&
+    cfg.dictionary !== undefined &&
+    configDictionary === undefined
+  ) {
     console.log("⚠ config dictionary ignored — expected an array of non-empty strings");
   }
   const dictionary = opts.dictionary ?? configDictionary ?? [];
@@ -281,7 +305,10 @@ function resolveDictionaryOption(opts: ProduceOptions, cfg: ReturnType<typeof lo
 
 function resolveRunConfig(opts: ProduceOptions, cfg: ReturnType<typeof loadConfig>) {
   const dictionary = resolveDictionaryOption(opts, cfg);
-  const { effort: llmEffort, warning: llmEffortWarning } = resolveLlmEffort(opts.llmEffort, cfg.llmEffort);
+  const { effort: llmEffort, warning: llmEffortWarning } = resolveLlmEffort(
+    opts.llmEffort,
+    cfg.llmEffort,
+  );
   if (llmEffortWarning) console.log(llmEffortWarning);
   const { theme: configBaseTheme, warning: themeWarning } = configuredBaseTheme(cfg.theme);
   if (themeWarning) console.log(themeWarning);
@@ -294,7 +321,10 @@ async function computeInputHash(
   sort: "name" | "mtime",
 ): Promise<string> {
   if (!folderListing) return (await sha1File(input)).slice(0, 8);
-  return createHash("sha1").update(folderManifestKey(folderListing.entries, sort)).digest("hex").slice(0, 8);
+  return createHash("sha1")
+    .update(folderManifestKey(folderListing.entries, sort))
+    .digest("hex")
+    .slice(0, 8);
 }
 
 async function prepareFolderListing(
@@ -321,7 +351,12 @@ async function prepareWorkdirAndSource(args: {
   const { opts, tools, isFolder, initialListing, landscape, output, phases } = args;
   let { input } = args;
   const sort = opts.sort ?? "name";
-  const folderListing = await prepareFolderListing(input, isFolder, initialListing, opts.sortExplicit);
+  const folderListing = await prepareFolderListing(
+    input,
+    isFolder,
+    initialListing,
+    opts.sortExplicit,
+  );
   const hash = await computeInputHash(input, folderListing, sort);
   const explicitWork = opts.workdir !== undefined ? expandHome(opts.workdir) : undefined;
   const work = deriveWorkdir(input, hash, explicitWork, landscape, opts.aspect);
@@ -332,14 +367,25 @@ async function prepareWorkdirAndSource(args: {
   let folderClipDurations: number[] | null = null;
   if (folderListing) {
     logStrandedFolderOverrides(work, input, hash);
-    const concat = await maybeConcatFolderInput({ tools, input, folderListing, work, sort, output, phases });
+    const concat = await maybeConcatFolderInput({
+      tools,
+      input,
+      folderListing,
+      work,
+      sort,
+      output,
+      phases,
+    });
     input = concat.path;
     folderClipDurations = concat.clipDurations;
   }
   return { input, hash, work, folderClipDurations };
 }
 
-function resolveEffectiveClipTarget(clip: number | undefined, duration: number): number | undefined {
+function resolveEffectiveClipTarget(
+  clip: number | undefined,
+  duration: number,
+): number | undefined {
   if (clip === undefined || duration > clip * (1 + CLIP_SNAP_TOLERANCE)) return clip;
   console.log(
     `▸ source is ${duration.toFixed(1)}s — already within the ` +
@@ -363,15 +409,33 @@ export async function runIngestStage(inputArg: string, opts: ProduceOptions) {
   const compiledRedactPatterns = (opts.redactPattern ?? []).map((pt) => compileRedactPattern(pt));
   const outPath = resolveValidatedOutPath(opts, originalInput, isFolder, baseCwd);
 
-  await preflight(cfg.ffmpegPath, "Run `clipyk setup`, install ffmpeg yourself (brew/apt/winget), or set CLIPYK_FFMPEG.");
-  await preflight(cfg.ffprobePath, "Run `clipyk setup`, install ffmpeg (provides ffprobe), or set CLIPYK_FFPROBE.");
+  await preflight(
+    cfg.ffmpegPath,
+    "Run `clipyk setup`, install ffmpeg yourself (brew/apt/winget), or set CLIPYK_FFMPEG.",
+  );
+  await preflight(
+    cfg.ffprobePath,
+    "Run `clipyk setup`, install ffmpeg (provides ffprobe), or set CLIPYK_FFPROBE.",
+  );
   const tools: MediaTools = { ffmpegPath: cfg.ffmpegPath, ffprobePath: cfg.ffprobePath };
 
-  const { frame, landscape, resolution, output, folderListing: initialListing } =
-    await resolveFrameAndOutput(opts, cfg, tools, originalInput, isFolder);
+  const {
+    frame,
+    landscape,
+    resolution,
+    output,
+    folderListing: initialListing,
+  } = await resolveFrameAndOutput(opts, cfg, tools, originalInput, isFolder);
   const { dictionary, llmEffort, configBaseTheme } = resolveRunConfig(opts, cfg);
   const { input, hash, work, folderClipDurations } = await prepareWorkdirAndSource({
-    opts, tools, input: originalInput, isFolder, initialListing, landscape, output, phases,
+    opts,
+    tools,
+    input: originalInput,
+    isFolder,
+    initialListing,
+    landscape,
+    output,
+    phases,
   });
 
   const sourceProbe = await probe(tools, input);
@@ -383,8 +447,28 @@ export async function runIngestStage(inputArg: string, opts: ProduceOptions) {
   const clipTargetSec = resolveEffectiveClipTarget(opts.clip, sourceProbe.duration);
   const media = await extractAndDetectMedia(tools, input, work, sourceProbe);
   return {
-    phases, cfg, originalInput, input, isFolder, redactEnabled, redactStyle, compiledRedactPatterns,
-    outPath, tools, frame, landscape, resolution, output, dictionary, llmEffort, configBaseTheme,
-    hash, work, folderClipDurations, sourceProbe, clipTargetSec, ...media,
+    phases,
+    cfg,
+    originalInput,
+    input,
+    isFolder,
+    redactEnabled,
+    redactStyle,
+    compiledRedactPatterns,
+    outPath,
+    tools,
+    frame,
+    landscape,
+    resolution,
+    output,
+    dictionary,
+    llmEffort,
+    configBaseTheme,
+    hash,
+    work,
+    folderClipDurations,
+    sourceProbe,
+    clipTargetSec,
+    ...media,
   };
 }

@@ -1,9 +1,8 @@
 import { existsSync } from "node:fs";
-import { readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import { CoverStyleIdSchema } from "./cover-headline";
-import { run } from "./exec";
 import { extractGrayFrame } from "./gray-frame";
 
 /**
@@ -82,8 +81,7 @@ export interface CoverCandidate {
  */
 const DET_W = 360;
 const DET_H = 640;
-export const COVER_CROP_VF =
-  `scale=${DET_W}:${DET_H}:force_original_aspect_ratio=increase,crop=${DET_W}:${DET_H}`;
+export const COVER_CROP_VF = `scale=${DET_W}:${DET_H}:force_original_aspect_ratio=increase,crop=${DET_W}:${DET_H}`;
 
 /**
  * Variance of the Laplacian over a grayscale frame — the standard cheap

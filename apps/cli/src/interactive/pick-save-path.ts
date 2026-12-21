@@ -63,7 +63,7 @@ function savePathOptions(
   const folders = entries
     .filter((e) => e.isDir && !e.name.startsWith("."))
     .map((e) => e.name)
-    .sort();
+    .toSorted();
   for (const name of folders.slice(0, FOLDER_CAP)) {
     rows.push({ value: join(opts.dir, name), label: `${name}/` });
   }
@@ -148,9 +148,7 @@ async function promptSaveNameHere(
   return r.ok ? join(dir, r.name) : undefined;
 }
 
-type SaveStepOutcome =
-  | { done: true; value: string | undefined }
-  | { done: false; nextDir: string };
+type SaveStepOutcome = { done: true; value: string | undefined } | { done: false; nextDir: string };
 
 async function stepSavePathChoice(
   choice: string,

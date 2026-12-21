@@ -36,7 +36,8 @@ async function resolveVideoChoice(
     const picked = await pickPath("file", pickerDeps);
     return picked && existsSync(picked) ? resolve(picked) : undefined;
   }
-  if (chosen === TYPE_PATH) return promptExistingFilePath("Path to video file", "E:\\Youtube\\recording.mp4");
+  if (chosen === TYPE_PATH)
+    return promptExistingFilePath("Path to video file", "E:\\Youtube\\recording.mp4");
   return resolve(chosen);
 }
 
@@ -58,12 +59,12 @@ async function selectCombineVideoPath(
   ];
 
   while (!videoPath) {
-    const chosen = unwrap(
+    const chosen = unwrap<string>(
       await select({
         message: "Select video file (ScreenArc export or raw video)",
         options,
       }),
-    ) as string;
+    );
     videoPath = await resolveVideoChoice(chosen, pickerDeps);
   }
   return videoPath;
@@ -87,7 +88,7 @@ async function runCombineAudioStep(
   }
 
   const { audio: extractedAudio } = audioWorkflowPaths(videoPath);
-  const audioAction = unwrap(
+  const audioAction = unwrap<"extract" | "already" | "skip">(
     await select({
       message: "Audio separation",
       options: [
@@ -99,7 +100,7 @@ async function runCombineAudioStep(
         },
       ],
     }),
-  ) as "extract" | "already" | "skip";
+  );
 
   if (audioAction === "skip") return { finalInput: videoPath, skipped: true };
 
@@ -121,7 +122,11 @@ export async function combineWizard(
   const cfg = loadConfig();
   const ffmpeg = cfg.ffmpegPath || "ffmpeg";
   const pickerDeps = livePickerDeps();
-  const videoPath = await selectCombineVideoPath(opts.video, pickerAvailable(pickerDeps), pickerDeps);
+  const videoPath = await selectCombineVideoPath(
+    opts.video,
+    pickerAvailable(pickerDeps),
+    pickerDeps,
+  );
   const { finalInput, skipped } = await runCombineAudioStep(videoPath, opts.audio, ffmpeg);
 
   if (!skipped) {

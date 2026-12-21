@@ -133,7 +133,7 @@ export function zoomKeyframesFor(
     }
   }
   const samples = [...times]
-    .sort((x, y) => x - y)
+    .toSorted((x, y) => x - y)
     .map((tSec) => ({ tSec, scale: zoomScaleAt(segs, tSec) }));
   const eq = (a: number, b: number) => Math.abs(a - b) < 1e-9;
   return samples.filter((cur, i) => {
@@ -188,8 +188,9 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
   // The whole document runs at the SOURCE rate (the marker exporter's
   // precedent): clip in/out and sequence start/end share one timebase, so no
   // frame position depends on Premiere's rate conform.
-  const { path, probe, timebase, ntsc, toFrames, name, rateXml } =
-    createXmemlSourceContext(production.source);
+  const { path, probe, timebase, ntsc, toFrames, name, rateXml } = createXmemlSourceContext(
+    production.source,
+  );
   const outputEnd = spans.length > 0 ? spans[spans.length - 1]!.outOut : 0;
   const durFrames = toFrames(outputEnd);
 
@@ -217,16 +218,19 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
     };
   });
 
-  const scaleParam = (sp: KeptSpan, punch: number, indent: string): string => {
+  const scaleParam = (sp: KeptSpan, punchScale: number, indent: string): string => {
     const kfs = staticCamera ? [] : zoomKeyframesFor(sp, zoomPlan);
-    const values = kfs.map((k) => ({ when: keyframeWhen(sp, k.tSec, probe.fps), value: cover.scalePct * punch * k.scale }));
+    const values = kfs.map((k) => ({
+      when: keyframeWhen(sp, k.tSec, probe.fps),
+      value: cover.scalePct * punchScale * k.scale,
+    }));
     // A motionless clip (staticCamera, or a plan that never moves it) gets a
     // plain static value — two identical keyframes would read as "animated"
     // in Effect Controls for no reason.
     const still =
       values.length < 2 || values.every((v) => Math.abs(v.value - values[0]!.value) < 1e-9);
     const body = still
-      ? `${indent}  <value>${fmt(values[0]?.value ?? cover.scalePct * punch)}</value>`
+      ? `${indent}  <value>${fmt(values[0]?.value ?? cover.scalePct * punchScale)}</value>`
       : values
           .map(
             (v) =>
@@ -240,12 +244,13 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
       `${indent}  <name>Scale</name>\n` +
       `${indent}  <valuemin>0</valuemin>\n` +
       `${indent}  <valuemax>1000</valuemax>\n` +
-      body + "\n" +
+      body +
+      "\n" +
       `${indent}</parameter>`
     );
   };
 
-  const basicMotion = (sp: KeptSpan, punch: number, indent: string): string =>
+  const basicMotion = (sp: KeptSpan, punchScale: number, indent: string): string =>
     `${indent}<filter>\n` +
     `${indent}  <effect>\n` +
     `${indent}    <name>Basic Motion</name>\n` +
@@ -253,7 +258,8 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
     `${indent}    <effectcategory>motion</effectcategory>\n` +
     `${indent}    <effecttype>motion</effecttype>\n` +
     `${indent}    <mediatype>video</mediatype>\n` +
-    scaleParam(sp, punch, `${indent}    `) + "\n" +
+    scaleParam(sp, punchScale, `${indent}    `) +
+    "\n" +
     `${indent}    <parameter>\n` +
     `${indent}      <parameterid>center</parameterid>\n` +
     `${indent}      <name>Center</name>\n` +
@@ -292,7 +298,8 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
       ? `${indent}<file id="f-1">\n` +
         `${indent}  <name>${name}</name>\n` +
         `${indent}  <pathurl>${esc(pathToFileURL(path).href)}</pathurl>\n` +
-        xmemlRateXml(`${indent}  `, timebase, ntsc) + "\n" +
+        xmemlRateXml(`${indent}  `, timebase, ntsc) +
+        "\n" +
         `${indent}  <duration>${toFrames(probe.duration)}</duration>\n` +
         `${indent}  <media>\n` +
         `${indent}    <video>\n` +
@@ -309,7 +316,8 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
     `          <clipitem id="${id}">\n` +
     `            <name>${name}</name>\n` +
     `            <duration>${toFrames(probe.duration)}</duration>\n` +
-    rateXml("            ") + "\n" +
+    rateXml("            ") +
+    "\n" +
     `            <start>${g.start}</start>\n` +
     `            <end>${g.end}</end>\n` +
     `            <in>${g.in}</in>\n` +
@@ -322,8 +330,10 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
       clipItemXml(
         `ci-v${i}`,
         geo[i]!,
-        fileXml(i === 0, "            ") + "\n" +
-          basicMotion(sp, punches[i]!, "            ") + "\n" +
+        fileXml(i === 0, "            ") +
+          "\n" +
+          basicMotion(sp, punches[i]!, "            ") +
+          "\n" +
           (probe.hasAudio ? links(i, "            ") + "\n" : ""),
       ),
     )
@@ -341,7 +351,8 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
               `              <mediatype>audio</mediatype>\n` +
               `              <trackindex>1</trackindex>\n` +
               `            </sourcetrack>\n` +
-              links(i, "            ") + "\n",
+              links(i, "            ") +
+              "\n",
           ),
         )
         .join("\n");
@@ -354,7 +365,11 @@ export function buildPremiereProject(input: PremiereProjectInput): { xml: string
   // but its edges can graze one).
   const map = mapFromKeptSpans(spans);
   const markers = keptPauses(production)
-    .map((p) => ({ start: map.toOutputClamped(p.start), end: map.toOutputClamped(p.end), label: keptPauseLabel(p) }))
+    .map((p) => ({
+      start: map.toOutputClamped(p.start),
+      end: map.toOutputClamped(p.end),
+      label: keptPauseLabel(p),
+    }))
     .filter((m) => m.end > m.start)
     .map(
       (m) =>

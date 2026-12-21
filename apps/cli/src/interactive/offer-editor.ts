@@ -35,7 +35,7 @@ export async function offerEditor(
 
   let open = decision === "open";
   if (decision === "ask") {
-    const answer = unwrap(
+    const answer = unwrap<OpenEditorAnswer>(
       await select({
         message: "Open the editor on this project?",
         options: [
@@ -45,7 +45,7 @@ export async function offerEditor(
           { value: "never", label: "Skip, and stop asking" },
         ],
       }),
-    ) as OpenEditorAnswer;
+    );
 
     // The mapping itself lives in prefs.ts, where four answers are asserted
     // without a TTY — this file is I/O and a manual walk was its only cover.
@@ -61,7 +61,7 @@ export async function offerEditor(
 
   if (!open) return;
 
-  const { startEditServer, resolveEditorPageDir } = await import("../edit");
+  const { resolveEditorPageDir } = await import("../edit");
   const pageDir = resolveEditorPageDir();
   if (pageDir === null) {
     // Not fatal here: the render succeeded. Say what is missing and stop.

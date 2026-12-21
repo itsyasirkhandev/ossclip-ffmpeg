@@ -49,9 +49,7 @@ function buildFeedbackProviderOptions(commandArgs: readonly string[], provider: 
   const fastModel = lastFlagValue(commandArgs, ["--llm-fast-model"]) ?? cfg.fastModel;
   const effortParsed = LlmEffortSchema.safeParse(lastFlagValue(commandArgs, ["--llm-effort"]));
   const fallback =
-    provider === "antigravity"
-      ? fallbackProviderName(provider, process.env, binOnPath)
-      : undefined;
+    provider === "antigravity" ? fallbackProviderName(provider, process.env, binOnPath) : undefined;
   return {
     ...(model !== undefined ? { model } : {}),
     ...(fastModel !== undefined ? { fastModel } : {}),
@@ -75,7 +73,10 @@ async function resolveFeedbackProvider(workdir: string): Promise<LlmProvider> {
   if (state.status === "unavailable") {
     throw new Error(state.reason);
   }
-  return createTieredProvider(state.provider, buildFeedbackProviderOptions(commandArgs ?? [], state.provider));
+  return createTieredProvider(
+    state.provider,
+    buildFeedbackProviderOptions(commandArgs ?? [], state.provider),
+  );
 }
 
 function asObject<T>(raw: unknown): T | undefined {
@@ -177,8 +178,14 @@ function removedZoomRanges(
     endSec?: number;
   }[];
   return existing
-    .filter((z) => z.id !== undefined && removeSet.has(z.id) && z.startSec !== undefined && z.endSec !== undefined)
-    .map((z) => ({ startSec: z.startSec!, endSec: z.endSec! }));
+    .filter(
+      (zr) =>
+        zr.id !== undefined &&
+        removeSet.has(zr.id) &&
+        zr.startSec !== undefined &&
+        zr.endSec !== undefined,
+    )
+    .map((zr) => ({ startSec: zr.startSec!, endSec: zr.endSec! }));
 }
 
 function collectInvalidationRanges(
@@ -190,11 +197,19 @@ function collectInvalidationRanges(
 ): { startSec: number; endSec?: number }[] {
   const patchedIds = new Set(plan.scenePatches.map((p) => p.sceneId));
   const sceneRanges = (renderProps.sceneCues ?? [])
-    .filter((cue) => cue.id !== undefined && patchedIds.has(cue.id) && cue.startSec !== undefined && cue.endSec !== undefined)
+    .filter(
+      (cue) =>
+        cue.id !== undefined &&
+        patchedIds.has(cue.id) &&
+        cue.startSec !== undefined &&
+        cue.endSec !== undefined,
+    )
     .map((cue) => ({ startSec: cue.startSec!, endSec: cue.endSec! }));
   const movedSceneWindows = plan.scenePatches
     .map((p) => p.timing)
-    .filter((t): t is { srcStart: number; srcEnd: number } => t !== undefined && t.srcEnd > t.srcStart);
+    .filter(
+      (t): t is { srcStart: number; srcEnd: number } => t !== undefined && t.srcEnd > t.srcStart,
+    );
   const srcWindows = [
     ...plan.redactionsToAdd,
     ...plan.screenFocusToAdd,
@@ -207,7 +222,7 @@ function collectInvalidationRanges(
     ...openComments
       .filter((c) => resolvedSet.has(c.id))
       .map((c) => ({ startSec: c.timestampSec, endSec: c.endTimestampSec })),
-    ...plan.zoomRegionsToAdd.map((z) => ({ startSec: z.startSec, endSec: z.endSec })),
+    ...plan.zoomRegionsToAdd.map((zr) => ({ startSec: zr.startSec, endSec: zr.endSec })),
     ...removedZoomRanges(plan.zoomRegionIdsToRemove, overrideDoc, renderProps),
     ...sceneRanges,
     ...mapSourceWindowsToOutput(srcWindows, renderProps.spans),

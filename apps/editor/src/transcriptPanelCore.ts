@@ -32,7 +32,13 @@ function canComputeDeleteAll(args: {
   selHi: number | null;
   selectedLength: number;
   anySelectedAnchorless: boolean;
-}): args is { deleteOpen: true; selLo: number; selHi: number; selectedLength: number; anySelectedAnchorless: false } {
+}): args is {
+  deleteOpen: true;
+  selLo: number;
+  selHi: number;
+  selectedLength: number;
+  anySelectedAnchorless: false;
+} {
   return (
     args.deleteOpen &&
     args.selLo !== null &&
@@ -49,11 +55,30 @@ function computeDeleteAllPlan(args: {
   words: readonly FlatWord[];
   selected: readonly FlatWord[];
   anySelectedAnchorless: boolean;
-  coveringRangeEntry: (word: CaptionWord) => NonNullable<TranscriptPanelProps["edits"]["doc"]["captionRangeEdits"]>[number] | undefined;
+  coveringRangeEntry: (
+    word: CaptionWord,
+  ) => NonNullable<TranscriptPanelProps["edits"]["doc"]["captionRangeEdits"]>[number] | undefined;
   doc: TranscriptPanelProps["edits"]["doc"];
 }) {
-  const { deleteOpen, selLo, selHi, words, selected, anySelectedAnchorless, coveringRangeEntry, doc } = args;
-  if (!canComputeDeleteAll({ deleteOpen, selLo, selHi, selectedLength: selected.length, anySelectedAnchorless })) {
+  const {
+    deleteOpen,
+    selLo,
+    selHi,
+    words,
+    selected,
+    anySelectedAnchorless,
+    coveringRangeEntry,
+    doc,
+  } = args;
+  if (
+    !canComputeDeleteAll({
+      deleteOpen,
+      selLo,
+      selHi,
+      selectedLength: selected.length,
+      anySelectedAnchorless,
+    })
+  ) {
     return null;
   }
   const found = findOccurrences(words, selLo!, selHi!, coveringRangeEntry);
@@ -62,7 +87,12 @@ function computeDeleteAllPlan(args: {
     words: words.slice(o.fromIndex, o.toIndex + 1).map(toDeleteWordEntry),
     prevEnd: prevWordEnd(words, o.fromIndex),
   }));
-  const plan = deleteWordsAllPlanFor(selected.map(toDeleteWordEntry), prevWordEnd(words, selLo!), occInputs, doc);
+  const plan = deleteWordsAllPlanFor(
+    selected.map(toDeleteWordEntry),
+    prevWordEnd(words, selLo!),
+    occInputs,
+    doc,
+  );
   return plan === null ? null : { plan, others: found.length };
 }
 
@@ -94,8 +124,17 @@ function deriveTranscriptSelectionState(args: {
   editing: ReturnType<typeof useTranscriptDraftState>["editing"];
   timing: ReturnType<typeof useTranscriptTimingUiState>["timing"];
   addGraphicOpen: boolean;
-  coveringRangeEntry: (word: CaptionLine["words"][number]) => NonNullable<TranscriptPanelProps["edits"]["doc"]["captionRangeEdits"]>[number] | undefined;
-  setSel: (next: { anchor: number; focus: number } | null | ((prev: { anchor: number; focus: number } | null) => { anchor: number; focus: number } | null)) => void;
+  coveringRangeEntry: (
+    word: CaptionLine["words"][number],
+  ) => NonNullable<TranscriptPanelProps["edits"]["doc"]["captionRangeEdits"]>[number] | undefined;
+  setSel: (
+    next:
+      | { anchor: number; focus: number }
+      | null
+      | ((
+          prev: { anchor: number; focus: number } | null,
+        ) => { anchor: number; focus: number } | null),
+  ) => void;
   onDeleteWords: TranscriptPanelProps["onDeleteWords"];
 }) {
   const {
@@ -112,12 +151,15 @@ function deriveTranscriptSelectionState(args: {
     coveringRangeEntry,
     setSel,
   } = args;
-  const [selLo, selHi] = sel === null ? [null, null] : [Math.min(sel.anchor, sel.focus), Math.max(sel.anchor, sel.focus)];
+  const [selLo, selHi] =
+    sel === null
+      ? [null, null]
+      : [Math.min(sel.anchor, sel.focus), Math.max(sel.anchor, sel.focus)];
   const rangeEditing =
     rangeEditingRaw && selLo === rangeEditingRaw.selLo && selHi === rangeEditingRaw.selHi
       ? rangeEditingRaw
       : null;
-  const selected = selLo !== null ? words.slice(selLo, selHi! + 1) : [];
+  const selected = selLo !== null ? words.slice(selLo, selHi + 1) : [];
   const allSelectedHidden = selected.length > 0 && selected.every(isHidden);
   const anySelectedAnchorless = selected.some((w) => captionAnchorOf(w.word) === null);
   const selectionRangeEntry = selected
@@ -158,8 +200,16 @@ function deriveTranscriptSelectionState(args: {
 
 export function useTranscriptCore(props: TranscriptPanelProps) {
   const { baseLines, liveLines, edits, onDeleteWords, width, workdir } = props;
-  const { query, setQuery, editing, setEditing, selRaw, setSelRaw, rangeEditingRaw, setRangeEditing } =
-    useTranscriptDraftState();
+  const {
+    query,
+    setQuery,
+    editing,
+    setEditing,
+    selRaw,
+    setSelRaw,
+    rangeEditingRaw,
+    setRangeEditing,
+  } = useTranscriptDraftState();
   const {
     timing,
     setTiming,
@@ -196,7 +246,11 @@ export function useTranscriptCore(props: TranscriptPanelProps) {
     rootRef,
     menuRef,
   } = useTranscriptMenuRefs();
-  const { baseByAnchor, words, hiddenKeys, isHidden, panelDir } = useTranscriptWordData(baseLines, liveLines, edits);
+  const { baseByAnchor, words, hiddenKeys, isHidden, panelDir } = useTranscriptWordData(
+    baseLines,
+    liveLines,
+    edits,
+  );
   useTranscriptClickAway({
     rootRef,
     selRaw,
@@ -217,7 +271,17 @@ export function useTranscriptCore(props: TranscriptPanelProps) {
     addGraphicOpen,
   });
   const { q, matchList, matches, matchCursor, setMatchCursor, scrollToWord, gotoMatch } =
-    useTranscriptSearchAndEffects(props, words, panelDir, query, currentIndex, setCurrentIndex, setAudioState, timing, bodyRef);
+    useTranscriptSearchAndEffects(
+      props,
+      words,
+      panelDir,
+      query,
+      currentIndex,
+      setCurrentIndex,
+      setAudioState,
+      timing,
+      bodyRef,
+    );
   const closeTiming = (): void => {
     setTiming(null);
     setTimingDrag(null);
@@ -232,7 +296,9 @@ export function useTranscriptCore(props: TranscriptPanelProps) {
     next:
       | { anchor: number; focus: number }
       | null
-      | ((prev: { anchor: number; focus: number } | null) => { anchor: number; focus: number } | null),
+      | ((
+          prev: { anchor: number; focus: number } | null,
+        ) => { anchor: number; focus: number } | null),
   ): void => {
     setDeleteOpen(false);
     setDeleteAllOpen(false);

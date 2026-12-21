@@ -1,11 +1,7 @@
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { type IncomingMessage, type ServerResponse } from "node:http";
 import { z } from "zod/v4";
-import {
-  LibraryAddError,
-  removeLibraryEntry,
-  updateLibraryEntry,
-} from "@clipyk/core";
+import { LibraryAddError, removeLibraryEntry, updateLibraryEntry } from "@clipyk/core";
 import { fetchIconifySvg, isValidHexColor, parseIconifyId, searchIconify } from "./iconify";
 import { restyleSvgBytes } from "./svg-style";
 import { IMAGE_SANDBOX_HEADERS, type SendFn } from "./edit-http";
@@ -87,7 +83,10 @@ export async function handleIconifySvg(
   send: SendFn,
 ): Promise<void> {
   const parsed = parseIconifySvgParams(url);
-  if (!parsed.ok) return send(400, { error: parsed.error });
+  if (!parsed.ok) {
+    send(400, { error: parsed.error });
+    return;
+  }
   try {
     const bytes = await fetchIconifySvg(parsed.id, {
       ...(parsed.color ? { color: parsed.color } : {}),
@@ -113,7 +112,10 @@ async function applySvgFileRestyle(
 ): Promise<void> {
   if (bg === undefined && color === undefined) return;
   const raw = await readFile(absPath);
-  const styled = restyleSvgBytes(raw, { ...(bg !== undefined ? { bg } : {}), ...(color !== undefined ? { color } : {}) });
+  const styled = restyleSvgBytes(raw, {
+    ...(bg !== undefined ? { bg } : {}),
+    ...(color !== undefined ? { color } : {}),
+  });
   const tmp = `${absPath}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tmp, styled);
   await rename(tmp, absPath);
@@ -140,7 +142,10 @@ export async function handleLibraryUpdate(
 
 export async function handleLibraryDelete(ctx: EditContext, url: URL, send: SendFn): Promise<void> {
   const id = (url.searchParams.get("id") ?? "").trim();
-  if (id === "") return send(400, { error: "missing library item id" });
+  if (id === "") {
+    send(400, { error: "missing library item id" });
+    return;
+  }
   try {
     await removeLibraryEntry(id, ctx.libraryDir());
     send(200, { ok: true, id });

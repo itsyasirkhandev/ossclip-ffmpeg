@@ -143,13 +143,13 @@ async function pickTargetsInteractive(
     );
   }
   const { multiselect, unwrap } = await import("./interactive/prompts");
-  return unwrap(
+  return unwrap<PublishTarget[]>(
     await multiselect({
       message: "Publish to which accounts?",
       options: picked.map((t) => ({ value: t, label: `${t.provider} — ${t.name}` })),
       required: true,
     }),
-  ) as PublishTarget[];
+  );
 }
 
 function applyDurationCaps(picked: PublishTarget[], duration: number): PublishTarget[] {
@@ -197,7 +197,7 @@ async function confirmPublish(yes?: boolean): Promise<boolean> {
   }
   const { confirm, unwrap } = await import("./interactive/prompts");
   const go = unwrap(await confirm({ message: "Send it?" }));
-  if (go !== true) {
+  if (!go) {
     console.log("▸ publish cancelled — nothing sent");
     return false;
   }
@@ -208,7 +208,7 @@ function createEncodeProgressReporter(duration: number): {
   onProgress: (p: { outTimeSec?: number; speed?: number }) => void;
   finish: () => void;
 } {
-  const isTty = process.stdout.isTTY === true;
+  const isTty = process.stdout.isTTY;
   let progressShown = false;
   let lastDecile = -1;
   return {
@@ -220,9 +220,7 @@ function createEncodeProgressReporter(duration: number): {
         return;
       }
       const decile =
-        p.outTimeSec !== undefined && duration > 0
-          ? Math.floor((p.outTimeSec / duration) * 10)
-          : 0;
+        p.outTimeSec !== undefined && duration > 0 ? Math.floor((p.outTimeSec / duration) * 10) : 0;
       if (decile > lastDecile) {
         lastDecile = decile;
         console.log(line);
@@ -278,7 +276,12 @@ function applySizeCaps(
 ) {
   const filtered = filterSizeCapTargets(picked, src, deliveryMode);
   for (const u of filtered.unattainable) {
-    for (const line of sizeCapUnattainableMessages(u.group, u.capBytes, u.fittedKbps, src.duration)) {
+    for (const line of sizeCapUnattainableMessages(
+      u.group,
+      u.capBytes,
+      u.fittedKbps,
+      src.duration,
+    )) {
       console.log(line);
     }
   }
@@ -315,7 +318,8 @@ export async function runPublish(
 ): Promise<void> {
   const { config, configured, out, pack } = await resolvePublishInputs(workdir, flags, deps);
   const provider =
-    deps.provider ?? createPostizProvider({ baseUrl: configured.baseUrl, apiKey: configured.apiKey });
+    deps.provider ??
+    createPostizProvider({ baseUrl: configured.baseUrl, apiKey: configured.apiKey });
   const tools = { ffmpegPath: config.ffmpegPath, ffprobePath: config.ffprobePath };
   const masterProbe = await (deps.probeVideo ?? probe)(tools, out);
   const deliveryMode = flags.delivery ?? "auto";
@@ -329,9 +333,20 @@ export async function runPublish(
   const plan = deliveryMode === "master" ? null : deliveryEncodePlan(src);
   const when: PublishWhen = flags.at ? { kind: "at", iso: flags.at } : { kind: "now" };
   const posts = buildPublishPosts(pack, filtered.picked, { youtubePrivacy: flags.youtubePrivacy });
-  logUploadPlan(posts, when, deliveryMode, plan, filtered.capGroups, filtered.cappedPlans, src.sizeBytes);
+  logUploadPlan(
+    posts,
+    when,
+    deliveryMode,
+    plan,
+    filtered.capGroups,
+    filtered.cappedPlans,
+    src.sizeBytes,
+  );
 
-  if (flags.dryRun === true) return logDryRun(posts, when);
+  if (flags.dryRun === true) {
+    logDryRun(posts, when);
+    return;
+  }
   if (!(await confirmPublish(flags.yes))) return;
 
   const { uploadPath, cappedPaths } =

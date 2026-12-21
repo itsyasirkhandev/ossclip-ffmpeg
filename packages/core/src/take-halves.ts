@@ -136,7 +136,7 @@ function parkTakeContenders(
 function findSplitCandidates(input: Record<string, SceneOverride>, sid: string): string[] {
   return Object.keys(input)
     .filter((k) => isPlainTakeKey(k) && k.includes("@") && k.slice(k.indexOf("@") + 1) === sid)
-    .sort(byTakeOrder);
+    .toSorted(byTakeOrder);
 }
 
 function moveTakeOverride(
@@ -179,12 +179,15 @@ function processSingleTakeSplit(
   return legacyChanged || moved || parked;
 }
 
-export function rekeyTakeHalves(doc: OverrideDoc, landed: ReadonlyMap<string, string>): TakeRekeyResult {
+export function rekeyTakeHalves(
+  doc: OverrideDoc,
+  landed: ReadonlyMap<string, string>,
+): TakeRekeyResult {
   const scenes: Record<string, SceneOverride> = { ...doc.scenes };
   const splits: Split[] = [...doc.splits];
   const notes: string[] = [];
   let changed = false;
-  const sids = [...landed.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const sids = [...landed.keys()].toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   for (const sid of sids) {
     if (processSingleTakeSplit(doc, scenes, splits, sid, landed.get(sid)!, notes)) changed = true;
   }
@@ -254,14 +257,18 @@ export function reconcileSplitAnchors(
     if (s.at === undefined || s.src === undefined) return undefined;
     if (pass1Surviving.has(s.id)) {
       const exact = map.toSource(s.at);
-      return Math.abs(exact - s.src) > RECONCILE_EPS_SEC ? { ...s, src: roundMs(exact) } : undefined;
+      return Math.abs(exact - s.src) > RECONCILE_EPS_SEC
+        ? { ...s, src: roundMs(exact) }
+        : undefined;
     }
     return reconcilePass2(s, s.at);
   };
   const splits = doc.splits.map((s): Split => {
     const next = reconcileOne(s);
     if (next === undefined) return s;
-    notes.push(`split ${s.id} anchors reconciled (at ${next.at!.toFixed(3)}s, source ${next.src!.toFixed(3)}s)`);
+    notes.push(
+      `split ${s.id} anchors reconciled (at ${next.at!.toFixed(3)}s, source ${next.src!.toFixed(3)}s)`,
+    );
     changed = true;
     return next;
   });

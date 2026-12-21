@@ -98,7 +98,7 @@ export function layoutFeasible(ctx: FramingContext, layout: Layout, faceFrac: nu
 export function infeasibleLayouts(ctx: FramingContext, faceFrac: number): Layout[] {
   return ctx.layouts
     .filter((l) => !layoutFeasible(ctx, l.layout, faceFrac))
-    .sort(
+    .toSorted(
       (a, b) =>
         headFracInSlot(faceFrac, ctx.canvasAspect, b.slotAspect, ctx.zoom) -
         headFracInSlot(faceFrac, ctx.canvasAspect, a.slotAspect, ctx.zoom),

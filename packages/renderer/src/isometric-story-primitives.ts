@@ -7,13 +7,7 @@ import type {
   IsometricEdge,
   IsometricNodeKeyframe,
 } from "../../core/src/isometric-diagram-schema";
-import {
-  getAccentRgb,
-  clamp,
-  easeInOutCubic,
-  lerp,
-  mixRgb,
-} from "./isometric-story-actors";
+import { getAccentRgb, clamp, easeInOutCubic, lerp, mixRgb } from "./isometric-story-actors";
 import {
   drawChatBubbleYoga,
   drawConfidenceCardYoga,
@@ -27,7 +21,7 @@ function findKeyframePair<T extends { readonly atSec: number }>(
   t: number,
 ): { prev: T; next: T; span: number } | null {
   if (keyframes.length === 0) return null;
-  const sorted = [...keyframes].sort((a, b) => a.atSec - b.atSec);
+  const sorted = [...keyframes].toSorted((a, b) => a.atSec - b.atSec);
   const first = sorted[0];
   if (!first) return null;
   let prev = first;
@@ -46,7 +40,11 @@ function computeBlendK(span: number, t: number, prevAtSec: number): number {
   return span > 0.001 ? easeInOutCubic((t - prevAtSec) / span) : 1;
 }
 
-function interpolateOpt(prevVal: number | undefined, nextVal: number | undefined, k: number): number {
+function interpolateOpt(
+  prevVal: number | undefined,
+  nextVal: number | undefined,
+  k: number,
+): number {
   const start = prevVal ?? 0;
   return lerp(start, nextVal ?? start, k);
 }
@@ -91,10 +89,7 @@ function evalEdgeKeyframe(
   };
 }
 
-function evalConfidenceValue(
-  keyframes: readonly IsometricConfidenceKeyframe[],
-  t: number,
-): number {
+function evalConfidenceValue(keyframes: readonly IsometricConfidenceKeyframe[], t: number): number {
   const pair = findKeyframePair(keyframes, t);
   if (!pair) return 0;
   if (pair.span <= 0.001) return pair.prev.value;
@@ -211,10 +206,18 @@ function drawTravelingBadges(
     const p0 = nodePos.get(badge.from);
     const p1 = nodePos.get(badge.to);
     if (!p0 || !p1) continue;
-    const u = easeInOutCubic((timeSec - badge.startSec) / Math.max(0.1, badge.endSec - badge.startSec));
+    const u = easeInOutCubic(
+      (timeSec - badge.startSec) / Math.max(0.1, badge.endSec - badge.startSec),
+    );
     const dx = p1[0] - p0[0];
     const dy = p1[1] - p0[1];
-    const [bx, by] = evalCubic(p0, [p0[0] + dx * 0.42, p0[1] + dy * 0.08], [p0[0] + dx * 0.58, p1[1] - dy * 0.08], p1, u);
+    const [bx, by] = evalCubic(
+      p0,
+      [p0[0] + dx * 0.42, p0[1] + dy * 0.08],
+      [p0[0] + dx * 0.58, p1[1] - dy * 0.08],
+      p1,
+      u,
+    );
     drawTravelingBadgeAt(ctx, bx, by);
   }
 }
@@ -229,10 +232,20 @@ function drawChatBubbles(
     const pos = nodePos.get(bubble.targetNodeId);
     if (!pos) continue;
     const activeTurn =
-      [...bubble.turns].reverse().find((turn) => turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) ??
-      bubble.turns[0];
+      [...bubble.turns]
+        .toReversed()
+        .find(
+          (turn) =>
+            turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec),
+        ) ?? bubble.turns[0];
     if (activeTurn) {
-      drawChatBubbleYoga(ctx, pos[0] + bubble.offsetX, pos[1] + bubble.offsetY, activeTurn.text, activeTurn.icon);
+      drawChatBubbleYoga(
+        ctx,
+        pos[0] + bubble.offsetX,
+        pos[1] + bubble.offsetY,
+        activeTurn.text,
+        activeTurn.icon,
+      );
     }
   }
 }
@@ -247,7 +260,11 @@ function drawStoryOverlays(
   drawTravelingBadges(ctx, story.travelingBadges, nodePos, timeSec);
   drawChatBubbles(ctx, story.chatBubbles, nodePos, timeSec);
   if (story.confidenceMeter) {
-    drawConfidenceCardYoga(ctx, spec, evalConfidenceValue(story.confidenceMeter.keyframes, timeSec));
+    drawConfidenceCardYoga(
+      ctx,
+      spec,
+      evalConfidenceValue(story.confidenceMeter.keyframes, timeSec),
+    );
   }
 }
 

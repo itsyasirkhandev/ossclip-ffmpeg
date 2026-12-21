@@ -26,7 +26,12 @@ function sanitizeMultilineText(raw: string): string {
  * Wrap `text` into visual lines of at most `maxWidth` columns while preserving
  * exact character offsets in `text` so cursor placement and editing map 1:1.
  */
-function wrapParagraph(text: string, paraStart: number, paraEnd: number, width: number): VisualLine[] {
+function wrapParagraph(
+  text: string,
+  paraStart: number,
+  paraEnd: number,
+  width: number,
+): VisualLine[] {
   if (paraStart === paraEnd) {
     return [{ text: "", startOffset: paraStart, endOffset: paraStart }];
   }
@@ -40,7 +45,11 @@ function wrapParagraph(text: string, paraStart: number, paraEnd: number, width: 
     const slice = text.slice(offset, offset + width);
     const lastSpace = slice.lastIndexOf(" ");
     const step = lastSpace > 0 ? lastSpace + 1 : width;
-    out.push({ text: text.slice(offset, offset + step), startOffset: offset, endOffset: offset + step });
+    out.push({
+      text: text.slice(offset, offset + step),
+      startOffset: offset,
+      endOffset: offset + step,
+    });
     offset += step;
   }
   return out;
@@ -83,12 +92,7 @@ export function cursorLineAndCol(
   return { lineIndex: lines.length - 1, col: Math.max(0, clamped - last.startOffset) };
 }
 
-function moveCursorVertical(
-  text: string,
-  cursor: number,
-  maxWidth: number,
-  delta: -1 | 1,
-): number {
+function moveCursorVertical(text: string, cursor: number, maxWidth: number, delta: -1 | 1): number {
   const lines = wrapIntentLines(text, maxWidth);
   const { lineIndex, col } = cursorLineAndCol(lines, cursor);
   const targetIndex = Math.max(0, Math.min(lines.length - 1, lineIndex + delta));
@@ -110,10 +114,7 @@ function moveCursorLineEdge(text: string, cursor: number, edge: "start" | "end")
   return nextNl === -1 ? text.length : nextNl;
 }
 
-function deleteWordBackward(
-  text: string,
-  cursor: number,
-): { text: string; cursor: number } {
+function deleteWordBackward(text: string, cursor: number): { text: string; cursor: number } {
   const clamped = Math.max(0, Math.min(text.length, cursor));
   if (clamped === 0) return { text, cursor: 0 };
   let start = clamped;
@@ -249,5 +250,9 @@ export function applyIntentEditAction(buf: IntentBuffer, action: IntentEditActio
     }
     case "intentClear":
       return { intent: "", intentCursor: 0, intentFromCache: false };
+    default: {
+      const exhaustive: never = action;
+      return exhaustive;
+    }
   }
 }

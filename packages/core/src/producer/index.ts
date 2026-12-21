@@ -20,12 +20,7 @@ import {
 import { generateScenes, type ScenePropsFailure } from "./scene-props";
 import type { ProducerDirectorContext } from "./director-context";
 import { buildFramingBrief, repairMomentLayouts, type FramingContext } from "../framing";
-import {
-  resolveClipWindow,
-  sliceMoments,
-  sliceTranscript,
-  type ClipWindow,
-} from "../clip";
+import { resolveClipWindow, sliceMoments, sliceTranscript, type ClipWindow } from "../clip";
 
 export * from "./provider";
 export * from "./usage";
@@ -89,6 +84,10 @@ export function createProvider(
       return new AntigravityProvider(model, undefined, { effort: opts.effort });
     case "mock":
       return new MockProvider();
+    default: {
+      const exhaustive: never = name;
+      return exhaustive;
+    }
   }
 }
 
@@ -145,10 +144,7 @@ export interface TieringOptions {
  * single un-tiered provider when the two models resolve to the same thing, so
  * `usage` stays a plain log and nothing wraps for no reason.
  */
-export function createTieredProvider(
-  name: ProviderName,
-  opts: TieringOptions = {},
-): LlmProvider {
+export function createTieredProvider(name: ProviderName, opts: TieringOptions = {}): LlmProvider {
   // The §143 effort knob rides the editorial call only — see TieringOptions.
   const agyModel = process.env.CLIPYK_AGY_MODEL ?? "gemini-4-hydrogen-low";
   let editorial = createProvider(
@@ -167,7 +163,7 @@ export function createTieredProvider(
   if (name === "antigravity" && opts.fallback) {
     editorial = new FallbackProvider(editorial, createProvider(opts.fallback), opts.onFallback);
   }
-  const fast = opts.fastModel === "same" ? undefined : opts.fastModel ?? DEFAULT_FAST_MODEL[name];
+  const fast = opts.fastModel === "same" ? undefined : (opts.fastModel ?? DEFAULT_FAST_MODEL[name]);
   if (!fast || fast === opts.model) return editorial;
   return new TieredProvider(editorial, createProvider(name, fast));
 }
@@ -366,9 +362,7 @@ export async function produceScenes(
   provider: LlmProvider,
   args: ProduceScenesArgs,
 ): Promise<ProduceScenesResult> {
-  const framingBrief = args.framing
-    ? buildFramingBrief(args.framing, args.transcript)
-    : undefined;
+  const framingBrief = args.framing ? buildFramingBrief(args.framing, args.transcript) : undefined;
   const { sheet, issues, asked, highlight } = await generateBeatSheet(
     provider,
     args.transcript,
@@ -404,9 +398,14 @@ export async function produceScenes(
     media: args.media,
   });
   const delivered = moments.filter((m) => m.sceneKind !== "none").length;
-  const zoomRegions = resolveAiZoomRegions(workingSheet.zoomRegions, transcript, args.outputDuration);
+  const zoomRegions = resolveAiZoomRegions(
+    workingSheet.zoomRegions,
+    transcript,
+    args.outputDuration,
+  );
   const visualRedactions =
-    args.directorContext?.locked?.redactionsEnabled !== false && workingSheet.visualRedactions?.length
+    args.directorContext?.locked?.redactionsEnabled !== false &&
+    workingSheet.visualRedactions?.length
       ? workingSheet.visualRedactions
       : undefined;
   return {
@@ -435,7 +434,10 @@ export function resolveAiZoomRegions(
     const ew = Math.max(sw, Math.min(maxIdx, r.endWord));
     const startSec = Math.max(0, Math.round((transcript.words[sw]!.start - baseStart) * 100) / 100);
     const rawEnd = Math.round((transcript.words[ew]!.end - baseStart) * 100) / 100;
-    const endSec = Math.min(outputDuration > 0 ? outputDuration : rawEnd, Math.max(startSec + 0.8, rawEnd));
+    const endSec = Math.min(
+      outputDuration > 0 ? outputDuration : rawEnd,
+      Math.max(startSec + 0.8, rawEnd),
+    );
     if (endSec - startSec < 0.5) continue;
     out.push({
       id: `ai-zoom-${out.length + 1}`,

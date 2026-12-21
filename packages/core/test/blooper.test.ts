@@ -208,15 +208,15 @@ describe("blooper spans through buildCutlist", () => {
   });
 });
 
-describe("findBloopSpans: the restart anchors the cut", () => {
-  const cutText = (t: Transcript): string[] =>
-    findBloopSpans(t, "blooper").map((sp) =>
-      t.words
-        .slice(sp.startWord, sp.endWord + 1)
-        .map((w) => w.text)
-        .join(" "),
-    );
+const cutText = (t: Transcript): string[] =>
+  findBloopSpans(t, "blooper").map((sp) =>
+    t.words
+      .slice(sp.startWord, sp.endWord + 1)
+      .map((w) => w.text)
+      .join(" "),
+  );
 
+describe("findBloopSpans: the restart anchors the cut", () => {
   it("reaches back a sentence when the speaker restarts a sentence earlier", () => {
     const t = speak(
       "Fine so far. But the reality is that no ATS actually does that. AI blooper. " +

@@ -58,6 +58,10 @@ export function detectionLine(name: ProviderName): string {
       return "▸ ANTHROPIC_API_KEY found — using the Claude API";
     case "mock":
       return "▸ using the mock provider (no LLM)";
+    default: {
+      const exhaustive: never = name;
+      return exhaustive;
+    }
   }
 }
 

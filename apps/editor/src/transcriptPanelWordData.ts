@@ -16,7 +16,11 @@ import type {
 import { clearNativeSelectionInRoot } from "./transcriptPanelHelpers";
 import { IDENTITY_SEC } from "./transcriptPanelStyles";
 
-export function useTranscriptWordData(baseLines: CaptionLine[], liveLines: CaptionLine[], edits: TranscriptPanelProps["edits"]) {
+export function useTranscriptWordData(
+  baseLines: CaptionLine[],
+  liveLines: CaptionLine[],
+  edits: TranscriptPanelProps["edits"],
+) {
   const baseByAnchor = useMemo(() => {
     const map = new Map<string, string[]>();
     for (const line of baseLines) {
@@ -121,7 +125,7 @@ export function useTranscriptSearchAndEffects(
 
   useEffect(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player) return undefined;
     const onFrame = (e: { detail: { frame: number } }) => {
       const t = fromPlayerSec(e.detail.frame / fps);
       const hit = words.find((w) => t >= w.start && t < w.end);

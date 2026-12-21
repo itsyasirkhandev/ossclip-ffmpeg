@@ -15,14 +15,7 @@ import {
   type SceneCue,
 } from "@clipyk/core/browser";
 import { graphicDeleteFor } from "./deleteScene";
-import {
-  button,
-  label,
-  numberInput,
-  row,
-  section,
-  type InspectorProps,
-} from "./inspectorTypes";
+import { button, label, numberInput, row, section, type InspectorProps } from "./inspectorTypes";
 import {
   blurActive,
   collectHiddenElements,
@@ -91,16 +84,31 @@ const SceneTimingActionsSection: React.FC<{
         <span style={label}>Timing</span>
         <div
           data-testid="timing-range"
-          style={{ fontSize: 13, fontFamily: "ui-monospace, 'SF Mono', monospace", fontVariantNumeric: "tabular-nums" }}
+          style={{
+            fontSize: 13,
+            fontFamily: "ui-monospace, 'SF Mono', monospace",
+            fontVariantNumeric: "tabular-nums",
+          }}
         >
           {cue.startSec.toFixed(2)}s – {cue.endSec.toFixed(2)}s
           <span style={{ color: "#9A9AA3" }}>
             {"  "}({(cue.endSec - cue.startSec).toFixed(2)}s)
           </span>
         </div>
-        <div style={{ fontSize: 12, color: cue.pinned ? "#FFE14D" : "#9A9AA3" }}>{timingStatus}</div>
+        <div style={{ fontSize: 12, color: cue.pinned ? "#FFE14D" : "#9A9AA3" }}>
+          {timingStatus}
+        </div>
         {!cue.pinned && anchorText ? (
-          <div style={{ fontSize: 12, color: "#9A9AA3", fontStyle: "italic", fontFamily: "var(--font-sans-arabic)" }}>“<bdi>{anchorText}</bdi>”</div>
+          <div
+            style={{
+              fontSize: 12,
+              color: "#9A9AA3",
+              fontStyle: "italic",
+              fontFamily: "var(--font-sans-arabic)",
+            }}
+          >
+            “<bdi>{anchorText}</bdi>”
+          </div>
         ) : null}
         {cue.pinned ? (
           <button
@@ -176,8 +184,8 @@ const SceneMarkedCutView: React.FC<{
         {sceneId} <span style={{ color: "#9A9AA3", fontWeight: 400 }}>(marked for removal)</span>
       </div>
       <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-        {startSec.toFixed(2)}s – {endSec.toFixed(2)}s ({(endSec - startSec).toFixed(2)}s), dropped on
-        the next render.
+        {startSec.toFixed(2)}s – {endSec.toFixed(2)}s ({(endSec - startSec).toFixed(2)}s), dropped
+        on the next render.
       </div>
     </div>
     <div style={section}>
@@ -212,14 +220,13 @@ const SceneHeaderSection: React.FC<{
       </div>
       {outside ? (
         <div data-testid="playhead-outside-hint" style={{ fontSize: 12, color: "#FFE14D" }}>
-          The playhead is outside this block. Edits here preview once
-          playback enters its window.
+          The playhead is outside this block. Edits here preview once playback enters its window.
         </div>
       ) : null}
       {isPlain ? (
         <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-          A continuous stretch of the talking head with no graphic. Frame it
-          below; its window follows the cut.
+          A continuous stretch of the talking head with no graphic. Frame it below; its window
+          follows the cut.
         </div>
       ) : null}
     </div>
@@ -279,7 +286,10 @@ const SceneScalarPropControlRow: React.FC<{
     );
   }
   const options = control.options ?? [];
-  const value = String(rawValue ?? options[0] ?? "");
+  const value =
+    typeof rawValue === "string" || typeof rawValue === "number"
+      ? String(rawValue)
+      : (options[0] ?? "");
   return (
     <div style={row}>
       <span style={label}>{control.key}</span>
@@ -475,7 +485,13 @@ export const SceneInspectorView: React.FC<{
                 <InspectorIconPicker
                   key={control.key}
                   sceneId={selection.sceneId}
-                  iconValue={String(cue.props?.icon ?? control.fallback ?? "sparkles")}
+                  iconValue={
+                    typeof cue.props?.icon === "string"
+                      ? cue.props.icon
+                      : typeof control.fallback === "string"
+                        ? control.fallback
+                        : "sparkles"
+                  }
                   logoUrl={typeof cue.props?.logoUrl === "string" ? cue.props.logoUrl : ""}
                   edits={edits}
                 />

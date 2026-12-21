@@ -1,5 +1,5 @@
 import { ThemeSchema, type SceneCue, type Theme } from "./scene-schema";
-import { SceneOverrideSchema, type ElementTransform, type SceneOverride } from "./overrides-scene-schema";
+import { SceneOverrideSchema, type ElementTransform } from "./overrides-scene-schema";
 import type { OverrideDoc } from "./overrides-doc-schema";
 
 export function resolveTheme(base: Theme, doc: OverrideDoc): Theme {
@@ -45,11 +45,7 @@ export function clearElementTransform(
  * reset (nudges included); this is the narrower "bring it back as it was"
  * gesture the element panel's Restore button offers.
  */
-export function restoreElement(
-  doc: OverrideDoc,
-  sceneId: string,
-  elementId: string,
-): OverrideDoc {
+export function restoreElement(doc: OverrideDoc, sceneId: string, elementId: string): OverrideDoc {
   const scene = doc.scenes[sceneId];
   const entry = scene?.elements[elementId];
   if (!scene || !entry?.hidden) return doc;

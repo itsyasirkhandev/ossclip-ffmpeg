@@ -5,12 +5,22 @@ import type { Analysis, Span, Transcript } from "./schema";
  * Standalone interjections only. Deliberately excludes "like"/"you know"/"ah"/"oh":
  * without an LLM adjudicating, false positives feel far worse than fillers.
  */
-const FILLER_WORDS = new Set(["um", "uh", "uhm", "erm", "er", "hmm", "hm", "mmm", "mm", "mhm", "uh-huh"]);
+const FILLER_WORDS = new Set([
+  "um",
+  "uh",
+  "uhm",
+  "erm",
+  "er",
+  "hmm",
+  "hm",
+  "mmm",
+  "mm",
+  "mhm",
+  "uh-huh",
+]);
 
 export function normalizeToken(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, "");
+  return text.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, "");
 }
 
 export interface SilenceDetectOptions {
@@ -43,7 +53,7 @@ const WINDOW_SEC = 0.1;
  */
 export function typicalLevelDb(windowsDb: readonly number[]): number {
   if (windowsDb.length === 0) return Number.NEGATIVE_INFINITY;
-  const sorted = [...windowsDb].sort((a, b) => a - b);
+  const sorted = [...windowsDb].toSorted((a, b) => a - b);
   return percentile(sorted, 0.5);
 }
 
@@ -98,15 +108,23 @@ export function percentile(sorted: readonly number[], p: number): number {
  * lav mic and a quiet room condenser have floors 25 dB apart; one fixed
  * threshold silently no-ops on the loud one.
  */
-export async function measureLevels(opts: { ffmpegPath: string }, audioPath: string): Promise<LevelStats> {
+export async function measureLevels(
+  opts: { ffmpegPath: string },
+  audioPath: string,
+): Promise<LevelStats> {
   // 1600 samples @ 16 kHz (the ASR wav rate) = 100 ms windows.
   const { stdout, stderr } = await run(
     opts.ffmpegPath,
     [
-      "-hide_banner", "-nostats", "-i", audioPath,
+      "-hide_banner",
+      "-nostats",
+      "-i",
+      audioPath,
       "-af",
       "asetnsamples=n=1600,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level:file=-",
-      "-f", "null", "-",
+      "-f",
+      "null",
+      "-",
     ],
     { allowNonZero: true },
   );
@@ -141,7 +159,7 @@ export function levelStatsFromAstats(output: string): LevelStats {
   if (finite.length === 0) {
     return { floorDb: -60, speechDb: -20, thresholdDb: -35, windowsDb: [], windowSec: WINDOW_SEC };
   }
-  const sorted = [...finite].sort((x, y) => x - y);
+  const sorted = [...finite].toSorted((x, y) => x - y);
   const floorDb = percentile(sorted, 0.1);
   const speechDb = percentile(sorted, 0.9);
   return {
@@ -154,7 +172,10 @@ export function levelStatsFromAstats(output: string): LevelStats {
 }
 
 /** Acoustic silences via ffmpeg silencedetect (parsed from stderr). */
-export async function detectSilences(opts: SilenceDetectOptions, audioPath: string): Promise<Span[]> {
+export async function detectSilences(
+  opts: SilenceDetectOptions,
+  audioPath: string,
+): Promise<Span[]> {
   const noise = opts.noiseDb ?? (await measureLevels(opts, audioPath)).thresholdDb;
   const minDur = opts.minDuration ?? 0.35;
   const { stderr } = await run(
@@ -274,7 +295,7 @@ export function analyze(
   const fillerIndices = new Set(fillers.map((f) => f.wordIndex));
   const cuttable = bounded
     .flatMap((sil) => cuttablePiecesForSilence(sil, words, fillerIndices, levels))
-    .sort((a, b) => a.start - b.start);
+    .toSorted((a, b) => a.start - b.start);
 
   return { silences: bounded, gaps, cuttable, breaths: detectBreaths(levels, duration), fillers };
 }

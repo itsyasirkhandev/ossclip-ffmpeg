@@ -1,5 +1,5 @@
 import type React from "react";
-import { captionKeyFor, type CaptionLine, type CaptionWord } from "@clipyk/core/browser";
+import { captionKeyFor, type CaptionLine } from "@clipyk/core/browser";
 import { peaksForWindow } from "./waveform";
 import {
   clampCaptionSpan,
@@ -22,7 +22,6 @@ import {
   overlappingWordStyle,
   selectedStyle,
   timedWordStyle,
-  word as wordStyle,
 } from "./transcriptPanelStyles";
 
 function measureSelectionBounds(
@@ -38,7 +37,9 @@ function measureSelectionBounds(
 }
 
 function readMenuDimensions(menuEl: HTMLDivElement | null): { menuW: number; menuH: number } {
-  return menuEl ? { menuW: menuEl.offsetWidth, menuH: menuEl.offsetHeight } : { menuW: 0, menuH: 0 };
+  return menuEl
+    ? { menuW: menuEl.offsetWidth, menuH: menuEl.offsetHeight }
+    : { menuW: 0, menuH: 0 };
 }
 
 function computeTranscriptMenuPos(
@@ -146,11 +147,16 @@ export function drawTimingCanvas(
   ctx.fillRect(0, 0, TIMING_CANVAS_W, TIMING_CANVAS_H);
   drawTimingWaveformPeaks(ctx, timingWin, audio);
   const captions = timingCaptions ?? [];
-  drawTimingNeighbors(ctx, toX, new Set(captions.map((l) => l.key)), effectiveWindows, overlappingKeys);
+  drawTimingNeighbors(
+    ctx,
+    toX,
+    new Set(captions.map((l) => l.key)),
+    effectiveWindows,
+    overlappingKeys,
+  );
   const conflicted = captions.some((l) => overlappingKeys.has(l.key));
   drawTimingActiveSpan(ctx, toX(timing.newSpan.start), toX(timing.newSpan.end), conflicted);
 }
-
 
 function wordBaseTitle(
   w: { live: string; base: string; synthetic: boolean },
@@ -223,7 +229,6 @@ export function computeWordPresentation(args: {
   };
 }
 
-
 export function formatTimingSpanLabel(
   start: number,
   end: number,
@@ -233,7 +238,6 @@ export function formatTimingSpanLabel(
   const plural = count === 1 ? "" : "s";
   return `${start.toFixed(2)}s – ${end.toFixed(2)}s · ${count} caption${plural}${overlaps ? " · overlaps" : ""}`;
 }
-
 
 export function timingOverlayTitles(single: boolean) {
   return single
@@ -249,14 +253,12 @@ export function timingOverlayTitles(single: boolean) {
       };
 }
 
-
 export function clearNativeSelectionInRoot(root: HTMLElement): void {
   const native = window.getSelection();
   if (native?.anchorNode && root.contains(native.anchorNode)) {
     native.removeAllRanges();
   }
 }
-
 
 function isNodeInsideInput(node: Node): boolean {
   const el = node.nodeType === 3 ? node.parentElement : (node as Element);
@@ -343,7 +345,10 @@ export function initialTimingSpan(
 }
 
 function buildProposedWindowMap(
-  windowEntries: ReadonlyArray<{ srcStart: number; window: { srcStart: number; srcEnd: number } | null }> | null,
+  windowEntries: ReadonlyArray<{
+    srcStart: number;
+    window: { srcStart: number; srcEnd: number } | null;
+  }> | null,
 ): Map<string, { srcStart: number; srcEnd: number }> {
   const proposed = new Map<string, { srcStart: number; srcEnd: number }>();
   if (windowEntries === null) return proposed;
@@ -356,7 +361,10 @@ function buildProposedWindowMap(
 export function computeEffectiveCaptionWindows(
   timingLines: readonly CaptionLine[],
   storedWindows: Record<string, { srcStart: number; srcEnd: number }>,
-  windowEntries: ReadonlyArray<{ srcStart: number; window: { srcStart: number; srcEnd: number } | null }> | null,
+  windowEntries: ReadonlyArray<{
+    srcStart: number;
+    window: { srcStart: number; srcEnd: number } | null;
+  }> | null,
 ): Array<{ key: string; srcStart: number; srcEnd: number }> {
   const proposed = buildProposedWindowMap(windowEntries);
   const rows: Array<{ key: string; srcStart: number; srcEnd: number }> = [];

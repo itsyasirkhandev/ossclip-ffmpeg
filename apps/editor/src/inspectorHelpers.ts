@@ -13,8 +13,6 @@ import {
   splitRootId,
   type Background,
   type GradientDirection,
-  type Redaction,
-  type ResolvedRedaction,
   type SceneCue,
 } from "@clipyk/core/browser";
 import { sfxAudioUrl, type SfxLibrarySound } from "./sfxLane";
@@ -80,7 +78,11 @@ export const soundOptions = (
   );
   if (current !== null && !library.some((s) => s.id === current)) {
     options.unshift(
-      React.createElement("option", { key: current, value: current }, `${current} (not in the library)`),
+      React.createElement(
+        "option",
+        { key: current, value: current },
+        `${current} (not in the library)`,
+      ),
     );
   }
   return options;
@@ -156,7 +158,6 @@ export function backgroundTabFor(type: Background["type"]): BackgroundKind {
   return "wallpaper";
 }
 
-
 function computeRedactionTimePatch(
   r: NonNullable<InspectorProps["selectedRedaction"]>,
   outStart: number | null,
@@ -224,7 +225,16 @@ export function prepareRedactionView(
   r: NonNullable<InspectorProps["selectedRedaction"]>,
   props: InspectorProps,
 ) {
-  const { edits, resolvedRedactions = [], autoRedactionIds, manualRedactionIds, onSelectRedaction, onSeekSec, toSourceSec = null, playheadSec } = props;
+  const {
+    edits,
+    resolvedRedactions = [],
+    autoRedactionIds,
+    manualRedactionIds,
+    onSelectRedaction,
+    onSeekSec,
+    toSourceSec = null,
+    playheadSec,
+  } = props;
   const isAuto = Boolean(autoRedactionIds?.has(r.id));
   const isEditedAuto = isAuto && Boolean(manualRedactionIds?.has(r.id));
   const win = resolveRedactionWindow(r, resolvedRedactions, playheadSec);
@@ -235,11 +245,25 @@ export function prepareRedactionView(
     edits.patchRedaction(r.id, patch, r, `redaction:${r.id}:time`);
   };
   const commitRect = (key: "x" | "y" | "w" | "h", v: number): void => {
-    edits.patchRedaction(r.id, { rect: roundRedactionRect({ ...r.rect, [key]: v }) }, r, `redaction:${r.id}:${key}`);
+    edits.patchRedaction(
+      r.id,
+      { rect: roundRedactionRect({ ...r.rect, [key]: v }) },
+      r,
+      `redaction:${r.id}:${key}`,
+    );
   };
-  return { r, edits, onSelectRedaction, onSeekSec, isAuto, isEditedAuto, ...win, commitTime, commitRect };
+  return {
+    r,
+    edits,
+    onSelectRedaction,
+    onSeekSec,
+    isAuto,
+    isEditedAuto,
+    ...win,
+    commitTime,
+    commitRect,
+  };
 }
-
 
 function strikethroughLineValue(line: { struck?: boolean; mark?: string }): string {
   if (line.struck) return "struck";
@@ -282,7 +306,6 @@ export function resolveChecklistItemState(
   return { items, idx, value: isChecklistItemState(state) ? state : "check" };
 }
 
-
 export function readVideoFramingValues(video: SceneCue["video"]) {
   return {
     scale: video?.scale ?? 1,
@@ -291,7 +314,6 @@ export function readVideoFramingValues(video: SceneCue["video"]) {
     autoZoom: video?.autoZoom !== false,
   };
 }
-
 
 export function commitSceneChunkCut(args: {
   cue: NonNullable<InspectorProps["cue"]>;
@@ -304,7 +326,10 @@ export function commitSceneChunkCut(args: {
   const { cue, edits, fromLive, hasOldClockPreimage, toSourceSec, onClockRefused } = args;
   const range = cutRangeToOldClock({ fromLive, hasOldClockPreimage }, cue.startSec, cue.endSec);
   if (toSourceSec !== null) {
-    const src = { startSec: round3(toSourceSec(cue.startSec)), endSec: round3(toSourceSec(cue.endSec)) };
+    const src = {
+      startSec: round3(toSourceSec(cue.startSec)),
+      endSec: round3(toSourceSec(cue.endSec)),
+    };
     const record =
       range.kind === "degenerate"
         ? { startSec: fromLive(cue.startSec), endSec: fromLive(cue.endSec) }
@@ -321,7 +346,6 @@ export function commitSceneChunkCut(args: {
   if (range.kind === "shrunk") console.warn(`clipyk cut preview: ${range.report}`);
   edits.cutChunk(range.startSec, range.endSec);
 }
-
 
 export function findRestorableScenes(
   isPlain: boolean,
@@ -348,7 +372,6 @@ export function collectHiddenElements(
     });
 }
 
-
 export function resolveClockCallbacks(props: InspectorProps) {
   return {
     fromLive: props.fromLive ?? IDENTITY_FROM_LIVE,
@@ -356,7 +379,6 @@ export function resolveClockCallbacks(props: InspectorProps) {
     onClockRefused: props.onClockRefused ?? NOOP_REFUSED,
   };
 }
-
 
 function formatProducerSuffix(
   producer: NonNullable<NonNullable<InspectorProps["runInfo"]>["production"]>["producer"] | null,
@@ -402,7 +424,6 @@ export function formatRunInfoView(
   };
 }
 
-
 export const mmss = (sec: number): string =>
   `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 
@@ -413,7 +434,6 @@ export function unpackRunInfo(runInfo: InspectorProps["runInfo"]) {
     clip: runInfo?.production?.clip ?? null,
   };
 }
-
 
 export function computeScrubStep(dragStep?: number, min?: number, max?: number): number {
   if (dragStep !== undefined) return dragStep;
@@ -473,7 +493,17 @@ export function createSceneLookWriters(args: {
   onVideoPreview: InspectorProps["onVideoPreview"];
   onClockRefused: (message: string) => void;
 }): SceneLookWriters {
-  const { selection, cue, edits, cueClock, allSceneIds, sceneCues, allTakeRanges, onVideoPreview, onClockRefused } = args;
+  const {
+    selection,
+    cue,
+    edits,
+    cueClock,
+    allSceneIds,
+    sceneCues,
+    allTakeRanges,
+    onVideoPreview,
+    onClockRefused,
+  } = args;
   const lookPiece = cue.kind === "plain" && edits.doc.takeLooks !== undefined;
   const lookRanges = lookPiece ? pieceRanges(cue, cueClock) : [];
   const pieceExtent = lookPiece ? pieceAnchor(cue, cueClock) : null;
@@ -485,7 +515,11 @@ export function createSceneLookWriters(args: {
   };
   const lookPatch = (patch: TakeLook, unit: LookUnit, coalesce: boolean): void => {
     if (!lookReady()) return;
-    edits.patchTakeLook(lookRanges, patch, coalesce ? lookCoalesceKey(lookRanges, unit) : undefined);
+    edits.patchTakeLook(
+      lookRanges,
+      patch,
+      coalesce ? lookCoalesceKey(lookRanges, unit) : undefined,
+    );
   };
   const lookClear = (fields: (keyof TakeLook)[]): void => {
     if (!lookReady()) return;
@@ -494,7 +528,9 @@ export function createSceneLookWriters(args: {
 
   return {
     writeLayout: (layout) =>
-      lookPiece ? lookPatch({ layout }, "layout", false) : edits.patchLayout(selection.sceneId, layout),
+      lookPiece
+        ? lookPatch({ layout }, "layout", false)
+        : edits.patchLayout(selection.sceneId, layout),
     writeVideo: (patch, unit, legacyKey) => {
       if (lookPiece) lookPatch({ video: patch }, unit, legacyKey !== undefined);
       else edits.patchVideo(selection.sceneId, patch, legacyKey);
@@ -544,4 +580,3 @@ export function createSceneLookWriters(args: {
     },
   };
 }
-

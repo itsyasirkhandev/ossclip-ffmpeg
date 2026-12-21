@@ -5,7 +5,11 @@ import { MODELS, bareWhisperModelName, modelImpliedLanguage } from "../setup/man
 
 const EXTRAS = [
   { value: "graphicsClip", label: "Only the strongest N seconds of a long take", hint: "--clip" },
-  { value: "sourceFit", label: "Show the whole frame instead of cropping", hint: "--source-fit contain" },
+  {
+    value: "sourceFit",
+    label: "Show the whole frame instead of cropping",
+    hint: "--source-fit contain",
+  },
   { value: "speaker", label: "Say who is on camera", hint: "--speaker" },
   { value: "whisperModel", label: "Pick a transcription model", hint: "--whisper-model" },
   // Retake collapse is deliberately NOT an entry (2026-08-16): it runs
@@ -13,10 +17,22 @@ const EXTRAS = [
   // (inferredRetakesEnabled, produce.ts), and the user asked for it not to
   // be exposed as its own knob — the marker entry above IS the switch.
   { value: "blooperMarker", label: "Cut flubbed takes on a spoken word", hint: "--blooper-marker" },
-  { value: "sourceIsEdited", label: "Source already has burned-in text", hint: "--source-is-edited" },
+  {
+    value: "sourceIsEdited",
+    label: "Source already has burned-in text",
+    hint: "--source-is-edited",
+  },
   { value: "captionsOff", label: "Turn the burned-in captions off", hint: "--no-captions" },
-  { value: "captionTheme", label: "Pick a caption theme (founder, punch, boxed, minimal, creator)", hint: "--caption-theme" },
-  { value: "choreographCaptions", label: "Choreograph captions into semantic phrases with AI", hint: "--choreograph-captions" },
+  {
+    value: "captionTheme",
+    label: "Pick a caption theme (founder, punch, boxed, minimal, creator)",
+    hint: "--caption-theme",
+  },
+  {
+    value: "choreographCaptions",
+    label: "Choreograph captions into semantic phrases with AI",
+    hint: "--choreograph-captions",
+  },
   { value: "jumpCutsOff", label: "No punch-in zooms at cuts", hint: "--no-jump-cuts" },
   {
     value: "subjectTracking",
@@ -42,11 +58,23 @@ const EXTRAS = [
   // turns it ON — `--no-sfx` does not exist (program.ts declares `--sfx`
   // alone so the config's `sfx` key can still supply it), so there is no OFF
   // spelling to mirror in a second entry.
-  { value: "audioEnhance", label: "Enhance speech audio (clean / studio)", hint: "--audio-enhance" },
+  {
+    value: "audioEnhance",
+    label: "Enhance speech audio (clean / studio)",
+    hint: "--audio-enhance",
+  },
   { value: "sfx", label: "Add sound effects (whoosh, ding…)", hint: "--sfx" },
   { value: "cover", label: "Generate a cover image file", hint: "--cover" },
-  { value: "coverInVideo", label: "Overlay cover image on opening frames", hint: "--cover-in-video" },
-  { value: "watermark", label: 'Credit the tool with a small "made with clipyk"', hint: "--watermark" },
+  {
+    value: "coverInVideo",
+    label: "Overlay cover image on opening frames",
+    hint: "--cover-in-video",
+  },
+  {
+    value: "watermark",
+    label: 'Credit the tool with a small "made with clipyk"',
+    hint: "--watermark",
+  },
   // The hint says the approval part out loud (thumbnail UX, 2026-08-16):
   // ticking this adds an interactive stop before the render, and a surprise
   // prompt mid-run reads as a hang to someone who didn't expect it.
@@ -90,11 +118,16 @@ export function extrasFor(
 ): { value: (typeof EXTRAS)[number]["value"]; label: string; hint: string }[] {
   const list = graphics
     ? [...EXTRAS]
-    : EXTRAS.filter((e) => e.value !== "graphicsClip" && e.value !== "sfx" && e.value !== "screenTaste");
+    : EXTRAS.filter(
+        (e) => e.value !== "graphicsClip" && e.value !== "sfx" && e.value !== "screenTaste",
+      );
   if (opts.watermarkFromConfig !== true) return [...list];
   return list.map((e) =>
     e.value === "watermark"
-      ? { ...e, hint: "already on via your config — unticking does not disable it; --no-watermark does" }
+      ? {
+          ...e,
+          hint: "already on via your config — unticking does not disable it; --no-watermark does",
+        }
       : e,
   );
 }
@@ -151,8 +184,7 @@ export function rememberPatch(
   // Same typeof+trim rule as youtubeFollowups: a whitespace answer was
   // already dropped by the prompts, but a durable config write deserves the
   // same parse-don't-coerce guard as the read side.
-  const fresh = (v: string | undefined): v is string =>
-    typeof v === "string" && v.trim() !== "";
+  const fresh = (v: string | undefined): v is string => typeof v === "string" && v.trim() !== "";
   const patch: Partial<ClipykConfig> = {};
   if (asked.has("audience") && fresh(typed.audience)) patch.audience = typed.audience;
   if (asked.has("portrait") && fresh(typed.portrait)) {
@@ -215,12 +247,11 @@ export function whisperModelChoices(
       value: name,
       label: name,
       hint:
-        (info.note ?? "curated fine-tune") +
-        (installed.has(name) ? "" : " · will need download"),
+        (info.note ?? "curated fine-tune") + (installed.has(name) ? "" : " · will need download"),
     });
   }
   const listed = new Set(choices.map((c) => c.value));
-  for (const name of [...installed].filter((n) => !listed.has(n)).sort()) {
+  for (const name of [...installed].filter((n) => !listed.has(n)).toSorted()) {
     choices.push({ value: name, label: name, hint: "installed" });
   }
   choices.push({
@@ -242,4 +273,3 @@ export function whisperModelChoices(
 export function whisperLanguagePrefill(model: string): string {
   return modelImpliedLanguage(model) ?? (bareWhisperModelName(model).endsWith(".en") ? "" : "auto");
 }
-

@@ -70,13 +70,13 @@ describe("edit state", () => {
   });
 });
 
-describe("redo (R17 §80)", () => {
-  const patch = (value: string) =>
-    ({ type: "patchProps", sceneId: "scene-0", patch: { value } }) as const;
+const propsPatch = (value: string) =>
+  ({ type: "patchProps", sceneId: "scene-0", patch: { value } }) as const;
 
+describe("redo (R17 §80)", () => {
   it("redo restores what undo took back, step by step", () => {
-    let s = editReducer(initialEditState(), patch("1%"));
-    s = editReducer(s, patch("2%"));
+    let s = editReducer(initialEditState(), propsPatch("1%"));
+    s = editReducer(s, propsPatch("2%"));
     s = editReducer(s, { type: "undo" });
     s = editReducer(s, { type: "undo" });
     expect(s.doc.scenes["scene-0"]?.props.value).toBeUndefined();
@@ -89,15 +89,15 @@ describe("redo (R17 §80)", () => {
   });
 
   it("a NEW edit after undo abandons the redo branch — the universal contract", () => {
-    let s = editReducer(initialEditState(), patch("1%"));
+    let s = editReducer(initialEditState(), propsPatch("1%"));
     s = editReducer(s, { type: "undo" });
-    s = editReducer(s, patch("9%"));
+    s = editReducer(s, propsPatch("9%"));
     expect(editReducer(s, { type: "redo" })).toBe(s);
     expect(s.doc.scenes["scene-0"]!.props.value).toBe("9%");
   });
 
   it("redo across a save boundary tracks dirty honestly", () => {
-    let s = editReducer(initialEditState(), patch("1%"));
+    let s = editReducer(initialEditState(), propsPatch("1%"));
     s = editReducer(s, { type: "saved" });
     s = editReducer(s, { type: "undo" });
     expect(s.dirty).toBe(true);
@@ -359,10 +359,16 @@ describe("user cuts — Delete this chunk / Restore (PLAN 2026-08-04 Task 4c)", 
   });
 });
 
+const splitTarget = (): SceneCue => ({
+  id: "scene-0",
+  kind: "plain",
+  layout: "full-bleed",
+  startSec: 0,
+  endSec: 10,
+});
+
 describe("scene splits (R16 §61)", () => {
   /** One take long enough to survive two splits and `SPLIT_MIN_PIECE_SEC`. */
-  const splitTarget = (): SceneCue =>
-    ({ id: "scene-0", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 10 }) as SceneCue;
 
   it("addSplit stores sorted, dedupes within a millisecond", () => {
     let s = editReducer(initialEditState(), { type: "addSplit", at: 7.5 });
@@ -428,15 +434,15 @@ describe("setGraphicsHidden", () => {
   });
 });
 
-describe("resizeCut", () => {
-  const withCut = () =>
-    editReducer(initialEditState(), {
-      type: "cutChunk",
-      startSec: 5,
-      endSec: 6,
-      src: { startSec: 10, endSec: 12 },
-    });
+const withCut = () =>
+  editReducer(initialEditState(), {
+    type: "cutChunk",
+    startSec: 5,
+    endSec: 6,
+    src: { startSec: 10, endSec: 12 },
+  });
 
+describe("resizeCut", () => {
   it("moves a src-anchored cut's source range as one undo-able commit", () => {
     const s0 = withCut();
     const s = editReducer(s0, { type: "resizeCut", index: 0, src: { startSec: 9.5, endSec: 12 } });
@@ -462,13 +468,13 @@ describe("resizeCut", () => {
   });
 });
 
-describe("source-anchored take looks reducer actions and refusals", () => {
-  const lookState = () =>
-    editReducer(initialEditState(), {
-      type: "load",
-      doc: { ...initialEditState().doc, takeLooks: [] },
-    });
+const lookState = () =>
+  editReducer(initialEditState(), {
+    type: "load",
+    doc: { ...initialEditState().doc, takeLooks: [] },
+  });
 
+describe("source-anchored take looks reducer actions and refusals", () => {
   it("patchTakeLook and clearTakeLookFields write, no-op guard, and undo cleanly", () => {
     const s0 = lookState();
     expect(s0.loadCount).toBe(1);

@@ -59,7 +59,7 @@ export function resolveWorkdir(
   // .clipyk must not be skipped in favour of its children.
   if (probe.isWorkdir) return { kind: "resolved", workdir: dir, via: "direct" };
 
-  const newestFirst = [...probe.candidates].sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const newestFirst = [...probe.candidates].toSorted((a, b) => b.mtimeMs - a.mtimeMs);
   const only = newestFirst[0];
   if (only && newestFirst.length === 1) {
     return { kind: "resolved", workdir: only.path, via: "nested" };

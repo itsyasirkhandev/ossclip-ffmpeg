@@ -1,4 +1,9 @@
-import { ZOOM_SPEED_RAMP_SEC, type ZoomEasing, type ZoomRegion, type ZoomSegment } from "@clipyk/core/browser";
+import {
+  ZOOM_SPEED_RAMP_SEC,
+  type ZoomEasing,
+  type ZoomRegion,
+  type ZoomSegment,
+} from "@clipyk/core/browser";
 
 export interface EdlZoomParams {
   spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;
@@ -30,6 +35,10 @@ export function easingExpr(pExpr: string, easing: ZoomEasing): string {
       return `max(0,1-exp(-5.2*${pExpr})*cos(1.35*PI*${pExpr}))`;
     case "bouncy-spring":
       return `max(0,1-exp(-3.6*${pExpr})*cos(2.35*PI*${pExpr}))`;
+    default: {
+      const exhaustive: never = easing;
+      return exhaustive;
+    }
   }
 }
 
@@ -44,7 +53,6 @@ function regionScaleExpr(r: ZoomRegion): string {
   const factor = `if(lt(t-${s},${rm}),${easingExpr(pIn, r.easing)},if(lt(${e}-t,${rm}),${easingExpr(pOut, r.easing)},1))`;
   return `(1+${fmt(r.scale - 1)}*${factor})`;
 }
-
 
 function resolveSpanOutRange(
   sp: { srcIn: number; srcOut: number; outIn?: number; outOut?: number },
@@ -78,7 +86,9 @@ function collectPunchTerms(
 }
 
 function computePunchScaleExpr(
-  spans: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }> | undefined,
+  spans:
+    | ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>
+    | undefined,
   punch: { scale?: number; allowed?: readonly boolean[] } | null | undefined,
 ): string | null {
   const activeScale = punch?.scale ?? 1.07;
@@ -153,7 +163,7 @@ export function hasActiveOutputZoom(
   if (!edlZoom || edlZoom.staticCamera) return false;
   return Boolean(
     computePunchScaleExpr(edlZoom.spans, edlZoom.punch) ||
-      computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit),
+    computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit),
   );
 }
 
@@ -166,23 +176,28 @@ export function appendZoomRegionFilters(
   edlZoom?: EdlZoomParams,
 ): string {
   const valid = validFfmpegZoomRegions(regions);
-  const punchExpr = edlZoom && !edlZoom.staticCamera ? computePunchScaleExpr(edlZoom.spans, edlZoom.punch) : null;
+  const punchExpr =
+    edlZoom && !edlZoom.staticCamera ? computePunchScaleExpr(edlZoom.spans, edlZoom.punch) : null;
   const planExpr =
-    edlZoom && !edlZoom.staticCamera ? computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit) : null;
+    edlZoom && !edlZoom.staticCamera
+      ? computeZoomPlanScaleExpr(edlZoom.zoomPlan, edlZoom.sourceFit)
+      : null;
   if (valid.length === 0 && !punchExpr && !planExpr) return inputLabel;
 
   const w = Math.max(2, Math.round(width / 2) * 2);
   const h = Math.max(2, Math.round(height / 2) * 2);
 
   const edlBase =
-    punchExpr && planExpr ? `(${punchExpr})*(${planExpr})` : punchExpr ?? planExpr ?? "1";
+    punchExpr && planExpr ? `(${punchExpr})*(${planExpr})` : (punchExpr ?? planExpr ?? "1");
 
   let scaleExpr = edlBase;
   let originXExpr = "0.5";
   let originYExpr = "0.5";
   if (valid.length > 0) {
     const zr = buildZoomRegionExpressions(valid);
-    const anyRegionCond = valid.map((r) => `between(t,${fmt(r.startSec)},${fmt(r.endSec)})`).join("+");
+    const anyRegionCond = valid
+      .map((r) => `between(t,${fmt(r.startSec)},${fmt(r.endSec)})`)
+      .join("+");
     scaleExpr = `if(${anyRegionCond},${zr.scaleExpr},${edlBase})`;
     originXExpr = zr.originXExpr;
     originYExpr = zr.originYExpr;

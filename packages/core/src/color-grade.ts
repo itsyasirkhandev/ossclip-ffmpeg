@@ -69,7 +69,13 @@ export const IDENTITY_LOOK: LookParams = {
   defaultIntensity: 1,
 };
 
-export type GradePresetId = "talking-head" | "teal-orange" | "filmic-fade" | "cwa" | "punchy" | "mono";
+export type GradePresetId =
+  | "talking-head"
+  | "teal-orange"
+  | "filmic-fade"
+  | "cwa"
+  | "punchy"
+  | "mono";
 
 export const GRADE_PRESETS: Record<GradePresetId, LookParams> = {
   // The flagship for YouTube talking-head footage: skin-safe, so hue shifts
@@ -236,16 +242,11 @@ export interface SvgGradeFilterSpec {
 const SVG_TABLE_SAMPLES = 33;
 
 /** 4x5 affine identity in feColorMatrix's 20-value row-major layout. */
-const IDENTITY_MATRIX: number[] = [
-  1, 0, 0, 0, 0,
-  0, 1, 0, 0, 0,
-  0, 0, 1, 0, 0,
-  0, 0, 0, 1, 0,
-];
+const IDENTITY_MATRIX: number[] = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 
 /** `a ∘ b` for 4x5 affine color matrices (apply `b` first, then `a`). */
 function composeColorMatrix(a: number[], b: number[]): number[] {
-  const out = new Array<number>(20).fill(0);
+  const out = Array.from({ length: 20 }, () => 0);
   for (let r = 0; r < 4; r++) {
     for (let c = 0; c < 4; c++) {
       let v = 0;
@@ -297,17 +298,49 @@ export function gradeToSvgFilterSpec(grade: ResolvedGrade): SvgGradeFilterSpec {
     params.highlightTint[2] - params.shadowTint[2],
   ];
   const split: number[] = [
-    1 + d[0] * LUMA[0], d[0] * LUMA[1], d[0] * LUMA[2], 0, params.shadowTint[0],
-    d[1] * LUMA[0], 1 + d[1] * LUMA[1], d[1] * LUMA[2], 0, params.shadowTint[1],
-    d[2] * LUMA[0], d[2] * LUMA[1], 1 + d[2] * LUMA[2], 0, params.shadowTint[2],
-    0, 0, 0, 1, 0,
+    1 + d[0] * LUMA[0],
+    d[0] * LUMA[1],
+    d[0] * LUMA[2],
+    0,
+    params.shadowTint[0],
+    d[1] * LUMA[0],
+    1 + d[1] * LUMA[1],
+    d[1] * LUMA[2],
+    0,
+    params.shadowTint[1],
+    d[2] * LUMA[0],
+    d[2] * LUMA[1],
+    1 + d[2] * LUMA[2],
+    0,
+    params.shadowTint[2],
+    0,
+    0,
+    0,
+    1,
+    0,
   ];
   const s = params.saturation;
   const sat: number[] = [
-    (1 - s) * LUMA[0] + s, (1 - s) * LUMA[1], (1 - s) * LUMA[2], 0, 0,
-    (1 - s) * LUMA[0], (1 - s) * LUMA[1] + s, (1 - s) * LUMA[2], 0, 0,
-    (1 - s) * LUMA[0], (1 - s) * LUMA[1], (1 - s) * LUMA[2] + s, 0, 0,
-    0, 0, 0, 1, 0,
+    (1 - s) * LUMA[0] + s,
+    (1 - s) * LUMA[1],
+    (1 - s) * LUMA[2],
+    0,
+    0,
+    (1 - s) * LUMA[0],
+    (1 - s) * LUMA[1] + s,
+    (1 - s) * LUMA[2],
+    0,
+    0,
+    (1 - s) * LUMA[0],
+    (1 - s) * LUMA[1],
+    (1 - s) * LUMA[2] + s,
+    0,
+    0,
+    0,
+    0,
+    0,
+    1,
+    0,
   ];
   const composed = composeColorMatrix(sat, split);
   const colorMatrix = composed.map((v, i) => mix(IDENTITY_MATRIX[i]!, v, intensity));
@@ -362,12 +395,22 @@ function parseCubeSize(raw: string | undefined): number {
   return n;
 }
 
-const CUBE_KEYWORDS: Record<string, (fields: string[], line: string, state: CubeParseState) => void> = {
+const CUBE_KEYWORDS: Record<
+  string,
+  (fields: string[], line: string, state: CubeParseState) => void
+> = {
   TITLE: (fields, line, state) => {
-    state.title = line.slice(fields[0]!.length).trim().replace(/^"(.*)"$/, "$1");
+    state.title = line
+      .slice(fields[0]!.length)
+      .trim()
+      .replace(/^"(.*)"$/, "$1");
   },
-  LUT_1D_SIZE: () => { throw new Error(".cube: 1D LUTs not supported"); },
-  LUT_3D_SIZE: (fields, _line, state) => { state.size = parseCubeSize(fields[1]); },
+  LUT_1D_SIZE: () => {
+    throw new Error(".cube: 1D LUTs not supported");
+  },
+  LUT_3D_SIZE: (fields, _line, state) => {
+    state.size = parseCubeSize(fields[1]);
+  },
   DOMAIN_MIN: (fields, line, state) => {
     const n = parseCubeTriple(fields.slice(1), line);
     state.domainMin = [n[0], n[1], n[2]];
@@ -382,7 +425,10 @@ function parseCubeLine(line: string, state: CubeParseState): void {
   const fields = line.split(/\s+/);
   const first = fields[0]!;
   const handler = CUBE_KEYWORDS[first.toUpperCase()];
-  if (handler) { handler(fields, line, state); return; }
+  if (handler) {
+    handler(fields, line, state);
+    return;
+  }
   if (/^[A-Za-z_]/.test(first)) throw new Error(`.cube: unrecognized keyword "${first}"`);
   state.values.push(...parseCubeTriple(fields, line));
 }
@@ -396,9 +442,17 @@ export function parseCubeLut(text: string): CubeLut {
   if (state.size === undefined) throw new Error(".cube: missing LUT_3D_SIZE");
   const expected = 3 * state.size ** 3;
   if (state.values.length !== expected) {
-    throw new Error(`.cube: expected ${state.size}³ = ${expected / 3} data lines, got ${state.values.length / 3}`);
+    throw new Error(
+      `.cube: expected ${state.size}³ = ${expected / 3} data lines, got ${state.values.length / 3}`,
+    );
   }
-  return { size: state.size, domainMin: state.domainMin, domainMax: state.domainMax, data: Float32Array.from(state.values), title: state.title };
+  return {
+    size: state.size,
+    domainMin: state.domainMin,
+    domainMax: state.domainMax,
+    data: Float32Array.from(state.values),
+    title: state.title,
+  };
 }
 
 /** Trilinear sample. Input mapped through the LUT's domain; output clamped 0..1. */

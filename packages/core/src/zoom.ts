@@ -127,13 +127,10 @@ function clipBoundaries(
   if (!byStart.has(0)) byStart.set(0, true);
   return [...byStart.entries()]
     .map(([start, ok]) => ({ start, allowed: ok }))
-    .sort((a, b) => a.start - b.start);
+    .toSorted((a, b) => a.start - b.start);
 }
 
-export function buildZoomPlan(
-  outputDurationSec: number,
-  opts: ZoomPlanOptions = {},
-): ZoomPlan {
+export function buildZoomPlan(outputDurationSec: number, opts: ZoomPlanOptions = {}): ZoomPlan {
   const maxScale = opts.maxScale ?? ZOOM_MAX_SCALE;
   const rampSec = opts.rampSec ?? ZOOM_RAMP_SEC;
   if (outputDurationSec <= 0) {

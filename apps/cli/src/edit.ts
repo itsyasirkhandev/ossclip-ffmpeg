@@ -11,11 +11,7 @@ import { handleCoverRoute } from "./edit-routes-cover";
 import { handleFeedbackAndChunkRoutes } from "./edit-routes-feedback";
 import { handleMediaAndStaticRoute } from "./edit-routes-media";
 
-export {
-  recordRecentProject,
-  resolveEditorPageDir,
-  type EditServer,
-} from "./edit-http";
+export { recordRecentProject, resolveEditorPageDir, type EditServer } from "./edit-http";
 
 type RouteGroup = (
   ctx: EditContext,
@@ -62,7 +58,10 @@ export async function startEditServer(
       res.end(JSON.stringify(body));
     };
     const verdict = checkEditRequest({ host: req.headers.host, origin: req.headers.origin });
-    if (!verdict.ok) return send(403, { error: verdict.reason });
+    if (!verdict.ok) {
+      send(403, { error: verdict.reason });
+      return;
+    }
 
     void dispatchEditRequest(ctx, req, res, send).catch((err) => {
       send(500, { error: err instanceof Error ? err.message : String(err) });

@@ -1,7 +1,7 @@
 import React from "react";
 import { z } from "zod/v4";
 import { AnnotationSpotlightProps } from "@clipyk/core/browser";
-import { rise, useEnter } from "../anim";
+import { useEnter } from "../anim";
 import { editStyle, type FittedSceneProps } from "../editable";
 
 const SpotlightMask: React.FC<{
@@ -15,7 +15,15 @@ const SpotlightMask: React.FC<{
     <defs>
       <mask id="clipyk-spotlight-cutout">
         <rect x="0" y="0" width="1000" height="560" fill="white" />
-        <rect x={left * 10} y={top * 5.6} width={w * 10} height={h * 5.6} rx="16" ry="16" fill="black" />
+        <rect
+          x={left * 10}
+          y={top * 5.6}
+          width={w * 10}
+          height={h * 5.6}
+          rx="16"
+          ry="16"
+          fill="black"
+        />
       </mask>
     </defs>
     <rect
@@ -111,7 +119,7 @@ export const AnnotationSpotlight: React.FC<
         preserveAspectRatio="none"
         style={{ width: "100%", height: "100%", display: "block", overflow: "visible" }}
       >
-        {props.dimBackground !== false ? (
+        {props.dimBackground ? (
           <SpotlightMask left={left} top={top} w={w} h={h} enter={enter} />
         ) : null}
         <AnnotationShape

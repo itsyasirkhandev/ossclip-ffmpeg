@@ -7,25 +7,43 @@ const IDENTITY_MAP = new TimeMap([{ srcIn: 0, srcOut: 3600, kind: "keep" }]);
 const reconcile = (d: OverrideDoc, ls: readonly CaptionLine[]) =>
   reconcileCaptionEdits(d, ls, IDENTITY_MAP);
 
+const lines = (): CaptionLine[] => [
+  {
+    words: [
+      { text: "status", start: 0, end: 0.6, srcStart: 5 },
+      { text: "edge,", start: 0.6, end: 1, srcStart: 6 },
+    ],
+    start: 0,
+    end: 1,
+  },
+  {
+    words: [{ text: "here", start: 1, end: 2, srcStart: 9 }],
+    start: 1,
+    end: 2,
+  },
+];
+
+const claimants = (n: number): CaptionLine[] => {
+  // One opening line on a different anchor, then `n` lines that all start on
+  // source second 9 — ms-quantised anchors really do collide
+  // (captions.ts:44-50), which is why the layer has a first-claimant rule.
+  const out: CaptionLine[] = [
+    { words: [{ text: "status", start: 0, end: 1, srcStart: 5 }], start: 0, end: 1 },
+  ];
+  for (let i = 0; i < n; i++) {
+    out.push({
+      words: [{ text: "here", start: i + 1, end: i + 2, srcStart: 9 }],
+      start: i + 1,
+      end: i + 2,
+    });
+  }
+  return out;
+};
+
 describe("reconcileCaptionEdits — the caption LINE TIMING layer (2026-08-18)", () => {
   // A PACKED pair of lines, the shape a real caption stream has: no gap
   // between them, each line starting on its first word and ending on its last
   // (`applyCaptionLineTiming`'s docstring has the measurements).
-  const lines = (): CaptionLine[] => [
-    {
-      words: [
-        { text: "status", start: 0, end: 0.6, srcStart: 5 },
-        { text: "edge,", start: 0.6, end: 1, srcStart: 6 },
-      ],
-      start: 0,
-      end: 1,
-    },
-    {
-      words: [{ text: "here", start: 1, end: 2, srcStart: 9 }],
-      start: 1,
-      end: 2,
-    },
-  ];
 
   it("applies a nudge to the returned lines, logs the count, and writes the doc back untouched", () => {
     const before = OverrideDocSchema.parse({
@@ -83,22 +101,6 @@ describe("reconcileCaptionEdits — the caption LINE TIMING layer (2026-08-18)",
    * NOTHING about a nudge that had applied. Same failure §137 already fixed
    * for retypes, which is why both now go through `appliedCaptionEditCount`.
    */
-  const claimants = (n: number): CaptionLine[] => {
-    // One opening line on a different anchor, then `n` lines that all start on
-    // source second 9 — ms-quantised anchors really do collide
-    // (captions.ts:44-50), which is why the layer has a first-claimant rule.
-    const out: CaptionLine[] = [
-      { words: [{ text: "status", start: 0, end: 1, srcStart: 5 }], start: 0, end: 1 },
-    ];
-    for (let i = 0; i < n; i++) {
-      out.push({
-        words: [{ text: "here", start: i + 1, end: i + 2, srcStart: 9 }],
-        start: i + 1,
-        end: i + 2,
-      });
-    }
-    return out;
-  };
 
   it("still counts a nudge whose anchor a SECOND caption also claims", () => {
     const before = OverrideDocSchema.parse({

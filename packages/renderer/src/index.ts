@@ -30,16 +30,7 @@ export function resolveRemotionCliPackage(): string {
   return createRequire(import.meta.url).resolve("@remotion/cli/package.json");
 }
 
-import {
-  renderProductionFfmpeg,
-  renderCoverFfmpeg,
-  generateAssSubtitles,
-  generateCoverAss,
-  parseFfmpegRenderProgress,
-  buildFfmpegFilterGraph,
-  buildFfmpegRenderArgs,
-  generateFfconcatScript,
-} from "./ffmpeg-renderer";
+import { renderProductionFfmpeg, renderCoverFfmpeg } from "./ffmpeg-renderer";
 export {
   renderProductionFfmpeg,
   renderCoverFfmpeg,
@@ -56,7 +47,8 @@ export async function renderProduction(
   opts: RenderJobOptions,
 ): Promise<void> {
   if (opts.chunkWindow !== undefined || process.env.CLIPYK_RENDERER !== "remotion") {
-    return renderProductionFfmpeg(props, opts);
+    await renderProductionFfmpeg(props, opts);
+    return;
   }
   // The phase report exists because `opts.cancelSignal` only reaches
   // `renderMedia` — neither `bundle()` nor `selectComposition()` accepts one
@@ -103,7 +95,8 @@ export async function renderCover(
   opts: { publicDir: string; outPath: string; browserExecutable?: string },
 ): Promise<void> {
   if (process.env.CLIPYK_RENDERER !== "remotion") {
-    return renderCoverFfmpeg(props, opts);
+    await renderCoverFfmpeg(props, opts);
+    return;
   }
   const serveUrl = await bundle({ entryPoint: STUDIO_ENTRY, publicDir: opts.publicDir });
   const inputProps = props as unknown as Record<string, unknown>;
@@ -124,6 +117,16 @@ export async function renderCover(
   });
 }
 export { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
-export { rasterizeIsometricDiagramPng, renderIsometricDiagramClip, type RenderIsometricDiagramOptions } from "./isometric-diagram-render";
-export { drawMotionFrame, rasterizeMotionPng, renderMotionContactSheetPng, renderMotionVideo, type RenderMotionOptions } from "./motion-canvas";
+export {
+  rasterizeIsometricDiagramPng,
+  renderIsometricDiagramClip,
+  type RenderIsometricDiagramOptions,
+} from "./isometric-diagram-render";
+export {
+  drawMotionFrame,
+  rasterizeMotionPng,
+  renderMotionContactSheetPng,
+  renderMotionVideo,
+  type RenderMotionOptions,
+} from "./motion-canvas";
 export { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";

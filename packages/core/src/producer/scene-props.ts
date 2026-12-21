@@ -5,12 +5,7 @@ import { SCENE_REGISTRY } from "../scene-registry";
 import type { LlmMediaInput, LlmProvider } from "./provider";
 import { formatDirectorContext, type ProducerDirectorContext } from "./director-context";
 import type { Moment } from "./beats";
-import {
-  layoutFeasible,
-  momentSourceWindow,
-  worstFaceFrac,
-  type FramingContext,
-} from "../framing";
+import { layoutFeasible, momentSourceWindow, worstFaceFrac, type FramingContext } from "../framing";
 
 /**
  * The id `generateScenes` mints for the scene a moment becomes.
@@ -86,7 +81,9 @@ async function generateScenePropsBatch(
   const out = new Map<number, Record<string, unknown>>();
   if (indices.length < 2) return out; // nothing to amortise
   const schema = z.object({
-    scenes: z.array(z.object({ index: z.number().int(), props: z.record(z.string(), z.unknown()) })),
+    scenes: z.array(
+      z.object({ index: z.number().int(), props: z.record(z.string(), z.unknown()) }),
+    ),
   });
   const blocks = indices.map((i) => {
     const moment = moments[i]!;
@@ -94,7 +91,7 @@ async function generateScenePropsBatch(
     return (
       `--- moment ${i} ---\n` +
       `${buildPropsPrompt(moment, transcript, cut)}\n` +
-      `Props schema: ${JSON.stringify(z.toJSONSchema(meta.propsSchema as z.ZodType))}`
+      `Props schema: ${JSON.stringify(z.toJSONSchema(meta.propsSchema))}`
     );
   });
   const ctxBlock = formatDirectorContext(directorContext, {
@@ -154,7 +151,11 @@ function resolveMomentLayout(
   const rotation =
     n === 0 || meta.altLayouts.length === 0
       ? [meta.defaultLayout, ...meta.altLayouts]
-      : [meta.altLayouts[(n - 1) % meta.altLayouts.length]!, meta.defaultLayout, ...meta.altLayouts];
+      : [
+          meta.altLayouts[(n - 1) % meta.altLayouts.length]!,
+          meta.defaultLayout,
+          ...meta.altLayouts,
+        ];
   if (!framing) return rotation[0]!;
   const window = momentSourceWindow(transcript, moment.startWord, moment.endWord);
   const faceFrac = window ? worstFaceFrac(framing.windows, window.startSec, window.endSec) : 0;
@@ -221,7 +222,12 @@ function buildSceneRecord(
   };
 }
 
-function buildFallbackScene(index: number, moment: Moment, component: SceneComponentId, lastError: string): Scene {
+function buildFallbackScene(
+  index: number,
+  moment: Moment,
+  component: SceneComponentId,
+  lastError: string,
+): Scene {
   return {
     id: momentSceneId(index),
     anchor: { startWord: moment.startWord, endWord: moment.endWord },
@@ -252,7 +258,15 @@ export async function generateScenes(
   const seen = new Map<SceneComponentId, number>();
 
   const graphicIndices = moments.flatMap((m, i) => (m.sceneKind === "none" ? [] : [i]));
-  const batched = await generateScenePropsBatch(provider, moments, graphicIndices, transcript, opts.cut, opts.directorContext, opts.media);
+  const batched = await generateScenePropsBatch(
+    provider,
+    moments,
+    graphicIndices,
+    transcript,
+    opts.cut,
+    opts.directorContext,
+    opts.media,
+  );
 
   for (let i = 0; i < moments.length; i++) {
     const moment = moments[i]!;
@@ -263,7 +277,14 @@ export async function generateScenes(
     let props: Record<string, unknown> | null = batched.get(i) ?? null;
     let lastError = "";
     if (props === null) {
-      ({ props, lastError } = await fetchPropsWithRetry(provider, moment, component, transcript, opts.cut, opts.directorContext));
+      ({ props, lastError } = await fetchPropsWithRetry(
+        provider,
+        moment,
+        component,
+        transcript,
+        opts.cut,
+        opts.directorContext,
+      ));
     }
     if (props === null) {
       failures.push({ momentIndex: i, component, error: lastError, fellBackTo: "TitleCard" });

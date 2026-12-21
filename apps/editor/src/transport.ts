@@ -50,5 +50,9 @@ export function transportReduce(state: TransportState, key: TransportKey): Trans
       // down" key after a J/L sprint in either direction.
       return { rate: RATE_LADDER[0]!, playing: !state.playing };
     }
+    default: {
+      const exhaustive: never = key;
+      return exhaustive;
+    }
   }
 }

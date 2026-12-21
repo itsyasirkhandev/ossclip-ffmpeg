@@ -174,9 +174,9 @@ describe("analyze — acoustics decide, transcript vetoes", () => {
   });
 });
 
-describe("levelStatsFromAstats", () => {
-  const line = (v: string): string => `lavfi.astats.Overall.RMS_level=${v}`;
+const line = (v: string): string => `lavfi.astats.Overall.RMS_level=${v}`;
 
+describe("levelStatsFromAstats", () => {
   it("keeps a digitally silent window in its place in the series", () => {
     const out = [
       line("-20.5"),

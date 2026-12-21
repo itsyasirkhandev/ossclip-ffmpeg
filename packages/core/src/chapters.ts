@@ -31,7 +31,7 @@ function formatTimestamp(sec: number): string {
 
 export function formatYouTubeChapters(chapters: readonly Chapter[]): string {
   if (chapters.length === 0) return "";
-  const sorted = [...chapters].sort((a, b) => a.startSec - b.startSec);
+  const sorted = [...chapters].toSorted((a, b) => a.startSec - b.startSec);
   return sorted
     .map((chapter) => `${formatTimestamp(chapter.startSec)} ${chapter.title.trim()}`)
     .join("\n");
@@ -63,9 +63,7 @@ function checkChapterSpacing(
   }
 }
 
-export function validateYouTubeChapters(
-  chapters: readonly Chapter[],
-): ChapterValidationResult {
+export function validateYouTubeChapters(chapters: readonly Chapter[]): ChapterValidationResult {
   const warnings: string[] = [];
 
   if (chapters.length < MIN_YOUTUBE_CHAPTERS) {
@@ -76,9 +74,7 @@ export function validateYouTubeChapters(
 
   const first = chapters[0];
   if (first !== undefined && first.startSec !== 0) {
-    warnings.push(
-      `First chapter must start at 00:00 (got ${formatTimestamp(first.startSec)}).`,
-    );
+    warnings.push(`First chapter must start at 00:00 (got ${formatTimestamp(first.startSec)}).`);
   }
 
   for (let i = 0; i < chapters.length; i++) {
@@ -98,7 +94,5 @@ export function validateYouTubeChapters(
 }
 
 export function extractChapterBoundaries(chapters: readonly Chapter[]): number[] {
-  return Array.from(new Set(chapters.map((chapter) => chapter.startSec))).sort(
-    (a, b) => a - b,
-  );
+  return Array.from(new Set(chapters.map((chapter) => chapter.startSec))).toSorted((a, b) => a - b);
 }

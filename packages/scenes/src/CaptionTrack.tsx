@@ -32,11 +32,7 @@ import {
   hiddenAtFrame,
   resolveCaptionFontSize,
 } from "./caption-track-utils";
-import {
-  captionThemeFor,
-  resolveCaptionThemeSpec,
-  type CaptionThemeSpec,
-} from "./caption-themes";
+import { captionThemeFor, resolveCaptionThemeSpec, type CaptionThemeSpec } from "./caption-themes";
 import { buildThemedWordStyle } from "./caption-word-style";
 import { frameWindow } from "./frames";
 import type { OccupiedRegion } from "./source-fit";
@@ -236,7 +232,8 @@ function buildThemedContainerStyle(args: {
   scaledFontPx: number;
   themeSpec: CaptionThemeSpec;
 }): React.CSSProperties {
-  const { verticalAnchor, safeArea, direction, fontFamily, textColor, scaledFontPx, themeSpec } = args;
+  const { verticalAnchor, safeArea, direction, fontFamily, textColor, scaledFontPx, themeSpec } =
+    args;
   const stroke =
     themeSpec.strokePx > 0 ? `${themeSpec.strokePx}px rgba(0,0,0,0.85)` : "0px transparent";
   return {
@@ -250,7 +247,7 @@ function buildThemedContainerStyle(args: {
     alignItems: "baseline",
     gap: "0.28em",
     flexWrap: "wrap",
-    ...(themeSpec.lineBoxStyle ?? {}),
+    ...themeSpec.lineBoxStyle,
     fontFamily: captionFontFamilyFor(direction, fontFamily),
     fontWeight: themeSpec.fontWeight,
     fontSize: scaledFontPx,
@@ -266,7 +263,13 @@ function buildThemedContainerStyle(args: {
 }
 
 function isCreatorFacebookWord(spec: CaptionThemeSpec, text: string): boolean {
-  return spec.id === "creator" && text.trim().replace(/[.,!?]+$/g, "").toLowerCase() === "facebook";
+  return (
+    spec.id === "creator" &&
+    text
+      .trim()
+      .replace(/[.,!?]+$/g, "")
+      .toLowerCase() === "facebook"
+  );
 }
 
 const CreatorFacebookLogo: React.FC = () => (
@@ -379,16 +382,19 @@ const LineView: React.FC<LineViewProps> = (props) => {
  * are provided, each line is anchored per the active layout's caption slot
  * and hidden entirely while a graphic owns the frame (PHASE1 §1).
  */
+const EMPTY_CUES: NonNullable<CaptionTrackProps["cues"]> = [];
+const EMPTY_TEXT_REGIONS: NonNullable<CaptionTrackProps["sourceTextRegions"]> = [];
+
 export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   lines,
-  cues = [],
+  cues = EMPTY_CUES,
   verticalAnchor = DEFAULT_CAPTION_ANCHOR,
   fontSizePx,
   activeColor = "#FFE14D",
   theme,
   ctaKeyword,
   ctaWindow,
-  sourceTextRegions = [],
+  sourceTextRegions = EMPTY_TEXT_REGIONS,
   hideDuring,
   captionTheme,
   face,
@@ -407,39 +413,40 @@ export const CaptionTrack: React.FC<CaptionTrackProps> = ({
   return (
     <AbsoluteFill>
       {captionsNeedNastaliq(lines) ? <NastaliqFontLoader /> : null}
-      {withStableKeys(lines, (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`).map(
-        ({ key: lineKey, item: line, index: i }) => {
-          const { anchor, scale } = captionAnchorForLine(
-            cues,
-            sourceTextRegions,
-            line,
-            frame,
-            verticalAnchor,
-            face,
-            watermark,
-          );
-          const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
-          return (
-            <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
-              <LineView
-                line={line}
-                wordOffset={offsets[i]!}
-                verticalAnchor={anchor}
-                fontSizePx={resolvedFont * scale}
-                activeColor={activeColor}
-                fontFamily={fontFamily}
-                textColor={textColor}
-                ctaKeyword={ctaKeyword}
-                ctaWindow={ctaWindow}
-                fromFrame={from}
-                hideDuring={hideDuring && hideDuring.length > 0 ? hideDuring : undefined}
-                captionTheme={captionTheme}
-                theme={theme}
-              />
-            </Sequence>
-          );
-        },
-      )}
+      {withStableKeys(
+        lines,
+        (line) => `${line.start}-${line.end}-${line.words[0]?.text ?? ""}`,
+      ).map(({ key: lineKey, item: line, index: i }) => {
+        const { anchor, scale } = captionAnchorForLine(
+          cues,
+          sourceTextRegions,
+          line,
+          frame,
+          verticalAnchor,
+          face,
+          watermark,
+        );
+        const { from, durationInFrames } = frameWindow(line.start, line.end, fps);
+        return (
+          <Sequence key={lineKey} from={from} durationInFrames={durationInFrames}>
+            <LineView
+              line={line}
+              wordOffset={offsets[i]!}
+              verticalAnchor={anchor}
+              fontSizePx={resolvedFont * scale}
+              activeColor={activeColor}
+              fontFamily={fontFamily}
+              textColor={textColor}
+              ctaKeyword={ctaKeyword}
+              ctaWindow={ctaWindow}
+              fromFrame={from}
+              hideDuring={hideDuring && hideDuring.length > 0 ? hideDuring : undefined}
+              captionTheme={captionTheme}
+              theme={theme}
+            />
+          </Sequence>
+        );
+      })}
     </AbsoluteFill>
   );
 };

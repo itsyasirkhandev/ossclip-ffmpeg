@@ -117,7 +117,8 @@ function stretchEndIndex(
 ): number {
   let to = from;
   if (span === null) return to;
-  const silenceBetween = (a: number, b: number): boolean => sortedSilences.some((s) => spanMid(s) > a && spanMid(s) < b);
+  const silenceBetween = (a: number, b: number): boolean =>
+    sortedSilences.some((s) => spanMid(s) > a && spanMid(s) < b);
   while (
     to + 1 < out.length &&
     map.spanOf(out[to + 1]!.start) === span &&
@@ -135,8 +136,11 @@ function stretchWindow(
 ): { a0: number; a1: number } {
   const first = Math.min(...starts);
   const last = Math.max(...starts);
-  const before = sortedSilences.filter((s) => spanMid(s) <= first || (s.start <= first && s.end >= first)).pop();
-  const rawStart = before !== undefined && Math.abs(before.end - first) <= START_SNAP_SEC ? before.end : first;
+  const before = sortedSilences.findLast(
+    (s) => spanMid(s) <= first || (s.start <= first && s.end >= first),
+  );
+  const rawStart =
+    before !== undefined && Math.abs(before.end - first) <= START_SNAP_SEC ? before.end : first;
   const a0 = Math.min(Math.max(rawStart, span.srcIn), span.srcOut);
   const after = sortedSilences.find((s) => spanMid(s) > last);
   const a1 = Math.min(after !== undefined ? Math.max(after.start, last) : span.srcOut, span.srcOut);
@@ -169,7 +173,12 @@ function applyBurstFix(
   return a1 - a0 >= (to - from + 1) * MIN_SEC_PER_WORD ? layRange(out, from, to, a0, a1) : 0;
 }
 
-function tangleBounds(out: readonly SpreadWord[], from: number, to: number, k: number): { r0: number; r1: number } {
+function tangleBounds(
+  out: readonly SpreadWord[],
+  from: number,
+  to: number,
+  k: number,
+): { r0: number; r1: number } {
   const ahead = out[k - 1]!.start;
   let r1 = k;
   while (r1 + 1 <= to && out[r1 + 1]!.start < ahead) r1++;
@@ -180,7 +189,13 @@ function tangleBounds(out: readonly SpreadWord[], from: number, to: number, k: n
   return { r0, r1 };
 }
 
-function untangleStretch(out: SpreadWord[], from: number, to: number, a0: number, a1: number): number {
+function untangleStretch(
+  out: SpreadWord[],
+  from: number,
+  to: number,
+  a0: number,
+  a1: number,
+): number {
   let moved = 0;
   let k = from + 1;
   while (k <= to) {
@@ -203,7 +218,7 @@ export function spreadCrammedWords(
   silences: readonly Span[],
 ): { words: SpreadWord[]; moved: number } {
   const out = words.map((w) => ({ ...w }));
-  const sorted = [...silences].sort((a, b) => a.start - b.start);
+  const sorted = [...silences].toSorted((a, b) => a.start - b.start);
   let moved = 0;
   let from = 0;
   while (from < out.length) {

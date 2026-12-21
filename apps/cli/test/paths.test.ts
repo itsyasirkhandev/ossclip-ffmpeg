@@ -56,9 +56,9 @@ describe("ensureParentDir", () => {
   });
 });
 
-describe("moveFile", () => {
-  const exdev = () => Object.assign(new Error("cross-device link"), { code: "EXDEV" });
+const exdev = () => Object.assign(new Error("cross-device link"), { code: "EXDEV" });
 
+describe("moveFile", () => {
   it("renames in place when the volumes match", async () => {
     const calls: string[] = [];
     const deps: MoveDeps = {

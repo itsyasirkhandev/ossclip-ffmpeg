@@ -82,7 +82,7 @@ describe("preparePipMasks", () => {
     expect(existsSync(circlePath!)).toBe(true);
     expect(existsSync(roundedPath!)).toBe(true);
 
-    const { data, info } = await sharp(circlePath!).raw().toBuffer({ resolveWithObject: true });
+    const { data, info } = await sharp(circlePath).raw().toBuffer({ resolveWithObject: true });
     expect(info.width).toBe(324);
     expect(info.height).toBe(324);
     // Top-left corner (0, 0) is outside the circle -> black (0).

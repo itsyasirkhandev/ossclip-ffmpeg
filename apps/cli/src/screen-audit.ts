@@ -59,7 +59,10 @@ function parseRect(raw: unknown): ScreenAuditCue["rect"] | null {
   return { x: nums[0], y: nums[1], w: nums[2], h: nums[3] };
 }
 
-function normalizePlanCue(raw: Record<string, unknown>, isRenderProps: boolean): ScreenAuditCue | null {
+function normalizePlanCue(
+  raw: Record<string, unknown>,
+  isRenderProps: boolean,
+): ScreenAuditCue | null {
   if (typeof raw.id !== "string" || !raw.id) return null;
   const [startKey, endKey] = isRenderProps ? ["outStart", "outEnd"] : ["srcStart", "srcEnd"];
   const startSec = Number(raw[startKey]);
@@ -69,14 +72,17 @@ function normalizePlanCue(raw: Record<string, unknown>, isRenderProps: boolean):
   return { id: raw.id, startSec, endSec, rect };
 }
 
-export function loadAuditCues(opts: { screenPlan?: string; renderProps?: string }): ScreenAuditCue[] {
+export function loadAuditCues(opts: {
+  screenPlan?: string;
+  renderProps?: string;
+}): ScreenAuditCue[] {
   const filePath = opts.renderProps ?? opts.screenPlan;
   if (!filePath) {
     throw new Error("Pass --screen-plan <path> or --render-props <path>");
   }
   const parsed = JSON.parse(readFileSync(filePath, "utf8")) as Record<string, unknown>;
   const isRenderProps = Boolean(opts.renderProps);
-  const list = (isRenderProps ? parsed.screenFocus : parsed.focus) as unknown;
+  const list = isRenderProps ? parsed.screenFocus : parsed.focus;
   if (!Array.isArray(list)) return [];
   return list
     .map((item) => normalizePlanCue(item as Record<string, unknown>, isRenderProps))
@@ -86,7 +92,21 @@ export function loadAuditCues(opts: { screenPlan?: string; renderProps?: string 
 function sampleGrayscale(videoPath: string, sec: number, filter: string): Uint8Array {
   const res = spawnSync(
     "ffmpeg",
-    ["-v", "error", "-ss", sec.toFixed(3), "-i", videoPath, "-frames:v", "1", "-vf", filter, "-f", "rawvideo", "pipe:1"],
+    [
+      "-v",
+      "error",
+      "-ss",
+      sec.toFixed(3),
+      "-i",
+      videoPath,
+      "-frames:v",
+      "1",
+      "-vf",
+      filter,
+      "-f",
+      "rawvideo",
+      "pipe:1",
+    ],
     { maxBuffer: 1024 * 1024 },
   );
   if (res.status !== 0 || !res.stdout || res.stdout.length < SAMPLE_BYTES) {
@@ -141,7 +161,9 @@ export function runScreenAuditCommand(
   const drifted = results.filter((r) => r.status === "drift");
 
   if (opts.json) {
-    console.log(JSON.stringify({ total: results.length, drifted: drifted.length, results }, null, 2));
+    console.log(
+      JSON.stringify({ total: results.length, drifted: drifted.length, results }, null, 2),
+    );
   } else {
     for (const r of results) {
       const icon = r.status === "ok" ? "✓" : "⚠";

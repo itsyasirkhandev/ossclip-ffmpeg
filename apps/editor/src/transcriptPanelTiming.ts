@@ -9,14 +9,12 @@ import {
   initialTimingSpan,
 } from "./transcriptPanelHelpers";
 import type { TranscriptPanelProps } from "./transcriptPanelState";
-import { IDENTITY_SEC } from "./transcriptPanelStyles";
 import {
   captionWindowEntries,
   dragCaptionSpan,
   loadSourceAudio,
   overlappingCaptionWindows,
   postHideLineIndices,
-  TIMING_CANVAS_H,
   TIMING_CANVAS_W,
   timingAudioWindow,
   timingLineAt,
@@ -36,7 +34,19 @@ function useTranscriptTimingEffects(args: {
   setTimingDrag: TranscriptCore["setTimingDrag"];
   timingToX: (srcSec: number) => number;
 }) {
-  const { timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio, timingDrag, setTiming, setTimingDrag, timingToX } = args;
+  const {
+    timingCanvasRef,
+    timing,
+    timingWin,
+    timingCaptions,
+    effectiveWindows,
+    overlappingKeys,
+    audio,
+    timingDrag,
+    setTiming,
+    setTimingDrag,
+    timingToX,
+  } = args;
   useEffect(() => {
     drawTimingCanvas(
       timingCanvasRef.current,
@@ -47,7 +57,15 @@ function useTranscriptTimingEffects(args: {
       overlappingKeys,
       audio,
     );
-  }, [timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio]);
+  }, [
+    timingCanvasRef,
+    timing,
+    timingWin,
+    timingCaptions,
+    effectiveWindows,
+    overlappingKeys,
+    audio,
+  ]);
 
   /** px → seconds for the drag: the canvas bitmap IS its CSS size
    * (TIMING_CANVAS_W), so no rect measure — jsdom-testable for free. */
@@ -91,7 +109,7 @@ function useTranscriptTimingEffects(args: {
    * refreshes, which is the class of bug this whole rewrite is about.
    */
   useEffect(() => {
-    if (timingDrag === null || timing === null || timingWin === null) return;
+    if (timingDrag === null || timing === null || timingWin === null) return undefined;
     const onMove = (e: PointerEvent): void => {
       // Clamped into the AUDIBLE window, which is the only bound left: a
       // caption may be placed anywhere the user can hear (`timingAudioWindow`)
@@ -133,7 +151,6 @@ function useTranscriptTimingEffects(args: {
   // the next BARE HOVER over a reopened handle jump by the stale startX.
   // Unmount needs nothing — the effect above removes its window listeners.
 
-
   /**
    * Play the selection — the widget's OWN audio element over the source file,
    * not the main player (2026-08-26). The whole point of the tool is to hear
@@ -150,7 +167,24 @@ function useTranscriptTimingEffects(args: {
 
 export function useTranscriptTiming(props: TranscriptPanelProps, core: TranscriptCore) {
   const { liveLines, timingLines, edits, workdir } = props;
-  const { timing, setTiming, timingPlaying, setTimingPlaying, timingLoop, setTimingPlayhead, setAudioState, audio, audioDuration, timingCanvasRef, timingAudioRef, timingDrag, setTimingDrag, words, closeTiming, openRetype, rangeEditing, selected, anySelectedAnchorless } = core;
+  const {
+    timing,
+    setTiming,
+    timingPlaying,
+    setTimingPlaying,
+    timingLoop,
+    setTimingPlayhead,
+    setAudioState,
+    audio,
+    audioDuration,
+    timingCanvasRef,
+    timingAudioRef,
+    timingDrag,
+    setTimingDrag,
+    closeTiming,
+    selected,
+    anySelectedAnchorless,
+  } = core;
   const timedLineIndex = useMemo(
     () => postHideLineIndices(liveLines, timingLines),
     [liveLines, timingLines],
@@ -317,13 +351,11 @@ export function useTranscriptTiming(props: TranscriptPanelProps, core: Transcrip
   // audio under project B's captions. The module cache is keyed the same way
   // (`loadSourceAudio`); this is the panel's own copy of it.
 
-
   // Kick the audio decode the first time the widget opens — not at mount,
   // because most sessions never open it and the decode holds the whole
   // channel in memory. The `<audio>` element streams the same file with Range
   // requests (edit.ts's `/media/` handler) and needs no decode at all; this is
   // for the PICTURE.
-
 
   /**
    * SOURCE seconds → x over the strip, the ONE mapping the draw, the handles,
@@ -341,8 +373,17 @@ export function useTranscriptTiming(props: TranscriptPanelProps, core: Transcrip
   // and lives in its own absolutely-positioned element, so following it costs
   // no waveform redraw.
   const { timingSecPerPx, timingHandleX, onTimingHandleDown } = useTranscriptTimingEffects({
-    timingCanvasRef, timing, timingWin, timingCaptions, effectiveWindows, overlappingKeys, audio,
-    timingDrag, setTiming, setTimingDrag, timingToX,
+    timingCanvasRef,
+    timing,
+    timingWin,
+    timingCaptions,
+    effectiveWindows,
+    overlappingKeys,
+    audio,
+    timingDrag,
+    setTiming,
+    setTimingDrag,
+    timingToX,
   });
   const toggleTimingPlay = (): void => {
     const el = timingAudioRef.current;
@@ -398,7 +439,6 @@ export function useTranscriptTiming(props: TranscriptPanelProps, core: Transcrip
   // rather than being repeated at each of them. The element is left mounted
   // (it is cheap and streams on demand), so this is a pause, not an unmount.
 
-
   const applyWindows = (entries: NonNullable<typeof windowEntries>): void => {
     // The SAME entries the strip drew with (`windowEntries` feeds both), so
     // nothing can be persisted that the user was not shown. ONE bulk action,
@@ -436,4 +476,3 @@ export function useTranscriptTiming(props: TranscriptPanelProps, core: Transcrip
 }
 
 export type TranscriptTiming = ReturnType<typeof useTranscriptTiming>;
-

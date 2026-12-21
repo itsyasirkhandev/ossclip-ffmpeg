@@ -24,13 +24,13 @@ type JsonSchemaProp = {
 export function scalarPropControls(component: SceneComponentId): PropControl[] {
   const meta = SCENE_REGISTRY[component];
   if (!meta) return [];
-  const schema = z.toJSONSchema(meta.propsSchema as unknown as z.ZodType) as {
+  const schema = z.toJSONSchema(meta.propsSchema) as {
     properties?: Record<string, JsonSchemaProp>;
   };
   const controls: PropControl[] = [];
   for (const [key, prop] of Object.entries(schema.properties ?? {})) {
     if (Array.isArray(prop.enum) && prop.enum.every((v) => typeof v === "string")) {
-      controls.push({ key, kind: "enum", options: prop.enum as string[] });
+      controls.push({ key, kind: "enum", options: prop.enum });
       continue;
     }
     if (prop.type === "boolean") {
@@ -54,7 +54,14 @@ export type AddFormField =
       itemMax: number;
       item: "string" | "text-object";
     }
-  | { kind: "messages"; key: "messages"; min: number; max: number; itemMax: number; from: readonly string[] }
+  | {
+      kind: "messages";
+      key: "messages";
+      min: number;
+      max: number;
+      itemMax: number;
+      from: readonly string[];
+    }
   | { kind: "choice"; key: string; label: string; options: readonly string[] }
   | { kind: "number"; key: string; label: string; min: number; max: number };
 
@@ -137,8 +144,9 @@ function buildChoiceField(
   at: string,
 ): AddFormField {
   const options = bound(prop.enum, at);
-  if (!options.every((o) => typeof o === "string")) throw new Error(`add form: ${at} is not a string enum`);
-  return { kind: "choice", key: spec.key, label: spec.label, options: options as string[] };
+  if (!options.every((o) => typeof o === "string"))
+    throw new Error(`add form: ${at} is not a string enum`);
+  return { kind: "choice", key: spec.key, label: spec.label, options: options };
 }
 
 function buildListField(
@@ -196,12 +204,16 @@ function resolveAddFieldSpec(
       return buildListField(spec, prop, at);
     case "messages":
       return buildMessagesField(prop, at);
+    default: {
+      const exhaustive: never = spec;
+      return exhaustive;
+    }
   }
 }
 
 /** The fields of the add form for one offered type, in menu order. */
 export function addFormFields(component: AddedOffered): AddFormField[] {
-  const schema = z.toJSONSchema(SCENE_REGISTRY[component].propsSchema as unknown as z.ZodType) as {
+  const schema = z.toJSONSchema(SCENE_REGISTRY[component].propsSchema) as {
     properties?: Record<string, JsonSchemaNode>;
   };
   const props = schema.properties ?? {};
@@ -212,7 +224,10 @@ export function addFormFields(component: AddedOffered): AddFormField[] {
  * The form's values as the props object `addScene` stores. Shaping only, never
  * repair: malformed values pass through so schema validation catches them.
  */
-export function addFormProps(component: AddedOffered, values: Record<string, unknown>): Record<string, unknown> {
+export function addFormProps(
+  component: AddedOffered,
+  values: Record<string, unknown>,
+): Record<string, unknown> {
   const props: Record<string, unknown> = {};
   for (const spec of ADD_FORM[component]) {
     const value = values[spec.key];

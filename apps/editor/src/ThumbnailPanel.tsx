@@ -201,8 +201,10 @@ const ThumbnailConceptForm: React.FC<{
 async function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise<string>((resolvePromise, reject) => {
     const reader = new FileReader();
-    reader.onload = () => resolvePromise(String(reader.result));
-    reader.onerror = () => reject(new Error("could not read the image file"));
+    reader.addEventListener("load", () =>
+      resolvePromise(typeof reader.result === "string" ? reader.result : ""),
+    );
+    reader.addEventListener("error", () => reject(new Error("could not read the image file")));
     reader.readAsDataURL(file);
   });
 }
@@ -254,7 +256,11 @@ async function uploadThumbnailPortrait(
 ): Promise<{ portrait: PortraitInfo | null; error: string | null }> {
   const dataUrl = await readFileAsDataUrl(file);
   const parsed = parsePortraitDataUrl(dataUrl);
-  if (parsed === null) return { portrait: null, error: "Unable to read that image. Choose a valid PNG or JPEG and try again." };
+  if (parsed === null)
+    return {
+      portrait: null,
+      error: "Unable to read that image. Choose a valid PNG or JPEG and try again.",
+    };
   return requestPortraitMutation(
     {
       method: "POST",
@@ -414,8 +420,7 @@ const ThumbnailPanelBody: React.FC<{ state: ReturnType<typeof useThumbnailPanelS
 
 export const ThumbnailPanel: React.FC<ThumbnailPanelProps> = ({ onClose }) => {
   const state = useThumbnailPanelState();
-  const canEdit =
-    state.info !== null && state.info.status !== "unavailable" && !state.loadError;
+  const canEdit = state.info !== null && state.info.status !== "unavailable" && !state.loadError;
 
   return (
     <ModalShell

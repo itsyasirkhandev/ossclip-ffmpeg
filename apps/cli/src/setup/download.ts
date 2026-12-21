@@ -1,5 +1,12 @@
 import { createHash } from "node:crypto";
-import { createReadStream, createWriteStream, mkdirSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  createReadStream,
+  createWriteStream,
+  mkdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { dirname } from "node:path";
 
 /**
@@ -44,7 +51,8 @@ async function openDownloadResponse(
   url: string,
   initialOffset: number,
 ): Promise<{ body: ReadableStream<Uint8Array>; offset: number; total: number | null }> {
-  const headers: Record<string, string> = initialOffset > 0 ? { Range: `bytes=${initialOffset}-` } : {};
+  const headers: Record<string, string> =
+    initialOffset > 0 ? { Range: `bytes=${initialOffset}-` } : {};
   const res = await fetchImpl(url, { headers, redirect: "follow" });
   let offset = initialOffset;
   if (res.status === 200) {
@@ -100,11 +108,19 @@ async function verifyPartChecksum(part: string, url: string, opts: DownloadOptio
   );
 }
 
-export async function download(url: string, dest: string, opts: DownloadOptions = {}): Promise<void> {
+export async function download(
+  url: string,
+  dest: string,
+  opts: DownloadOptions = {},
+): Promise<void> {
   const part = `${dest}.part`;
   mkdirSync(dirname(dest), { recursive: true });
   const initialOffset = readPartialSize(part);
-  const { body, offset, total } = await openDownloadResponse(opts.fetchImpl ?? fetch, url, initialOffset);
+  const { body, offset, total } = await openDownloadResponse(
+    opts.fetchImpl ?? fetch,
+    url,
+    initialOffset,
+  );
   await streamBodyToPart(body, part, offset, total, opts.onProgress);
   await verifyPartChecksum(part, url, opts);
   renameSync(part, dest);
@@ -131,7 +147,7 @@ function formatProgressText(line: string, tty: boolean, finishLine: boolean): st
  * rewrite in a captured log, it accumulates.
  */
 export function progressLine(label: string): (done: number, total: number | null) => void {
-  const tty = process.stderr.isTTY === true;
+  const tty = process.stderr.isTTY;
   const stepPct = tty ? 1 : 10;
   let lastPct = -1;
   let lastMB = -1;

@@ -8,7 +8,7 @@ import { assertInteractive, select, unwrap } from "./prompts";
  */
 export async function pickWorkdir(candidates: Candidate[]): Promise<string> {
   assertInteractive("workdir picker");
-  return unwrap(
+  return unwrap<string>(
     await select({
       message: "Several produce runs here — which one?",
       options: candidates.map((c, i) => ({
@@ -17,5 +17,5 @@ export async function pickWorkdir(candidates: Candidate[]): Promise<string> {
         hint: i === 0 ? "most recent" : undefined,
       })),
     }),
-  ) as string;
+  );
 }

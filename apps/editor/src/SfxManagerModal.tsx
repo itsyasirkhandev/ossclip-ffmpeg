@@ -28,12 +28,12 @@ function parseTags(raw: string): string[] {
 function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.addEventListener("load", () => {
       const res = typeof reader.result === "string" ? reader.result : "";
       const comma = res.indexOf(",");
       resolve(comma >= 0 ? res.slice(comma + 1) : res);
-    };
-    reader.onerror = () => reject(new Error("Failed to read audio file"));
+    });
+    reader.addEventListener("error", () => reject(new Error("Failed to read audio file")));
     reader.readAsDataURL(file);
   });
 }
@@ -62,7 +62,9 @@ const SfxRowEditor: React.FC<{
         gap: 6,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+      >
         <div style={{ minWidth: 0 }}>
           <div style={{ fontSize: 12, fontWeight: 700, fontFamily: "ui-monospace, monospace" }}>
             {sound.id}{" "}
@@ -142,7 +144,15 @@ const SfxRowEditor: React.FC<{
             style={{ ...textInput, width: "100%" }}
           />
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <label style={{ fontSize: 11, color: "#9A9AA3", display: "flex", alignItems: "center", gap: 4 }}>
+            <label
+              style={{
+                fontSize: 11,
+                color: "#9A9AA3",
+                display: "flex",
+                alignItems: "center",
+                gap: 4,
+              }}
+            >
               Gain
               <input
                 type="number"
@@ -217,8 +227,10 @@ function validateNewSfxInput(
 ): { field: SfxInvalidField; message: string } | { cleanId: string; chosenFile: File } {
   if (!file) return { field: "file", message: "Choose an audio file (.mp3, .wav, .ogg, .m4a)." };
   const cleanId = slugifySfxId(rawId || file.name);
-  if (!cleanId) return { field: "id", message: "Enter a valid sound ID (letters, numbers, hyphens)." };
-  if (!whenToUse.trim()) return { field: "when", message: "Describe when the AI should pick this sound." };
+  if (!cleanId)
+    return { field: "id", message: "Enter a valid sound ID (letters, numbers, hyphens)." };
+  if (!whenToUse.trim())
+    return { field: "when", message: "Describe when the AI should pick this sound." };
   return { cleanId, chosenFile: file };
 }
 
@@ -229,7 +241,12 @@ async function fetchSfxLibrary(): Promise<SfxLibrarySound[] | null> {
   return body.sounds ?? [];
 }
 
-async function patchSfxSound(soundId: string, whenToUse: string, gain: number, tags: string[]): Promise<void> {
+async function patchSfxSound(
+  soundId: string,
+  whenToUse: string,
+  gain: number,
+  tags: string[],
+): Promise<void> {
   const res = await fetch("/api/sfx/library", {
     method: "PATCH",
     headers: { "content-type": "application/json" },
@@ -239,7 +256,9 @@ async function patchSfxSound(soundId: string, whenToUse: string, gain: number, t
 }
 
 async function deleteSfxSound(soundId: string): Promise<void> {
-  const res = await fetch(`/api/sfx/library?id=${encodeURIComponent(soundId)}`, { method: "DELETE" });
+  const res = await fetch(`/api/sfx/library?id=${encodeURIComponent(soundId)}`, {
+    method: "DELETE",
+  });
   await throwIfNotOk(res, "Failed to delete sound");
 }
 
@@ -267,7 +286,10 @@ async function postNewSfx(
   await throwIfNotOk(res, "Failed to add sound");
 }
 
-function invalidAttr(invalidField: SfxInvalidField | null, target: SfxInvalidField): true | undefined {
+function invalidAttr(
+  invalidField: SfxInvalidField | null,
+  target: SfxInvalidField,
+): true | undefined {
   return invalidField === target ? true : undefined;
 }
 
@@ -288,12 +310,33 @@ const SfxAddForm: React.FC<{
   setGain: (v: string) => void;
   onSubmit: (e: React.FormEvent) => void;
 }> = ({
-  busy, invalidField, fileInputRef, idInputRef, whenInputRef,
-  id, whenToUse, tags, gain, onFileChange, onIdChange, onWhenChange, setTags, setGain, onSubmit,
+  busy,
+  invalidField,
+  fileInputRef,
+  idInputRef,
+  whenInputRef,
+  id,
+  whenToUse,
+  tags,
+  gain,
+  onFileChange,
+  onIdChange,
+  onWhenChange,
+  setTags,
+  setGain,
+  onSubmit,
 }) => (
   <form
     onSubmit={onSubmit}
-    style={{ display: "flex", flexDirection: "column", gap: 6, padding: 10, borderRadius: 6, background: "#111116", border: "1px solid #262630" }}
+    style={{
+      display: "flex",
+      flexDirection: "column",
+      gap: 6,
+      padding: 10,
+      borderRadius: 6,
+      background: "#111116",
+      border: "1px solid #262630",
+    }}
   >
     <div style={{ fontSize: 11, fontWeight: 600, color: "#C9C9D4" }}>Add sound effect</div>
     <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -353,7 +396,14 @@ const SfxAddForm: React.FC<{
         type="submit"
         data-testid="sfx-upload-submit"
         disabled={busy}
-        style={{ ...button, width: "auto", padding: "4px 12px", fontSize: 11, borderColor: "#5B8CFF", color: "#93C5FD" }}
+        style={{
+          ...button,
+          width: "auto",
+          padding: "4px 12px",
+          fontSize: 11,
+          borderColor: "#5B8CFF",
+          color: "#93C5FD",
+        }}
       >
         {busy ? "Saving…" : "Add SFX"}
       </button>
@@ -375,7 +425,10 @@ function useSfxManagerState(onChanged: (sounds: SfxLibrarySound[]) => void) {
   const [invalidField, setInvalidField] = useState<SfxInvalidField | null>(null);
 
   const clearInvalidIf = (field: SfxInvalidField, valid: boolean) => {
-    if (invalidField === field && valid) { setInvalidField(null); setError(null); }
+    if (invalidField === field && valid) {
+      setInvalidField(null);
+      setError(null);
+    }
   };
   const refreshLibrary = async () => {
     const sounds = await fetchSfxLibrary();
@@ -398,8 +451,14 @@ function useSfxManagerState(onChanged: (sounds: SfxLibrarySound[]) => void) {
     if (chosen && !id) setId(slugifySfxId(chosen.name));
     clearInvalidIf("file", Boolean(chosen));
   };
-  const handleIdChange = (val: string) => { setId(val); clearInvalidIf("id", Boolean(slugifySfxId(val))); };
-  const handleWhenChange = (val: string) => { setWhenToUse(val); clearInvalidIf("when", Boolean(val.trim())); };
+  const handleIdChange = (val: string) => {
+    setId(val);
+    clearInvalidIf("id", Boolean(slugifySfxId(val)));
+  };
+  const handleWhenChange = (val: string) => {
+    setWhenToUse(val);
+    clearInvalidIf("when", Boolean(val.trim()));
+  };
 
   const handleAdd = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -422,11 +481,27 @@ function useSfxManagerState(onChanged: (sounds: SfxLibrarySound[]) => void) {
   };
 
   return {
-    id, whenToUse, tags, gain, setTags, setGain,
-    fileInputRef, idInputRef, whenInputRef, busy, error, invalidField,
-    handleFileChange, handleIdChange, handleWhenChange, handleAdd,
+    id,
+    whenToUse,
+    tags,
+    gain,
+    setTags,
+    setGain,
+    fileInputRef,
+    idInputRef,
+    whenInputRef,
+    busy,
+    error,
+    invalidField,
+    handleFileChange,
+    handleIdChange,
+    handleWhenChange,
+    handleAdd,
     handleUpdate: (soundId: string, nextWhenToUse: string, nextGain: number, nextTags: string[]) =>
-      runAction(() => patchSfxSound(soundId, nextWhenToUse, nextGain, nextTags), "Failed to update sound"),
+      runAction(
+        () => patchSfxSound(soundId, nextWhenToUse, nextGain, nextTags),
+        "Failed to update sound",
+      ),
     handleDelete: (soundId: string) =>
       runAction(() => deleteSfxSound(soundId), "Failed to delete sound"),
   };
@@ -470,7 +545,14 @@ export const SfxManagerModal: React.FC<{
         {s.error ?? ""}
       </div>
 
-      <div style={{ overflowY: "auto", maxHeight: 340, paddingRight: 4, overscrollBehavior: "contain" }}>
+      <div
+        style={{
+          overflowY: "auto",
+          maxHeight: 340,
+          paddingRight: 4,
+          overscrollBehavior: "contain",
+        }}
+      >
         {library.map((sound) => (
           <SfxRowEditor
             key={sound.id}

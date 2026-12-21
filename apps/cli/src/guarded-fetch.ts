@@ -19,7 +19,12 @@
  * back through `fetchLibraryBytes`, which re-enters here, so every hop's
  * address is checked.
  */
-import { lookup as dnsLookup, type LookupAddress, type LookupAllOptions, type LookupOptions } from "node:dns";
+import {
+  lookup as dnsLookup,
+  type LookupAddress,
+  type LookupAllOptions,
+  type LookupOptions,
+} from "node:dns";
 import { request as httpRequest, type IncomingMessage } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { BlockList, isIP } from "node:net";
@@ -32,7 +37,10 @@ import { Readable } from "node:stream";
 export type LookupFn = (
   hostname: string,
   options: LookupAllOptions,
-  callback: (err: NodeJS.ErrnoException | null, addresses: { address: string; family?: number }[]) => void,
+  callback: (
+    err: NodeJS.ErrnoException | null,
+    addresses: { address: string; family?: number }[],
+  ) => void,
 ) => void;
 
 // logo-finder spec §Step 2's list, plus ruling R12's additions (multicast,
@@ -68,16 +76,18 @@ function hextets(ip: string): number[] {
     tail.push((a << 8) | b, (c << 8) | d);
     s = quad[1]!.endsWith("::") ? quad[1]! : quad[1]!.slice(0, -1);
   }
-  const groups = (part: string): number[] => (part === "" ? [] : part.split(":").map((g) => parseInt(g, 16)));
+  const groups = (part: string): number[] =>
+    part === "" ? [] : part.split(":").map((g) => parseInt(g, 16));
   const [head, rest] = s.split("::") as [string, string | undefined];
   const left = groups(head);
   const right = [...(rest === undefined ? [] : groups(rest)), ...tail];
   if (rest === undefined) return [...left, ...right];
-  return [...left, ...new Array<number>(8 - left.length - right.length).fill(0), ...right];
+  return [...left, ...Array.from({ length: 8 - left.length - right.length }, () => 0), ...right];
 }
 
 const v4of = (hi: number, lo: number): string => `${hi >> 8}.${hi & 0xff}.${lo >> 8}.${lo & 0xff}`;
-const zero = (h: number[], from: number, to: number): boolean => h.slice(from, to).every((g) => g === 0);
+const zero = (h: number[], from: number, to: number): boolean =>
+  h.slice(from, to).every((g) => g === 0);
 
 /**
  * The IPv4 an IPv6 address stands for, when it is one of the spellings that
@@ -116,7 +126,8 @@ export function isPublicAddress(ip: string): boolean {
   return !blocked6.check(ip.replace(/%.*$/, ""), "ipv6");
 }
 
-const refusal = (host: string, how: string): Error => new Error(`refused: ${host} ${how} a private address`);
+const refusal = (host: string, how: string): Error =>
+  new Error(`refused: ${host} ${how} a private address`);
 
 export type GuardOptions = {
   lookup?: LookupFn;
@@ -132,21 +143,34 @@ export type GuardOptions = {
  * steered onto the private one, and only answers with what is left.
  */
 function guardedLookup(o: GuardOptions, isAllowed: (ip: string, host: string) => boolean) {
-  const resolve: LookupFn = o.lookup ?? (dnsLookup as unknown as LookupFn);
+  const resolve: LookupFn = o.lookup ?? dnsLookup;
   return (
     hostname: string,
     options: LookupOptions,
-    callback: (err: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void,
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | LookupAddress[],
+      family?: number,
+    ) => void,
   ): void => {
     resolve(hostname, { ...options, all: true }, (err, addresses) => {
-      if (err) return callback(err, "");
+      if (err) {
+        callback(err, "");
+        return;
+      }
       const kept: LookupAddress[] = addresses
         .filter((a) => isAllowed(a.address, hostname))
         .map((a) => ({ address: a.address, family: a.family ?? isIP(a.address) }));
-      if (kept.length === 0) return callback(refusal(hostname, "resolves to"), "");
+      if (kept.length === 0) {
+        callback(refusal(hostname, "resolves to"), "");
+        return;
+      }
       // Node asks for `all` when it races families (autoSelectFamily); else
       // it wants the single-address callback form.
-      if (options.all) return callback(null, kept);
+      if (options.all) {
+        callback(null, kept);
+        return;
+      }
       callback(null, kept[0]!.address, kept[0]!.family);
     });
   };
@@ -155,7 +179,8 @@ function guardedLookup(o: GuardOptions, isAllowed: (ip: string, host: string) =>
 function toHeaders(res: IncomingMessage): Headers {
   const h = new Headers();
   // rawHeaders keeps repeats (`set-cookie`) that `res.headers` folds or drops.
-  for (let i = 0; i + 1 < res.rawHeaders.length; i += 2) h.append(res.rawHeaders[i]!, res.rawHeaders[i + 1]!);
+  for (let i = 0; i + 1 < res.rawHeaders.length; i += 2)
+    h.append(res.rawHeaders[i]!, res.rawHeaders[i + 1]!);
   return h;
 }
 
@@ -179,7 +204,10 @@ function parseGuardedUrl(
   return url;
 }
 
-function validateGuardedInit(init: RequestInit): { headers: Record<string, string>; signal: AbortSignal | undefined } {
+function validateGuardedInit(init: RequestInit): {
+  headers: Record<string, string>;
+  signal: AbortSignal | undefined;
+} {
   const method = (init.method ?? "GET").toUpperCase();
   if (method !== "GET") throw new Error(`guarded fetch only sends GET (got ${method})`);
   if (init.body !== undefined && init.body !== null) throw new Error("guarded fetch sends no body");
@@ -216,7 +244,10 @@ export function createGuardedFetch(o: GuardOptions = {}): typeof fetch {
   const isAllowed = o.isAllowed ?? ((ip: string) => isPublicAddress(ip));
   const lookup = guardedLookup(o, isAllowed);
 
-  const guarded = async (input: string | URL | Request, init: RequestInit = {}): Promise<Response> => {
+  const guarded = async (
+    input: string | URL | Request,
+    init: RequestInit = {},
+  ): Promise<Response> => {
     const { url, headers, signal } = parseAndValidateGuardedRequest(input, init, isAllowed);
     const request = url.protocol === "https:" ? httpsRequest : httpRequest;
     return new Promise<Response>((resolve, reject) => {
@@ -236,5 +267,5 @@ export function createGuardedFetch(o: GuardOptions = {}): typeof fetch {
       req.end();
     });
   };
-  return guarded as typeof fetch;
+  return guarded;
 }

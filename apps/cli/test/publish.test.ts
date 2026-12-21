@@ -32,7 +32,7 @@ const pack: YoutubePack = {
   tags: [],
   linkedinPost: "authored linkedin",
   platformCaptions: { instagram: "authored insta" },
-} as unknown as YoutubePack;
+};
 
 describe("loadPublishPack", () => {
   it("prefers the approved file over a provider-keyed cache", async () => {
@@ -77,6 +77,25 @@ describe("size-cap grouping and messages", () => {
   });
 });
 
+async function workdirWithRender(): Promise<{ dir: string; out: string }> {
+  const dir = await mkdtemp(join(tmpdir(), "clipyk-pub-run-"));
+  const out = join(dir, "final.mp4");
+  await writeFile(out, "rendered");
+  await writeFile(join(dir, "youtube-aaaaaaaa.json"), JSON.stringify(pack));
+  await writeFile(
+    join(dir, "command.json"),
+    JSON.stringify({
+      execPath: process.execPath,
+      execArgv: [],
+      script: join(dir, "recorded.cjs"),
+      args: ["produce", "in.mp4"],
+      cwd: dir,
+      out,
+    }),
+  );
+  return { dir, out };
+}
+
 describe("runPublish delivery flow (via the deps seam — no ffmpeg, no Postiz)", () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -96,24 +115,6 @@ describe("runPublish delivery flow (via the deps seam — no ffmpeg, no Postiz)"
   } as unknown as PublishReceipt;
 
   /** A workdir with the recorded out, the final mp4 and a pack on disk. */
-  async function workdirWithRender(): Promise<{ dir: string; out: string }> {
-    const dir = await mkdtemp(join(tmpdir(), "clipyk-pub-run-"));
-    const out = join(dir, "final.mp4");
-    await writeFile(out, "rendered");
-    await writeFile(join(dir, "youtube-aaaaaaaa.json"), JSON.stringify(pack));
-    await writeFile(
-      join(dir, "command.json"),
-      JSON.stringify({
-        execPath: process.execPath,
-        execArgv: [],
-        script: join(dir, "recorded.cjs"),
-        args: ["produce", "in.mp4"],
-        cwd: dir,
-        out,
-      }),
-    );
-    return { dir, out };
-  }
 
   function fakes(overrides: { targets?: PublishTarget[]; probe?: Probe } = {}) {
     const published: PublishRequest[] = [];

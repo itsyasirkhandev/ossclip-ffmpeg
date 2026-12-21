@@ -69,7 +69,10 @@ const freshDefaults = () => ({
  */
 const TelemetryStateSchema = z
   .object({
-    anonymousId: z.string().min(1).catch(() => randomUUID()),
+    anonymousId: z
+      .string()
+      .min(1)
+      .catch(() => randomUUID()),
     enabled: z.boolean().catch(true),
     noticeShown: z.boolean().catch(false),
     produceCount: z.number().int().min(0).catch(0),
@@ -101,7 +104,7 @@ export function telemetryOffReason(
   if (apiKey === POSTHOG_PLACEHOLDER) return "placeholder-key";
   if (["0", "false", "off"].includes(env.CLIPYK_TELEMETRY ?? "")) return "env";
   if (["1", "true"].includes(env.DO_NOT_TRACK ?? "")) return "do-not-track";
-  if (state.enabled === false) return "config";
+  if (!state.enabled) return "config";
   return null;
 }
 
@@ -165,11 +168,7 @@ interface CaptureEvent {
   properties: Record<string, unknown>;
 }
 
-function buildEvent(
-  name: string,
-  props: Record<string, unknown>,
-  ctx: EventContext,
-): CaptureEvent {
+function buildEvent(name: string, props: Record<string, unknown>, ctx: EventContext): CaptureEvent {
   assertSafeProps(props);
   return {
     api_key: ctx.apiKey ?? POSTHOG_KEY,
@@ -309,7 +308,7 @@ function definedContextOverrides(ctx?: Partial<EventContext>): Partial<EventCont
   for (const [k, v] of Object.entries(ctx)) {
     if (v !== undefined) out[k] = v;
   }
-  return out as Partial<EventContext>;
+  return out;
 }
 
 function buildEventContext(
@@ -456,7 +455,7 @@ export async function maybeAskRating(
   try {
     if (telemetry.disabled) return;
     if (!shouldAskRating(telemetry.state)) return;
-    const tty = opts.isTTY ?? (process.stdout.isTTY === true && process.stdin.isTTY === true);
+    const tty = opts.isTTY ?? (process.stdout.isTTY && process.stdin.isTTY);
     if (!tty) return;
     if (opts.ci ?? isCi(process.env)) return;
     const line = await (opts.ask ?? askRatingOnce)();

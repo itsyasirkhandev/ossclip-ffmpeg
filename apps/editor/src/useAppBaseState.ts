@@ -7,7 +7,13 @@ import { unseenRefusal, useEdits } from "./useEdits";
 import type { SfxLibrarySound, SfxPlan } from "./sfxLane";
 import type { OverlayPlan, OverlayTrayRequest } from "./overlayLane";
 import type { OverlayImageBoxHandle, OverlayRectPreview } from "./OverlayImageBox";
-import type { ElementPreview, GraphicPreview, RedactionPreview, Selection, VideoPreview } from "./Overlay";
+import type {
+  ElementPreview,
+  GraphicPreview,
+  RedactionPreview,
+  Selection,
+  VideoPreview,
+} from "./Overlay";
 import type { RunInfo } from "./Inspector";
 import { EMPTY_LUT_MENU, type LutMenu } from "./colorPanel";
 import type { DeletePlan } from "./deleteScene";
@@ -34,7 +40,8 @@ type GraphicModalState =
 function useClockRefusedNotice(lastRefusal: ReturnType<typeof useEdits>["lastRefusal"]) {
   const [manualClockRefusedNotice, setManualClockRefusedNotice] = useState<string | null>(null);
   const [dismissedRefusalSeq, setDismissedRefusalSeq] = useState(0);
-  const clockRefusedNotice = manualClockRefusedNotice ?? unseenRefusal(lastRefusal, dismissedRefusalSeq);
+  const clockRefusedNotice =
+    manualClockRefusedNotice ?? unseenRefusal(lastRefusal, dismissedRefusalSeq);
   const setClockRefusedNotice = useCallback(
     (next: string | null) => {
       setManualClockRefusedNotice(next);
@@ -244,7 +251,10 @@ function useAppSelectionState(
   );
   const [playing, setPlaying] = useState(false);
   const [rate, setRate] = useState(1);
-  const [videoPreviewState, setVideoPreviewState] = useState<{ gen: number; val: VideoPreview | null }>({ gen: 0, val: null });
+  const [videoPreviewState, setVideoPreviewState] = useState<{
+    gen: number;
+    val: VideoPreview | null;
+  }>({ gen: 0, val: null });
   return {
     error,
     setError,
@@ -274,8 +284,14 @@ function useAppPickerAndRenderState() {
   const [render, setRender] = useState<RenderState | null>(null);
   const [showRenderModal, setShowRenderModal] = useState(false);
   const [defaultOutPath, setDefaultOutPath] = useState<string | undefined>();
-  const [graphicPreviewState, setGraphicPreviewState] = useState<{ gen: number; val: GraphicPreview | null }>({ gen: 0, val: null });
-  const [elementPreviewState, setElementPreviewState] = useState<{ gen: number; val: ElementPreview | null }>({ gen: 0, val: null });
+  const [graphicPreviewState, setGraphicPreviewState] = useState<{
+    gen: number;
+    val: GraphicPreview | null;
+  }>({ gen: 0, val: null });
+  const [elementPreviewState, setElementPreviewState] = useState<{
+    gen: number;
+    val: ElementPreview | null;
+  }>({ gen: 0, val: null });
   return {
     showPicker,
     setShowPicker,
@@ -336,11 +352,7 @@ function useAppStageRefs() {
   };
 }
 
-function computeViewAnchor(
-  el: HTMLDivElement,
-  prev: number,
-  anchor?: { x: number; y: number },
-) {
+function computeViewAnchor(el: HTMLDivElement, prev: number, anchor?: { x: number; y: number }) {
   const r = el.getBoundingClientRect();
   const ax = (anchor ? anchor.x : r.left + r.width / 2) - r.left;
   const ay = (anchor ? anchor.y : r.top + r.height / 2) - r.top;
@@ -386,7 +398,7 @@ function useAppViewZoom(
   }, [viewZoom, stageAreaRef]);
   useEffect(() => {
     const el = stageAreaEl;
-    if (!el) return;
+    if (!el) return undefined;
     const onWheel = (e: WheelEvent) => {
       if (!(e.ctrlKey || e.metaKey)) return;
       e.preventDefault();
@@ -452,7 +464,7 @@ function useAppModalFlags() {
   const [showCleanup, setShowCleanup] = useState(false);
   const [showLibrary, setShowLibrary] = useState(false);
   useEffect(() => {
-    if (!showYoutubeMenu) return;
+    if (!showYoutubeMenu) return undefined;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
@@ -504,7 +516,16 @@ function useAppUiState(
   const trans = useAppTranscriptPane();
   const modals = useAppModalFlags();
   const [graphicModal, setGraphicModal] = useState<GraphicModalState | null>(null);
-  return { ...sel, ...picker, ...stage, ...zoom, ...trans, ...modals, graphicModal, setGraphicModal };
+  return {
+    ...sel,
+    ...picker,
+    ...stage,
+    ...zoom,
+    ...trans,
+    ...modals,
+    graphicModal,
+    setGraphicModal,
+  };
 }
 
 function useAppOverlayBaseState() {
@@ -542,24 +563,43 @@ export function useAppBaseState() {
   const dismissals = useAppDismissals();
   const proj = useAppProjectData();
   const ov = useAppOverlayBaseState();
-  const ui = useAppUiState(proj.setSfxSelection, proj.setRedactionSelection, ov.setOverlaySelection);
-  const videoPreview = ui.videoPreviewState.gen === edits.loadCount ? ui.videoPreviewState.val : null;
+  const ui = useAppUiState(
+    proj.setSfxSelection,
+    proj.setRedactionSelection,
+    ov.setOverlaySelection,
+  );
+  const { setVideoPreviewState, setGraphicPreviewState, setElementPreviewState } = ui;
+  const videoPreview =
+    ui.videoPreviewState.gen === edits.loadCount ? ui.videoPreviewState.val : null;
   const setVideoPreview = useCallback(
-    (val: VideoPreview | null) => ui.setVideoPreviewState({ gen: edits.loadCount, val }),
-    [edits.loadCount, ui.setVideoPreviewState],
+    (val: VideoPreview | null) => setVideoPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, setVideoPreviewState],
   );
   const graphicPreview =
     ui.graphicPreviewState.gen === edits.loadCount ? ui.graphicPreviewState.val : null;
   const setGraphicPreview = useCallback(
-    (val: GraphicPreview | null) => ui.setGraphicPreviewState({ gen: edits.loadCount, val }),
-    [edits.loadCount, ui.setGraphicPreviewState],
+    (val: GraphicPreview | null) => setGraphicPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, setGraphicPreviewState],
   );
   const elementPreview =
     ui.elementPreviewState.gen === edits.loadCount ? ui.elementPreviewState.val : null;
   const setElementPreview = useCallback(
-    (val: ElementPreview | null) => ui.setElementPreviewState({ gen: edits.loadCount, val }),
-    [edits.loadCount, ui.setElementPreviewState],
+    (val: ElementPreview | null) => setElementPreviewState({ gen: edits.loadCount, val }),
+    [edits.loadCount, setElementPreviewState],
   );
-  return { edits, ...notices, ...dismissals, ...proj, ...ov, ...ui, videoPreview, setVideoPreview, graphicPreview, setGraphicPreview, elementPreview, setElementPreview };
+  return {
+    edits,
+    ...notices,
+    ...dismissals,
+    ...proj,
+    ...ov,
+    ...ui,
+    videoPreview,
+    setVideoPreview,
+    graphicPreview,
+    setGraphicPreview,
+    elementPreview,
+    setElementPreview,
+  };
 }
 export type AppBaseState = ReturnType<typeof useAppBaseState>;

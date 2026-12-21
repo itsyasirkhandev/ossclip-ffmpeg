@@ -16,7 +16,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -28,7 +28,10 @@ import { fileURLToPath } from "node:url";
 const hasDrawtext = (() => {
   try {
     return /^ .. drawtext/m.test(
-      execFileSync("ffmpeg", ["-hide_banner", "-filters"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }),
+      execFileSync("ffmpeg", ["-hide_banner", "-filters"], {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+      }),
     );
   } catch {
     return false;
@@ -46,17 +49,32 @@ const WORK = join(OUT_DIR, "work");
 
 const SCRIPT = [
   { sil: 2.0 },
-  { w: "Hello" }, { w: "everyone" }, { w: "welcome" }, { w: "back" },
+  { w: "Hello" },
+  { w: "everyone" },
+  { w: "welcome" },
+  { w: "back" },
   { sil: 0.45 },
   { w: "um" },
   { sil: 0.3 },
-  { w: "today" }, { w: "I" }, { w: "want" }, { w: "to" }, { w: "show" },
-  { w: "you" }, { w: "something" }, { w: "cool" },
+  { w: "today" },
+  { w: "I" },
+  { w: "want" },
+  { w: "to" },
+  { w: "show" },
+  { w: "you" },
+  { w: "something" },
+  { w: "cool" },
   { sil: 1.8 },
   { w: "uh" },
   { sil: 0.25 },
-  { w: "this" }, { w: "raw" }, { w: "take" }, { w: "becomes" }, { w: "a" },
-  { w: "clean" }, { w: "edit" }, { w: "automatically" },
+  { w: "this" },
+  { w: "raw" },
+  { w: "take" },
+  { w: "becomes" },
+  { w: "a" },
+  { w: "clean" },
+  { w: "edit" },
+  { w: "automatically" },
   { sil: 2.5 },
 ];
 
@@ -78,13 +96,35 @@ let prevWasWord = false;
 for (const item of SCRIPT) {
   if (item.sil !== undefined) {
     const p = join(WORK, `sil_${i}.wav`);
-    sh("ffmpeg", ["-y", "-f", "lavfi", "-i", `anullsrc=r=${RATE}:cl=mono`, "-t", String(item.sil), "-c:a", "pcm_s16le", p]);
+    sh("ffmpeg", [
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      `anullsrc=r=${RATE}:cl=mono`,
+      "-t",
+      String(item.sil),
+      "-c:a",
+      "pcm_s16le",
+      p,
+    ]);
     pieces.push({ path: p, dur: item.sil });
     prevWasWord = false;
   } else {
     if (prevWasWord) {
       const p = join(WORK, `gap_${i}.wav`);
-      sh("ffmpeg", ["-y", "-f", "lavfi", "-i", `anullsrc=r=${RATE}:cl=mono`, "-t", String(WORD_GAP), "-c:a", "pcm_s16le", p]);
+      sh("ffmpeg", [
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        `anullsrc=r=${RATE}:cl=mono`,
+        "-t",
+        String(WORD_GAP),
+        "-c:a",
+        "pcm_s16le",
+        p,
+      ]);
       pieces.push({ path: p, dur: WORD_GAP });
       i++;
     }
@@ -93,10 +133,17 @@ for (const item of SCRIPT) {
     sh("espeak-ng", ["-v", "en-us", "-s", "165", "-w", raw, item.w]);
     // Tight-trim leading/trailing silence so measured duration == spoken span.
     sh("ffmpeg", [
-      "-y", "-i", raw,
+      "-y",
+      "-i",
+      raw,
       "-af",
       "silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,areverse",
-      "-ar", String(RATE), "-ac", "1", "-c:a", "pcm_s16le",
+      "-ar",
+      String(RATE),
+      "-ac",
+      "1",
+      "-c:a",
+      "pcm_s16le",
       trimmed,
     ]);
     pieces.push({ path: trimmed, dur: probeDur(trimmed), word: item.w });
@@ -109,7 +156,8 @@ for (const item of SCRIPT) {
 let t = 0;
 const words = [];
 for (const p of pieces) {
-  if (p.word) words.push({ text: p.word, start: Number(t.toFixed(4)), end: Number((t + p.dur).toFixed(4)) });
+  if (p.word)
+    words.push({ text: p.word, start: Number(t.toFixed(4)), end: Number((t + p.dur).toFixed(4)) });
   t += p.dur;
 }
 const totalDur = t;
@@ -117,16 +165,41 @@ const totalDur = t;
 const concatList = join(WORK, "concat.txt");
 writeFileSync(concatList, pieces.map((p) => `file '${p.path}'`).join("\n"));
 const audioPath = join(WORK, "audio.wav");
-sh("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", concatList, "-c:a", "pcm_s16le", audioPath]);
+sh("ffmpeg", [
+  "-y",
+  "-f",
+  "concat",
+  "-safe",
+  "0",
+  "-i",
+  concatList,
+  "-c:a",
+  "pcm_s16le",
+  audioPath,
+]);
 
 const fixturePath = join(OUT_DIR, "fixture.mp4");
 sh("ffmpeg", [
   "-y",
-  "-f", "lavfi", "-i", `testsrc2=size=1080x1920:rate=30:duration=${totalDur.toFixed(3)}`,
-  "-i", audioPath,
+  "-f",
+  "lavfi",
+  "-i",
+  `testsrc2=size=1080x1920:rate=30:duration=${totalDur.toFixed(3)}`,
+  "-i",
+  audioPath,
   "-shortest",
-  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-  "-c:a", "aac", "-b:a", "128k",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "veryfast",
+  "-crf",
+  "20",
+  "-pix_fmt",
+  "yuv420p",
+  "-c:a",
+  "aac",
+  "-b:a",
+  "128k",
   fixturePath,
 ]);
 
@@ -158,19 +231,36 @@ if (!hasDrawtext) {
       `  only the end-to-end check on ${reelPath} is unavailable here.`,
   );
 } else {
-sh("ffmpeg", [
-  "-y",
-  "-f", "lavfi", "-i", `testsrc2=size=720x1280:rate=30:duration=${REEL_SEC}`,
-  "-f", "lavfi", "-i", `sine=frequency=220:duration=${REEL_SEC}`,
-  "-vf",
-  `drawbox=x=0:y=200:w=720:h=110:color=black@1:t=fill:enable='lt(t,${TITLE_SEC})',` +
-    `drawtext=text='I got Claude Max for free':fontcolor=white:fontsize=42:` +
-    `x=(w-text_w)/2:y=232:enable='lt(t,${TITLE_SEC})'`,
-  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-  "-c:a", "aac", "-b:a", "96k", "-shortest",
-  reelPath,
-]);
-console.log(`edited reel: ${reelPath} (${REEL_SEC}s, title 0-${TITLE_SEC}s)`);
+  sh("ffmpeg", [
+    "-y",
+    "-f",
+    "lavfi",
+    "-i",
+    `testsrc2=size=720x1280:rate=30:duration=${REEL_SEC}`,
+    "-f",
+    "lavfi",
+    "-i",
+    `sine=frequency=220:duration=${REEL_SEC}`,
+    "-vf",
+    `drawbox=x=0:y=200:w=720:h=110:color=black@1:t=fill:enable='lt(t,${TITLE_SEC})',` +
+      `drawtext=text='I got Claude Max for free':fontcolor=white:fontsize=42:` +
+      `x=(w-text_w)/2:y=232:enable='lt(t,${TITLE_SEC})'`,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "20",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "96k",
+    "-shortest",
+    reelPath,
+  ]);
+  console.log(`edited reel: ${reelPath} (${REEL_SEC}s, title 0-${TITLE_SEC}s)`);
 }
 
 /**
@@ -181,10 +271,27 @@ console.log(`edited reel: ${reelPath} (${REEL_SEC}s, title 0-${TITLE_SEC}s)`);
 const landscapePath = join(OUT_DIR, "landscape.mp4");
 sh("ffmpeg", [
   "-y",
-  "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=8",
-  "-f", "lavfi", "-i", "sine=frequency=220:duration=8",
-  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-  "-c:a", "aac", "-b:a", "96k", "-shortest",
+  "-f",
+  "lavfi",
+  "-i",
+  "testsrc2=size=1280x720:rate=30:duration=8",
+  "-f",
+  "lavfi",
+  "-i",
+  "sine=frequency=220:duration=8",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "veryfast",
+  "-crf",
+  "20",
+  "-pix_fmt",
+  "yuv420p",
+  "-c:a",
+  "aac",
+  "-b:a",
+  "96k",
+  "-shortest",
   landscapePath,
 ]);
 console.log(`landscape: ${landscapePath} (8s, 16:9)`);
@@ -197,10 +304,21 @@ console.log(`landscape: ${landscapePath} (8s, 16:9)`);
  */
 const letterboxedPath = join(OUT_DIR, "letterboxed.mp4");
 sh("ffmpeg", [
-  "-y", "-i", fixturePath,
-  "-vf", "scale=1080:606,pad=1080:1920:0:657",
-  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-  "-c:a", "copy",
+  "-y",
+  "-i",
+  fixturePath,
+  "-vf",
+  "scale=1080:606,pad=1080:1920:0:657",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "veryfast",
+  "-crf",
+  "20",
+  "-pix_fmt",
+  "yuv420p",
+  "-c:a",
+  "copy",
   letterboxedPath,
 ]);
 console.log(`letterboxed: ${letterboxedPath} (content 1080x606 at y 657)`);
@@ -216,14 +334,27 @@ console.log(`letterboxed: ${letterboxedPath} (content 1080x606 at y 657)`);
  */
 const mixedPath = join(OUT_DIR, "mixed-framing.mp4");
 sh("ffmpeg", [
-  "-y", "-i", fixturePath,
+  "-y",
+  "-i",
+  fixturePath,
   "-filter_complex",
   "[0:v]scale=1440:2560,split=2[a][b];" +
     "[a]scale=1440:808,pad=1440:2560:0:876[strip];" +
     "[b][strip]overlay=0:0:enable='lt(mod(t,6),3)'[out]",
-  "-map", "[out]", "-map", "0:a",
-  "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-  "-c:a", "copy",
+  "-map",
+  "[out]",
+  "-map",
+  "0:a",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "veryfast",
+  "-crf",
+  "20",
+  "-pix_fmt",
+  "yuv420p",
+  "-c:a",
+  "copy",
   mixedPath,
 ]);
 console.log(`mixed framing: ${mixedPath} (1440x2560, 808px strip alternating every 3s)`);

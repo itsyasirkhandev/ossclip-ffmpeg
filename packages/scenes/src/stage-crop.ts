@@ -79,11 +79,7 @@ export const CHIN_BOTTOM_MARGIN = 0.6 * ZOOM_BITE;
 /**
  * Displayed height of the source inside a slot under `object-fit: cover`.
  */
-function displayedHeight(
-  rect: Rect,
-  face: FaceCrop,
-  frame: FrameSize = PORTRAIT_FRAME,
-): number {
+function displayedHeight(rect: Rect, face: FaceCrop, frame: FrameSize = PORTRAIT_FRAME): number {
   const slotW = rect.w * frame.width;
   const slotH = rect.h * frame.height;
   return Math.max(slotH, slotW / (face.sourceAspect ?? frame.width / frame.height));
@@ -296,14 +292,11 @@ export interface Band {
 }
 
 /** The vertical gaps `blocked` leaves inside `[start, end]`, tallest first. */
-export function freeBands(
-  range: Band,
-  blocked: ReadonlyArray<{ y: number; h: number }>,
-): Band[] {
+export function freeBands(range: Band, blocked: ReadonlyArray<{ y: number; h: number }>): Band[] {
   const clipped = blocked
     .map((r) => ({ start: Math.max(range.start, r.y), end: Math.min(range.end, r.y + r.h) }))
     .filter((r) => r.end > r.start)
-    .sort((a, b) => a.start - b.start);
+    .toSorted((a, b) => a.start - b.start);
 
   const free: Band[] = [];
   let cursor = range.start;
@@ -312,7 +305,7 @@ export function freeBands(
     cursor = Math.max(cursor, b.end);
   }
   if (cursor < range.end) free.push({ start: cursor, end: range.end });
-  return free.sort((a, b) => b.end - b.start - (a.end - a.start));
+  return free.toSorted((a, b) => b.end - b.start - (a.end - a.start));
 }
 
 const HEAD_BELOW_FACE = 0.2;

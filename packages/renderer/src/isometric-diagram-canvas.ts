@@ -1,8 +1,5 @@
 import { type Canvas, createCanvas, type Path2D, type SKRSContext2D } from "@napi-rs/canvas";
-import type {
-  IsometricDiagram,
-  IsometricNode,
-} from "../../core/src/isometric-diagram-schema";
+import type { IsometricDiagram, IsometricNode } from "../../core/src/isometric-diagram-schema";
 import { drawIsometricStoryFrame } from "./isometric-story-primitives";
 import {
   compileCustomIconPaths,
@@ -64,7 +61,11 @@ export interface PreparedIsometricDiagram {
   readonly backdropCanvas: Canvas;
   readonly headerCanvas: Canvas;
   readonly bounds: GridBounds;
-  readonly sortedNodes: readonly { readonly node: IsometricNode; readonly index: number; readonly depth: number }[];
+  readonly sortedNodes: readonly {
+    readonly node: IsometricNode;
+    readonly index: number;
+    readonly depth: number;
+  }[];
   readonly customPaths: ReadonlyMap<string, readonly Path2D[]>;
   readonly baseFit: FitTransform;
   readonly baseCamZoom: number;
@@ -170,7 +171,7 @@ export function prepareIsometricDiagram(spec: IsometricDiagram): PreparedIsometr
       index,
       depth: node.x + node.y - node.z * 0.25,
     }))
-    .sort((a, b) => a.depth - b.depth || a.index - b.index);
+    .toSorted((a, b) => a.depth - b.depth || a.index - b.index);
 
   const baseCam = computeCamera(0);
   return {

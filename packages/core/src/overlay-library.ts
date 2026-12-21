@@ -85,7 +85,7 @@ const SNIFF_BYTES = 4096;
 const startsWith = (bytes: Uint8Array, sig: readonly number[], at = 0): boolean =>
   bytes.length >= at + sig.length && sig.every((b, i) => bytes[at + i] === b);
 
-const ascii = (s: string): number[] => [...s].map((c) => c.charCodeAt(0));
+const ascii = (s: string): number[] => Array.from(s, (c) => c.charCodeAt(0));
 
 /**
  * The image format of `bytes` by magic number, or null. Magic bytes rather
@@ -110,7 +110,8 @@ function isSvgRoot(bytes: Uint8Array): boolean {
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   // Each alternative is one thing allowed before the root; repeated until none
   // match. DOCTYPE may carry an internal subset in brackets.
-  const preamble = /^(?:\s+|<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\])?\s*>)/i;
+  const preamble =
+    /^(?:\s+|<\?xml[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\])?\s*>)/i;
   for (;;) {
     const m = preamble.exec(text);
     if (!m || m[0].length === 0) break;
@@ -143,7 +144,9 @@ type WebpParser = (
 
 const WEBP_CHUNK_PARSERS: Record<string, WebpParser> = {
   "VP8 ": (b, le16) =>
-    b.length >= 30 && startsWith(b, [0x9d, 0x01, 0x2a], 23) ? validSize(le16(26) & 0x3fff, le16(28) & 0x3fff) : null,
+    b.length >= 30 && startsWith(b, [0x9d, 0x01, 0x2a], 23)
+      ? validSize(le16(26) & 0x3fff, le16(28) & 0x3fff)
+      : null,
   VP8L: (b) => {
     if (b.length < 25 || b[20] !== 0x2f) return null;
     const bits = (b[21]! | (b[22]! << 8) | (b[23]! << 16) | (b[24]! << 24)) >>> 0;
@@ -152,7 +155,11 @@ const WEBP_CHUNK_PARSERS: Record<string, WebpParser> = {
   VP8X: (b, _le16, le24) => (b.length >= 30 ? validSize(le24(24) + 1, le24(27) + 1) : null),
 };
 
-function webpSize(bytes: Uint8Array, le16: (at: number) => number, le24: (at: number) => number): { width: number; height: number } | null {
+function webpSize(
+  bytes: Uint8Array,
+  le16: (at: number) => number,
+  le24: (at: number) => number,
+): { width: number; height: number } | null {
   if (bytes.length < 16) return null;
   const chunk = String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!);
   return WEBP_CHUNK_PARSERS[chunk]?.(bytes, le16, le24) ?? null;
@@ -184,7 +191,8 @@ export function imageSize(bytes: Uint8Array): { width: number; height: number } 
 }
 
 const isStandaloneJpegMarker = (m: number): boolean => m === 0x01 || (m >= 0xd0 && m <= 0xd7);
-const isSofJpegMarker = (m: number): boolean => m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
+const isSofJpegMarker = (m: number): boolean =>
+  m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
 
 function nextJpegMarker(bytes: Uint8Array, at: number): { marker: number; pos: number } | null {
   if (bytes[at] !== 0xff) return null;
@@ -204,12 +212,18 @@ function advanceJpegSegment(
   const length = be16(pos + 2);
   if (length < 2) return { done: true, size: null };
   if (isSofJpegMarker(marker)) {
-    return { done: true, size: pos + 9 <= bytes.length ? validSize(be16(pos + 7), be16(pos + 5)) : null };
+    return {
+      done: true,
+      size: pos + 9 <= bytes.length ? validSize(be16(pos + 7), be16(pos + 5)) : null,
+    };
   }
   return { done: false, next: pos + 2 + length };
 }
 
-function jpegSize(bytes: Uint8Array, be16: (at: number) => number): { width: number; height: number } | null {
+function jpegSize(
+  bytes: Uint8Array,
+  be16: (at: number) => number,
+): { width: number; height: number } | null {
   let at = 2;
   while (at + 3 < bytes.length) {
     const step = nextJpegMarker(bytes, at);
@@ -304,11 +318,13 @@ export interface OverlayLibrary {
  */
 const IMAGE_FORMAT_SET = new Set<string>(["png", "jpg", "webp", "svg", "gif"]);
 
-function readImageFormat(absPath: string): ImageFormat | string {
+function readImageFormat(absPath: string): string {
   try {
     return sniffImageFormat(readHead(absPath)) ?? NOT_AN_IMAGE;
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === "ENOENT" ? "missing file" : `unreadable: ${String(e)}`;
+    return (e as NodeJS.ErrnoException).code === "ENOENT"
+      ? "missing file"
+      : `unreadable: ${String(e)}`;
   }
 }
 
@@ -350,11 +366,17 @@ function loadIndexedEntry(
   const entry = parseIndexedEntry(raw, dir, claimed, issues);
   if (!entry) return;
   if (!insideDir(dir, entry.file)) {
-    issues.push({ file: entry.file, message: `skipped "${entry.id}": file must be inside the library folder` });
+    issues.push({
+      file: entry.file,
+      message: `skipped "${entry.id}": file must be inside the library folder`,
+    });
     return;
   }
   if (taken.has(entry.id)) {
-    issues.push({ file: entry.file, message: `skipped "${entry.id}": duplicate id, the first entry wins` });
+    issues.push({
+      file: entry.file,
+      message: `skipped "${entry.id}": duplicate id, the first entry wins`,
+    });
     return;
   }
   const absPath = join(dir, entry.file);
@@ -399,13 +421,23 @@ function loadUnindexedFile(
       message: `"${entryName}" is too short to auto-place from a lowercase file name — name it in ${LIBRARY_INDEX_FILE} to auto-place (it can still be placed by hand)`,
     });
   }
-  entries.push({ id, file: name, names: [entryName], kind: format === "gif" ? "gif" : "logo", absPath, format });
+  entries.push({
+    id,
+    file: name,
+    names: [entryName],
+    kind: format === "gif" ? "gif" : "logo",
+    absPath,
+    format,
+  });
 }
 
 export function loadOverlayLibrary(dir: string = userLibraryDir()): OverlayLibrary {
   let names: string[];
   try {
-    names = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort();
+    names = readdirSync(dir, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => e.name)
+      .toSorted();
   } catch {
     return { entries: [], issues: [] };
   }
@@ -414,7 +446,8 @@ export function loadOverlayLibrary(dir: string = userLibraryDir()): OverlayLibra
   const taken = new Set<string>();
   const claimed = new Set<string>();
   if (names.includes(LIBRARY_INDEX_FILE)) {
-    for (const raw of readIndexEntries(dir, issues)) loadIndexedEntry(raw, dir, taken, claimed, entries, issues);
+    for (const raw of readIndexEntries(dir, issues))
+      loadIndexedEntry(raw, dir, taken, claimed, entries, issues);
   }
   for (const name of names) loadUnindexedFile(name, dir, taken, claimed, entries, issues);
   return { entries, issues };
@@ -430,12 +463,18 @@ function readIndexEntries(dir: string, issues: OverlayLibraryIssue[]): unknown[]
   try {
     raw = JSON.parse(readFileSync(join(dir, LIBRARY_INDEX_FILE), "utf8"));
   } catch (e) {
-    issues.push({ file: LIBRARY_INDEX_FILE, message: `unreadable ${LIBRARY_INDEX_FILE}: ${String(e)}` });
+    issues.push({
+      file: LIBRARY_INDEX_FILE,
+      message: `unreadable ${LIBRARY_INDEX_FILE}: ${String(e)}`,
+    });
     return [];
   }
   const shell = IndexShellSchema.safeParse(raw);
   if (!shell.success) {
-    issues.push({ file: LIBRARY_INDEX_FILE, message: `invalid ${LIBRARY_INDEX_FILE}: ${shell.error.message}` });
+    issues.push({
+      file: LIBRARY_INDEX_FILE,
+      message: `invalid ${LIBRARY_INDEX_FILE}: ${shell.error.message}`,
+    });
     return [];
   }
   return shell.data.entries;
@@ -462,7 +501,10 @@ export class LibraryAddError extends Error {
 
   constructor(
     message: string,
-    detail?: { kind: "status" | "timeout" | "unreachable" | "over-cap" | "invalid"; status?: number },
+    detail?: {
+      kind: "status" | "timeout" | "unreachable" | "over-cap" | "invalid";
+      status?: number;
+    },
   ) {
     super(message);
     this.name = "LibraryAddError";
@@ -480,7 +522,11 @@ const AddMetaSchema = z.object({
 });
 
 /** Write via a same-dir temp file + rename, so a crash never leaves half a file. */
-export async function writeAtomic(path: string, data: Uint8Array | string, dir: string): Promise<void> {
+export async function writeAtomic(
+  path: string,
+  data: Uint8Array | string,
+  dir: string,
+): Promise<void> {
   const tmp = join(dir, `.${basename(path)}.${randomBytes(6).toString("hex")}.tmp`);
   try {
     await writeFile(tmp, data, { flag: "wx" });
@@ -505,7 +551,9 @@ export async function writeAtomic(path: string, data: Uint8Array | string, dir: 
  * Not safe against two concurrent adds to the same dir (read-modify-write of
  * the index); the single edit server is the only writer.
  */
-export async function readOrInitLibraryIndex(indexPath: string): Promise<z.infer<typeof IndexShellSchema>> {
+export async function readOrInitLibraryIndex(
+  indexPath: string,
+): Promise<z.infer<typeof IndexShellSchema>> {
   let text: string | undefined;
   try {
     text = await readFile(indexPath, "utf8");
@@ -550,14 +598,17 @@ export function dedupeEntryNames(name: string, aliases: readonly string[]): stri
   return names;
 }
 
+const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
+
 export async function addLibraryEntry(
   bytes: Uint8Array,
   meta: { name: string; aliases?: string[]; kind?: OverlayKind },
   dir: string = userLibraryDir(),
 ): Promise<LoadedLibraryEntry> {
   if (bytes.byteLength > LIBRARY_MAX_BYTES) {
-    const mb = (n: number): string => (n / (1024 * 1024)).toFixed(1);
-    throw new LibraryAddError(`file is ${mb(bytes.byteLength)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB`);
+    throw new LibraryAddError(
+      `file is ${mb(bytes.byteLength)} MB; the limit is ${mb(LIBRARY_MAX_BYTES)} MB`,
+    );
   }
   const format = sniffImageFormat(bytes);
   if (!format) throw new LibraryAddError(`file is ${NOT_AN_IMAGE}`);
@@ -579,7 +630,11 @@ export async function addLibraryEntry(
   };
   const absPath = join(dir, entry.file);
   await writeAtomic(absPath, bytes, dir);
-  await writeAtomic(indexPath, `${JSON.stringify({ ...index, entries: [...index.entries, entry] }, null, 2)}
-`, dir);
+  await writeAtomic(
+    indexPath,
+    `${JSON.stringify({ ...index, entries: [...index.entries, entry] }, null, 2)}
+`,
+    dir,
+  );
   return { ...entry, absPath, format };
 }

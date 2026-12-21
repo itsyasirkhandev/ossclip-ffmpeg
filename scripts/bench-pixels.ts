@@ -75,8 +75,8 @@ function summarizeSamples(samples: number[]): Timing {
   samples.sort((a, b) => a - b);
   return {
     meanMs: samples.reduce((s, v) => s + v, 0) / samples.length,
-    p50Ms: samples[Math.floor(samples.length / 2)]!,
-    minMs: samples[0]!,
+    p50Ms: samples[Math.floor(samples.length / 2)] ?? 0,
+    minMs: samples[0] ?? 0,
     iters: samples.length,
   };
 }
@@ -164,14 +164,22 @@ function syntheticFrames(w: number, h: number, suffix: string): Frame[] {
 
 function frameArgv(videoPath: string, tSec: number, vf: string, outPath: string): string[] {
   return [
-    "-v", "error",
-    "-ss", tSec.toFixed(3),
-    "-i", videoPath,
-    "-frames:v", "1",
-    "-vf", vf,
-    "-pix_fmt", "gray",
-    "-f", "rawvideo",
-    "-y", outPath,
+    "-v",
+    "error",
+    "-ss",
+    tSec.toFixed(3),
+    "-i",
+    videoPath,
+    "-frames:v",
+    "1",
+    "-vf",
+    vf,
+    "-pix_fmt",
+    "gray",
+    "-f",
+    "rawvideo",
+    "-y",
+    outPath,
   ];
 }
 
@@ -206,7 +214,13 @@ async function realFrame(
 
 async function probeDuration(videoPath: string): Promise<number> {
   const { stdout } = await execFileAsync(FFPROBE, [
-    "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", videoPath,
+    "-v",
+    "error",
+    "-show_entries",
+    "format=duration",
+    "-of",
+    "csv=p=0",
+    videoPath,
   ]);
   return Number(stdout.trim());
 }
@@ -218,7 +232,7 @@ function fmt(n: number, digits = 3): string {
 function table(rows: string[][], headers: string[]): string {
   const all = [headers, ...rows];
   const widths = headers.map((_, c) => Math.max(...all.map((r) => (r[c] ?? "").length)));
-  const line = (r: string[]) => r.map((cell, c) => (cell ?? "").padEnd(widths[c]!)).join("  ");
+  const line = (r: string[]) => r.map((cell, c) => (cell ?? "").padEnd(widths[c] ?? 0)).join("  ");
   return [line(headers), widths.map((w) => "-".repeat(w)).join("  "), ...rows.map(line)].join("\n");
 }
 
@@ -232,10 +246,12 @@ interface DecomposedTiming {
 
 interface Report {
   meta: { node: string; platform: string; arch: string; ffmpeg: string; quick: boolean };
-  l1: Array<{ kernel: string; frame: string; kind: string; w: number; h: number; note: string } & Timing & {
-    nsPerPixel: number;
-    mbPerSec: number;
-  }>;
+  l1: Array<
+    { kernel: string; frame: string; kind: string; w: number; h: number; note: string } & Timing & {
+        nsPerPixel: number;
+        mbPerSec: number;
+      }
+  >;
   l2: Array<{ kernel: string; frame: string; kernelMs: number; readMs: number; totalMs: number }>;
   l3: Array<{
     stage: string;
@@ -249,25 +265,89 @@ interface Report {
   notes: string[];
 }
 
-async function gatherFrames(fixture: string, landscape: string, reel: string): Promise<{
+async function gatherFrames(
+  fixture: string,
+  landscape: string,
+  reel: string,
+): Promise<{
   coverFrames: Frame[];
   textFrames: Frame[];
   faceFrames: Frame[];
 }> {
   const nonNull = (list: Array<Frame | null>) => list.filter((f): f is Frame => f !== null);
-  const coverFrames = nonNull(await Promise.all([
-    realFrame("cover-fixture", fixture, 1.5, COVER_CROP_VF, COVER_W, COVER_H, "testsrc2 colour bars, cover centre-crop"),
-    realFrame("cover-landscape", landscape, 1.5, COVER_CROP_VF, COVER_W, COVER_H, "16:9 source, cover centre-crop"),
-    realFrame("cover-reel", reel, 1.5, COVER_CROP_VF, COVER_W, COVER_H, "burned-in title, cover centre-crop"),
-  ]));
-  const textFrames = nonNull(await Promise.all([
-    realFrame("text-fixture", fixture, 1.5, `scale=${TEXT_W}:-2`, TEXT_W, null, "testsrc2 colour bars — the historical false positive"),
-    realFrame("text-landscape", landscape, 1.5, `scale=${TEXT_W}:-2`, TEXT_W, null, "16:9 source"),
-    realFrame("text-reel", reel, 1.5, `scale=${TEXT_W}:-2`, TEXT_W, null, "burned-in title — the input the detector exists for"),
-  ]));
-  const faceFrames = nonNull(await Promise.all([
-    realFrame("face-fixture", fixture, 1.5, `scale=${FACE_W}:-2`, FACE_W, null, "testsrc2 — no face, so the cascade early-exits hard"),
-  ]));
+  const coverFrames = nonNull(
+    await Promise.all([
+      realFrame(
+        "cover-fixture",
+        fixture,
+        1.5,
+        COVER_CROP_VF,
+        COVER_W,
+        COVER_H,
+        "testsrc2 colour bars, cover centre-crop",
+      ),
+      realFrame(
+        "cover-landscape",
+        landscape,
+        1.5,
+        COVER_CROP_VF,
+        COVER_W,
+        COVER_H,
+        "16:9 source, cover centre-crop",
+      ),
+      realFrame(
+        "cover-reel",
+        reel,
+        1.5,
+        COVER_CROP_VF,
+        COVER_W,
+        COVER_H,
+        "burned-in title, cover centre-crop",
+      ),
+    ]),
+  );
+  const textFrames = nonNull(
+    await Promise.all([
+      realFrame(
+        "text-fixture",
+        fixture,
+        1.5,
+        `scale=${TEXT_W}:-2`,
+        TEXT_W,
+        null,
+        "testsrc2 colour bars — the historical false positive",
+      ),
+      realFrame(
+        "text-landscape",
+        landscape,
+        1.5,
+        `scale=${TEXT_W}:-2`,
+        TEXT_W,
+        null,
+        "16:9 source",
+      ),
+      realFrame(
+        "text-reel",
+        reel,
+        1.5,
+        `scale=${TEXT_W}:-2`,
+        TEXT_W,
+        null,
+        "burned-in title — the input the detector exists for",
+      ),
+    ]),
+  );
+  const faceFrames = nonNull([
+    await realFrame(
+      "face-fixture",
+      fixture,
+      1.5,
+      `scale=${FACE_W}:-2`,
+      FACE_W,
+      null,
+      "testsrc2 — no face, so the cascade early-exits hard",
+    ),
+  ]);
   return { coverFrames, textFrames, faceFrames };
 }
 
@@ -275,10 +355,27 @@ function recordL1(report: Report, l1rows: string[][], kernel: string, f: Frame, 
   const bytes = f.w * f.h;
   const nsPerPixel = (t.p50Ms * 1e6) / bytes;
   const mbPerSec = bytes / 1e6 / (t.p50Ms / 1e3);
-  report.l1.push({ kernel, frame: f.id, kind: f.kind, w: f.w, h: f.h, note: f.note, ...t, nsPerPixel, mbPerSec });
+  report.l1.push({
+    kernel,
+    frame: f.id,
+    kind: f.kind,
+    w: f.w,
+    h: f.h,
+    note: f.note,
+    ...t,
+    nsPerPixel,
+    mbPerSec,
+  });
   l1rows.push([
-    kernel, f.id, f.kind, `${f.w}x${f.h}`, fmt(t.p50Ms), fmt(t.meanMs),
-    fmt(nsPerPixel, 2), fmt(mbPerSec, 0), String(t.iters),
+    kernel,
+    f.id,
+    f.kind,
+    `${f.w}x${f.h}`,
+    fmt(t.p50Ms),
+    fmt(t.meanMs),
+    fmt(nsPerPixel, 2),
+    fmt(mbPerSec, 0),
+    String(t.iters),
   ]);
 }
 
@@ -293,14 +390,38 @@ function runL1Benchmarks(
   const allCover = [...coverFrames, ...syntheticFrames(COVER_W, COVER_H, "360x640")];
   const allText = [...textFrames, ...syntheticFrames(TEXT_W, 426, "240x426")];
   for (const f of allCover) {
-    recordL1(report, rows, "laplacianVariance", f, timeIt(() => void laplacianVariance(f.pixels, f.w, f.h)));
+    recordL1(
+      report,
+      rows,
+      "laplacianVariance",
+      f,
+      timeIt(() => void laplacianVariance(f.pixels, f.w, f.h)),
+    );
   }
   for (const f of allText) {
-    recordL1(report, rows, "bandScores", f, timeIt(() => void bandScores(f.pixels, f.w, f.h)));
+    recordL1(
+      report,
+      rows,
+      "bandScores",
+      f,
+      timeIt(() => void bandScores(f.pixels, f.w, f.h)),
+    );
   }
   for (const f of faceFrames) {
-    recordL1(report, rows, "faceDetect(sweep)", f, timeIt(() => void detectFace(f.pixels, f.w, f.h), { minIters: 5, minMs: 800 }));
-    recordL1(report, rows, "rotateGray(20deg)", f, timeIt(() => void rotateGray(f.pixels, f.w, f.h, 20)));
+    recordL1(
+      report,
+      rows,
+      "faceDetect(sweep)",
+      f,
+      timeIt(() => void detectFace(f.pixels, f.w, f.h), { minIters: 5, minMs: 800 }),
+    );
+    recordL1(
+      report,
+      rows,
+      "rotateGray(20deg)",
+      f,
+      timeIt(() => void rotateGray(f.pixels, f.w, f.h, 20)),
+    );
   }
   return rows;
 }
@@ -317,16 +438,31 @@ async function runL2One(
   const kernelMs = timeIt(() => kernelFn(f.pixels)).p50Ms;
   const readMs =
     (await timeAsync(async () => {
-      for (let i = 0; i < 20; i++) void new Uint8Array(await readFile(path));
+      for (let i = 0; i < 20; i++) {
+        const buf = new Uint8Array(await readFile(path));
+        if (buf.byteLength === -1) break;
+      }
     })) / 20;
   report.l2.push({ kernel, frame: f.id, kernelMs, readMs, totalMs: kernelMs + readMs });
   rows.push([kernel, f.id, fmt(kernelMs), fmt(readMs), fmt(kernelMs + readMs)]);
 }
 
-async function runL2Benchmarks(report: Report, coverFrames: Frame[], textFrames: Frame[]): Promise<string[][]> {
+async function runL2Benchmarks(
+  report: Report,
+  coverFrames: Frame[],
+  textFrames: Frame[],
+): Promise<string[][]> {
   const rows: string[][] = [];
-  for (const f of coverFrames) await runL2One(report, rows, "laplacianVariance", f, (px) => void laplacianVariance(px, f.w, f.h));
-  for (const f of textFrames) await runL2One(report, rows, "bandScores", f, (px) => void bandScores(px, f.w, f.h));
+  for (const f of coverFrames)
+    await runL2One(
+      report,
+      rows,
+      "laplacianVariance",
+      f,
+      (px) => void laplacianVariance(px, f.w, f.h),
+    );
+  for (const f of textFrames)
+    await runL2One(report, rows, "bandScores", f, (px) => void bandScores(px, f.w, f.h));
   return rows;
 }
 
@@ -340,7 +476,9 @@ async function measureSampleFrame(
   kernel: (px: Uint8Array, w: number, h: number) => void,
 ): Promise<{ ffmpegMs: number; readMs: number; kernelMs: number }> {
   const framePath = join(CACHE, `decompose-${idx}.gray`);
-  const ffmpegMs = await timeAsync(() => run(FFMPEG, frameArgv(videoPath, t, vf, framePath)).then(() => {}));
+  const ffmpegMs = await timeAsync(() =>
+    run(FFMPEG, frameArgv(videoPath, t, vf, framePath)).then(() => {}),
+  );
   let pixels = new Uint8Array(0);
   const readMs = await timeAsync(async () => {
     pixels = new Uint8Array(await readFile(framePath));
@@ -383,17 +521,29 @@ function recordL3(
   decomposed: DecomposedTiming,
   wallClockMs: number,
 ): void {
-  const discrepancy = Math.abs(decomposed.totalMs - wallClockMs) / Math.max(decomposed.totalMs, wallClockMs);
+  const discrepancy =
+    Math.abs(decomposed.totalMs - wallClockMs) / Math.max(decomposed.totalMs, wallClockMs);
   const kernelSharePct = (decomposed.kernelMs / wallClockMs) * 100;
   report.l3.push({
-    stage, samples, decomposed, wallClockMs, discrepancy,
+    stage,
+    samples,
+    decomposed,
+    wallClockMs,
+    discrepancy,
     withinTolerance: discrepancy <= CONSISTENCY_TOLERANCE,
     kernelSharePct,
   });
   rows.push([
-    stage, String(samples), fmt(decomposed.ffmpegMs, 0), fmt(decomposed.readMs, 1),
-    fmt(decomposed.kernelMs, 1), fmt(decomposed.otherMs, 1), fmt(decomposed.totalMs, 0),
-    fmt(wallClockMs, 0), `${fmt(discrepancy * 100, 1)}%`, `${fmt(kernelSharePct, 3)}%`,
+    stage,
+    String(samples),
+    fmt(decomposed.ffmpegMs, 0),
+    fmt(decomposed.readMs, 1),
+    fmt(decomposed.kernelMs, 1),
+    fmt(decomposed.otherMs, 1),
+    fmt(decomposed.totalMs, 0),
+    fmt(wallClockMs, 0),
+    `${fmt(discrepancy * 100, 1)}%`,
+    `${fmt(kernelSharePct, 3)}%`,
   ]);
 }
 
@@ -407,29 +557,67 @@ async function runL3Benchmarks(
   const l3samples = quick ? 4 : 12;
 
   const coverWindow = Math.max(1, duration * 0.2);
-  const coverTimes = Array.from({ length: l3samples }, (_, i) => (coverWindow * (i + 0.5)) / l3samples);
-  const coverDecomp = await decomposeSampleLoop(fixture, coverTimes, COVER_CROP_VF, COVER_W, COVER_H, (px, w, h) => void laplacianVariance(px, w, h));
+  const coverTimes = Array.from(
+    { length: l3samples },
+    (_, i) => (coverWindow * (i + 0.5)) / l3samples,
+  );
+  const coverDecomp = await decomposeSampleLoop(
+    fixture,
+    coverTimes,
+    COVER_CROP_VF,
+    COVER_W,
+    COVER_H,
+    (px, w, h) => void laplacianVariance(px, w, h),
+  );
   const coverWall = await timeInFreshDir("cover-run", (dir) =>
-    pickCoverFrame({ ffmpegPath: FFMPEG }, fixture, duration, { samples: l3samples, cacheDir: dir }).then(() => {}),
+    pickCoverFrame({ ffmpegPath: FFMPEG }, fixture, duration, {
+      samples: l3samples,
+      cacheDir: dir,
+    }).then(() => {}),
   );
   recordL3(report, rows, "pickCoverFrame", l3samples, coverDecomp, coverWall);
 
   const scanSamples = Math.min(40, Math.max(12, Math.round(duration / 1.5)));
-  const scanTimes = Array.from({ length: scanSamples }, (_, i) => (duration / scanSamples) * (i + 0.5));
-  const scanDecomp = await decomposeSampleLoop(fixture, scanTimes, `scale=${TEXT_W}:-2`, TEXT_W, null, (px, w, h) => void bandScores(px, w, h));
+  const scanTimes = Array.from(
+    { length: scanSamples },
+    (_, i) => (duration / scanSamples) * (i + 0.5),
+  );
+  const scanDecomp = await decomposeSampleLoop(
+    fixture,
+    scanTimes,
+    `scale=${TEXT_W}:-2`,
+    TEXT_W,
+    null,
+    (px, w, h) => void bandScores(px, w, h),
+  );
   const scanWall = await timeInFreshDir("scan-run", (dir) =>
     scanSourceText({ ffmpegPath: FFMPEG }, fixture, duration, { cacheDir: dir }).then(() => {}),
   );
   recordL3(report, rows, "scanSourceText (DEAD in prod)", scanSamples, scanDecomp, scanWall);
 
   const faceSamples = quick ? 3 : 12;
-  const faceTimes = Array.from({ length: faceSamples }, (_, i) => (duration * (i + 1)) / (faceSamples + 1));
-  const faceDecomp = await decomposeSampleLoop(fixture, faceTimes, `scale=${FACE_W}:-2`, FACE_W, null, (px, w, h) => void detectFace(px, w, h));
+  const faceTimes = Array.from(
+    { length: faceSamples },
+    (_, i) => (duration * (i + 1)) / (faceSamples + 1),
+  );
+  const faceDecomp = await decomposeSampleLoop(
+    fixture,
+    faceTimes,
+    `scale=${FACE_W}:-2`,
+    FACE_W,
+    null,
+    (px, w, h) => void detectFace(px, w, h),
+  );
   const faceWall = await timeInFreshDir("face-run", (dir) =>
-    measureFaceInWindows({ ffmpegPath: FFMPEG }, fixture, [{ startSec: 0, endSec: duration, cropVf: "" }], {
-      samplesPerWindow: faceSamples,
-      workDir: dir,
-    }).then(() => {}),
+    measureFaceInWindows(
+      { ffmpegPath: FFMPEG },
+      fixture,
+      [{ startSec: 0, endSec: duration, cropVf: "" }],
+      {
+        samplesPerWindow: faceSamples,
+        workDir: dir,
+      },
+    ).then(() => {}),
   );
   recordL3(report, rows, "measureFaceInWindows", faceSamples, faceDecomp, faceWall);
 
@@ -440,7 +628,9 @@ function printAttributionGate(l3: Report["l3"], notes: string[]): void {
   const failed = l3.filter((r) => !r.withinTolerance);
   say();
   if (failed.length === 0) {
-    say(`Attribution gate PASSED for all ${l3.length} stages (<= ${CONSISTENCY_TOLERANCE * 100}%).`);
+    say(
+      `Attribution gate PASSED for all ${l3.length} stages (<= ${CONSISTENCY_TOLERANCE * 100}%).`,
+    );
     return;
   }
   say(`!! ATTRIBUTION GATE FAILED for ${failed.length} stage(s):`);
@@ -454,10 +644,17 @@ function printAttributionGate(l3: Report["l3"], notes: string[]): void {
   notes.push(`Attribution gate failed for: ${failed.map((r) => r.stage).join(", ")}`);
 }
 
-function printReport(report: Report, l1rows: string[][], l2rows: string[][], l3rows: string[][]): void {
+function printReport(
+  report: Report,
+  l1rows: string[][],
+  l2rows: string[][],
+  l3rows: string[][],
+): void {
   say();
   say("=== L1  kernel only (buffer already in RAM) ===");
-  say(table(l1rows, ["kernel", "frame", "kind", "size", "p50 ms", "mean ms", "ns/px", "MB/s", "n"]));
+  say(
+    table(l1rows, ["kernel", "frame", "kind", "size", "p50 ms", "mean ms", "ns/px", "MB/s", "n"]),
+  );
   say();
   say("  SYNTHETIC ROWS ARE BOUNDS, NOT MEASUREMENTS. bandScores' cost is");
   say("  dominated by a data-dependent branch, so uniform noise is near its");
@@ -468,11 +665,25 @@ function printReport(report: Report, l1rows: string[][], l2rows: string[][], l3r
   say(table(l2rows, ["kernel", "frame", "kernel ms", "read ms", "total ms"]));
   say();
   say("=== L3  whole stage, decomposed vs wall clock ===");
-  say(table(l3rows, ["stage", "n", "ffmpeg", "read", "kernel", "other", "sum", "wall", "delta", "kernel share"]));
+  say(
+    table(l3rows, [
+      "stage",
+      "n",
+      "ffmpeg",
+      "read",
+      "kernel",
+      "other",
+      "sum",
+      "wall",
+      "delta",
+      "kernel share",
+    ]),
+  );
   printAttributionGate(report.l3, report.notes);
   say();
   say("=== headline ===");
-  for (const r of report.l3) say(`  ${r.stage}: kernel is ${fmt(r.kernelSharePct, 3)}% of that stage's wall clock`);
+  for (const r of report.l3)
+    say(`  ${r.stage}: kernel is ${fmt(r.kernelSharePct, 3)}% of that stage's wall clock`);
   say();
   say("  SECOND DENOMINATOR: `clipyk produce` wall clock is dominated by whisper");
   say("  transcription and the Remotion render, both measured in minutes. Against");
@@ -496,7 +707,13 @@ async function createReport(reelPath: string): Promise<Report> {
   }
   const ffmpegLine = (await execFileAsync(FFMPEG, ["-version"])).stdout.split("\n")[0] ?? "unknown";
   return {
-    meta: { node: process.version, platform: process.platform, arch: process.arch, ffmpeg: ffmpegLine, quick },
+    meta: {
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      ffmpeg: ffmpegLine,
+      quick,
+    },
     l1: [],
     l2: [],
     l3: [],

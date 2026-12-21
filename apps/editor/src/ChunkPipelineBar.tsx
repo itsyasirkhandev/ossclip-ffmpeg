@@ -208,7 +208,7 @@ function useChunkPipelineState() {
   const isRunning = snapshot?.running ?? false;
 
   useEffect(() => {
-    if (!isRunning) return;
+    if (!isRunning) return undefined;
     let active = true;
     const timer = window.setInterval(() => {
       fetchAndApplySnapshot(() => active, applySnapshot, setError, "Could not refresh chunks");
@@ -224,7 +224,14 @@ function useChunkPipelineState() {
     const req = isRunning ? stopChunkRenderApi() : startChunkRenderApi();
     void req
       .then(applySnapshot)
-      .catch((err) => setError(toErrorMessage(err, "Unable to update background render. Check the server connection and try again.")))
+      .catch((err) =>
+        setError(
+          toErrorMessage(
+            err,
+            "Unable to update background render. Check the server connection and try again.",
+          ),
+        ),
+      )
       .finally(() => setToggling(false));
   }, [applySnapshot, isRunning]);
 
@@ -241,7 +248,9 @@ function useChunkPipelineState() {
     setStitching(true);
     void stitchChunksApi()
       .then((res) => applySnapshot(res.snapshot))
-      .catch((err) => setError(toErrorMessage(err, "Fast export failed. Check the output path and try again.")))
+      .catch((err) =>
+        setError(toErrorMessage(err, "Fast export failed. Check the output path and try again.")),
+      )
       .finally(() => setStitching(false));
   }, [applySnapshot]);
 
@@ -265,13 +274,14 @@ export const ChunkPipelineBar: React.FC<ChunkPipelineBarProps> = ({ playerRef, f
   const toggleAccent = isRunning ? "#f59e0b" : undefined;
   const stitchAccent = view.canStitch ? "#10b981" : undefined;
 
+  const { prioritizeChunk } = state;
   const handleSelectChunk = useCallback(
     (chunk: RenderChunkItem) => {
       const safeFps = fps > 0 ? fps : 30;
       playerRef.current?.seekTo(Math.round(chunk.startSec * safeFps));
-      state.prioritizeChunk(chunk.startSec);
+      prioritizeChunk(chunk.startSec);
     },
-    [fps, playerRef, state.prioritizeChunk],
+    [fps, playerRef, prioritizeChunk],
   );
 
   return (
@@ -299,7 +309,15 @@ export const ChunkPipelineBar: React.FC<ChunkPipelineBarProps> = ({ playerRef, f
         style={
           view.visibleError
             ? errorTextStyle
-            : { ...errorTextStyle, position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" }
+            : {
+                ...errorTextStyle,
+                position: "absolute",
+                width: 1,
+                height: 1,
+                overflow: "hidden",
+                clipPath: "inset(50%)",
+                whiteSpace: "nowrap",
+              }
         }
       >
         {view.visibleError ?? ""}

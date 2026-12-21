@@ -58,7 +58,7 @@ export function strandedOverrideSiblings(p: {
       const m = /^([0-9a-f]{8})(-16x9|-original)?$/.exec(e.name.slice(prefix.length));
       return m !== null && m[1] !== p.currentHash;
     })
-    .sort((a, b) => b.mtimeMs - a.mtimeMs)
+    .toSorted((a, b) => b.mtimeMs - a.mtimeMs)
     .slice(0, MAX_STRANDED_POINTERS)
     .map((e) => e.name);
 }

@@ -94,7 +94,13 @@ function applyCharClass(stats: TokenCharStats, cls: number): void {
 }
 
 function measureTokenStats(s: string): TokenCharStats {
-  const stats: TokenCharStats = { hasLower: false, hasUpper: false, digits: 0, transitions: 0, maxLowerRun: 0 };
+  const stats: TokenCharStats = {
+    hasLower: false,
+    hasUpper: false,
+    digits: 0,
+    transitions: 0,
+    maxLowerRun: 0,
+  };
   let lowerRun = 0;
   let prevCls = 0;
 
@@ -114,7 +120,11 @@ function isLikelyCamelIdentifier(s: string, stats: TokenCharStats, camelWordRuns
   return stats.maxLowerRun >= 10 || camelWordRuns >= 2;
 }
 
-function matchesSingleDigitTail(stats: TokenCharStats, entropy: number, camelWordRuns: number): boolean {
+function matchesSingleDigitTail(
+  stats: TokenCharStats,
+  entropy: number,
+  camelWordRuns: number,
+): boolean {
   return (
     stats.digits === 1 &&
     entropy >= 3.9 &&
@@ -124,7 +134,11 @@ function matchesSingleDigitTail(stats: TokenCharStats, entropy: number, camelWor
   );
 }
 
-function matchesMixedCaseSecret(stats: TokenCharStats, entropy: number, camelWordRuns: number): boolean {
+function matchesMixedCaseSecret(
+  stats: TokenCharStats,
+  entropy: number,
+  camelWordRuns: number,
+): boolean {
   if (!stats.hasUpper || !stats.hasLower) return false;
   if (stats.digits >= 2 && entropy >= 3.7 && stats.transitions >= 5) return true;
   return matchesSingleDigitTail(stats, entropy, camelWordRuns);
@@ -138,11 +152,17 @@ function meetsDigitHeavyThreshold(
   entropy: number,
 ): boolean {
   const hasLetter = stats.hasLower || stats.hasUpper;
-  return length >= minLength && stats.digits >= 6 && hasLetter && entropy >= minEntropy && stats.transitions >= 6;
+  return (
+    length >= minLength &&
+    stats.digits >= 6 &&
+    hasLetter &&
+    entropy >= minEntropy &&
+    stats.transitions >= 6
+  );
 }
 
 export function looksLikeHighEntropySecret(rawToken: string): boolean {
-  const s = rawToken.replace(/^["'(\[{<`]+|["'.,;:)\]}>`]+$/g, "");
+  const s = rawToken.replace(/^["'([{<`]+|["'.,;:)\]}>`]+$/g, "");
   if (isRejectedSecretShape(s)) return false;
 
   const stats = measureTokenStats(s);
@@ -160,7 +180,10 @@ function enforceMinAxisSpan(start: number, end: number): { pos: number; size: nu
   const size = end - start;
   if (size >= MIN_REDACTION_RECT_SIZE) return { pos: start, size };
   const center = (start + end) / 2;
-  const clamped = Math.max(0, Math.min(1 - MIN_REDACTION_RECT_SIZE, center - MIN_REDACTION_RECT_SIZE / 2));
+  const clamped = Math.max(
+    0,
+    Math.min(1 - MIN_REDACTION_RECT_SIZE, center - MIN_REDACTION_RECT_SIZE / 2),
+  );
   return { pos: clamped, size: MIN_REDACTION_RECT_SIZE };
 }
 
@@ -228,7 +251,7 @@ function absorbNeighbors(
 ): { rect: RedactionRect; merged: boolean } {
   let cur = seed;
   let merged = false;
-  for (let i = 0; i < pending.length; ) {
+  for (let i = 0; i < pending.length;) {
     const other = pending[i]!;
     if (rectsWithinGap(cur, other, gapFrac) || rectIoU(cur, other) >= 0.5) {
       cur = unionRect(cur, other);
@@ -262,7 +285,7 @@ export function mergeAdjacentRects(
 }
 
 function clusterWordsIntoRows(words: readonly OcrWord[]): OcrWord[][] {
-  const sorted = [...words].sort((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x);
+  const sorted = [...words].toSorted((a, b) => a.y + a.h / 2 - (b.y + b.h / 2) || a.x - b.x);
   const rows: OcrWord[][] = [];
   for (const w of sorted) {
     const cy = w.y + w.h / 2;
@@ -382,7 +405,10 @@ function extractMatchSpan(m: RegExpExecArray): [number, number] | null {
   return m[0].length > 0 ? [matchIdx, matchIdx + m[0].length] : null;
 }
 
-function collectPatternSpans(lineText: string, patterns: readonly RegExp[]): Array<[number, number]> {
+function collectPatternSpans(
+  lineText: string,
+  patterns: readonly RegExp[],
+): Array<[number, number]> {
   const spans: Array<[number, number]> = [];
   for (const pat of patterns) {
     const baseFlags = pat.flags.replace(/[gy]/g, "");
@@ -399,7 +425,7 @@ function collectHighEntropySpans(positioned: readonly PositionedWord[]): Array<[
   const spans: Array<[number, number]> = [];
   for (const { word, start, end } of positioned) {
     if (!looksLikeHighEntropySecret(word.text)) continue;
-    const leadIdx = word.text.search(/[^"'(\[{<`]/);
+    const leadIdx = word.text.search(/[^"'([{<`]/);
     const trailMatch = word.text.match(/["'.,;:)\]}>`]+$/);
     const lead = leadIdx >= 0 ? leadIdx : 0;
     const trail = trailMatch ? trailMatch[0].length : 0;

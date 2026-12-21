@@ -8,6 +8,9 @@ import { join } from "node:path";
 // can never pass on a leftover `overrides.json` from a previous run.
 const WORKDIR = process.env.CLIPYK_E2E_WORKDIR!;
 
+const ok = (moved: number, intended: number) =>
+  Math.abs(moved - intended) <= Math.max(1, Math.abs(intended) * 0.05);
+
 test("drag an element, save, and the patch lands on disk", async ({ page }) => {
   await page.goto("/");
   // Frame 0 can land a beat before the first cue actually starts (real
@@ -59,8 +62,6 @@ test("drag an element, save, and the patch lands on disk", async ({ page }) => {
         const after = (await el.boundingBox())!;
         // Within 5% of the drag distance on each axis (a floor of 1px keeps
         // the short axis from demanding sub-pixel layout).
-        const ok = (moved: number, intended: number) =>
-          Math.abs(moved - intended) <= Math.max(1, Math.abs(intended) * 0.05);
         const movedX = after.x - box.x;
         const movedY = after.y - box.y;
         return ok(movedX, dx) && ok(movedY, dy)

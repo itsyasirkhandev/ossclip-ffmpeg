@@ -31,7 +31,7 @@ function assertNoOpenRecordsOrRefs(node: unknown, path = "$"): void {
 describe("feedback-apply", () => {
   it("emits a strict JSON schema with no $ref or open records for Gemini responseSchema", () => {
     const jsonSchema = z.toJSONSchema(FeedbackRevisionPlanSchema);
-    assertNoOpenRecordsOrRefs(jsonSchema);
+    expect(() => assertNoOpenRecordsOrRefs(jsonSchema)).not.toThrow();
   });
 
   it("merges scene patches, theme overrides, captionTheme, zoom, redactions, addedScenes, and captions into OverrideDoc", () => {
@@ -209,7 +209,7 @@ describe("feedback-apply", () => {
       name: "mock-ai",
       usage: [],
       async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {
-        capturedReq = req as LlmCompleteRequest<unknown>;
+        capturedReq = req;
         const plan = FeedbackRevisionPlanSchema.parse({
           summary: "Zoomed closer on diagram",
           zoomRegionsToAdd: [{ startSec: 5, endSec: 7, x: 0.5, y: 0.4, scale: 1.4 }],

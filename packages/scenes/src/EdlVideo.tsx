@@ -57,6 +57,7 @@ export interface EdlVideoProps {
  */
 /** One window of user audio gain on the OUTPUT clock (cue windows). */
 
+const EMPTY_GAIN: NonNullable<EdlVideoProps["gain"]> = [];
 
 export const EdlVideo: React.FC<EdlVideoProps> = ({
   src,
@@ -66,7 +67,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
   punchThresholdSec = 0.15,
   audioFadeSec = 0.01,
   background = "black",
-  gain = [],
+  gain = EMPTY_GAIN,
   muted = false,
   redactions,
 }) => {
@@ -90,67 +91,74 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
 
   return (
     <AbsoluteFill style={{ backgroundColor: background }}>
-      {withStableKeys(spans, (sp) => `${sp.srcIn}-${sp.srcOut}-${sp.outIn}`).map(({ key: spanKey, item: sp, index: i }) => {
-        // §115: from the end TIME. Beyond stacking two spans for a frame, a
-        // duration that is one frame long also skews the fade ramp below,
-        // which measures against `durationInFrames`.
-        const { from, durationInFrames } = frameWindow(sp.outIn, sp.outOut, fps);
-        // premountFor 3s, up from 1s (field report 2026-08-31): each span is
-        // its own <video> seeking a large mezzanine, and one second of
-        // premount was not always enough — entering the next span played
-        // black/silent until a scrub-back forced a reload. Three seconds
-        // costs at most one extra warm element and covers a cold seek.
-        return (
-          <Sequence key={spanKey} from={from} durationInFrames={durationInFrames} premountFor={fps * 3}>
-            <AbsoluteFill style={{ transform: `scale(${scales[i]})` }}>
-              <OffthreadVideo
-                src={src}
-                trimBefore={Math.round(sp.srcIn * fps)}
-                trimAfter={Math.round(sp.srcOut * fps)}
-                // A span whose media is STILL not ready pauses the player
-                // instead of playing on silently over a black frame — the
-                // stall is visible and recovers by itself, where the silent
-                // variant looked broken until the user scrubbed (same field
-                // report).
-                pauseWhenBuffering
-                style={{
-                  width: "100%",
-                  height: "100%",
-                  objectFit: "cover",
-                  // Crop bias set by VideoStage per layout (§11) — vertical
-                  // for a portrait source, horizontal for a landscape one.
-                  objectPosition: "var(--clipyk-obj-x, 50%) var(--clipyk-obj-y, 50%)",
-                }}
-                volume={(f) => {
-                  // Checked before the fade so a muted copy reports 0 for the
-                  // whole span rather than fading at its edges.
-                  if (muted) return 0;
-                  const fade = Math.max(
-                    0,
-                    Math.min(1, (f + 1) / fadeFrames, (durationInFrames - f) / fadeFrames),
-                  );
-                  // User gain composes ON the fade. Boosts above 1 land in
-                  // the render via allowAmplificationDuringRender below, and
-                  // in the Player via its WebAudio gain node — which is OFF
-                  // by default: without useWebAudioApi the preview path is
-                  // literally `element.volume = Math.min(volume, 1)`
-                  // (remotion/use-amplification, shouldUseTraditionalVolume),
-                  // so a 200% take sounded identical to 100% (field report
-                  // 2026-08-31). Enabled only when a boost exists — the
-                  // routed-through-AudioContext path is the exception, not
-                  // the default audio graph.
-                  return fade * gainAtSec(gain, (from + f) / fps);
-                }}
-                allowAmplificationDuringRender
-                useWebAudioApi={gain.some((g) => g.gain > 1)}
-              />
-              {redactions && redactions.length > 0 ? (
-                <RedactionMaskLayer redactions={redactions} from={from} />
-              ) : null}
-            </AbsoluteFill>
-          </Sequence>
-        );
-      })}
+      {withStableKeys(spans, (sp) => `${sp.srcIn}-${sp.srcOut}-${sp.outIn}`).map(
+        ({ key: spanKey, item: sp, index: i }) => {
+          // §115: from the end TIME. Beyond stacking two spans for a frame, a
+          // duration that is one frame long also skews the fade ramp below,
+          // which measures against `durationInFrames`.
+          const { from, durationInFrames } = frameWindow(sp.outIn, sp.outOut, fps);
+          // premountFor 3s, up from 1s (field report 2026-08-31): each span is
+          // its own <video> seeking a large mezzanine, and one second of
+          // premount was not always enough — entering the next span played
+          // black/silent until a scrub-back forced a reload. Three seconds
+          // costs at most one extra warm element and covers a cold seek.
+          return (
+            <Sequence
+              key={spanKey}
+              from={from}
+              durationInFrames={durationInFrames}
+              premountFor={fps * 3}
+            >
+              <AbsoluteFill style={{ transform: `scale(${scales[i]})` }}>
+                <OffthreadVideo
+                  src={src}
+                  trimBefore={Math.round(sp.srcIn * fps)}
+                  trimAfter={Math.round(sp.srcOut * fps)}
+                  // A span whose media is STILL not ready pauses the player
+                  // instead of playing on silently over a black frame — the
+                  // stall is visible and recovers by itself, where the silent
+                  // variant looked broken until the user scrubbed (same field
+                  // report).
+                  pauseWhenBuffering
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    // Crop bias set by VideoStage per layout (§11) — vertical
+                    // for a portrait source, horizontal for a landscape one.
+                    objectPosition: "var(--clipyk-obj-x, 50%) var(--clipyk-obj-y, 50%)",
+                  }}
+                  volume={(f) => {
+                    // Checked before the fade so a muted copy reports 0 for the
+                    // whole span rather than fading at its edges.
+                    if (muted) return 0;
+                    const fade = Math.max(
+                      0,
+                      Math.min(1, (f + 1) / fadeFrames, (durationInFrames - f) / fadeFrames),
+                    );
+                    // User gain composes ON the fade. Boosts above 1 land in
+                    // the render via allowAmplificationDuringRender below, and
+                    // in the Player via its WebAudio gain node — which is OFF
+                    // by default: without useWebAudioApi the preview path is
+                    // literally `element.volume = Math.min(volume, 1)`
+                    // (remotion/use-amplification, shouldUseTraditionalVolume),
+                    // so a 200% take sounded identical to 100% (field report
+                    // 2026-08-31). Enabled only when a boost exists — the
+                    // routed-through-AudioContext path is the exception, not
+                    // the default audio graph.
+                    return fade * gainAtSec(gain, (from + f) / fps);
+                  }}
+                  allowAmplificationDuringRender
+                  useWebAudioApi={gain.some((g) => g.gain > 1)}
+                />
+                {redactions && redactions.length > 0 ? (
+                  <RedactionMaskLayer redactions={redactions} from={from} />
+                ) : null}
+              </AbsoluteFill>
+            </Sequence>
+          );
+        },
+      )}
     </AbsoluteFill>
   );
 };
@@ -172,8 +180,12 @@ const RedactionMaskLayer: React.FC<{
   if (active.length === 0) return null;
   return (
     <>
-      {active.map((r, idx) => (
-        <div key={`${r.id}:${idx}`} data-redaction-id={r.id} style={redactionOverlayStyle(r)} />
+      {active.map((r) => (
+        <div
+          key={`${r.id}:${r.outStart}:${r.rect.x}:${r.rect.y}`}
+          data-redaction-id={r.id}
+          style={redactionOverlayStyle(r)}
+        />
       ))}
     </>
   );

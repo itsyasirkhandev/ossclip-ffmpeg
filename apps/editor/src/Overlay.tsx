@@ -6,11 +6,7 @@ import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";
 import { setupOverlayKeyDown } from "./overlayKeyboardHandlers";
 import { setupOverlayDragListeners, setupOverlayMouseDown } from "./overlayPointerHandlers";
 import { elementBelow } from "./overlayUtils";
-import {
-  CaptionEditInput,
-  RedactionOverlayBox,
-  SelectionOverlayBox,
-} from "./OverlayChrome";
+import { CaptionEditInput, RedactionOverlayBox, SelectionOverlayBox } from "./OverlayChrome";
 import {
   ALWAYS_TRUE,
   EMPTY_REDACTIONS,
@@ -19,7 +15,6 @@ import {
   NOOP_CLOCK_REFUSED,
   sameRect,
   type BoxHandle,
-  type CanvasBoxFn,
   type CaptionEditState,
   type ElementDragState,
   type ElementPreview,
@@ -144,7 +139,9 @@ function setupPointerDownCapture(
   const onPointerDownCapture = (e: PointerEvent) => {
     const stage = stageRef.current;
     if (!stage || !stage.contains(e.target as Node) || e.altKey || e.button !== 0) return;
-    if (editorOwnsPointerDown(stage, e, selectionRef, boxRef, redactionSelectionRef, redactionBoxRef)) {
+    if (
+      editorOwnsPointerDown(stage, e, selectionRef, boxRef, redactionSelectionRef, redactionBoxRef)
+    ) {
       e.stopPropagation();
     }
   };
@@ -179,7 +176,15 @@ function useOverlayMediaDragRefs() {
   const videoRafRef = useRef(0);
   const pipDragRef = useRef<PipDragState | null>(null);
   const pipRafRef = useRef(0);
-  return { redactionBoxRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef };
+  return {
+    redactionBoxRef,
+    redactionDragRef,
+    redactionRafRef,
+    videoDragRef,
+    videoRafRef,
+    pipDragRef,
+    pipRafRef,
+  };
 }
 
 function useOverlayDragRefs() {
@@ -191,7 +196,16 @@ function useOverlayDragRefs() {
   const dragRef = useRef<ElementDragState | null>(null);
   const elementRafRef = useRef(0);
   const boxRef = useRef<HTMLDivElement>(null);
-  return { ...media, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, elementRafRef, boxRef };
+  return {
+    ...media,
+    rectDragRef,
+    rectRafRef,
+    rectMoveAltKeyRef,
+    elResizeRef,
+    dragRef,
+    elementRafRef,
+    boxRef,
+  };
 }
 
 const ZERO_OFFSET = { dx: 0, dy: 0 };
@@ -222,11 +236,27 @@ function useOverlayVisualState(loadCount: number) {
   const [guides, setGuides] = useGenState<Guide[]>(loadCount, EMPTY_GUIDES);
   const [elResizeFactor, setElResizeFactor] = useGenState<number | null>(loadCount, null);
   const [captionEdit, setCaptionEdit] = useState<CaptionEditState | null>(null);
-  const [dragOffset, setDragOffset] = useGenState<{ dx: number; dy: number }>(loadCount, ZERO_OFFSET);
+  const [dragOffset, setDragOffset] = useGenState<{ dx: number; dy: number }>(
+    loadCount,
+    ZERO_OFFSET,
+  );
   return {
-    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging, elDragging, setElDragging,
-    guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
-    dragOffset, setDragOffset,
+    rect,
+    setRect,
+    redactionBoxRect,
+    setRedactionBoxRect,
+    rectDragging,
+    setRectDragging,
+    elDragging,
+    setElDragging,
+    guides,
+    setGuides,
+    elResizeFactor,
+    setElResizeFactor,
+    captionEdit,
+    setCaptionEdit,
+    dragOffset,
+    setDragOffset,
   };
 }
 
@@ -249,7 +279,13 @@ function useOverlayTrackEffects(
   );
   useEffect(
     () =>
-      setupPointerDownCapture(stageRef, selectionRef, boxRef, redactionSelectionRef, redactionBoxRef),
+      setupPointerDownCapture(
+        stageRef,
+        selectionRef,
+        boxRef,
+        redactionSelectionRef,
+        redactionBoxRef,
+      ),
     [stageRef, selectionRef, boxRef, redactionSelectionRef, redactionBoxRef],
   );
   useEffect(() => setupCaptionDoubleClick(stageRef, setCaptionEdit), [stageRef, setCaptionEdit]);
@@ -308,14 +344,38 @@ function useOverlayState({
 }: OverlayProps) {
   const lookMode = edits.doc.takeLooks !== undefined;
   const {
-    redactionBoxRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef,
-    pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef,
-    dragRef, elementRafRef, boxRef,
+    redactionBoxRef,
+    redactionDragRef,
+    redactionRafRef,
+    videoDragRef,
+    videoRafRef,
+    pipDragRef,
+    pipRafRef,
+    rectDragRef,
+    rectRafRef,
+    rectMoveAltKeyRef,
+    elResizeRef,
+    dragRef,
+    elementRafRef,
+    boxRef,
   } = useOverlayDragRefs();
   const {
-    rect, setRect, redactionBoxRect, setRedactionBoxRect, rectDragging, setRectDragging, elDragging, setElDragging,
-    guides, setGuides, elResizeFactor, setElResizeFactor, captionEdit, setCaptionEdit,
-    dragOffset, setDragOffset,
+    rect,
+    setRect,
+    redactionBoxRect,
+    setRedactionBoxRect,
+    rectDragging,
+    setRectDragging,
+    elDragging,
+    setElDragging,
+    guides,
+    setGuides,
+    elResizeFactor,
+    setElResizeFactor,
+    captionEdit,
+    setCaptionEdit,
+    dragOffset,
+    setDragOffset,
   } = useOverlayVisualState(edits.loadCount);
   const { redactionSelectionRef, selectionRef, select } = useOverlaySelectionRefs(
     selection,
@@ -334,7 +394,18 @@ function useOverlayState({
     [stageRef, playerRef, settings],
   );
 
-  useOverlayTrackEffects(stageRef, selection, setRect, redactionSelection, setRedactionBoxRect, selectionRef, boxRef, redactionSelectionRef, redactionBoxRef, setCaptionEdit);
+  useOverlayTrackEffects(
+    stageRef,
+    selection,
+    setRect,
+    redactionSelection,
+    setRedactionBoxRect,
+    selectionRef,
+    boxRef,
+    redactionSelectionRef,
+    redactionBoxRef,
+    setCaptionEdit,
+  );
 
   // The hit layer itself is `pointer-events: none` (see the returned JSX)
   // so it never blocks the Player's own controls: a click on play/pause or
@@ -378,7 +449,36 @@ function useOverlayState({
         playerRef,
         onClockRefused,
       }),
-    [stageRef, select, selectionRef, redactionSelectionRef, edits, canvasBox, cues, settings, activeRedactions, onSelectRedaction, onOverlayPress, lookMode, cueClock, playerRef, onClockRefused, boxRef, redactionBoxRef, redactionDragRef, videoDragRef, pipDragRef, rectDragRef, rectMoveAltKeyRef, elResizeRef, dragRef, setRectDragging, setElResizeFactor, setDragOffset, onElementPreview],
+    [
+      stageRef,
+      select,
+      selectionRef,
+      redactionSelectionRef,
+      edits,
+      canvasBox,
+      cues,
+      settings,
+      activeRedactions,
+      onSelectRedaction,
+      onOverlayPress,
+      lookMode,
+      cueClock,
+      playerRef,
+      onClockRefused,
+      boxRef,
+      redactionBoxRef,
+      redactionDragRef,
+      videoDragRef,
+      pipDragRef,
+      rectDragRef,
+      rectMoveAltKeyRef,
+      elResizeRef,
+      dragRef,
+      setRectDragging,
+      setElResizeFactor,
+      setDragOffset,
+      onElementPreview,
+    ],
   );
 
   useEffect(() => {
@@ -421,7 +521,36 @@ function useOverlayState({
         canvasBox,
         cues,
       }),
-    [edits, stageRef, settings, playerRef, onVideoPreview, onGraphicPreview, onElementPreview, onRedactionPreview, canvasBox, cues, selectionRef, redactionDragRef, redactionRafRef, videoDragRef, videoRafRef, pipDragRef, pipRafRef, rectDragRef, rectRafRef, rectMoveAltKeyRef, elResizeRef, dragRef, elementRafRef, setRectDragging, setElDragging, setGuides, setElResizeFactor, setDragOffset],
+    [
+      edits,
+      stageRef,
+      settings,
+      playerRef,
+      onVideoPreview,
+      onGraphicPreview,
+      onElementPreview,
+      onRedactionPreview,
+      canvasBox,
+      cues,
+      selectionRef,
+      redactionDragRef,
+      redactionRafRef,
+      videoDragRef,
+      videoRafRef,
+      pipDragRef,
+      pipRafRef,
+      rectDragRef,
+      rectRafRef,
+      rectMoveAltKeyRef,
+      elResizeRef,
+      dragRef,
+      elementRafRef,
+      setRectDragging,
+      setElDragging,
+      setGuides,
+      setElResizeFactor,
+      setDragOffset,
+    ],
   );
 
   // Element INLINE editing is gone (R12 §49, the author's call): the
@@ -497,7 +626,6 @@ function useOverlayState({
       cueClock,
     ],
   );
-
 
   return {
     rect,

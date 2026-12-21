@@ -38,7 +38,9 @@ export function planAudioChunks(
   chunkDurationSec: number = DEFAULT_CHUNK_DURATION_SEC,
 ): AudioChunkPlan[] {
   if (!Number.isFinite(chunkDurationSec) || chunkDurationSec <= 0) {
-    throw new RangeError(`chunkDurationSec must be a positive finite number, got ${chunkDurationSec}`);
+    throw new RangeError(
+      `chunkDurationSec must be a positive finite number, got ${chunkDurationSec}`,
+    );
   }
   if (!Number.isFinite(totalDurationSec) || totalDurationSec <= 0) {
     return [];
@@ -62,9 +64,10 @@ export function planAudioChunks(
 export function mergeChunkTranscripts(
   chunks: ReadonlyArray<{ startSec: number; transcript: Transcript }>,
 ): Transcript {
-  const ordered = [...chunks].sort((a, b) => a.startSec - b.startSec);
+  const ordered = [...chunks].toSorted((a, b) => a.startSec - b.startSec);
   const language =
-    ordered.find((chunk) => chunk.transcript.language.trim().length > 0)?.transcript.language ?? "en";
+    ordered.find((chunk) => chunk.transcript.language.trim().length > 0)?.transcript.language ??
+    "en";
   const shifted: Word[] = [];
   for (const { startSec, transcript } of ordered) {
     for (const w of transcript.words) {
@@ -84,9 +87,12 @@ export function mergeChunkTranscripts(
 
 async function probeAudioDurationSec(ffprobePath: string, audioPath: string): Promise<number> {
   const { stdout } = await run(ffprobePath, [
-    "-v", "error",
-    "-show_entries", "format=duration",
-    "-of", "default=noprint_wrappers=1:nokey=1",
+    "-v",
+    "error",
+    "-show_entries",
+    "format=duration",
+    "-of",
+    "default=noprint_wrappers=1:nokey=1",
     audioPath,
   ]);
   const duration = Number(stdout.trim());
@@ -99,14 +105,21 @@ async function probeAudioDurationSec(ffprobePath: string, audioPath: string): Pr
 function opusChunkArgs(audioPath: string, outPath: string, chunk: AudioChunkPlan): string[] {
   return [
     "-y",
-    "-ss", secArg(chunk.startSec),
-    "-i", audioPath,
-    "-t", secArg(chunk.durationSec),
+    "-ss",
+    secArg(chunk.startSec),
+    "-i",
+    audioPath,
+    "-t",
+    secArg(chunk.durationSec),
     "-vn",
-    "-c:a", "libopus",
-    "-b:a", "32k",
-    "-ar", "16000",
-    "-ac", "1",
+    "-c:a",
+    "libopus",
+    "-b:a",
+    "32k",
+    "-ar",
+    "16000",
+    "-ac",
+    "1",
     outPath,
   ];
 }
@@ -124,7 +137,9 @@ export async function splitAudioIntoOpusChunks(
     opts.totalDurationSec ?? (await probeAudioDurationSec(ffprobePath, opts.audioPath));
   const plan = planAudioChunks(totalDurationSec, opts.chunkDurationSec);
   if (plan.length === 0) {
-    throw new Error(`cannot split audio with non-positive duration (${totalDurationSec}s): ${opts.audioPath}`);
+    throw new Error(
+      `cannot split audio with non-positive duration (${totalDurationSec}s): ${opts.audioPath}`,
+    );
   }
   await mkdir(opts.outDir, { recursive: true });
   const encoded: EncodedAudioChunk[] = [];

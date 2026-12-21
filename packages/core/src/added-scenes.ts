@@ -12,7 +12,12 @@
 import { z } from "zod/v4";
 import { SCENE_GAP_SEC, assembleScenes } from "./assemble";
 import { SCENE_REGISTRY } from "./scene-registry";
-import { SceneComponentIdSchema, type Scene, type SceneComponentId, type SceneCue } from "./scene-schema";
+import {
+  SceneComponentIdSchema,
+  type Scene,
+  type SceneComponentId,
+  type SceneCue,
+} from "./scene-schema";
 import type { OverrideDoc } from "./overrides";
 import type { Transcript } from "./schema";
 import type { TimeMap } from "./timemap";
@@ -193,7 +198,7 @@ export function dropOverlappingAdded(cues: readonly SceneCue[]): {
   const overlapIn = (list: readonly SceneCue[], c: SceneCue): SceneCue | null =>
     graphicOverlap(list, c.startSec + OVERLAP_EPS_SEC, c.endSec - OVERLAP_EPS_SEC);
   const droppedIds = new Map<string, string>();
-  const added = cues.filter((c) => isAddedKey(c.id)).sort((a, b) => a.startSec - b.startSec);
+  const added = cues.filter((c) => isAddedKey(c.id)).toSorted((a, b) => a.startSec - b.startSec);
   const keptAdded: SceneCue[] = [];
   for (const c of added) {
     const hit =
@@ -247,6 +252,6 @@ export function previewAddedScenes(args: {
     if (cue) fresh.push(cue);
     else skipped.push({ id: entry.id, reason: dropped[0]?.reason ?? "dropped by assembly" });
   }
-  const cues = [...kept, ...fresh].sort((a, b) => a.startSec - b.startSec);
+  const cues = [...kept, ...fresh].toSorted((a, b) => a.startSec - b.startSec);
   return { cues, skipped };
 }

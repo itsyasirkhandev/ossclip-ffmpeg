@@ -2,9 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   OverrideDocSchema,
   applyCaptionEdits,
-  applyOverrides,
-  atSplitPoints,
-  captionKeyFor,
   legacySplitId,
   migrateCaptionKeys,
   mintSplitId,
@@ -14,19 +11,10 @@ import {
 import type { CaptionLine } from "../src/captions";
 import type { SceneCue } from "../src/scene-schema";
 
-const cue = (id: string): SceneCue => ({
-  id,
-  layout: "video-top",
-  component: "StatCard",
-  props: { label: "CODE CHURN", value: "861%", inverted: false },
-  startSec: 0,
-  endSec: 5,
-});
+const cue = (id: string, startSec: number, endSec: number): SceneCue =>
+  ({ id, startSec, endSec }) as SceneCue;
 
 describe("stable split ids (§137)", () => {
-  const cue = (id: string, startSec: number, endSec: number): SceneCue =>
-    ({ id, startSec, endSec }) as SceneCue;
-
   it("a legacy numeric split parses into {at, id} with the id derived from its ORIGINAL ms", () => {
     // Load-bearing: an existing overrides.json has `scene-0@600` hidden, and
     // that key must still match after the upgrade.
@@ -105,11 +93,13 @@ describe("split times are parsed, never coerced (§137)", () => {
     // alone admits it, and the derived id would be the string "Infinity" —
     // one shared name for every such split, the same garbage-key failure
     // `captionKeyFor` refuses for caption words.
-    expect(() => OverrideDocSchema.parse(JSON.parse('{"splits":[1e400]}'))).toThrow();
+    expect(() => OverrideDocSchema.parse(JSON.parse('{"splits":[1e400]}'))).toThrow(Error);
     expect(() =>
       OverrideDocSchema.parse({ splits: [{ at: Number.POSITIVE_INFINITY, id: "1200" }] }),
-    ).toThrow();
-    expect(() => OverrideDocSchema.parse({ splits: [{ at: Number.NaN, id: "1200" }] })).toThrow();
+    ).toThrow(Error);
+    expect(() => OverrideDocSchema.parse({ splits: [{ at: Number.NaN, id: "1200" }] })).toThrow(
+      Error,
+    );
   });
 });
 

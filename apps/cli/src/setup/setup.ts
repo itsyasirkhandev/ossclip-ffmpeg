@@ -54,7 +54,8 @@ export interface SetupCliOptions {
 const FFMPEG_MANUAL_BY_PLATFORM: Partial<Record<NodeJS.Platform, string>> = {
   darwin: "brew install ffmpeg",
   linux: "sudo apt install ffmpeg",
-  win32: "winget install ffmpeg — then point CLIPYK_FFMPEG/CLIPYK_FFPROBE (or config.json) at the binaries",
+  win32:
+    "winget install ffmpeg — then point CLIPYK_FFMPEG/CLIPYK_FFPROBE (or config.json) at the binaries",
 };
 
 function manualInstall(kind: StepKind, platform: NodeJS.Platform): string {
@@ -238,7 +239,7 @@ export async function setup(
   console.log(formatPlan(steps));
   console.log("");
 
-  const interactive = process.stdin.isTTY === true && !opts.yes;
+  const interactive = process.stdin.isTTY && !opts.yes;
   const rl = interactive ? createInterface({ input: process.stdin, output: process.stdout }) : null;
   const patch: Partial<ClipykConfig> = {};
   let failures: string[] = [];

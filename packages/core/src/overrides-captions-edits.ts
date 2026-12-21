@@ -116,7 +116,10 @@ function findRangeRun(
     return null;
   }
   const run = flat.slice(fromIdx, fromIdx + toOffset + 1);
-  const joined = run.map((f) => f.w.text).join(" ").normalize("NFC");
+  const joined = run
+    .map((f) => f.w.text)
+    .join(" ")
+    .normalize("NFC");
   const tokens = entry.text.trim().split(/\s+/).filter(Boolean);
   if (joined !== entry.was.normalize("NFC") || tokens.length === 0) {
     dropped.push({ key, expected: entry.was, found: joined });
@@ -149,7 +152,7 @@ function distributeTokensByDuration(shares: readonly number[], tokenCount: numbe
   let leftover = tokenCount - counts.reduce((a, b) => a + b, 0);
   const byRemainder = quotas
     .map((q, i) => ({ i, rem: q - Math.floor(q) }))
-    .sort((a, b) => b.rem - a.rem || a.i - b.i);
+    .toSorted((a, b) => b.rem - a.rem || a.i - b.i);
   for (let k = 0; leftover > 0; k = (k + 1) % byRemainder.length) {
     counts[byRemainder[k]!.i]!++;
     leftover--;
@@ -324,4 +327,3 @@ export function applyCaptionWordHides(
   }
   return { lines: out, dropped };
 }
-

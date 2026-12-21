@@ -65,7 +65,7 @@ describe("POST /api/library + GET /api/library", () => {
     });
     expect(res.status).toBe(201);
     expect((await res.json()).entry.id).toBe("x");
-    expect(readdirSync(lib).sort()).toEqual(["library.json", "x.png"]);
+    expect(readdirSync(lib).toSorted()).toEqual(["library.json", "x.png"]);
     expect(existsSync(join(lib, "..", "..", "x.png"))).toBe(false);
   });
 
@@ -91,19 +91,20 @@ describe("POST /api/library + GET /api/library", () => {
   });
 });
 
+const simplePost = (url: string, body: unknown): Promise<Response> =>
+  fetch(url, {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body: JSON.stringify(body),
+  });
+
 describe("content-type gate (ruling R14)", () => {
   /** A cross-site page's "simple" POST: text/plain, so no CORS preflight. */
-  const simplePost = (url: string, body: unknown): Promise<Response> =>
-    fetch(url, {
-      method: "POST",
-      headers: { "content-type": "text/plain" },
-      body: JSON.stringify(body),
-    });
 
   it("text/plain → 415 on the three POSTs, and nothing is written", async () => {
     const { url, work, lib } = await boot();
     await writeLibrary(lib, [{ id: "alpha", names: ["alpha"] }]);
-    const before = readdirSync(lib).sort();
+    const before = readdirSync(lib).toSorted();
     const src = join(await mkdtemp(join(tmpdir(), "clipyk-src-")), "logo.png");
     await writeFile(src, PNG);
     const add = await simplePost(`${url}/api/library`, { name: "Stolen", source: { path: src } });
@@ -111,7 +112,7 @@ describe("content-type gate (ruling R14)", () => {
     expect(typeof (await add.json()).error).toBe("string");
     expect((await simplePost(`${url}/api/overlays/stage`, { entryId: "alpha" })).status).toBe(415);
     expect((await simplePost(`${url}/api/overlays/match`, {})).status).toBe(415);
-    expect(readdirSync(lib).sort()).toEqual(before);
+    expect(readdirSync(lib).toSorted()).toEqual(before);
     expect(existsSync(join(work, "library"))).toBe(false);
   });
 });

@@ -80,8 +80,12 @@ export function buildFcpxmlMarkers(production: Production): string {
   const removals = (production.cutlist ?? []).filter((s) => s.kind === "remove");
   const items = [
     ...removals.map((s) => ({ start: s.srcIn, end: s.srcOut, label: markerName(s) })),
-    ...keptPauses(production).map((p) => ({ start: p.start, end: p.end, label: keptPauseLabel(p) })),
-  ].sort((a, b) => a.start - b.start);
+    ...keptPauses(production).map((p) => ({
+      start: p.start,
+      end: p.end,
+      label: keptPauseLabel(p),
+    })),
+  ].toSorted((a, b) => a.start - b.start);
   const markers = items
     .map(
       (m) =>

@@ -11,8 +11,8 @@ export function chunkStatusColor(status: ChunkStatus): string {
     case "pending":
       return "#526075";
     default: {
-      const _exhaustive: never = status;
-      return _exhaustive;
+      const exhaustive: never = status;
+      return exhaustive;
     }
   }
 }

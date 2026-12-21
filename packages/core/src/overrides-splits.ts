@@ -34,7 +34,7 @@ export function splitCuesWithLanding(
   const out = [...cues];
   const landed = new Map<string, string>();
   const landedHost = new Map<string, string>();
-  for (const s of [...splits].sort((a, b) => a.at - b.at)) {
+  for (const s of [...splits].toSorted((a, b) => a.at - b.at)) {
     const i = out.findIndex(
       (c) => s.at >= c.startSec + SPLIT_MIN_PIECE_SEC && s.at <= c.endSec - SPLIT_MIN_PIECE_SEC,
     );
@@ -43,12 +43,7 @@ export function splitCuesWithLanding(
     const rootId = splitRootId(cue.id);
     landed.set(s.id, rootId);
     landedHost.set(s.id, cue.id);
-    out.splice(
-      i,
-      1,
-      { ...cue, endSec: s.at },
-      { ...cue, id: `${rootId}@${s.id}`, startSec: s.at },
-    );
+    out.splice(i, 1, { ...cue, endSec: s.at }, { ...cue, id: `${rootId}@${s.id}`, startSec: s.at });
   }
   return { cues: out, landed, landedHost };
 }
@@ -121,9 +116,12 @@ export function doubleCutNotes(
     const host = landedHost.get(s.id);
     const wouldHave = dry.landed.get(s.id);
     const point = points.find((p) => p.id === s.id);
-    if (host === undefined || wouldHave === undefined || point === undefined || s.at === undefined) continue;
+    if (host === undefined || wouldHave === undefined || point === undefined || s.at === undefined)
+      continue;
     if (Math.abs(point.at - s.at) <= SPLIT_MIN_PIECE_SEC) continue;
-    notes.push(`split ${s.id} cuts only ${splitRootId(host)} now (it used to cut ${wouldHave} too)`);
+    notes.push(
+      `split ${s.id} cuts only ${splitRootId(host)} now (it used to cut ${wouldHave} too)`,
+    );
   }
   return notes;
 }
