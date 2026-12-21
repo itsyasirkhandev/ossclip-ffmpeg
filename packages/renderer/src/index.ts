@@ -165,4 +165,22 @@ export {
   type MeshGradientPresetName,
 } from "./mesh-gradient";
 
+export {
+  drawTakumiToCanvas,
+  measureTakumiNode,
+  renderTakumiPng,
+  renderTakumiRgba,
+  renderTakumiSvg,
+  type DrawTakumiOptions,
+  type TakumiRenderOptions,
+} from "./takumi-scene";
+export {
+  createInProcessMp4Encoder,
+  encodeFramesWithWebCodecs,
+  type EncodeFramesWebCodecsOptions,
+  type FrameInput,
+  type InProcessMp4Encoder,
+  type WebCodecsMp4Options,
+} from "./webcodecs-encoder";
+
 export { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
