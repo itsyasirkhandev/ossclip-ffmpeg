@@ -42,13 +42,13 @@ export interface QaReport {
   contactSheetPath?: string;
 }
 
-interface CaptionWordLike {
+export interface CaptionWordLike {
   text?: string;
   start?: number;
   emphasisScale?: number;
 }
 
-interface CaptionLineLike {
+export interface CaptionLineLike {
   start?: number;
   words?: CaptionWordLike[];
 }
@@ -143,6 +143,10 @@ function normalizeToken(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
 }
 
+function isUnsafeMultiWord(scale: number, text: string): boolean {
+  return scale > 1.05 && text.includes(" ");
+}
+
 function checkCaptionWord(
   w: CaptionWordLike,
   lineStart: number | undefined,
@@ -152,7 +156,7 @@ function checkCaptionWord(
   const raw = (w.text ?? "").trim();
   if (!raw) return prev;
   const atSec = w.start ?? lineStart;
-  if ((w.emphasisScale ?? 1) > 1.05 && raw.includes(" ")) {
+  if (isUnsafeMultiWord(w.emphasisScale ?? 1, raw)) {
     findings.push({
       pillar: "captions",
       severity: "warning",
