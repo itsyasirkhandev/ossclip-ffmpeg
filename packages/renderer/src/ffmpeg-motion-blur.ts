@@ -38,6 +38,9 @@ function normalizeBlendWeights(frameCount: number, weights?: readonly number[]):
   return raw.map((w) => w / sum);
 }
 
+const SRGB_TO_LIN_LUT = Float32Array.from({ length: 256 }, (_, i) => srgbToLinear(i));
+const LIN_TO_SRGB_LUT = Uint8Array.from({ length: 4096 }, (_, i) => linearToSrgb(i / 4095));
+
 function blendPixelChannel(
   frames: readonly Uint8Array[],
   normWeights: readonly number[],
@@ -47,10 +50,12 @@ function blendPixelChannel(
   let acc = 0;
   for (let f = 0; f < frames.length; f++) {
     const val = frames[f]![index] ?? 0;
-    const sample = isAlpha ? val / 255 : srgbToLinear(val);
+    const sample = isAlpha ? val * (1 / 255) : SRGB_TO_LIN_LUT[val]!;
     acc += sample * normWeights[f]!;
   }
-  return isAlpha ? Math.round(Math.max(0, Math.min(1, acc)) * 255) : linearToSrgb(acc);
+  if (isAlpha) return Math.round(Math.max(0, Math.min(1, acc)) * 255);
+  const idx = Math.max(0, Math.min(4095, Math.round(acc * 4095)));
+  return LIN_TO_SRGB_LUT[idx]!;
 }
 
 export function blendFramesLinearLight(
