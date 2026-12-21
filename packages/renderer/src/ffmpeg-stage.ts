@@ -67,7 +67,10 @@ function fmtNum(v: number): string {
 function toFfmpegHex(cssColor: string): string {
   const c = parseCssColor(cssColor);
   if (!c) return "0x0b0b0e";
-  const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  const hex = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, "0");
   return `0x${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
 }
 
@@ -82,9 +85,7 @@ function isChangedMetric(value: number | undefined, defaultValue: number): boole
 function hasCustomVideoTransform(video: SceneCue["video"]): boolean {
   if (!video) return false;
   return (
-    isChangedMetric(video.scale, 1) ||
-    isChangedMetric(video.dx, 0) ||
-    isChangedMetric(video.dy, 0)
+    isChangedMetric(video.scale, 1) || isChangedMetric(video.dx, 0) || isChangedMetric(video.dy, 0)
   );
 }
 
@@ -312,26 +313,79 @@ interface BranchEntry {
 
 const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top"]);
 
-function buildPipBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+function buildPipBranchEntry(
+  cue: SceneCue,
+  enable: string,
+  ctx: StageClassifyContext,
+): BranchEntry {
   const pip = resolvePipGeometry(cue, ctx.stageW, ctx.stageH, ctx.effectiveFace);
-  const fitChain = buildSlotFitChain(pip.wPx, pip.hPx, pip.objectPosX, pip.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
+  const fitChain = buildSlotFitChain(
+    pip.wPx,
+    pip.hPx,
+    pip.objectPosX,
+    pip.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
   const maskKey = pip.radiusPx > 0 && ctx.pipMaskPaths.has(pip.maskKey) ? pip.maskKey : undefined;
-  return { key: `pip|${fitChain}|${maskKey ?? ""}`, kind: "pip", fitChain, placement: { enable, x: pip.xPx, y: pip.yPx }, maskKey };
+  return {
+    key: `pip|${fitChain}|${maskKey ?? ""}`,
+    kind: "pip",
+    fitChain,
+    placement: { enable, x: pip.xPx, y: pip.yPx },
+    maskKey,
+  };
 }
 
-function buildSlottedBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
-  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
+function buildSlottedBranchEntry(
+  cue: SceneCue,
+  enable: string,
+  ctx: StageClassifyContext,
+): BranchEntry {
+  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], {
+    width: ctx.stageW,
+    height: ctx.stageH,
+  }).video;
   const slotW = toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW);
   const slotH = toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH);
   const slotX = Math.max(0, Math.min(ctx.stageW - slotW, Math.round(slot.rect.x * ctx.stageW)));
   const slotY = Math.max(0, Math.min(ctx.stageH - slotH, Math.round(slot.rect.y * ctx.stageH)));
-  const fitChain = buildSlotFitChain(slotW, slotH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
-  return { key: `slotted|${fitChain}`, kind: "slotted", fitChain, placement: { enable, x: slotX, y: slotY } };
+  const fitChain = buildSlotFitChain(
+    slotW,
+    slotH,
+    slot.objectPosX,
+    slot.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
+  return {
+    key: `slotted|${fitChain}`,
+    kind: "slotted",
+    fitChain,
+    placement: { enable, x: slotX, y: slotY },
+  };
 }
 
-function buildFullBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
-  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
-  const fitChain = buildSlotFitChain(ctx.stageW, ctx.stageH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
+function buildFullBranchEntry(
+  cue: SceneCue,
+  enable: string,
+  ctx: StageClassifyContext,
+): BranchEntry {
+  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], {
+    width: ctx.stageW,
+    height: ctx.stageH,
+  }).video;
+  const fitChain = buildSlotFitChain(
+    ctx.stageW,
+    ctx.stageH,
+    slot.objectPosX,
+    slot.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
   const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
   return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x: 0, y: 0 } };
 }
@@ -352,7 +406,12 @@ function appendBranchEntry(
     existing.placements.push(entry.placement);
     return;
   }
-  const group: BranchOverlayGroup = { kind: entry.kind, fitChain: entry.fitChain, maskKey: entry.maskKey, placements: [entry.placement] };
+  const group: BranchOverlayGroup = {
+    kind: entry.kind,
+    fitChain: entry.fitChain,
+    maskKey: entry.maskKey,
+    placements: [entry.placement],
+  };
   groupByKey.set(entry.key, group);
   branchGroups.push(group);
 }
@@ -420,6 +479,23 @@ function allocateGroupPipMasks(
   return { extraInputs, groupMaskLabels };
 }
 
+const BLURRED_BEHIND_SIGMA = 22;
+const BLURRED_BEHIND_KEEP = 0.45; // 1 - dim (0.55), matching VideoStage.tsx black@0.55 overlay
+
+/**
+ * Matches VideoStage.tsx `blurred-behind` (`blur(22px)` + `rgba(0,0,0,0.55)`).
+ * Uses `lutyuv` instead of `drawbox=color=black@0.55` because `drawbox` on
+ * 4:2:0 YUV blends subsampled U/V planes in-place per 2x2 block (4x), leaving
+ * ~4% chroma (`0.45^4`) and washing out colors.
+ */
+function buildBlurredBehindChain(enable: string): string {
+  const k = BLURRED_BEHIND_KEEP;
+  return (
+    `gblur=sigma=${BLURRED_BEHIND_SIGMA}:enable='${enable}',` +
+    `lutyuv=y='16+(val-16)*${k}':u='128+(val-128)*${k}':v='128+(val-128)*${k}':enable='${enable}'`
+  );
+}
+
 function appendBranchOverlayGroup(params: {
   filterParts: string[];
   group: BranchOverlayGroup;
@@ -438,16 +514,19 @@ function appendBranchOverlayGroup(params: {
 
   if (group.kind === "blurred-custom") {
     filterParts.push(
-      `${inBranch}${group.fitChain},gblur=sigma=11:enable='${combinedEnable}',` +
-        `drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill:enable='${combinedEnable}'${branchLabel}`,
+      `${inBranch}${group.fitChain},${buildBlurredBehindChain(combinedEnable)}${branchLabel}`,
     );
-    filterParts.push(`${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`);
+    filterParts.push(
+      `${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`,
+    );
     return outLabel;
   }
 
   if (group.kind === "full") {
     filterParts.push(`${inBranch}${group.fitChain}${branchLabel}`);
-    filterParts.push(`${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`);
+    filterParts.push(
+      `${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`,
+    );
     return outLabel;
   }
 
@@ -460,7 +539,9 @@ function appendBranchOverlayGroup(params: {
     if (maskLabel) {
       const rawLabel = `[vstg_pipraw${index}]`;
       filterParts.push(`${inBranch}${group.fitChain},format=rgba${rawLabel}`);
-      filterParts.push(`${rawLabel}${maskLabel}alphamerge=enable='${combinedEnable}'${branchLabel}`);
+      filterParts.push(
+        `${rawLabel}${maskLabel}alphamerge=enable='${combinedEnable}'${branchLabel}`,
+      );
     } else {
       filterParts.push(`${inBranch}${group.fitChain},format=rgba${branchLabel}`);
     }
@@ -492,32 +573,45 @@ export function appendStageLayoutFilters(params: StageLayoutFilterParams): Stage
   const sourceFit = params.sourceFit ?? "cover";
   const activeSegments = params.cues.filter(cueNeedsStageOverlay);
 
-  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(activeSegments, {
-    stageW,
-    stageH,
-    effectiveFace,
-    sourceFit,
-    bgHex,
-    pipMaskPaths: params.pipMaskPaths,
-  });
+  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(
+    activeSegments,
+    {
+      stageW,
+      stageH,
+      effectiveFace,
+      sourceFit,
+      bgHex,
+      pipMaskPaths: params.pipMaskPaths,
+    },
+  );
 
   let baseInLabel = params.inputLabel;
   if (branchGroups.length > 0) {
     const splitTargets = ["[vstg_base]", ...branchGroups.map((_, k) => `[vstg_in${k}]`)];
-    params.filterParts.push(`${params.inputLabel}split=${splitTargets.length}${splitTargets.join("")}`);
+    params.filterParts.push(
+      `${params.inputLabel}split=${splitTargets.length}${splitTargets.join("")}`,
+    );
     baseInLabel = "[vstg_base]";
   }
 
-  const baseSlot = layoutSlots("full-bleed", effectiveFace, [], { width: stageW, height: stageH }).video;
-  const baseFitChain = buildSlotFitChain(stageW, stageH, baseSlot.objectPosX, baseSlot.objectPosY, sourceFit, bgHex);
+  const baseSlot = layoutSlots("full-bleed", effectiveFace, [], {
+    width: stageW,
+    height: stageH,
+  }).video;
+  const baseFitChain = buildSlotFitChain(
+    stageW,
+    stageH,
+    baseSlot.objectPosX,
+    baseSlot.objectPosY,
+    sourceFit,
+    bgHex,
+  );
   params.filterParts.push(`${baseInLabel}${baseFitChain}[vstg_0]`);
 
   let curLabel = "[vstg_0]";
   if (inlineBlurEnables.length > 0) {
     const blurEnable = inlineBlurEnables.join("+");
-    params.filterParts.push(
-      `${curLabel}gblur=sigma=11:enable='${blurEnable}',drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill:enable='${blurEnable}'[vstg_blur]`,
-    );
+    params.filterParts.push(`${curLabel}${buildBlurredBehindChain(blurEnable)}[vstg_blur]`);
     curLabel = "[vstg_blur]";
   }
 

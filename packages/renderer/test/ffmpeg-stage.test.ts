@@ -253,12 +253,13 @@ describe.skipIf(!hasFfmpeg)("ffmpeg-stage real FFmpeg integration", () => {
     expect(pipTopB).toBeGreaterThan(150);
     expect(pipTopG).toBeLessThan(80);
 
-    // 4. t=3.0s (blurred-behind): dimmed by black@0.55 in YUV -> significantly darker green than full-bleed.
+    // 4. t=3.0s (blurred-behind): dimmed by 0.55 in YUV via lutyuv -> darker green than full-bleed while preserving chroma.
     const fBlur = extractFrame(3.0, "blur.png");
-    const [, blurG, blurB] = await sampleRgb(fBlur, 180, 320);
-    expect(blurG).toBeGreaterThan(40);
+    const [blurR, blurG, blurB] = await sampleRgb(fBlur, 180, 320);
+    expect(blurG).toBeGreaterThan(80);
     expect(blurG).toBeLessThan(fG - 80);
-    expect(blurB).toBeLessThan(blurG);
+    expect(blurG - blurR).toBeGreaterThan(60);
+    expect(blurG - blurB).toBeGreaterThan(60);
 
     // 5. t=4.0s (graphic-only): entire frame is blue themeBg.
     const fGraphic = extractFrame(4.0, "graphic.png");
@@ -291,7 +292,10 @@ describe("appendStageLayoutFilters performance structure", () => {
     expect(graph).not.toContain("split=");
     expect(graph.match(/scale=/g)).toHaveLength(1);
     expect(graph).toContain(
-      "gblur=sigma=11:enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'",
+      "gblur=sigma=22:enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'",
+    );
+    expect(graph).toContain(
+      "lutyuv=y='16+(val-16)*0.45':u='128+(val-128)*0.45':v='128+(val-128)*0.45':enable='between(t,0.2000,4.5000)+between(t,29.1000,42.0000)'",
     );
     expect(graph).toContain(
       "drawbox=x=0:y=0:w=iw:h=ih:color=0x0b0b0e:t=fill:enable='between(t,50.0000,55.0000)'",
