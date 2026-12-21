@@ -1,90 +1,203 @@
 import { resolve } from "node:path";
 import { expandHome } from "../paths";
-import type { ClipykConfig } from "@clipyk/core";
+import type { ClipykConfig, GradePresetId, LutLibraryItem } from "@clipyk/core";
 import { MODELS, bareWhisperModelName, modelImpliedLanguage } from "../setup/manifest";
 
+export type ExtraCategory =
+  | "Captions & Language"
+  | "Look & Framing"
+  | "Audio & SFX"
+  | "Privacy & Screen"
+  | "Cover, Clip & YouTube"
+  | "Engine";
+
 const EXTRAS = [
-  { value: "graphicsClip", label: "Only the strongest N seconds of a long take", hint: "--clip" },
-  {
-    value: "sourceFit",
-    label: "Show the whole frame instead of cropping",
-    hint: "--source-fit contain",
-  },
-  { value: "speaker", label: "Say who is on camera", hint: "--speaker" },
-  { value: "whisperModel", label: "Pick a transcription model", hint: "--whisper-model" },
-  // Retake collapse is deliberately NOT an entry (2026-08-16): it runs
-  // automatically with --blooper-marker and never otherwise
-  // (inferredRetakesEnabled, produce.ts), and the user asked for it not to
-  // be exposed as its own knob — the marker entry above IS the switch.
-  { value: "blooperMarker", label: "Cut flubbed takes on a spoken word", hint: "--blooper-marker" },
-  {
-    value: "sourceIsEdited",
-    label: "Source already has burned-in text",
-    hint: "--source-is-edited",
-  },
-  { value: "captionsOff", label: "Turn the burned-in captions off", hint: "--no-captions" },
+  // Captions & Language
   {
     value: "captionTheme",
+    category: "Captions & Language",
     label: "Pick a caption theme (founder, punch, boxed, minimal, creator)",
     hint: "--caption-theme",
   },
   {
     value: "choreographCaptions",
+    category: "Captions & Language",
     label: "Choreograph captions into semantic phrases with AI",
     hint: "--choreograph-captions",
   },
-  { value: "jumpCutsOff", label: "No punch-in zooms at cuts", hint: "--no-jump-cuts" },
+  {
+    value: "captionsOff",
+    category: "Captions & Language",
+    label: "Turn the burned-in captions off",
+    hint: "--no-captions",
+  },
+  {
+    value: "groq",
+    category: "Captions & Language",
+    label: "Use Groq cloud Whisper for fast transcription",
+    hint: "--groq",
+  },
+  {
+    value: "whisperModel",
+    category: "Captions & Language",
+    label: "Pick a local transcription model & language",
+    hint: "--whisper-model",
+  },
+  {
+    value: "whisperTranslate",
+    category: "Captions & Language",
+    label: "Translate speech into English captions",
+    hint: "--whisper-translate",
+  },
+  {
+    value: "speaker",
+    category: "Captions & Language",
+    label: "Say who is on camera",
+    hint: "--speaker",
+  },
+  {
+    value: "dictionary",
+    category: "Captions & Language",
+    label: "Add custom terms/brand names for accurate spelling",
+    hint: "--dictionary",
+  },
+  // Retake collapse is deliberately NOT an entry (2026-08-16): it runs
+  // automatically with --blooper-marker and never otherwise
+  // (inferredRetakesEnabled, produce.ts), and the user asked for it not to
+  // be exposed as its own knob — the marker entry below IS the switch.
+  {
+    value: "blooperMarker",
+    category: "Captions & Language",
+    label: "Cut flubbed takes on a spoken word",
+    hint: "--blooper-marker",
+  },
+
+  // Look & Framing
+  {
+    value: "sourceFit",
+    category: "Look & Framing",
+    label: "Show the whole frame instead of cropping",
+    hint: "--source-fit contain",
+  },
+  {
+    value: "colorGrade",
+    category: "Look & Framing",
+    label: "Apply a color grade preset or .cube LUT",
+    hint: "--color-grade",
+  },
+  {
+    value: "jumpCutsOff",
+    category: "Look & Framing",
+    label: "No punch-in zooms at cuts",
+    hint: "--no-jump-cuts",
+  },
+  {
+    value: "zoomOff",
+    category: "Look & Framing",
+    label: "Static camera (disable all auto zoom & idle push)",
+    hint: "--no-zoom",
+  },
   {
     value: "subjectTracking",
+    category: "Look & Framing",
     label: "Track subject per span (face vs screen)",
     hint: "--subject-tracking",
   },
   {
-    value: "redact",
-    label: "Blur exposed API keys & tokens (OCR scan)",
-    hint: "--redact",
+    value: "sourceIsEdited",
+    category: "Look & Framing",
+    label: "Source already has burned-in text",
+    hint: "--source-is-edited",
   },
+
+  // Audio & SFX
   {
-    value: "redactPii",
-    label: "Blur personal identifiable data (emails, phones, IPs, cards, usernames)",
-    hint: "--redact-pii",
-  },
-  {
-    value: "screenTaste",
-    label: "AI screen director: zoom, spotlight highlights & contextual PII blur",
-    hint: "--screen-taste",
+    value: "audioEnhance",
+    category: "Audio & SFX",
+    label: "Enhance speech audio (clean / studio)",
+    hint: "--audio-enhance",
   },
   // Watermark/youtube polarity: OFF is the default and the entry only ever
   // turns it ON — `--no-sfx` does not exist (program.ts declares `--sfx`
   // alone so the config's `sfx` key can still supply it), so there is no OFF
   // spelling to mirror in a second entry.
   {
-    value: "audioEnhance",
-    label: "Enhance speech audio (clean / studio)",
-    hint: "--audio-enhance",
+    value: "sfx",
+    category: "Audio & SFX",
+    label: "Add sound effects (whoosh, ding…)",
+    hint: "--sfx",
   },
-  { value: "sfx", label: "Add sound effects (whoosh, ding…)", hint: "--sfx" },
-  { value: "cover", label: "Generate a cover image file", hint: "--cover" },
+
+  // Privacy & Screen
+  {
+    value: "screenTaste",
+    category: "Privacy & Screen",
+    label: "AI screen director: zoom, spotlight highlights & contextual PII blur",
+    hint: "--screen-taste",
+  },
+  {
+    value: "redact",
+    category: "Privacy & Screen",
+    label: "Blur exposed API keys & tokens (OCR scan)",
+    hint: "--redact",
+  },
+  {
+    value: "redactPii",
+    category: "Privacy & Screen",
+    label: "Blur personal identifiable data (emails, phones, IPs, cards, usernames)",
+    hint: "--redact-pii",
+  },
+
+  // Cover, Clip & YouTube
+  {
+    value: "graphicsClip",
+    category: "Cover, Clip & YouTube",
+    label: "Only the strongest N seconds of a long take",
+    hint: "--clip",
+  },
+  {
+    value: "cover",
+    category: "Cover, Clip & YouTube",
+    label: "Generate a cover image file (banner / pill)",
+    hint: "--cover",
+  },
   {
     value: "coverInVideo",
+    category: "Cover, Clip & YouTube",
     label: "Overlay cover image on opening frames",
     hint: "--cover-in-video",
-  },
-  {
-    value: "watermark",
-    label: 'Credit the tool with a small "made with clipyk"',
-    hint: "--watermark",
   },
   // The hint says the approval part out loud (thumbnail UX, 2026-08-16):
   // ticking this adds an interactive stop before the render, and a surprise
   // prompt mid-run reads as a hang to someone who didn't expect it.
   {
     value: "youtube",
+    category: "Cover, Clip & YouTube",
     label: "YouTube pack: SEO metadata + AI thumbnail",
     hint: "--youtube · you approve the thumbnail concept before render",
   },
-  { value: "llm", label: "Choose the LLM provider", hint: "--llm" },
+  {
+    value: "watermark",
+    category: "Cover, Clip & YouTube",
+    label: 'Credit the tool with a small "made with clipyk"',
+    hint: "--watermark",
+  },
+
+  // Engine
+  {
+    value: "llm",
+    category: "Engine",
+    label: "Choose the LLM provider",
+    hint: "--llm",
+  },
 ] as const;
+
+export interface ExtraOption {
+  value: (typeof EXTRAS)[number]["value"];
+  category: ExtraCategory;
+  label: string;
+  hint: string;
+}
 
 /**
  * `produce.ts`'s own §93b guard throws "--clip needs the producer's
@@ -115,7 +228,7 @@ const EXTRAS = [
 export function extrasFor(
   graphics: boolean,
   opts: { watermarkFromConfig?: boolean } = {},
-): { value: (typeof EXTRAS)[number]["value"]; label: string; hint: string }[] {
+): ExtraOption[] {
   const list = graphics
     ? [...EXTRAS]
     : EXTRAS.filter(
@@ -130,6 +243,29 @@ export function extrasFor(
         }
       : e,
   );
+}
+
+const BUILTIN_COLOR_GRADES: ReadonlyArray<{ value: GradePresetId; label: string; hint: string }> = [
+  { value: "talking-head", label: "talking-head", hint: "warm skin tones & gentle contrast" },
+  { value: "teal-orange", label: "teal-orange", hint: "cinematic cool shadows, warm highlights" },
+  { value: "filmic-fade", label: "filmic-fade", hint: "lifted blacks & soft filmic roll-off" },
+  { value: "cwa", label: "cwa", hint: "crisp Code with Ahsan studio look" },
+  { value: "punchy", label: "punchy", hint: "vivid contrast & saturation" },
+  { value: "mono", label: "mono", hint: "high-contrast black & white" },
+];
+
+/** Built-in color grade presets plus any valid `.cube` LUTs from `~/.clipyk/luts`. */
+export function colorGradeChoices(
+  userLuts: readonly LutLibraryItem[] = [],
+): { value: string; label: string; hint: string }[] {
+  return [
+    ...BUILTIN_COLOR_GRADES.map((g) => ({ ...g })),
+    ...userLuts.map((lut) => ({
+      value: `${lut.id}.cube`,
+      label: lut.title,
+      hint: `custom LUT (${lut.id}.cube)`,
+    })),
+  ];
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   audioWorkflowOptions,
   audioWorkflowPaths,
   runAudioWorkflow,
+  type AudioWorkflowChoice,
 } from "./audio-workflow";
 import { livePickerDeps, pickPath, pickerAvailable } from "./picker";
 import { assertInteractive, intro, log, promptExistingFilePath, select, unwrap } from "./prompts";
@@ -88,9 +89,9 @@ async function runCombineAudioStep(
   }
 
   const { audio: extractedAudio } = audioWorkflowPaths(videoPath);
-  const audioAction = unwrap<"extract" | "already" | "skip">(
+  const audioAction = unwrap<AudioWorkflowChoice | "skip">(
     await select({
-      message: "Audio separation",
+      message: "Audio separation or sync",
       options: [
         ...audioWorkflowOptions(!existsSync(extractedAudio)),
         {

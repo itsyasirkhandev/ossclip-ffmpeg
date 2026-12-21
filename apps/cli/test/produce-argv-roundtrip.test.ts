@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
+import { audioWorkflowOptions } from "../src/interactive/audio-workflow";
+import { menuArgv } from "../src/interactive/menu";
 import { produceArgv, type ProduceAnswers } from "../src/interactive/produce-argv";
-import { extrasFor } from "../src/interactive/produce-wizard-options";
+import { colorGradeChoices, extrasFor } from "../src/interactive/produce-wizard-options";
 import { jumpCutsFlag, reviewFlag } from "../src/produce";
+import {
+  RESOLUTION_OPTIONS,
+  createInitialWizardState,
+  wizardReducer,
+} from "../src/ui/ink/produce-wizard-state";
 
 const answers = (over: Partial<ProduceAnswers> = {}): ProduceAnswers => ({
   input: "./take.mp4",
@@ -98,18 +105,30 @@ describe("wizard argv survives the real commander parse", () => {
           intent: "agents 101",
           out: "./short.mp4",
           aspect: "16:9",
+          resolution: "2160",
           cleanup: "aggressive",
           extras: {
             clip: 60,
             sourceFit: "contain",
+            colorGrade: "teal-orange",
             speaker: "Ahsan",
+            dictionary: "clipyk, Genkit",
             whisperModel: "medium.en",
             whisperLanguage: "ur",
+            groq: true,
+            whisperTranslate: true,
             blooperMarker: "blooper",
             sourceIsEdited: true,
             captions: false,
             watermark: true,
             jumpCuts: false,
+            zoom: false,
+            redact: true,
+            redactPii: true,
+            redactStyle: "pixelate",
+            redactText: ["acme.dev", "sk-live-"],
+            cover: "./short.cover.jpg",
+            coverStyle: "pill",
             youtube: true,
             portrait: "/me.jpg",
             llm: "claude-cli",
@@ -121,24 +140,59 @@ describe("wizard argv survives the real commander parse", () => {
       input: "./take.mp4",
       out: "./short.mp4",
       aspect: "16:9",
+      resolution: "2160",
       cleanup: "aggressive",
       produce: true,
       intent: "agents 101",
       clip: 60,
       sourceFit: "contain",
+      colorGrade: "teal-orange",
       speaker: "Ahsan",
+      dictionary: "clipyk, Genkit",
       whisperModel: "medium.en",
       whisperLanguage: "ur",
+      groq: true,
+      whisperTranslate: true,
       blooperMarker: "blooper",
       sourceIsEdited: true,
       captions: false,
       watermark: true,
       // The wizard's --no-jump-cuts landing on commander's own key.
       jumpCuts: false,
+      zoom: false,
+      redact: true,
+      redactPii: true,
+      redactStyle: "pixelate",
+      redactText: ["acme.dev", "sk-live-"],
+      cover: "./short.cover.jpg",
+      coverStyle: "pill",
       youtube: true,
       portrait: "/me.jpg",
       llm: "claude-cli",
     });
+  });
+
+  it("elides default coverStyle (banner), redactStyle (blur), and resolution (1080)", () => {
+    expect(
+      produceArgv(
+        answers({
+          resolution: "1080",
+          extras: {
+            cover: "./take.cover.jpg",
+            coverStyle: "banner",
+            redact: true,
+            redactStyle: "blur",
+          },
+        }),
+      ),
+    ).toEqual(["produce", "./take.mp4", "--cover", "./take.cover.jpg", "--redact"]);
+  });
+
+  it("round-trips auto and 1440 resolution choices", async () => {
+    for (const res of ["auto", "1440", "2160", "720"] as const) {
+      const opts = await parse(produceArgv(answers({ resolution: res })));
+      expect(opts.resolution).toBe(res);
+    }
   });
 
   it("reviewFlag resolves {render, openEditor} — passthrough off, forced on, loud contradiction", () => {
@@ -291,5 +345,61 @@ describe("wizard argv survives the real commander parse", () => {
     expect(opts.llm).toBe("gemini");
     expect(opts.llmModel).toBe("gemini-4-hydrogen");
     expect(opts.llmEffort).toBe("low");
+  });
+
+  it("lists colorGrade, groq, whisperTranslate, dictionary, and zoomOff with categories", () => {
+    const entries = extrasFor(true);
+    for (const key of [
+      "colorGrade",
+      "groq",
+      "whisperTranslate",
+      "dictionary",
+      "zoomOff",
+    ] as const) {
+      const entry = entries.find((e) => e.value === key);
+      expect(entry).toBeDefined();
+      expect(entry?.category).toBeTruthy();
+    }
+    const grades = colorGradeChoices([
+      { id: "kodak2383", title: "Kodak 2383", path: "/luts/kodak2383.cube" },
+    ]);
+    expect(grades.some((g) => g.value === "talking-head")).toBe(true);
+    expect(grades.some((g) => g.value === "kodak2383.cube" && g.label === "Kodak 2383")).toBe(true);
+  });
+
+  it("wizard state picks portrait-friendly defaults and clears screenTaste when graphics is off", () => {
+    const portrait = createInitialWizardState({
+      initialResolution: "1080",
+      sourceIsLandscape: false,
+    });
+    expect([...portrait.selectedExtras]).toEqual([]);
+
+    const landscape = createInitialWizardState({
+      initialResolution: "auto",
+      sourceIsLandscape: true,
+    });
+    expect(landscape.resolution).toBe("auto");
+    expect([...landscape.selectedExtras]).toEqual(["sourceFit", "jumpCutsOff"]);
+
+    const withGraphicsExtras = {
+      ...portrait,
+      step: "graphics" as const,
+      cursor: 0, // "no"
+      graphics: true,
+      selectedExtras: new Set(["graphicsClip", "sfx", "screenTaste", "colorGrade"]),
+    };
+    const afterOff = wizardReducer(withGraphicsExtras, { kind: "confirm" });
+    expect(afterOff.graphics).toBe(false);
+    expect([...afterOff.selectedExtras]).toEqual(["colorGrade"]);
+    expect(RESOLUTION_OPTIONS.map((o) => o.value)).toEqual(["1080", "auto", "2160", "1440", "720"]);
+  });
+
+  it("main menu routes analyze to interactive wizard, publish directly, and audio workflow offers sync", () => {
+    expect(menuArgv("produce")).toBeNull();
+    expect(menuArgv("combine")).toBeNull();
+    expect(menuArgv("analyze")).toBeNull();
+    expect(menuArgv("publish")).toEqual(["publish"]);
+    expect(menuArgv("edit")).toEqual(["edit"]);
+    expect(audioWorkflowOptions(true).map((o) => o.value)).toEqual(["extract", "already", "sync"]);
   });
 });
