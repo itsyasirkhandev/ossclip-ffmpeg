@@ -130,3 +130,18 @@ export {
   type RenderMotionOptions,
 } from "./motion-canvas";
 export { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";
+export {
+  buildLightLeakFilterSegment,
+  computeLightLeakEnvelope,
+  renderLightLeakFrameRgba,
+  type LightLeakOptions,
+  type LightLeakWindow,
+} from "./ffmpeg-light-leaks";
+export {
+  blendFramesLinearLight,
+  buildShutterMotionBlurFilter,
+  linearToSrgb,
+  srgbToLinear,
+  type MotionBlurWindow,
+  type ShutterMotionBlurOptions,
+} from "./ffmpeg-motion-blur";

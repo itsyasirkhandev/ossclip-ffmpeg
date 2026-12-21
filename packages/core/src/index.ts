@@ -62,7 +62,11 @@ export * from "./redactions";
 export * from "./redact-detect";
 export { run } from "./exec";
 
-export { removeLibraryEntry, updateLibraryEntry, type LibraryEntryUpdate } from "./overlay-library-manage";
+export {
+  removeLibraryEntry,
+  updateLibraryEntry,
+  type LibraryEntryUpdate,
+} from "./overlay-library-manage";
 export * from "./export-cut-clip";
 export * from "./ffmpeg-script";
 export * from "./caption-retime";
@@ -82,3 +86,5 @@ export * from "./sfx-match";
 export * from "./zoom-regions";
 export * from "./motion-dsl";
 export * from "./transcript-align";
+export * from "./export-otio";
+export * from "./beat-sync";

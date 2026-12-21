@@ -1,14 +1,28 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { applyQaAutoPatches } from "./qa-patch";
+import {
+  buildAnnotatedContactSheet,
+  writeQaDashboardHtml,
+  type AnnotatedTileStamp,
+} from "./qa-visualize";
+import { auditElementWcagContrast } from "./qa-wcag";
 import { loadAuditCues, runScreenAuditCommand } from "./screen-audit";
 
 export type QaSeverity = "info" | "warning" | "error";
 
 export interface QaFinding {
-  pillar: "luminance" | "borders" | "temporal" | "audio" | "captions" | "screen" | "scenes";
+  pillar:
+    | "luminance"
+    | "borders"
+    | "temporal"
+    | "audio"
+    | "captions"
+    | "screen"
+    | "scenes"
+    | "contrast";
   severity: QaSeverity;
   code: string;
   message: string;
@@ -39,7 +53,10 @@ export interface QaReport {
   audio: AudioAuditResult;
   sceneCount: number;
   screenCueCount: number;
+  lumaWaveform: number[];
   contactSheetPath?: string;
+  dashboardPath?: string;
+  comparePath?: string;
 }
 
 export interface CaptionWordLike {
@@ -302,46 +319,82 @@ function sampleRgbFrame(videoPath: string, sec: number): Uint8Array | null {
   return new Uint8Array(res.stdout.subarray(0, expected));
 }
 
-function auditVisualFrames(videoPath: string, durationSec: number): QaFinding[] {
+function checkCaptionZoneContrast(rgb: Uint8Array, sec: number, findings: QaFinding[]): void {
+  const results = auditElementWcagContrast(rgb, SAMPLE_W, SAMPLE_H, [
+    {
+      id: "caption-zone",
+      fgRgb: [255, 255, 255],
+      box: { x: 0.15, y: 0.65, w: 0.7, h: 0.14 },
+      minRatio: 3.0,
+    },
+  ]);
+  for (const r of results) {
+    if (!r.passed) {
+      findings.push({
+        pillar: "contrast",
+        severity: "info",
+        code: "low-caption-contrast",
+        message: `Bright local background behind caption zone (WCAG ${r.contrastRatio}:1 vs ${r.minRatio}:1)`,
+        atSec: sec,
+      });
+    }
+  }
+}
+
+function inspectSampledFrame(
+  rgb: Uint8Array,
+  sec: number,
+  prevLuma: number | null,
+  findings: QaFinding[],
+): number {
+  const stats = analyzeRgbFrameStats(rgb, SAMPLE_W, SAMPLE_H);
+  if (stats.isBlank) {
+    findings.push({
+      pillar: "luminance",
+      severity: "error",
+      code: "blank-frame",
+      message: `Near-black blank frame detected (mean luma ${stats.meanLuma})`,
+      atSec: sec,
+    });
+  } else if (stats.leftEdgeDarkFlat && stats.rightEdgeDarkFlat) {
+    findings.push({
+      pillar: "borders",
+      severity: "warning",
+      code: "dark-pillarbox",
+      message: "Solid dark pillarbox bars detected on left and right edges",
+      atSec: sec,
+    });
+  }
+  if (prevLuma !== null && Math.abs(stats.meanLuma - prevLuma) > 120) {
+    findings.push({
+      pillar: "temporal",
+      severity: "info",
+      code: "luma-jump",
+      message: `Large luminance jump (${prevLuma.toFixed(0)} → ${stats.meanLuma.toFixed(0)}) between sampled frames`,
+      atSec: sec,
+    });
+  }
+  checkCaptionZoneContrast(rgb, sec, findings);
+  return stats.meanLuma;
+}
+
+function auditVisualFrames(
+  videoPath: string,
+  durationSec: number,
+): { findings: QaFinding[]; lumaWaveform: number[] } {
   const findings: QaFinding[] = [];
-  if (durationSec <= 0) return findings;
+  const lumaWaveform: number[] = [];
+  if (durationSec <= 0) return { findings, lumaWaveform };
   const count = Math.min(12, Math.max(3, Math.floor(durationSec / 15)));
   let prevLuma: number | null = null;
   for (let i = 0; i < count; i++) {
     const sec = Number((((i + 0.5) / count) * durationSec).toFixed(2));
     const rgb = sampleRgbFrame(videoPath, sec);
     if (!rgb) continue;
-    const stats = analyzeRgbFrameStats(rgb, SAMPLE_W, SAMPLE_H);
-    if (stats.isBlank) {
-      findings.push({
-        pillar: "luminance",
-        severity: "error",
-        code: "blank-frame",
-        message: `Near-black blank frame detected (mean luma ${stats.meanLuma})`,
-        atSec: sec,
-      });
-    }
-    if (stats.leftEdgeDarkFlat && stats.rightEdgeDarkFlat && !stats.isBlank) {
-      findings.push({
-        pillar: "borders",
-        severity: "warning",
-        code: "dark-pillarbox",
-        message: "Solid dark pillarbox bars detected on left and right edges",
-        atSec: sec,
-      });
-    }
-    if (prevLuma !== null && Math.abs(stats.meanLuma - prevLuma) > 120) {
-      findings.push({
-        pillar: "temporal",
-        severity: "info",
-        code: "luma-jump",
-        message: `Large luminance jump (${prevLuma.toFixed(0)} → ${stats.meanLuma.toFixed(0)}) between sampled frames`,
-        atSec: sec,
-      });
-    }
-    prevLuma = stats.meanLuma;
+    prevLuma = inspectSampledFrame(rgb, sec, prevLuma, findings);
+    lumaWaveform.push(prevLuma);
   }
-  return findings;
+  return { findings, lumaWaveform };
 }
 
 function auditAudio(videoPath: string): { result: AudioAuditResult; findings: QaFinding[] } {
@@ -380,52 +433,6 @@ function auditAudio(videoPath: string): { result: AudioAuditResult; findings: Qa
     });
   }
   return { result: { integratedLufs, truePeakDbtp, hasAudio }, findings };
-}
-
-function buildContactSheet(
-  videoPath: string,
-  stamps: ReadonlyArray<{ id: string; sec: number }>,
-  outPath: string,
-): boolean {
-  if (stamps.length === 0) return false;
-  const dir = mkdtempSync(join(tmpdir(), "clipyk-qa-"));
-  try {
-    let idx = 0;
-    for (const s of stamps) {
-      const frameFile = join(dir, `f_${String(idx).padStart(3, "0")}.png`);
-      const r = spawnSync("ffmpeg", [
-        "-y",
-        "-v",
-        "error",
-        "-ss",
-        s.sec.toFixed(2),
-        "-i",
-        videoPath,
-        "-frames:v",
-        "1",
-        "-vf",
-        "scale=360:-2",
-        frameFile,
-      ]);
-      if (r.status === 0 && existsSync(frameFile)) idx++;
-    }
-    if (idx === 0) return false;
-    const cols = Math.min(4, idx);
-    const rows = Math.ceil(idx / cols);
-    const tile = spawnSync("ffmpeg", [
-      "-y",
-      "-v",
-      "error",
-      "-i",
-      join(dir, "f_%03d.png"),
-      "-vf",
-      `tile=${cols}x${rows}:padding=8:margin=8:color=0x111114`,
-      outPath,
-    ]);
-    return tile.status === 0 && existsSync(outPath);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
 }
 
 function loadWorkdirContext(workdir?: string): {
@@ -480,23 +487,69 @@ function printQaReport(report: QaReport, json?: boolean): void {
   if (report.contactSheetPath) console.log(`  contact sheet → ${report.contactSheetPath}`);
 }
 
-export function runQaCommand(
+function buildTileStamps(
+  stamps: ReadonlyArray<{ id: string; sec: number }>,
+  findings: readonly QaFinding[],
+): AnnotatedTileStamp[] {
+  return stamps.map((st) => {
+    const near = findings.filter((f) => f.atSec !== undefined && Math.abs(f.atSec - st.sec) <= 3.0);
+    const hasErr = near.some((f) => f.severity === "error");
+    const hasWarn = near.some((f) => f.severity === "warning");
+    return { id: st.id, sec: st.sec, status: hasErr ? "error" : hasWarn ? "warn" : "ok" };
+  });
+}
+
+function writeQaArtifacts(
   videoPath: string,
+  report: QaReport,
   opts: {
-    workdir?: string;
     sheet?: string;
+    dashboard?: string;
     reportOut?: string;
-    autoPatch?: boolean;
-    strict?: boolean;
-    json?: boolean;
+    compareBefore?: string;
+    compareOut?: string;
   },
-): QaReport {
+): void {
+  if (opts.dashboard) {
+    writeQaDashboardHtml(report, opts.dashboard);
+    report.dashboardPath = opts.dashboard;
+  }
+  if (opts.compareBefore && opts.compareOut) {
+    const ok = renderBeforeAfterComparisonPng({
+      beforePath: opts.compareBefore,
+      afterPath: videoPath,
+      outPath: opts.compareOut,
+      beforeLabel: "BEFORE",
+      afterLabel: `AFTER (${report.score}/100 ${report.grade})`,
+    });
+    if (ok) report.comparePath = opts.compareOut;
+  }
+  if (opts.reportOut) {
+    mkdirSync(join(opts.reportOut, ".."), { recursive: true });
+    writeFileSync(opts.reportOut, JSON.stringify(report, null, 2));
+  }
+}
+
+export interface QaCommandOptions {
+  workdir?: string;
+  sheet?: string;
+  dashboard?: string;
+  reportOut?: string;
+  compareBefore?: string;
+  compareOut?: string;
+  autoPatch?: boolean;
+  strict?: boolean;
+  json?: boolean;
+}
+
+export function runQaCommand(videoPath: string, opts: QaCommandOptions): QaReport {
   const durationSec = probeDurationSec(videoPath);
+  const visual = auditVisualFrames(videoPath, durationSec);
   const audioAudit = auditAudio(videoPath);
   const ctx = loadWorkdirContext(opts.workdir);
   const screen = collectScreenFindings(videoPath, ctx.renderPropsPath);
   const findings: QaFinding[] = [
-    ...auditVisualFrames(videoPath, durationSec),
+    ...visual.findings,
     ...audioAudit.findings,
     ...(ctx.renderPropsPath ? auditCaptionsFromProps(ctx.props, ctx.assContent) : []),
     ...screen.findings,
@@ -504,8 +557,8 @@ export function runQaCommand(
   const sceneStamps = resolveSceneMidTimestamps(ctx.props.sceneCues);
   let contactSheetPath: string | undefined;
   if (opts.sheet && sceneStamps.length > 0) {
-    mkdirSync(join(opts.sheet, ".."), { recursive: true });
-    if (buildContactSheet(videoPath, sceneStamps, opts.sheet)) contactSheetPath = opts.sheet;
+    const tiles = buildTileStamps(sceneStamps, findings);
+    if (buildAnnotatedContactSheet(videoPath, tiles, opts.sheet)) contactSheetPath = opts.sheet;
   }
   if (opts.autoPatch && opts.workdir && ctx.renderPropsPath) {
     const hints = findings
@@ -523,12 +576,10 @@ export function runQaCommand(
     audio: audioAudit.result,
     sceneCount: sceneStamps.length,
     screenCueCount: screen.count,
+    lumaWaveform: visual.lumaWaveform,
     contactSheetPath,
   };
-  if (opts.reportOut) {
-    mkdirSync(join(opts.reportOut, ".."), { recursive: true });
-    writeFileSync(opts.reportOut, JSON.stringify(report, null, 2));
-  }
+  writeQaArtifacts(videoPath, report, opts);
   printQaReport(report, opts.json);
   if (opts.strict && findings.some((f) => f.severity === "error")) process.exitCode = 1;
   return report;
