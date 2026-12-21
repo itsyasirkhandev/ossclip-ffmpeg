@@ -212,6 +212,28 @@ const swatch = (css: string): string => {
   return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
 };
 
+function readFileAsDataUrl(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.addEventListener(
+      "error",
+      () => {
+        console.warn(`clipyk: could not read ${file.name}`);
+        resolve(null);
+      },
+      { once: true },
+    );
+    reader.addEventListener(
+      "load",
+      () => {
+        resolve(typeof reader.result === "string" ? reader.result : "");
+      },
+      { once: true },
+    );
+    reader.readAsDataURL(file);
+  });
+}
+
 export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({
   edits,
 }) => {
@@ -268,27 +290,21 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
     });
   };
   const uploadBackground = (file: File): void => {
-    const reader = new FileReader();
-    reader.addEventListener("error", () => console.warn(`clipyk: could not read ${file.name}`));
-    reader.addEventListener("load", () => {
-      void (async () => {
-        const res = await fetch("/api/frame-background", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: file.name,
-            data: typeof reader.result === "string" ? reader.result : "",
-          }),
-        });
-        if (!res.ok) {
-          console.warn(`clipyk: background upload failed (${res.status})`);
-          return;
-        }
-        const { file: stored } = (await res.json()) as { file: string };
-        write({ background: { type: "image", file: stored } });
-      })();
-    });
-    reader.readAsDataURL(file);
+    void (async () => {
+      const data = await readFileAsDataUrl(file);
+      if (data === null) return;
+      const res = await fetch("/api/frame-background", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, data }),
+      });
+      if (!res.ok) {
+        console.warn(`clipyk: background upload failed (${res.status})`);
+        return;
+      }
+      const { file: stored } = (await res.json()) as { file: string };
+      write({ background: { type: "image", file: stored } });
+    })();
   };
   const TABS: ReadonlyArray<readonly [BackgroundKind, string]> = [
     ["wallpaper", "Wallpaper"],

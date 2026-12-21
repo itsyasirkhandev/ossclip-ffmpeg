@@ -15,7 +15,7 @@ import {
   type YoutubePack,
 } from "@clipyk/core";
 import { lastFlagValue } from "./thumbnail-panel";
-import { atomicWriteJson, readRequestJson, type SendFn } from "./edit-http";
+import { atomicWriteJson, parseRequestJson, requireWorkdir, type SendFn } from "./edit-http";
 import { type EditContext, type LlmRegenResolution } from "./edit-context";
 
 async function readTranscriptWordsForPack(
@@ -103,18 +103,12 @@ async function handlePutYoutube(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const parsed = z.object({ pack: YoutubePackSchema }).safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: parsed.error.message });
-    return;
-  }
+  if (!requireWorkdir(ctx.workdir, send)) return;
+  const body = await parseRequestJson(req, send, z.object({ pack: YoutubePackSchema }));
+  if (body === null) return;
   const pack: YoutubePack = {
-    ...parsed.data.pack,
-    tags: trimTagsToLimit(parsed.data.pack.tags),
+    ...body.pack,
+    tags: trimTagsToLimit(body.pack.tags),
   };
   await atomicWriteJson(ctx.approvedPackPath(), pack);
   const mdPath = await ctx.recordedArtifactPath(".youtube.md");

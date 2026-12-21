@@ -1,3 +1,4 @@
+import { chatBubbles, chatMetrics } from "@clipyk/scenes/geometry";
 import type { Theme } from "@clipyk/core/browser";
 
 export type ElementEdits =
@@ -223,4 +224,39 @@ export function roundedRectPath(
     `Q ${fmt(x)} ${fmt(y)} ${fmt(x + rTL)} ${fmt(y)}`,
     "Z",
   ].join(" ");
+}
+
+export function computeChatGeometry(
+  props: Record<string, unknown>,
+  width: number,
+  height: number,
+): {
+  bubbles: ReturnType<typeof chatBubbles>;
+  fontSize: number;
+  padSide: number;
+  innerW: number;
+  maxBubbleW: number;
+  padX: number;
+  padY: number;
+  maxTextW: number;
+} {
+  const bubbles = chatBubbles(props);
+  const fontSize = chatMetrics(
+    bubbles.map((b) => b.text),
+    { widthPx: width, heightPx: height },
+  );
+  const padSide = 40;
+  const innerW = Math.max(1, width - padSide * 2);
+  const maxBubbleW = innerW * 0.82;
+  const padX = fontSize * 0.85;
+  return {
+    bubbles,
+    fontSize,
+    padSide,
+    innerW,
+    maxBubbleW,
+    padX,
+    padY: fontSize * 0.6,
+    maxTextW: Math.max(1, maxBubbleW - padX * 2),
+  };
 }

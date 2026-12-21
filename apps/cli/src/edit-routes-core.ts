@@ -30,7 +30,9 @@ import {
   packageVersion,
   readRawBody,
   readRecentProjects,
+  parseRequestJson,
   readRequestJson,
+  requireWorkdir,
   retranscribeRemoteSettings,
   retranscribeSettings,
   type RetranscribeConfig,
@@ -271,36 +273,25 @@ async function handleRetranscribeRange(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
+  const dir = requireWorkdir(ctx.workdir, send);
+  if (!dir) return;
   if (ctx.retranscribeBusy) {
     send(409, { error: "a re-transcription is already running" });
     return;
   }
-  const parsed = z
-    .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
-    .refine((v) => v.srcOut > v.srcIn, { message: "srcOut must be after srcIn" })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: parsed.error.message });
-    return;
-  }
-  const dir = ctx.workdir;
+  const data = await parseRequestJson(
+    req,
+    send,
+    z
+      .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
+      .refine((v) => v.srcOut > v.srcIn, { message: "srcOut must be after srcIn" }),
+  );
+  if (data === null) return;
   const tmpWav = join(dir, "whisper-range.wav");
   const outBase = join(dir, "whisper-range");
   ctx.retranscribeBusy = true;
   try {
-    await runRetranscribeRange(
-      ctx,
-      dir,
-      parsed.data.srcIn,
-      parsed.data.srcOut,
-      tmpWav,
-      outBase,
-      send,
-    );
+    await runRetranscribeRange(ctx, dir, data.srcIn, data.srcOut, tmpWav, outBase, send);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     send(200, {

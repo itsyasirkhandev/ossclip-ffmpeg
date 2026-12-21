@@ -38,6 +38,7 @@ import {
   looksLikeHtml,
   readJsonBody,
   readProductionJson,
+  requireWorkdir,
   sendFile,
   zodMessage,
   type SendFn,
@@ -89,22 +90,40 @@ function sendLibraryError(ctx: EditContext, send: SendFn, err: unknown): void {
   send(err instanceof LibraryAddError ? 400 : 500, { error: ctx.scrubLibraryPath(message) });
 }
 
-async function handleGetSfxPlan(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const production = await readProductionJson(ctx.workdir);
+async function sendProductionPlan<K extends "sfx" | "overlays", T>(
+  ctx: EditContext,
+  send: SendFn,
+  key: K,
+  schema: z.ZodType<T>,
+): Promise<void> {
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return;
+  const production = await readProductionJson(workdir);
   if (!production) {
-    send(200, { sfx: null, words: null });
+    send(200, { [key]: null, words: null });
     return;
   }
-  const parsedSfx = ProductionSfxSchema.safeParse(production.sfx);
-  const words = ctx.repairedWords(production);
-  send(200, {
-    sfx: parsedSfx.success ? parsedSfx.data : null,
-    words: words === null ? null : words.map((w) => ({ text: w.text, start: w.start, end: w.end })),
-  });
+  const parsed = schema.safeParse(production[key]);
+  const words =
+    ctx.repairedWords(production)?.map(({ text, start, end }) => ({ text, start, end })) ?? null;
+  send(200, { [key]: parsed.success ? parsed.data : null, words });
+}
+
+async function readWorkdirValidatedJson<T>(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+  schema: z.ZodType<T>,
+  maxBytes: number,
+): Promise<{ workdir: string; data: T } | null> {
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return null;
+  const data = await readValidatedJson(req, send, schema, maxBytes);
+  return data === null ? null : { workdir, data };
+}
+
+async function handleGetSfxPlan(ctx: EditContext, send: SendFn): Promise<void> {
+  await sendProductionPlan(ctx, send, "sfx", ProductionSfxSchema);
 }
 
 const SfxAddBodySchema = z.object({
@@ -401,19 +420,7 @@ async function handleLibraryAdd(
 }
 
 async function handleGetOverlaysPlan(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const production = await readProductionJson(ctx.workdir);
-  if (!production) {
-    send(200, { overlays: null, words: null });
-    return;
-  }
-  const parsedOverlays = ProductionOverlaysSchema.safeParse(production.overlays);
-  const words =
-    ctx.repairedWords(production)?.map(({ text, start, end }) => ({ text, start, end })) ?? null;
-  send(200, { overlays: parsedOverlays.success ? parsedOverlays.data : null, words });
+  await sendProductionPlan(ctx, send, "overlays", ProductionOverlaysSchema);
 }
 
 async function handleOverlaysStage(
@@ -421,17 +428,15 @@ async function handleOverlaysStage(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const data = await readValidatedJson(
+  const parsed = await readWorkdirValidatedJson(
+    ctx,
     req,
     send,
     z.object({ entryId: z.string().min(1) }),
     64 * 1024,
   );
-  if (data === null) return;
+  if (parsed === null) return;
+  const { workdir, data } = parsed;
   const library = ctx.overlayLibrary();
   const entry = library.find((e) => e.id === data.entryId);
   if (entry === undefined) {
@@ -439,7 +444,7 @@ async function handleOverlaysStage(
     return;
   }
   const snapshot = snapshotEntry(entry);
-  const workCopy = join(ctx.workdir, ...overlayStagedFile(snapshot).split("/"));
+  const workCopy = join(workdir, ...overlayStagedFile(snapshot).split("/"));
   if (existsSync(workCopy)) {
     const tmp = `${workCopy}.${process.pid}.${Date.now()}.tmp`;
     try {
@@ -452,7 +457,7 @@ async function handleOverlaysStage(
       return;
     }
   }
-  const staged = stageOverlayFiles([snapshot], library, ctx.workdir, ctx.workdir);
+  const staged = stageOverlayFiles([snapshot], library, workdir, workdir);
   if (staged.issues.length > 0) {
     send(400, { error: ctx.scrubLibraryPath(staged.issues.join("; ")) });
     return;
@@ -487,13 +492,16 @@ async function handleOverlaysMatch(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const data = await readValidatedJson(req, send, OverlaysMatchBodySchema, 4 * 1024 * 1024);
-  if (data === null) return;
-  const production = (await readProductionJson(ctx.workdir)) ?? {};
+  const parsed = await readWorkdirValidatedJson(
+    ctx,
+    req,
+    send,
+    OverlaysMatchBodySchema,
+    4 * 1024 * 1024,
+  );
+  if (parsed === null) return;
+  const { workdir, data } = parsed;
+  const production = (await readProductionJson(workdir)) ?? {};
   const words = ctx.repairedWords(production);
   if (words === null) {
     send(400, { error: "this project has no transcript to match against — re-run produce" });
@@ -501,7 +509,7 @@ async function handleOverlaysMatch(
   }
   const planParse = ProductionOverlaysSchema.safeParse(production.overlays);
   const plan = planParse.success ? planParse.data : undefined;
-  const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx, ctx.workdir, words);
+  const { timed, kept, keptMap } = await mapWordsToKeptSpans(ctx, workdir, words);
   const includeRemoved = data.includeRemoved === true;
   const guards = overlayRematchSplit(plan, data.overlays, words, keptMap, { includeRemoved });
   const library = ctx.overlayLibrary();
@@ -519,7 +527,7 @@ async function handleOverlaysMatch(
       ).length;
   const used = new Set(matched.placements.map((p) => p.entryId));
   const entries = library.filter((e) => used.has(e.id)).map(snapshotEntry);
-  const staged = stageOverlayFiles(entries, library, ctx.workdir, ctx.workdir);
+  const staged = stageOverlayFiles(entries, library, workdir, workdir);
   const stagedIds = new Set(
     entries.filter((e) => staged.staged.has(overlayStagedFile(e))).map((e) => e.id),
   );

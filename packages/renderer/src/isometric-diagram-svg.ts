@@ -105,6 +105,10 @@ function approxQuadLength(p0: Point2D, p1: Point2D, p2: Point2D): number {
   return Math.max(1, len);
 }
 
+function floorGridLine(a: Point2D, b: Point2D): string {
+  return `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`;
+}
+
 function renderFloorGrid(
   minGx: number,
   maxGx: number,
@@ -115,17 +119,19 @@ function renderFloorGrid(
   const lines: string[] = [];
   const zFloor = -0.22;
   for (let gx = Math.floor(minGx) - 1; gx <= Math.ceil(maxGx) + 1; gx += 1) {
-    const a = projectIsoPoint(gx, minGy - 1, zFloor, cam);
-    const b = projectIsoPoint(gx, maxGy + 1, zFloor, cam);
     lines.push(
-      `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`,
+      floorGridLine(
+        projectIsoPoint(gx, minGy - 1, zFloor, cam),
+        projectIsoPoint(gx, maxGy + 1, zFloor, cam),
+      ),
     );
   }
   for (let gy = Math.floor(minGy) - 1; gy <= Math.ceil(maxGy) + 1; gy += 1) {
-    const a = projectIsoPoint(minGx - 1, gy, zFloor, cam);
-    const b = projectIsoPoint(maxGx + 1, gy, zFloor, cam);
     lines.push(
-      `<line x1="${fmt(a.x)}" y1="${fmt(a.y)}" x2="${fmt(b.x)}" y2="${fmt(b.y)}" stroke="#1b2630" stroke-width="1" opacity="0.55"/>`,
+      floorGridLine(
+        projectIsoPoint(minGx - 1, gy, zFloor, cam),
+        projectIsoPoint(maxGx + 1, gy, zFloor, cam),
+      ),
     );
   }
   return `<g>${lines.join("")}</g>`;

@@ -259,9 +259,31 @@ export async function readRawBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString();
 }
 
+export function requireWorkdir(workdir: string | null, send: SendFn): string | null {
+  if (!workdir) {
+    send(409, { error: "no workdir open" });
+    return null;
+  }
+  return workdir;
+}
+
 export async function readRequestJson(req: IncomingMessage, defaultEmpty = true): Promise<unknown> {
   const raw = await readRawBody(req);
   return JSON.parse(defaultEmpty ? raw || "{}" : raw);
+}
+
+export async function parseRequestJson<T>(
+  req: IncomingMessage,
+  send: SendFn,
+  schema: z.ZodType<T>,
+  errorMessage?: string,
+): Promise<T | null> {
+  const parsed = schema.safeParse(await readRequestJson(req));
+  if (!parsed.success) {
+    send(400, { error: errorMessage ?? parsed.error.message });
+    return null;
+  }
+  return parsed.data;
 }
 
 export async function readJsonBody(

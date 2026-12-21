@@ -1,11 +1,5 @@
 import type { SceneComponentId, SceneCue, Theme } from "@clipyk/core/browser";
-import {
-  chatBubbles,
-  chatMetrics,
-  fitScale,
-  flowMetrics,
-  graphicSlotFor,
-} from "@clipyk/scenes/geometry";
+import { fitScale, flowMetrics, graphicSlotFor } from "@clipyk/scenes/geometry";
 import {
   renderBulletList,
   renderRuleCard,
@@ -34,6 +28,7 @@ import {
   CHAR_W_MONO,
   CHAR_W_UPPER,
   compensateEdits,
+  computeChatGeometry,
   type ElementEdits,
   escapeXml,
   estimateTextWidth,
@@ -384,25 +379,8 @@ function renderChatBubble(
 }
 
 function renderChatMock({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
-  const bubbles = chatBubbles(props);
-  const fontSize = chatMetrics(
-    bubbles.map((b) => b.text),
-    { widthPx: width, heightPx: height },
-  );
-  const padSide = 40;
-  const innerW = Math.max(1, width - padSide * 2);
-  const maxBubbleW = innerW * 0.82;
-  const padX = fontSize * 0.85;
-  const layout: ChatLayout = {
-    padSide,
-    innerW,
-    maxBubbleW,
-    padX,
-    padY: fontSize * 0.6,
-    maxTextW: Math.max(1, maxBubbleW - padX * 2),
-    fontSize,
-  };
-  const gap = fontSize * 0.5;
+  const { bubbles, ...layout } = computeChatGeometry(props, width, height);
+  const gap = layout.fontSize * 0.5;
   const parts: string[] = [];
   let y = 0;
   let renderedCount = 0;

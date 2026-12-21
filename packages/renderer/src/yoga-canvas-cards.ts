@@ -18,6 +18,7 @@ import {
   type ComputedRect,
   createSpaceBetweenRow,
   Direction,
+  drawFramedTextBox,
   drawHorizontalDivider,
   drawMeasuredTextGroup,
   drawMeasuredTextNode,
@@ -157,26 +158,20 @@ function drawStatCaptionPill(
   const pr = getYogaRect(capPillNode);
   const tr = getYogaRect(capMeasured.node, pr.left, pr.top);
   withEditTransform(ctx, edits, "caption", pr.left + pr.width / 2, pr.top + pr.height / 2, () => {
-    drawRoundedRect(
+    drawFramedTextBox(
       ctx,
-      pr.left,
-      pr.top,
-      pr.width,
-      pr.height,
-      theme.radiusPx / 2,
-      theme.cardBg,
-      theme.cardBorder,
-      2,
+      pr,
+      { radius: theme.radiusPx / 2, fill: theme.cardBg, stroke: theme.cardBorder, strokeWidth: 2 },
+      {
+        lines: capMeasured.getLines(),
+        x: pr.left + pr.width / 2,
+        y: tr.top,
+        font: capFont,
+        lineHeight: 1.2,
+        fill: theme.fg,
+        align: "center",
+      },
     );
-    drawMultilineTextCanvas(ctx, {
-      lines: capMeasured.getLines(),
-      x: pr.left + pr.width / 2,
-      y: tr.top,
-      font: capFont,
-      lineHeight: 1.2,
-      fill: theme.fg,
-      align: "center",
-    });
   });
 }
 

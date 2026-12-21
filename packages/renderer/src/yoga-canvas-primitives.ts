@@ -1,5 +1,11 @@
 import { existsSync } from "node:fs";
-import { createCanvas, GlobalFonts, type Image, loadImage, type SKRSContext2D } from "@napi-rs/canvas";
+import {
+  createCanvas,
+  GlobalFonts,
+  type Image,
+  loadImage,
+  type SKRSContext2D,
+} from "@napi-rs/canvas";
 import type { Theme } from "@clipyk/core/browser";
 import Yoga, {
   Align,
@@ -67,7 +73,9 @@ export function staggerAlpha(progress: number, index: number, total: number): nu
 function resolveFontFamily(themeFont: string, mono = false): string {
   const cleaned = themeFont.trim();
   if (cleaned) {
-    return mono ? `${cleaned}, "DejaVu Sans Mono", monospace` : `${cleaned}, Inter, "DejaVu Sans", sans-serif`;
+    return mono
+      ? `${cleaned}, "DejaVu Sans Mono", monospace`
+      : `${cleaned}, Inter, "DejaVu Sans", sans-serif`;
   }
   return mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
 }
@@ -131,10 +139,10 @@ function wrapParagraphCanvas(
 ): string[] {
   const words = para.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [""];
-  const state = words.reduce(
-    (acc, word) => pushWrappedWord(ctx, acc, word, budget, font),
-    { lines: [] as string[], current: "" },
-  );
+  const state = words.reduce((acc, word) => pushWrappedWord(ctx, acc, word, budget, font), {
+    lines: [] as string[],
+    current: "",
+  });
   return state.current ? [...state.lines, state.current] : state.lines;
 }
 
@@ -284,8 +292,7 @@ export function traceRoundedRect(
   h: number,
   radii: CornerRadii,
 ): void {
-  const [tl, tr, br, bl] =
-    typeof radii === "number" ? [radii, radii, radii, radii] : radii;
+  const [tl, tr, br, bl] = typeof radii === "number" ? [radii, radii, radii, radii] : radii;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, [tl, tr, br, bl]);
   ctx.closePath();
@@ -414,6 +421,31 @@ export function drawTextLine(
   }
 }
 
+export function drawFramedTextBox(
+  ctx: SKRSContext2D,
+  rect: ComputedRect,
+  box: {
+    readonly radius: number | readonly [number, number, number, number];
+    readonly fill: string;
+    readonly stroke: string;
+    readonly strokeWidth: number;
+  },
+  text: Parameters<typeof drawMultilineTextCanvas>[1],
+): void {
+  drawRoundedRect(
+    ctx,
+    rect.left,
+    rect.top,
+    rect.width,
+    rect.height,
+    box.radius,
+    box.fill,
+    box.stroke,
+    box.strokeWidth,
+  );
+  drawMultilineTextCanvas(ctx, text);
+}
+
 export function drawMultilineTextCanvas(
   ctx: SKRSContext2D,
   opts: {
@@ -498,18 +530,29 @@ export function drawMeasuredTextNode(
   if (!opts.measured) return;
   const r = getYogaRect(opts.measured.node, opts.offsetX, opts.offsetY);
   const drawX =
-    opts.align === "center" ? r.left + r.width / 2 : opts.align === "right" ? r.left + r.width : r.left;
-  withEditTransform(ctx, opts.edits, opts.editId, r.left + r.width / 2, r.top + r.height / 2, () => {
-    drawMultilineTextCanvas(ctx, {
-      lines: opts.measured!.getLines(),
-      x: drawX,
-      y: r.top,
-      font: opts.font,
-      lineHeight: opts.lineHeight,
-      fill: opts.fill,
-      align: opts.align,
-    });
-  });
+    opts.align === "center"
+      ? r.left + r.width / 2
+      : opts.align === "right"
+        ? r.left + r.width
+        : r.left;
+  withEditTransform(
+    ctx,
+    opts.edits,
+    opts.editId,
+    r.left + r.width / 2,
+    r.top + r.height / 2,
+    () => {
+      drawMultilineTextCanvas(ctx, {
+        lines: opts.measured!.getLines(),
+        x: drawX,
+        y: r.top,
+        font: opts.font,
+        lineHeight: opts.lineHeight,
+        fill: opts.fill,
+        align: opts.align,
+      });
+    },
+  );
 }
 
 export function drawMeasuredTextGroup(
@@ -538,7 +581,10 @@ export async function loadOptionalImage(dataUri?: string): Promise<Image | undef
   }
 }
 
-export function resolveCanvasFonts(theme: Theme): { readonly displayFamily: string; readonly monoFamily: string } {
+export function resolveCanvasFonts(theme: Theme): {
+  readonly displayFamily: string;
+  readonly monoFamily: string;
+} {
   return {
     displayFamily: resolveFontFamily(theme.fontDisplay),
     monoFamily: resolveFontFamily(theme.fontMono, true),

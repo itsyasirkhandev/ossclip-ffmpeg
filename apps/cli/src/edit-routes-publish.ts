@@ -27,7 +27,7 @@ import {
   filterSizeCapTargets,
   publishAndWriteReceipt,
 } from "./publish-helpers";
-import { readRequestJson, type SendFn } from "./edit-http";
+import { parseRequestJson, requireWorkdir, type SendFn } from "./edit-http";
 import { type EditContext, type LlmRegenResolution } from "./edit-context";
 
 const PublishBodySchema = z.object({
@@ -48,16 +48,30 @@ async function probeDurationLenient(ctx: EditContext, out: string | null): Promi
   }
 }
 
-async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
+function resolvePublishTarget(
+  ctx: EditContext,
+  send: SendFn,
+  onUnconfigured: (message: string) => void,
+): {
+  workdir: string;
+  configured: Extract<ReturnType<EditContext["resolvePublishConfig"]>, { ok: true }>;
+} | null {
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return null;
   const configured = ctx.resolvePublishConfig();
   if (!configured.ok) {
-    send(200, { configured: false, reason: configured.message });
-    return;
+    onUnconfigured(configured.message);
+    return null;
   }
+  return { workdir, configured };
+}
+
+async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
+  const target = resolvePublishTarget(ctx, send, (reason) =>
+    send(200, { configured: false, reason }),
+  );
+  if (!target) return;
+  const { workdir, configured } = target;
   const cmd = await ctx.readCommandRecord();
   const out = cmd ? recordedOutPath(cmd) : null;
   const [pack, durationSec] = await Promise.all([
@@ -84,7 +98,7 @@ async function handleGetPublish(ctx: EditContext, send: SendFn): Promise<void> {
       packAvailable: pack !== null,
       outPathExists: out !== null && existsSync(out),
       durationSec,
-      receipt: await readPublishReceipt(ctx.workdir),
+      receipt: await readPublishReceipt(workdir),
     });
   } catch (err) {
     send(200, {
@@ -312,27 +326,18 @@ async function handlePostPublish(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const configured = ctx.resolvePublishConfig();
-  if (!configured.ok) {
-    send(412, { error: configured.message });
-    return;
-  }
-  const parsed = PublishBodySchema.safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: parsed.error.message });
-    return;
-  }
-  const whenRes = parsePublishWhen(parsed.data.at);
+  const target = resolvePublishTarget(ctx, send, (error) => send(412, { error }));
+  if (!target) return;
+  const { configured } = target;
+  const data = await parseRequestJson(req, send, PublishBodySchema);
+  if (data === null) return;
+  const whenRes = parsePublishWhen(data.at);
   if (!whenRes.ok) {
     send(400, { error: whenRes.error });
     return;
   }
 
-  const artifacts = await checkPostPublishArtifacts(ctx, parsed.data.force);
+  const artifacts = await checkPostPublishArtifacts(ctx, data.force);
   if (!artifacts.ok) {
     send(artifacts.code, artifacts.body);
     return;
@@ -341,7 +346,7 @@ async function handlePostPublish(
     await executePostPublish(
       ctx,
       configured,
-      parsed.data,
+      data,
       whenRes.when,
       artifacts.out,
       artifacts.pack,
@@ -399,26 +404,23 @@ async function handleRegenerateCaption(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return;
   if (ctx.captionRegenBusy) {
     send(409, { error: "a caption regeneration is already running" });
     return;
   }
-  const parsed = z
-    .object({
+  const data = await parseRequestJson(
+    req,
+    send,
+    z.object({
       network: z.string().min(1),
       instruction: z.string().min(1),
       currentCaption: z.string(),
-    })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: parsed.error.message });
-    return;
-  }
-  const transcript = await readTranscriptForCaptionRegen(ctx, ctx.workdir);
+    }),
+  );
+  if (data === null) return;
+  const transcript = await readTranscriptForCaptionRegen(ctx, workdir);
   if (transcript === null) {
     send(412, {
       error:
@@ -436,7 +438,7 @@ async function handleRegenerateCaption(
   ctx.captionRegenBusy = true;
   try {
     const speaker = lastFlagValue(cmd?.args ?? [], ["--speaker"]);
-    await runCaptionRegeneration(ctx, llm, parsed.data, transcript, speaker, send);
+    await runCaptionRegeneration(ctx, llm, data, transcript, speaker, send);
   } finally {
     ctx.captionRegenBusy = false;
   }

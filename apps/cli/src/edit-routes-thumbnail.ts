@@ -20,7 +20,8 @@ import { PORTRAIT_OVERRIDE_BASENAME, portraitExtensionForMime } from "./portrait
 import {
   atomicWriteBytes,
   atomicWriteJson,
-  readRequestJson,
+  parseRequestJson,
+  requireWorkdir,
   sendNoStoreImage,
   type SendFn,
 } from "./edit-http";
@@ -146,26 +147,24 @@ async function handlePostPortrait(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const parsed = z
-    .object({ data: z.string().min(1), mimeType: z.string() })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: "expected { data: base64, mimeType }" });
-    return;
-  }
-  const ext = portraitExtensionForMime(parsed.data.mimeType);
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return;
+  const body = await parseRequestJson(
+    req,
+    send,
+    z.object({ data: z.string().min(1), mimeType: z.string() }),
+    "expected { data: base64, mimeType }",
+  );
+  if (body === null) return;
+  const ext = portraitExtensionForMime(body.mimeType);
   if (ext === undefined) {
     const accepted = [...new Set(Object.values(PORTRAIT_MIME_TYPES))].join(", ");
     send(400, {
-      error: `unsupported portrait mimeType "${parsed.data.mimeType}" — accepted: ${accepted}`,
+      error: `unsupported portrait mimeType "${body.mimeType}" — accepted: ${accepted}`,
     });
     return;
   }
-  const bytes = Buffer.from(parsed.data.data, "base64");
+  const bytes = Buffer.from(body.data, "base64");
   if (bytes.length === 0) {
     send(400, { error: "portrait data decoded to zero bytes" });
     return;
@@ -176,8 +175,8 @@ async function handlePostPortrait(
     });
     return;
   }
-  await clearOtherPortraitOverrides(ctx.workdir, ext);
-  const dest = join(ctx.workdir, `${PORTRAIT_OVERRIDE_BASENAME}.${ext}`);
+  await clearOtherPortraitOverrides(workdir, ext);
+  const dest = join(workdir, `${PORTRAIT_OVERRIDE_BASENAME}.${ext}`);
   await atomicWriteBytes(dest, bytes);
   send(200, { ok: true, portrait: ctx.portraitResponse({ path: dest, source: "override" }) });
 }
@@ -206,18 +205,16 @@ async function handleFrameBackground(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
-  const parsed = z
-    .object({ name: z.string().min(1), data: z.string().min(1) })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: "expected { name, data: <data URL> }" });
-    return;
-  }
-  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(parsed.data.data);
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return;
+  const body = await parseRequestJson(
+    req,
+    send,
+    z.object({ name: z.string().min(1), data: z.string().min(1) }),
+    "expected { name, data: <data URL> }",
+  );
+  if (body === null) return;
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(body.data);
   if (m === null) {
     send(400, { error: "expected a base64 data URL of image/jpeg, image/png or image/webp" });
     return;
@@ -234,8 +231,8 @@ async function handleFrameBackground(
     return;
   }
   const ext = FRAME_BG_EXT[m[1]!] ?? "webp";
-  const stem = sanitizeBackgroundStem(parsed.data.name);
-  const dest = join(ctx.workdir, SIDE_IMAGE_SUBDIR, `background-${stem}.${ext}`);
+  const stem = sanitizeBackgroundStem(body.name);
+  const dest = join(workdir, SIDE_IMAGE_SUBDIR, `background-${stem}.${ext}`);
   await mkdir(dirname(dest), { recursive: true });
   await atomicWriteBytes(dest, bytes);
   send(200, { file: `${SIDE_IMAGE_SUBDIR}/background-${stem}.${ext}` });
@@ -282,24 +279,16 @@ async function handleRegenerateThumbnail(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  if (!ctx.workdir) {
-    send(409, { error: "no workdir open" });
-    return;
-  }
+  if (!requireWorkdir(ctx.workdir, send)) return;
   if (ctx.thumbnailBusy) {
     send(409, { error: "a thumbnail generation is already running" });
     return;
   }
-  const parsed = z
-    .object({ concept: ThumbnailConceptSchema })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) {
-    send(400, { error: parsed.error.message });
-    return;
-  }
+  const body = await parseRequestJson(req, send, z.object({ concept: ThumbnailConceptSchema }));
+  if (body === null) return;
   const concept: ThumbnailConcept = {
-    ...parsed.data.concept,
-    overlayText: approvedOverlayText(parsed.data.concept.overlayText),
+    ...body.concept,
+    overlayText: approvedOverlayText(body.concept.overlayText),
   };
   const { state, key } = await ctx.computeThumbnailState({
     approvedSkip: false,

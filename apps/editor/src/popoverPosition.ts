@@ -196,6 +196,14 @@ export function topLayerPopoverStyle(
   };
 }
 
+function depsChanged(prev: readonly unknown[], next: readonly unknown[]): boolean {
+  if (prev.length !== next.length) return true;
+  for (let i = 0; i < prev.length; i += 1) {
+    if (!Object.is(prev[i], next[i])) return true;
+  }
+  return false;
+}
+
 export function usePopoverMeasure<T extends HTMLElement>(
   elRef: React.RefObject<T | null>,
   options: {
@@ -208,6 +216,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
 ): PopoverPositionResult | null {
   const [pos, setPos] = useState<PopoverPositionResult | null>(null);
   const measureRef = useRef(options.measure);
+  const prevDepsRef = useRef<readonly unknown[]>(deps);
   useLayoutEffect(() => {
     measureRef.current = options.measure;
   });
@@ -244,9 +253,17 @@ export function usePopoverMeasure<T extends HTMLElement>(
         syncTopLayerPopover(el, false);
       }
     };
-    // Caller-supplied dependency list is intentionally forwarded to useLayoutEffect.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [elRef, options.open, options.topLayer, options.listenScroll, ...deps]);
+  }, [elRef, options.open, options.topLayer, options.listenScroll]);
+
+  useLayoutEffect(() => {
+    if (!depsChanged(prevDepsRef.current, deps)) return;
+    prevDepsRef.current = deps;
+    if (!options.open) return;
+    const target = elRef.current;
+    if (!target) return;
+    const next = measureRef.current(target);
+    if (next) setPos(next);
+  }, [deps, elRef, options.open]);
 
   return pos;
 }
