@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ResolvedScreenFocus } from "@clipyk/core/browser";
+import { clampScreenFocusZoomScale, type ResolvedScreenFocus } from "@clipyk/core/browser";
 import {
   activeScreenFocusAt,
-  clampScreenFocusZoomScale,
   screenFocusBorderStyle,
   screenFocusPropsFor,
   screenFocusSpotlightStyles,

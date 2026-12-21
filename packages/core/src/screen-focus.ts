@@ -255,3 +255,17 @@ export function excludeScreenFocusFromWindows(
   if (validBlocked.length === 0) return [...cues];
   return cues.flatMap((cue) => subtractAllWindows(cue, validBlocked));
 }
+
+/**
+ * Clamp `zoomScale` so the highlighted rect fits inside the zoomed viewport
+ * with margin (shared by FFmpeg render and browser/Remotion preview).
+ */
+export function clampScreenFocusZoomScale(
+  zoomScale: number,
+  rect: { w: number; h: number },
+): number {
+  const maxSpan = Math.min(1, Math.max(rect.w, rect.h) + 0.04);
+  if (!(maxSpan > 0)) return zoomScale;
+  const maxSafe = Math.max(1, 1 / maxSpan);
+  return Math.min(zoomScale, maxSafe);
+}

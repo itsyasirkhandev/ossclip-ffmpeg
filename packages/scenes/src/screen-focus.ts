@@ -5,6 +5,7 @@ import {
   RedactionRectSchema,
   ScreenFocusKindSchema,
   ZoomEasingSchema,
+  clampScreenFocusZoomScale,
   easeZoomProgress,
   hasHighlight,
   hasZoom,
@@ -51,20 +52,6 @@ export function screenFocusPropsFor(value: unknown): ResolvedScreenFocus[] {
     }
   }
   return out;
-}
-
-/**
- * Clamp `zoomScale` so the highlighted rect fits inside the zoomed viewport
- * with margin (exact parity with `ffmpeg-screen-focus.ts`).
- */
-export function clampScreenFocusZoomScale(
-  zoomScale: number,
-  rect: { w: number; h: number },
-): number {
-  const maxSpan = Math.min(1, Math.max(rect.w, rect.h) + 0.04);
-  if (!(maxSpan > 0)) return zoomScale;
-  const maxSafe = Math.max(1, 1 / maxSpan);
-  return Math.min(zoomScale, maxSafe);
 }
 
 /**
@@ -138,18 +125,28 @@ export function screenFocusZoomAt(
   };
 }
 
+function clampUnitRect(rect: ResolvedScreenFocus["rect"]): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  right: number;
+  bottom: number;
+} {
+  const x = Math.min(1, Math.max(0, rect.x));
+  const y = Math.min(1, Math.max(0, rect.y));
+  const w = Math.min(1 - x, Math.max(0.0001, rect.w));
+  const h = Math.min(1 - y, Math.max(0.0001, rect.h));
+  return { x, y, w, h, right: Math.min(1, x + w), bottom: Math.min(1, y + h) };
+}
+
 /**
  * Spotlight dim backdrop rects (4 strips surrounding `cue.rect`) matching
  * `appendHighlightCue` in `ffmpeg-screen-focus.ts` (`black@0.48`).
  */
 export function screenFocusSpotlightStyles(cue: ResolvedScreenFocus): CSSProperties[] {
   if (!hasHighlight(cue.kind) || cue.highlightStyle !== "spotlight") return [];
-  const x = Math.min(1, Math.max(0, cue.rect.x));
-  const y = Math.min(1, Math.max(0, cue.rect.y));
-  const w = Math.min(1 - x, Math.max(0.0001, cue.rect.w));
-  const h = Math.min(1 - y, Math.max(0.0001, cue.rect.h));
-  const right = Math.min(1, x + w);
-  const bottom = Math.min(1, y + h);
+  const { x, y, h, right, bottom } = clampUnitRect(cue.rect);
   const base: CSSProperties = {
     position: "absolute",
     backgroundColor: "rgba(0, 0, 0, 0.48)",
@@ -195,10 +192,7 @@ export function screenFocusSpotlightStyles(cue: ResolvedScreenFocus): CSSPropert
  */
 export function screenFocusBorderStyle(cue: ResolvedScreenFocus): CSSProperties | null {
   if (!hasHighlight(cue.kind)) return null;
-  const x = Math.min(1, Math.max(0, cue.rect.x));
-  const y = Math.min(1, Math.max(0, cue.rect.y));
-  const w = Math.min(1 - x, Math.max(0.0001, cue.rect.w));
-  const h = Math.min(1 - y, Math.max(0.0001, cue.rect.h));
+  const { x, y, w, h } = clampUnitRect(cue.rect);
   const color = /^#[0-9A-Fa-f]{6}$/.test(cue.color) ? cue.color : "#FACC15";
   return {
     position: "absolute",
