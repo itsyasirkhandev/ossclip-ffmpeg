@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 import { defaultTheme, type SceneCue } from "@clipyk/core/browser";
 import { renderSceneGraphicSvg } from "../src/ffmpeg-scene-svg";
 import { rasterizeSceneGraphics } from "../src/ffmpeg-scenes";
-import { isAnimatedGraphicOnlyCue, renderSceneGraphicCanvasPng } from "../src/yoga-canvas-scenes";
+import { isAnimatedSceneCue, renderSceneGraphicCanvasPng } from "../src/yoga-canvas-scenes";
 
 const PORTRAIT = { width: 1080, height: 1920 };
 const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
@@ -26,6 +26,24 @@ afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+function extractLastFramePng(videoPath: string, outPng: string): string {
+  execFileSync("ffmpeg", [
+    "-v",
+    "error",
+    "-y",
+    "-sseof",
+    "-0.1",
+    "-i",
+    videoPath,
+    "-frames:v",
+    "1",
+    "-pix_fmt",
+    "rgba",
+    outPng,
+  ]);
+  return outPng;
+}
 
 async function countOpaquePixels(pngPath: string): Promise<number> {
   const { data, info } = await sharp(pngPath)
@@ -167,16 +185,18 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
 
     const cuesToRasterize = hasFfmpeg
       ? ALL_NINE_CUES
-      : ALL_NINE_CUES.filter((cue) => !isAnimatedGraphicOnlyCue(cue));
+      : ALL_NINE_CUES.filter((cue) => !isAnimatedSceneCue(cue));
 
     const specs = await rasterizeSceneGraphics(cuesToRasterize, defaultTheme, PORTRAIT, publicDir);
     expect(specs).toHaveLength(cuesToRasterize.length);
 
+    const layoutById = new Map(ALL_NINE_CUES.map((c) => [c.id, c.layout]));
     for (const spec of specs) {
       expect(existsSync(spec.filePath)).toBe(true);
     }
     for (const spec of specs.filter((s) => s.isVideo)) {
-      expect(spec.filePath.endsWith(".mp4")).toBe(true);
+      const expectedExt = layoutById.get(spec.id) === "graphic-only" ? ".mp4" : ".mov";
+      expect(spec.filePath.endsWith(expectedExt)).toBe(true);
       expect(statSync(spec.filePath).size).toBeGreaterThan(1000);
     }
     for (const spec of specs.filter((s) => !s.isVideo)) {
@@ -188,7 +208,7 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       expect(opaque).toBeGreaterThan(50);
     }
 
-    const fallbackCues = hasFfmpeg ? [] : ALL_NINE_CUES.filter(isAnimatedGraphicOnlyCue);
+    const fallbackCues = hasFfmpeg ? [] : ALL_NINE_CUES.filter(isAnimatedSceneCue);
     for (const cue of fallbackCues) {
       const png = await renderSceneGraphicCanvasPng(cue, defaultTheme, PORTRAIT);
       expect(png).not.toBeNull();
@@ -225,12 +245,15 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
     const specs = await rasterizeSceneGraphics([cue], defaultTheme, PORTRAIT, publicDir);
     expect(specs).toHaveLength(1);
     const spec = specs[0]!;
-    const meta = await sharp(spec.filePath).metadata();
+    const framePng = spec.isVideo
+      ? extractLastFramePng(spec.filePath, join(publicDir, "shot-frame.png"))
+      : spec.filePath;
+    const meta = await sharp(framePng).metadata();
     expect(meta.width).toBe(spec.w);
     expect(meta.height).toBe(spec.h);
     expect(meta.channels).toBe(4);
 
-    const { data, info } = await sharp(spec.filePath)
+    const { data, info } = await sharp(framePng)
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
@@ -256,7 +279,11 @@ describe("ffmpeg scene SVG & sharp rasterizer", () => {
       publicDir,
     );
     expect(specs).toHaveLength(1);
-    const { data, info } = await sharp(specs[0]!.filePath)
+    const titleSpec = specs[0]!;
+    const titleFramePng = titleSpec.isVideo
+      ? extractLastFramePng(titleSpec.filePath, join(publicDir, "title-frame.png"))
+      : titleSpec.filePath;
+    const { data, info } = await sharp(titleFramePng)
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });

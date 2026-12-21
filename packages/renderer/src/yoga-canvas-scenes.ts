@@ -45,19 +45,7 @@ type CanvasComponentRenderer = (ctx: YogaCanvasRenderContext) => number;
 
 const OVER_VIDEO_LAYOUTS = new Set<SceneCue["layout"]>(["lower-third", "full-bleed"]);
 
-const ANIMATED_GRAPHIC_ONLY_COMPONENTS = new Set<SceneComponentId>([
-  "MetricChart",
-  "UploadProgress",
-  "ValidationChecklist",
-  "FlowDiagram",
-  "TerminalMock",
-  "CodeCard",
-  "SplitCompare",
-  "BulletList",
-  "ChatMock",
-  "StrikethroughReveal",
-  "AnnotationSpotlight",
-]);
+const MIN_ANIMATED_CUE_DURATION_SEC = 0.4;
 
 const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, CanvasComponentRenderer>> = {
   TitleCard: drawTitleCard,
@@ -97,10 +85,13 @@ function isRenderableCue(cue: SceneCue): boolean {
   );
 }
 
+export function isAnimatedSceneCue(cue: SceneCue): boolean {
+  if (!isRenderableCue(cue)) return false;
+  return cue.endSec - cue.startSec >= MIN_ANIMATED_CUE_DURATION_SEC;
+}
+
 export function isAnimatedGraphicOnlyCue(cue: SceneCue): boolean {
-  if (!isRenderableCue(cue) || cue.layout !== "graphic-only") return false;
-  if (!ANIMATED_GRAPHIC_ONLY_COMPONENTS.has(cue.component!)) return false;
-  return cue.endSec - cue.startSec >= 0.4;
+  return cue.layout === "graphic-only" && isAnimatedSceneCue(cue);
 }
 
 function snapSlotDim(raw: number, even: boolean): number {
@@ -264,6 +255,7 @@ interface ScenePipeState {
   readonly fps: number;
   readonly animatedFrames: number;
   readonly animSec: number;
+  readonly opaqueBackground: boolean;
   readonly stdin: NodeJS.WritableStream;
   readonly getWriteError: () => Error | undefined;
   readonly image?: Image;
@@ -297,7 +289,7 @@ async function writeSceneFrameAt(state: ScenePipeState, frameIdx: number): Promi
     state.theme,
     state.geo,
     progress,
-    true,
+    state.opaqueBackground,
     state.image,
   );
   if (!state.stdin.write(state.canvas.data())) {
@@ -317,6 +309,7 @@ function openSceneEncoderProcess(
   fps: number,
   tmpPath: string,
   holdTailFrames: number,
+  alpha: boolean,
   opts?: RenderSceneClipOptions,
 ) {
   const bin = resolveFfmpegBin(opts?.ffmpegPath);
@@ -328,6 +321,7 @@ function openSceneEncoderProcess(
     opts?.preset ?? "ultrafast",
     opts?.crf ?? 14,
     holdTailFrames,
+    alpha,
   );
   const proc = spawn(bin, args, {
     stdio: ["pipe", "ignore", "pipe"],
@@ -373,15 +367,18 @@ export async function renderSceneGraphicClip(
     screenshotDataUri,
   );
 
+  const opaqueBackground = cue.layout === "graphic-only";
+  const alpha = !opaqueBackground;
   const schedule = computeSceneFrameSchedule(durationSec, fps);
   const metrics = measureCueLayout(measureCtx, cue, theme, geo, image);
-  const tmpPath = `${resolvedOut}.tmp.${process.pid}.mp4`;
+  const tmpPath = `${resolvedOut}.tmp.${process.pid}.${alpha ? "mov" : "mp4"}`;
   const encoder = openSceneEncoderProcess(
     geo.slotW,
     geo.slotH,
     fps,
     tmpPath,
     schedule.holdTailFrames,
+    alpha,
     opts,
   );
 
@@ -396,6 +393,7 @@ export async function renderSceneGraphicClip(
       fps,
       animatedFrames: schedule.animatedFrames,
       animSec: schedule.animSec,
+      opaqueBackground,
       stdin: encoder.proc.stdin,
       getWriteError: encoder.getWriteError,
       image,

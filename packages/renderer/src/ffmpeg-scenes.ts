@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -6,10 +7,11 @@ import { loadOverlayLibrary } from "@clipyk/core";
 import { IsometricDiagramSchema, type SceneCue, type Theme } from "@clipyk/core/browser";
 import { graphicSlotFor } from "@clipyk/scenes/geometry";
 import { encodeImageFileAsPngDataUri } from "./canvas-svg-utils";
+import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { graphicsOff } from "./graphics-visibility";
 import { renderIsometricDiagramClip } from "./isometric-diagram-render";
 import {
-  isAnimatedGraphicOnlyCue,
+  isAnimatedSceneCue,
   renderSceneGraphicCanvasPng,
   renderSceneGraphicClip,
 } from "./yoga-canvas-scenes";
@@ -29,6 +31,17 @@ export interface FfmpegSceneGraphicSpec {
   entrance?: SceneCue["entrance"];
   transition?: SceneCue["transition"];
   textAnimation?: SceneCue["textAnimation"];
+}
+
+const ffmpegAvailabilityCache = new Map<string, boolean>();
+
+function isFfmpegAvailable(ffmpegBin?: string): boolean {
+  const bin = resolveFfmpegBin(ffmpegBin);
+  const cached = ffmpegAvailabilityCache.get(bin);
+  if (cached !== undefined) return cached;
+  const ok = spawnSync(bin, ["-version"], { stdio: "ignore" }).status === 0;
+  ffmpegAvailabilityCache.set(bin, ok);
+  return ok;
 }
 
 const ENTER_SEC = 0.3;
@@ -221,12 +234,13 @@ async function rasterizeYogaCanvasSceneCue(
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const screenshotDataUri = await resolveCueImageDataUri(cue, publicDir);
   const slot = graphicSlotFor(cue, frame);
-  const animated = isAnimatedGraphicOnlyCue(cue);
+  const animated = isAnimatedSceneCue(cue) && isFfmpegAvailable(ffmpegBin);
   const w = roundSlotDim(slot.w * frame.width, animated);
   const h = roundSlotDim(slot.h * frame.height, animated);
   const durationSec = animated ? Math.max(0.2, cue.endSec - cue.startSec) : undefined;
   const hash = buildCueCacheHash(cue, theme, w, h, screenshotDataUri, durationSec);
-  const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${animated ? "mp4" : "png"}`);
+  const ext = animated ? (cue.layout === "graphic-only" ? "mp4" : "mov") : "png";
+  const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${ext}`);
 
   const ok = await writeCueAsset(
     cue,

@@ -16,6 +16,7 @@ import {
   Align,
   appendMeasuredText,
   type CanvasFontSpec,
+  clamp01,
   type ComputedRect,
   createYogaTextNode,
   Direction,
@@ -38,6 +39,7 @@ import {
   traceRoundedRect,
   withCenteredColumnYoga,
   withEditTransform,
+  withPopTransform,
   withStaggeredEdit,
   withYogaTree,
   wrapTextCanvas,
@@ -568,6 +570,7 @@ export function drawScreenshotFrame({
   width,
   edits,
   image,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { monoFamily } = resolveCanvasFonts(theme);
   const frameW = Math.max(1, width * 0.94);
@@ -575,26 +578,34 @@ export function drawScreenshotFrame({
   const frameH = image ? Math.max(1, Math.round((frameW * 9) / 16)) : 420;
   const rx = theme.radiusPx / 2;
   const label = asString(props.label).trim();
+  const drift = asBoolean(props.kenBurns, false) ? 1 + 0.08 * clamp01(progress) : 1;
 
   if (!isHidden(edits, "src")) {
-    withEditTransform(ctx, edits, "src", frameX + frameW / 2, frameH / 2, () => {
-      drawRoundedRect(ctx, frameX, 0, frameW, frameH, rx, theme.cardBg);
-      if (image) {
+    withPopTransform(ctx, frameX + frameW / 2, frameH / 2, staggerAlpha(progress, 0, 2), () => {
+      withEditTransform(ctx, edits, "src", frameX + frameW / 2, frameH / 2, () => {
+        drawRoundedRect(ctx, frameX, 0, frameW, frameH, rx, theme.cardBg);
         ctx.save();
         traceRoundedRect(ctx, frameX, 0, frameW, frameH, rx);
         ctx.clip();
-        const scale = Math.max(
-          frameW / Math.max(1, image.width),
-          frameH / Math.max(1, image.height),
-        );
-        const dw = image.width * scale;
-        const dh = image.height * scale;
-        ctx.drawImage(image, frameX + (frameW - dw) / 2, (frameH - dh) / 2, dw, dh);
+        if (drift !== 1) {
+          ctx.translate(frameX + frameW / 2, frameH / 2);
+          ctx.scale(drift, drift);
+          ctx.translate(-(frameX + frameW / 2), -frameH / 2);
+        }
+        if (image) {
+          const scale = Math.max(
+            frameW / Math.max(1, image.width),
+            frameH / Math.max(1, image.height),
+          );
+          const dw = image.width * scale;
+          const dh = image.height * scale;
+          ctx.drawImage(image, frameX + (frameW - dw) / 2, (frameH - dh) / 2, dw, dh);
+        } else {
+          drawScreenshotPlaceholder(ctx, theme, frameX, frameW);
+        }
         ctx.restore();
-      } else {
-        drawScreenshotPlaceholder(ctx, theme, frameX, frameW);
-      }
-      drawRoundedRect(ctx, frameX, 0, frameW, frameH, rx, undefined, theme.cardBorder, 2);
+        drawRoundedRect(ctx, frameX, 0, frameW, frameH, rx, undefined, theme.cardBorder, 2);
+      });
     });
   }
 
@@ -610,17 +621,25 @@ export function drawScreenshotFrame({
   const badgeH = 28 * 1.2 + 24;
   const badgeX = Math.min(width - badgeW, frameX + frameW + 8 - badgeW);
   const badgeY = frameH + 20 - badgeH;
-  withEditTransform(ctx, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2, () => {
-    drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 10, theme.cardBg, theme.accent, 2);
-    drawMultilineTextCanvas(ctx, {
-      lines: [labelText],
-      x: badgeX + badgeW / 2,
-      y: badgeY + 12,
-      font: labelFont,
-      lineHeight: 1.2,
-      fill: theme.accent,
-      align: "center",
-    });
-  });
+  withPopTransform(
+    ctx,
+    badgeX + badgeW / 2,
+    badgeY + badgeH / 2,
+    staggerAlpha(progress, 1, 2),
+    () => {
+      withEditTransform(ctx, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2, () => {
+        drawRoundedRect(ctx, badgeX, badgeY, badgeW, badgeH, 10, theme.cardBg, theme.accent, 2);
+        drawMultilineTextCanvas(ctx, {
+          lines: [labelText],
+          x: badgeX + badgeW / 2,
+          y: badgeY + 12,
+          font: labelFont,
+          lineHeight: 1.2,
+          fill: theme.accent,
+          align: "center",
+        });
+      });
+    },
+  );
   return Math.max(frameH, badgeY + badgeH);
 }

@@ -32,6 +32,8 @@ import {
   staggerAlpha,
   withCenteredColumnYoga,
   withEditTransform,
+  withPopTransform,
+  withRiseTransform,
   withStaggeredEdit,
   withYogaTree,
   type YogaNode,
@@ -47,7 +49,14 @@ function badgeToneColor(tone: string, theme: Theme): string {
   return (BADGE_TONE_COLOR[tone] ?? ((t: Theme) => t.accent))(theme);
 }
 
-type IconPainter = (ctx: SKRSContext2D, cx: number, cy: number, x: number, y: number, color: string) => void;
+type IconPainter = (
+  ctx: SKRSContext2D,
+  cx: number,
+  cy: number,
+  x: number,
+  y: number,
+  color: string,
+) => void;
 
 const BADGE_ICON_PAINTERS: Readonly<Record<string, IconPainter>> = {
   nextjs: (ctx, cx, cy) => {
@@ -69,11 +78,43 @@ const BADGE_ICON_PAINTERS: Readonly<Record<string, IconPainter>> = {
     ctx.stroke();
   },
   convex: (ctx, cx, _cy, _x, y, color) => {
-    drawPolygonPath(ctx, [[cx, y], [cx + 16, y + 9], [cx + 16, y + 27], [cx, y + 36], [cx - 16, y + 27], [cx - 16, y + 9]], undefined, color, 2.4);
-    drawPolygonPath(ctx, [[cx, y + 8], [cx + 9, y + 13], [cx + 9, y + 23], [cx, y + 28], [cx - 9, y + 23], [cx - 9, y + 13]], color);
+    drawPolygonPath(
+      ctx,
+      [
+        [cx, y],
+        [cx + 16, y + 9],
+        [cx + 16, y + 27],
+        [cx, y + 36],
+        [cx - 16, y + 27],
+        [cx - 16, y + 9],
+      ],
+      undefined,
+      color,
+      2.4,
+    );
+    drawPolygonPath(
+      ctx,
+      [
+        [cx, y + 8],
+        [cx + 9, y + 13],
+        [cx + 9, y + 23],
+        [cx, y + 28],
+        [cx - 9, y + 23],
+        [cx - 9, y + 13],
+      ],
+      color,
+    );
   },
   vercel: (ctx, cx, _cy, _x, y, color) => {
-    drawPolygonPath(ctx, [[cx, y + 2], [cx + 17, y + 32], [cx - 17, y + 32]], color);
+    drawPolygonPath(
+      ctx,
+      [
+        [cx, y + 2],
+        [cx + 17, y + 32],
+        [cx - 17, y + 32],
+      ],
+      color,
+    );
   },
   database: (ctx, cx, _cy, _x, y) => {
     ctx.beginPath();
@@ -111,7 +152,13 @@ const BADGE_ICON_PAINTERS: Readonly<Record<string, IconPainter>> = {
   },
 };
 
-function drawBadgeVectorIcon(ctx: SKRSContext2D, icon: string, cx: number, cy: number, color: string): void {
+function drawBadgeVectorIcon(
+  ctx: SKRSContext2D,
+  icon: string,
+  cx: number,
+  cy: number,
+  color: string,
+): void {
   const x = cx - 18;
   const y = cy - 18;
   ctx.save();
@@ -124,7 +171,22 @@ function drawBadgeVectorIcon(ctx: SKRSContext2D, icon: string, cx: number, cy: n
   if (painter) {
     painter(ctx, cx, cy, x, y, color);
   } else {
-    drawPolygonPath(ctx, [[cx, y + 2], [cx + 4, y + 12], [cx + 14, y + 16], [cx + 4, y + 20], [cx, y + 30], [cx - 4, y + 20], [cx - 14, y + 16], [cx - 4, y + 12]], undefined, color, 2.4);
+    drawPolygonPath(
+      ctx,
+      [
+        [cx, y + 2],
+        [cx + 4, y + 12],
+        [cx + 14, y + 16],
+        [cx + 4, y + 20],
+        [cx, y + 30],
+        [cx - 4, y + 20],
+        [cx - 14, y + 16],
+        [cx - 4, y + 12],
+      ],
+      undefined,
+      color,
+      2.4,
+    );
   }
   ctx.restore();
 }
@@ -148,7 +210,13 @@ function drawBadgeIconBox(
 }
 
 export function drawTechBadge({
-  ctx, props, theme, width, edits, image,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  image,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const icon = asString(props.icon) || "sparkles";
@@ -182,19 +250,69 @@ export function drawTechBadge({
 
     const textCol = createCenteredTextColumn(4);
     pillNode.insertChild(textCol, pillNode.getChildCount());
-    const titleMeasured = appendMeasuredText(textCol, ctx, title, titleFont, 1.05, textMaxW, !isHidden(edits, "title"));
-    const subMeasured = appendMeasuredText(textCol, ctx, subtitle, subFont, 1.15, textMaxW, !isHidden(edits, "subtitle"));
+    const titleMeasured = appendMeasuredText(
+      textCol,
+      ctx,
+      title,
+      titleFont,
+      1.05,
+      textMaxW,
+      !isHidden(edits, "title"),
+    );
+    const subMeasured = appendMeasuredText(
+      textCol,
+      ctx,
+      subtitle,
+      subFont,
+      1.15,
+      textMaxW,
+      !isHidden(edits, "subtitle"),
+    );
 
     root.calculateLayout(width, undefined, Direction.LTR);
     const pr = getYogaRect(pillNode);
-    drawRoundedRect(ctx, pr.left, pr.top, pr.width, pr.height, theme.radiusPx, theme.cardBg, accent, 2.5);
-    drawBadgeIconBox(ctx, edits, iconNode, pr, icon, accent, image);
+    const cardAlpha = staggerAlpha(progress, 0, 2);
+    const subAlpha = staggerAlpha(progress, 1, 2);
+    withPopTransform(ctx, pr.left + pr.width / 2, pr.top + pr.height / 2, cardAlpha, () => {
+      drawRoundedRect(
+        ctx,
+        pr.left,
+        pr.top,
+        pr.width,
+        pr.height,
+        theme.radiusPx,
+        theme.cardBg,
+        accent,
+        2.5,
+      );
+      drawBadgeIconBox(ctx, edits, iconNode, pr, icon, accent, image);
 
-    const tr = getYogaRect(textCol, pr.left, pr.top);
-    drawMeasuredTextGroup(ctx, edits, tr.left, tr.top, [
-      { measured: titleMeasured, editId: "title", font: titleFont, lineHeight: 1.05, fill: theme.fg, align: "left" },
-      { measured: subMeasured, editId: "subtitle", font: subFont, lineHeight: 1.15, fill: theme.muted, align: "left" },
-    ]);
+      const tr = getYogaRect(textCol, pr.left, pr.top);
+      drawMeasuredTextNode(ctx, {
+        measured: titleMeasured,
+        editId: "title",
+        font: titleFont,
+        lineHeight: 1.05,
+        fill: theme.fg,
+        align: "left",
+        edits,
+        offsetX: tr.left,
+        offsetY: tr.top,
+      });
+      withRiseTransform(ctx, subAlpha, 16, () => {
+        drawMeasuredTextNode(ctx, {
+          measured: subMeasured,
+          editId: "subtitle",
+          font: subFont,
+          lineHeight: 1.15,
+          fill: theme.muted,
+          align: "left",
+          edits,
+          offsetX: tr.left,
+          offsetY: tr.top,
+        });
+      });
+    });
   });
 }
 
@@ -215,7 +333,10 @@ function drawChecklistStatusPill(
   });
 }
 
-function checklistStateStyle(state: string, theme: Theme): { readonly color: string; readonly glyph: string; readonly textColor: string } {
+function checklistStateStyle(
+  state: string,
+  theme: Theme,
+): { readonly color: string; readonly glyph: string; readonly textColor: string } {
   if (state === "cross") return { color: theme.danger, glyph: "✗", textColor: theme.muted };
   if (state === "pending") return { color: theme.muted, glyph: "○", textColor: theme.fg };
   return { color: theme.success, glyph: "✓", textColor: theme.fg };
@@ -227,36 +348,87 @@ function drawChecklistRow(
   theme: Theme,
   displayFamily: string,
   rowRx: number,
-  item: { readonly editId: string; readonly text: string; readonly state: string; readonly node: YogaNode },
+  item: {
+    readonly editId: string;
+    readonly text: string;
+    readonly state: string;
+    readonly node: YogaNode;
+  },
   alpha: number,
 ): void {
   const rr = getYogaRect(item.node);
   const style = checklistStateStyle(item.state, theme);
-  const textSize = fitFontSizeToWidth(ctx, item.text, Math.max(80, rr.width - 92), 32, 18, { family: displayFamily, weight: 700 });
-  withStaggeredEdit(ctx, edits, item.editId, rr.left + rr.width / 2, rr.top + rr.height / 2, alpha, () => {
-    drawRoundedRect(ctx, rr.left, rr.top, rr.width, rr.height, rowRx, "rgba(255,255,255,0.04)", theme.cardBorder, 1.5);
-    const cy = rr.top + rr.height / 2;
-    ctx.strokeStyle = style.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(rr.left + 40, cy, 19, 0, Math.PI * 2);
-    ctx.stroke();
-    drawTextLine(ctx, style.glyph, rr.left + 40, cy + 8, { family: displayFamily, size: 22, weight: 900 }, style.color, "center");
-    drawTextLine(ctx, item.text, rr.left + 76, cy + textSize * 0.36, { family: displayFamily, size: textSize, weight: 700 }, style.textColor, "left");
+  const textSize = fitFontSizeToWidth(ctx, item.text, Math.max(80, rr.width - 92), 32, 18, {
+    family: displayFamily,
+    weight: 700,
   });
+  withStaggeredEdit(
+    ctx,
+    edits,
+    item.editId,
+    rr.left + rr.width / 2,
+    rr.top + rr.height / 2,
+    alpha,
+    () => {
+      drawRoundedRect(
+        ctx,
+        rr.left,
+        rr.top,
+        rr.width,
+        rr.height,
+        rowRx,
+        "rgba(255,255,255,0.04)",
+        theme.cardBorder,
+        1.5,
+      );
+      const cy = rr.top + rr.height / 2;
+      ctx.strokeStyle = style.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(rr.left + 40, cy, 19, 0, Math.PI * 2);
+      ctx.stroke();
+      drawTextLine(
+        ctx,
+        style.glyph,
+        rr.left + 40,
+        cy + 8,
+        { family: displayFamily, size: 22, weight: 900 },
+        style.color,
+        "center",
+      );
+      drawTextLine(
+        ctx,
+        item.text,
+        rr.left + 76,
+        cy + textSize * 0.36,
+        { family: displayFamily, size: textSize, weight: 700 },
+        style.textColor,
+        "left",
+      );
+    },
+  );
 }
 
 function readChecklistItems(props: Readonly<Record<string, unknown>>, edits: ElementEdits) {
   return asArray(props.items)
     .map((raw, idx) => {
       const rec = asRecord(raw);
-      return { editId: `item-${idx}`, text: asString(rec.text).trim(), state: asString(rec.state) || "check" };
+      return {
+        editId: `item-${idx}`,
+        text: asString(rec.text).trim(),
+        state: asString(rec.state) || "check",
+      };
     })
     .filter((item) => !isHidden(edits, item.editId));
 }
 
 export function drawValidationChecklist({
-  ctx, props, theme, width, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const titleUpper = asString(props.title).trim().toUpperCase();
@@ -269,7 +441,11 @@ export function drawValidationChecklist({
   const titleMaxW = Math.max(80, cardW - padX * 2 - (showStatus ? pillW + 18 : 0));
   const titleFont: CanvasFontSpec = {
     family: displayFamily,
-    size: fitFontSizeToWidth(ctx, titleUpper, titleMaxW, 34, 16, { family: displayFamily, weight: 900, letterSpacingEm: 0.04 }),
+    size: fitFontSizeToWidth(ctx, titleUpper, titleMaxW, 34, 16, {
+      family: displayFamily,
+      weight: 900,
+      letterSpacingEm: 0.04,
+    }),
     weight: 900,
     letterSpacingEm: 0.04,
   };
@@ -282,7 +458,15 @@ export function drawValidationChecklist({
     headerNode.setMargin(Edge.Bottom, 6);
     root.insertChild(headerNode, 0);
 
-    const titleMeasured = appendMeasuredText(headerNode, ctx, titleUpper, titleFont, 1.15, titleMaxW, !isHidden(edits, "title"));
+    const titleMeasured = appendMeasuredText(
+      headerNode,
+      ctx,
+      titleUpper,
+      titleFont,
+      1.15,
+      titleMaxW,
+      !isHidden(edits, "title"),
+    );
     const pillNode = showStatus ? Yoga.Node.create() : null;
     if (pillNode) {
       pillNode.setWidth(pillW);
@@ -307,7 +491,17 @@ export function drawValidationChecklist({
     drawCardFrame(ctx, cardW, totalH, theme);
 
     const hr = getYogaRect(headerNode);
-    drawMeasuredTextNode(ctx, { measured: titleMeasured, edits, editId: "title", offsetX: hr.left, offsetY: hr.top, font: titleFont, lineHeight: 1.15, fill: theme.fg, align: "left" });
+    drawMeasuredTextNode(ctx, {
+      measured: titleMeasured,
+      edits,
+      editId: "title",
+      offsetX: hr.left,
+      offsetY: hr.top,
+      font: titleFont,
+      lineHeight: 1.15,
+      fill: theme.fg,
+      align: "left",
+    });
     drawChecklistStatusPill(ctx, edits, theme, pillNode, hr, status, statusFont);
 
     const dr = getYogaRect(dividerNode);
@@ -315,7 +509,15 @@ export function drawValidationChecklist({
 
     const rowRx = Math.max(10, theme.radiusPx / 2);
     rowNodes.forEach((item, idx) => {
-      drawChecklistRow(ctx, edits, theme, displayFamily, rowRx, item, staggerAlpha(progress, idx, rowNodes.length));
+      drawChecklistRow(
+        ctx,
+        edits,
+        theme,
+        displayFamily,
+        rowRx,
+        item,
+        staggerAlpha(progress, idx, rowNodes.length),
+      );
     });
     return totalH;
   });
@@ -328,8 +530,12 @@ function drawUploadBar(ctx: SKRSContext2D, barNode: YogaNode, pct: number, barCo
 }
 
 function readUploadMeta(props: Readonly<Record<string, unknown>>, progress: number, theme: Theme) {
-  const rawPct = typeof props.percent === "number" && Number.isFinite(props.percent) ? props.percent : 100;
-  const pct = Math.round(Math.max(0, Math.min(100, Math.round(rawPct))) * (progress >= 0.999 ? 1 : easeOutCubic(progress)));
+  const rawPct =
+    typeof props.percent === "number" && Number.isFinite(props.percent) ? props.percent : 100;
+  const pct = Math.round(
+    Math.max(0, Math.min(100, Math.round(rawPct))) *
+      (progress >= 0.999 ? 1 : easeOutCubic(progress)),
+  );
   const done = pct >= 100;
   return {
     title: asString(props.title).trim(),
@@ -342,7 +548,12 @@ function readUploadMeta(props: Readonly<Record<string, unknown>>, progress: numb
 }
 
 export function drawUploadProgress({
-  ctx, props, theme, width, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const { title, subtitle, status, pct, done, barColor } = readUploadMeta(props, progress, theme);
@@ -367,15 +578,47 @@ export function drawUploadProgress({
     topRow.insertChild(titleCol, 0);
 
     const maxTitleW = Math.max(80, cardW - padX * 2 - 120);
-    const titleMeasured = appendMeasuredText(titleCol, ctx, title, titleFont, 1.1, maxTitleW, !isHidden(edits, "title"));
-    const subMeasured = appendMeasuredText(titleCol, ctx, subtitle, subFont, 1.15, maxTitleW, !isHidden(edits, "subtitle"));
-    const pctMeasured = appendMeasuredText(topRow, ctx, `${pct}%`, pctFont, 1.05, undefined, !isHidden(edits, "percent"));
+    const titleMeasured = appendMeasuredText(
+      titleCol,
+      ctx,
+      title,
+      titleFont,
+      1.1,
+      maxTitleW,
+      !isHidden(edits, "title"),
+    );
+    const subMeasured = appendMeasuredText(
+      titleCol,
+      ctx,
+      subtitle,
+      subFont,
+      1.15,
+      maxTitleW,
+      !isHidden(edits, "subtitle"),
+    );
+    const pctMeasured = appendMeasuredText(
+      topRow,
+      ctx,
+      `${pct}%`,
+      pctFont,
+      1.05,
+      undefined,
+      !isHidden(edits, "percent"),
+    );
 
     const barNode = Yoga.Node.create();
     barNode.setHeight(22);
     root.insertChild(barNode, 1);
 
-    const statusMeasured = appendMeasuredText(root, ctx, status, statusFont, 1.15, cardW - padX * 2, !isHidden(edits, "status"));
+    const statusMeasured = appendMeasuredText(
+      root,
+      ctx,
+      status,
+      statusFont,
+      1.15,
+      cardW - padX * 2,
+      !isHidden(edits, "status"),
+    );
 
     root.calculateLayout(cardW, undefined, Direction.LTR);
     const totalH = root.getComputedHeight();
@@ -384,17 +627,53 @@ export function drawUploadProgress({
     const tr = getYogaRect(topRow);
     const cr = getYogaRect(titleCol, tr.left, tr.top);
     drawMeasuredTextGroup(ctx, edits, cr.left, cr.top, [
-      { measured: titleMeasured, editId: "title", font: titleFont, lineHeight: 1.1, fill: theme.fg, align: "left" },
-      { measured: subMeasured, editId: "subtitle", font: subFont, lineHeight: 1.15, fill: theme.muted, align: "left" },
+      {
+        measured: titleMeasured,
+        editId: "title",
+        font: titleFont,
+        lineHeight: 1.1,
+        fill: theme.fg,
+        align: "left",
+      },
+      {
+        measured: subMeasured,
+        editId: "subtitle",
+        font: subFont,
+        lineHeight: 1.15,
+        fill: theme.muted,
+        align: "left",
+      },
     ]);
-    drawMeasuredTextNode(ctx, { measured: pctMeasured, edits, editId: "percent", offsetX: tr.left, offsetY: tr.top, font: pctFont, lineHeight: 1.05, fill: barColor, align: "right" });
+    drawMeasuredTextNode(ctx, {
+      measured: pctMeasured,
+      edits,
+      editId: "percent",
+      offsetX: tr.left,
+      offsetY: tr.top,
+      font: pctFont,
+      lineHeight: 1.05,
+      fill: barColor,
+      align: "right",
+    });
     drawUploadBar(ctx, barNode, pct, barColor);
-    drawMeasuredTextNode(ctx, { measured: statusMeasured, edits, editId: "status", offsetX: 0, offsetY: 0, font: statusFont, lineHeight: 1.15, fill: done ? theme.success : theme.muted, align: "left" });
+    drawMeasuredTextNode(ctx, {
+      measured: statusMeasured,
+      edits,
+      editId: "status",
+      offsetX: 0,
+      offsetY: 0,
+      font: statusFont,
+      lineHeight: 1.15,
+      fill: done ? theme.success : theme.muted,
+      align: "left",
+    });
     return totalH;
   });
 }
 
-const CODE_LINE_COLORS: Readonly<Record<string, (theme: Theme) => { readonly bg: string; readonly fg: string }>> = {
+const CODE_LINE_COLORS: Readonly<
+  Record<string, (theme: Theme) => { readonly bg: string; readonly fg: string }>
+> = {
   added: (theme) => ({ bg: "rgba(95, 191, 119, 0.14)", fg: theme.success }),
   removed: (theme) => ({ bg: "rgba(255, 92, 92, 0.14)", fg: theme.danger }),
   highlight: (theme) => ({ bg: "rgba(255, 225, 77, 0.14)", fg: theme.accent }),
@@ -405,7 +684,12 @@ function codeLineColors(kind: string, theme: Theme): { readonly bg: string; read
 }
 
 export function drawCodeCard({
-  ctx, props, theme, width, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { monoFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title).trim();
@@ -418,7 +702,11 @@ export function drawCodeCard({
   const visibleLines = asArray(props.lines)
     .map((raw, idx) => {
       const rec = asRecord(raw);
-      return { editId: `line-${idx}`, text: asString(rec.text), kind: asString(rec.kind) || "plain" };
+      return {
+        editId: `line-${idx}`,
+        text: asString(rec.text),
+        kind: asString(rec.kind) || "plain",
+      };
     })
     .filter((entry) => !isHidden(edits, entry.editId));
 
@@ -447,12 +735,28 @@ export function drawCodeCard({
       drawTrafficLights(ctx, padX + 6, 38, 20, 6, ["#FF5F56", "#FFBD2E", "#27C93F"]);
       if (title && !isHidden(edits, "title")) {
         withEditTransform(ctx, edits, "title", padX + 120, 38, () => {
-          drawTextLine(ctx, title, padX + 64, 45, { family: monoFamily, size: 22, weight: 700 }, theme.fg, "left");
+          drawTextLine(
+            ctx,
+            title,
+            padX + 64,
+            45,
+            { family: monoFamily, size: 22, weight: 700 },
+            theme.fg,
+            "left",
+          );
         });
       }
       if (language && !isHidden(edits, "language")) {
         withEditTransform(ctx, edits, "language", cardW - padX - 24, 38, () => {
-          drawTextLine(ctx, language.toUpperCase(), cardW - padX, 44, { family: monoFamily, size: 18, weight: 800 }, theme.accent, "right");
+          drawTextLine(
+            ctx,
+            language.toUpperCase(),
+            cardW - padX,
+            44,
+            { family: monoFamily, size: 18, weight: 800 },
+            theme.accent,
+            "right",
+          );
         });
       }
       drawHorizontalDivider(ctx, padX, cardW - padX, 64, theme.cardBorder, 1);
@@ -463,7 +767,8 @@ export function drawCodeCard({
       const lr = getYogaRect(entry.node);
       const colors = codeLineColors(entry.kind, theme);
       withStaggeredEdit(ctx, edits, entry.editId, cardW / 2, lr.top + lr.height / 2, alpha, () => {
-        if (colors.bg !== "transparent") drawRoundedRect(ctx, lr.left, lr.top, lr.width, lr.height, 10, colors.bg);
+        if (colors.bg !== "transparent")
+          drawRoundedRect(ctx, lr.left, lr.top, lr.width, lr.height, 10, colors.bg);
         drawTextLine(ctx, entry.text, lr.left + 14, lr.top + 35, codeFont, colors.fg, "left");
       });
     });

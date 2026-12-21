@@ -52,12 +52,9 @@ export function buildFfmpegRawPipeArgs(
   preset = "veryfast",
   crf = 18,
   holdTailFrames = 0,
+  alpha = false,
 ): string[] {
-  const holdArgs =
-    holdTailFrames > 0
-      ? ["-vf", `format=yuv420p,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
-      : [];
-  return [
+  const inputArgs = [
     "-y",
     "-f",
     "rawvideo",
@@ -71,6 +68,20 @@ export function buildFfmpegRawPipeArgs(
     String(fps),
     "-i",
     "pipe:0",
+  ];
+  if (alpha) {
+    const holdArgs =
+      holdTailFrames > 0
+        ? ["-vf", `format=argb,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
+        : [];
+    return [...inputArgs, ...holdArgs, "-c:v", "qtrle", "-pix_fmt", "argb", outPath];
+  }
+  const holdArgs =
+    holdTailFrames > 0
+      ? ["-vf", `format=yuv420p,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
+      : [];
+  return [
+    ...inputArgs,
     ...holdArgs,
     "-c:v",
     "libx264",

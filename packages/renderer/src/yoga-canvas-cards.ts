@@ -37,6 +37,8 @@ import {
   staggerAlpha,
   withCenteredColumnYoga,
   withEditTransform,
+  withPopTransform,
+  withRiseTransform,
   withStaggeredEdit,
   type YogaNode,
 } from "./yoga-canvas-primitives";
@@ -125,6 +127,7 @@ export function drawTitleCard({
   theme,
   width,
   edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const specs = buildTitleSpecs(props, theme, edits, displayFamily);
@@ -142,7 +145,12 @@ export function drawTitleCard({
       align: "center" as const,
     }));
     root.calculateLayout(width, undefined, Direction.LTR);
-    drawMeasuredTextGroup(ctx, edits, 0, 0, items);
+    items.forEach((item, idx) => {
+      const alpha = staggerAlpha(progress, idx, items.length);
+      withRiseTransform(ctx, alpha, idx === 0 ? 24 : 36, () => {
+        drawMeasuredTextNode(ctx, { ...item, edits, offsetX: 0, offsetY: 0 });
+      });
+    });
   });
 }
 
@@ -153,25 +161,33 @@ function drawStatCaptionPill(
   capPillNode: YogaNode | null,
   capMeasured: MeasuredYogaText | null,
   capFont: CanvasFontSpec,
+  progress: number,
 ): void {
   if (!capPillNode || !capMeasured) return;
   const pr = getYogaRect(capPillNode);
   const tr = getYogaRect(capMeasured.node, pr.left, pr.top);
-  withEditTransform(ctx, edits, "caption", pr.left + pr.width / 2, pr.top + pr.height / 2, () => {
-    drawFramedTextBox(
-      ctx,
-      pr,
-      { radius: theme.radiusPx / 2, fill: theme.cardBg, stroke: theme.cardBorder, strokeWidth: 2 },
-      {
-        lines: capMeasured.getLines(),
-        x: pr.left + pr.width / 2,
-        y: tr.top,
-        font: capFont,
-        lineHeight: 1.2,
-        fill: theme.fg,
-        align: "center",
-      },
-    );
+  withRiseTransform(ctx, progress, 24, () => {
+    withEditTransform(ctx, edits, "caption", pr.left + pr.width / 2, pr.top + pr.height / 2, () => {
+      drawFramedTextBox(
+        ctx,
+        pr,
+        {
+          radius: theme.radiusPx / 2,
+          fill: theme.cardBg,
+          stroke: theme.cardBorder,
+          strokeWidth: 2,
+        },
+        {
+          lines: capMeasured.getLines(),
+          x: pr.left + pr.width / 2,
+          y: tr.top,
+          font: capFont,
+          lineHeight: 1.2,
+          fill: theme.fg,
+          align: "center",
+        },
+      );
+    });
   });
 }
 
@@ -184,6 +200,7 @@ interface CardFramePaint {
   readonly stroke: string;
   readonly strokeWidth: number;
   readonly items: Parameters<typeof drawMeasuredTextGroup>[4];
+  readonly popProgress?: number;
 }
 
 function paintCardFrame(
@@ -193,22 +210,37 @@ function paintCardFrame(
 ): ComputedRect {
   frame.root.calculateLayout(frame.width, undefined, Direction.LTR);
   const cr = getYogaRect(frame.cardNode);
-  drawRoundedRect(
+  withPopTransform(
     ctx,
-    cr.left,
-    cr.top,
-    cr.width,
-    cr.height,
-    frame.radius,
-    frame.fill,
-    frame.stroke,
-    frame.strokeWidth,
+    cr.left + cr.width / 2,
+    cr.top + cr.height / 2,
+    frame.popProgress ?? 1,
+    () => {
+      drawRoundedRect(
+        ctx,
+        cr.left,
+        cr.top,
+        cr.width,
+        cr.height,
+        frame.radius,
+        frame.fill,
+        frame.stroke,
+        frame.strokeWidth,
+      );
+      drawMeasuredTextGroup(ctx, edits, cr.left, cr.top, frame.items);
+    },
   );
-  drawMeasuredTextGroup(ctx, edits, cr.left, cr.top, frame.items);
   return cr;
 }
 
-export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRenderContext): number {
+export function drawStatCard({
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  progress,
+}: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const stat = {
     cardW: Math.max(1, width - 60),
@@ -292,6 +324,7 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
       fill,
       stroke,
       strokeWidth: 2,
+      popProgress: staggerAlpha(progress, 0, 2),
       items: [
         {
           measured: labelMeasured,
@@ -311,7 +344,15 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
         },
       ],
     });
-    drawStatCaptionPill(ctx, edits, theme, capPillNode, capMeasured, capFont);
+    drawStatCaptionPill(
+      ctx,
+      edits,
+      theme,
+      capPillNode,
+      capMeasured,
+      capFont,
+      staggerAlpha(progress, 1, 2),
+    );
   });
 }
 
