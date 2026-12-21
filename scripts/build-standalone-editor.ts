@@ -173,33 +173,48 @@ function encodeWallpapers(publicDir: string): Record<string, string> {
   return map;
 }
 
+const PROXY_PROFILES = {
+  compact: {
+    vf: "scale='if(gt(iw,ih),-2,min(iw,320))':'if(gt(iw,ih),min(ih,320),-2)'",
+    videoExtra: ["-r", "15"],
+    preset: "veryfast",
+    crf: "34",
+    audioArgs: ["-ac", "1", "-b:a", "48k", "-ar", "22050"],
+  },
+  standard: {
+    vf: "scale='if(gt(iw,ih),-2,min(iw,480))':'if(gt(iw,ih),min(ih,480),-2)'",
+    videoExtra: [] as string[],
+    preset: "fast",
+    crf: "24",
+    audioArgs: ["-b:a", "128k", "-ar", "44100"],
+  },
+} as const;
+
 function transcodePreviewProxy(videoPath: string, compact: boolean): string {
   const tmp = mkdtempSync(join(tmpdir(), "clipyk-proxy-"));
   try {
     const dst = join(tmp, "preview.mp4");
-    const vf = compact
-      ? "scale='if(gt(iw,ih),-2,min(iw,320))':'if(gt(iw,ih),min(ih,320),-2)'"
-      : "scale='if(gt(iw,ih),-2,min(iw,480))':'if(gt(iw,ih),min(ih,480),-2)'";
+    const profile = PROXY_PROFILES[compact ? "compact" : "standard"];
     const args = [
       "-y",
       "-i",
       videoPath,
       "-vf",
-      vf,
-      ...(compact ? ["-r", "15"] : []),
+      profile.vf,
+      ...profile.videoExtra,
       "-c:v",
       "libx264",
       "-preset",
-      compact ? "veryfast" : "fast",
+      profile.preset,
       "-crf",
-      compact ? "34" : "24",
+      profile.crf,
       "-pix_fmt",
       "yuv420p",
       "-movflags",
       "+faststart",
       "-c:a",
       "aac",
-      ...(compact ? ["-ac", "1", "-b:a", "48k", "-ar", "22050"] : ["-b:a", "128k", "-ar", "44100"]),
+      ...profile.audioArgs,
       dst,
       "-loglevel",
       "error",
