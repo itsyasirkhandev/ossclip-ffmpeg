@@ -204,6 +204,17 @@ function depsChanged(prev: readonly unknown[], next: readonly unknown[]): boolea
   return false;
 }
 
+function remeasureIfOpen<T extends HTMLElement>(
+  open: boolean,
+  el: T | null,
+  measure: (el: T) => PopoverPositionResult | null,
+  setPos: (pos: PopoverPositionResult) => void,
+): void {
+  if (!open || !el) return;
+  const next = measure(el);
+  if (next) setPos(next);
+}
+
 export function usePopoverMeasure<T extends HTMLElement>(
   elRef: React.RefObject<T | null>,
   options: {
@@ -258,9 +269,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
   useLayoutEffect(() => {
     if (!depsChanged(prevDepsRef.current, deps)) return;
     prevDepsRef.current = deps;
-    const target = options.open ? elRef.current : null;
-    const next = target ? measureRef.current(target) : null;
-    if (next) setPos(next);
+    remeasureIfOpen(options.open, elRef.current, measureRef.current, setPos);
   }, [deps, elRef, options.open]);
 
   return pos;

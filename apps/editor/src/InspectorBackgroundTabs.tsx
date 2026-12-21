@@ -487,19 +487,7 @@ const BackgroundImageTab: React.FC<
         if (file) uploadBackground(file);
       }}
       onClick={() => document.getElementById("frame-image-input")?.click()}
-      style={{
-        width: "100%",
-        border: dragging ? "2px dashed var(--accent-select)" : "2px dashed rgba(91, 140, 255, 0.4)",
-        borderRadius: 12,
-        padding: "24px 16px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: 8,
-        cursor: "pointer",
-        background: dragging ? "rgba(91, 140, 255, 0.12)" : "rgba(91, 140, 255, 0.04)",
-      }}
+      style={imageDropzoneStyle(dragging)}
     >
       <div
         style={{
