@@ -4,6 +4,7 @@ import { writeFile } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import { parseFfmpegProgress } from "@clipyk/core";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
+import { resolveNativeVideoEncoder } from "./ffmpeg-encoder";
 import { defaultTheme, frameGeometry } from "@clipyk/core/browser";
 import {
   captionThemeFor,
@@ -20,11 +21,7 @@ import {
 } from "@clipyk/scenes";
 import type { CoverCompProps } from "./CoverComposition";
 import type { ProductionCompProps } from "./ProductionComposition";
-import {
-  renderWatermarkPng,
-  resolveCoverInVideoSpec,
-  writeColorGradeLut,
-} from "./ffmpeg-effects";
+import { renderWatermarkPng, resolveCoverInVideoSpec, writeColorGradeLut } from "./ffmpeg-effects";
 import {
   buildFfmpegFilterGraph,
   buildFfmpegRenderArgs,
@@ -37,11 +34,7 @@ import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
 import { assFilterExpr } from "./ffmpeg-filtergraph-post";
-import {
-  generateAssSubtitles,
-  generateCoverAss,
-  resolveCaptionFontsDir,
-} from "./ffmpeg-subtitles";
+import { generateAssSubtitles, generateCoverAss, resolveCaptionFontsDir } from "./ffmpeg-subtitles";
 import { rasterizeSvgOverlays } from "./ffmpeg-svg";
 import { ensureFrameAssets } from "./frame-assets";
 import type { RenderJobOptions } from "./render-options";
@@ -115,7 +108,14 @@ function resolveOverlayRect(
 ) {
   if (cue.rect) return cue.rect;
   if (cue.look === "card") return cardRect(frameSize);
-  const box = overlayBoxForCue(cue, fps, frameSize, geom.captionTopAt, geom.graphicRectAt, geom.captionBottomAt);
+  const box = overlayBoxForCue(
+    cue,
+    fps,
+    frameSize,
+    geom.captionTopAt,
+    geom.graphicRectAt,
+    geom.captionBottomAt,
+  );
   return overlayFits(box, frameSize) ? box : null;
 }
 
@@ -181,7 +181,11 @@ async function prepareAssFile(
   height: number,
   cardWindows: ReadonlyArray<{ start: number; end: number }>,
 ): Promise<{ assPath: string | null; assFontsDir?: string }> {
-  if (!showCaptions(props.captionsHidden) || !props.captionLines || props.captionLines.length === 0) {
+  if (
+    !showCaptions(props.captionsHidden) ||
+    !props.captionLines ||
+    props.captionLines.length === 0
+  ) {
     return { assPath: null };
   }
   const assPath = join(publicDir, "subtitles.ass");
@@ -242,7 +246,11 @@ async function prepareStageLayoutSpec(
 ): Promise<FfmpegStageLayoutSpec | undefined> {
   const cues = props.sceneCues ?? [];
   if (!needsStageLayoutGraph(cues)) return undefined;
-  const pipMaskPaths = await preparePipMasks(cues, { width: stageWidth, height: stageHeight }, publicDir);
+  const pipMaskPaths = await preparePipMasks(
+    cues,
+    { width: stageWidth, height: stageHeight },
+    publicDir,
+  );
   return {
     cues,
     themeBg: props.theme?.bg ?? defaultTheme.bg,
@@ -352,18 +360,32 @@ async function prepareRenderInputs(
     return validGrade ? writeColorGradeLut(validGrade, opts.publicDir) : Promise.resolve(null);
   };
 
-  const [assRes, concatScriptPath, frame, overlaySpecs, sceneGraphics, colorGradeLutPath, watermark] =
-    await Promise.all([
-      prepareAssFile(props, opts.publicDir, width, height, cardWindows),
-      prepareConcatScript(inputVideo, spans, opts.publicDir),
-      prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
-      rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
-      rasterizeSceneGraphics(props.sceneCues ?? [], theme, { width, height }, opts.publicDir, props.graphicsHidden, ffmpegBin),
-      resolveColorGradeLutPath(),
-      showWatermark(props.watermark)
-        ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
-        : Promise.resolve(undefined),
-    ]);
+  const [
+    assRes,
+    concatScriptPath,
+    frame,
+    overlaySpecs,
+    sceneGraphics,
+    colorGradeLutPath,
+    watermark,
+  ] = await Promise.all([
+    prepareAssFile(props, opts.publicDir, width, height, cardWindows),
+    prepareConcatScript(inputVideo, spans, opts.publicDir),
+    prepareFrameSpec(props, opts.publicDir, width, height, ffmpegBin),
+    rasterizeSvgOverlays(rawOverlaySpecs, opts.publicDir),
+    rasterizeSceneGraphics(
+      props.sceneCues ?? [],
+      theme,
+      { width, height },
+      opts.publicDir,
+      props.graphicsHidden,
+      ffmpegBin,
+    ),
+    resolveColorGradeLutPath(),
+    showWatermark(props.watermark)
+      ? renderWatermarkPng(theme, { width, height }, opts.publicDir)
+      : Promise.resolve(undefined),
+  ]);
 
   const stageW = frame ? frame.geometry.content.width : width;
   const stageH = frame ? frame.geometry.content.height : height;
@@ -393,7 +415,10 @@ export async function renderProductionFfmpeg(
   const props: ProductionCompProps = hideGraphics
     ? {
         ...rawProps,
-        sceneCues: visibleSceneCues(rawProps.sceneCues ?? [], true) as ProductionCompProps["sceneCues"],
+        sceneCues: visibleSceneCues(
+          rawProps.sceneCues ?? [],
+          true,
+        ) as ProductionCompProps["sceneCues"],
         overlayCues: undefined,
       }
     : rawProps;
@@ -444,6 +469,7 @@ export async function renderProductionFfmpeg(
     outPath: opts.outPath,
     preset: opts.preset,
     crf: opts.crf,
+    videoEncoder: resolveNativeVideoEncoder(dims.ffmpegBin, { preset: opts.preset, crf: opts.crf }),
     frameInputs: graph.frameInputs,
     stageExtraInputs: graph.stageExtraInputs,
     sceneGraphicInputs: graph.sceneGraphicInputs,
@@ -483,7 +509,16 @@ export async function renderCoverFfmpeg(
   const ffmpegBin = resolveFfmpegBin();
 
   if (words.length === 0) {
-    const bareArgs = ["-v", "error", "-y", "-i", resolve(src), "-frames:v", "1", resolve(opts.outPath)];
+    const bareArgs = [
+      "-v",
+      "error",
+      "-y",
+      "-i",
+      resolve(src),
+      "-frames:v",
+      "1",
+      resolve(opts.outPath),
+    ];
     return spawnFfmpegProcess(ffmpegBin, bareArgs, { errorPrefix: "ffmpeg cover render failed" });
   }
 
@@ -495,6 +530,17 @@ export async function renderCoverFfmpeg(
     assFilterExpr(assPath),
   ].join(",");
 
-  const bannerArgs = ["-v", "error", "-y", "-i", resolve(src), "-frames:v", "1", "-vf", vf, resolve(opts.outPath)];
+  const bannerArgs = [
+    "-v",
+    "error",
+    "-y",
+    "-i",
+    resolve(src),
+    "-frames:v",
+    "1",
+    "-vf",
+    vf,
+    resolve(opts.outPath),
+  ];
   return spawnFfmpegProcess(ffmpegBin, bannerArgs, { errorPrefix: "ffmpeg cover render failed" });
 }
