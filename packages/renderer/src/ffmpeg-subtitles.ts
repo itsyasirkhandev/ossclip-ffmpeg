@@ -51,6 +51,8 @@ export interface AssSubtitleOptions {
   captionTheme?: CaptionThemeId;
   face?: FaceCrop | null;
   watermark?: boolean;
+  sourceFit?: "cover" | "contain";
+  sourceSize?: { width: number; height: number } | null;
 }
 
 interface TimeInterval {
@@ -576,6 +578,27 @@ function buildParityLineDialogues(args: {
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);
 }
 
+function safeAreaForFit(
+  baseSafe: ReturnType<typeof safeAreaFor>,
+  width: number,
+  height: number,
+  options: AssSubtitleOptions,
+): ReturnType<typeof safeAreaFor> {
+  const src = options.sourceSize;
+  if (options.sourceFit !== "contain" || !src || src.width <= 0 || src.height <= 0) {
+    return baseSafe;
+  }
+  const srcAspect = src.width / src.height;
+  const frameAspect = width / height;
+  if (srcAspect >= frameAspect - 0.01) return baseSafe;
+  const sidePad = (1 - srcAspect / frameAspect) / 2 + 0.03;
+  return {
+    ...baseSafe,
+    left: Math.max(baseSafe.left, sidePad),
+    right: Math.max(baseSafe.right, sidePad),
+  };
+}
+
 function generateParityAssSubtitles(
   lines: readonly CaptionLine[],
   width: number,
@@ -585,7 +608,7 @@ function generateParityAssSubtitles(
 ): string {
   const frame: FrameSize = { width, height };
   const baseFontSize = resolveCaptionFontSize(options.fontSizePx, frame);
-  const safeArea = safeAreaFor(frame);
+  const safeArea = safeAreaForFit(safeAreaFor(frame), width, height, options);
   const marginL = Math.round(safeArea.left * width);
   const marginR = Math.round(safeArea.right * width);
   const availableWidthPx = width * (1 - safeArea.left - safeArea.right);

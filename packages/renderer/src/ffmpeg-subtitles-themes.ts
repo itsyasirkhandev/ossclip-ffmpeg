@@ -314,6 +314,20 @@ export function roundedRectAssPath(width: number, height: number, radius: number
   ].join(" ");
 }
 
+function measurePillWordWidth(
+  text: string,
+  emph: number,
+  fontSizePx: number,
+  caseMult: number,
+  minWordW: number,
+  measurer?: AssTextMeasurer | null,
+): number {
+  const rawWidth = measurer
+    ? measurer.measureWordPx(text) * emph
+    : estimateWordEm(text) * fontSizePx * emph * caseMult;
+  return Math.max(minWordW, rawWidth);
+}
+
 function layoutPillRows(
   words: readonly CaptionWord[],
   formattedWords: readonly string[],
@@ -323,27 +337,30 @@ function layoutPillRows(
   measurer?: AssTextMeasurer | null,
 ): PillLayoutWord[][] {
   const caseMult = uppercase ? 1.12 : 1;
-  const gapPx = measurer ? measurer.spaceWidthPx : CAPTION_WORD_GAP_EM * fontSizePx;
-  const minWordW = measurer ? fontSizePx * 0.6 * measurer.emScale : fontSizePx * 0.6;
+  const gapPx = measurer?.spaceWidthPx ?? CAPTION_WORD_GAP_EM * fontSizePx;
+  const minWordW = fontSizePx * 0.6 * (measurer?.emScale ?? 1);
   const rows: PillLayoutWord[][] = [];
   let current: PillLayoutWord[] = [];
   let used = 0;
 
   for (let i = 0; i < words.length; i++) {
     const emph = words[i]!.emphasisScale ?? 1;
-    const rawWidth = measurer
-      ? measurer.measureWordPx(formattedWords[i]!) * emph
-      : estimateWordEm(formattedWords[i]!) * fontSizePx * emph * caseMult;
-    const width = Math.max(minWordW, rawWidth);
+    const width = measurePillWordWidth(
+      formattedWords[i]!,
+      emph,
+      fontSizePx,
+      caseMult,
+      minWordW,
+      measurer,
+    );
     const next = used === 0 ? width : used + gapPx + width;
     if (current.length > 0 && next > availableWidthPx) {
       rows.push(current);
-      current = [{ index: i, width, emph }];
-      used = width;
-    } else {
-      current.push({ index: i, width, emph });
-      used = next;
+      current = [];
+      used = 0;
     }
+    current.push({ index: i, width, emph });
+    used = used === 0 ? width : next;
   }
   if (current.length > 0) rows.push(current);
   return rows;

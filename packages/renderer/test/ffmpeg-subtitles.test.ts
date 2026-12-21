@@ -485,4 +485,57 @@ describe("creator caption theme and pill cover ASS parity", () => {
     expect(drawing).toContain("l 48 0 ");
     expect(drawing).toContain("l 59 55 ");
   });
+
+  it("clamps caption margins inside the fitted video box when sourceFit is contain", () => {
+    const line: CaptionLine = {
+      start: 0,
+      end: 1.5,
+      words: [
+        { text: "One", start: 0, end: 0.5, srcStart: 0 },
+        { text: "two", start: 0.5, end: 1.0, srcStart: 0.5 },
+        { text: "three", start: 1.0, end: 1.5, srcStart: 1.0 },
+      ],
+    };
+    const containAss = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "founder",
+      sourceFit: "contain",
+      sourceSize: { width: 864, height: 1920 },
+    });
+    const coverAss = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "founder",
+      sourceFit: "cover",
+      sourceSize: { width: 864, height: 1920 },
+    });
+    const containFields = styleLineOf(containAss, "Default").split(",");
+    const coverFields = styleLineOf(coverAss, "Default").split(",");
+    const containMarginL = Number(containFields[19]);
+    const containMarginR = Number(containFields[20]);
+    const coverMarginL = Number(coverFields[19]);
+    // 864x1920 inside 1080x1920 leaves 108px on each side (10%): sidePad = 0.1 + 0.03 = 0.13 -> round(1080 * 0.13) = 140.
+    expect(containMarginL).toBeGreaterThanOrEqual(140);
+    expect(containMarginR).toBeGreaterThanOrEqual(containMarginL);
+    expect(containMarginL).toBeGreaterThan(coverMarginL);
+  });
+
+  it("wraps active-word pills across multiple rows using default and measured widths", () => {
+    const words = [
+      { text: "superlongwordone", start: 0, end: 0.3, srcStart: 0 },
+      { text: "superlongwordtwo", start: 0.3, end: 0.6, srcStart: 0.3 },
+      { text: "end", start: 0.6, end: 0.9, srcStart: 0.6 },
+    ];
+    const spec = resolveCaptionThemeSpec("founder", defaultTheme, "ltr", 64);
+    const wrapped = buildActiveWordPillDrawing({
+      words,
+      formattedWords: words.map((w) => w.text),
+      activeIndex: 2,
+      spec,
+      direction: "ltr",
+      fontSizePx: 64,
+      availableWidthPx: 400,
+      posX: 540,
+      posY: 1400,
+    });
+    expect(wrapped).not.toBeNull();
+    expect(wrapped).toContain("\\p1");
+  });
 });

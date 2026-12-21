@@ -198,6 +198,8 @@ async function prepareAssFile(
     captionTheme: props.captionTheme,
     face: props.face,
     watermark: showWatermark(props.watermark),
+    sourceFit: props.sourceFit,
+    sourceSize: props.sourceSize,
   });
   await writeFile(assPath, assContent, "utf8");
   const assFontsDir = resolveCaptionFontsDir(publicDir, props.captionLines);
