@@ -43,7 +43,7 @@ function collectPrimaryInputArgs(params: RenderInputArgParams, fpsStr: string): 
 
 function collectPostInputArgs(params: RenderInputArgParams, fpsStr: string): string[] {
   const sceneGraphicArgs = (params.sceneGraphicInputs ?? []).flatMap((item) =>
-    item.filePath.toLowerCase().endsWith(".mp4")
+    /\.(mp4|mov)$/i.test(item.filePath)
       ? ["-i", resolve(item.filePath)]
       : [...(item.loop ? ["-loop", "1"] : []), "-framerate", fpsStr, "-i", resolve(item.filePath)],
   );

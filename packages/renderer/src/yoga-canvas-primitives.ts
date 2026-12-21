@@ -70,6 +70,62 @@ export function staggerAlpha(progress: number, index: number, total: number): nu
   return easeOutCubic(clamp01((progress - start) / 0.35));
 }
 
+function withEasedAlpha(
+  ctx: SKRSContext2D,
+  progress: number,
+  applyTransform: (eased: number) => void,
+  drawFn: () => void,
+): void {
+  const t = clamp01(progress);
+  if (t <= 0) return;
+  if (t >= 0.999) {
+    drawFn();
+    return;
+  }
+  const eased = easeOutCubic(t);
+  ctx.save();
+  ctx.globalAlpha *= eased;
+  applyTransform(eased);
+  drawFn();
+  ctx.restore();
+}
+
+export function withPopTransform(
+  ctx: SKRSContext2D,
+  cx: number,
+  cy: number,
+  progress: number,
+  drawFn: () => void,
+): void {
+  withEasedAlpha(
+    ctx,
+    progress,
+    (eased) => {
+      const s = 0.92 + 0.08 * eased;
+      ctx.translate(cx, cy);
+      ctx.scale(s, s);
+      ctx.translate(-cx, -cy);
+    },
+    drawFn,
+  );
+}
+
+export function withRiseTransform(
+  ctx: SKRSContext2D,
+  progress: number,
+  distPx: number,
+  drawFn: () => void,
+): void {
+  withEasedAlpha(
+    ctx,
+    progress,
+    (eased) => {
+      ctx.translate(0, (1 - eased) * distPx);
+    },
+    drawFn,
+  );
+}
+
 function resolveFontFamily(themeFont: string, mono = false): string {
   const cleaned = themeFont.trim();
   if (cleaned) {

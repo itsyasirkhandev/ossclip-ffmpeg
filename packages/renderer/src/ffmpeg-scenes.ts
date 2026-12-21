@@ -9,7 +9,7 @@ import { encodeImageFileAsPngDataUri } from "./canvas-svg-utils";
 import { graphicsOff } from "./graphics-visibility";
 import { renderIsometricDiagramClip } from "./isometric-diagram-render";
 import {
-  isAnimatedGraphicOnlyCue,
+  isAnimatedSceneCue,
   renderSceneGraphicCanvasPng,
   renderSceneGraphicClip,
 } from "./yoga-canvas-scenes";
@@ -221,12 +221,13 @@ async function rasterizeYogaCanvasSceneCue(
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const screenshotDataUri = await resolveCueImageDataUri(cue, publicDir);
   const slot = graphicSlotFor(cue, frame);
-  const animated = isAnimatedGraphicOnlyCue(cue);
+  const animated = isAnimatedSceneCue(cue);
   const w = roundSlotDim(slot.w * frame.width, animated);
   const h = roundSlotDim(slot.h * frame.height, animated);
   const durationSec = animated ? Math.max(0.2, cue.endSec - cue.startSec) : undefined;
   const hash = buildCueCacheHash(cue, theme, w, h, screenshotDataUri, durationSec);
-  const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${animated ? "mp4" : "png"}`);
+  const ext = animated ? (cue.layout === "graphic-only" ? "mp4" : "mov") : "png";
+  const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${ext}`);
 
   const ok = await writeCueAsset(
     cue,
