@@ -1,7 +1,33 @@
 import React from "react";
 import { AbsoluteFill, staticFile } from "remotion";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
-import { CaptionTrack, CoverInVideo, EdlVideo, OverlayTrack, SceneLayer, SfxTrack, VideoStage, Watermark, captionThemeFor, colorGradePropsFor, coverInVideoPropsFor, overlayCuesFor, overlayGeometryFor, punchPropsFor, redactionsPropsFor, sfxCuesFor, showCaptions, showWatermark, type CaptionTrackProps, type ColorGradeProps, type CoverInVideoProps, type OverlayCueProps, type PunchPlan, type SfxCueProps } from "@clipyk/scenes";
+import {
+  CaptionTrack,
+  CoverInVideo,
+  EdlVideo,
+  OverlayTrack,
+  SceneLayer,
+  SfxTrack,
+  VideoStage,
+  Watermark,
+  captionThemeFor,
+  colorGradePropsFor,
+  coverInVideoPropsFor,
+  overlayCuesFor,
+  overlayGeometryFor,
+  punchPropsFor,
+  redactionsPropsFor,
+  screenFocusPropsFor,
+  sfxCuesFor,
+  showCaptions,
+  showWatermark,
+  type CaptionTrackProps,
+  type ColorGradeProps,
+  type CoverInVideoProps,
+  type OverlayCueProps,
+  type PunchPlan,
+  type SfxCueProps,
+} from "@clipyk/scenes";
 import {
   type CaptionChoreography,
   type CaptionLine,
@@ -32,7 +58,13 @@ import {
  * come from the SAME constant the stage lays out against, or the guide
  * drifts from the geometry it claims to show.
  */
-export { SAFE_AREA, clampGraphicRect, graphicSlotFor, layoutSlots, safeAreaFor } from "@clipyk/scenes";
+export {
+  SAFE_AREA,
+  clampGraphicRect,
+  graphicSlotFor,
+  layoutSlots,
+  safeAreaFor,
+} from "@clipyk/scenes";
 
 export interface ProductionCompProps {
   /** File name inside the render's public dir (or an absolute http(s) URL). */
@@ -227,20 +259,34 @@ function prepareCompositionData(args: {
   sfxCues?: ProductionCompProps["sfxCues"];
   colorGrade?: ProductionCompProps["colorGrade"];
   redactions?: ProductionCompProps["redactions"];
+  screenFocus?: ProductionCompProps["screenFocus"];
   overlayCues?: ProductionCompProps["overlayCues"];
 }) {
-  const src = /^(?:https?|blob|data):/.test(args.videoFileName) ? args.videoFileName : staticFile(args.videoFileName);
+  const src = /^(?:https?|blob|data):/.test(args.videoFileName)
+    ? args.videoFileName
+    : staticFile(args.videoFileName);
   const punchPlan =
     args.sourceFit === "contain" || args.staticCamera === true ? null : punchPropsFor(args.punch);
   const coverInVideoProps = coverInVideoPropsFor(args.coverInVideo);
   const sfx = sfxCuesFor(args.sfxCues);
   const grade = colorGradePropsFor(args.colorGrade);
   const resolvedRedactions = redactionsPropsFor(args.redactions);
+  const resolvedScreenFocus = screenFocusPropsFor(args.screenFocus);
   const overlays = overlayCuesFor(args.overlayCues);
   const cardWindows = overlays
     .filter((c) => c.look === "card")
     .map((c) => ({ start: c.atSec, end: c.endSec }));
-  return { src, punchPlan, coverInVideoProps, sfx, grade, resolvedRedactions, overlays, cardWindows };
+  return {
+    src,
+    punchPlan,
+    coverInVideoProps,
+    sfx,
+    grade,
+    resolvedRedactions,
+    resolvedScreenFocus,
+    overlays,
+    cardWindows,
+  };
 }
 
 function buildEdlVideoProps(args: {
@@ -251,6 +297,7 @@ function buildEdlVideoProps(args: {
   sourceFit: ProductionCompProps["sourceFit"];
   staticCamera: boolean | undefined;
   resolvedRedactions: ReturnType<typeof redactionsPropsFor>;
+  resolvedScreenFocus: ReturnType<typeof screenFocusPropsFor>;
 }) {
   const gainSegments = args.sceneCues.flatMap((c) =>
     c.video?.volume !== undefined && c.video.volume !== 1
@@ -265,6 +312,7 @@ function buildEdlVideoProps(args: {
     ...(args.sourceFit === "contain" ? { punchInScale: 1, background: "transparent" } : {}),
     ...(args.staticCamera === true ? { punchInScale: 1 } : {}),
     ...(args.resolvedRedactions.length > 0 ? { redactions: args.resolvedRedactions } : {}),
+    ...(args.resolvedScreenFocus.length > 0 ? { screenFocus: args.resolvedScreenFocus } : {}),
   };
 }
 
@@ -304,7 +352,12 @@ const ProductionOverlays: React.FC<{
   coverInVideoProps,
   overlayGeometry,
 }) => {
-  const captionTrackProps = buildCaptionTrackProps(props, cardWindows, resolvedCaptionTheme, watermarkOn);
+  const captionTrackProps = buildCaptionTrackProps(
+    props,
+    cardWindows,
+    resolvedCaptionTheme,
+    watermarkOn,
+  );
   return (
     <>
       {sfx.length > 0 ? <SfxTrack cues={sfx} /> : null}
@@ -355,6 +408,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     colorGrade,
     frameStyle,
     redactions,
+    screenFocus,
     overlayCues: allOverlayCues,
     captionTheme,
   } = props;
@@ -402,6 +456,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     sfxCues,
     colorGrade,
     redactions,
+    screenFocus,
     overlayCues,
   });
   const edlVideoProps = buildEdlVideoProps({
@@ -412,6 +467,7 @@ export const ProductionComposition: React.FC<ProductionCompProps> = (props) => {
     sourceFit,
     staticCamera,
     resolvedRedactions: prepared.resolvedRedactions,
+    resolvedScreenFocus: prepared.resolvedScreenFocus,
   });
 
   return (

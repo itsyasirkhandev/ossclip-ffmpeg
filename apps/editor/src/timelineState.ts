@@ -4,6 +4,7 @@ import type {
   KeptSpan,
   Redaction,
   ResolvedRedaction,
+  ResolvedScreenFocus,
   SceneCue,
   Segment,
   TimeMap,
@@ -166,6 +167,7 @@ export interface TimelineProps {
   redactionSelected?: string | null;
   onSelectRedaction?: (id: string | null) => void;
   zoomRegions?: readonly ZoomRegion[];
+  screenFocus?: readonly ResolvedScreenFocus[];
   zoomRegionSelected?: string | null;
   onSelectZoomRegion?: (id: string | null) => void;
   onAddZoom?: () => void;

@@ -26,3 +26,4 @@ export * from "./punch-plan";
 export * from "./color-grade";
 export * from "./caption-visibility";
 export * from "./redactions";
+export * from "./screen-focus";

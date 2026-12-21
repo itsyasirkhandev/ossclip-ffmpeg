@@ -91,20 +91,29 @@ export function registerSecondaryCommands(
   addWhisperOptions(transcribeCmd, true);
   transcribeCmd.action(async (input: string, opts) => {
     const cleanup = CleanupLevelSchema.parse(opts.cleanup);
-    const result = await produce(input, {
-      captionRetime: opts.captionRetime,
-      cleanup,
-      transcript: opts.transcript,
-      render: false,
-      mezzanine: false,
-      noLlm: true,
-      workdir: opts.workdir,
-      noiseDb: opts.noiseDb,
-      whisperModel: opts.whisperModel,
-      // Same guard as produce's: empty must error, not become a bare `-l`.
-      whisperTranslate: opts.whisperTranslate === true,
-      ...parseWhisperFlags(opts),
-    });
+    const origLog = console.log;
+    if (opts.json === true) {
+      console.log = (...args: unknown[]) => console.error(...args);
+    }
+    let result: Awaited<ReturnType<typeof produce>>;
+    try {
+      result = await produce(input, {
+        captionRetime: opts.captionRetime,
+        cleanup,
+        transcript: opts.transcript,
+        render: false,
+        mezzanine: false,
+        noLlm: true,
+        workdir: opts.workdir,
+        noiseDb: opts.noiseDb,
+        whisperModel: opts.whisperModel,
+        // Same guard as produce's: empty must error, not become a bare `-l`.
+        whisperTranslate: opts.whisperTranslate === true,
+        ...parseWhisperFlags(opts),
+      });
+    } finally {
+      console.log = origLog;
+    }
     if (opts.json === true) {
       const transcriptPath = join(result.workdir, "transcript.json");
       const prodPath = join(result.workdir, "production.json");
