@@ -8,6 +8,16 @@ import {
   type RenderInput,
 } from "takumi-js";
 
+export type TakumiEmojiOption =
+  | boolean
+  | "twemoji"
+  | "blobmoji"
+  | "noto"
+  | "openmoji"
+  | "fluent"
+  | "fluentFlat"
+  | "from-font";
+
 export interface TakumiRenderOptions {
   readonly width: number;
   readonly height: number;
@@ -15,6 +25,11 @@ export interface TakumiRenderOptions {
   readonly css?: CssInput | readonly CssInput[];
   /** Device pixel ratio (default: 1). */
   readonly devicePixelRatio?: number;
+  /**
+   * Emoji rendering mode (default: `true`, which uses `"twemoji"`).
+   * Pass a specific set (`"twemoji"`, `"noto"`, `"fluent"`, `"fluentFlat"`, `"blobmoji"`, `"openmoji"`, `"from-font"`) or `false` to disable.
+   */
+  readonly emoji?: TakumiEmojiOption;
 }
 
 export interface DrawTakumiOptions extends TakumiRenderOptions {
@@ -26,12 +41,27 @@ export interface DrawTakumiOptions extends TakumiRenderOptions {
   readonly opacity?: number;
 }
 
+type ResolvedTakumiEmoji =
+  | "twemoji"
+  | "blobmoji"
+  | "noto"
+  | "openmoji"
+  | "fluent"
+  | "fluentFlat"
+  | "from-font"
+  | false;
+
+function resolveTakumiEmoji(emoji: TakumiEmojiOption | undefined): ResolvedTakumiEmoji {
+  if (emoji === undefined || emoji === true) return "twemoji";
+  return emoji;
+}
+
 function buildBaseTakumiOptions(opts: TakumiRenderOptions) {
   return {
     width: Math.max(1, Math.round(opts.width)),
     height: Math.max(1, Math.round(opts.height)),
     css: opts.css,
-    emoji: false as const,
+    emoji: resolveTakumiEmoji(opts.emoji),
   };
 }
 
@@ -95,6 +125,7 @@ export async function drawTakumiToCanvas(
     height,
     css: opts.css,
     devicePixelRatio: opts.devicePixelRatio,
+    emoji: opts.emoji,
   });
 
   const layer = createCanvas(width, height);
