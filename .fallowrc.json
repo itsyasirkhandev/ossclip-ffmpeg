@@ -3,6 +3,7 @@
   "workspaces": {
     "patterns": ["packages/*", "apps/*"]
   },
+  "supportEntry": ["scripts/test-setup.ts"],
   "failOnParseError": true,
   "rules": {
     "unused-files": "error",

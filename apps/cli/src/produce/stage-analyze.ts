@@ -49,6 +49,7 @@ import {
 import { resolveChoreographCaptions, resolveYoutube } from "./flag-resolvers";
 import type { MediaTools, ProduceOptions } from "./types";
 
+
 async function measureAndDetectSilences(
   opts: ProduceOptions,
   cfg: ReturnType<typeof loadConfig>,
@@ -60,11 +61,7 @@ async function measureAndDetectSilences(
       `→ silence threshold ${levels.thresholdDb.toFixed(1)} dB`,
   );
   const silencesAnim = isInteractive()
-    ? new StageAnimator(
-        "AUDIO SPECTRUM",
-        "Analyzing speech cadence and silence thresholds...",
-        "audio",
-      ).start()
+    ? new StageAnimator("AUDIO SPECTRUM", "Analyzing speech cadence and silence thresholds...", "audio").start()
     : null;
   if (!silencesAnim) console.log("▸ analyzing silences…");
   const silences = await detectSilences(
@@ -129,16 +126,9 @@ async function runCutAnalysis(args: {
   const { levels, silences } = await measureAndDetectSilences(opts, cfg, audioPath);
   const analysis: Analysis = analyze(transcript, silences, sourceDuration, levels);
   const { bloops, retakesEnabled, retakeGroups, retakes } = detectBloopsAndRetakes(
-    opts,
-    transcript,
-    analysis,
-    silences,
+    opts, transcript, analysis, silences,
   );
-  const takeWav = await tryReadTakeWav(
-    opts.cleanup,
-    bloops.length > 0 || retakes.length > 0,
-    audioPath,
-  );
+  const takeWav = await tryReadTakeWav(opts.cleanup, bloops.length > 0 || retakes.length > 0, audioPath);
   const intoGaps = <T extends WordedTakeCut>(cuts: readonly T[], words: readonly Word[]) =>
     takeWav
       ? snapTakeCuts(cuts, words, takeWav.samples, takeWav.sampleRate, {
@@ -162,25 +152,13 @@ async function runCutAnalysis(args: {
     retakes: retakeCuts.cuts,
   });
   const map = new TimeMap(cutlist);
-  const valveFired =
-    opts.cleanup !== "exact" && cutlist.length === 1 && cutlist[0]!.kind === "keep";
+  const valveFired = opts.cleanup !== "exact" && cutlist.length === 1 && cutlist[0]!.kind === "keep";
   if (retakes.length > 0 && valveFired) {
     console.log(
       "  ⚠ retake collapse found a retake, but the sanity valve reset the whole cutlist — nothing was cut",
     );
   }
-  return {
-    levels,
-    silences,
-    analysis,
-    bloops,
-    retakesEnabled,
-    retakeGroups,
-    retakes,
-    cutlist,
-    map,
-    takeWav,
-  };
+  return { levels, silences, analysis, bloops, retakesEnabled, retakeGroups, retakes, cutlist, map, takeWav };
 }
 
 function logRetakeSummary(
@@ -213,9 +191,8 @@ function needsLlmProvider(
 ): boolean {
   if (opts.noLlm === true) return false;
   if (opts.produce === true || youtubeEnabled || opts.provider !== undefined) return true;
-  if (choreographCaptionsOn && !opts.scenes && !opts.captionChoreography && opts.captions !== false)
-    return true;
-  return !process.env.VITEST && process.env.NODE_ENV !== "test" && runRepair;
+  if (choreographCaptionsOn && !opts.scenes && !opts.captionChoreography && opts.captions !== false) return true;
+  return !process.env.VITEST && runRepair;
 }
 
 function createLlmProviderIfNeeded(args: {
@@ -248,19 +225,11 @@ function createLlmProviderIfNeeded(args: {
       model: opts.llmModel,
       fastModel: opts.llmFastModel ?? cfg.fastModel,
       fallback: llmFallbackName,
-      onFallback: (info) =>
-        console.log(fallbackLine(info.from, info.to, info.schemaName, info.reason)),
+      onFallback: (info) => console.log(fallbackLine(info.from, info.to, info.schemaName, info.reason)),
       effort: llmEffort,
     });
   }
-  return {
-    providerName,
-    llmFallbackName,
-    youtubeEnabled,
-    choreographCaptionsOn,
-    runRepair,
-    provider,
-  };
+  return { providerName, llmFallbackName, youtubeEnabled, choreographCaptionsOn, runRepair, provider };
 }
 
 function buildRepairKey(args: {
@@ -294,7 +263,11 @@ const CUT_BOUNDARY_TOLERANCE_SEC = 0.05;
  * True when a repair span meaningfully overlaps or straddles a removed cut,
  * ignoring small (<=50ms) Whisper timestamp bleed into an adjacent pause cut.
  */
-function isRepairSpanCut(cutlist: readonly Segment[], startSec: number, endSec: number): boolean {
+function isRepairSpanCut(
+  cutlist: readonly Segment[],
+  startSec: number,
+  endSec: number,
+): boolean {
   const spanLen = Math.max(0, endSec - startSec);
   const edgeTol = Math.min(CUT_BOUNDARY_TOLERANCE_SEC, spanLen * 0.25);
   return cutlist.some((seg) => {
@@ -315,12 +288,7 @@ async function loadCachedRepairs(
   const cached = JSON.parse(await readFile(repairCache, "utf8")) as AppliedRepair[];
   const decided = applyRepairs(
     rawTranscript,
-    cached.map(({ startWord, endWord, heard, correction }) => ({
-      startWord,
-      endWord,
-      heard,
-      correction,
-    })),
+    cached.map(({ startWord, endWord, heard, correction }) => ({ startWord, endWord, heard, correction })),
     { dictionary, speaker, isCut },
   );
   const now = decided.applied.filter((r) => r.applied).length;
@@ -345,26 +313,10 @@ async function runFreshRepairs(args: {
   repairKeyFor: (p: string) => string;
   phases: PhaseTimer;
 }): Promise<{ transcript: Transcript; repairs: AppliedRepair[] }> {
-  const {
-    opts,
-    cfg,
-    work,
-    provider,
-    providerName,
-    rawTranscript,
-    dictionary,
-    cutlist,
-    repairKeyFor,
-    phases,
-  } = args;
-  const label =
-    providerName === "gemini" ? (opts.llmModel ?? "Gemini 4 Hydrogen (low)") : providerName;
+  const { opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases } = args;
+  const label = providerName === "gemini" ? (opts.llmModel ?? "Gemini 4 Hydrogen (low)") : providerName;
   const repairAnim = isInteractive()
-    ? new StageAnimator(
-        "PHONETIC REPAIR",
-        `Correcting ASR mishearings with ${label}...`,
-        "ai",
-      ).start()
+    ? new StageAnimator("PHONETIC REPAIR", `Correcting ASR mishearings with ${label}...`, "ai").start()
     : null;
   const result = await phases.time("llm", () =>
     repairTranscript(provider, rawTranscript, {
@@ -380,10 +332,7 @@ async function runFreshRepairs(args: {
     );
   } else {
     const writer = actualProvider(provider.usage, "transcript_repair", providerName);
-    await writeFile(
-      join(work, `repairs-${repairKeyFor(writer)}.json`),
-      JSON.stringify(result.applied, null, 2),
-    );
+    await writeFile(join(work, `repairs-${repairKeyFor(writer)}.json`), JSON.stringify(result.applied, null, 2));
   }
   return { transcript: result.transcript, repairs: result.applied };
 }
@@ -423,25 +372,11 @@ async function runTranscriptRepairStep(args: {
   cutlist: Segment[];
   phases: PhaseTimer;
 }): Promise<{ transcript: Transcript; repairs: AppliedRepair[] }> {
-  const {
-    opts,
-    cfg,
-    work,
-    provider,
-    providerName,
-    llmFallbackName,
-    runRepair,
-    rawTranscript,
-    dictionary,
-    llmEffort,
-    cutlist,
-    phases,
-  } = args;
+  const { opts, cfg, work, provider, providerName, llmFallbackName, runRepair, rawTranscript, dictionary, llmEffort, cutlist, phases } = args;
   if (opts.repair === false) return { transcript: rawTranscript, repairs: [] };
 
   const speaker = opts.speaker ?? cfg.speaker;
-  const isCut = (startSec: number, endSec: number): boolean =>
-    isRepairSpanCut(cutlist, startSec, endSec);
+  const isCut = (startSec: number, endSec: number): boolean => isRepairSpanCut(cutlist, startSec, endSec);
   const repairKeyFor = (p: string) =>
     buildRepairKey({
       providerName: p,
@@ -457,18 +392,7 @@ async function runTranscriptRepairStep(args: {
   if (repairCache !== null) {
     out = await loadCachedRepairs(repairCache, rawTranscript, dictionary, speaker, isCut);
   } else if (provider && runRepair) {
-    out = await runFreshRepairs({
-      opts,
-      cfg,
-      work,
-      provider,
-      providerName,
-      rawTranscript,
-      dictionary,
-      cutlist,
-      repairKeyFor,
-      phases,
-    });
+    out = await runFreshRepairs({ opts, cfg, work, provider, providerName, rawTranscript, dictionary, cutlist, repairKeyFor, phases });
   } else {
     return { transcript: rawTranscript, repairs: [] };
   }
