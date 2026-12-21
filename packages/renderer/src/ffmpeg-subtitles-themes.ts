@@ -9,6 +9,7 @@ import {
   type ActiveWordPillSpec,
   type CaptionThemeSpec,
 } from "@clipyk/scenes";
+import type { AssTextMeasurer } from "./ffmpeg-ass-font-metrics";
 
 export interface AssStyleMetrics {
   fontSize: number;
@@ -319,19 +320,21 @@ function layoutPillRows(
   fontSizePx: number,
   availableWidthPx: number,
   uppercase: boolean,
+  measurer?: AssTextMeasurer | null,
 ): PillLayoutWord[][] {
   const caseMult = uppercase ? 1.12 : 1;
-  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
+  const gapPx = measurer ? measurer.spaceWidthPx : CAPTION_WORD_GAP_EM * fontSizePx;
+  const minWordW = measurer ? fontSizePx * 0.6 * measurer.emScale : fontSizePx * 0.6;
   const rows: PillLayoutWord[][] = [];
   let current: PillLayoutWord[] = [];
   let used = 0;
 
   for (let i = 0; i < words.length; i++) {
     const emph = words[i]!.emphasisScale ?? 1;
-    const width = Math.max(
-      fontSizePx * 0.6,
-      estimateWordEm(formattedWords[i]!) * fontSizePx * emph * caseMult,
-    );
+    const rawWidth = measurer
+      ? measurer.measureWordPx(formattedWords[i]!) * emph
+      : estimateWordEm(formattedWords[i]!) * fontSizePx * emph * caseMult;
+    const width = Math.max(minWordW, rawWidth);
     const next = used === 0 ? width : used + gapPx + width;
     if (current.length > 0 && next > availableWidthPx) {
       rows.push(current);
@@ -353,10 +356,12 @@ function locatePillWordCenter(args: {
   fontSizePx: number;
   posX: number;
   posY: number;
+  measurer?: AssTextMeasurer | null;
 }): { cx: number; cy: number; item: PillLayoutWord } | null {
-  const { rows, activeIndex, direction, fontSizePx, posX, posY } = args;
-  const gapPx = CAPTION_WORD_GAP_EM * fontSizePx;
-  const lineHeightPx = fontSizePx * (direction === "rtl" ? 1.9 : 1.15);
+  const { rows, activeIndex, direction, fontSizePx, posX, posY, measurer } = args;
+  const gapPx = measurer ? measurer.spaceWidthPx : CAPTION_WORD_GAP_EM * fontSizePx;
+  const emPx = measurer ? fontSizePx * measurer.emScale : fontSizePx;
+  const lineHeightPx = direction === "rtl" ? fontSizePx * 1.9 : emPx * 1.15;
   const totalHeight = rows.length * lineHeightPx;
 
   for (let r = 0; r < rows.length; r++) {
@@ -389,6 +394,7 @@ export function buildActiveWordPillDrawing(args: {
   availableWidthPx: number;
   posX: number;
   posY: number;
+  measurer?: AssTextMeasurer | null;
 }): string | null {
   const {
     words,
@@ -400,6 +406,7 @@ export function buildActiveWordPillDrawing(args: {
     availableWidthPx,
     posX,
     posY,
+    measurer,
   } = args;
   const activeWord = words[activeIndex];
   if (!activeWord) return null;
@@ -412,15 +419,25 @@ export function buildActiveWordPillDrawing(args: {
     fontSizePx,
     availableWidthPx,
     spec.textTransform === "uppercase",
+    measurer,
   );
-  const located = locatePillWordCenter({ rows, activeIndex, direction, fontSizePx, posX, posY });
+  const located = locatePillWordCenter({
+    rows,
+    activeIndex,
+    direction,
+    fontSizePx,
+    posX,
+    posY,
+    measurer,
+  });
   if (!located) return null;
 
-  const padX = fontSizePx * (direction === "rtl" ? 0.28 : 0.22);
-  const padY = fontSizePx * (direction === "rtl" ? 0.14 : 0.08);
+  const emPx = measurer ? fontSizePx * measurer.emScale : fontSizePx;
+  const padX = emPx * (direction === "rtl" ? 0.28 : 0.22);
+  const padY = emPx * (direction === "rtl" ? 0.14 : 0.08);
   const pillW = Math.round(located.item.width + padX * 2);
-  const pillH = Math.round(fontSizePx * located.item.emph * 1.12 + padY * 2);
-  const radius = Math.round(fontSizePx * 0.22);
+  const pillH = Math.round(emPx * located.item.emph * 1.12 + padY * 2);
+  const radius = Math.round(emPx * 0.22);
   const path = roundedRectAssPath(pillW, pillH, radius);
   const bgAss = cssColorToAss(pill.backgroundColor, "&H004DE1FF&");
   const rotateTag = pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";

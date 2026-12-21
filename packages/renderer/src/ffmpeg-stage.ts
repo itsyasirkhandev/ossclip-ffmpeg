@@ -18,6 +18,7 @@ export interface StageLayoutFilterParams {
   themeBg: string;
   face?: FaceCrop | null;
   sourceFit?: "cover" | "contain";
+  sourceSize?: { width: number; height: number } | null;
   firstExtraInputIndex: number;
   pipMaskPaths: ReadonlyMap<string, string>;
 }
@@ -488,15 +489,33 @@ export function appendStageLayoutFilters(params: StageLayoutFilterParams): Stage
     width: stageW,
     height: stageH,
   }).video;
-  const baseFitChain = buildSlotFitChain(
-    stageW,
-    stageH,
-    baseSlot.objectPosX,
-    baseSlot.objectPosY,
-    sourceFit,
-    bgHex,
-  );
-  params.filterParts.push(`${baseInLabel}${baseFitChain}[vstg_0]`);
+  const needsBlurredContain =
+    sourceFit === "contain" &&
+    params.sourceSize != null &&
+    params.sourceSize.width > 0 &&
+    params.sourceSize.height > 0 &&
+    Math.abs(params.sourceSize.width / params.sourceSize.height - stageW / stageH) > 0.01;
+  if (needsBlurredContain) {
+    params.filterParts.push(`${baseInLabel}split=2[vstg_bg_in][vstg_fg_in]`);
+    params.filterParts.push(
+      `[vstg_bg_in]scale=${stageW}:${stageH}:force_original_aspect_ratio=increase:flags=lanczos,` +
+        `crop=${stageW}:${stageH},gblur=sigma=28,lutyuv=y='16+(val-16)*0.55',setsar=1[vstg_bg]`,
+    );
+    params.filterParts.push(
+      `[vstg_fg_in]scale=${stageW}:${stageH}:force_original_aspect_ratio=decrease:flags=lanczos,setsar=1[vstg_fg]`,
+    );
+    params.filterParts.push(`[vstg_bg][vstg_fg]overlay=(W-w)/2:(H-h)/2[vstg_0]`);
+  } else {
+    const baseFitChain = buildSlotFitChain(
+      stageW,
+      stageH,
+      baseSlot.objectPosX,
+      baseSlot.objectPosY,
+      sourceFit,
+      bgHex,
+    );
+    params.filterParts.push(`${baseInLabel}${baseFitChain}[vstg_0]`);
+  }
 
   let curLabel = "[vstg_0]";
   if (inlineBlurEnables.length > 0) {

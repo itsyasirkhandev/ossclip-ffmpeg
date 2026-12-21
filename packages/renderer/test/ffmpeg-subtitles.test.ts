@@ -12,7 +12,9 @@ import {
   type Layout,
   type SceneCue,
 } from "@clipyk/core/browser";
-import { captionAnchorForLine, pillTextColorFor } from "@clipyk/scenes";
+import { captionAnchorForLine, pillTextColorFor, resolveCaptionThemeSpec } from "@clipyk/scenes";
+import { readSfntLibassScale } from "../src/ffmpeg-ass-font-metrics";
+import { buildActiveWordPillDrawing } from "../src/ffmpeg-subtitles-themes";
 import { safeAreaFor } from "@clipyk/scenes/geometry";
 import { ProductionComposition, type ProductionCompProps } from "../src/ProductionComposition";
 import { defaultProductionProps } from "../src/defaults";
@@ -447,5 +449,40 @@ describe("creator caption theme and pill cover ASS parity", () => {
     expect(ass).toContain("\\p1");
     expect(ass).toContain("{\\alpha&HFF&\\fscx155}O{\\r} ");
     expect(ass).toContain("Facebook");
+  });
+
+  it("falls back to 1 for missing font files in readSfntLibassScale", () => {
+    expect(readSfntLibassScale("/nonexistent/path/font.ttf")).toBe(1);
+  });
+
+  it("positions active-word pills using exact measured widths when provided", () => {
+    const words = [
+      { text: "iii", start: 0, end: 0.3, srcStart: 0 },
+      { text: "WWW", start: 0.3, end: 0.6, srcStart: 0.3 },
+    ];
+    const spec = resolveCaptionThemeSpec("founder", defaultTheme, "ltr", 64);
+    const widths: Record<string, number> = { iii: 36, WWW: 120 };
+    const drawing = buildActiveWordPillDrawing({
+      words,
+      formattedWords: ["iii", "WWW"],
+      activeIndex: 0,
+      spec,
+      direction: "ltr",
+      fontSizePx: 64,
+      availableWidthPx: 900,
+      posX: 500,
+      posY: 1400,
+      measurer: {
+        emScale: 0.8,
+        spaceWidthPx: 12,
+        measureWordPx: (t) => widths[t] ?? 50,
+      },
+    });
+    expect(drawing).not.toBeNull();
+    // Total row = 36 + 12 + 120 = 168; word 0 center = 500 - 84 + 18 = 434.
+    expect(drawing).toContain("\\pos(434,1400)");
+    // Pill width = round(36 + 2 * 64 * 0.8 * 0.22) = round(36 + 22.528) = 59, radius = round(51.2 * 0.22) = 11.
+    expect(drawing).toContain("l 48 0 ");
+    expect(drawing).toContain("l 59 55 ");
   });
 });

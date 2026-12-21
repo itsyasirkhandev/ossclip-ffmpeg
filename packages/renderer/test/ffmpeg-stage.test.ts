@@ -326,4 +326,25 @@ describe("appendStageLayoutFilters performance structure", () => {
     expect(graph.match(/scale=/g)).toHaveLength(2);
     expect(graph).toContain("overlay=x='if(between(t,55.7000,60.5000),960,0)':y=0");
   });
+
+  it("uses blurred backdrop instead of solid pillarbox bars for mismatched contain sourceSize", () => {
+    const filterParts: string[] = [];
+    appendStageLayoutFilters({
+      filterParts,
+      inputLabel: "[0:v]",
+      cues: [],
+      stageWidth: 1080,
+      stageHeight: 1920,
+      themeBg: "#0B0B0E",
+      sourceFit: "contain",
+      sourceSize: { width: 864, height: 1920 },
+      firstExtraInputIndex: 1,
+      pipMaskPaths: new Map(),
+    });
+    const graph = filterParts.join(";");
+    expect(graph).toContain("split=2[vstg_bg_in][vstg_fg_in]");
+    expect(graph).toContain("gblur=sigma=28");
+    expect(graph).toContain("overlay=(W-w)/2:(H-h)/2[vstg_0]");
+    expect(graph).not.toContain("pad=1080:1920:");
+  });
 });

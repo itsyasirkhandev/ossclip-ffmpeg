@@ -256,6 +256,7 @@ async function prepareStageLayoutSpec(
     themeBg: props.theme?.bg ?? defaultTheme.bg,
     face: props.face,
     sourceFit: props.sourceFit,
+    sourceSize: props.sourceSize,
     pipMaskPaths,
   };
 }

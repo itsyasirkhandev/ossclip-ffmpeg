@@ -38,6 +38,7 @@ import {
   isCreatorBrandLogoWord,
   resolveAssStyleMetrics,
 } from "./ffmpeg-subtitles-themes";
+import { getAssTextMeasurer } from "./ffmpeg-ass-font-metrics";
 
 export interface AssSubtitleOptions {
   cues?: readonly SceneCue[];
@@ -60,6 +61,8 @@ interface TimeInterval {
 interface ParityLineContext {
   styleName: string;
   direction: "ltr" | "rtl";
+  fontName: string;
+  boldWeight: number;
   spec: CaptionThemeSpec;
   scaledFontPx: number;
   availableWidthPx: number;
@@ -247,11 +250,22 @@ function resolveParityLineContext(args: {
   availableWidthPx: number;
   posX: number;
   accentAss: string;
+  fontName: string;
   theme: Theme | undefined;
   options: AssSubtitleOptions;
 }): ParityLineContext {
-  const { line, words, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } =
-    args;
+  const {
+    line,
+    words,
+    frame,
+    baseFontSize,
+    availableWidthPx,
+    posX,
+    accentAss,
+    fontName,
+    theme,
+    options,
+  } = args;
   const { anchor, scale } = captionAnchorForLine(
     options.cues ?? [],
     options.sourceTextRegions ?? [],
@@ -275,6 +289,8 @@ function resolveParityLineContext(args: {
   return {
     styleName,
     direction,
+    fontName: direction === "rtl" ? NASTALIQ_FONT_NAME : fontName,
+    boldWeight: scaledMetrics.bold,
     spec,
     scaledFontPx,
     availableWidthPx,
@@ -440,6 +456,7 @@ function pillForContext(
   activeIndex: number,
   ctx: ParityLineContext,
 ): string | null {
+  const measurer = getAssTextMeasurer(ctx.fontName, ctx.boldWeight, ctx.scaledFontPx);
   return buildActiveWordPillDrawing({
     words,
     formattedWords,
@@ -450,6 +467,7 @@ function pillForContext(
     availableWidthPx: ctx.availableWidthPx,
     posX: ctx.posX,
     posY: ctx.posY,
+    measurer,
   });
 }
 
@@ -515,10 +533,12 @@ function buildParityLineDialogues(args: {
   availableWidthPx: number;
   posX: number;
   accentAss: string;
+  fontName: string;
   theme: Theme | undefined;
   options: AssSubtitleOptions;
 }): string {
-  const { line, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } = args;
+  const { line, frame, baseFontSize, availableWidthPx, posX, accentAss, fontName, theme, options } =
+    args;
   const words = sortedWords(line);
   if (words.length === 0) return "";
 
@@ -530,6 +550,7 @@ function buildParityLineDialogues(args: {
     availableWidthPx,
     posX,
     accentAss,
+    fontName,
     theme,
     options,
   });
@@ -621,6 +642,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           availableWidthPx,
           posX,
           accentAss,
+          fontName,
           theme,
           options,
         }),
