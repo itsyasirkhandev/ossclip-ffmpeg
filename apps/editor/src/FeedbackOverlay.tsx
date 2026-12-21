@@ -297,6 +297,9 @@ function useActiveFeedbackDraft(
   };
 }
 
+const draftPopoverKey = (draft: { timestampSec: number; target?: { id: string } }): string =>
+  `${draft.timestampSec}:${draft.target?.id ?? "frame"}`;
+
 const ActiveLayerContent: React.FC<{
   stageRef: React.RefObject<HTMLDivElement | null>;
   draft: React.ComponentProps<typeof FeedbackNotePopover>["draft"] | null;
@@ -321,24 +324,23 @@ const ActiveLayerContent: React.FC<{
   onCreated,
 }) => (
   <>
-    {!draft && (
-      <FlagHintBanner
-        targetLabel={existingTargetLabel}
-        onFlagSelected={onFlagSelected}
-        onFlagCurrentFrame={onFlagCurrentFrame}
-        onExitMode={onExitMode}
-      />
-    )}
-    {activeBox && <div style={boxPercentStyle(activeBox, "#f59e0b", true)} />}
-    {draft && (
+    {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
+    {draft ? (
       <FeedbackNotePopover
-        key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
+        key={draftPopoverKey(draft)}
         draft={draft}
         stageRef={stageRef}
         onCancel={onCancelDraft}
         onExitMode={onExitMode}
         onClearTarget={onClearTarget}
         onCreated={onCreated}
+      />
+    ) : (
+      <FlagHintBanner
+        targetLabel={existingTargetLabel}
+        onFlagSelected={onFlagSelected}
+        onFlagCurrentFrame={onFlagCurrentFrame}
+        onExitMode={onExitMode}
       />
     )}
   </>

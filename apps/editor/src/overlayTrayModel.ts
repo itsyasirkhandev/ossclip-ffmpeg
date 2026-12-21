@@ -55,28 +55,35 @@ export type PasteSource = { url: string } | { path: string };
  * person who typed it, and the server does no shell expansion. An empty box
  * is `error: null` — nothing to complain about yet.
  */
-export function classifyPaste(
-  text: string,
-): { ok: true; source: PasteSource } | { ok: false; error: string | null } {
-  const t = text.trim();
-  if (t === "") return { ok: false, error: null };
-  if (/^https?:\/\//i.test(t)) {
-    if (!URL.canParse(t)) {
-      return {
+type PasteClassification = { ok: true; source: PasteSource } | { ok: false; error: string | null };
+
+function classifyHttpUrl(t: string): PasteClassification {
+  return URL.canParse(t)
+    ? { ok: true, source: { url: t } }
+    : {
         ok: false,
         error: "Enter a valid http(s) URL (for example, https://example.com/logo.png).",
       };
-    }
-    return { ok: true, source: { url: t } };
-  }
-  if (t.startsWith("~"))
+}
+
+function isAbsoluteFilePath(t: string): boolean {
+  return t.startsWith("/") || /^[A-Za-z]:[\\/]/.test(t);
+}
+
+export function classifyPaste(text: string): PasteClassification {
+  const t = text.trim();
+  if (t === "") return { ok: false, error: null };
+  if (/^https?:\/\//i.test(t)) return classifyHttpUrl(t);
+  if (t.startsWith("~")) {
     return {
       ok: false,
       error: "Enter the full path (e.g. /Users/you/logo.png); ~ is not expanded.",
     };
+  }
   // POSIX absolute, or a Windows drive path (`C:\…` / `C:/…`).
-  if (t.startsWith("/") || /^[A-Za-z]:[\\/]/.test(t)) return { ok: true, source: { path: t } };
-  return { ok: false, error: "paste an http(s) URL or an absolute file path" };
+  return isAbsoluteFilePath(t)
+    ? { ok: true, source: { path: t } }
+    : { ok: false, error: "paste an http(s) URL or an absolute file path" };
 }
 
 /** The last path part of a URL or a path, decoded — the file name the spec's

@@ -135,6 +135,8 @@ export function withEntryText(entry: unknown, text: string): unknown {
   return text;
 }
 
+const capitalize = (word: string): string => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`;
+
 function listItemBlocker(
   list: readonly unknown[],
   one: string,
@@ -143,12 +145,12 @@ function listItemBlocker(
 ): string | null {
   const empty = list.filter((e) => entryText(e).trim() === "").length;
   if (empty > 0) {
-    return `${empty} ${empty === 1 ? `${one} needs` : `${plural} need`} text. Type it or delete the row.`;
+    const noun = empty === 1 ? `${one} needs` : `${plural} need`;
+    return `${empty} ${noun} text. Type it or delete the row.`;
   }
   const longIdx = list.findIndex((e) => entryText(e).length > itemMax);
   if (longIdx !== -1) {
-    const label = `${one[0]?.toUpperCase() ?? ""}${one.slice(1)}`;
-    return `${label} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${itemMax}).`;
+    return `${capitalize(one)} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${itemMax}).`;
   }
   return null;
 }
@@ -174,15 +176,19 @@ function textFieldBlocker(label: string, max: number, value: unknown): string | 
   return null;
 }
 
+function isIntInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
 function numberFieldBlocker(
   label: string,
   min: number,
   max: number,
   value: unknown,
 ): string | null {
-  const valid =
-    typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-  return valid ? null : `${label} needs a whole number from ${min} to ${max}.`;
+  return isIntInRange(value, min, max)
+    ? null
+    : `${label} needs a whole number from ${min} to ${max}.`;
 }
 
 function scalarFieldBlocker(

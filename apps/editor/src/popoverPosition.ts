@@ -258,10 +258,8 @@ export function usePopoverMeasure<T extends HTMLElement>(
   useLayoutEffect(() => {
     if (!depsChanged(prevDepsRef.current, deps)) return;
     prevDepsRef.current = deps;
-    if (!options.open) return;
-    const target = elRef.current;
-    if (!target) return;
-    const next = measureRef.current(target);
+    const target = options.open ? elRef.current : null;
+    const next = target ? measureRef.current(target) : null;
     if (next) setPos(next);
   }, [deps, elRef, options.open]);
 

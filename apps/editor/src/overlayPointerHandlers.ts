@@ -146,13 +146,16 @@ function initElementResizeState(
   if (!ctx.onElementPreview) ctx.setElResizeFactor(1);
 }
 
+function closestFromEvent(e: MouseEvent, selector: string): HTMLElement | null {
+  return e.target instanceof Element ? e.target.closest<HTMLElement>(selector) : null;
+}
+
 function tryStartElementHandleResize(
   ctx: MouseDownCtx,
   stage: HTMLElement,
   e: MouseEvent,
 ): boolean {
-  const elHandle =
-    e.target instanceof Element ? e.target.closest<HTMLElement>("[data-el-handle]") : null;
+  const elHandle = closestFromEvent(e, "[data-el-handle]");
   const elSel = ctx.selectionRef.current;
   if (!elHandle || !elSel?.elementId) return false;
   initElementResizeState(ctx, stage, { sceneId: elSel.sceneId, elementId: elSel.elementId }, e);
@@ -194,18 +197,13 @@ function tryStartSelectedRedactionDrag(
 ): boolean {
   const curRedId = ctx.redactionSelectionRef.current;
   if (!curRedId) return false;
-  const redHandleEl =
-    e.target instanceof Element ? e.target.closest<HTMLElement>("[data-redaction-handle]") : null;
-  if (
-    redHandleEl &&
-    beginRedactionDrag(ctx, stage, e, curRedId, redHandleEl.dataset.redactionHandle as BoxHandle)
-  ) {
-    return true;
-  }
-  if (ctx.redactionBoxRef.current?.contains(e.target as Node)) {
-    return beginRedactionDrag(ctx, stage, e, curRedId, "move");
-  }
-  return false;
+  const redHandleEl = closestFromEvent(e, "[data-redaction-handle]");
+  const handle = redHandleEl
+    ? (redHandleEl.dataset.redactionHandle as BoxHandle)
+    : ctx.redactionBoxRef.current?.contains(e.target as Node)
+      ? "move"
+      : null;
+  return handle !== null && beginRedactionDrag(ctx, stage, e, curRedId, handle);
 }
 
 function resolveStagePress(ctx: MouseDownCtx, id: string): StagePressTarget {

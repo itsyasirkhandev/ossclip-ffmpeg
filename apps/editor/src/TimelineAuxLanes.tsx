@@ -199,49 +199,37 @@ const SfxPreviewButton: React.FC<{
   </button>
 );
 
+const TimelineLaneControls: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => (
+  <div style={laneControls}>
+    {props.overlayMarkers != null && props.onFindOverlayMatches ? (
+      <TimelineOverlayMatchControls
+        overlayMatching={s.overlayMatching}
+        setOverlayMatching={s.setOverlayMatching}
+        overlayMatchStatus={s.overlayMatchStatus}
+        setOverlayMatchStatus={s.setOverlayMatchStatus}
+        overlaySkippedRemoved={s.overlaySkippedRemoved}
+        setOverlaySkippedRemoved={s.setOverlaySkippedRemoved}
+        onFindOverlayMatches={props.onFindOverlayMatches}
+      />
+    ) : null}
+    <ZoomRegionButtons onAddZoom={props.onAddZoom} onAutoZoom={props.onAutoZoom} />
+    {props.sfxMarkers == null ? null : (
+      <SfxPreviewButton sfxPreview={s.sfxPreview} setSfxPreview={s.setSfxPreview} />
+    )}
+  </div>
+);
+
 export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
   props,
   s,
 }) => {
-  const {
-    sfxMarkers = null,
-    overlayMarkers = null,
-    onFindOverlayMatches,
-    onAddZoom,
-    onAutoZoom,
-  } = props;
-  const {
-    sfxPreview,
-    setSfxPreview,
-    zoom,
-    applyZoom,
-    overlayMatching,
-    setOverlayMatching,
-    overlayMatchStatus,
-    setOverlayMatchStatus,
-    overlaySkippedRemoved,
-    setOverlaySkippedRemoved,
-  } = s;
-  const showOverlayMatch = overlayMarkers !== null && Boolean(onFindOverlayMatches);
+  const { zoom, applyZoom } = s;
   return (
     <div style={zoomBar}>
-      <div style={laneControls}>
-        {showOverlayMatch && onFindOverlayMatches ? (
-          <TimelineOverlayMatchControls
-            overlayMatching={overlayMatching}
-            setOverlayMatching={setOverlayMatching}
-            overlayMatchStatus={overlayMatchStatus}
-            setOverlayMatchStatus={setOverlayMatchStatus}
-            overlaySkippedRemoved={overlaySkippedRemoved}
-            setOverlaySkippedRemoved={setOverlaySkippedRemoved}
-            onFindOverlayMatches={onFindOverlayMatches}
-          />
-        ) : null}
-        <ZoomRegionButtons onAddZoom={onAddZoom} onAutoZoom={onAutoZoom} />
-        {sfxMarkers === null ? null : (
-          <SfxPreviewButton sfxPreview={sfxPreview} setSfxPreview={setSfxPreview} />
-        )}
-      </div>
+      <TimelineLaneControls props={props} s={s} />
       {/* Zoom controls (R14 §53), always visible so the feature is
         discoverable — buttons anchor about the viewport centre,
         ctrl/cmd+wheel about the cursor. */}
