@@ -97,4 +97,16 @@ Only show options that make sense for the detected video and Stage 1 answers:
    ```
    *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
 
-See [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) for full schema tables and sandbox setup (`bash ./scripts/agent-setup.sh`).
+## Step 3: Mandatory Post-Render Full-Timeline Audit (Before Delivering)
+
+Never deliver an edited video after checking only 1–2 sample frames. Inspect every element added to the output timeline from `<workdir>/render-props.json` against the rendered `<out.mp4>`:
+
+1. **Every graphic card (`sceneCues` where `layout !== "plain"`)**: Extract a mid-animation frame (plus start/end if crowded) for **every** card (`TitleCard`, `RuleCard`, `TechBadge`, `StrikethroughReveal`, `ValidationChecklist`, etc.). Confirm legibility, zero overlap with UI chrome or captions, and that cards stay inside the fitted video box when `--source-fit contain` is active.
+2. **Every screen highlight & zoom (`screen-plan.json`)**: Extract `START | MID | END` frames on the rendered output for every focus cue. Verify boxes hug the exact button/field with no drift, scroll smear, or empty loading spinners.
+3. **Every framing-change boundary**: If `produce` logged framing/letterbox segment boundaries, map them from source time through `spans` to output time and extract `before` (`-0.3s`) and `after` (`+0.3s`) frames. Confirm no black pillarbox borders or clipped edges.
+4. **Caption pill & margin check**: Spot-check wrapped multi-word captions, emphasized words (`emphasisScale > 1`), and `contain`-fit lines to confirm highlight pills sit directly behind their active word and stay inside horizontal safe margins.
+5. **Quick transcript sanity check**: Flag any visible duplicate/stutter words (`"key, key,"`) or clipped speech joins noted in `cut-check.json`.
+
+Fix any defect found, re-render, and re-verify the affected frames before handing `<out.mp4>` to the user.
+
+See [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) for full schema tables, audit commands, and sandbox setup (`bash ./scripts/agent-setup.sh`).
