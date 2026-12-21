@@ -152,3 +152,19 @@ _(Include only the optional flags that apply to this run.)_
 
 - If `--cover` was requested, present the generated `.cover.jpg` and offer quick tweaks via `ve cover <workdir> --text "..." --at <sec>`.
 - Deliver the rendered `<out.mp4>` (and any `.chapters.txt` or `.youtube.md`) back to the user!
+
+---
+
+## 4. Mandatory Post-Render Full-Timeline Audit
+
+Before delivering a rendered `<out.mp4>` to the user, verify **every** element on the output timeline — not just 1–2 spot-check frames. Read exact output timestamps from `<workdir>/render-props.json` (`sceneCues`, `spans`, `sourceFit`, `sourceSize`) and extract frames with `ffmpeg -y -v error -ss <t> -i <out.mp4> -frames:v 1 <frame.png>`.
+
+| Timeline Item                    | What to Extract                                                                                                                                         | What to Check                                                                                                                                          |
+| :------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Graphic cards (`sceneCues`)**  | Mid frame of every non-`plain` cue (`TitleCard`, `RuleCard`, `TechBadge`, `StrikethroughReveal`, `ValidationChecklist`, etc.)                           | Text is crisp and legible, no overlap with captions or critical UI labels, respects the fitted video box when `--source-fit contain` is active.        |
+| **Screen highlights & zooms**    | `START \| MID \| END` frames for every cue in `screen-plan.json` (plus `ve screen-audit <input> --screen-plan screen-plan.json --strict` before render) | Rect hugs the exact button/control during its stationary window; no scroll drift, label slicing, or empty loading spinners.                            |
+| **Framing boundaries**           | `t - 0.3s` and `t + 0.3s` for every framing-change timestamp logged by `produce` (mapped through `spans` to output time)                                | Clean edge transitions, zero solid black pillarbox bars, captions stay centered inside the content area.                                               |
+| **Captions & active-word pills** | Short lines, wrapped 2-line captions, and emphasized words (`emphasisScale > 1`)                                                                        | Pill sits dead-center behind the active word (watch for multi-word tokens wrapping across rows), `MarginL`/`MarginR` stay inside the fitted video box. |
+| **Cut & transcript sanity**      | `cut-check.json` summary + any doubled/stutter tokens visible in inspected frames                                                                       | `0 joins on speech`; note any remaining filler/stutter words (e.g., `"key, key,"`) so the user can decide whether to trim.                             |
+
+If any frame fails inspection, fix the underlying JSON (`screen-plan.json`, `scenes.json`, `transcript.edited.json`) or renderer code, re-render, and re-inspect the affected frames before handing the video back.
