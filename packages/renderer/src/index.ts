@@ -129,5 +129,40 @@ export {
   type RichTextRun,
   type SupportedVectorEmoji,
 } from "./typography-emoji";
+export {
+  drawRichKineticText,
+  ensurePretextCanvasShim,
+  layoutRichKineticLines,
+  measureRichKineticForYoga,
+  prepareRichKineticText,
+  type DrawRichKineticOptions,
+  type KineticPositionedFragment,
+  type KineticPositionedLine,
+  type PreparedRichKineticBlock,
+  type RichKineticLayout,
+  type RichKineticRun,
+} from "./pretext-kinetic";
+export {
+  activeCueIds,
+  createTimeline,
+  evaluateCue,
+  evaluateStagger,
+  type CompiledTimeline,
+  type CueEvaluation,
+  type ResolvedTimelineCue,
+  type StaggerEvaluation,
+  type StaggerOptions,
+  type StaggerOrder,
+  type TimelineCueSpec,
+  type TimelineSpec,
+} from "./timeline-orchestrator";
+export {
+  MESH_GRADIENT_PRESETS,
+  drawMeshGradient,
+  type DrawMeshGradientOptions,
+  type MeshGradientOrb,
+  type MeshGradientPreset,
+  type MeshGradientPresetName,
+} from "./mesh-gradient";
 
 export { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";

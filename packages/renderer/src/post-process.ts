@@ -13,6 +13,10 @@ export interface PostProcessOptions {
   bloomSigma?: number;
   /** Highlight luma threshold [160..245] above which pixels bloom (default: 190). */
   bloomThreshold?: number;
+  /** Optical RGB chromatic aberration horizontal shift in px (0 disables; 1..4 is subtle). */
+  chromaticAberrationPx?: number;
+  /** Optional vertical RGB chromatic aberration shift in px (default: 0). */
+  chromaticAberrationVerticalPx?: number;
   /** Cinematic vignette strength angle in radians (0 disables; 0.35..0.55 subtle). */
   vignetteAngle?: number;
   /** Optional path to a `.cube` 3D LUT file. */
@@ -66,8 +70,18 @@ function resolveGradeFilter(opts: PostProcessOptions): string | null {
   return GRADE_FILTERS[opts.gradePreset ?? "none"];
 }
 
+function buildChromaticAberrationFilter(opts: PostProcessOptions): string | null {
+  const hx = Math.max(0, Math.min(16, Math.round(opts.chromaticAberrationPx ?? 0)));
+  const vy = Math.max(0, Math.min(16, Math.round(opts.chromaticAberrationVerticalPx ?? 0)));
+  if (hx <= 0 && vy <= 0) return null;
+  return `format=rgba,rgbashift=rh=${hx}:bh=${-hx}:rv=${vy}:bv=${-vy}:edge=smear`;
+}
+
 function buildLinearStageFilters(opts: PostProcessOptions): string[] {
   const stages: string[] = [];
+  const chroma = buildChromaticAberrationFilter(opts);
+  if (chroma) stages.push(chroma);
+
   const grade = resolveGradeFilter(opts);
   if (grade) stages.push(grade);
 
@@ -94,7 +108,7 @@ function buildBloomChain(opacity: number, sigma: number, threshold: number): str
 
 /**
  * Build an FFmpeg `-filter_complex` graph for cinematic finishing:
- * soft highlight bloom -> LUT/color grade -> subtle film grain -> vignette.
+ * soft highlight bloom -> RGB chromatic aberration -> LUT/color grade -> film grain -> vignette.
  */
 export function buildPostProcessFilterGraph(opts: PostProcessOptions): string | null {
   const bloomOpacity = Math.max(0, Math.min(0.65, opts.bloomOpacity ?? 0));
