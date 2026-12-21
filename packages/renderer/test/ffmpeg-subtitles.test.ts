@@ -12,7 +12,9 @@ import {
   type Layout,
   type SceneCue,
 } from "@clipyk/core/browser";
-import { captionAnchorForLine, pillTextColorFor } from "@clipyk/scenes";
+import { captionAnchorForLine, pillTextColorFor, resolveCaptionThemeSpec } from "@clipyk/scenes";
+import { readSfntLibassScale } from "../src/ffmpeg-ass-font-metrics";
+import { buildActiveWordPillDrawing } from "../src/ffmpeg-subtitles-themes";
 import { safeAreaFor } from "@clipyk/scenes/geometry";
 import { ProductionComposition, type ProductionCompProps } from "../src/ProductionComposition";
 import { defaultProductionProps } from "../src/defaults";
@@ -447,5 +449,93 @@ describe("creator caption theme and pill cover ASS parity", () => {
     expect(ass).toContain("\\p1");
     expect(ass).toContain("{\\alpha&HFF&\\fscx155}O{\\r} ");
     expect(ass).toContain("Facebook");
+  });
+
+  it("falls back to 1 for missing font files in readSfntLibassScale", () => {
+    expect(readSfntLibassScale("/nonexistent/path/font.ttf")).toBe(1);
+  });
+
+  it("positions active-word pills using exact measured widths when provided", () => {
+    const words = [
+      { text: "iii", start: 0, end: 0.3, srcStart: 0 },
+      { text: "WWW", start: 0.3, end: 0.6, srcStart: 0.3 },
+    ];
+    const spec = resolveCaptionThemeSpec("founder", defaultTheme, "ltr", 64);
+    const widths: Record<string, number> = { iii: 36, WWW: 120 };
+    const drawing = buildActiveWordPillDrawing({
+      words,
+      formattedWords: ["iii", "WWW"],
+      activeIndex: 0,
+      spec,
+      direction: "ltr",
+      fontSizePx: 64,
+      availableWidthPx: 900,
+      posX: 500,
+      posY: 1400,
+      measurer: {
+        emScale: 0.8,
+        spaceWidthPx: 12,
+        measureWordPx: (t) => widths[t] ?? 50,
+      },
+    });
+    expect(drawing).not.toBeNull();
+    // Total row = 36 + 12 + 120 = 168; word 0 center = 500 - 84 + 18 = 434.
+    expect(drawing).toContain("\\pos(434,1400)");
+    // Pill width = round(36 + 2 * 64 * 0.8 * 0.22) = round(36 + 22.528) = 59, radius = round(51.2 * 0.22) = 11.
+    expect(drawing).toContain("l 48 0 ");
+    expect(drawing).toContain("l 59 55 ");
+  });
+
+  it("clamps caption margins inside the fitted video box when sourceFit is contain", () => {
+    const line: CaptionLine = {
+      start: 0,
+      end: 1.5,
+      words: [
+        { text: "One", start: 0, end: 0.5, srcStart: 0 },
+        { text: "two", start: 0.5, end: 1.0, srcStart: 0.5 },
+        { text: "three", start: 1.0, end: 1.5, srcStart: 1.0 },
+      ],
+    };
+    const containAss = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "founder",
+      sourceFit: "contain",
+      sourceSize: { width: 864, height: 1920 },
+    });
+    const coverAss = generateAssSubtitles([line], 1080, 1920, defaultTheme, {
+      captionTheme: "founder",
+      sourceFit: "cover",
+      sourceSize: { width: 864, height: 1920 },
+    });
+    const containFields = styleLineOf(containAss, "Default").split(",");
+    const coverFields = styleLineOf(coverAss, "Default").split(",");
+    const containMarginL = Number(containFields[19]);
+    const containMarginR = Number(containFields[20]);
+    const coverMarginL = Number(coverFields[19]);
+    // 864x1920 inside 1080x1920 leaves 108px on each side (10%): sidePad = 0.1 + 0.03 = 0.13 -> round(1080 * 0.13) = 140.
+    expect(containMarginL).toBeGreaterThanOrEqual(140);
+    expect(containMarginR).toBeGreaterThanOrEqual(containMarginL);
+    expect(containMarginL).toBeGreaterThan(coverMarginL);
+  });
+
+  it("wraps active-word pills across multiple rows using default and measured widths", () => {
+    const words = [
+      { text: "superlongwordone", start: 0, end: 0.3, srcStart: 0 },
+      { text: "superlongwordtwo", start: 0.3, end: 0.6, srcStart: 0.3 },
+      { text: "end", start: 0.6, end: 0.9, srcStart: 0.6 },
+    ];
+    const spec = resolveCaptionThemeSpec("founder", defaultTheme, "ltr", 64);
+    const wrapped = buildActiveWordPillDrawing({
+      words,
+      formattedWords: words.map((w) => w.text),
+      activeIndex: 2,
+      spec,
+      direction: "ltr",
+      fontSizePx: 64,
+      availableWidthPx: 400,
+      posX: 540,
+      posY: 1400,
+    });
+    expect(wrapped).not.toBeNull();
+    expect(wrapped).toContain("\\p1");
   });
 });

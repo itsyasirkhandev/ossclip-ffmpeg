@@ -38,6 +38,7 @@ import {
   isCreatorBrandLogoWord,
   resolveAssStyleMetrics,
 } from "./ffmpeg-subtitles-themes";
+import { getAssTextMeasurer } from "./ffmpeg-ass-font-metrics";
 
 export interface AssSubtitleOptions {
   cues?: readonly SceneCue[];
@@ -50,6 +51,8 @@ export interface AssSubtitleOptions {
   captionTheme?: CaptionThemeId;
   face?: FaceCrop | null;
   watermark?: boolean;
+  sourceFit?: "cover" | "contain";
+  sourceSize?: { width: number; height: number } | null;
 }
 
 interface TimeInterval {
@@ -60,6 +63,8 @@ interface TimeInterval {
 interface ParityLineContext {
   styleName: string;
   direction: "ltr" | "rtl";
+  fontName: string;
+  boldWeight: number;
   spec: CaptionThemeSpec;
   scaledFontPx: number;
   availableWidthPx: number;
@@ -247,11 +252,22 @@ function resolveParityLineContext(args: {
   availableWidthPx: number;
   posX: number;
   accentAss: string;
+  fontName: string;
   theme: Theme | undefined;
   options: AssSubtitleOptions;
 }): ParityLineContext {
-  const { line, words, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } =
-    args;
+  const {
+    line,
+    words,
+    frame,
+    baseFontSize,
+    availableWidthPx,
+    posX,
+    accentAss,
+    fontName,
+    theme,
+    options,
+  } = args;
   const { anchor, scale } = captionAnchorForLine(
     options.cues ?? [],
     options.sourceTextRegions ?? [],
@@ -275,6 +291,8 @@ function resolveParityLineContext(args: {
   return {
     styleName,
     direction,
+    fontName: direction === "rtl" ? NASTALIQ_FONT_NAME : fontName,
+    boldWeight: scaledMetrics.bold,
     spec,
     scaledFontPx,
     availableWidthPx,
@@ -440,6 +458,7 @@ function pillForContext(
   activeIndex: number,
   ctx: ParityLineContext,
 ): string | null {
+  const measurer = getAssTextMeasurer(ctx.fontName, ctx.boldWeight, ctx.scaledFontPx);
   return buildActiveWordPillDrawing({
     words,
     formattedWords,
@@ -450,6 +469,7 @@ function pillForContext(
     availableWidthPx: ctx.availableWidthPx,
     posX: ctx.posX,
     posY: ctx.posY,
+    measurer,
   });
 }
 
@@ -515,10 +535,12 @@ function buildParityLineDialogues(args: {
   availableWidthPx: number;
   posX: number;
   accentAss: string;
+  fontName: string;
   theme: Theme | undefined;
   options: AssSubtitleOptions;
 }): string {
-  const { line, frame, baseFontSize, availableWidthPx, posX, accentAss, theme, options } = args;
+  const { line, frame, baseFontSize, availableWidthPx, posX, accentAss, fontName, theme, options } =
+    args;
   const words = sortedWords(line);
   if (words.length === 0) return "";
 
@@ -530,6 +552,7 @@ function buildParityLineDialogues(args: {
     availableWidthPx,
     posX,
     accentAss,
+    fontName,
     theme,
     options,
   });
@@ -555,6 +578,27 @@ function buildParityLineDialogues(args: {
   return buildParityMultiWordDialogues(line, words, formattedWords, ctx);
 }
 
+function safeAreaForFit(
+  baseSafe: ReturnType<typeof safeAreaFor>,
+  width: number,
+  height: number,
+  options: AssSubtitleOptions,
+): ReturnType<typeof safeAreaFor> {
+  const src = options.sourceSize;
+  if (options.sourceFit !== "contain" || !src || src.width <= 0 || src.height <= 0) {
+    return baseSafe;
+  }
+  const srcAspect = src.width / src.height;
+  const frameAspect = width / height;
+  if (srcAspect >= frameAspect - 0.01) return baseSafe;
+  const sidePad = (1 - srcAspect / frameAspect) / 2 + 0.03;
+  return {
+    ...baseSafe,
+    left: Math.max(baseSafe.left, sidePad),
+    right: Math.max(baseSafe.right, sidePad),
+  };
+}
+
 function generateParityAssSubtitles(
   lines: readonly CaptionLine[],
   width: number,
@@ -564,7 +608,7 @@ function generateParityAssSubtitles(
 ): string {
   const frame: FrameSize = { width, height };
   const baseFontSize = resolveCaptionFontSize(options.fontSizePx, frame);
-  const safeArea = safeAreaFor(frame);
+  const safeArea = safeAreaForFit(safeAreaFor(frame), width, height, options);
   const marginL = Math.round(safeArea.left * width);
   const marginR = Math.round(safeArea.right * width);
   const availableWidthPx = width * (1 - safeArea.left - safeArea.right);
@@ -621,6 +665,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
           availableWidthPx,
           posX,
           accentAss,
+          fontName,
           theme,
           options,
         }),

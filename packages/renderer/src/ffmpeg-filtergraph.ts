@@ -1,5 +1,11 @@
 import { resolve } from "node:path";
-import type { FaceCrop, ResolvedRedaction, ResolvedScreenFocus, SceneCue, ZoomRegion } from "@clipyk/core/browser";
+import type {
+  FaceCrop,
+  ResolvedRedaction,
+  ResolvedScreenFocus,
+  SceneCue,
+  ZoomRegion,
+} from "@clipyk/core/browser";
 import type { FramingSegment } from "@clipyk/core/browser";
 import { buildFramingTimelineCropVf } from "./ffmpeg-framing";
 import { hasActiveOutputZoom, type EdlZoomParams } from "./ffmpeg-zoom-regions";
@@ -34,6 +40,7 @@ export interface FfmpegStageLayoutSpec {
   themeBg: string;
   face?: FaceCrop | null;
   sourceFit?: "cover" | "contain";
+  sourceSize?: { width: number; height: number } | null;
   pipMaskPaths: ReadonlyMap<string, string>;
 }
 
@@ -106,7 +113,9 @@ function appendTrimOrConcatInputs(
     const headIn = spans[0]?.srcIn ?? 0;
     if (headIn > 0) {
       filterParts.push(`[0:v]trim=start=${headIn.toFixed(4)},setpts=PTS-STARTPTS[vhead]`);
-      filterParts.push(`[0:a]atrim=start=${headIn.toFixed(4)},asetpts=PTS-STARTPTS,aresample=async=1[aout]`);
+      filterParts.push(
+        `[0:a]atrim=start=${headIn.toFixed(4)},asetpts=PTS-STARTPTS,aresample=async=1[aout]`,
+      );
       return { videoOutLabel: "[vhead]", audioOutLabel: "[aout]" };
     }
     filterParts.push(`[0:a]aresample=async=1[aout]`);
@@ -121,8 +130,12 @@ function appendTrimOrConcatInputs(
     const s = spans[i]!;
     const vLabel = `[v${i}]`;
     const aLabel = `[a${i}]`;
-    filterParts.push(`[0:v]trim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},setpts=PTS-STARTPTS${vLabel}`);
-    filterParts.push(`[0:a]atrim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},asetpts=PTS-STARTPTS${aLabel}`);
+    filterParts.push(
+      `[0:v]trim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},setpts=PTS-STARTPTS${vLabel}`,
+    );
+    filterParts.push(
+      `[0:a]atrim=start=${s.srcIn.toFixed(4)}:end=${s.srcOut.toFixed(4)},asetpts=PTS-STARTPTS${aLabel}`,
+    );
     vLabels.push(vLabel);
     aLabels.push(aLabel);
   }
@@ -190,6 +203,7 @@ function appendStageVideoSource(
     themeBg: stageLayout.themeBg,
     face: stageLayout.face,
     sourceFit: stageLayout.sourceFit,
+    sourceSize: stageLayout.sourceSize,
     firstExtraInputIndex,
     pipMaskPaths: stageLayout.pipMaskPaths,
   });
@@ -208,7 +222,9 @@ function buildFrameGraph(spec: {
   const g = spec.frame.geometry;
   const box = `${g.content.width}:${g.content.height}`;
   const parts = spec.filterParts;
-  const { frameInputs, idxBackground, idxMask, idxShadow, idxBorder } = collectFrameInputs(spec.frame);
+  const { frameInputs, idxBackground, idxMask, idxShadow, idxBorder } = collectFrameInputs(
+    spec.frame,
+  );
 
   parts.push(`[${idxBackground}:v]format=rgba[bgbase]`);
   const bgFull = appendFrameOverlayStep(parts, "[bgbase]", idxShadow, "overlay=0:0", "[bged]");
@@ -255,7 +271,10 @@ function buildFrameGraph(spec: {
 function resolvePostStageSpecs(params: SharedFinalizeParams) {
   const validSceneGraphics = (params.sceneGraphics ?? []).filter(isValidSceneGraphic);
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
-  const hasExtraPost = validSceneGraphics.length > 0 || hasActiveOutputZoom(params.zoomRegions, params.edlZoom) || Boolean(params.watermark || params.coverInVideo);
+  const hasExtraPost =
+    validSceneGraphics.length > 0 ||
+    hasActiveOutputZoom(params.zoomRegions, params.edlZoom) ||
+    Boolean(params.watermark || params.coverInVideo);
   return { validSceneGraphics, validOverlays, hasExtraPost };
 }
 
@@ -355,7 +374,13 @@ function finalizeFramedFilterGraph(
 ): VideoGraphResult {
   const { validSceneGraphics, validOverlays, hasExtraPost } = resolvePostStageSpecs(params);
   if (!hasExtraPost) {
-    return finalizeSimpleFramedGraph(filterParts, videoOutLabel, audioOutLabel, params, validOverlays);
+    return finalizeSimpleFramedGraph(
+      filterParts,
+      videoOutLabel,
+      audioOutLabel,
+      params,
+      validOverlays,
+    );
   }
   const graph = buildFrameGraph({
     frame: params.frame,
@@ -439,9 +464,19 @@ function finalizePlainFilterGraph(
 ): VideoGraphResult {
   const { validSceneGraphics, validOverlays, hasExtraPost } = resolvePostStageSpecs(params);
   if (!params.stageLayout && !hasExtraPost) {
-    return finalizeSimplePlainGraph(filterParts, videoOutLabel, audioOutLabel, params, validOverlays);
+    return finalizeSimplePlainGraph(
+      filterParts,
+      videoOutLabel,
+      audioOutLabel,
+      params,
+      validOverlays,
+    );
   }
-  const { stageOutLabel, stageExtraInputs } = buildPlainStageOutput(filterParts, videoOutLabel, params);
+  const { stageOutLabel, stageExtraInputs } = buildPlainStageOutput(
+    filterParts,
+    videoOutLabel,
+    params,
+  );
   return finalizeWithPostStage(
     filterParts,
     stageOutLabel,
@@ -476,7 +511,6 @@ function appendFinalSfx(videoGraph: VideoGraphResult, sfx?: readonly FfmpegSfxSp
   };
 }
 
-
 export function buildFfmpegFilterGraph(params: {
   spans?: ReadonlyArray<{ srcIn: number; srcOut: number; outIn?: number; outOut?: number }>;
   cropVf?: string;
@@ -505,19 +539,39 @@ export function buildFfmpegFilterGraph(params: {
   const spans = params.spans ?? [];
   const filterParts: string[] = [];
   const initial = appendTrimOrConcatInputs(filterParts, spans, Boolean(params.useConcatDemuxer));
-  let videoOutLabel = appendRedactionFilters(filterParts, initial.videoOutLabel, params.redactions, params.sourceSize ?? { width: params.width, height: params.height });
-  videoOutLabel = appendScreenFocusFilters(filterParts, videoOutLabel, params.screenFocus, params.sourceSize ?? { width: params.width, height: params.height });
+  let videoOutLabel = appendRedactionFilters(
+    filterParts,
+    initial.videoOutLabel,
+    params.redactions,
+    params.sourceSize ?? { width: params.width, height: params.height },
+  );
+  videoOutLabel = appendScreenFocusFilters(
+    filterParts,
+    videoOutLabel,
+    params.screenFocus,
+    params.sourceSize ?? { width: params.width, height: params.height },
+  );
 
   if (params.colorGradeLutPath) {
-    filterParts.push(`${videoOutLabel}lut3d='${escapeFilterPath(params.colorGradeLutPath)}'[vgraded]`);
+    filterParts.push(
+      `${videoOutLabel}lut3d='${escapeFilterPath(params.colorGradeLutPath)}'[vgraded]`,
+    );
     videoOutLabel = "[vgraded]";
   }
 
-  const baseAudioLabel = appendSceneAudioVolumeFilters(filterParts, initial.audioOutLabel, params.sceneAudioCues);
+  const baseAudioLabel = appendSceneAudioVolumeFilters(
+    filterParts,
+    initial.audioOutLabel,
+    params.sceneAudioCues,
+  );
   const resolvedCropVf = params.cropVf ?? buildFramingTimelineCropVf(params.framingTimeline, spans);
-  const graphParams = resolvedCropVf === params.cropVf ? params : { ...params, cropVf: resolvedCropVf };
+  const graphParams =
+    resolvedCropVf === params.cropVf ? params : { ...params, cropVf: resolvedCropVf };
   const videoGraph = graphParams.frame
-    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, { ...graphParams, frame: graphParams.frame })
+    ? finalizeFramedFilterGraph(filterParts, videoOutLabel, baseAudioLabel, {
+        ...graphParams,
+        frame: graphParams.frame,
+      })
     : finalizePlainFilterGraph(filterParts, videoOutLabel, baseAudioLabel, graphParams);
 
   return appendFinalSfx(videoGraph, params.sfx);
