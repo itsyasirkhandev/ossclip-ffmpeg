@@ -341,6 +341,43 @@ function checkCaptionZoneContrast(rgb: Uint8Array, sec: number, findings: QaFind
   }
 }
 
+function inspectSampledFrame(
+  rgb: Uint8Array,
+  sec: number,
+  prevLuma: number | null,
+  findings: QaFinding[],
+): number {
+  const stats = analyzeRgbFrameStats(rgb, SAMPLE_W, SAMPLE_H);
+  if (stats.isBlank) {
+    findings.push({
+      pillar: "luminance",
+      severity: "error",
+      code: "blank-frame",
+      message: `Near-black blank frame detected (mean luma ${stats.meanLuma})`,
+      atSec: sec,
+    });
+  } else if (stats.leftEdgeDarkFlat && stats.rightEdgeDarkFlat) {
+    findings.push({
+      pillar: "borders",
+      severity: "warning",
+      code: "dark-pillarbox",
+      message: "Solid dark pillarbox bars detected on left and right edges",
+      atSec: sec,
+    });
+  }
+  if (prevLuma !== null && Math.abs(stats.meanLuma - prevLuma) > 120) {
+    findings.push({
+      pillar: "temporal",
+      severity: "info",
+      code: "luma-jump",
+      message: `Large luminance jump (${prevLuma.toFixed(0)} → ${stats.meanLuma.toFixed(0)}) between sampled frames`,
+      atSec: sec,
+    });
+  }
+  checkCaptionZoneContrast(rgb, sec, findings);
+  return stats.meanLuma;
+}
+
 function auditVisualFrames(
   videoPath: string,
   durationSec: number,
@@ -354,37 +391,8 @@ function auditVisualFrames(
     const sec = Number((((i + 0.5) / count) * durationSec).toFixed(2));
     const rgb = sampleRgbFrame(videoPath, sec);
     if (!rgb) continue;
-    const stats = analyzeRgbFrameStats(rgb, SAMPLE_W, SAMPLE_H);
-    lumaWaveform.push(stats.meanLuma);
-    if (stats.isBlank) {
-      findings.push({
-        pillar: "luminance",
-        severity: "error",
-        code: "blank-frame",
-        message: `Near-black blank frame detected (mean luma ${stats.meanLuma})`,
-        atSec: sec,
-      });
-    }
-    if (stats.leftEdgeDarkFlat && stats.rightEdgeDarkFlat && !stats.isBlank) {
-      findings.push({
-        pillar: "borders",
-        severity: "warning",
-        code: "dark-pillarbox",
-        message: "Solid dark pillarbox bars detected on left and right edges",
-        atSec: sec,
-      });
-    }
-    if (prevLuma !== null && Math.abs(stats.meanLuma - prevLuma) > 120) {
-      findings.push({
-        pillar: "temporal",
-        severity: "info",
-        code: "luma-jump",
-        message: `Large luminance jump (${prevLuma.toFixed(0)} → ${stats.meanLuma.toFixed(0)}) between sampled frames`,
-        atSec: sec,
-      });
-    }
-    checkCaptionZoneContrast(rgb, sec, findings);
-    prevLuma = stats.meanLuma;
+    prevLuma = inspectSampledFrame(rgb, sec, prevLuma, findings);
+    lumaWaveform.push(prevLuma);
   }
   return { findings, lumaWaveform };
 }

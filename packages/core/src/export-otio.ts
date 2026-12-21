@@ -218,30 +218,41 @@ function reconstructSpans(videoTrack: OtioTrack | undefined): OtioSpanInput[] {
   return spans;
 }
 
+function parseOtioMarkers(videoTrack: OtioTrack | undefined): OtioRoundTripData["markers"] {
+  const raw = videoTrack?.markers ?? [];
+  return raw.map((m) => ({
+    name: m.name,
+    startSec: fromRationalTime(m.marked_range.start_time),
+    durationSec: fromRationalTime(m.marked_range.duration),
+    color: m.color,
+  }));
+}
+
+function resolveOtioMeta(doc: OtioTimelineDocument, videoTrack: OtioTrack | undefined) {
+  const meta = doc.metadata?.clipyk;
+  const fallbackUrl = videoTrack?.children[0]?.media_reference.target_url ?? "";
+  return {
+    fps: meta?.fps ?? doc.global_start_time?.rate ?? 30,
+    sourceUrl: meta?.sourceUrl ?? fallbackUrl,
+    sceneCues: meta?.sceneCues ?? [],
+    screenFocus: meta?.screenFocus ?? [],
+  };
+}
+
 export function parseOtioTimeline(jsonText: string): OtioRoundTripData {
   const doc = JSON.parse(jsonText) as OtioTimelineDocument;
   if (doc.OTIO_SCHEMA !== "Timeline.1") {
     throw new Error(`Unsupported OTIO schema: ${String(doc.OTIO_SCHEMA)}`);
   }
   const videoTrack = doc.tracks.children.find((t) => t.kind === "Video");
-  const clipykMeta = doc.metadata?.clipyk;
-  const fps = clipykMeta?.fps ?? doc.global_start_time?.rate ?? 30;
-  const sourceUrl =
-    clipykMeta?.sourceUrl ?? videoTrack?.children[0]?.media_reference.target_url ?? "";
-  const markers = (videoTrack?.markers ?? []).map((m) => ({
-    name: m.name,
-    startSec: fromRationalTime(m.marked_range.start_time),
-    durationSec: fromRationalTime(m.marked_range.duration),
-    color: m.color,
-  }));
-
+  const meta = resolveOtioMeta(doc, videoTrack);
   return {
     name: doc.name,
-    fps,
-    sourceUrl,
+    fps: meta.fps,
+    sourceUrl: meta.sourceUrl,
     spans: reconstructSpans(videoTrack),
-    sceneCues: clipykMeta?.sceneCues ?? [],
-    screenFocus: clipykMeta?.screenFocus ?? [],
-    markers,
+    sceneCues: meta.sceneCues,
+    screenFocus: meta.screenFocus,
+    markers: parseOtioMarkers(videoTrack),
   };
 }
