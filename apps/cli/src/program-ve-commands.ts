@@ -4,11 +4,18 @@ import { AudioEnhancePresetSchema } from "@clipyk/core";
 import { runAudioCommand } from "./audio";
 import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
-import { runMotionCheck, runMotionRender, runMotionSheet, runMotionSound, runMotionStill } from "./motion";
+import {
+  runMotionCheck,
+  runMotionRender,
+  runMotionSheet,
+  runMotionSound,
+  runMotionStill,
+} from "./motion";
 import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
+import { runQaCommand } from "./qa";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
 
@@ -25,7 +32,9 @@ export function registerVeCommands(program: Command): void {
     .option("--json", "print JSON result to stdout", false)
     .action(async (video: string, audio: string, opts) => {
       const enhance =
-        opts.audioEnhance !== undefined ? AudioEnhancePresetSchema.parse(opts.audioEnhance) : undefined;
+        opts.audioEnhance !== undefined
+          ? AudioEnhancePresetSchema.parse(opts.audioEnhance)
+          : undefined;
       await runSyncCommand(video, audio, {
         out: opts.out,
         maxOffset: opts.maxOffset,
@@ -37,7 +46,9 @@ export function registerVeCommands(program: Command): void {
 
   program
     .command("audio")
-    .description("deterministic audio mastering: denoise, EQ, de-ess, and EBU R128 loudness normalization")
+    .description(
+      "deterministic audio mastering: denoise, EQ, de-ess, and EBU R128 loudness normalization",
+    )
     .argument("<input>", "input audio or video file")
     .option("-o, --out <path>", "output mastered file path")
     .option("--preset <preset>", "off | clean | studio", "studio")
@@ -54,7 +65,11 @@ export function registerVeCommands(program: Command): void {
   program
     .command("schema")
     .description("print machine-readable JSON schemas and component limits for agent authoring")
-    .argument("[topic]", "schema topic: scenes | caption-choreography | sfx-plan | screen-plan", "scenes")
+    .argument(
+      "[topic]",
+      "schema topic: scenes | caption-choreography | sfx-plan | screen-plan",
+      "scenes",
+    )
     .option("--json", "output raw JSON schema document", false)
     .action((topic: string, opts) => {
       runSchemaCommand(topic, { json: opts.json === true });
@@ -67,22 +82,31 @@ export function registerVeCommands(program: Command): void {
     .argument("[target]", "comment id (for resolve) or workdir (for list)")
     .argument("[workdir]", "workdir path (for resolve; default: current directory)")
     .option("--json", "output JSON to stdout", false)
-    .action(async (action: string, target: string | undefined, workdir: string | undefined, opts) => {
-      const parsedAction = z.enum(["list", "resolve", "apply"]).parse(action);
-      if (parsedAction === "list") {
-        const resolved = await resolveWorkdirArgument(target ?? ".", "feedback list");
-        await runFeedbackCommand(resolved, { action: "list", json: opts.json === true });
-        return;
-      }
-      if (parsedAction === "apply") {
-        const resolved = await resolveWorkdirArgument(target ?? ".", "feedback apply");
-        await runFeedbackCommand(resolved, { action: "apply", json: opts.json === true });
-        return;
-      }
-      if (!target) throw new Error("Missing comment ID. Run `clipyk feedback list` to find an ID, then pass `clipyk feedback resolve <id> [workdir]`.");
-      const resolved = await resolveWorkdirArgument(workdir ?? ".", "feedback resolve");
-      await runFeedbackCommand(resolved, { action: "resolve", id: target, json: opts.json === true });
-    });
+    .action(
+      async (action: string, target: string | undefined, workdir: string | undefined, opts) => {
+        const parsedAction = z.enum(["list", "resolve", "apply"]).parse(action);
+        if (parsedAction === "list") {
+          const resolved = await resolveWorkdirArgument(target ?? ".", "feedback list");
+          await runFeedbackCommand(resolved, { action: "list", json: opts.json === true });
+          return;
+        }
+        if (parsedAction === "apply") {
+          const resolved = await resolveWorkdirArgument(target ?? ".", "feedback apply");
+          await runFeedbackCommand(resolved, { action: "apply", json: opts.json === true });
+          return;
+        }
+        if (!target)
+          throw new Error(
+            "Missing comment ID. Run `clipyk feedback list` to find an ID, then pass `clipyk feedback resolve <id> [workdir]`.",
+          );
+        const resolved = await resolveWorkdirArgument(workdir ?? ".", "feedback resolve");
+        await runFeedbackCommand(resolved, {
+          action: "resolve",
+          id: target,
+          json: opts.json === true,
+        });
+      },
+    );
 
   program
     .command("diagram")
@@ -101,7 +125,9 @@ export function registerVeCommands(program: Command): void {
 
   const motion = program
     .command("motion")
-    .description("declarative .motion DSL: check, still, contact sheet, procedural SFX, and render");
+    .description(
+      "declarative .motion DSL: check, still, contact sheet, procedural SFX, and render",
+    );
 
   motion
     .command("check")
@@ -113,7 +139,9 @@ export function registerVeCommands(program: Command): void {
       if (opts.json) {
         process.stdout.write(`${JSON.stringify(result)}\n`);
       } else if (result.ok) {
-        console.log(`✓ ${result.width}x${result.height}@${result.fps}fps (${result.duration}s) · ${result.elements} elements · ${result.sfx} sfx`);
+        console.log(
+          `✓ ${result.width}x${result.height}@${result.fps}fps (${result.duration}s) · ${result.elements} elements · ${result.sfx} sfx`,
+        );
       } else {
         for (const err of result.errors ?? []) {
           console.error(`line ${err.line}: ${err.message}`);
@@ -138,10 +166,19 @@ export function registerVeCommands(program: Command): void {
     .description("render a contact sheet PNG of a .motion scene")
     .argument("<file>", "path to .motion file")
     .option("-o, --out <path>", "output PNG path")
-    .option("--frames <n>", "number of frames (default: 16)", (v: string) => Number.parseInt(v, 10), 16)
+    .option(
+      "--frames <n>",
+      "number of frames (default: 16)",
+      (v: string) => Number.parseInt(v, 10),
+      16,
+    )
     .option("--cols <n>", "grid columns (default: 4)", (v: string) => Number.parseInt(v, 10), 4)
     .action(async (file: string, opts) => {
-      const out = await runMotionSheet(file, { out: opts.out, frames: opts.frames, cols: opts.cols });
+      const out = await runMotionSheet(file, {
+        out: opts.out,
+        frames: opts.frames,
+        cols: opts.cols,
+      });
       console.log(`✓ motion sheet → ${out}`);
     });
 
@@ -163,7 +200,11 @@ export function registerVeCommands(program: Command): void {
     .option("--alpha", "render transparent ProRes 4444 .mov for overlay compositing", false)
     .option("--no-sfx", "skip synthesizing and muxing sfx cues")
     .action(async (file: string, opts) => {
-      const out = await runMotionRender(file, { out: opts.out, alpha: opts.alpha === true, sfx: opts.sfx !== false });
+      const out = await runMotionRender(file, {
+        out: opts.out,
+        alpha: opts.alpha === true,
+        sfx: opts.sfx !== false,
+      });
       console.log(`✓ motion rendered → ${out}`);
     });
 
@@ -219,6 +260,33 @@ export function registerVeCommands(program: Command): void {
         renderProps: opts.renderProps,
         strict: opts.strict === true,
         json: opts.json === true,
+      });
+    });
+
+  program
+    .command("qa")
+    .description(
+      "run 5-pillar broadcast QA (luminance, borders, audio, captions, screen cues, scene sheet)",
+    )
+    .argument("<video>", "rendered video file")
+    .option("--workdir <dir>", "clipyk workdir containing render-props.json and subtitles.ass")
+    .option("--sheet <path>", "write a PNG contact sheet of every non-plain graphic card")
+    .option("--report <path>", "write qa-report.json to this path")
+    .option(
+      "--auto-patch",
+      "apply safe surgical fixes (multi-word emphasis) and write qa-patches.json",
+      false,
+    )
+    .option("--strict", "exit non-zero if any error-severity finding is reported", false)
+    .option("--json", "print JSON QA report to stdout", false)
+    .action((video: string, opts) => {
+      runQaCommand(video, {
+        workdir: opts.workdir,
+        sheet: opts.sheet,
+        reportOut: opts.report,
+        autoPatch: opts.autoPatch,
+        strict: opts.strict,
+        json: opts.json,
       });
     });
 }
