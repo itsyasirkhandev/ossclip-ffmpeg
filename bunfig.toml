@@ -1,0 +1,4 @@
+[test]
+timeout = 15000
+preload = ["./scripts/test-setup.ts"]
+pathIgnorePatterns = ["apps/editor/e2e/**", "docs/local/**"]

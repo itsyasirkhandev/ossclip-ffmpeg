@@ -6,7 +6,7 @@
   "scripts": {
     "setup:agent": "bash scripts/agent-setup.sh",
     "ve": "bun apps/cli/src/index.ts",
-    "test": "vp test run",
+    "test": "bun test --parallel",
     "clipyk": "bun apps/cli/src/index.ts",
     "typecheck": "bun scripts/typecheck.ts",
     "lint": "vp lint",

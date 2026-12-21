@@ -61,6 +61,7 @@ bun run build:standalone --workdir "<dir>" -o editor.html # pack a single-file o
 ```
 
 What you can do inside the editor:
+
 - **Direct manipulation canvas:** click to select, drag to move, resize with corner handles, pan video framing, and zoom the preview 25% to 800% (`⌘+scroll`) without altering layout geometry.
 - **Multi-lane timeline and marker chips:** every silence, pause, filler, and retake cut appears as a labeled chip above the ruler. Click a chip to restore it as a `KEPT` block, or right-click to dismiss a false retake across future re-produces. Split any take or scene at the playhead (`⌘B`) and soft-delete with one-click Restore.
 - **Transcript drawer with timestamp lock:** search the full transcript, click any word to seek, double-click to retype in place (1:1 timing preserved), or delete words directly from the timeline.
@@ -128,21 +129,21 @@ Not sure which flags to pick? Run bare `clipyk` (or `clipyk <video-or-folder>`) 
 
 Full flag tables live in [`docs/cli-commands.md`](./docs/cli-commands.md).
 
-| Command | What it does |
-| --- | --- |
-| `clipyk produce [input]` | Full pipeline: transcribe, repair, analyze, cut, captions, graphics/SFX/screen-focus/redaction, and render (accepts a single video or a folder of clips sorted by `--sort name\|mtime`). |
-| `clipyk edit [workdir]` | Launch the local direct-manipulation web editor (bare `edit` opens a project picker). |
-| `clipyk transcribe <input>` | Stop after transcript and cut report (supports `--groq` and `--json`). |
-| `clipyk analyze <input>` | Export planned cuts as NLE markers or clips (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`), no LLM and no render. |
-| `clipyk separate` / `combine` | Split video and audio for external mastering (`separate`) and mux enhanced audio back (`combine`). |
-| `clipyk cover [workdir]` | Regenerate the cover JPEG headline (`--text`) or frame (`--at`, `--from final\|source`) in seconds without re-rendering the video. |
-| `clipyk publish [workdir]` | Push or schedule finished renders to social accounts via self-hosted Postiz (`--dry-run`, `--at`, `--platforms`, `--youtube-privacy`). |
-| `clipyk studio <renderProps>` | Open Remotion Studio on a workdir's `render-props.json` for frame-by-frame debugging. |
-| `clipyk setup` / `doctor` / `telemetry` | One-command toolchain install, environment health check, and anonymous telemetry controls. |
-| `ve sync` / `ve audio` | GCC-PHAT external audio sync and deterministic speech mastering (`clean` / `studio`). |
-| `ve diagram <spec.json>` | Render a dark-mode animated 3D isometric technical diagram MP4 and preview PNG. |
-| `ve motion check\|still\|sheet\|sound\|render` | Declarative `.motion` DSL validator, contact sheet generator, procedural WAV SFX synthesizer, and MP4 / transparent ProRes 4444 renderer. |
-| `ve schema` / `ve iconify` / `ve screen-audit` / `ve feedback` | Deterministic `--no-llm` agent workflow commands (JSON schemas, Iconify SVG fetch, screen-focus verification, and editor feedback resolution). |
+| Command                                                        | What it does                                                                                                                                                                             |
+| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clipyk produce [input]`                                       | Full pipeline: transcribe, repair, analyze, cut, captions, graphics/SFX/screen-focus/redaction, and render (accepts a single video or a folder of clips sorted by `--sort name\|mtime`). |
+| `clipyk edit [workdir]`                                        | Launch the local direct-manipulation web editor (bare `edit` opens a project picker).                                                                                                    |
+| `clipyk transcribe <input>`                                    | Stop after transcript and cut report (supports `--groq` and `--json`).                                                                                                                   |
+| `clipyk analyze <input>`                                       | Export planned cuts as NLE markers or clips (`fcpxml`, `resolve-edl`, `premiere-xml`, `premiere-project`, `cut-clip`), no LLM and no render.                                             |
+| `clipyk separate` / `combine`                                  | Split video and audio for external mastering (`separate`) and mux enhanced audio back (`combine`).                                                                                       |
+| `clipyk cover [workdir]`                                       | Regenerate the cover JPEG headline (`--text`) or frame (`--at`, `--from final\|source`) in seconds without re-rendering the video.                                                       |
+| `clipyk publish [workdir]`                                     | Push or schedule finished renders to social accounts via self-hosted Postiz (`--dry-run`, `--at`, `--platforms`, `--youtube-privacy`).                                                   |
+| `clipyk studio <renderProps>`                                  | Open Remotion Studio on a workdir's `render-props.json` for frame-by-frame debugging.                                                                                                    |
+| `clipyk setup` / `doctor` / `telemetry`                        | One-command toolchain install, environment health check, and anonymous telemetry controls.                                                                                               |
+| `ve sync` / `ve audio`                                         | GCC-PHAT external audio sync and deterministic speech mastering (`clean` / `studio`).                                                                                                    |
+| `ve diagram <spec.json>`                                       | Render a dark-mode animated 3D isometric technical diagram MP4 and preview PNG.                                                                                                          |
+| `ve motion check\|still\|sheet\|sound\|render`                 | Declarative `.motion` DSL validator, contact sheet generator, procedural WAV SFX synthesizer, and MP4 / transparent ProRes 4444 renderer.                                                |
+| `ve schema` / `ve iconify` / `ve screen-audit` / `ve feedback` | Deterministic `--no-llm` agent workflow commands (JSON schemas, Iconify SVG fetch, screen-focus verification, and editor feedback resolution).                                           |
 
 ## Configuration and telemetry
 
@@ -168,7 +169,7 @@ bun install
 bun run build                  # builds apps/editor (required once before `clipyk edit`)
 bun run clipyk produce input.mp4 --produce -o out.mp4
 
-bun run test                   # vitest suite
+bun run test                   # bun test suite
 bun run typecheck              # TypeScript checks
 bun run check:fallow:audit     # dead code, duplication, and complexity audit
 bun run check:react:changed    # React Doctor check on changed files
