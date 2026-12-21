@@ -419,6 +419,30 @@ async function promptTextExtras(
   }
 }
 
+async function promptVisualExtras(
+  chosen: Set<string>,
+  outPath: string,
+  extras: ProduceExtras,
+): Promise<void> {
+  if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
+  if (chosen.has("colorGrade")) extras.colorGrade = await promptColorGrade();
+  if (chosen.has("redact") || chosen.has("redactPii")) {
+    await promptRedactionFollowups(extras);
+  }
+  if (chosen.has("cover")) await promptCoverExtras(outPath, extras);
+}
+
+async function promptSpeechAndAudioExtras(
+  chosen: Set<string>,
+  cfg: ProduceWizardConfig,
+  extras: ProduceExtras,
+): Promise<void> {
+  if (chosen.has("graphicsClip")) extras.clip = await promptClipSeconds();
+  if (chosen.has("youtube")) await promptYoutubeExtras(cfg, extras);
+  if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
+  if (chosen.has("audioEnhance")) extras.audioEnhance = await promptAudioEnhance();
+}
+
 async function promptExtras(
   chosenList: string[],
   cfg: ProduceWizardConfig,
@@ -427,17 +451,9 @@ async function promptExtras(
   const chosen = new Set(chosenList);
   const extras: ProduceExtras = {};
   applyToggleExtras(chosen, extras);
-  if (chosen.has("graphicsClip")) extras.clip = await promptClipSeconds();
-  if (chosen.has("youtube")) await promptYoutubeExtras(cfg, extras);
+  await promptSpeechAndAudioExtras(chosen, cfg, extras);
   await promptTextExtras(chosen, cfg, extras);
-  if (chosen.has("whisperModel")) await promptWhisperExtras(cfg, extras);
-  if (chosen.has("captionTheme")) extras.captionTheme = await promptCaptionTheme();
-  if (chosen.has("colorGrade")) extras.colorGrade = await promptColorGrade();
-  if (chosen.has("redact") || chosen.has("redactPii")) {
-    await promptRedactionFollowups(extras);
-  }
-  if (chosen.has("cover")) await promptCoverExtras(outPath, extras);
-  if (chosen.has("audioEnhance")) extras.audioEnhance = await promptAudioEnhance();
+  await promptVisualExtras(chosen, outPath, extras);
   await promptSfxAndLlmExtras(chosen, extras);
   return extras;
 }

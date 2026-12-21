@@ -162,6 +162,52 @@ function ChoiceList<T extends string>({
   );
 }
 
+function ExtraOptionRow({
+  opt,
+  active,
+  checked,
+  showHeader,
+  isFirst,
+}: {
+  opt: ExtraOption;
+  active: boolean;
+  checked: boolean;
+  showHeader: boolean;
+  isFirst: boolean;
+}) {
+  const pointerColor = active ? TUI_COLORS.accent : TUI_COLORS.muted;
+  const checkColor = checked ? TUI_COLORS.success : TUI_COLORS.muted;
+  const labelColor = active ? TUI_COLORS.text : TUI_COLORS.muted;
+  return (
+    <Box flexDirection="column">
+      {showHeader ? (
+        <Box marginTop={isFirst ? 0 : 1}>
+          <Text color={TUI_COLORS.muted} bold>
+            {opt.category}
+          </Text>
+        </Box>
+      ) : null}
+      <Box flexWrap="wrap">
+        <Box flexShrink={0}>
+          <Text color={pointerColor}>{active ? "▸ " : "  "}</Text>
+          <Text color={checkColor} bold={checked}>
+            {checked ? "[✓] " : "[ ] "}
+          </Text>
+          <Text bold={active} color={labelColor}>
+            {opt.label}
+          </Text>
+        </Box>
+        <Box flexShrink={1}>
+          <Text color={TUI_COLORS.muted} wrap="truncate-end">
+            {"  "}
+            {opt.hint}
+          </Text>
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
 function ExtrasMultiSelect({
   options,
   cursor,
@@ -193,40 +239,16 @@ function ExtrasMultiSelect({
       </Box>
       {windowStart > 0 && <Text color={TUI_COLORS.muted}> ↑ {windowStart} more above</Text>}
       {visible.map((opt, offset) => {
-        const absIdx = windowStart + offset;
-        const active = absIdx === cursor;
-        const checked = selected.has(opt.value);
         const prevCategory = offset > 0 ? visible[offset - 1]?.category : undefined;
-        const showHeader = offset === 0 || opt.category !== prevCategory;
         return (
-          <Box key={opt.value} flexDirection="column">
-            {showHeader ? (
-              <Box marginTop={offset === 0 ? 0 : 1}>
-                <Text color={TUI_COLORS.muted} bold>
-                  {opt.category}
-                </Text>
-              </Box>
-            ) : null}
-            <Box flexWrap="wrap">
-              <Box flexShrink={0}>
-                <Text color={active ? TUI_COLORS.accent : TUI_COLORS.muted}>
-                  {active ? "▸ " : "  "}
-                </Text>
-                <Text color={checked ? TUI_COLORS.success : TUI_COLORS.muted} bold={checked}>
-                  {checked ? "[✓] " : "[ ] "}
-                </Text>
-                <Text bold={active} color={active ? TUI_COLORS.text : TUI_COLORS.muted}>
-                  {opt.label}
-                </Text>
-              </Box>
-              <Box flexShrink={1}>
-                <Text color={TUI_COLORS.muted} wrap="truncate-end">
-                  {"  "}
-                  {opt.hint}
-                </Text>
-              </Box>
-            </Box>
-          </Box>
+          <ExtraOptionRow
+            key={opt.value}
+            opt={opt}
+            active={windowStart + offset === cursor}
+            checked={selected.has(opt.value)}
+            showHeader={offset === 0 || opt.category !== prevCategory}
+            isFirst={offset === 0}
+          />
         );
       })}
       {below > 0 && <Text color={TUI_COLORS.muted}> ↓ {below} more below</Text>}

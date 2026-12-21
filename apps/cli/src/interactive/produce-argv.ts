@@ -142,7 +142,16 @@ function pushVal(argv: string[], flag: string, value: string | undefined): void 
   if (value) argv.push(flag, value);
 }
 
-function appendExtraFlags(argv: string[], e: ProduceExtras): void {
+function pushNonDefault(
+  argv: string[],
+  flag: string,
+  value: string | undefined,
+  defaultValue: string,
+): void {
+  if (value && value !== defaultValue) argv.push(flag, value);
+}
+
+function appendFramingAndSpeechFlags(argv: string[], e: ProduceExtras): void {
   if (e.clip !== undefined) argv.push("--clip", String(e.clip));
   pushIf(argv, e.sourceFit === "contain", "--source-fit", "contain");
   pushVal(argv, "--color-grade", e.colorGrade);
@@ -154,42 +163,46 @@ function appendExtraFlags(argv: string[], e: ProduceExtras): void {
   pushIf(argv, e.whisperTranslate === true, "--whisper-translate");
   pushVal(argv, "--blooper-marker", e.blooperMarker);
   pushIf(argv, e.sourceIsEdited === true, "--source-is-edited");
+}
+
+function appendVisualAndAudioFlags(argv: string[], e: ProduceExtras): void {
   pushVal(argv, "--cover", e.cover);
-  if (e.coverStyle && e.coverStyle !== "banner") {
-    argv.push("--cover-style", e.coverStyle);
-  }
+  pushNonDefault(argv, "--cover-style", e.coverStyle, "banner");
   pushIf(argv, e.coverInVideo === true, "--cover-in-video");
   pushIf(argv, e.watermark === true, "--watermark");
   pushIf(argv, e.captions === false, "--no-captions");
   pushIf(argv, e.jumpCuts === false, "--no-jump-cuts");
   pushIf(argv, e.zoom === false, "--no-zoom");
   pushIf(argv, e.subjectTracking === true, "--subject-tracking");
+  pushNonDefault(argv, "--caption-theme", e.captionTheme, "default");
+  pushIf(argv, e.choreographCaptions === true, "--choreograph-captions");
+  pushNonDefault(argv, "--audio-enhance", e.audioEnhance, "off");
+  if (e.sfx === "normal") argv.push("--sfx");
+  else if (e.sfx !== undefined) argv.push("--sfx-level", e.sfx);
+}
+
+function appendRedactionAndOutputFlags(argv: string[], e: ProduceExtras): void {
   pushIf(argv, e.redact === true, "--redact");
   pushIf(argv, e.redactPii === true, "--redact-pii");
-  if (e.redactStyle && e.redactStyle !== "blur") {
-    argv.push("--redact-style", e.redactStyle);
-  }
+  pushNonDefault(argv, "--redact-style", e.redactStyle, "blur");
   for (const text of e.redactText ?? []) {
-    if (text.trim()) argv.push("--redact-text", text.trim());
+    pushVal(argv, "--redact-text", text.trim());
   }
   pushIf(argv, e.screenTaste === true, "--screen-taste");
   pushVal(argv, "--instructions", e.instructions);
-  if (e.sfx === "normal") argv.push("--sfx");
-  else if (e.sfx !== undefined) argv.push("--sfx-level", e.sfx);
   pushIf(argv, e.youtube === true, "--youtube");
   pushVal(argv, "--audience", e.audience);
   pushVal(argv, "--portrait", e.portrait);
   pushVal(argv, "--thumbnail-brief", e.thumbnailBrief);
-  if (e.captionTheme && e.captionTheme !== "default") {
-    argv.push("--caption-theme", e.captionTheme);
-  }
-  pushIf(argv, e.choreographCaptions === true, "--choreograph-captions");
-  if (e.audioEnhance && e.audioEnhance !== "off") {
-    argv.push("--audio-enhance", e.audioEnhance);
-  }
   pushVal(argv, "--llm", e.llm);
   pushVal(argv, "--llm-model", e.llmModel);
   pushVal(argv, "--llm-effort", e.llmEffort);
+}
+
+function appendExtraFlags(argv: string[], e: ProduceExtras): void {
+  appendFramingAndSpeechFlags(argv, e);
+  appendVisualAndAudioFlags(argv, e);
+  appendRedactionAndOutputFlags(argv, e);
 }
 
 export function produceArgv(a: ProduceAnswers): string[] {
