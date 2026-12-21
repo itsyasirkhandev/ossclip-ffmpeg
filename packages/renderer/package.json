@@ -19,9 +19,10 @@
     "src"
   ],
   "dependencies": {
-    "@napi-rs/canvas": "^1.2.1",
+    "@chenglou/pretext": "^1.0.0",
     "@clipyk/core": "workspace:*",
     "@clipyk/scenes": "workspace:*",
+    "@napi-rs/canvas": "^1.2.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "remotion": "^4.0.499",
