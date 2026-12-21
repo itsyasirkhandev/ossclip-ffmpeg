@@ -64,14 +64,16 @@ function fmtNum(v: number): string {
   return String(Number(v.toFixed(6)));
 }
 
+function toHexByte(v: number): string {
+  return Math.max(0, Math.min(255, Math.round(v)))
+    .toString(16)
+    .padStart(2, "0");
+}
+
 function toFfmpegHex(cssColor: string): string {
   const c = parseCssColor(cssColor);
   if (!c) return "0x0b0b0e";
-  const hex = (v: number) =>
-    Math.max(0, Math.min(255, Math.round(v)))
-      .toString(16)
-      .padStart(2, "0");
-  return `0x${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
+  return `0x${[c.r, c.g, c.b].map(toHexByte).join("")}`;
 }
 
 function isDefaultStageLayout(layout: Layout): boolean {
@@ -338,62 +340,44 @@ function buildPipBranchEntry(
   };
 }
 
-function buildSlottedBranchEntry(
+function buildLayoutBranchEntry(
   cue: SceneCue,
   enable: string,
   ctx: StageClassifyContext,
+  slotted: boolean,
 ): BranchEntry {
   const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], {
     width: ctx.stageW,
     height: ctx.stageH,
   }).video;
-  const slotW = toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW);
-  const slotH = toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH);
-  const slotX = Math.max(0, Math.min(ctx.stageW - slotW, Math.round(slot.rect.x * ctx.stageW)));
-  const slotY = Math.max(0, Math.min(ctx.stageH - slotH, Math.round(slot.rect.y * ctx.stageH)));
+  const w = slotted ? toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW) : ctx.stageW;
+  const h = slotted ? toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH) : ctx.stageH;
+  const x = slotted
+    ? Math.max(0, Math.min(ctx.stageW - w, Math.round(slot.rect.x * ctx.stageW)))
+    : 0;
+  const y = slotted
+    ? Math.max(0, Math.min(ctx.stageH - h, Math.round(slot.rect.y * ctx.stageH)))
+    : 0;
   const fitChain = buildSlotFitChain(
-    slotW,
-    slotH,
+    w,
+    h,
     slot.objectPosX,
     slot.objectPosY,
     ctx.sourceFit,
     ctx.bgHex,
     cue.video,
   );
-  return {
-    key: `slotted|${fitChain}`,
-    kind: "slotted",
-    fitChain,
-    placement: { enable, x: slotX, y: slotY },
-  };
-}
-
-function buildFullBranchEntry(
-  cue: SceneCue,
-  enable: string,
-  ctx: StageClassifyContext,
-): BranchEntry {
-  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], {
-    width: ctx.stageW,
-    height: ctx.stageH,
-  }).video;
-  const fitChain = buildSlotFitChain(
-    ctx.stageW,
-    ctx.stageH,
-    slot.objectPosX,
-    slot.objectPosY,
-    ctx.sourceFit,
-    ctx.bgHex,
-    cue.video,
-  );
-  const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
-  return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x: 0, y: 0 } };
+  const kind: BranchOverlayGroup["kind"] = slotted
+    ? "slotted"
+    : cue.layout === "blurred-behind"
+      ? "blurred-custom"
+      : "full";
+  return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x, y } };
 }
 
 function resolveBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
   if (cue.layout === "pip-bubble") return buildPipBranchEntry(cue, enable, ctx);
-  if (SLOTTED_LAYOUTS.has(cue.layout)) return buildSlottedBranchEntry(cue, enable, ctx);
-  return buildFullBranchEntry(cue, enable, ctx);
+  return buildLayoutBranchEntry(cue, enable, ctx, SLOTTED_LAYOUTS.has(cue.layout));
 }
 
 function appendBranchEntry(
