@@ -28,12 +28,6 @@ export async function hasAudioStream(ffprobePath: string, path: string): Promise
   }
 }
 
-interface VideoDimensions {
-  width: number;
-  height: number;
-  isLandscape: boolean;
-}
-
 interface FfprobeVideoStream {
   width?: unknown;
   height?: unknown;
@@ -70,7 +64,7 @@ function extractFirstVideoStream(stdout: string): FfprobeVideoStream | null {
 export async function probeVideoDimensions(
   ffprobePath: string,
   path: string,
-): Promise<VideoDimensions | null> {
+): Promise<{ width: number; height: number; isLandscape: boolean } | null> {
   try {
     const { stdout } = await run(ffprobePath, [
       "-v",
