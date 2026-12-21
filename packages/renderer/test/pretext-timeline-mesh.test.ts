@@ -1,4 +1,5 @@
 import { createCanvas } from "@napi-rs/canvas";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -160,6 +161,8 @@ describe("timeline-orchestrator (declarative cues & stagger waves)", () => {
   });
 });
 
+const hasFfmpeg = spawnSync("ffmpeg", ["-version"], { stdio: "ignore" }).status === 0;
+
 describe("mesh-gradient & chromatic aberration post-process", () => {
   it("renders animated Skia mesh gradients that evolve smoothly over time", () => {
     const c1 = createCanvas(160, 160);
@@ -184,7 +187,7 @@ describe("mesh-gradient & chromatic aberration post-process", () => {
     expect(diffBytes).toBeGreaterThan(1000);
   });
 
-  it("wires rgbashift chromatic aberration into post-process filtergraph and runs cleanly in FFmpeg", async () => {
+  it("wires rgbashift chromatic aberration into post-process filtergraph", () => {
     const graph = buildPostProcessFilterGraph({
       bloomOpacity: 0.18,
       chromaticAberrationPx: 3,
@@ -194,7 +197,9 @@ describe("mesh-gradient & chromatic aberration post-process", () => {
       vignetteAngle: 0.35,
     });
     expect(graph).toContain("rgbashift=rh=3:bh=-3:rv=1:bv=-1:edge=smear");
+  });
 
+  it.skipIf(!hasFfmpeg)("runs chromatic aberration post-process cleanly in FFmpeg", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-chroma-test-"));
     const inMp4 = path.join(tmpDir, "in.mp4");
     const outMp4 = path.join(tmpDir, "out.mp4");
