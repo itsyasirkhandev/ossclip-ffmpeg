@@ -16,6 +16,7 @@ import {
   Align,
   appendMeasuredText,
   type CanvasFontSpec,
+  type ComputedRect,
   createYogaTextNode,
   Direction,
   drawFramedTextBox,
@@ -42,6 +43,39 @@ import {
   wrapTextCanvas,
   type YogaNode,
 } from "./yoga-canvas-primitives";
+
+function withStaggeredCardRect(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  editId: string,
+  rect: ComputedRect,
+  alpha: number,
+  style: { readonly radius: number; readonly fill: string; readonly stroke: string },
+  drawContent: () => void,
+): void {
+  withStaggeredEdit(
+    ctx,
+    edits,
+    editId,
+    rect.left + rect.width / 2,
+    rect.top + rect.height / 2,
+    alpha,
+    () => {
+      drawRoundedRect(
+        ctx,
+        rect.left,
+        rect.top,
+        rect.width,
+        rect.height,
+        style.radius,
+        style.fill,
+        style.stroke,
+        2,
+      );
+      drawContent();
+    },
+  );
+}
 
 const TRAFFIC_LIGHTS = ["#FF5F57", "#FEBC2E", "#28C840"] as const;
 const SKELETON_WIDTHS = [0.9, 0.75, 0.85, 0.6, 0.8, 0.5] as const;
@@ -128,25 +162,14 @@ function drawFlowItem(
   const pal = item.emphasized
     ? { bg: "#141B24", fg: theme.accent, border: theme.accent }
     : { bg: theme.cardBg, fg: theme.fg, border: theme.cardBorder };
-  withStaggeredEdit(
+  withStaggeredCardRect(
     ctx,
     edits,
     item.editId ?? "",
-    rect.left + rect.width / 2,
-    rect.top + rect.height / 2,
+    rect,
     alpha,
+    { radius: theme.radiusPx / 2, fill: pal.bg, stroke: pal.border },
     () => {
-      drawRoundedRect(
-        ctx,
-        rect.left,
-        rect.top,
-        rect.width,
-        rect.height,
-        theme.radiusPx / 2,
-        pal.bg,
-        pal.border,
-        2,
-      );
       drawTextLine(
         ctx,
         item.text,
@@ -276,25 +299,14 @@ function drawTerminalWindow(
   alpha: number,
 ): void {
   const rect = getYogaRect(node);
-  withStaggeredEdit(
+  withStaggeredCardRect(
     ctx,
     edits,
     win.editId,
-    rect.left + rect.width / 2,
-    rect.top + rect.height / 2,
+    rect,
     alpha,
+    { radius: theme.radiusPx / 2, fill: theme.cardBg, stroke: theme.cardBorder },
     () => {
-      drawRoundedRect(
-        ctx,
-        rect.left,
-        rect.top,
-        rect.width,
-        rect.height,
-        theme.radiusPx / 2,
-        theme.cardBg,
-        theme.cardBorder,
-        2,
-      );
       drawTrafficLights(ctx, rect.left + 28, rect.top + headerH / 2, 26, 8, TRAFFIC_LIGHTS);
       if (win.title) {
         drawTextLine(

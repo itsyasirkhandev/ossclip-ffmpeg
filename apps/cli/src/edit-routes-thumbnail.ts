@@ -142,20 +142,36 @@ async function clearOtherPortraitOverrides(workdir: string, keepExt?: string): P
   }
 }
 
+const PortraitBodySchema = z.object({ data: z.string().min(1), mimeType: z.string() });
+const FrameBackgroundBodySchema = z.object({ name: z.string().min(1), data: z.string().min(1) });
+
+async function readWorkdirRequestJson<T>(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+  schema: z.ZodType<T>,
+  errorMessage: string,
+): Promise<{ workdir: string; body: T } | null> {
+  const workdir = requireWorkdir(ctx.workdir, send);
+  if (!workdir) return null;
+  const body = await parseRequestJson(req, send, schema, errorMessage);
+  return body === null ? null : { workdir, body };
+}
+
 async function handlePostPortrait(
   ctx: EditContext,
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  const workdir = requireWorkdir(ctx.workdir, send);
-  if (!workdir) return;
-  const body = await parseRequestJson(
+  const input = await readWorkdirRequestJson(
+    ctx,
     req,
     send,
-    z.object({ data: z.string().min(1), mimeType: z.string() }),
+    PortraitBodySchema,
     "expected { data: base64, mimeType }",
   );
-  if (body === null) return;
+  if (input === null) return;
+  const { workdir, body } = input;
   const ext = portraitExtensionForMime(body.mimeType);
   if (ext === undefined) {
     const accepted = [...new Set(Object.values(PORTRAIT_MIME_TYPES))].join(", ");
@@ -205,15 +221,15 @@ async function handleFrameBackground(
   req: IncomingMessage,
   send: SendFn,
 ): Promise<void> {
-  const workdir = requireWorkdir(ctx.workdir, send);
-  if (!workdir) return;
-  const body = await parseRequestJson(
+  const input = await readWorkdirRequestJson(
+    ctx,
     req,
     send,
-    z.object({ name: z.string().min(1), data: z.string().min(1) }),
+    FrameBackgroundBodySchema,
     "expected { name, data: <data URL> }",
   );
-  if (body === null) return;
+  if (input === null) return;
+  const { workdir, body } = input;
   const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(body.data);
   if (m === null) {
     send(400, { error: "expected a base64 data URL of image/jpeg, image/png or image/webp" });
