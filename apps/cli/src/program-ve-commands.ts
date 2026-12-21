@@ -15,7 +15,10 @@ import { fetchIconifySvg, searchIconify } from "./iconify";
 import { runFeedbackCommand } from "./edit-routes-feedback";
 import { resolveWorkdirArgument } from "./program-helpers";
 import { runSchemaCommand } from "./schema-cmd";
+import { runBeatsCommand } from "./beats";
+import { runOtioExportCommand } from "./otio";
 import { runQaCommand } from "./qa";
+import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
 
@@ -270,7 +273,10 @@ export function registerVeCommands(program: Command): void {
     )
     .argument("<video>", "rendered video file")
     .option("--workdir <dir>", "clipyk workdir containing render-props.json and subtitles.ass")
-    .option("--sheet <path>", "write a PNG contact sheet of every non-plain graphic card")
+    .option("--sheet <path>", "write an annotated PNG telemetry contact sheet of scene cards")
+    .option("--dashboard <path>", "write an interactive HTML QA telemetry dashboard")
+    .option("--compare-before <path>", "optional before MP4/PNG for side-by-side comparison")
+    .option("--compare-out <path>", "output PNG path for side-by-side before/after comparison")
     .option("--report <path>", "write qa-report.json to this path")
     .option(
       "--auto-patch",
@@ -283,9 +289,71 @@ export function registerVeCommands(program: Command): void {
       runQaCommand(video, {
         workdir: opts.workdir,
         sheet: opts.sheet,
+        dashboard: opts.dashboard,
+        compareBefore: opts.compareBefore,
+        compareOut: opts.compareOut,
         reportOut: opts.report,
         autoPatch: opts.autoPatch,
         strict: opts.strict,
+        json: opts.json,
+      });
+    });
+
+  program
+    .command("qa-compare")
+    .description("render a side-by-side Before vs. After comparison PNG from two videos or images")
+    .requiredOption("--before <path>", "before video or PNG path")
+    .requiredOption("--after <path>", "after video or PNG path")
+    .requiredOption("-o, --out <path>", "output comparison PNG path")
+    .option("--at <sec>", "timestamp in seconds when comparing videos", Number, 1.0)
+    .option("--before-label <text>", "left panel header", "BEFORE")
+    .option("--after-label <text>", "right panel header", "AFTER")
+    .action((opts) => {
+      const ok = renderBeforeAfterComparisonPng({
+        beforePath: opts.before,
+        afterPath: opts.after,
+        outPath: opts.out,
+        atSec: opts.at,
+        beforeLabel: opts.beforeLabel,
+        afterLabel: opts.afterLabel,
+      });
+      if (!ok) {
+        process.exitCode = 1;
+        return;
+      }
+      console.log(`✓ comparison PNG saved → ${opts.out}`);
+    });
+
+  program
+    .command("otio")
+    .description(
+      "export a clipyk workdir timeline to OpenTimelineIO (.otio) JSON with round-trip verification",
+    )
+    .argument("<workdir>", "clipyk workdir containing render-props.json")
+    .option("-o, --out <path>", "output .otio file path")
+    .option("--verify-roundtrip", "parse back and verify round-trip spans", false)
+    .option("--json", "print JSON summary to stdout", false)
+    .action((workdir: string, opts) => {
+      runOtioExportCommand(workdir, {
+        out: opts.out,
+        verifyRoundtrip: opts.verifyRoundtrip,
+        json: opts.json,
+      });
+    });
+
+  program
+    .command("beats")
+    .description("detect BPM and beat onsets from audio/video and optionally snap scene entrances")
+    .argument("<media>", "input audio or video file")
+    .option("-o, --out <path>", "write beat analysis JSON to this path")
+    .option("--snap-scenes <path>", "snap startSec of scenes JSON array to nearest beat")
+    .option("--max-delta <sec>", "maximum snap distance in seconds", Number, 0.25)
+    .option("--json", "print JSON beat analysis to stdout", false)
+    .action((media: string, opts) => {
+      runBeatsCommand(media, {
+        out: opts.out,
+        snapScenes: opts.snapScenes,
+        maxDelta: opts.maxDelta,
         json: opts.json,
       });
     });

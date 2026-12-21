@@ -630,8 +630,34 @@ Flat, line-oriented motion graphics rendered natively with `@napi-rs/canvas` and
 Run the 5-pillar broadcast QA audit (luminance/blank frames, dark pillarbox borders, temporal jumps, EBU R128 loudness/clipping, captions & `contain`-fit safe margins, and `screen-audit` drift checks):
 
 - `--workdir <dir>`: clipyk workdir containing `render-props.json` and `subtitles.ass`.
-- `--sheet <path>`: write a PNG contact sheet (`qa-sheet.png`) containing a mid-frame for every non-`plain` scene cue.
+- `--sheet <path>`: write an annotated PNG telemetry contact sheet (`qa-sheet.png`) with burned-in scene ID, timestamp, and status strip.
+- `--dashboard <path>`: write a self-contained HTML QA telemetry dashboard (`qa-dashboard.html`) with luminance waveform, findings table, and embedded contact sheet.
+- `--compare-before <path>` / `--compare-out <path>`: render a side-by-side Before vs. After comparison PNG.
 - `--report <path>`: write structured `qa-report.json` with composite `score` (0–100) and `grade` (`A`–`F`).
 - `--auto-patch`: apply safe surgical fixes (removes unsafe multi-word emphasis from `caption-choreography.json`) and write `qa-patches.json`.
 - `--strict`: exit non-zero if any `error`-severity finding is detected.
 - `--json`: print JSON QA report to stdout.
+
+### `ve qa-compare`
+
+Render a side-by-side Before vs. After comparison PNG from two videos or PNG frames:
+
+- `--before <path>` / `--after <path>`: input video or PNG paths.
+- `-o, --out <path>`: output comparison PNG path.
+- `--at <sec>`: timestamp in seconds when comparing videos (default `1.0`).
+
+### `ve otio <workdir>`
+
+Export a clipyk workdir (`render-props.json`) to OpenTimelineIO (`.otio`) JSON with full clip spans, scene markers, and focus markers:
+
+- `-o, --out <path>`: output `.otio` path (default `<workdir>/timeline.otio`).
+- `--verify-roundtrip`: parse back the serialized `.otio` and verify spans round-trip cleanly.
+- `--json`: print JSON summary.
+
+### `ve beats <media>`
+
+Analyze audio/video PCM energy onsets to estimate BPM and beat timestamps:
+
+- `-o, --out <path>`: write beat analysis JSON (`bpm`, `confidence`, `beats`).
+- `--snap-scenes <path>`: snap `startSec` of a scenes JSON array to the nearest beat within `--max-delta` seconds.
+- `--json`: print JSON analysis to stdout.
