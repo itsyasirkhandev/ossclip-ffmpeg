@@ -81,26 +81,6 @@ jobs:
           path: ~/.clipyk
           key: clipyk-render-${{ runner.os }}-${{ hashFiles('apps/cli/src/setup/manifest.ts') }}
 
-      # Remotion downloads Chrome Headless Shell (~190 MB) into
-      # node_modules/.remotion on first render. Key on the resolved renderer
-      # version, since that is what decides the browser revision — the same
-      # reasoning as ci.yml's Playwright cache.
-      #
-      # Resolved FROM packages/renderer, not the root: under pnpm the root has
-      # no @remotion/renderer to require, and the workspace package can resolve
-      # a different version than anything hoisted beside it. The one that
-      # renders is the one whose browser gets downloaded.
-      - id: remotion-version
-        shell: bash
-        run: |
-          V=$(node -p "require(require.resolve('@remotion/renderer/package.json', { paths: ['./packages/renderer'] })).version")
-          echo "resolved @remotion/renderer $V"
-          echo "v=$V" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
-        with:
-          path: node_modules/.remotion
-          key: remotion-browser-${{ runner.os }}-${{ steps.remotion-version.outputs.v }}
-
       # ffmpeg is a real dependency of the render (mezzanine in, loudness
       # normalisation out), so the render needs the provisioned toolchain.
       # tiny.en keeps the model download small — whisper never runs here.
