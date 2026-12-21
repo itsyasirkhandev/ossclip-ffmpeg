@@ -64,11 +64,9 @@ export interface BackgroundTabProps {
   uploadBackground: (file: File) => void;
 }
 
-const BackgroundColorTab: React.FC<{
-  bg: BackgroundTabProps["bg"];
-  swatch: BackgroundTabProps["swatch"];
-  write: BackgroundTabProps["write"];
-}> = ({ bg, swatch, write }) => {
+type ColorTabProps = Pick<BackgroundTabProps, "bg" | "swatch" | "write">;
+
+const BackgroundColorTab: React.FC<ColorTabProps> = ({ bg, swatch, write }) => {
   if (bg.type !== "color") return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -175,11 +173,7 @@ const BackgroundColorTab: React.FC<{
   );
 };
 
-const BackgroundGradientTab: React.FC<{
-  bg: BackgroundTabProps["bg"];
-  swatch: BackgroundTabProps["swatch"];
-  write: BackgroundTabProps["write"];
-}> = ({ bg, swatch, write }) => {
+const BackgroundGradientTab: React.FC<ColorTabProps> = ({ bg, swatch, write }) => {
   if (bg.type !== "gradient") return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -456,6 +450,20 @@ const BackgroundImagePreview: React.FC<{ file: string }> = ({ file }) => (
     </div>
   </div>
 );
+
+const imageDropzoneStyle = (dragging: boolean): React.CSSProperties => ({
+  width: "100%",
+  border: dragging ? "2px dashed var(--accent-select)" : "2px dashed rgba(91, 140, 255, 0.4)",
+  borderRadius: 12,
+  padding: "24px 16px",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  cursor: "pointer",
+  background: dragging ? "rgba(91, 140, 255, 0.12)" : "rgba(91, 140, 255, 0.04)",
+});
 
 const BackgroundImageTab: React.FC<
   Pick<BackgroundTabProps, "bg" | "dragging" | "setDragging" | "uploadBackground">

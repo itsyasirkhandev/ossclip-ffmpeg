@@ -55,7 +55,9 @@ export type PasteSource = { url: string } | { path: string };
  * person who typed it, and the server does no shell expansion. An empty box
  * is `error: null` — nothing to complain about yet.
  */
-type PasteClassification = { ok: true; source: PasteSource } | { ok: false; error: string | null };
+export type PasteClassification =
+  | { ok: true; source: PasteSource }
+  | { ok: false; error: string | null };
 
 function classifyHttpUrl(t: string): PasteClassification {
   return URL.canParse(t)
