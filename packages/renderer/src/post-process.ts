@@ -26,77 +26,89 @@ export interface PostProcessOptions {
   ffmpegPath?: string;
 }
 
+/** Shared child-process runner for FFmpeg and Bun worker processes. */
+export function runCheckedProcess(
+  bin: string,
+  args: readonly string[],
+  label: string,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(bin, [...args], { stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.on("data", (d: Buffer) => {
+      stderr += d.toString("utf8");
+    });
+    child.on("error", reject);
+    child.on("close", (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`${label} failed (${code}): ${stderr.slice(-800)}`));
+    });
+  });
+}
+
 function escapeFilterPath(filePath: string): string {
   return filePath.replace(/\\/g, "/").replace(/:/g, "\\:").replace(/'/g, "\\'");
 }
 
-function gradeFilterForPreset(preset: CinematicGradePreset): string | null {
-  switch (preset) {
-    case "none":
-      return null;
-    case "twilight":
-      // Rich deep blues in shadows, warm amber highlights, subtle contrast lift
-      return "eq=contrast=1.05:saturation=1.06:gamma=1.01,colorbalance=rs=-0.025:gs=0.005:bs=0.022:rh=0.028:gh=0.015:bh=-0.022";
-    case "warm-film":
-      return "eq=contrast=1.06:saturation=1.05:gamma=1.01,colorbalance=rs=0.03:gs=0.01:bs=-0.03:rh=0.05:gh=0.02:bh=-0.04";
-    case "crisp-editorial":
-      return "eq=contrast=1.07:saturation=1.06:brightness=0.01";
-    default: {
-      const exhaustive: never = preset;
-      return exhaustive;
-    }
+const GRADE_FILTERS: Record<CinematicGradePreset, string | null> = {
+  none: null,
+  twilight:
+    "eq=contrast=1.05:saturation=1.06:gamma=1.01,colorbalance=rs=-0.025:gs=0.005:bs=0.022:rh=0.028:gh=0.015:bh=-0.022",
+  "warm-film":
+    "eq=contrast=1.06:saturation=1.05:gamma=1.01,colorbalance=rs=0.03:gs=0.01:bs=-0.03:rh=0.05:gh=0.02:bh=-0.04",
+  "crisp-editorial": "eq=contrast=1.07:saturation=1.06:brightness=0.01",
+};
+
+function resolveGradeFilter(opts: PostProcessOptions): string | null {
+  if (opts.lut3dPath && fs.existsSync(opts.lut3dPath)) {
+    return `lut3d=file='${escapeFilterPath(opts.lut3dPath)}'`;
   }
+  return GRADE_FILTERS[opts.gradePreset ?? "none"];
+}
+
+function buildLinearStageFilters(opts: PostProcessOptions): string[] {
+  const stages: string[] = [];
+  const grade = resolveGradeFilter(opts);
+  if (grade) stages.push(grade);
+
+  const grain = Math.max(0, Math.min(25, Math.round(opts.grainStrength ?? 0)));
+  if (grain > 0) stages.push(`noise=alls=${grain}:allf=t+u`);
+
+  const vignette = Math.max(0, Math.min(1.2, opts.vignetteAngle ?? 0));
+  if (vignette > 0) stages.push(`vignette=angle=${vignette.toFixed(3)}`);
+
+  return stages;
+}
+
+function buildBloomChain(opacity: number, sigma: number, threshold: number): string {
+  const downSigma = Math.max(1.5, Number((sigma / 4).toFixed(2)));
+  return (
+    `[0:v]split=2[base][hi];` +
+    `[hi]scale=iw/4:ih/4:flags=fast_bilinear,` +
+    `lutyuv=y='if(gt(val,${threshold}),(val-${threshold})*255/(255-${threshold}),0)':u=128:v=128,` +
+    `gblur=sigma=${downSigma}:steps=2,` +
+    `scale=iw*4:ih*4:flags=bilinear[glow];` +
+    `[base][glow]blend=all_mode=screen:all_opacity=${opacity.toFixed(3)}[bloomed]`
+  );
 }
 
 /**
  * Build an FFmpeg `-filter_complex` graph for cinematic finishing:
  * soft highlight bloom -> LUT/color grade -> subtle film grain -> vignette.
- * Returns `null` when all effects are disabled.
  */
 export function buildPostProcessFilterGraph(opts: PostProcessOptions): string | null {
   const bloomOpacity = Math.max(0, Math.min(0.65, opts.bloomOpacity ?? 0));
-  const bloomSigma = Math.max(2, Math.min(48, opts.bloomSigma ?? 18));
-  const bloomThreshold = Math.max(120, Math.min(250, Math.round(opts.bloomThreshold ?? 190)));
-  const grainStrength = Math.max(0, Math.min(25, Math.round(opts.grainStrength ?? 0)));
-  const vignetteAngle = Math.max(0, Math.min(1.2, opts.vignetteAngle ?? 0));
-  const preset = opts.gradePreset ?? "none";
+  const linearStages = buildLinearStageFilters(opts);
 
-  const linearStages: string[] = [];
-
-  if (opts.lut3dPath && fs.existsSync(opts.lut3dPath)) {
-    linearStages.push(`lut3d=file='${escapeFilterPath(opts.lut3dPath)}'`);
-  } else {
-    const grade = gradeFilterForPreset(preset);
-    if (grade) linearStages.push(grade);
-  }
-
-  if (grainStrength > 0) {
-    linearStages.push(`noise=alls=${grainStrength}:allf=t+u`);
-  }
-
-  if (vignetteAngle > 0) {
-    linearStages.push(`vignette=angle=${vignetteAngle.toFixed(3)}`);
-  }
-
-  if (bloomOpacity <= 0 && linearStages.length === 0) {
-    return null;
-  }
+  if (bloomOpacity <= 0 && linearStages.length === 0) return null;
 
   if (bloomOpacity > 0) {
-    // Split stream, isolate bright highlights via lutyuv, blur softly, screen-blend back
-    const downSigma = Math.max(1.5, Number((bloomSigma / 4).toFixed(2)));
-    const bloomChain =
-      `[0:v]split=2[base][hi];` +
-      `[hi]scale=iw/4:ih/4:flags=fast_bilinear,` +
-      `lutyuv=y='if(gt(val,${bloomThreshold}),(val-${bloomThreshold})*255/(255-${bloomThreshold}),0)':u=128:v=128,` +
-      `gblur=sigma=${downSigma}:steps=2,` +
-      `scale=iw*4:ih*4:flags=bilinear[glow];` +
-      `[base][glow]blend=all_mode=screen:all_opacity=${bloomOpacity.toFixed(3)}[bloomed]`;
-
-    if (linearStages.length === 0) {
-      return `${bloomChain};[bloomed]format=yuv420p[vout]`;
-    }
-    return `${bloomChain};[bloomed]${linearStages.join(",")},format=yuv420p[vout]`;
+    const bloomSigma = Math.max(2, Math.min(48, opts.bloomSigma ?? 18));
+    const bloomThreshold = Math.max(120, Math.min(250, Math.round(opts.bloomThreshold ?? 190)));
+    const chain = buildBloomChain(bloomOpacity, bloomSigma, bloomThreshold);
+    const tail =
+      linearStages.length > 0 ? `${linearStages.join(",")},format=yuv420p` : "format=yuv420p";
+    return `${chain};[bloomed]${tail}[vout]`;
   }
 
   return `[0:v]${linearStages.join(",")},format=yuv420p[vout]`;
@@ -140,16 +152,5 @@ export async function applyPostProcessPass(
       ]
     : ["-y", "-hide_banner", "-i", inputPath, "-c", "copy", "-movflags", "+faststart", outputPath];
 
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
-    let stderr = "";
-    child.stderr.on("data", (d: Buffer) => {
-      stderr += d.toString("utf8");
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`applyPostProcessPass failed (${code}): ${stderr.slice(-800)}`));
-    });
-  });
+  await runCheckedProcess(bin, args, "applyPostProcessPass");
 }

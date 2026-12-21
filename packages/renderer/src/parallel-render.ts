@@ -1,9 +1,8 @@
-import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
-import { applyPostProcessPass, type PostProcessOptions } from "./post-process";
+import { applyPostProcessPass, runCheckedProcess, type PostProcessOptions } from "./post-process";
 
 export interface ParallelWorkerPayload {
   workerIndex: number;
@@ -16,7 +15,6 @@ export interface ParallelWorkerPayload {
   segmentPath: string;
   preset: string;
   crf: number;
-  /** Arbitrary JSON-serializable scene data forwarded to the worker. */
   sceneData: unknown;
 }
 
@@ -28,23 +26,18 @@ export interface ParallelWorkerResult {
 }
 
 export interface ParallelRenderOptions {
-  /** Absolute path to a worker script invoked with `--payload <jsonPath> --result <jsonPath>`. */
   workerScriptPath: string;
   totalFrames: number;
   width: number;
   height: number;
   fps: number;
   outputPath: string;
-  /** Optional untouched audio file to mux into the final MP4. */
   audioPath?: string;
-  /** Number of concurrent OS worker processes (defaults to CPU count, clamped 1..8). */
   workers?: number;
   preset?: string;
   crf?: number;
   ffmpegPath?: string;
-  /** Arbitrary JSON-serializable scene data passed to every worker. */
   sceneData?: unknown;
-  /** Optional cinematic post-processing pass run after segment concatenation. */
   postProcess?: PostProcessOptions;
   onWorkerDone?: (result: ParallelWorkerResult) => void;
 }
@@ -85,9 +78,10 @@ export function readParallelWorkerArgs(argv: readonly string[] = process.argv): 
   if (payloadIdx === -1 || resultIdx === -1 || !argv[payloadIdx + 1] || !argv[resultIdx + 1]) {
     throw new Error("Worker requires --payload <path> and --result <path> arguments");
   }
-  const payloadPath = argv[payloadIdx + 1]!;
+  const payload = JSON.parse(
+    fs.readFileSync(argv[payloadIdx + 1]!, "utf8"),
+  ) as ParallelWorkerPayload;
   const resultPath = argv[resultIdx + 1]!;
-  const payload = JSON.parse(fs.readFileSync(payloadPath, "utf8")) as ParallelWorkerPayload;
   return {
     payload,
     writeResult: (result: ParallelWorkerResult) => {
@@ -96,35 +90,54 @@ export function readParallelWorkerArgs(argv: readonly string[] = process.argv): 
   };
 }
 
-async function runFfmpeg(bin: string, args: string[], label: string): Promise<void> {
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"] });
-    let stderr = "";
-    child.stderr.on("data", (d: Buffer) => {
-      stderr += d.toString("utf8");
-    });
-    child.on("error", reject);
-    child.on("close", (code) => {
-      if (code === 0) resolve();
-      else reject(new Error(`${label} failed (${code}): ${stderr.slice(-800)}`));
-    });
-  });
+async function runWorkerProcess(
+  workerScriptPath: string,
+  payloadPath: string,
+  resultPath: string,
+  workerIndex: number,
+): Promise<ParallelWorkerResult> {
+  await runCheckedProcess(
+    process.execPath,
+    ["run", workerScriptPath, "--payload", payloadPath, "--result", resultPath],
+    `Worker ${workerIndex}`,
+  );
+  if (!fs.existsSync(resultPath)) {
+    throw new Error(`Worker ${workerIndex} exited 0 without writing result JSON`);
+  }
+  return JSON.parse(fs.readFileSync(resultPath, "utf8")) as ParallelWorkerResult;
 }
 
-/**
- * Multi-core parallel video renderer using isolated Bun OS worker processes.
- *
- * Uses OS-level worker processes rather than shared-memory threads so native
- * `@napi-rs/canvas` (Skia) and `ffmpeg` child pipes scale across cores with zero
- * N-API thread-lock contention or event-loop deadlocks.
- */
+function buildConcatArgs(concatListPath: string, targetPath: string, audioPath?: string): string[] {
+  const base = ["-y", "-hide_banner", "-f", "concat", "-safe", "0", "-i", concatListPath];
+  if (audioPath) {
+    return [
+      ...base,
+      "-i",
+      audioPath,
+      "-map",
+      "0:v:0",
+      "-map",
+      "1:a:0",
+      "-c:v",
+      "copy",
+      "-c:a",
+      "copy",
+      "-shortest",
+      "-movflags",
+      "+faststart",
+      targetPath,
+    ];
+  }
+  return [...base, "-c:v", "copy", "-movflags", "+faststart", targetPath];
+}
+
+/** Multi-core parallel video renderer using isolated Bun OS worker processes. */
 export async function renderParallelVideo(
   opts: ParallelRenderOptions,
 ): Promise<ParallelRenderSummary> {
   const t0 = Date.now();
   const cpuCount = Math.max(1, os.cpus().length);
-  const requestedWorkers = opts.workers ?? Math.min(cpuCount, 8);
-  const ranges = partitionFrameRanges(opts.totalFrames, requestedWorkers);
+  const ranges = partitionFrameRanges(opts.totalFrames, opts.workers ?? Math.min(cpuCount, 8));
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-parallel-"));
   const preset = opts.preset ?? "medium";
   const crf = opts.crf ?? 18;
@@ -136,7 +149,7 @@ export async function renderParallelVideo(
     );
 
     await Promise.all(
-      ranges.map((range, workerIndex) => {
+      ranges.map(async (range, workerIndex) => {
         const payloadPath = path.join(tmpDir, `payload_${workerIndex}.json`);
         const resultPath = path.join(tmpDir, `result_${workerIndex}.json`);
         const payload: ParallelWorkerPayload = {
@@ -153,86 +166,28 @@ export async function renderParallelVideo(
           sceneData: opts.sceneData ?? null,
         };
         fs.writeFileSync(payloadPath, JSON.stringify(payload), "utf8");
-
-        return new Promise<ParallelWorkerResult>((resolve, reject) => {
-          const child = spawn(
-            process.execPath,
-            ["run", opts.workerScriptPath, "--payload", payloadPath, "--result", resultPath],
-            { stdio: ["ignore", "pipe", "pipe"] },
-          );
-          let stderr = "";
-          child.stderr.on("data", (d: Buffer) => {
-            stderr += d.toString("utf8");
-          });
-          child.on("error", reject);
-          child.on("close", (code) => {
-            if (code !== 0) {
-              reject(new Error(`Worker ${workerIndex} exited (${code}): ${stderr.slice(-800)}`));
-              return;
-            }
-            if (!fs.existsSync(resultPath)) {
-              reject(new Error(`Worker ${workerIndex} exited 0 without writing result JSON`));
-              return;
-            }
-            const result = JSON.parse(fs.readFileSync(resultPath, "utf8")) as ParallelWorkerResult;
-            opts.onWorkerDone?.(result);
-            resolve(result);
-          });
-        });
+        const result = await runWorkerProcess(
+          opts.workerScriptPath,
+          payloadPath,
+          resultPath,
+          workerIndex,
+        );
+        opts.onWorkerDone?.(result);
+        return result;
       }),
     );
 
-    // Lossless concat of rendered H.264 segments
     const concatListPath = path.join(tmpDir, "segments.txt");
     const concatContent = segmentPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n");
     fs.writeFileSync(concatListPath, concatContent, "utf8");
 
     fs.mkdirSync(path.dirname(opts.outputPath), { recursive: true });
-    const needsPost = Boolean(opts.postProcess);
-    const muxTarget = needsPost ? path.join(tmpDir, "concat_muxed.mp4") : opts.outputPath;
-
-    const concatArgs = opts.audioPath
-      ? [
-          "-y",
-          "-hide_banner",
-          "-f",
-          "concat",
-          "-safe",
-          "0",
-          "-i",
-          concatListPath,
-          "-i",
-          opts.audioPath,
-          "-map",
-          "0:v:0",
-          "-map",
-          "1:a:0",
-          "-c:v",
-          "copy",
-          "-c:a",
-          "copy",
-          "-shortest",
-          "-movflags",
-          "+faststart",
-          muxTarget,
-        ]
-      : [
-          "-y",
-          "-hide_banner",
-          "-f",
-          "concat",
-          "-safe",
-          "0",
-          "-i",
-          concatListPath,
-          "-c:v",
-          "copy",
-          "-movflags",
-          "+faststart",
-          muxTarget,
-        ];
-
-    await runFfmpeg(bin, concatArgs, "parallel concat/mux");
+    const muxTarget = opts.postProcess ? path.join(tmpDir, "concat_muxed.mp4") : opts.outputPath;
+    await runCheckedProcess(
+      bin,
+      buildConcatArgs(concatListPath, muxTarget, opts.audioPath),
+      "parallel concat/mux",
+    );
 
     if (opts.postProcess) {
       await applyPostProcessPass(muxTarget, opts.outputPath, {
