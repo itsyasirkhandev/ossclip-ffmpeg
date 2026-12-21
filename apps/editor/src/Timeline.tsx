@@ -9,6 +9,7 @@ import {
   TimelineRemovalLane,
   TimelineSfxLane,
   TimelineZoomBar,
+  TimelineScreenFocusLane,
   TimelineZoomRegionLane,
 } from "./TimelineAuxLanes";
 import { TimelineOverlayLane } from "./TimelineOverlayLane";
@@ -79,6 +80,7 @@ export const Timeline: React.FC<TimelineProps> = (props) => {
           <TimelineOverlayLane props={props} s={s} />
           <TimelineBlurLane props={props} s={s} />
           <TimelineZoomRegionLane props={props} />
+          <TimelineScreenFocusLane props={props} />
           <TimelineRuler props={props} s={s} />
           <TimelineTrack props={props} s={s} playheadPct={playheadPct} />
         </div>

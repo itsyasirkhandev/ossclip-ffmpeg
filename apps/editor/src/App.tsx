@@ -23,7 +23,14 @@ const AppErrorScreen: React.FC<{
 }> = ({ error, onRetry }) => (
   <div style={shell}>
     <main style={stateScreen}>
-      <h1 style={{ margin: 0, fontSize: 16, color: "var(--accent-danger)", fontFamily: "var(--font-mono)" }}>
+      <h1
+        style={{
+          margin: 0,
+          fontSize: 16,
+          color: "var(--accent-danger)",
+          fontFamily: "var(--font-mono)",
+        }}
+      >
         Couldn&apos;t load the production: {error}
       </h1>
       <button
@@ -45,12 +52,7 @@ const AppLoadingScreen: React.FC<{
 }> = ({ showPicker, recentProjects, openProject }) => (
   <div style={shell}>
     {showPicker ? (
-      <ProjectPicker
-        recent={recentProjects}
-        required
-        onOpen={openProject}
-        onClose={() => {}}
-      />
+      <ProjectPicker recent={recentProjects} required onOpen={openProject} onClose={() => {}} />
     ) : (
       <main style={stateScreen} role="status" aria-live="polite">
         <span className="clipyk-spin" aria-hidden />
@@ -109,6 +111,7 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
       redactionSelected={s.redactionSelection}
       onSelectRedaction={s.selectRedaction}
       zoomRegions={s.edits.doc.zoomRegions ?? []}
+      screenFocus={live.screenFocus ?? []}
       zoomRegionSelected={s.zoomRegionSelection}
       onSelectZoomRegion={(id) => {
         s.setZoomRegionSelection(id);
@@ -123,7 +126,17 @@ const AppTimeline: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live 
 
 export const App: React.FC = () => {
   const s = useAppController();
-  const { error, setError, loadProduction, live, showPicker, recentProjects, openProject, stageAvail, viewZoom } = s;
+  const {
+    error,
+    setError,
+    loadProduction,
+    live,
+    showPicker,
+    recentProjects,
+    openProject,
+    stageAvail,
+    viewZoom,
+  } = s;
 
   if (error) {
     return (

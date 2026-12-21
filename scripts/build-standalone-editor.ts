@@ -21,6 +21,7 @@ interface CliOpts {
   workdir: string | null;
   out: string;
   embedVideo: boolean;
+  compact: boolean;
 }
 
 interface CaptionWordLike {
@@ -32,6 +33,33 @@ interface CaptionWordLike {
 interface CaptionLineLike {
   words?: CaptionWordLike[];
 }
+
+const BLOB_URL_SHIM_JS = `(function () {
+  var NativeURL = window.URL;
+  if (!NativeURL || window.__clipykBlobUrlPatched) return;
+  window.__clipykBlobUrlPatched = true;
+  var FALLBACK_BASE = "http://localhost/";
+  function isInvalidBase(b) {
+    if (b == null) return true;
+    var s = String(b);
+    return !s || s === "null" || /^(?:blob|about|data|file):/i.test(s);
+  }
+  class SafeURL extends NativeURL {
+    constructor(input, base) {
+      if (arguments.length >= 2) {
+        if (isInvalidBase(base)) {
+          try { super(input); } catch { super(input, FALLBACK_BASE); }
+        } else {
+          try { super(input, base); } catch { super(input, FALLBACK_BASE); }
+        }
+      } else {
+        super(input);
+      }
+    }
+  }
+  window.URL = SafeURL;
+  if (typeof globalThis !== "undefined") globalThis.URL = SafeURL;
+})();`;
 
 const DEFAULT_OUT = "apps/editor/dist/clipyk-standalone.html";
 
@@ -80,12 +108,14 @@ function parseArgs(argv: readonly string[]): CliOpts {
       workdir: { type: "string", short: "w" },
       out: { type: "string", short: "o", default: DEFAULT_OUT },
       "embed-video": { type: "boolean", default: false },
+      compact: { type: "boolean", default: false },
     },
   });
   return {
     workdir: values.workdir ? resolve(values.workdir) : null,
     out: resolve(values.out ?? DEFAULT_OUT),
     embedVideo: values["embed-video"],
+    compact: values.compact,
   };
 }
 
@@ -143,40 +173,53 @@ function encodeWallpapers(publicDir: string): Record<string, string> {
   return map;
 }
 
-function transcodePreviewProxy(videoPath: string): string {
+const PROXY_PROFILES = {
+  compact: {
+    vf: "scale='if(gt(iw,ih),-2,min(iw,320))':'if(gt(iw,ih),min(ih,320),-2)'",
+    videoExtra: ["-r", "15"],
+    preset: "veryfast",
+    crf: "34",
+    audioArgs: ["-ac", "1", "-b:a", "48k", "-ar", "22050"],
+  },
+  standard: {
+    vf: "scale='if(gt(iw,ih),-2,min(iw,480))':'if(gt(iw,ih),min(ih,480),-2)'",
+    videoExtra: [] as string[],
+    preset: "fast",
+    crf: "24",
+    audioArgs: ["-b:a", "128k", "-ar", "44100"],
+  },
+} as const;
+
+function transcodePreviewProxy(videoPath: string, compact: boolean): string {
   const tmp = mkdtempSync(join(tmpdir(), "clipyk-proxy-"));
   try {
     const dst = join(tmp, "preview.mp4");
-    execFileSync(
-      "ffmpeg",
-      [
-        "-y",
-        "-i",
-        videoPath,
-        "-vf",
-        "scale='if(gt(iw,ih),-2,min(iw,480))':'if(gt(iw,ih),min(ih,480),-2)'",
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "24",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        "-c:a",
-        "aac",
-        "-b:a",
-        "128k",
-        "-ar",
-        "44100",
-        dst,
-        "-loglevel",
-        "error",
-      ],
-      { stdio: "ignore" },
-    );
+    const profile = PROXY_PROFILES[compact ? "compact" : "standard"];
+    const args = [
+      "-y",
+      "-i",
+      videoPath,
+      "-vf",
+      profile.vf,
+      ...profile.videoExtra,
+      "-c:v",
+      "libx264",
+      "-preset",
+      profile.preset,
+      "-crf",
+      profile.crf,
+      "-pix_fmt",
+      "yuv420p",
+      "-movflags",
+      "+faststart",
+      "-c:a",
+      "aac",
+      ...profile.audioArgs,
+      dst,
+      "-loglevel",
+      "error",
+    ];
+    execFileSync("ffmpeg", args, { stdio: "ignore" });
     return readFileSync(dst).toString("base64");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
@@ -202,11 +245,12 @@ function loadEmbeddedVideo(
   workdir: string,
   renderProps: Record<string, unknown> | null,
   embedVideo: boolean,
+  compact: boolean,
 ): string {
   const videoName = embedVideo ? renderProps?.videoFileName : null;
   if (typeof videoName !== "string") return "";
   const videoPath = join(workdir, videoName);
-  return existsSync(videoPath) ? transcodePreviewProxy(videoPath) : "";
+  return existsSync(videoPath) ? transcodePreviewProxy(videoPath, compact) : "";
 }
 
 function formatSourceLabel(name: string, hasEmbeddedVideo: boolean): string {
@@ -224,7 +268,7 @@ function emptyInitialProject() {
   };
 }
 
-function loadInitialProject(workdir: string | null, embedVideo: boolean) {
+function loadInitialProject(workdir: string | null, embedVideo: boolean, compact: boolean) {
   if (!workdir) return emptyInitialProject();
   const renderProps = readJsonIfExists<Record<string, unknown>>(join(workdir, "render-props.json"));
   const overrides =
@@ -232,7 +276,7 @@ function loadInitialProject(workdir: string | null, embedVideo: boolean) {
   const transcript =
     readJsonIfExists<unknown>(join(workdir, "transcript.json")) ??
     synthesizeTranscript(renderProps);
-  const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo);
+  const videoBase64 = loadEmbeddedVideo(workdir, renderProps, embedVideo, compact);
   const name = basename(workdir);
 
   return {
@@ -256,7 +300,16 @@ function main() {
   const repoRoot = resolve(import.meta.dirname, "..");
   const distAssets = join(repoRoot, "apps", "editor", "dist", "assets");
   if (!existsSync(distAssets)) {
-    throw new Error("Editor is not built yet. Run `bun run build` first.");
+    const vpBin = join(repoRoot, "node_modules", ".bin", "vp");
+    if (existsSync(vpBin)) {
+      execFileSync("bun", ["--bun", vpBin, "build", "apps/editor"], {
+        cwd: repoRoot,
+        stdio: "inherit",
+      });
+    }
+    if (!existsSync(distAssets)) {
+      throw new Error("Editor is not built yet. Run `bun run build` first.");
+    }
   }
 
   const cssText = readFileSync(findAssetFile(distAssets, "index-", ".css"), "utf8").replace(
@@ -268,7 +321,7 @@ function main() {
     "<\\/script>",
   );
   const shimJs = loadShimBundle();
-  const initial = loadInitialProject(opts.workdir, opts.embedVideo);
+  const initial = loadInitialProject(opts.workdir, opts.embedVideo, opts.compact);
   const wallpapers = encodeWallpapers(join(repoRoot, "apps", "editor", "public"));
   const bootstrapJson = JSON.stringify({
     ...initial,
@@ -284,6 +337,7 @@ function main() {
     <link rel="icon" href="data:," />
     <title>clipyk Local-Stream Web Editor</title>
     <style>${cssText}\n${DOCK_CSS}</style>
+    <script>${BLOB_URL_SHIM_JS}</script>
     <script>window.__CLIPYK_STANDALONE__ = ${bootstrapJson};</script>
     <script>${shimJs}</script>
   </head>

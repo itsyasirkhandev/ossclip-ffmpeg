@@ -1,4 +1,9 @@
-import { hasHighlight, hasZoom, type ResolvedScreenFocus } from "@clipyk/core/browser";
+import {
+  clampScreenFocusZoomScale,
+  hasHighlight,
+  hasZoom,
+  type ResolvedScreenFocus,
+} from "@clipyk/core/browser";
 import { easingExpr } from "./ffmpeg-zoom-regions";
 
 function formatNorm(n: number): string {
@@ -10,8 +15,23 @@ function formatPositiveNorm(n: number): string {
 }
 
 function isValidFocusCue(c: ResolvedScreenFocus): boolean {
-  const nums = [c.outStart, c.outEnd, c.rect.x, c.rect.y, c.rect.w, c.rect.h, c.zoomScale, c.easeSec];
-  return nums.every(Number.isFinite) && c.outStart >= 0 && c.outEnd > c.outStart && c.rect.w > 0 && c.rect.h > 0;
+  const nums = [
+    c.outStart,
+    c.outEnd,
+    c.rect.x,
+    c.rect.y,
+    c.rect.w,
+    c.rect.h,
+    c.zoomScale,
+    c.easeSec,
+  ];
+  return (
+    nums.every(Number.isFinite) &&
+    c.outStart >= 0 &&
+    c.outEnd > c.outStart &&
+    c.rect.w > 0 &&
+    c.rect.h > 0
+  );
 }
 
 function toFfmpegHexColor(hex: string): string {
@@ -36,7 +56,9 @@ function appendHighlightCue(
   const boxes: string[] = [];
   if (cue.highlightStyle === "spotlight") {
     if (cue.rect.y > 0.001) {
-      boxes.push(`drawbox=x=0:y=0:w=iw:h='round(ih*${y})':color=black@0.48:t=fill:enable='${enable}'`);
+      boxes.push(
+        `drawbox=x=0:y=0:w=iw:h='round(ih*${y})':color=black@0.48:t=fill:enable='${enable}'`,
+      );
     }
     if (cue.rect.y + cue.rect.h < 0.999) {
       boxes.push(
@@ -81,12 +103,7 @@ function zoomRampExpr(cue: ResolvedScreenFocus): string {
   return `between(t,${s},${e})*${factor}`;
 }
 
-export function clampZoomScaleToRect(zoomScale: number, rect: { w: number; h: number }): number {
-  const maxSpan = Math.min(1, Math.max(rect.w, rect.h) + 0.04);
-  if (!(maxSpan > 0)) return zoomScale;
-  const maxSafe = Math.max(1, 1 / maxSpan);
-  return Math.min(zoomScale, maxSafe);
-}
+export { clampScreenFocusZoomScale as clampZoomScaleToRect };
 
 function appendZoomPass(
   filterParts: string[],
@@ -98,7 +115,7 @@ function appendZoomPass(
   const h = Math.max(2, Math.round(sourceSize.height / 2) * 2);
 
   const scaleTerms = zoomCues.map((cue) => {
-    const safeScale = clampZoomScaleToRect(cue.zoomScale, cue.rect);
+    const safeScale = clampScreenFocusZoomScale(cue.zoomScale, cue.rect);
     const delta = Number((safeScale - 1).toFixed(4));
     return `${delta}*${zoomRampExpr(cue)}`;
   });

@@ -48,7 +48,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 ### Always pass these non-interactive flags on `produce`
 
 - `--no-llm` (disables all internal LLM calls, including ASR repair and scene-caption reconciliation)
-- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> -o <out.html>` when the user wants interactive standalone review without a live local server)
+- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --embed-video --compact -o <out.html>` when the user wants interactive standalone review without a live local server)
 
 ---
 

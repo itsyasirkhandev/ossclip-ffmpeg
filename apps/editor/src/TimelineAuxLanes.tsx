@@ -701,3 +701,74 @@ export const TimelineZoomRegionLane: React.FC<{ props: TimelineProps }> = ({ pro
     </div>
   );
 };
+
+const FOCUS_KIND_LABEL = {
+  zoom: "Zoom",
+  "zoom+highlight": "Focus",
+} as const;
+
+function screenFocusBlockMeta(
+  cue: NonNullable<TimelineProps["screenFocus"]>[number],
+  durationSec: number,
+) {
+  const leftPct = Math.max(0, Math.min(100, (cue.outStart / durationSec) * 100));
+  const widthPct = Math.max(
+    1.5,
+    Math.min(100 - leftPct, ((cue.outEnd - cue.outStart) / durationSec) * 100),
+  );
+  const accent = /^#[0-9A-Fa-f]{6}$/.test(cue.color) ? cue.color : "#FACC15";
+  const label =
+    cue.kind === "highlight"
+      ? `Highlight (${cue.highlightStyle})`
+      : `${cue.zoomScale.toFixed(1)}x ${FOCUS_KIND_LABEL[cue.kind]}`;
+  const title = cue.reason ? `${label}: ${cue.reason}` : `${label} (${cue.id})`;
+  return { leftPct, widthPct, accent, label, title };
+}
+
+export const TimelineScreenFocusLane: React.FC<{ props: TimelineProps }> = ({ props }) => {
+  const { screenFocus = [], durationSec, fps, playerRef } = props;
+  if (screenFocus.length === 0 || durationSec <= 0) return null;
+  return (
+    <div
+      data-testid="screen-focus-lane"
+      style={{ ...blurLane, borderColor: "rgba(250, 204, 21, 0.28)" }}
+    >
+      {screenFocus.map((cue) => {
+        const { leftPct, widthPct, accent, label, title } = screenFocusBlockMeta(cue, durationSec);
+        return (
+          <button
+            key={`${cue.id}:${cue.outStart}:${cue.outEnd}`}
+            type="button"
+            data-testid={`screen-focus-block-${cue.id}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              playerRef.current?.seekTo(Math.round(cue.outStart * fps));
+            }}
+            title={title}
+            style={{
+              position: "absolute",
+              left: `${leftPct}%`,
+              width: `${widthPct}%`,
+              top: 2,
+              bottom: 2,
+              borderRadius: 4,
+              border: `1px solid ${accent}`,
+              background: "rgba(250, 204, 21, 0.20)",
+              color: "#fef9c3",
+              fontSize: 10,
+              fontWeight: 700,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              cursor: "pointer",
+              padding: "0 4px",
+              textAlign: "left",
+            }}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+};

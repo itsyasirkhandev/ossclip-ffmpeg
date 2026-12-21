@@ -1,11 +1,17 @@
 import React, { useMemo } from "react";
 import { AbsoluteFill, OffthreadVideo, Sequence, useCurrentFrame, useVideoConfig } from "remotion";
-import type { KeptSpan, ResolvedRedaction } from "@clipyk/core/browser";
+import type { KeptSpan, ResolvedRedaction, ResolvedScreenFocus } from "@clipyk/core/browser";
 import { frameWindow, playableSpans } from "./frames";
 import { gainAtSec, type GainSegment } from "./edl-audio";
 import { withStableKeys } from "@clipyk/core/browser";
 import { punchScalesFor, type PunchPlan } from "./punch-plan";
 import { activeRedactionsAt, redactionOverlayStyle } from "./redactions";
+import {
+  activeScreenFocusAt,
+  screenFocusBorderStyle,
+  screenFocusSpotlightStyles,
+  screenFocusZoomAt,
+} from "./screen-focus";
 
 export interface EdlVideoProps {
   src: string;
@@ -48,6 +54,11 @@ export interface EdlVideoProps {
    * render-props mount zero extra DOM.
    */
   redactions?: readonly ResolvedRedaction[];
+  /**
+   * Resolved screen-recording focus zooms and spotlight/box highlights in
+   * OUTPUT time and normalized 0..1 source-frame coordinates.
+   */
+  screenFocus?: readonly ResolvedScreenFocus[];
 }
 
 /**
@@ -70,6 +81,7 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
   gain = EMPTY_GAIN,
   muted = false,
   redactions,
+  screenFocus,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -109,51 +121,53 @@ export const EdlVideo: React.FC<EdlVideoProps> = ({
               durationInFrames={durationInFrames}
               premountFor={fps * 3}
             >
-              <AbsoluteFill style={{ transform: `scale(${scales[i]})` }}>
-                <OffthreadVideo
-                  src={src}
-                  trimBefore={Math.round(sp.srcIn * fps)}
-                  trimAfter={Math.round(sp.srcOut * fps)}
-                  // A span whose media is STILL not ready pauses the player
-                  // instead of playing on silently over a black frame — the
-                  // stall is visible and recovers by itself, where the silent
-                  // variant looked broken until the user scrubbed (same field
-                  // report).
-                  pauseWhenBuffering
-                  style={{
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                    // Crop bias set by VideoStage per layout (§11) — vertical
-                    // for a portrait source, horizontal for a landscape one.
-                    objectPosition: "var(--clipyk-obj-x, 50%) var(--clipyk-obj-y, 50%)",
-                  }}
-                  volume={(f) => {
-                    // Checked before the fade so a muted copy reports 0 for the
-                    // whole span rather than fading at its edges.
-                    if (muted) return 0;
-                    const fade = Math.max(
-                      0,
-                      Math.min(1, (f + 1) / fadeFrames, (durationInFrames - f) / fadeFrames),
-                    );
-                    // User gain composes ON the fade. Boosts above 1 land in
-                    // the render via allowAmplificationDuringRender below, and
-                    // in the Player via its WebAudio gain node — which is OFF
-                    // by default: without useWebAudioApi the preview path is
-                    // literally `element.volume = Math.min(volume, 1)`
-                    // (remotion/use-amplification, shouldUseTraditionalVolume),
-                    // so a 200% take sounded identical to 100% (field report
-                    // 2026-08-31). Enabled only when a boost exists — the
-                    // routed-through-AudioContext path is the exception, not
-                    // the default audio graph.
-                    return fade * gainAtSec(gain, (from + f) / fps);
-                  }}
-                  allowAmplificationDuringRender
-                  useWebAudioApi={gain.some((g) => g.gain > 1)}
-                />
-                {redactions && redactions.length > 0 ? (
-                  <RedactionMaskLayer redactions={redactions} from={from} />
-                ) : null}
+              <AbsoluteFill style={{ transform: `scale(${scales[i]})`, overflow: "hidden" }}>
+                <ScreenFocusStage screenFocus={screenFocus} from={from}>
+                  <OffthreadVideo
+                    src={src}
+                    trimBefore={Math.round(sp.srcIn * fps)}
+                    trimAfter={Math.round(sp.srcOut * fps)}
+                    // A span whose media is STILL not ready pauses the player
+                    // instead of playing on silently over a black frame — the
+                    // stall is visible and recovers by itself, where the silent
+                    // variant looked broken until the user scrubbed (same field
+                    // report).
+                    pauseWhenBuffering
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "cover",
+                      // Crop bias set by VideoStage per layout (§11) — vertical
+                      // for a portrait source, horizontal for a landscape one.
+                      objectPosition: "var(--clipyk-obj-x, 50%) var(--clipyk-obj-y, 50%)",
+                    }}
+                    volume={(f) => {
+                      // Checked before the fade so a muted copy reports 0 for the
+                      // whole span rather than fading at its edges.
+                      if (muted) return 0;
+                      const fade = Math.max(
+                        0,
+                        Math.min(1, (f + 1) / fadeFrames, (durationInFrames - f) / fadeFrames),
+                      );
+                      // User gain composes ON the fade. Boosts above 1 land in
+                      // the render via allowAmplificationDuringRender below, and
+                      // in the Player via its WebAudio gain node — which is OFF
+                      // by default: without useWebAudioApi the preview path is
+                      // literally `element.volume = Math.min(volume, 1)`
+                      // (remotion/use-amplification, shouldUseTraditionalVolume),
+                      // so a 200% take sounded identical to 100% (field report
+                      // 2026-08-31). Enabled only when a boost exists — the
+                      // routed-through-AudioContext path is the exception, not
+                      // the default audio graph.
+                      return fade * gainAtSec(gain, (from + f) / fps);
+                    }}
+                    allowAmplificationDuringRender
+                    useWebAudioApi={gain.some((g) => g.gain > 1)}
+                  />
+                  {redactions && redactions.length > 0 ? (
+                    <RedactionMaskLayer redactions={redactions} from={from} />
+                  ) : null}
+                </ScreenFocusStage>
               </AbsoluteFill>
             </Sequence>
           );
@@ -188,5 +202,57 @@ const RedactionMaskLayer: React.FC<{
         />
       ))}
     </>
+  );
+};
+
+/**
+ * Applies `screenFocus` spotlight/box highlights and smooth clamped region zoom
+ * in source-frame coordinates AFTER redactions, matching `ffmpeg-screen-focus.ts`.
+ * When `screenFocus` is absent or empty, renders `children` directly with zero
+ * extra DOM.
+ */
+const ScreenFocusStage: React.FC<{
+  screenFocus?: readonly ResolvedScreenFocus[];
+  from: number;
+  children: React.ReactNode;
+}> = ({ screenFocus, from, children }) => {
+  const localFrame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  if (!screenFocus || screenFocus.length === 0) {
+    return <>{children}</>;
+  }
+  if (localFrame < 0) {
+    return <AbsoluteFill>{children}</AbsoluteFill>;
+  }
+  const tSec = (from + localFrame) / fps;
+  const active = activeScreenFocusAt(screenFocus, tSec);
+  const zoom = screenFocusZoomAt(screenFocus, tSec);
+  const zoomStyle: React.CSSProperties =
+    zoom.scale > 1.0001
+      ? {
+          transformOrigin: "0 0",
+          transform: `translate(${zoom.translateXPct}%, ${zoom.translateYPct}%) scale(${zoom.scale})`,
+        }
+      : {};
+  return (
+    <AbsoluteFill style={zoomStyle}>
+      {children}
+      {active.map((cue) => {
+        const dimBoxes = screenFocusSpotlightStyles(cue);
+        const border = screenFocusBorderStyle(cue);
+        return (
+          <React.Fragment key={`${cue.id}:${cue.outStart}:${cue.outEnd}`}>
+            {dimBoxes.map((boxStyle) => (
+              <div
+                key={`${boxStyle.left}:${boxStyle.top}:${boxStyle.width}:${boxStyle.height}`}
+                data-screen-focus-dim={cue.id}
+                style={boxStyle}
+              />
+            ))}
+            {border ? <div data-screen-focus-id={cue.id} style={border} /> : null}
+          </React.Fragment>
+        );
+      })}
+    </AbsoluteFill>
   );
 };

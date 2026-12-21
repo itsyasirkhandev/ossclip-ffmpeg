@@ -73,7 +73,11 @@ export function deriveWorkdir(
   // The basename half is shared with the §131 stranded-edits scan so the
   // scan's matching can never drift from the naming it scans for.
   const suffix = aspect === "original" ? "-original" : landscape ? "-16x9" : "";
-  return join(workRoot, `${workdirBaseName(identity)}-${hash}${suffix}`);
+  const slug = `${workdirBaseName(identity)}-${hash}${suffix}`;
+  if (workdirOpt && basename(workRoot) === slug) {
+    return workRoot;
+  }
+  return join(workRoot, slug);
 }
 
 /**
