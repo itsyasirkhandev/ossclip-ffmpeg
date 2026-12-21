@@ -51,7 +51,12 @@ export function buildFfmpegRawPipeArgs(
   outPath: string,
   preset = "veryfast",
   crf = 18,
+  holdTailFrames = 0,
 ): string[] {
+  const holdArgs =
+    holdTailFrames > 0
+      ? ["-vf", `format=yuv420p,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
+      : [];
   return [
     "-y",
     "-f",
@@ -66,6 +71,7 @@ export function buildFfmpegRawPipeArgs(
     String(fps),
     "-i",
     "pipe:0",
+    ...holdArgs,
     "-c:v",
     "libx264",
     "-pix_fmt",
@@ -92,7 +98,9 @@ function waitForFfmpegExit(
     child.on("close", (code) => {
       if (code !== 0) {
         rejectExit(
-          new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${getStderr().slice(-2000)}`),
+          new Error(
+            `${ffmpegBin} exited with code ${code ?? "null"}:\n${getStderr().slice(-2000)}`,
+          ),
         );
         return;
       }

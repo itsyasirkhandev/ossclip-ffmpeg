@@ -70,7 +70,6 @@ function staticImageLoopPrefix(fps: number, durSec: number): string {
   return `loop=loop=-1:size=1:start=0,setpts=N/(${fps}*TB),trim=duration=${durSec.toFixed(3)}`;
 }
 
-
 export function assFilterExpr(assPath: string, assFontsDir?: string | null): string {
   const base = `ass=filename='${escapeFilterPath(assPath)}'`;
   return assFontsDir ? `${base}:fontsdir='${escapeFilterPath(assFontsDir)}'` : base;
@@ -194,7 +193,8 @@ function sceneGraphicFadeFilters(
   const hasExitFade = !(tr === "none" && !hasEnt);
   const parts: string[] = [];
   if (hasEnterFade) parts.push(`fade=t=in:st=0:d=${enterDur.toFixed(3)}:alpha=1`);
-  if (hasExitFade) parts.push(`fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1`);
+  if (hasExitFade)
+    parts.push(`fade=t=out:st=${fadeOutStart.toFixed(3)}:d=${exitDur.toFixed(3)}:alpha=1`);
   return parts.length > 0 ? `${parts.join(",")},` : "";
 }
 
@@ -255,13 +255,19 @@ function appendSingleSceneGraphic(
   sceneGraphicInputs.push({ filePath: g.filePath, loop: false });
   const gLabel = `[sgimg${i}]`;
   const sourcePrefix = g.isVideo === true ? "" : `${staticImageLoopPrefix(fps, dur)},`;
-  const fadeFilters = sceneGraphicFadeFilters(g.entrance, g.transition, enterDur, fadeOutStart, exitDur);
+  const fadeFilters = sceneGraphicFadeFilters(
+    g.entrance,
+    g.transition,
+    enterDur,
+    fadeOutStart,
+    exitDur,
+  );
   const popFilter = sceneGraphicPopScale(g.entrance, enterDur);
   const wipeDur = g.textAnimation === "typewriter" ? Math.min(1.2, dur * 0.5) : enterDur;
   const wipeSec = Math.max(0.05, wipeDur).toFixed(3);
   const wipeFilter =
     g.transition === "wipe" || g.textAnimation === "typewriter"
-      ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*(1-pow(max(0,1-T/${wipeSec}),2))),alpha(X,Y),0)',`
+      ? `geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(X,W*(1-pow(max(0,1-T/${wipeSec}),2))),alpha(X,Y),0)':enable='lt(t,${wipeSec})',`
       : "";
   const scalePrefix = g.isVideo === true ? "" : `scale=${box.w}:${box.h}:flags=lanczos,`;
   filterParts.push(
@@ -293,7 +299,15 @@ function appendSceneGraphicFilters(
   let curLabel = inputLabel;
 
   for (let i = 0; i < valid.length; i++) {
-    const res = appendSingleSceneGraphic(filterParts, sceneGraphicInputs, curLabel, nextIdx, i, valid[i]!, fps);
+    const res = appendSingleSceneGraphic(
+      filterParts,
+      sceneGraphicInputs,
+      curLabel,
+      nextIdx,
+      i,
+      valid[i]!,
+      fps,
+    );
     curLabel = res.videoOutLabel;
     nextIdx = res.nextIdx;
   }
@@ -396,10 +410,23 @@ export function appendPostStagePipeline(params: {
   coverInput?: string;
 } {
   const fps = resolvePositiveFps(params.fps);
-  let curLabel = appendZoomRegionFilters(params.filterParts, params.stageOutLabel, params.zoomRegions, params.width, params.height, params.edlZoom);
+  let curLabel = appendZoomRegionFilters(
+    params.filterParts,
+    params.stageOutLabel,
+    params.zoomRegions,
+    params.width,
+    params.height,
+    params.edlZoom,
+  );
   let nextIdx = params.firstInputIndex;
 
-  const sg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, params.sceneGraphics);
+  const sg = appendSceneGraphicFilters(
+    params.filterParts,
+    curLabel,
+    nextIdx,
+    fps,
+    params.sceneGraphics,
+  );
   curLabel = sg.videoOutLabel;
   nextIdx += sg.sceneGraphicInputs.length;
 
@@ -409,7 +436,9 @@ export function appendPostStagePipeline(params: {
 
   if (params.assPath) {
     const assOut = hasOverlays || hasTail ? "[vpostass]" : "[vout]";
-    params.filterParts.push(`${curLabel}${assFilterExpr(params.assPath, params.assFontsDir)}${assOut}`);
+    params.filterParts.push(
+      `${curLabel}${assFilterExpr(params.assPath, params.assFontsDir)}${assOut}`,
+    );
     curLabel = assOut;
   }
 
