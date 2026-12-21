@@ -4,7 +4,12 @@ import { ProductionComposition, type ProductionCompProps } from "./ProductionCom
 import { CoverComposition, type CoverCompProps } from "./CoverComposition";
 import { COVER_ID, defaultCoverProps, defaultProductionProps } from "./defaults";
 
-export const COMPOSITION_ID = "production";
+const COMPOSITION_ID = "production";
+
+function resolveCoverMetadata(p: CoverCompProps): { width: number; height: number } {
+  if (!p.frame) return { width: 1080, height: 1920 };
+  return { width: p.frame.width, height: p.frame.height };
+}
 
 export const RemotionRoot: React.FC = () => {
   return (
@@ -21,13 +26,7 @@ export const RemotionRoot: React.FC = () => {
         // at the registered 1080×1920 while the production composition tracked
         // `settings` — so a landscape render shipped a portrait thumbnail, its
         // 16:9 still centre-cropped back to 9:16 by `objectFit: cover`.
-        calculateMetadata={({ props }) => {
-          const p = props as unknown as CoverCompProps;
-          return {
-            width: p.frame?.width ?? 1080,
-            height: p.frame?.height ?? 1920,
-          };
-        }}
+        calculateMetadata={({ props }) => resolveCoverMetadata(props as unknown as CoverCompProps)}
       />
       <Composition
         id={COMPOSITION_ID}

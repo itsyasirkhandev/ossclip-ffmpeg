@@ -1,36 +1,18 @@
-import { createRequire } from "node:module";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { bundle } from "@remotion/bundler";
-import { renderMedia, renderStill, selectComposition } from "@remotion/renderer";
-import { COMPOSITION_ID } from "./Root";
-import { COVER_ID } from "./defaults";
-import { renderMediaOptions } from "./render-options";
 import type { RenderJobOptions } from "./render-options";
 import type { ProductionCompProps } from "./ProductionComposition";
 import type { CoverCompProps } from "./CoverComposition";
+import { renderProductionFfmpeg, renderCoverFfmpeg } from "./ffmpeg-renderer";
 
 export type { ProductionCompProps } from "./ProductionComposition";
 export type { CoverCompProps } from "./CoverComposition";
-export type { RenderJobOptions, RenderPhase } from "./render-options";
-export { DEFAULT_OFFTHREAD_VIDEO_CACHE_BYTES, renderMediaOptions } from "./render-options";
-// Re-exported so the CLI can build a cancel signal without depending on
-// @remotion/renderer directly — @clipyk/renderer is the only door onto
-// Remotion this repo opens (2026-08-19 Ctrl-C fix).
-export { makeCancelSignal } from "@remotion/renderer";
-export type { CancelSignal } from "@remotion/renderer";
+export type {
+  CancelSignal,
+  CancelSignalHandle,
+  RenderJobOptions,
+  RenderPhase,
+} from "./render-options";
+export { DEFAULT_OFFTHREAD_VIDEO_CACHE_BYTES, makeCancelSignal } from "./render-options";
 
-const HERE = dirname(fileURLToPath(import.meta.url));
-
-/** Entry point path — also used by `clipyk studio` to launch studio. */
-export const STUDIO_ENTRY = join(HERE, "entry.tsx");
-
-/** Resolve `@remotion/cli/package.json` through `@clipyk/renderer` so `clipyk studio` never depends on Remotion directly. */
-export function resolveRemotionCliPackage(): string {
-  return createRequire(import.meta.url).resolve("@remotion/cli/package.json");
-}
-
-import { renderProductionFfmpeg, renderCoverFfmpeg } from "./ffmpeg-renderer";
 export {
   renderProductionFfmpeg,
   renderCoverFfmpeg,
@@ -42,82 +24,26 @@ export {
   generateFfconcatScript,
 } from "./ffmpeg-renderer";
 
+/** Render a full production video using clipyk's native FFmpeg + Skia/Yoga pipeline. */
 export async function renderProduction(
   props: ProductionCompProps,
   opts: RenderJobOptions,
 ): Promise<void> {
-  if (opts.chunkWindow !== undefined || process.env.CLIPYK_RENDERER !== "remotion") {
-    await renderProductionFfmpeg(props, opts);
-    return;
-  }
-  // The phase report exists because `opts.cancelSignal` only reaches
-  // `renderMedia` — neither `bundle()` nor `selectComposition()` accepts one
-  // in 4.0.499 (see RenderPhase in render-options.ts for how that was
-  // verified). A caller that traps SIGINT must therefore terminate the
-  // process ITSELF while these two run, and it can only know to do that if it
-  // is told which phase is in flight.
-  opts.onPhase?.("bundling");
-  const serveUrl = await bundle({
-    entryPoint: STUDIO_ENTRY,
-    publicDir: opts.publicDir,
-  });
-  const inputProps = props as unknown as Record<string, unknown>;
-  opts.onPhase?.("selecting");
-  const composition = await selectComposition({
-    serveUrl,
-    id: COMPOSITION_ID,
-    inputProps,
-    browserExecutable: opts.browserExecutable,
-  });
   opts.onPhase?.("rendering");
-  // Every non-I/O decision lives in renderMediaOptions (render-options.ts) so
-  // the memory bound and the cancel signal are testable without a browser.
-  // This is the I/O half, so this is where the real platform is read — the
-  // builder takes it as an argument so its matrix can be asserted (§144).
-  await renderMedia(
-    renderMediaOptions({
-      composition,
-      serveUrl,
-      inputProps,
-      opts,
-      platform: process.platform,
-    }),
-  );
+  await renderProductionFfmpeg(props, opts);
 }
 
-/**
- * Render the cover still (FINDINGS §31). A separate 1080×1920 JPEG rather
- * than a burned-in intro: both platforms take a custom cover, and the opening
- * seconds of the reel are the hook, not a title card.
- */
+/** Render the cover still (1080x1920 JPEG) via clipyk's native FFmpeg pipeline. */
 export async function renderCover(
   props: CoverCompProps,
   opts: { publicDir: string; outPath: string; browserExecutable?: string },
 ): Promise<void> {
-  if (process.env.CLIPYK_RENDERER !== "remotion") {
-    await renderCoverFfmpeg(props, opts);
-    return;
-  }
-  const serveUrl = await bundle({ entryPoint: STUDIO_ENTRY, publicDir: opts.publicDir });
-  const inputProps = props as unknown as Record<string, unknown>;
-  const composition = await selectComposition({
-    serveUrl,
-    id: COVER_ID,
-    inputProps,
-    browserExecutable: opts.browserExecutable,
-  });
-  await renderStill({
-    composition,
-    serveUrl,
-    output: opts.outPath,
-    inputProps,
-    imageFormat: "jpeg",
-    jpegQuality: 90,
-    browserExecutable: opts.browserExecutable,
-  });
+  await renderCoverFfmpeg(props, opts);
 }
+
 export { renderIsometricDiagramSvg } from "./isometric-diagram-svg";
 export {
+  buildFfmpegRawPipeArgs,
   rasterizeIsometricDiagramPng,
   renderIsometricDiagramClip,
   type RenderIsometricDiagramOptions,
@@ -145,3 +71,63 @@ export {
   type MotionBlurWindow,
   type ShutterMotionBlurOptions,
 } from "./ffmpeg-motion-blur";
+
+// Studio Motion, Audio Intelligence, Post-Processing, Parallel Worker, and Typography/Emoji Engines
+export {
+  SPRING_PRESETS,
+  applyCameraTransform,
+  evaluateCamera2D,
+  renderFrameWithMotionBlur,
+  solveSpring,
+  springValue,
+  type Camera2DState,
+  type CameraKeyframe,
+  type HandheldShakeConfig,
+  type SpringConfig,
+  type SpringRangeConfig,
+  type SubframeMotionBlurOptions,
+} from "./motion-engine";
+export {
+  analyzeAudioIntelligence,
+  classifyFormantMouths,
+  computeFftBandsFromPcm,
+  decodeAudioMonoPcm,
+  extractWordTimestamps,
+  fftRadix2,
+  rasterizeMouthCues,
+  runRhubarbLipSync,
+  type AnalyzeAudioOptions,
+  type AudioFrameBands,
+  type AudioIntelligenceResult,
+  type MouthCue,
+  type MouthShape,
+  type WordTimestamp,
+} from "./audio-intelligence";
+export {
+  applyPostProcessPass,
+  buildPostProcessFilterGraph,
+  type CinematicGradePreset,
+  type PostProcessOptions,
+} from "./post-process";
+export {
+  partitionFrameRanges,
+  readParallelWorkerArgs,
+  renderParallelVideo,
+  type ParallelRenderOptions,
+  type ParallelRenderSummary,
+  type ParallelWorkerPayload,
+  type ParallelWorkerResult,
+} from "./parallel-render";
+export {
+  CLIPYK_FONTS,
+  drawTextWithEmojis,
+  drawVectorEmoji,
+  measureRichTextWidth,
+  parseRichTextRuns,
+  registerClipykFonts,
+  type DrawRichTextOptions,
+  type RichTextRun,
+  type SupportedVectorEmoji,
+} from "./typography-emoji";
+
+export { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";

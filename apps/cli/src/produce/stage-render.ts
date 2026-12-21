@@ -34,7 +34,6 @@ import {
 import { thumbnailConceptCacheName } from "./thumbnail-step";
 import type { MediaTools, ProduceOptions } from "./types";
 
-
 function shouldPromptThumbnailApproval(
   interactive: boolean,
   youtube: boolean,
@@ -44,7 +43,8 @@ function shouldPromptThumbnailApproval(
 ): boolean {
   if (!interactive || provider == null || portrait === undefined) return false;
   const keyOk = geminiKey !== undefined && geminiKey !== "";
-  if (thumbnailDecision(youtube, portrait, keyOk, existsSync(portrait)) !== "generate") return false;
+  if (thumbnailDecision(youtube, portrait, keyOk, existsSync(portrait)) !== "generate")
+    return false;
   return portraitMimeType(portrait) !== undefined;
 }
 
@@ -64,12 +64,29 @@ async function maybeApproveThumbnailPreRender(args: {
   map: TimeMap;
   phases: PhaseTimer;
 }): Promise<void> {
-  const { interactive, youtube, portrait, geminiKey, provider, providerName, work, opts, beatSheet, audience, thumbnailBrief, transcript, map, phases } = args;
+  const {
+    interactive,
+    youtube,
+    portrait,
+    geminiKey,
+    provider,
+    providerName,
+    work,
+    opts,
+    beatSheet,
+    audience,
+    thumbnailBrief,
+    transcript,
+    map,
+    phases,
+  } = args;
   if (!shouldPromptThumbnailApproval(interactive, youtube, portrait, geminiKey, provider)) return;
 
   const approvedConceptPath = join(work, THUMBNAIL_APPROVED_BASENAME);
   if (existsSync(approvedConceptPath)) {
-    console.log(`▸ thumbnail: concept already decided (${THUMBNAIL_APPROVED_BASENAME} — delete it to revisit)`);
+    console.log(
+      `▸ thumbnail: concept already decided (${THUMBNAIL_APPROVED_BASENAME} — delete it to revisit)`,
+    );
     return;
   }
   const heardTexts = transcript.words.filter((w) => map.mapWord(w) !== null).map((w) => w.text);
@@ -131,7 +148,7 @@ function startRenderProgressUi(args: {
     }).start();
     return { renderHud, onProgress: (p) => renderHud.setProgress(p) };
   }
-  const tabsNote = process.env.CLIPYK_RENDERER === "remotion" ? ` (${args.concurrency} parallel tabs)` : "";
+  const tabsNote = "";
   console.log(`▸ rendering…${tabsNote}`);
   let lastPct = -10;
   return {
@@ -146,7 +163,11 @@ function startRenderProgressUi(args: {
   };
 }
 
-function finishRenderCancel(renderHud: RenderTimelineHUD | null, c: RenderCancellation, note?: string): never {
+function finishRenderCancel(
+  renderHud: RenderTimelineHUD | null,
+  c: RenderCancellation,
+  note?: string,
+): never {
   renderHud?.stop();
   if (note) console.log(note);
   for (const path of c.removePaths) rmSync(path, { force: true });
@@ -167,8 +188,24 @@ async function runRemotionRenderWithSignals(args: {
   landscape: boolean;
   phases: PhaseTimer;
 }): Promise<void> {
-  const { interactive, opts, cfg, props, renderPublicDirPath, rawPath, outputScale, map, scenes, landscape, phases } = args;
-  const renderConcurrency = resolveRenderConcurrency(opts.concurrency, cfg.renderConcurrency, cpus().length);
+  const {
+    interactive,
+    opts,
+    cfg,
+    props,
+    renderPublicDirPath,
+    rawPath,
+    outputScale,
+    map,
+    scenes,
+    landscape,
+    phases,
+  } = args;
+  const renderConcurrency = resolveRenderConcurrency(
+    opts.concurrency,
+    cfg.renderConcurrency,
+    cpus().length,
+  );
   if (renderConcurrency.warning) console.log(renderConcurrency.warning);
   const { renderHud, onProgress } = startRenderProgressUi({
     interactive,

@@ -1,10 +1,8 @@
-import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Command } from "commander";
 import { z } from "zod/v4";
 import { CleanupLevelSchema, COVER_MAX_WORDS, buildCutCandidates } from "@clipyk/core";
-import { STUDIO_ENTRY, resolveRemotionCliPackage } from "@clipyk/renderer";
 import { ExportFormatSchema, runAnalyze } from "./analyze";
 import { registerVeCommands } from "./program-ve-commands";
 import { expandHome } from "./paths";
@@ -306,44 +304,10 @@ export function registerSecondaryCommands(
       // paths.ts) — a `~/` here must not resolve against cwd.
       const propsPath = resolve(expandHome(renderProps));
       const publicDir = opts.videoDir ? resolve(expandHome(opts.videoDir)) : dirname(propsPath);
-      // Resolve studio CLI through module resolution instead of spawning
-      // `pnpm` — a global `npm i -g clipyk` has no pnpm and no workspace, and
-      // Windows would need the .cmd shim. `@remotion/cli` is a dependency of
-      // @clipyk/renderer, so resolving from THERE works in both a clone and a
-      // published install, on every OS, run via the node that's running us.
-      let remotionCliJs: string;
-      try {
-        const cliPkgPath = resolveRemotionCliPackage();
-        const cliPkg = JSON.parse(readFileSync(cliPkgPath, "utf8")) as {
-          bin: string | Record<string, string>;
-        };
-        const binRel = typeof cliPkg.bin === "string" ? cliPkg.bin : cliPkg.bin.remotion;
-        if (!binRel)
-          throw new Error(
-            "Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `bun install`.",
-          );
-        remotionCliJs = join(dirname(cliPkgPath), binRel);
-      } catch {
-        throw new Error("Couldn't resolve @remotion/cli. In a clone, run `bun install` first.");
-      }
-      const child = spawn(
-        process.execPath,
-        [
-          remotionCliJs,
-          "studio",
-          STUDIO_ENTRY,
-          `--props=${propsPath}`,
-          `--public-dir=${publicDir}`,
-        ],
-        { stdio: "inherit" },
+      console.error(
+        `Remotion Studio has been removed from @clipyk/renderer. Use the native local editor instead:\n  clipyk edit ${dirname(propsPath)}\n(Props: ${propsPath}, Media: ${publicDir})`,
       );
-      child.on("error", (e) => {
-        console.error(
-          `✗ Failed to start Studio: ${e.message}. Verify dependencies with \`bun install\`.`,
-        );
-        process.exit(1);
-      });
-      child.on("exit", (code) => process.exit(code ?? 0));
+      process.exit(1);
     });
 
   program
