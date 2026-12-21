@@ -328,6 +328,29 @@ function measurePillWordWidth(
   return Math.max(minWordW, rawWidth);
 }
 
+function packPillItems(
+  items: readonly PillLayoutWord[],
+  gapPx: number,
+  availableWidthPx: number,
+): PillLayoutWord[][] {
+  const rows: PillLayoutWord[][] = [];
+  let current: PillLayoutWord[] = [];
+  let used = 0;
+  for (const item of items) {
+    const next = used + (current.length > 0 ? gapPx : 0) + item.width;
+    if (current.length > 0 && next > availableWidthPx) {
+      rows.push(current);
+      current = [item];
+      used = item.width;
+    } else {
+      current.push(item);
+      used = next;
+    }
+  }
+  if (current.length > 0) rows.push(current);
+  return rows;
+}
+
 function layoutPillRows(
   words: readonly CaptionWord[],
   formattedWords: readonly string[],
@@ -337,33 +360,22 @@ function layoutPillRows(
   measurer?: AssTextMeasurer | null,
 ): PillLayoutWord[][] {
   const caseMult = uppercase ? 1.12 : 1;
-  const gapPx = measurer?.spaceWidthPx ?? CAPTION_WORD_GAP_EM * fontSizePx;
-  const minWordW = fontSizePx * 0.6 * (measurer?.emScale ?? 1);
-  const rows: PillLayoutWord[][] = [];
-  let current: PillLayoutWord[] = [];
-  let used = 0;
-
-  for (let i = 0; i < words.length; i++) {
-    const emph = words[i]!.emphasisScale ?? 1;
+  const gapPx = measurer ? measurer.spaceWidthPx : CAPTION_WORD_GAP_EM * fontSizePx;
+  const emScale = measurer ? measurer.emScale : 1;
+  const minWordW = fontSizePx * 0.6 * emScale;
+  const items = words.map((word, index) => {
+    const emph = word.emphasisScale ?? 1;
     const width = measurePillWordWidth(
-      formattedWords[i]!,
+      formattedWords[index]!,
       emph,
       fontSizePx,
       caseMult,
       minWordW,
       measurer,
     );
-    const next = used === 0 ? width : used + gapPx + width;
-    if (current.length > 0 && next > availableWidthPx) {
-      rows.push(current);
-      current = [];
-      used = 0;
-    }
-    current.push({ index: i, width, emph });
-    used = used === 0 ? width : next;
-  }
-  if (current.length > 0) rows.push(current);
-  return rows;
+    return { index, width, emph };
+  });
+  return packPillItems(items, gapPx, availableWidthPx);
 }
 
 function locatePillWordCenter(args: {
