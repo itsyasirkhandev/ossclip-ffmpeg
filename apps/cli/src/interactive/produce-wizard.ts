@@ -1,6 +1,11 @@
 import { basename, dirname, extname, resolve } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
-import { GEMINI_FLASH_LITE_MODEL, GEMINI_HYDROGEN_MODEL, loadConfig, saveConfigPatch } from "@clipyk/core";
+import {
+  GEMINI_FLASH_LITE_MODEL,
+  GEMINI_HYDROGEN_MODEL,
+  loadConfig,
+  saveConfigPatch,
+} from "@clipyk/core";
 import { hasAudioStream } from "../media";
 import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
@@ -32,7 +37,7 @@ export interface ProduceWizardConfig {
 
 async function promptClipSeconds(): Promise<number> {
   return Number.parseFloat(
-    unwrap(
+    unwrap<string>(
       await text({
         message: "How many seconds?",
         placeholder: "60",
@@ -41,14 +46,15 @@ async function promptClipSeconds(): Promise<number> {
           return Number.isFinite(n) && n > 0 ? undefined : "a positive number of seconds";
         },
       }),
-    ) as string,
+    ),
   );
 }
 
-async function promptTrimmedOptional(message: string, placeholder: string): Promise<string | undefined> {
-  const answer = (
-    unwrap(await text({ message, placeholder, defaultValue: "" })) as string
-  ).trim();
+async function promptTrimmedOptional(
+  message: string,
+  placeholder: string,
+): Promise<string | undefined> {
+  const answer = unwrap<string>(await text({ message, placeholder, defaultValue: "" })).trim();
   return answer || undefined;
 }
 
@@ -82,12 +88,12 @@ async function promptYoutubeExtras(cfg: ProduceWizardConfig, extras: ProduceExtr
     cfg,
   );
   if (patch === null) return;
-  const remember = unwrap(
+  const remember = unwrap<boolean>(
     await confirm({
       message: "Remember these for future runs? (saves to ~/.clipyk/config.json)",
       initialValue: true,
     }),
-  ) as boolean;
+  );
   if (remember) {
     const path = saveConfigPatch(patch);
     console.log(`▸ saved ${Object.keys(patch).join(", ")} to ${path}`);
@@ -97,50 +103,101 @@ async function promptYoutubeExtras(cfg: ProduceWizardConfig, extras: ProduceExtr
 async function promptWhisperExtras(cfg: ProduceWizardConfig, extras: ProduceExtras): Promise<void> {
   const modelFiles =
     cfg.modelDir !== undefined && existsSync(cfg.modelDir) ? readdirSync(cfg.modelDir) : [];
-  let model = unwrap(
+  let model = unwrap<string>(
     await select({
       message: "Transcription model",
       initialValue: "small.en",
       options: whisperModelChoices(modelFiles),
     }),
-  ) as string;
+  );
   if (model === CUSTOM_MODEL) {
-    model = (
-      unwrap(
-        await text({
-          message: "Model name or absolute path to a ggml .bin",
-          placeholder: "medium-urdu",
-          validate: (v) => (v?.trim() ? undefined : "a model name or path is required"),
-        }),
-      ) as string
+    model = unwrap<string>(
+      await text({
+        message: "Model name or absolute path to a ggml .bin",
+        placeholder: "medium-urdu",
+        validate: (v) => (v?.trim() ? undefined : "a model name or path is required"),
+      }),
     ).trim();
   }
   extras.whisperModel = model;
-  const lang = (
-    unwrap(
-      await text({
-        message: "Transcription language code (empty = default en)",
-        placeholder: "ur",
-        initialValue: whisperLanguagePrefill(model),
-        defaultValue: "",
-      }),
-    ) as string
+  const lang = unwrap<string>(
+    await text({
+      message: "Transcription language code (empty = default en)",
+      placeholder: "ur",
+      initialValue: whisperLanguagePrefill(model),
+      defaultValue: "",
+    }),
   ).trim();
   if (lang) extras.whisperLanguage = lang;
 }
 
 const TOGGLE_EXTRA_SETTERS: ReadonlyArray<[string, (extras: ProduceExtras) => void]> = [
-  ["sourceFit", (e) => { e.sourceFit = "contain"; }],
-  ["sourceIsEdited", (e) => { e.sourceIsEdited = true; }],
-  ["captionsOff", (e) => { e.captions = false; }],
-  ["choreographCaptions", (e) => { e.choreographCaptions = true; }],
-  ["jumpCutsOff", (e) => { e.jumpCuts = false; }],
-  ["subjectTracking", (e) => { e.subjectTracking = true; }],
-  ["redact", (e) => { e.redact = true; }],
-  ["redactPii", (e) => { e.redactPii = true; }],
-  ["screenTaste", (e) => { e.screenTaste = true; }],
-  ["coverInVideo", (e) => { e.coverInVideo = true; }],
-  ["watermark", (e) => { e.watermark = true; }],
+  [
+    "sourceFit",
+    (e) => {
+      e.sourceFit = "contain";
+    },
+  ],
+  [
+    "sourceIsEdited",
+    (e) => {
+      e.sourceIsEdited = true;
+    },
+  ],
+  [
+    "captionsOff",
+    (e) => {
+      e.captions = false;
+    },
+  ],
+  [
+    "choreographCaptions",
+    (e) => {
+      e.choreographCaptions = true;
+    },
+  ],
+  [
+    "jumpCutsOff",
+    (e) => {
+      e.jumpCuts = false;
+    },
+  ],
+  [
+    "subjectTracking",
+    (e) => {
+      e.subjectTracking = true;
+    },
+  ],
+  [
+    "redact",
+    (e) => {
+      e.redact = true;
+    },
+  ],
+  [
+    "redactPii",
+    (e) => {
+      e.redactPii = true;
+    },
+  ],
+  [
+    "screenTaste",
+    (e) => {
+      e.screenTaste = true;
+    },
+  ],
+  [
+    "coverInVideo",
+    (e) => {
+      e.coverInVideo = true;
+    },
+  ],
+  [
+    "watermark",
+    (e) => {
+      e.watermark = true;
+    },
+  ],
 ];
 
 function applyToggleExtras(chosen: Set<string>, extras: ProduceExtras): void {
@@ -159,8 +216,16 @@ async function promptCaptionTheme(): Promise<ProduceExtras["captionTheme"]> {
         { value: "founder", label: "founder", hint: "clean SaaS founder / Ali Abdaal aesthetic" },
         { value: "punch", label: "punch", hint: "high-contrast Hormozi / Submagic pill highlight" },
         { value: "boxed", label: "boxed", hint: "semi-opaque backdrop card behind the phrase" },
-        { value: "minimal", label: "minimal", hint: "editorial sentence case with subtle highlight" },
-        { value: "creator", label: "creator", hint: "clean word-by-word fade-in with glowing emphasis" },
+        {
+          value: "minimal",
+          label: "minimal",
+          hint: "editorial sentence case with subtle highlight",
+        },
+        {
+          value: "creator",
+          label: "creator",
+          hint: "clean word-by-word fade-in with glowing emphasis",
+        },
       ],
     }),
   ) as ProduceExtras["captionTheme"];
@@ -205,8 +270,16 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
       await select({
         message: "LLM provider",
         options: [
-          { value: "antigravity", label: "antigravity", hint: "your logged-in Google Antigravity (agy), no API charges" },
-          { value: "claude-cli", label: "claude-cli", hint: "your logged-in Claude Code, no API charges" },
+          {
+            value: "antigravity",
+            label: "antigravity",
+            hint: "your logged-in Google Antigravity (agy), no API charges",
+          },
+          {
+            value: "claude-cli",
+            label: "claude-cli",
+            hint: "your logged-in Claude Code, no API charges",
+          },
           { value: "claude", label: "claude", hint: "needs ANTHROPIC_API_KEY" },
           { value: "gemini", label: "gemini", hint: "needs GEMINI_API_KEY" },
           { value: "mock", label: "mock", hint: "no LLM at all" },
@@ -214,7 +287,7 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
       }),
     ) as ProduceExtras["llm"];
     if (extras.llm === "gemini") {
-      const geminiModel = unwrap(
+      const geminiModel = unwrap<string>(
         await select({
           message: "Gemini model",
           initialValue: GEMINI_HYDROGEN_MODEL,
@@ -231,7 +304,7 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
             },
           ],
         }),
-      ) as string;
+      );
       extras.llmModel = geminiModel;
       if (geminiModel === GEMINI_HYDROGEN_MODEL) {
         extras.llmEffort = "low";
@@ -242,36 +315,42 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
 
 async function promptCoverPath(outPath: string): Promise<string> {
   const defaultCover = artifactPath(outPath, ".cover.jpg");
-  const answer = (
-    unwrap(
-      await text({
-        message: "Cover image output path",
-        placeholder: defaultCover,
-        initialValue: defaultCover,
-      }),
-    ) as string
+  const answer = unwrap<string>(
+    await text({
+      message: "Cover image output path",
+      placeholder: defaultCover,
+      initialValue: defaultCover,
+    }),
   ).trim();
   return answer || defaultCover;
 }
 
-async function promptTextExtras(chosen: Set<string>, cfg: ProduceWizardConfig, extras: ProduceExtras): Promise<void> {
+async function promptTextExtras(
+  chosen: Set<string>,
+  cfg: ProduceWizardConfig,
+  extras: ProduceExtras,
+): Promise<void> {
   if (chosen.has("speaker")) {
-    extras.speaker = unwrap(
+    extras.speaker = unwrap<string>(
       await text({
         message: "Who is on camera?",
         placeholder: "Ahsan, host of Code with Ahsan",
         initialValue: cfg.speaker ?? "",
       }),
-    ) as string;
+    );
   }
   if (chosen.has("blooperMarker")) {
-    extras.blooperMarker = unwrap(
+    extras.blooperMarker = unwrap<string>(
       await text({ message: "Which word marks a flubbed take?", placeholder: "blooper" }),
-    ) as string;
+    );
   }
 }
 
-async function promptExtras(chosenList: string[], cfg: ProduceWizardConfig, outPath: string): Promise<ProduceExtras> {
+async function promptExtras(
+  chosenList: string[],
+  cfg: ProduceWizardConfig,
+  outPath: string,
+): Promise<ProduceExtras> {
   const chosen = new Set(chosenList);
   const extras: ProduceExtras = {};
   applyToggleExtras(chosen, extras);
@@ -309,7 +388,11 @@ export async function produceWizard(cfg: ProduceWizardConfig = {}): Promise<stri
     saveCachedIntent(resolvedInput, selection.intent);
   }
 
-  const extras = await promptExtras(selection.chosenExtras, cfg, out ?? defaultOutPath(resolvedInput));
+  const extras = await promptExtras(
+    selection.chosenExtras,
+    cfg,
+    out ?? defaultOutPath(resolvedInput),
+  );
 
   return produceArgv({
     input,
@@ -342,7 +425,7 @@ async function maybeAudioWorkflow(input: string): Promise<string> {
   const ffprobe = cfg.ffprobePath || "ffprobe";
   if (!(await hasAudioStream(ffprobe, resolved))) return input;
 
-  const choice = unwrap(
+  const choice = unwrap<"asis" | "extract" | "already">(
     await select({
       message: "Audio workflow",
       initialValue: "asis",
@@ -356,7 +439,7 @@ async function maybeAudioWorkflow(input: string): Promise<string> {
         { value: "already", label: "I already have the enhanced audio ready" },
       ],
     }),
-  ) as "asis" | "extract" | "already";
+  );
 
   if (choice === "asis") return input;
 

@@ -1,5 +1,4 @@
 import React, { useEffect, useRef } from "react";
-import type { Redaction } from "@clipyk/core/browser";
 import { handleInlineEditKeyDown } from "./editorApi";
 import {
   boxHandleBase,
@@ -8,7 +7,6 @@ import {
   HANDLE_POS,
   MOVE_EDGES,
   moveEdgeBase,
-  type BoxHandle,
   type CaptionEditState,
   type OverlayProps,
   type Selection,
@@ -199,7 +197,6 @@ export const CaptionEditInput: React.FC<{
   );
 };
 
-
 /**
  * A transparent layer above the `<Player>` that turns clicks into a
  * selection, drags into `patchElement` nudges, and a double-click into
@@ -207,4 +204,3 @@ export const CaptionEditInput: React.FC<{
  * box and its edit input accept pointer events, everything else passes
  * clicks straight through to `elementFromPoint`.
  */
-

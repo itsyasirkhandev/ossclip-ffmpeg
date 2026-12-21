@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
-  DEFAULT_MATCH_PAD_FRAC,
   RedactionSchema,
   coalesceKeyframeRedactions,
   matchSecretTokens,

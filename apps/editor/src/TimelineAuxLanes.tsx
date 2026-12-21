@@ -1,8 +1,7 @@
 import { handleBlurBlockKey } from "./timelineDrag";
 import React from "react";
 import type { Redaction, ResolvedRedaction } from "@clipyk/core/browser";
-import { chipMenuLabels, removalSeams, type RemovalSeam } from "./cleanup";
-import { ContextMenu } from "./ContextMenu";
+import { removalSeams, type RemovalSeam } from "./cleanup";
 import type { SfxMarker } from "./sfxLane";
 import type { useEdits } from "./useEdits";
 import { formatTimecode } from "./timing";
@@ -59,7 +58,9 @@ const TimelineOverlayMatchControls: React.FC<{
   const runMatch = async (includeRemoved: boolean) => {
     setOverlayMatching(true);
     try {
-      const outcome = await onFindOverlayMatches(includeRemoved ? { includeRemoved: true } : undefined);
+      const outcome = await onFindOverlayMatches(
+        includeRemoved ? { includeRemoved: true } : undefined,
+      );
       if (typeof outcome === "string") {
         setOverlayMatchStatus(outcome);
         setOverlaySkippedRemoved(0);
@@ -76,19 +77,49 @@ const TimelineOverlayMatchControls: React.FC<{
       <button
         type="button"
         data-testid="overlay-find-matches"
-        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+        style={{
+          ...zoomButton,
+          width: "auto",
+          padding: "0 6px",
+          color: OVERLAY_COLOR,
+          borderColor: OVERLAY_COLOR,
+        }}
         disabled={overlayMatching}
         title="Place the first spoken mention of every library entry not already placed or removed"
         onClick={() => void runMatch(false)}
       >
         {overlayMatching ? "matching…" : "Find library matches"}
       </button>
-      <span data-testid="overlay-match-status" role="status" style={overlayMatchStatus === null ? { ...laneStatus, position: "absolute", width: 1, height: 1, overflow: "hidden", clipPath: "inset(50%)", whiteSpace: "nowrap" } : laneStatus}>{overlayMatchStatus ?? ""}</span>
+      <span
+        data-testid="overlay-match-status"
+        role="status"
+        style={
+          overlayMatchStatus === null
+            ? {
+                ...laneStatus,
+                position: "absolute",
+                width: 1,
+                height: 1,
+                overflow: "hidden",
+                clipPath: "inset(50%)",
+                whiteSpace: "nowrap",
+              }
+            : laneStatus
+        }
+      >
+        {overlayMatchStatus ?? ""}
+      </span>
       {overlaySkippedRemoved > 0 ? (
         <button
           type="button"
           data-testid="overlay-rematch-removed"
-          style={{ ...zoomButton, width: "auto", padding: "0 6px", color: OVERLAY_COLOR, borderColor: OVERLAY_COLOR }}
+          style={{
+            ...zoomButton,
+            width: "auto",
+            padding: "0 6px",
+            color: OVERLAY_COLOR,
+            borderColor: OVERLAY_COLOR,
+          }}
           disabled={overlayMatching}
           title="Re-match and restore library entries you previously removed from this timeline"
           onClick={() => void runMatch(true)}
@@ -109,7 +140,13 @@ const ZoomRegionButtons: React.FC<{
       <button
         type="button"
         data-testid="add-zoom-btn"
-        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#60a5fa", borderColor: "#3b82f6" }}
+        style={{
+          ...zoomButton,
+          width: "auto",
+          padding: "0 6px",
+          color: "#60a5fa",
+          borderColor: "#3b82f6",
+        }}
         onClick={onAddZoom}
         title="Add a zoom region at the playhead"
       >
@@ -120,7 +157,13 @@ const ZoomRegionButtons: React.FC<{
       <button
         type="button"
         data-testid="auto-zoom-btn"
-        style={{ ...zoomButton, width: "auto", padding: "0 6px", color: "#93c5fd", borderColor: "#2563eb" }}
+        style={{
+          ...zoomButton,
+          width: "auto",
+          padding: "0 6px",
+          color: "#93c5fd",
+          borderColor: "#2563eb",
+        }}
         onClick={onAutoZoom}
         title="Auto-generate zoom regions at key moments"
       >
@@ -156,68 +199,72 @@ const SfxPreviewButton: React.FC<{
   </button>
 );
 
-export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
-  const { sfxMarkers = null, overlayMarkers = null, onFindOverlayMatches, onAddZoom, onAutoZoom } = props;
-  const {
-    sfxPreview, setSfxPreview, zoom, applyZoom,
-    overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus,
-    overlaySkippedRemoved, setOverlaySkippedRemoved,
-  } = s;
-  const showOverlayMatch = overlayMarkers !== null && Boolean(onFindOverlayMatches);
+const TimelineLaneControls: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => (
+  <div style={laneControls}>
+    {props.overlayMarkers != null && props.onFindOverlayMatches ? (
+      <TimelineOverlayMatchControls
+        overlayMatching={s.overlayMatching}
+        setOverlayMatching={s.setOverlayMatching}
+        overlayMatchStatus={s.overlayMatchStatus}
+        setOverlayMatchStatus={s.setOverlayMatchStatus}
+        overlaySkippedRemoved={s.overlaySkippedRemoved}
+        setOverlaySkippedRemoved={s.setOverlaySkippedRemoved}
+        onFindOverlayMatches={props.onFindOverlayMatches}
+      />
+    ) : null}
+    <ZoomRegionButtons onAddZoom={props.onAddZoom} onAutoZoom={props.onAutoZoom} />
+    {props.sfxMarkers == null ? null : (
+      <SfxPreviewButton sfxPreview={s.sfxPreview} setSfxPreview={s.setSfxPreview} />
+    )}
+  </div>
+);
+
+export const TimelineZoomBar: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
+  const { zoom, applyZoom } = s;
   return (
-  <div style={zoomBar}>
-    <div style={laneControls}>
-      {showOverlayMatch && onFindOverlayMatches ? (
-        <TimelineOverlayMatchControls
-          overlayMatching={overlayMatching}
-          setOverlayMatching={setOverlayMatching}
-          overlayMatchStatus={overlayMatchStatus}
-          setOverlayMatchStatus={setOverlayMatchStatus}
-          overlaySkippedRemoved={overlaySkippedRemoved}
-          setOverlaySkippedRemoved={setOverlaySkippedRemoved}
-          onFindOverlayMatches={onFindOverlayMatches}
-        />
-      ) : null}
-      <ZoomRegionButtons onAddZoom={onAddZoom} onAutoZoom={onAutoZoom} />
-      {sfxMarkers === null ? null : (
-        <SfxPreviewButton sfxPreview={sfxPreview} setSfxPreview={setSfxPreview} />
-      )}
-    </div>
-    {/* Zoom controls (R14 §53), always visible so the feature is
+    <div style={zoomBar}>
+      <TimelineLaneControls props={props} s={s} />
+      {/* Zoom controls (R14 §53), always visible so the feature is
         discoverable — buttons anchor about the viewport centre,
         ctrl/cmd+wheel about the cursor. */}
-    <span style={zoomHint}>ctrl+scroll to zoom</span>
-    <button
-      data-testid="zoom-out"
-      style={zoomButton}
-      onClick={() => applyZoom(zoom / 2)}
-      disabled={zoom <= 1}
-      title="Zoom out (ctrl/cmd + scroll on the timeline)"
-    >
-      −
-    </button>
-    <span data-testid="zoom-level" style={zoomLabel}>
-      {Math.round(zoom * 10) / 10}×
-    </span>
-    <button
-      data-testid="zoom-in"
-      style={zoomButton}
-      onClick={() => applyZoom(zoom * 2)}
-      disabled={zoom >= 16}
-      title="Zoom in (ctrl/cmd + scroll on the timeline)"
-    >
-      +
-    </button>
-    <button
-      data-testid="zoom-fit"
-      style={{ ...zoomButton, width: "auto", padding: "0 8px" }}
-      onClick={() => applyZoom(1)}
-      disabled={zoom <= 1}
-      title="Fit the whole clip in view"
-    >
-      fit
-    </button>
-  </div>
+      <span style={zoomHint}>ctrl+scroll to zoom</span>
+      <button
+        data-testid="zoom-out"
+        style={zoomButton}
+        onClick={() => applyZoom(zoom / 2)}
+        disabled={zoom <= 1}
+        title="Zoom out (ctrl/cmd + scroll on the timeline)"
+      >
+        −
+      </button>
+      <span data-testid="zoom-level" style={zoomLabel}>
+        {Math.round(zoom * 10) / 10}×
+      </span>
+      <button
+        data-testid="zoom-in"
+        style={zoomButton}
+        onClick={() => applyZoom(zoom * 2)}
+        disabled={zoom >= 16}
+        title="Zoom in (ctrl/cmd + scroll on the timeline)"
+      >
+        +
+      </button>
+      <button
+        data-testid="zoom-fit"
+        style={{ ...zoomButton, width: "auto", padding: "0 8px" }}
+        onClick={() => applyZoom(1)}
+        disabled={zoom <= 1}
+        title="Fit the whole clip in view"
+      >
+        fit
+      </button>
+    </div>
   );
 };
 
@@ -229,7 +276,12 @@ function removalSeamTitle(seam: RemovalSeam): string {
 
 function removalSeamStyle(seam: RemovalSeam, leftPct: number): React.CSSProperties {
   const visual = seam.vetoed
-    ? { background: "transparent", border: `1px dashed ${seam.color}`, color: seam.color, opacity: 0.7 }
+    ? {
+        background: "transparent",
+        border: `1px dashed ${seam.color}`,
+        color: seam.color,
+        opacity: 0.7,
+      }
     : { background: `${seam.color}30`, border: `1px solid ${seam.color}`, color: "#EDEDF2" };
   return {
     ...markerChip,
@@ -279,66 +331,66 @@ const RemovalSeamChip: React.FC<{
   );
 };
 
-export const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+export const TimelineRemovalLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
   const { cleanup = null, spans, edits, durationSec, onRevived } = props;
   const resolvedSpans = spans ?? EMPTY_SPANS;
   const { setChipMenu } = s;
   return (
     <>
-  {(() => {
-    // The removal marker lane (field report 2026-08-26): produce's
-    // labelled removals — pauses, fillers, retakes, bloopers — as
-    // readable chips in their OWN row above the ruler, the way NLEs
-    // put markers above the timeline, instead of 6px ticks competing
-    // with the track's seek/drag/trim surfaces. The contract is the
-    // seams' own (cut review steps 2–4), unchanged: a chip present at
-    // render time means the removal HAPPENS; clicking a vetoable chip
-    // toggles the keep (`cleanup.kept` / the category switch), the
-    // preview plays the change immediately, and a KEPT chip renders
-    // hollow with a band spanning the revived material it now
-    // occupies. `user`/`clip` chips stay hover-only disclosures —
-    // `applyCleanupChoices` ignores vetoes on them by contract.
-    const seams = removalSeams(cleanup ?? EMPTY_CLEANUP, resolvedSpans, edits.doc.cleanup);
-    if (seams.length === 0) return null;
-    return (
-      <div data-testid="marker-lane" style={markerLane}>
-        {seams.map((seam) => (
-          <RemovalSeamChip
-            key={`removal-${seam.srcIn}-${seam.srcOut}`}
-            seam={seam}
-            durationSec={durationSec}
-            edits={edits}
-            onRevived={onRevived}
-            setChipMenu={setChipMenu}
-          />
-        ))}
-        {seams
-          .filter((s) => s.vetoed && durationSec > 0)
-          .map((seam) => {
-            const leftPct = Math.min(
-              100,
-              Math.max(0, (seam.outSec / durationSec) * 100),
-            );
-            const widthPct = Math.min(
-              100 - leftPct,
-              ((seam.srcOut - seam.srcIn) / durationSec) * 100,
-            );
-            return (
-              <div
-                key={`kept-band-${seam.srcIn}-${seam.srcOut}`}
-                data-testid={`timeline-kept-band-${seam.srcIn}-${seam.srcOut}`}
-                style={{
-                  ...keptBand,
-                  left: `${leftPct}%`,
-                  width: `${widthPct}%`,
-                  borderColor: seam.color,
-                }}
+      {(() => {
+        // The removal marker lane (field report 2026-08-26): produce's
+        // labelled removals — pauses, fillers, retakes, bloopers — as
+        // readable chips in their OWN row above the ruler, the way NLEs
+        // put markers above the timeline, instead of 6px ticks competing
+        // with the track's seek/drag/trim surfaces. The contract is the
+        // seams' own (cut review steps 2–4), unchanged: a chip present at
+        // render time means the removal HAPPENS; clicking a vetoable chip
+        // toggles the keep (`cleanup.kept` / the category switch), the
+        // preview plays the change immediately, and a KEPT chip renders
+        // hollow with a band spanning the revived material it now
+        // occupies. `user`/`clip` chips stay hover-only disclosures —
+        // `applyCleanupChoices` ignores vetoes on them by contract.
+        const seams = removalSeams(cleanup ?? EMPTY_CLEANUP, resolvedSpans, edits.doc.cleanup);
+        if (seams.length === 0) return null;
+        return (
+          <div data-testid="marker-lane" style={markerLane}>
+            {seams.map((seam) => (
+              <RemovalSeamChip
+                key={`removal-${seam.srcIn}-${seam.srcOut}`}
+                seam={seam}
+                durationSec={durationSec}
+                edits={edits}
+                onRevived={onRevived}
+                setChipMenu={setChipMenu}
               />
-            );
-          })}
-      </div>
-    );
-  })()}
+            ))}
+            {seams
+              .filter((seam) => seam.vetoed && durationSec > 0)
+              .map((seam) => {
+                const leftPct = Math.min(100, Math.max(0, (seam.outSec / durationSec) * 100));
+                const widthPct = Math.min(
+                  100 - leftPct,
+                  ((seam.srcOut - seam.srcIn) / durationSec) * 100,
+                );
+                return (
+                  <div
+                    key={`kept-band-${seam.srcIn}-${seam.srcOut}`}
+                    data-testid={`timeline-kept-band-${seam.srcIn}-${seam.srcOut}`}
+                    style={{
+                      ...keptBand,
+                      left: `${leftPct}%`,
+                      width: `${widthPct}%`,
+                      borderColor: seam.color,
+                    }}
+                  />
+                );
+              })}
+          </div>
+        );
+      })()}
     </>
   );
 };
@@ -393,34 +445,37 @@ const SfxMarkerChip: React.FC<{
   );
 };
 
-export const TimelineSfxLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+export const TimelineSfxLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
   const { sfxMarkers = null, sfxSelected = null, onSelectSfx, durationSec } = props;
   const { sfxDrag, sfxPressRef } = s;
   return (
     <>
-  {sfxMarkers === null ? null : (
-    // The sound-effect lane (Phase 4): one diamond per placement at
-    // the output instant its word lands on, in its own row above the
-    // ruler — the removal lane's shape, for the same reason (a marker
-    // belongs above the timeline, not fighting the track's
-    // seek/drag/trim surfaces). Drawn from the PLAN + overrides merge,
-    // never from render-props' `sfxCues` (sfxLane.ts's header owns the
-    // argument): a muted placement has no cue and must still show as
-    // a restorable ghost.
-    <div data-testid="sfx-lane" style={sfxLane}>
-      {sfxMarkers.map((m) => (
-        <SfxMarkerChip
-          key={m.key}
-          m={m}
-          sfxDrag={sfxDrag}
-          sfxSelected={sfxSelected}
-          durationSec={durationSec}
-          onSelectSfx={onSelectSfx}
-          sfxPressRef={sfxPressRef}
-        />
-      ))}
-    </div>
-  )}
+      {sfxMarkers === null ? null : (
+        // The sound-effect lane (Phase 4): one diamond per placement at
+        // the output instant its word lands on, in its own row above the
+        // ruler — the removal lane's shape, for the same reason (a marker
+        // belongs above the timeline, not fighting the track's
+        // seek/drag/trim surfaces). Drawn from the PLAN + overrides merge,
+        // never from render-props' `sfxCues` (sfxLane.ts's header owns the
+        // argument): a muted placement has no cue and must still show as
+        // a restorable ghost.
+        <div data-testid="sfx-lane" style={sfxLane}>
+          {sfxMarkers.map((m) => (
+            <SfxMarkerChip
+              key={m.key}
+              m={m}
+              sfxDrag={sfxDrag}
+              sfxSelected={sfxSelected}
+              durationSec={durationSec}
+              onSelectSfx={onSelectSfx}
+              sfxPressRef={sfxPressRef}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 };
@@ -436,7 +491,9 @@ function resolveBlurBlockGeom(
   const outEnd = dragging ? blurDrag.outEnd : r.outEnd;
   const leftPct = clampPct(outStart, durationSec);
   const widthPct =
-    durationSec > 0 ? Math.min(100 - leftPct, Math.max(0, ((outEnd - outStart) / durationSec) * 100)) : 0;
+    durationSec > 0
+      ? Math.min(100 - leftPct, Math.max(0, ((outEnd - outStart) / durationSec) * 100))
+      : 0;
   return { dragging, leftPct, widthPct };
 }
 
@@ -468,7 +525,19 @@ const BlurBlockItem: React.FC<{
   edits: ReturnType<typeof useEdits>;
   onSelectRedaction: TimelineProps["onSelectRedaction"];
   blurPressRef: TimelineState["blurPressRef"];
-}> = ({ r, idx, blurDrag, redactionSelected, redactions, durationSec, fps, pinSourceSec, edits, onSelectRedaction, blurPressRef }) => {
+}> = ({
+  r,
+  idx,
+  blurDrag,
+  redactionSelected,
+  redactions,
+  durationSec,
+  fps,
+  pinSourceSec,
+  edits,
+  onSelectRedaction,
+  blurPressRef,
+}) => {
   const { dragging, leftPct, widthPct } = resolveBlurBlockGeom(r, idx, blurDrag, durationSec);
   const selected = redactionSelected === r.id;
   const labelText = redactions.find((m) => m.id === r.id)?.label || r.id;
@@ -477,7 +546,15 @@ const BlurBlockItem: React.FC<{
     e.stopPropagation();
     e.preventDefault();
     onSelectRedaction?.(r.id);
-    blurPressRef.current = { id: r.id, idx, mode, startX: e.clientX, origStart: r.outStart, origEnd: r.outEnd, moved: false };
+    blurPressRef.current = {
+      id: r.id,
+      idx,
+      mode,
+      startX: e.clientX,
+      origStart: r.outStart,
+      origEnd: r.outEnd,
+      moved: false,
+    };
   };
   const onKeyDown = (mode: "move" | "start" | "end") => (e: React.KeyboardEvent) =>
     handleBlurBlockKey(e, r, mode, durationSec, redactions, pinSourceSec, edits, onSelectRedaction);
@@ -496,13 +573,44 @@ const BlurBlockItem: React.FC<{
       <span style={blurBlockLabel}>
         {labelText} · {r.style}
       </span>
-      <button type="button" aria-label={`Trim start of ${labelText} (${r.style})`} data-testid={`blur-edge-start-${r.id}`} onMouseDown={startDrag("start")} onKeyDown={onKeyDown("start")} style={{ ...edgeHandle, border: "none", padding: 0, background: "transparent", left: 0, cursor: "ew-resize" }} />
-      <button type="button" aria-label={`Trim end of ${labelText} (${r.style})`} data-testid={`blur-edge-end-${r.id}`} onMouseDown={startDrag("end")} onKeyDown={onKeyDown("end")} style={{ ...edgeHandle, border: "none", padding: 0, background: "transparent", right: 0, cursor: "ew-resize" }} />
+      <button
+        type="button"
+        aria-label={`Trim start of ${labelText} (${r.style})`}
+        data-testid={`blur-edge-start-${r.id}`}
+        onMouseDown={startDrag("start")}
+        onKeyDown={onKeyDown("start")}
+        style={{
+          ...edgeHandle,
+          border: "none",
+          padding: 0,
+          background: "transparent",
+          left: 0,
+          cursor: "ew-resize",
+        }}
+      />
+      <button
+        type="button"
+        aria-label={`Trim end of ${labelText} (${r.style})`}
+        data-testid={`blur-edge-end-${r.id}`}
+        onMouseDown={startDrag("end")}
+        onKeyDown={onKeyDown("end")}
+        style={{
+          ...edgeHandle,
+          border: "none",
+          padding: 0,
+          background: "transparent",
+          right: 0,
+          cursor: "ew-resize",
+        }}
+      />
     </div>
   );
 };
 
-export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
   const {
     redactions = EMPTY_REDACTIONS,
     resolvedRedactions = EMPTY_RESOLVED_REDACTIONS,
@@ -516,39 +624,44 @@ export const TimelineBlurLane: React.FC<{ props: TimelineProps; s: TimelineState
   const { blurDrag, blurPressRef } = s;
   return (
     <>
-  {resolvedRedactions.length === 0 ? null : (
-    <div data-testid="blur-lane" style={blurLane}>
-      {resolvedRedactions.map((r, idx) => (
-        <BlurBlockItem
-          key={`${r.id}:${r.outStart}:${r.outEnd}`}
-          r={r}
-          idx={idx}
-          blurDrag={blurDrag}
-          redactionSelected={redactionSelected}
-          redactions={redactions}
-          durationSec={durationSec}
-          fps={fps}
-          pinSourceSec={pinSourceSec}
-          edits={edits}
-          onSelectRedaction={onSelectRedaction}
-          blurPressRef={blurPressRef}
-        />
-      ))}
-    </div>
-  )}
+      {resolvedRedactions.length === 0 ? null : (
+        <div data-testid="blur-lane" style={blurLane}>
+          {resolvedRedactions.map((r, idx) => (
+            <BlurBlockItem
+              key={`${r.id}:${r.outStart}:${r.outEnd}`}
+              r={r}
+              idx={idx}
+              blurDrag={blurDrag}
+              redactionSelected={redactionSelected}
+              redactions={redactions}
+              durationSec={durationSec}
+              fps={fps}
+              pinSourceSec={pinSourceSec}
+              edits={edits}
+              onSelectRedaction={onSelectRedaction}
+              blurPressRef={blurPressRef}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 };
-
 
 export const TimelineZoomRegionLane: React.FC<{ props: TimelineProps }> = ({ props }) => {
   const { zoomRegions = [], zoomRegionSelected = null, onSelectZoomRegion, durationSec } = props;
   if (zoomRegions.length === 0 || durationSec <= 0) return null;
   return (
-    <div data-testid="zoom-region-lane" style={{ ...blurLane, borderColor: "rgba(59, 130, 246, 0.25)" }}>
+    <div
+      data-testid="zoom-region-lane"
+      style={{ ...blurLane, borderColor: "rgba(59, 130, 246, 0.25)" }}
+    >
       {zoomRegions.map((r) => {
         const leftPct = Math.max(0, Math.min(100, (r.startSec / durationSec) * 100));
-        const widthPct = Math.max(1.5, Math.min(100 - leftPct, ((r.endSec - r.startSec) / durationSec) * 100));
+        const widthPct = Math.max(
+          1.5,
+          Math.min(100 - leftPct, ((r.endSec - r.startSec) / durationSec) * 100),
+        );
         const selected = zoomRegionSelected === r.id;
         return (
           <button

@@ -35,8 +35,8 @@ function overlayChipStyle(
   dragging: boolean,
 ): React.CSSProperties {
   const { leftPct, widthPct } = overlayChipBounds(m, atSec, durationSec);
-  const dashed = Boolean(m.removed || m.added);
-  const elevated = Boolean(selected || dragging);
+  const dashed = m.removed || m.added;
+  const elevated = selected || dragging;
   return {
     ...overlayChip,
     left: `${leftPct}%`,
@@ -54,7 +54,11 @@ const TimelineOverlayChip: React.FC<{
   selected: boolean;
   drag: { id: string; word: number; atSec: number } | null;
   onSelectOverlay?: (id: string | null) => void;
-  overlayPressRef: React.MutableRefObject<{ marker: OverlayMarker; startX: number; moved: boolean } | null>;
+  overlayPressRef: React.MutableRefObject<{
+    marker: OverlayMarker;
+    startX: number;
+    moved: boolean;
+  } | null>;
 }> = ({ m, durationSec, selected, drag, onSelectOverlay, overlayPressRef }) => {
   const dragging = drag?.id === m.id;
   const atSec = dragging ? drag.atSec : m.atSec;
@@ -74,12 +78,22 @@ const TimelineOverlayChip: React.FC<{
       }}
       style={overlayChipStyle(m, atSec, durationSec, selected, dragging)}
     >
-      <img src={overlayMediaUrl(m.file)} alt="" width={40} height={20} draggable={false} style={{ ...overlayThumb, outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }} />
+      <img
+        src={overlayMediaUrl(m.file)}
+        alt=""
+        width={40}
+        height={20}
+        draggable={false}
+        style={{ ...overlayThumb, outline: "1px solid oklch(1 0 0 / 0.1)", outlineOffset: -1 }}
+      />
     </div>
   );
 };
 
-export const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+export const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
   const {
     overlayMarkers = null,
     overlaySelected = null,
@@ -100,7 +114,11 @@ export const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineSt
         e.stopPropagation();
         const r = trackRef.current?.getBoundingClientRect();
         if (!r || durationSec <= 0 || !onAddOverlayAt) return;
-        setOverlayMenu({ x: e.clientX, y: e.clientY, sec: timeAtX(e.clientX, r.left, r.width, durationSec) });
+        setOverlayMenu({
+          x: e.clientX,
+          y: e.clientY,
+          sec: timeAtX(e.clientX, r.left, r.width, durationSec),
+        });
       }}
     >
       {overlayMarkers.map((m) => (
@@ -115,7 +133,8 @@ export const TimelineOverlayLane: React.FC<{ props: TimelineProps; s: TimelineSt
         />
       ))}
       {suggestionChips.map((c) => {
-        const leftPct = durationSec > 0 ? Math.min(100, Math.max(0, (c.atSec / durationSec) * 100)) : 0;
+        const leftPct =
+          durationSec > 0 ? Math.min(100, Math.max(0, (c.atSec / durationSec) * 100)) : 0;
         return (
           <button
             type="button"

@@ -25,7 +25,12 @@ import {
   type LogoSuggestion,
 } from "@clipyk/core";
 import { fetchLibraryBytes } from "./library-fetch";
-import { extractLogoCandidates, manifestIcons, manifestUrl, withManifestIcons } from "./logo-candidates";
+import {
+  extractLogoCandidates,
+  manifestIcons,
+  manifestUrl,
+  withManifestIcons,
+} from "./logo-candidates";
 
 /** The workdir subdirectory candidates live in; `LogoCandidateSchema.file` pins the same prefix. */
 export const LOGO_CANDIDATES_DIR = "logo-candidates";
@@ -121,7 +126,10 @@ export async function findLogoCandidates(
       if (visit.kept.length > 0) mkdirSync(dir, { recursive: true });
       visit.kept.forEach((k, n) => {
         writeFileSync(join(dir, `${n}.${k.format}`), k.bytes);
-        candidates.push({ file: `${LOGO_CANDIDATES_DIR}/${f.id}/${n}.${k.format}`, ...k.candidate });
+        candidates.push({
+          file: `${LOGO_CANDIDATES_DIR}/${f.id}/${n}.${k.format}`,
+          ...k.candidate,
+        });
       });
     } catch {
       // A full disk or an unwritable workdir costs this name's logos, not
@@ -133,7 +141,10 @@ export async function findLogoCandidates(
         candidates: [],
         // With nothing to write, only the stale-dir removal failed: the
         // visit's own note ("no logo found") is still the true one.
-        note: visit.kept.length === 0 && visit.note !== undefined ? visit.note : "could not save the logos",
+        note:
+          visit.kept.length === 0 && visit.note !== undefined
+            ? visit.note
+            : "could not save the logos",
       };
       return;
     }
@@ -151,7 +162,13 @@ export async function findLogoCandidates(
   });
 
   const get: Get = (url, maxBytes, extra) =>
-    fetchLibraryBytes(url, { fetch: o.fetch, maxBytes, timeoutMs: perRequestMs, maxRedirects: MAX_REDIRECTS, ...extra });
+    fetchLibraryBytes(url, {
+      fetch: o.fetch,
+      maxBytes,
+      timeoutMs: perRequestMs,
+      maxRedirects: MAX_REDIRECTS,
+      ...extra,
+    });
   const checkBudget = (): void => {
     if (expired()) throw new Abandoned();
   };
@@ -228,7 +245,11 @@ async function mergeManifestCandidates(
   if (manifest === undefined) return urls;
   try {
     let manifestAt = manifest;
-    const bytes = await io.get(manifest, PAGE_MAX_BYTES, { onFinalUrl: (u) => { manifestAt = u.href; } });
+    const bytes = await io.get(manifest, PAGE_MAX_BYTES, {
+      onFinalUrl: (u) => {
+        manifestAt = u.href;
+      },
+    });
     const json: unknown = JSON.parse(new TextDecoder("utf-8").decode(bytes));
     return withManifestIcons(urls, manifestIcons(json, manifestAt));
   } catch {
@@ -262,7 +283,7 @@ async function fetchOneCandidate(
   const hash = createHash("sha256").update(bytes).digest("hex");
   if (seen.has(hash)) return null;
   seen.add(hash);
-  return { bytes, format, candidate: { source: c.source, ...(size ?? {}) } };
+  return { bytes, format, candidate: { source: c.source, ...size } };
 }
 
 async function visitSite(
@@ -275,7 +296,9 @@ async function visitSite(
   try {
     const bytes = await io.get(homeUrl, PAGE_MAX_BYTES, {
       overflow: "truncate",
-      onFinalUrl: (u) => { pageUrl = u.href; },
+      onFinalUrl: (u) => {
+        pageUrl = u.href;
+      },
     });
     html = new TextDecoder("utf-8").decode(bytes);
   } catch (e) {
@@ -283,7 +306,12 @@ async function visitSite(
     return { note: homepageNote(f.domain, e), kept: [] };
   }
   io.checkBudget();
-  const urls = await mergeManifestCandidates(extractLogoCandidates(html, pageUrl, f.name), html, pageUrl, io);
+  const urls = await mergeManifestCandidates(
+    extractLogoCandidates(html, pageUrl, f.name),
+    html,
+    pageUrl,
+    io,
+  );
   const kept: Kept[] = [];
   const seen = new Set<string>();
   const collectNext = async (index: number): Promise<void> => {

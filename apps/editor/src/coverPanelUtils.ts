@@ -1,11 +1,4 @@
-import {
-  COVER_MAX_WORDS,
-  COVER_STYLE_IDS,
-  coverHeadline,
-  TimeMap,
-  type CoverStyleId,
-  type Segment,
-} from "@clipyk/core/browser";
+import { coverHeadline, TimeMap, type CoverStyleId, type Segment } from "@clipyk/core/browser";
 
 /** The frame's video: the finished render or the original take. */
 export type CoverFrom = "final" | "source";
@@ -96,7 +89,10 @@ export function parseAtSeconds(
   if (raw.trim() === "") return { ok: true };
   const n = Number(raw);
   if (!Number.isFinite(n) || n < 0) {
-    return { ok: false, message: `"${raw}" is not a valid timestamp in seconds (enter 0 or greater).` };
+    return {
+      ok: false,
+      message: `"${raw}" is not a valid timestamp in seconds (enter 0 or greater).`,
+    };
   }
   return { ok: true, atSec: n };
 }

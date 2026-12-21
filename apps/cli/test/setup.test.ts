@@ -81,9 +81,9 @@ describe("setup planner", () => {
   });
 });
 
-describe("download (resume + integrity)", () => {
-  const body = (text: string) => new Response(new TextEncoder().encode(text), { status: 200 });
+const body = (text: string) => new Response(new TextEncoder().encode(text), { status: 200 });
 
+describe("download (resume + integrity)", () => {
   it("fresh download lands, is hash-checked, and .part disappears", async () => {
     const dir = mkdtempSync(join(tmpdir(), "clipyk-dl-"));
     const dest = join(dir, "file.bin");
@@ -119,8 +119,8 @@ describe("download (resume + integrity)", () => {
         fetchImpl: async () => body("evil"),
       }),
     ).rejects.toThrow(/checksum mismatch/);
-    expect(() => readFileSync(dest)).toThrow();
-    expect(() => readFileSync(`${dest}.part`)).toThrow();
+    expect(() => readFileSync(dest)).toThrow(/ENOENT/);
+    expect(() => readFileSync(`${dest}.part`)).toThrow(/ENOENT/);
     rmSync(dir, { recursive: true, force: true });
   });
 

@@ -26,16 +26,33 @@ interface PillLayoutWord {
   emph: number;
 }
 
-const CAPTION_NARROW_CHARS = new Set(["i", "l", "t", "f", "j", "r", "I", ".", ",", "!", ":", ";", "'", "|", "(", ")"]);
+const CAPTION_NARROW_CHARS = new Set([
+  "i",
+  "l",
+  "t",
+  "f",
+  "j",
+  "r",
+  "I",
+  ".",
+  ",",
+  "!",
+  ":",
+  ";",
+  "'",
+  "|",
+  "(",
+  ")",
+]);
 const CAPTION_WIDE_CHARS = new Set(["m", "w", "M", "W", "O", "Q", "G", "D", "@", "%"]);
 
 function estimateWordEm(text: string): number {
   let em = 0;
   for (const ch of text) {
-    if (CAPTION_NARROW_CHARS.has(ch)) em += 0.30;
+    if (CAPTION_NARROW_CHARS.has(ch)) em += 0.3;
     else if (CAPTION_WIDE_CHARS.has(ch)) em += 0.78;
     else if (ch >= "A" && ch <= "Z") em += 0.62;
-    else em += 0.50;
+    else em += 0.5;
   }
   return em;
 }
@@ -139,8 +156,8 @@ export function resolveAssStyleMetrics(
         shadow: Number(((fontSize * 24) / 64 / 6).toFixed(2)),
       };
     default: {
-      const _exhaustive: never = spec.id;
-      return _exhaustive;
+      const exhaustive: never = spec.id;
+      return exhaustive;
     }
   }
 }
@@ -156,7 +173,8 @@ export function formatAssStyleLine(args: {
   theme: Theme | undefined;
   captionTheme: CaptionThemeId | undefined;
 }): string {
-  const { name, font, fgAss, marginL, marginR, direction, baseFontSize, theme, captionTheme } = args;
+  const { name, font, fgAss, marginL, marginR, direction, baseFontSize, theme, captionTheme } =
+    args;
   const spec = resolveCaptionThemeSpec(captionTheme, theme, direction, baseFontSize);
   const m = resolveAssStyleMetrics(spec, baseFontSize);
   const spacing = spec.id === "creator" && direction === "ltr" ? -1.5 : 0;
@@ -204,10 +222,12 @@ export function formatInactiveAssWord(
     !useGradientBase && spec.glowOnEmphasis && isEmphasized && accentAss
       ? `\\3c${accentAss}\\bord${Number((spec.fontScale * 2.4).toFixed(1))}\\blur5`
       : "";
-  if (isCreatorBrandLogoWord(spec, text)) return `{\alpha&HFF&}OO${resetTag}`;
+  if (isCreatorBrandLogoWord(spec, text)) return `{alpha&HFF&}OO${resetTag}`;
   const tags = `${alpha}${color}${glow}${scale}`;
   const wordOut = tags ? `{${tags}}${text}${resetTag}` : text;
-  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
+  return isCreatorBrandLogoWord(spec, text)
+    ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}`
+    : wordOut;
 }
 
 function resolveActiveColorTag(
@@ -270,7 +290,9 @@ export function formatActiveAssWord(args: {
   const extras = resolveActiveExtras(spec, pill, isEmphasized, accentAss);
   const boldTag = spec.id === "default" ? "\\b1" : `\\b${spec.fontWeight}`;
   const wordOut = `{${colorTag}${extras}${boldTag}\\fscx${basePct}\\fscy${basePct}\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})}${text}${resetTag}`;
-  return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
+  return isCreatorBrandLogoWord(spec, text)
+    ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}`
+    : wordOut;
 }
 
 export function roundedRectAssPath(width: number, height: number, radius: number): string {
@@ -368,7 +390,17 @@ export function buildActiveWordPillDrawing(args: {
   posX: number;
   posY: number;
 }): string | null {
-  const { words, formattedWords, activeIndex, spec, direction, fontSizePx, availableWidthPx, posX, posY } = args;
+  const {
+    words,
+    formattedWords,
+    activeIndex,
+    spec,
+    direction,
+    fontSizePx,
+    availableWidthPx,
+    posX,
+    posY,
+  } = args;
   const activeWord = words[activeIndex];
   if (!activeWord) return null;
   const pill = activePillForAss(spec, activeWord.emphasisScale ?? 1);
@@ -391,8 +423,7 @@ export function buildActiveWordPillDrawing(args: {
   const radius = Math.round(fontSizePx * 0.22);
   const path = roundedRectAssPath(pillW, pillH, radius);
   const bgAss = cssColorToAss(pill.backgroundColor, "&H004DE1FF&");
-  const rotateTag =
-    pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
+  const rotateTag = pill.rotateDeg !== 0 ? `\\frz${Number((-pill.rotateDeg).toFixed(2))}` : "";
 
   return `{\\an5\\pos(${Math.round(located.cx)},${Math.round(located.cy)})\\p1\\bord0\\shad0\\1c${bgAss}\\1a&H00&${rotateTag}}${path}{\\p0}`;
 }
@@ -420,7 +451,9 @@ function mapCreatorOverlayWords(args: {
       const popTag =
         idx === activeIndex ? `\\t(0,${popMs},0.6,\\fscx${popPct}\\fscy${popPct})` : "";
       const wordOut = `{${tagForEmph(emph)}${bold}\\fscx${pct}\\fscy${pct}${popTag}}${text}${resetTag}`;
-      return isCreatorBrandLogoWord(spec, text) ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}` : wordOut;
+      return isCreatorBrandLogoWord(spec, text)
+        ? `{\\alpha&HFF&\\fscx155}O${resetTag} ${wordOut}`
+        : wordOut;
     })
     .join(" ");
 }
@@ -462,14 +495,18 @@ export function formatCreatorGradientWords(
     activeIndex,
     popMs,
     tagForEmph: (emph) =>
-      emph < 1.15
-        ? "\\alpha&HFF&"
-        : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
+      emph < 1.15 ? "\\alpha&HFF&" : `\\c${accentAss}\\alpha&H${alphaHex}&\\bord0\\shad0\\blur0`,
   });
 }
 
 export function isCreatorBrandLogoWord(spec: CaptionThemeSpec, text: string): boolean {
-  return spec.id === "creator" && text.trim().replace(/[.,!?]+$/g, "").toLowerCase() === "facebook";
+  return (
+    spec.id === "creator" &&
+    text
+      .trim()
+      .replace(/[.,!?]+$/g, "")
+      .toLowerCase() === "facebook"
+  );
 }
 
 function scaleAssPath(coords: readonly number[], scale: number): string {
@@ -504,8 +541,15 @@ export function buildFacebookLogoAssPath(diameterPx: number): string {
   return `${circle} ${fCutout}`;
 }
 
-function rowSpanWidth(indices: readonly number[], wordWidths: readonly number[], gapPx: number): number {
-  return indices.reduce((sum, idx) => sum + wordWidths[idx]!, 0) + Math.max(0, indices.length - 1) * gapPx;
+function rowSpanWidth(
+  indices: readonly number[],
+  wordWidths: readonly number[],
+  gapPx: number,
+): number {
+  return (
+    indices.reduce((sum, idx) => sum + wordWidths[idx]!, 0) +
+    Math.max(0, indices.length - 1) * gapPx
+  );
 }
 
 function balanceTwoCreatorRows(
@@ -549,7 +593,9 @@ function wrapCreatorRows(
       used = next;
     }
   }
-  return rows.length === 2 ? balanceTwoCreatorRows(rows, wordWidths, gapPx, availableWidthPx) : rows;
+  return rows.length === 2
+    ? balanceTwoCreatorRows(rows, wordWidths, gapPx, availableWidthPx)
+    : rows;
 }
 
 export function estimateCreatorLogoPos(args: {
@@ -568,7 +614,12 @@ export function estimateCreatorLogoPos(args: {
     const basePx = estimateWordEm(w) * fontSizePx;
     return isCreatorBrandLogoWord(spec, w) ? slotEm * fontSizePx + gapPx + basePx : basePx;
   });
-  const rows = wrapCreatorRows(wordWidths, gapPx, spec.fontWeight >= 800 ? 1.16 : 1, availableWidthPx);
+  const rows = wrapCreatorRows(
+    wordWidths,
+    gapPx,
+    spec.fontWeight >= 800 ? 1.16 : 1,
+    availableWidthPx,
+  );
   const lineHeightPx = fontSizePx * 1.12;
   const totalH = rows.length * lineHeightPx;
   const r = rows.findIndex((row) => row.includes(logoIndex));

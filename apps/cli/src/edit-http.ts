@@ -10,7 +10,6 @@ import {
   createProvider,
   ensureDeliveryFile,
   extractAudioSpan,
-  generateThumbnailImage,
   loadLutLibrary,
   loadSfxLibrary,
   probe,
@@ -81,9 +80,8 @@ export function resolveEditorPageDir(): string | null {
   const pkgRoot = join(dirname(fileURLToPath(import.meta.url)), "..");
   const candidates = [join(pkgRoot, "editor-dist"), join(pkgRoot, "../editor/dist")]
     .filter((dir) => existsSync(join(dir, "index.html")))
-    .sort(
-      (a, b) =>
-        statSync(join(b, "index.html")).mtimeMs - statSync(join(a, "index.html")).mtimeMs,
+    .toSorted(
+      (a, b) => statSync(join(b, "index.html")).mtimeMs - statSync(join(a, "index.html")).mtimeMs,
     );
   return candidates[0] ?? null;
 }
@@ -126,9 +124,7 @@ function retranscribeBias(cfg: RetranscribeConfig): { language?: string; prompt?
   };
 }
 
-export function retranscribeSettings(
-  cfg: RetranscribeConfig,
-):
+export function retranscribeSettings(cfg: RetranscribeConfig):
   | {
       tools: { ffmpegPath: string; ffprobePath: string };
       whisperPath: string;
@@ -173,10 +169,7 @@ export function retranscribeRemoteSettings(
 export const isWorkdir = (dir: string): boolean => existsSync(join(dir, "render-props.json"));
 
 const recentsPath = (dir?: string): string =>
-  join(
-    dir ?? process.env.CLIPYK_RECENTS_DIR ?? join(homedir(), ".clipyk"),
-    "recent-projects.json",
-  );
+  join(dir ?? process.env.CLIPYK_RECENTS_DIR ?? join(homedir(), ".clipyk"), "recent-projects.json");
 
 export async function readRecentProjects(recentDir?: string): Promise<string[]> {
   try {
@@ -217,7 +210,8 @@ export const MIME: Record<string, string> = {
 };
 
 export const IMAGE_SANDBOX_HEADERS = {
-  "content-security-policy": "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
+  "content-security-policy":
+    "sandbox; default-src 'none'; img-src data:; style-src 'unsafe-inline'",
   "x-content-type-options": "nosniff",
 } as const;
 
@@ -247,7 +241,9 @@ export const LibraryAddBodySchema = z.object({
     z.strictObject({ url: z.string().min(1) }),
     z.strictObject({ path: z.string().min(1) }),
     z.strictObject({ data: z.string().min(1), mimeType: z.string() }),
-    z.strictObject({ candidate: z.strictObject({ suggestion: z.string(), n: z.number().int().min(0).max(3) }) }),
+    z.strictObject({
+      candidate: z.strictObject({ suggestion: z.string(), n: z.number().int().min(0).max(3) }),
+    }),
     LibraryIconifySourceSchema,
   ]),
 });
@@ -263,9 +259,31 @@ export async function readRawBody(req: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString();
 }
 
+export function requireWorkdir(workdir: string | null, send: SendFn): string | null {
+  if (!workdir) {
+    send(409, { error: "no workdir open" });
+    return null;
+  }
+  return workdir;
+}
+
 export async function readRequestJson(req: IncomingMessage, defaultEmpty = true): Promise<unknown> {
   const raw = await readRawBody(req);
   return JSON.parse(defaultEmpty ? raw || "{}" : raw);
+}
+
+export async function parseRequestJson<T>(
+  req: IncomingMessage,
+  send: SendFn,
+  schema: z.ZodType<T>,
+  errorMessage?: string,
+): Promise<T | null> {
+  const parsed = schema.safeParse(await readRequestJson(req));
+  if (!parsed.success) {
+    send(400, { error: errorMessage ?? parsed.error.message });
+    return null;
+  }
+  return parsed.data;
 }
 
 export async function readJsonBody(
@@ -288,22 +306,38 @@ export async function readJsonBody(
 }
 
 export function isJsonRequest(req: IncomingMessage): boolean {
-  return (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase() === "application/json";
+  return (
+    (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase() === "application/json"
+  );
 }
 
 export const zodMessage = (e: z.ZodError): string =>
-  e.issues.map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ${i.message}` : i.message)).join("; ");
+  e.issues
+    .map((i) => (i.path.length > 0 ? `${i.path.join(".")}: ${i.message}` : i.message))
+    .join("; ");
 
 export function looksLikeHtml(bytes: Uint8Array): boolean {
-  const head = Buffer.from(bytes.subarray(0, 512)).toString("utf8").replace(/^\uFEFF/, "").trimStart().toLowerCase();
-  return head.startsWith("<!doctype html") || head.startsWith("<html") || head.startsWith("<head") || head.startsWith("<body");
+  const head = Buffer.from(bytes.subarray(0, 512))
+    .toString("utf8")
+    .replace(/^\uFEFF/, "")
+    .trimStart()
+    .toLowerCase();
+  return (
+    head.startsWith("<!doctype html") ||
+    head.startsWith("<html") ||
+    head.startsWith("<head") ||
+    head.startsWith("<body")
+  );
 }
 
 function isValidRangeBounds(start: number, end: number, size: number): boolean {
   return Number.isFinite(start) && Number.isFinite(end) && start >= 0 && start <= end && end < size;
 }
 
-function parseRange(rangeHeader: string | undefined, size: number): { start: number; end: number } | undefined {
+function parseRange(
+  rangeHeader: string | undefined,
+  size: number,
+): { start: number; end: number } | undefined {
   if (!rangeHeader) return undefined;
   const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader);
   if (!match) return undefined;
@@ -322,7 +356,9 @@ export function sendFile(
 ): void {
   const stat = statSync(file);
   const range = supportsRange ? parseRange(req.headers.range, stat.size) : undefined;
-  const stream = range ? createReadStream(file, { start: range.start, end: range.end }) : createReadStream(file);
+  const stream = range
+    ? createReadStream(file, { start: range.start, end: range.end })
+    : createReadStream(file);
 
   let headersSent = false;
   stream.once("open", () => {
@@ -355,7 +391,11 @@ export function sendFile(
   stream.pipe(res);
 }
 
-export async function sendNoStoreImage(res: ServerResponse, filePath: string, contentType: string): Promise<void> {
+export async function sendNoStoreImage(
+  res: ServerResponse,
+  filePath: string,
+  contentType: string,
+): Promise<void> {
   const bytes = await readFile(filePath);
   res.writeHead(200, {
     "content-type": contentType,
@@ -377,7 +417,10 @@ export async function atomicWriteJson(dest: string, value: unknown): Promise<voi
 
 export async function readProductionJson(workdir: string): Promise<Record<string, unknown> | null> {
   try {
-    return JSON.parse(await readFile(join(workdir, "production.json"), "utf8")) as Record<string, unknown>;
+    return JSON.parse(await readFile(join(workdir, "production.json"), "utf8")) as Record<
+      string,
+      unknown
+    >;
   } catch {
     return null;
   }

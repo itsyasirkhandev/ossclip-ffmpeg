@@ -1,4 +1,3 @@
-
 /**
  * Letterbox detection (PLAN 2026-07-28 Task 7).
  *
@@ -121,7 +120,9 @@ export function stableContentRect(
 ): ContentRect {
   const whole: ContentRect = { x: 0, y: 0, w: width, h: height, full: true };
   if (rects.length === 0 || width <= 0 || height <= 0) return whole;
-  const fits = rects.every((r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height);
+  const fits = rects.every(
+    (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= width && r.y + r.h <= height,
+  );
   if (!fits) return whole;
 
   const { left, top, w, h } = snapBoundsToFrame(unionRectBounds(rects), width, height);
@@ -129,7 +130,13 @@ export function stableContentRect(
   if (left === 0 && top === 0 && w === width && h === height) return whole;
   const x = left - (left % 2);
   const y = top - (top % 2);
-  return { x, y, w: Math.min(width - x, w + (w % 2)), h: Math.min(height - y, h + (h % 2)), full: false };
+  return {
+    x,
+    y,
+    w: Math.min(width - x, w + (w % 2)),
+    h: Math.min(height - y, h + (h % 2)),
+    full: false,
+  };
 }
 
 /** A stretch of source time over which the framing does not change. */
@@ -277,7 +284,11 @@ function groupClassifiedSamples(
   return runs;
 }
 
-function pickLargerNeighbor<T>(items: readonly T[], i: number, weight: (x: T) => number): T | undefined {
+function pickLargerNeighbor<T>(
+  items: readonly T[],
+  i: number,
+  weight: (x: T) => number,
+): T | undefined {
   const prev = items[i - 1];
   const next = items[i + 1];
   if (!prev) return next;
@@ -323,7 +334,7 @@ export function contentRectTimeline(
     return [{ startSec: 0, endSec: durationSec, rect: whole }];
   }
   const classified = [...samples]
-    .sort((a, b) => a.tSec - b.tSec)
+    .toSorted((a, b) => a.tSec - b.tSec)
     .map((s) => ({ tSec: s.tSec, rect: stableContentRect([s], width, height) }));
   const runs = groupClassifiedSamples(classified, width, height);
   while (runs.length > 1 && absorbOneSmallRun(runs)) {
@@ -387,7 +398,12 @@ export const MIN_FRAMING_CLASS_FRAC = 0.05;
  */
 function isImmaterialRect(r: ContentRect, width: number, height: number): boolean {
   if (r.full) return true;
-  const insets = [r.x / width, r.y / height, (width - (r.x + r.w)) / width, (height - (r.y + r.h)) / height];
+  const insets = [
+    r.x / width,
+    r.y / height,
+    (width - (r.x + r.w)) / width,
+    (height - (r.y + r.h)) / height,
+  ];
   if (insets.every((f) => f < MATERIAL_INSET_FRAC)) return true;
   const frameAspect = width / height;
   const areaFrac = (r.w * r.h) / (width * height);
@@ -395,7 +411,11 @@ function isImmaterialRect(r: ContentRect, width: number, height: number): boolea
   return areaFrac >= MATERIAL_AREA_FRAC && aspectDelta < MATERIAL_ASPECT_TOL;
 }
 
-function framingClassTotals(list: readonly ContentRectSegment[], width: number, height: number): number[] {
+function framingClassTotals(
+  list: readonly ContentRectSegment[],
+  width: number,
+  height: number,
+): number[] {
   const reps: ContentRect[] = [];
   const totals: number[] = [];
   const ids = list.map((s) => {
@@ -411,7 +431,12 @@ function framingClassTotals(list: readonly ContentRectSegment[], width: number, 
   return ids.map((id) => totals[id]!);
 }
 
-function absorbOneMinorClass(segs: ContentRectSegment[], width: number, height: number, minDur: number): boolean {
+function absorbOneMinorClass(
+  segs: ContentRectSegment[],
+  width: number,
+  height: number,
+  minDur: number,
+): boolean {
   const totals = framingClassTotals(segs, width, height);
   const i = totals.findIndex((t) => t < minDur);
   if (i === -1) return false;
@@ -478,7 +503,7 @@ export function pickTransition(
   height: number,
 ): number | null {
   let lastBefore: number | null = null;
-  for (const s of [...samples].sort((a, b) => a.tSec - b.tSec)) {
+  for (const s of [...samples].toSorted((a, b) => a.tSec - b.tSec)) {
     const rect = stableContentRect([s], width, height);
     if (sameFraming(rect, before, width, height)) {
       lastBefore = s.tSec;

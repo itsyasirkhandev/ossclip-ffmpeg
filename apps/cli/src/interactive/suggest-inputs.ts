@@ -76,11 +76,7 @@ function tildeify(path: string, home: string): string {
   return `~${path.slice(home.length)}`;
 }
 
-function likelyDirs(d: {
-  platform: NodeJS.Platform;
-  cwd: string;
-  home: string;
-}): string[] {
+function likelyDirs(d: { platform: NodeJS.Platform; cwd: string; home: string }): string[] {
   // Movies on macOS, Videos everywhere else — the OS's own recording default.
   const media = join(d.home, d.platform === "darwin" ? "Movies" : "Videos");
   return [...new Set([d.cwd, join(d.home, "Downloads"), media])];
@@ -105,7 +101,7 @@ export function rankSuggestions(
       // `listFolderVideos` does, for the same reason.
       return VIDEO_EXT_SET.has(extname(name).slice(1).toLowerCase());
     })
-    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    .toSorted((a, b) => b.mtimeMs - a.mtimeMs);
 
   // cwd is guaranteed its slots, not merely scanned. §136 promises the user
   // the video they just recorded is offered BY NAME, and a single global

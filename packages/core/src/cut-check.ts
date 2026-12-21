@@ -271,7 +271,7 @@ export function captionDifferences(
   const items = [
     ...unheard.map((s) => ({ ...s, side: "caption" as const })),
     ...uncaptioned.map((s) => ({ ...s, side: "heard" as const })),
-  ].sort((a, b) => a.outSec - b.outSec);
+  ].toSorted((a, b) => a.outSec - b.outSec);
   const out: CaptionDifference[] = [];
   let group: typeof items = [];
   const flush = (): void => {
@@ -341,17 +341,27 @@ export interface CutCheckInput {
   isMarker?: (text: string) => boolean;
 }
 
-function captionCheckFields(input: CutCheckInput): Pick<CutCheck, "captionsUnheard" | "captionsUncaptioned" | "captionSpots" | "markerHeard"> {
+function captionCheckFields(
+  input: CutCheckInput,
+): Pick<CutCheck, "captionsUnheard" | "captionsUncaptioned" | "captionSpots" | "markerHeard"> {
   const c = input.captions;
   if (c === null) {
-    return { captionsUnheard: null, captionsUncaptioned: null, captionSpots: null, markerHeard: [] };
+    return {
+      captionsUnheard: null,
+      captionsUncaptioned: null,
+      captionSpots: null,
+      markerHeard: [],
+    };
   }
   const { map, words, isMarker } = input;
   const captionsUnheard = c.unheard.map((i) => {
     const w = words[i]!;
     return { text: w.text, outSec: map.mapWord(w)?.start ?? map.toOutputClamped(w.start) };
   });
-  const heardOnly = c.uncaptioned.map((w) => ({ text: w.text, outSec: map.toOutputClamped(w.start) }));
+  const heardOnly = c.uncaptioned.map((w) => ({
+    text: w.text,
+    outSec: map.toOutputClamped(w.start),
+  }));
   const markerHeard = isMarker ? heardOnly.filter((s) => isMarker(s.text)) : [];
   const captionsUncaptioned = isMarker ? heardOnly.filter((s) => !isMarker(s.text)) : heardOnly;
   return {
@@ -371,7 +381,14 @@ export function cutCheck(input: CutCheckInput): CutCheck {
     kept.length === 0
       ? []
       : input.audio
-        ? measuredPauses(map, input.audio.samples, input.audio.sampleRate, input.thresholdDb, firstSrc, lastSrc)
+        ? measuredPauses(
+            map,
+            input.audio.samples,
+            input.audio.sampleRate,
+            input.thresholdDb,
+            firstSrc,
+            lastSrc,
+          )
         : pausesInCut(map, input.silences, firstSrc, lastSrc);
   const longestPauseSec = pauses.reduce((m, p) => Math.max(m, p.durationSec), 0);
   return {
@@ -398,7 +415,10 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
  */
 function formatCaptionSpot(d: CaptionDifference): { outSec: number; what: string } {
   if (d.caption !== null && d.heard !== null) {
-    return { outSec: d.outSec, what: `caption "${d.caption}" — the second listen heard "${d.heard}"` };
+    return {
+      outSec: d.outSec,
+      what: `caption "${d.caption}" — the second listen heard "${d.heard}"`,
+    };
   }
   if (d.caption !== null) {
     return { outSec: d.outSec, what: `caption "${d.caption}" — the second listen did not hear it` };
@@ -409,12 +429,20 @@ function formatCaptionSpot(d: CaptionDifference): { outSec: number; what: string
 function formatCheckSummary(check: CutCheck, spotCount: number | null): string {
   const summary = [plural(check.joinsOnSpeech.length, "join on speech", "joins on speech")];
   if (check.markerHeard.length > 0) {
-    summary.unshift(plural(check.markerHeard.length, "blooper marker", "blooper markers") + " still in the cut");
+    summary.unshift(
+      plural(check.markerHeard.length, "blooper marker", "blooper markers") + " still in the cut",
+    );
   }
   if (check.longPauses.length > 0) {
-    summary.push(plural(check.longPauses.length, "pause", "pauses") + ` of ${LONG_PAUSE_SEC} s or more`);
+    summary.push(
+      plural(check.longPauses.length, "pause", "pauses") + ` of ${LONG_PAUSE_SEC} s or more`,
+    );
   }
-  summary.push(check.longestPauseSec > 0 ? `longest pause ${check.longestPauseSec.toFixed(2)} s` : "no pause kept");
+  summary.push(
+    check.longestPauseSec > 0
+      ? `longest pause ${check.longestPauseSec.toFixed(2)} s`
+      : "no pause kept",
+  );
   summary.push(
     spotCount === null
       ? "captions not checked (no second listen)"
@@ -428,13 +456,20 @@ export function formatCutCheck(check: CutCheck): string[] {
   const lines = [formatCheckSummary(check, spots?.length ?? null)];
   const at = (sec: number, what: string): string => `    ${clockOf(sec)}  ${what}`;
   for (const m of check.markerHeard) {
-    lines.push(at(m.outSec, `"${m.text}" is still said here — a discarded take's marker the cut did not remove`));
+    lines.push(
+      at(
+        m.outSec,
+        `"${m.text}" is still said here — a discarded take's marker the cut did not remove`,
+      ),
+    );
   }
-  for (const j of check.joinsOnSpeech) lines.push(at(j.outSec, `join on speech (${j.levelDb.toFixed(1)} dB)`));
+  for (const j of check.joinsOnSpeech)
+    lines.push(at(j.outSec, `join on speech (${j.levelDb.toFixed(1)} dB)`));
   for (const p of check.longPauses) lines.push(at(p.outSec, `pause ${p.durationSec.toFixed(2)} s`));
   if (spots !== null) {
     for (const s of spots.slice(0, MAX_CAPTION_SPOTS)) lines.push(at(s.outSec, s.what));
-    if (spots.length > MAX_CAPTION_SPOTS) lines.push(`    … and ${spots.length - MAX_CAPTION_SPOTS} more`);
+    if (spots.length > MAX_CAPTION_SPOTS)
+      lines.push(`    … and ${spots.length - MAX_CAPTION_SPOTS} more`);
   }
   return lines;
 }

@@ -145,7 +145,9 @@ async function resolveVideoForSnapshot(
   const requested = resolveRequestedVideo(workdir, requestedVideoPath);
   if (requested !== null) return requested;
   if (ctx.lastRenderOut !== null && existsSync(ctx.lastRenderOut)) return ctx.lastRenderOut;
-  return (await resolveRecordedVideo(ctx)) ?? ctx.newestWorkdirFile((name) => name.endsWith(".mp4"));
+  return (
+    (await resolveRecordedVideo(ctx)) ?? ctx.newestWorkdirFile((name) => name.endsWith(".mp4"))
+  );
 }
 
 async function readRenderPropsInfo(workdir: string): Promise<RenderPropsChunkInfo | null> {
@@ -270,11 +272,15 @@ async function captureFeedbackSnapshot(
 async function handleGetFeedback(workdir: string, url: URL, send: SendFn): Promise<void> {
   const doc = await loadFeedbackFile(workdir);
   const statusParam = url.searchParams.get("status");
-  if (statusParam === null) return send(200, doc);
+  if (statusParam === null) {
+    send(200, doc);
+    return;
+  }
 
   const parsedStatus = FeedbackStatusSchema.safeParse(statusParam);
   if (!parsedStatus.success) {
-    return send(400, { error: `invalid status filter: ${statusParam}` });
+    send(400, { error: `invalid status filter: ${statusParam}` });
+    return;
   }
   send(200, {
     version: doc.version,
@@ -328,13 +334,19 @@ async function handlePatchFeedback(
   if (data === null) return;
 
   const updated = await updateFeedbackComment(workdir, id, data);
-  if (updated === null) return send(404, { error: `feedback comment not found: ${id}` });
+  if (updated === null) {
+    send(404, { error: `feedback comment not found: ${id}` });
+    return;
+  }
   send(200, { ok: true, comment: updated });
 }
 
 async function handleDeleteFeedback(workdir: string, id: string, send: SendFn): Promise<void> {
   const removed = await deleteFeedbackComment(workdir, id);
-  if (!removed) return send(404, { error: `feedback comment not found: ${id}` });
+  if (!removed) {
+    send(404, { error: `feedback comment not found: ${id}` });
+    return;
+  }
   send(200, { ok: true, id });
 }
 
@@ -342,7 +354,8 @@ async function handleGetChunks(ctx: EditContext, workdir: string, send: SendFn):
   const worker = await resolveChunkWorker(ctx, workdir);
   if (worker !== null) {
     await worker.ensureManifest();
-    return send(200, worker.snapshot());
+    send(200, worker.snapshot());
+    return;
   }
   const manifest = await loadChunkManifest(workdir);
   send(200, snapshotFromManifest(manifest));
@@ -380,7 +393,8 @@ async function handlePostChunksPriority(
 
   const worker = await resolveChunkWorker(ctx, workdir);
   if (worker !== null) {
-    return send(200, await worker.setPlayhead(data.playheadSec));
+    send(200, await worker.setPlayhead(data.playheadSec));
+    return;
   }
 
   const existing = await loadChunkManifest(workdir);
@@ -444,14 +458,36 @@ type ExactRouteHandler = (
 
 const EXACT_ROUTES = new Map<string, ExactRouteHandler>([
   ["GET /api/feedback", (_ctx, workdir, _req, url, send) => handleGetFeedback(workdir, url, send)],
-  ["POST /api/feedback", (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send)],
-  ["POST /api/feedback/apply", (_ctx, workdir, _req, _url, send) => handlePostFeedbackApply(workdir, chunkWorkers.get(resolve(workdir)), send)],
+  [
+    "POST /api/feedback",
+    (ctx, workdir, req, _url, send) => handlePostFeedback(ctx, workdir, req, send),
+  ],
+  [
+    "POST /api/feedback/apply",
+    (_ctx, workdir, _req, _url, send) =>
+      handlePostFeedbackApply(workdir, chunkWorkers.get(resolve(workdir)), send),
+  ],
   ["GET /api/chunks", (ctx, workdir, _req, _url, send) => handleGetChunks(ctx, workdir, send)],
-  ["POST /api/chunks/start", (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send)],
-  ["POST /api/chunks/stop", (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send)],
-  ["POST /api/chunks/priority", (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send)],
-  ["POST /api/chunks/invalidate", (ctx, workdir, req, _url, send) => handlePostChunksInvalidate(ctx, workdir, req, send)],
-  ["POST /api/chunks/stitch", (ctx, workdir, _req, _url, send) => handlePostChunksStitch(ctx, workdir, send)],
+  [
+    "POST /api/chunks/start",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStart(ctx, workdir, send),
+  ],
+  [
+    "POST /api/chunks/stop",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStop(ctx, workdir, send),
+  ],
+  [
+    "POST /api/chunks/priority",
+    (ctx, workdir, req, _url, send) => handlePostChunksPriority(ctx, workdir, req, send),
+  ],
+  [
+    "POST /api/chunks/invalidate",
+    (ctx, workdir, req, _url, send) => handlePostChunksInvalidate(ctx, workdir, req, send),
+  ],
+  [
+    "POST /api/chunks/stitch",
+    (ctx, workdir, _req, _url, send) => handlePostChunksStitch(ctx, workdir, send),
+  ],
 ]);
 
 async function handleFeedbackItemRoute(
@@ -519,7 +555,14 @@ export type FeedbackCommandResult =
   | { ok: true; action: "list"; comments: FeedbackComment[] }
   | { ok: true; action: "resolve"; comment: FeedbackComment }
   | { ok: false; action: "resolve"; error: string }
-  | { ok: true; action: "apply"; appliedCount: number; resolvedIds: string[]; summary: string; provider: string };
+  | {
+      ok: true;
+      action: "apply";
+      appliedCount: number;
+      resolvedIds: string[];
+      summary: string;
+      provider: string;
+    };
 
 function defaultWrite(line: string): void {
   process.stdout.write(`${line}\n`);
@@ -541,9 +584,7 @@ async function runFeedbackListCommand(
 ): Promise<Extract<FeedbackCommandResult, { action: "list" }>> {
   const doc = await loadFeedbackFile(dir);
   const comments =
-    opts.status !== undefined
-      ? doc.comments.filter((c) => c.status === opts.status)
-      : doc.comments;
+    opts.status !== undefined ? doc.comments.filter((c) => c.status === opts.status) : doc.comments;
 
   if (opts.json === true) {
     write(JSON.stringify(comments, null, 2));
@@ -587,7 +628,10 @@ export async function runFeedbackCommand(
     return runFeedbackListCommand(dir, opts, write);
   }
   if (opts.action === "apply") {
-    const result = await applyOpenFeedback(dir, { provider: opts.provider, worker: chunkWorkers.get(dir) });
+    const result = await applyOpenFeedback(dir, {
+      provider: opts.provider,
+      worker: chunkWorkers.get(dir),
+    });
     write(
       opts.json === true
         ? JSON.stringify(result, null, 2)

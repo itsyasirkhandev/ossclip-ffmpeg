@@ -66,7 +66,7 @@ function useOverlayPageRect(
   useEffect(() => {
     if (selectedId === null) {
       setPageRect(null);
-      return;
+      return undefined;
     }
     let raf = 0;
     const tick = () => {
@@ -80,7 +80,10 @@ function useOverlayPageRect(
   return pageRect;
 }
 
-const OverlaySnapGuides: React.FC<{ canvas: CanvasBox | null; guides: Guide[] }> = ({ canvas, guides }) => {
+const OverlaySnapGuides: React.FC<{ canvas: CanvasBox | null; guides: Guide[] }> = ({
+  canvas,
+  guides,
+}) => {
   if (!canvas || guides.length === 0) return null;
   return (
     <>
@@ -94,7 +97,12 @@ const OverlaySnapGuides: React.FC<{ canvas: CanvasBox | null; guides: Guide[] }>
             background: ACCENT,
             ...(g.axis === "x"
               ? { left: canvas.left + g.at * canvas.w, top: canvas.top, height: canvas.h, width: 1 }
-              : { top: canvas.top + g.at * canvas.h, left: canvas.left, width: canvas.w, height: 1 }),
+              : {
+                  top: canvas.top + g.at * canvas.h,
+                  left: canvas.left,
+                  width: canvas.w,
+                  height: 1,
+                }),
           }}
         />
       ))}
@@ -109,7 +117,12 @@ function useOverlayBoxDrag(
   onPreview: (preview: OverlayRectPreview | null) => void,
   onCommit: (id: string, rect: OverlayRect) => void,
 ) {
-  const [dragRect, setDragRect] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [dragRect, setDragRect] = useState<{
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  } | null>(null);
   const [guides, setGuides] = useState<Guide[]>([]);
   const dragRef = useRef<{
     id: string;
@@ -132,14 +145,29 @@ function useOverlayBoxDrag(
       const el = stageRef.current?.querySelector<HTMLElement>(overlaySelector(id));
       const canvas = canvasBox();
       if (!el || !canvas) return;
-      dragRef.current = { id, mode, x: clientX, y: clientY, start: pageToFrac(el.getBoundingClientRect(), canvas), canvas, last: null };
+      dragRef.current = {
+        id,
+        mode,
+        x: clientX,
+        y: clientY,
+        start: pageToFrac(el.getBoundingClientRect(), canvas),
+        canvas,
+        last: null,
+      };
       const onMove = (e: MouseEvent) => {
         const d = dragRef.current;
         if (!d) return;
         const fdx = (e.clientX - d.x) / d.canvas.w;
         const fdy = (e.clientY - d.y) / d.canvas.h;
         if (fdx === 0 && fdy === 0) return;
-        const { rect: next, guides: shown } = computeDraggedOverlayRect(d.start, d.mode, fdx, fdy, e.altKey, safeArea);
+        const { rect: next, guides: shown } = computeDraggedOverlayRect(
+          d.start,
+          d.mode,
+          fdx,
+          fdy,
+          e.altKey,
+          safeArea,
+        );
         d.last = next;
         setGuides(shown);
         setDragRect(fracToPage(next, d.canvas));
@@ -227,28 +255,39 @@ const OverlayBoxFrame: React.FC<{
   </div>
 );
 
-export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayImageBoxProps>(function OverlayImageBox(
-  { stageRef, playerRef, settings, safeArea, selectedId, onPreview, onCommit },
-  ref,
-) {
-  const pageRect = useOverlayPageRect(stageRef, selectedId);
-  const canvasBox = useCallback((): CanvasBox | null => {
-    const stage = stageRef.current;
-    const scale = playerRef.current?.getScale();
-    const host =
-      stage?.querySelector(".__remotion-player")?.getBoundingClientRect() ?? stage?.getBoundingClientRect();
-    return host && scale ? canvasBoxFor(host, scale, settings) : null;
-  }, [stageRef, playerRef, settings]);
-  const { dragRect, guides, startDrag } = useOverlayBoxDrag(stageRef, canvasBox, safeArea, onPreview, onCommit);
+export const OverlayImageBox = React.forwardRef<OverlayImageBoxHandle, OverlayImageBoxProps>(
+  function OverlayImageBox(
+    { stageRef, playerRef, settings, safeArea, selectedId, onPreview, onCommit },
+    ref,
+  ) {
+    const pageRect = useOverlayPageRect(stageRef, selectedId);
+    const canvasBox = useCallback((): CanvasBox | null => {
+      const stage = stageRef.current;
+      const scale = playerRef.current?.getScale();
+      const host =
+        stage?.querySelector(".__remotion-player")?.getBoundingClientRect() ??
+        stage?.getBoundingClientRect();
+      return host && scale ? canvasBoxFor(host, scale, settings) : null;
+    }, [stageRef, playerRef, settings]);
+    const { dragRect, guides, startDrag } = useOverlayBoxDrag(
+      stageRef,
+      canvasBox,
+      safeArea,
+      onPreview,
+      onCommit,
+    );
 
-  useImperativeHandle(ref, () => ({ beginMove: (id, x, y) => startDrag(id, "move", x, y) }), [startDrag]);
+    useImperativeHandle(ref, () => ({ beginMove: (id, x, y) => startDrag(id, "move", x, y) }), [
+      startDrag,
+    ]);
 
-  const visible = resolveVisibleOverlayBox(selectedId, dragRect, pageRect);
-  if (!visible) return null;
-  return (
-    <>
-      <OverlaySnapGuides canvas={guides.length > 0 ? canvasBox() : null} guides={guides} />
-      <OverlayBoxFrame shown={visible.rect} selectedId={visible.id} startDrag={startDrag} />
-    </>
-  );
-});
+    const visible = resolveVisibleOverlayBox(selectedId, dragRect, pageRect);
+    if (!visible) return null;
+    return (
+      <>
+        <OverlaySnapGuides canvas={guides.length > 0 ? canvasBox() : null} guides={guides} />
+        <OverlayBoxFrame shown={visible.rect} selectedId={visible.id} startDrag={startDrag} />
+      </>
+    );
+  },
+);

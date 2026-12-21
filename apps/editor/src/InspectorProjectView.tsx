@@ -20,12 +20,7 @@ import {
   textInput,
   type InspectorProps,
 } from "./inspectorTypes";
-import {
-  blurActive,
-  formatRunInfoView,
-  mmss,
-  unpackRunInfo,
-} from "./inspectorHelpers";
+import { blurActive, formatRunInfoView, mmss, unpackRunInfo } from "./inspectorHelpers";
 import {
   GradeSlider,
   InspectorToggleRow,
@@ -114,11 +109,46 @@ const ProjectColorGradeSection: React.FC<{
           ) : null}
           {sliders !== null ? (
             <>
-              <GradeSlider id="intensity" value={sliders.intensity} min={0} max={1} step={0.01} onCommit={(v) => slide("intensity", v)} />
-              <GradeSlider id="exposure" value={sliders.exposure} min={-2} max={2} step={0.05} onCommit={(v) => slide("exposure", v)} />
-              <GradeSlider id="temperature" value={sliders.temperature} min={-100} max={100} step={1} onCommit={(v) => slide("temperature", v)} />
-              <GradeSlider id="saturation" value={sliders.saturation} min={0} max={2} step={0.01} onCommit={(v) => slide("saturation", v)} />
-              <GradeSlider id="contrast" value={sliders.contrast} min={0} max={2} step={0.01} onCommit={(v) => slide("contrast", v)} />
+              <GradeSlider
+                id="intensity"
+                value={sliders.intensity}
+                min={0}
+                max={1}
+                step={0.01}
+                onCommit={(v) => slide("intensity", v)}
+              />
+              <GradeSlider
+                id="exposure"
+                value={sliders.exposure}
+                min={-2}
+                max={2}
+                step={0.05}
+                onCommit={(v) => slide("exposure", v)}
+              />
+              <GradeSlider
+                id="temperature"
+                value={sliders.temperature}
+                min={-100}
+                max={100}
+                step={1}
+                onCommit={(v) => slide("temperature", v)}
+              />
+              <GradeSlider
+                id="saturation"
+                value={sliders.saturation}
+                min={0}
+                max={2}
+                step={0.01}
+                onCommit={(v) => slide("saturation", v)}
+              />
+              <GradeSlider
+                id="contrast"
+                value={sliders.contrast}
+                min={0}
+                max={2}
+                step={0.01}
+                onCommit={(v) => slide("contrast", v)}
+              />
             </>
           ) : null}
           {lutMenu.issues.length > 0 ? (
@@ -246,14 +276,14 @@ const ProjectRunInfoSection: React.FC<{
   totals: NonNullable<NonNullable<InspectorProps["runInfo"]>["usage"]>["totals"] | null;
   clip: NonNullable<NonNullable<InspectorProps["runInfo"]>["production"]>["clip"] | null;
   mmss: (sec: number) => string;
-}> = ({ runInfo, producer, totals, clip, mmss }) => {
+}> = ({ runInfo, producer, totals, clip, mmss: formatMmss }) => {
   if (!producer && !totals) return null;
   const { producerSuffix, totalsLine, costLine, clipLine } = formatRunInfoView(
     runInfo,
     producer,
     totals,
     clip,
-    mmss,
+    formatMmss,
   );
   return (
     <div style={section} data-testid="run-info">
@@ -277,7 +307,10 @@ const ProjectCaptionsSwitchNote: React.FC<{
 }> = ({ captionsHiddenByFlag, captionsHidden }) => {
   if (captionsHiddenByFlag === true) {
     return (
-      <div data-testid="captions-flag-note" style={{ fontSize: 12, color: "#FFE14D", marginTop: 4 }}>
+      <div
+        data-testid="captions-flag-note"
+        style={{ fontSize: 12, color: "#FFE14D", marginTop: 4 }}
+      >
         This project was produced with --no-captions, which Render replays, so captions cannot be
         enabled here; re-run produce without the flag.
       </div>
@@ -305,8 +338,18 @@ const ProjectThemeTokensSection: React.FC<{
       <div style={{ fontSize: 12, color: "#9A9AA3" }}>Nothing selected (global tokens).</div>
     </div>
     <div style={section}>
-      <ThemeField id="accent" value={theme.accent ?? resolvedTheme.accent} isColor onCommit={(v) => patch("accent", v)} />
-      <ThemeField id="fg" value={theme.fg ?? resolvedTheme.fg} isColor onCommit={(v) => patch("fg", v)} />
+      <ThemeField
+        id="accent"
+        value={theme.accent ?? resolvedTheme.accent}
+        isColor
+        onCommit={(v) => patch("accent", v)}
+      />
+      <ThemeField
+        id="fg"
+        value={theme.fg ?? resolvedTheme.fg}
+        isColor
+        onCommit={(v) => patch("fg", v)}
+      />
       <FontCombobox
         label="fontDisplay"
         testId="theme-fontDisplay"
@@ -325,7 +368,15 @@ const ProjectCaptionsAndThemeSection: React.FC<{
   captionsEnabled: boolean;
   theme: InspectorProps["edits"]["doc"]["theme"];
   patch: (key: string, v: string | number) => void;
-}> = ({ edits, resolvedTheme, captionsHiddenByFlag, baseCaptionTheme, captionsEnabled, theme, patch }) => {
+}> = ({
+  edits,
+  resolvedTheme,
+  captionsHiddenByFlag,
+  baseCaptionTheme,
+  captionsEnabled,
+  theme,
+  patch,
+}) => {
   const locked = captionsHiddenByFlag === true;
   const activeCaptionTheme = edits.doc.captionTheme ?? baseCaptionTheme ?? "default";
   return (
@@ -444,12 +495,20 @@ export const ProjectInspectorView: React.FC<{ props: InspectorProps }> = ({ prop
       {sfxEnabled ? (
         <SfxAddSection edits={edits} library={sfxLibrary} wordAtPlayhead={sfxWordAtPlayhead} />
       ) : null}
-      {props.onAddOverlayAtPlayhead ? <OverlayAddSection onAddAtPlayhead={props.onAddOverlayAtPlayhead} /> : null}
-      <ProjectRunInfoSection runInfo={runInfo} producer={producer} totals={totals} clip={clip} mmss={mmss} />
+      {props.onAddOverlayAtPlayhead ? (
+        <OverlayAddSection onAddAtPlayhead={props.onAddOverlayAtPlayhead} />
+      ) : null}
+      <ProjectRunInfoSection
+        runInfo={runInfo}
+        producer={producer}
+        totals={totals}
+        clip={clip}
+        mmss={mmss}
+      />
       <div style={section}>
         <div data-testid="ai-disclaimer" style={{ fontSize: 12, color: "#9A9AA3" }}>
-          AI can make mistakes. The cut, captions, and graphics are generated, so review them
-          before publishing.
+          AI can make mistakes. The cut, captions, and graphics are generated, so review them before
+          publishing.
         </div>
       </div>
     </div>

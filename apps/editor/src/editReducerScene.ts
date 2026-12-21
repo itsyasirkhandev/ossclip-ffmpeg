@@ -91,7 +91,11 @@ function copyLegacySplitFraming(
 ): OverrideDoc["scenes"] {
   const halfKey = `${splitRootId(targetId)}@${splitId}`;
   const from = effectiveOverride(doc.scenes, targetId, ownFramingSplitIds(doc.splits));
-  const { video: _staleVideo, pip: _stalePip, ...kept } = doc.scenes[halfKey] ?? {
+  const {
+    video: _staleVideo,
+    pip: _stalePip,
+    ...kept
+  } = doc.scenes[halfKey] ?? {
     props: {},
     elements: {},
   };
@@ -112,7 +116,10 @@ function commitScenePatch(
   coalesce?: string,
 ): EditState {
   const scene = withScene(state.doc, sceneId);
-  return commit({ ...state.doc, scenes: { ...state.doc.scenes, [sceneId]: update(scene) } }, coalesce);
+  return commit(
+    { ...state.doc, scenes: { ...state.doc.scenes, [sceneId]: update(scene) } },
+    coalesce,
+  );
 }
 
 function updateOptionalDocField<K extends "colorGrade" | "frameStyle">(
@@ -131,16 +138,16 @@ function updateOptionalDocField<K extends "colorGrade" | "frameStyle">(
   return commit({ ...state.doc, [field]: value }, coalesce);
 }
 
-function toggleHiddenFlag<K extends "captionsHidden" | "graphicsHidden">(
+function toggleHiddenFlag(
   state: EditState,
-  field: K,
+  field: "captionsHidden" | "graphicsHidden",
   hidden: boolean,
   commit: (doc: EditState["doc"], coalesce?: string) => EditState,
 ): EditState {
   if (hidden === (state.doc[field] === true)) return state;
   if (hidden) return commit({ ...state.doc, [field]: true });
   const { [field]: _dropped, ...rest } = state.doc;
-  return commit(rest as EditState["doc"]);
+  return commit(rest);
 }
 
 function buildCaptionStylePatch(y: number | undefined, scale: number | undefined): TakeLook {
@@ -217,7 +224,8 @@ export const sceneEditHandlers: EditHandlerMap<
   | "patchTheme"
   | "undo"
   | "redo"
-  | "saved"> = {
+  | "saved"
+> = {
   load: (state, action) => ({
     doc: action.doc,
     past: [],
@@ -280,7 +288,13 @@ export const sceneEditHandlers: EditHandlerMap<
   clearTiming: (state, action, commit) => commit(clearTiming(state.doc, action.sceneId)),
 
   patchVideo: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, video: { ...s.video, ...action.patch } }), commit, action.coalesce),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, video: { ...s.video, ...action.patch } }),
+      commit,
+      action.coalesce,
+    ),
 
   clearVideo: (state, action, commit) => {
     const scene = state.doc.scenes[action.sceneId];
@@ -290,7 +304,13 @@ export const sceneEditHandlers: EditHandlerMap<
   },
 
   patchPip: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, pip: { ...s.pip, ...action.patch } }), commit, action.coalesce),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, pip: { ...s.pip, ...action.patch } }),
+      commit,
+      action.coalesce,
+    ),
 
   clearPip: (state, action, commit) => {
     const scene = state.doc.scenes[action.sceneId];
@@ -300,10 +320,22 @@ export const sceneEditHandlers: EditHandlerMap<
   },
 
   patchCaptionY: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, captionY: action.y }), commit, action.coalesce),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, captionY: action.y }),
+      commit,
+      action.coalesce,
+    ),
 
   patchCaptionScale: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, captionScale: action.scale }), commit, action.coalesce),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, captionScale: action.scale }),
+      commit,
+      action.coalesce,
+    ),
 
   clearCaptionStyle: (state, action, commit) => {
     const scene = state.doc.scenes[action.sceneId];
@@ -315,7 +347,8 @@ export const sceneEditHandlers: EditHandlerMap<
   patchCaptionStyleAll: (state, action, commit) => {
     const looks = state.doc.takeLooks;
     const patch = buildCaptionStylePatch(action.y, action.scale);
-    const ids = looks !== undefined ? action.sceneIds.filter((id) => !isLookPieceKey(id)) : action.sceneIds;
+    const ids =
+      looks !== undefined ? action.sceneIds.filter((id) => !isLookPieceKey(id)) : action.sceneIds;
     const scenes = applyCaptionStyleToScenes(state.doc.scenes, ids, patch);
     if (looks === undefined) return commit({ ...state.doc, scenes });
     const takeLooks = applyCaptionStyleToTakes(looks, action.takeRanges ?? [], patch);
@@ -345,18 +378,22 @@ export const sceneEditHandlers: EditHandlerMap<
     if (isDuplicateSplit(state.doc.splits, action)) return state;
     const id = mintSplitId(action.src ?? action.at!, state.doc.splits);
     const ownsFraming = shouldOwnLegacySplitFraming(state.doc, action.targetId);
-    const scenes = ownsFraming ? copyLegacySplitFraming(state.doc, action.targetId!, id) : state.doc.scenes;
+    const scenes = ownsFraming
+      ? copyLegacySplitFraming(state.doc, action.targetId!, id)
+      : state.doc.scenes;
     const entry = buildSplitEntry(id, action.at, action.src, ownsFraming);
     return commit({
       ...state.doc,
       scenes,
-      splits: [...state.doc.splits, entry].sort(compareSplitAnchor),
+      splits: [...state.doc.splits, entry].toSorted(compareSplitAnchor),
     });
   },
 
-  setCaptionsHidden: (state, action, commit) => toggleHiddenFlag(state, "captionsHidden", action.hidden, commit),
+  setCaptionsHidden: (state, action, commit) =>
+    toggleHiddenFlag(state, "captionsHidden", action.hidden, commit),
 
-  setGraphicsHidden: (state, action, commit) => toggleHiddenFlag(state, "graphicsHidden", action.hidden, commit),
+  setGraphicsHidden: (state, action, commit) =>
+    toggleHiddenFlag(state, "graphicsHidden", action.hidden, commit),
 
   setColorGrade: (state, action, commit) =>
     updateOptionalDocField(state, "colorGrade", action.value, action.coalesce, commit),
@@ -405,8 +442,11 @@ export const sceneEditHandlers: EditHandlerMap<
     const cut = state.doc.cuts[action.index];
     if (cut === undefined || cut.src === undefined) return state;
     if (!(action.src.endSec > action.src.startSec)) return state;
-    if (cut.src.startSec === action.src.startSec && cut.src.endSec === action.src.endSec) return state;
-    const cuts = state.doc.cuts.map((c, i) => (i === action.index ? { ...c, src: { ...action.src } } : c));
+    if (cut.src.startSec === action.src.startSec && cut.src.endSec === action.src.endSec)
+      return state;
+    const cuts = state.doc.cuts.map((c, i) =>
+      i === action.index ? { ...c, src: { ...action.src } } : c,
+    );
     return commit({ ...state.doc, cuts });
   },
 
@@ -414,7 +454,12 @@ export const sceneEditHandlers: EditHandlerMap<
     commitScenePatch(state, action.sceneId, (s) => ({ ...s, component: action.component }), commit),
 
   patchEntrance: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, entrance: action.entrance === "default" ? undefined : action.entrance }), commit),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, entrance: action.entrance === "default" ? undefined : action.entrance }),
+      commit,
+    ),
 
   patchTransition: (state, action, commit) =>
     commitScenePatch(
@@ -428,7 +473,10 @@ export const sceneEditHandlers: EditHandlerMap<
     commitScenePatch(
       state,
       action.sceneId,
-      (s) => ({ ...s, textAnimation: action.textAnimation === "default" ? undefined : action.textAnimation }),
+      (s) => ({
+        ...s,
+        textAnimation: action.textAnimation === "default" ? undefined : action.textAnimation,
+      }),
       commit,
     ),
 
@@ -441,7 +489,13 @@ export const sceneEditHandlers: EditHandlerMap<
   },
 
   patchGraphicRect: (state, action, commit) =>
-    commitScenePatch(state, action.sceneId, (s) => ({ ...s, graphicRect: action.rect }), commit, action.coalesce),
+    commitScenePatch(
+      state,
+      action.sceneId,
+      (s) => ({ ...s, graphicRect: action.rect }),
+      commit,
+      action.coalesce,
+    ),
 
   clearGraphicRect: (state, action, commit) => commit(clearGraphicRect(state.doc, action.sceneId)),
 

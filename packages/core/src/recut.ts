@@ -144,7 +144,13 @@ export function remapOverridesThroughRecut(
       // the seam instead of leaving it inert (`resolveTimingPin` is where
       // that verdict belongs). Legacy old-clock pins keep the remap verbatim.
       if (isSrcTiming(scene.timing)) return [id, scene];
-      const startSec = remapPoint(`"${id}" pinned start`, scene.timing.startSec, oldMap, newMap, reports);
+      const startSec = remapPoint(
+        `"${id}" pinned start`,
+        scene.timing.startSec,
+        oldMap,
+        newMap,
+        reports,
+      );
       const endSec = remapPoint(`"${id}" pinned end`, scene.timing.endSec, oldMap, newMap, reports);
       return [id, { ...scene, timing: { startSec, endSec } }];
     }),
@@ -184,8 +190,8 @@ function objectsCloseEnough(
   b: Record<string, unknown>,
   eps: number,
 ): boolean {
-  const ak = Object.keys(a).sort();
-  const bk = Object.keys(b).sort();
+  const ak = Object.keys(a).toSorted();
+  const bk = Object.keys(b).toSorted();
   if (ak.length !== bk.length || ak.some((k, i) => k !== bk[i])) return false;
   return ak.every((k) => closeEnough(a[k], b[k], eps));
 }
@@ -308,7 +314,13 @@ function carveRangesFromKeepSegment(
     if (overlapStart >= overlapEnd) continue;
     const removeStart = overlapStart - cursor >= SLIVER_EPS ? overlapStart : cursor;
     if (removeStart > cursor) out.push({ srcIn: cursor, srcOut: removeStart, kind: "keep" });
-    out.push({ srcIn: removeStart, srcOut: overlapEnd, kind: "remove", reason: "user", confidence: 1 });
+    out.push({
+      srcIn: removeStart,
+      srcOut: overlapEnd,
+      kind: "remove",
+      reason: "user",
+      confidence: 1,
+    });
     cursor = overlapEnd;
   }
   appendTailSegment(out, cursor, seg.srcOut);
@@ -318,7 +330,7 @@ export function subtractRangesFromCutlist(
   cutlist: readonly Segment[],
   ranges: readonly { start: number; end: number }[],
 ): Segment[] {
-  const sorted = [...ranges].sort((a, b) => a.start - b.start);
+  const sorted = [...ranges].toSorted((a, b) => a.start - b.start);
   if (sorted.length === 0) return [...cutlist];
 
   const out: Segment[] = [];
@@ -400,7 +412,10 @@ export const MIN_KEEP_ISLAND_SEC = 0.3;
  * Turn kept islands under MIN_KEEP_ISLAND_SEC into removals, when both
  * neighbours are removals and at least one is the user's (`reason: "user"`).
  */
-export function absorbKeepIslands(cutlist: readonly Segment[]): { cutlist: Segment[]; absorbed: Segment[] } {
+export function absorbKeepIslands(cutlist: readonly Segment[]): {
+  cutlist: Segment[];
+  absorbed: Segment[];
+} {
   const out = cutlist.map((s) => ({ ...s }));
   const absorbed: Segment[] = [];
   for (let k = 1; k < out.length - 1; k++) {
@@ -411,7 +426,13 @@ export function absorbKeepIslands(cutlist: readonly Segment[]): { cutlist: Segme
     if (prev.kind !== "remove" || next.kind !== "remove") continue;
     if (prev.reason !== "user" && next.reason !== "user") continue;
     absorbed.push({ ...seg });
-    out[k] = { srcIn: seg.srcIn, srcOut: seg.srcOut, kind: "remove", reason: "user", confidence: 1 };
+    out[k] = {
+      srcIn: seg.srcIn,
+      srcOut: seg.srcOut,
+      kind: "remove",
+      reason: "user",
+      confidence: 1,
+    };
   }
   return { cutlist: out, absorbed };
 }
@@ -457,7 +478,10 @@ export function applyUserCuts(
       priorMap,
       newMap,
     );
-    if (!closeEnough(remapped.splits, doc.splits, EPS) || !closeEnough(remapped.scenes, doc.scenes, EPS)) {
+    if (
+      !closeEnough(remapped.splits, doc.splits, EPS) ||
+      !closeEnough(remapped.scenes, doc.scenes, EPS)
+    ) {
       finalDoc = { ...remapped, cuts };
       reports = [...reports, ...remapReports];
       reanchored = true;

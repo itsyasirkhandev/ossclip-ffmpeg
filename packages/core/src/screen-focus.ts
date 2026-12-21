@@ -86,14 +86,9 @@ export function mergeScreenFocus(
   hiddenIds: readonly string[] = [],
 ): ScreenFocusCue[] {
   const hidden = hiddenIds.length > 0 ? new Set(hiddenIds) : null;
-  const overriddenIds =
-    manualCues.length > 0 ? new Set(manualCues.map((c) => c.id)) : null;
-  const visibleAuto = autoCues.filter(
-    (c) => !hidden?.has(c.id) && !overriddenIds?.has(c.id),
-  );
-  const visibleManual = hidden
-    ? manualCues.filter((c) => !hidden.has(c.id))
-    : [...manualCues];
+  const overriddenIds = manualCues.length > 0 ? new Set(manualCues.map((c) => c.id)) : null;
+  const visibleAuto = autoCues.filter((c) => !hidden?.has(c.id) && !overriddenIds?.has(c.id));
+  const visibleManual = hidden ? manualCues.filter((c) => !hidden.has(c.id)) : [...manualCues];
   return [...visibleAuto, ...visibleManual];
 }
 
@@ -256,7 +251,7 @@ export function excludeScreenFocusFromWindows(
   if (cues.length === 0 || blockedWindows.length === 0) return [...cues];
   const validBlocked = blockedWindows
     .filter((w) => Number.isFinite(w.start) && Number.isFinite(w.end) && w.end > w.start)
-    .sort((a, b) => a.start - b.start || a.end - b.end);
+    .toSorted((a, b) => a.start - b.start || a.end - b.end);
   if (validBlocked.length === 0) return [...cues];
   return cues.flatMap((cue) => subtractAllWindows(cue, validBlocked));
 }

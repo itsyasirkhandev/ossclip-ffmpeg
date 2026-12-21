@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod/v4";
@@ -104,7 +112,10 @@ function parsePackSoundEntry(
   const named = entryStr(entry, "id") ?? "<unnamed>";
   const kind = entryStr(entry, "kind");
   if (kind !== undefined && kind !== "sound") {
-    issues.push({ pack: packName, issue: `skipped "${named}": kind "${kind}" is not supported yet` });
+    issues.push({
+      pack: packName,
+      issue: `skipped "${named}": kind "${kind}" is not supported yet`,
+    });
     return null;
   }
   const parsed = SfxSoundSchema.safeParse(entry);
@@ -114,7 +125,10 @@ function parsePackSoundEntry(
   }
   const absPath = join(dir, parsed.data.file);
   if (!existsSync(absPath)) {
-    issues.push({ pack: packName, issue: `skipped "${parsed.data.id}": missing file ${parsed.data.file}` });
+    issues.push({
+      pack: packName,
+      issue: `skipped "${parsed.data.id}": missing file ${parsed.data.file}`,
+    });
     return null;
   }
   return { ...parsed.data, absPath, packName };
@@ -130,7 +144,10 @@ function readPack(dir: string, label: string): SfxLibrary {
   }
   const shell = z.object({ name: z.string().min(1), sounds: z.array(z.unknown()) }).safeParse(raw);
   if (!shell.success) {
-    return { sounds: [], issues: [{ pack: label, issue: `invalid pack.json: ${shell.error.message}` }] };
+    return {
+      sounds: [],
+      issues: [{ pack: label, issue: `invalid pack.json: ${shell.error.message}` }],
+    };
   }
   const sounds: LoadedSfxSound[] = [];
   for (const entry of shell.data.sounds) {
@@ -203,7 +220,7 @@ function listUserPackDirs(userDir: string): string[] {
     return readdirSync(userDir, { withFileTypes: true })
       .filter((e) => e.isDirectory())
       .map((e) => e.name)
-      .sort();
+      .toSorted();
   } catch {
     return [];
   }
@@ -265,7 +282,7 @@ export function loadSfxLibrary(
     }
   }
 
-  const sounds = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  const sounds = [...byId.values()].toSorted((a, b) => a.id.localeCompare(b.id));
   if (!includeBundled && sounds.length === 0) {
     issues.push({
       pack: BUNDLED_PACK_LABEL,
@@ -292,10 +309,10 @@ export function sfxLibraryHash(sounds: readonly SfxSound[]): string {
       id: s.id,
       whenToUse: s.whenToUse,
       // Sorted: tag order is authoring noise, not a different library.
-      tags: [...s.tags].sort(),
+      tags: [...s.tags].toSorted(),
       gain: s.gain,
     }))
-    .sort((a, b) => a.id.localeCompare(b.id));
+    .toSorted((a, b) => a.id.localeCompare(b.id));
   return createHash("sha256").update(JSON.stringify(material)).digest("hex");
 }
 
@@ -316,7 +333,11 @@ function readDisabledBundledIds(userDir: string): Set<string> {
 
 function writeDisabledBundledIds(userDir: string, ids: ReadonlySet<string>): void {
   mkdirSync(userDir, { recursive: true });
-  writeFileSync(join(userDir, DISABLED_FILE), `${JSON.stringify({ disabledIds: [...ids].sort() }, null, 2)}\n`, "utf8");
+  writeFileSync(
+    join(userDir, DISABLED_FILE),
+    `${JSON.stringify({ disabledIds: [...ids].toSorted() }, null, 2)}\n`,
+    "utf8",
+  );
 }
 
 function readRawPack(dir: string, fallbackName: string): SfxPack {
@@ -386,7 +407,9 @@ function copyBundledSoundToCustom(
   userDir: string,
   opts: { id: string; whenToUse?: string; tags?: string[]; gain?: number },
 ): LoadedSfxSound | null {
-  const bundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.find((s) => s.id === opts.id);
+  const bundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.find(
+    (s) => s.id === opts.id,
+  );
   if (!bundled) return null;
   const customDir = join(userDir, CUSTOM_PACK_NAME);
   mkdirSync(customDir, { recursive: true });
@@ -445,7 +468,9 @@ export function deleteUserSfxSound(opts: { id: string; userDir?: string }): bool
     }
     removed = true;
   }
-  const isBundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.some((s) => s.id === opts.id);
+  const isBundled = readPack(bundledSfxDir(), BUNDLED_PACK_LABEL).sounds.some(
+    (s) => s.id === opts.id,
+  );
   if (isBundled) {
     const disabled = readDisabledBundledIds(userDir);
     if (!disabled.has(opts.id)) {

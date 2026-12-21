@@ -294,9 +294,9 @@ describe("parseWhisperJson", () => {
   });
 });
 
-describe("dropRepetitionBursts (field case 2026-08-18)", () => {
-  const zero = (start: number, text = "x") => ({ text, start, end: start });
+const zero = (start: number, text = "x") => ({ text, start, end: start });
 
+describe("dropRepetitionBursts (field case 2026-08-18)", () => {
   it("keeps words that already have a real duration", () => {
     const words = [
       { text: "a", start: 0, end: 0.5 },

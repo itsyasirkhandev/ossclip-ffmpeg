@@ -118,7 +118,11 @@ interface GeminiApiResponse {
 }
 
 function isNullSchemaVariant(variant: unknown): boolean {
-  return typeof variant === "object" && variant !== null && (variant as { type?: string }).type === "null";
+  return (
+    typeof variant === "object" &&
+    variant !== null &&
+    (variant as { type?: string }).type === "null"
+  );
 }
 
 function extractStringEnum(converted: Record<string, unknown>): string[] | null {
@@ -136,7 +140,7 @@ function convertGeminiUnion(variants: readonly unknown[]): Record<string, unknow
   const converted = nonNull.map(toGeminiSchema);
   const enums = converted.map(extractStringEnum);
   if (enums.every((e) => e !== null)) {
-    return { type: "string", enum: enums.flatMap((e) => e!), ...nullable };
+    return { type: "string", enum: enums.flatMap((e) => e), ...nullable };
   }
   return { anyOf: converted, ...nullable };
 }
@@ -156,7 +160,10 @@ function copyGeminiContainerFields(s: Record<string, unknown>, out: Record<strin
   if (s.items !== undefined) out.items = toGeminiSchema(s.items);
   if (typeof s.properties === "object" && s.properties !== null) {
     out.properties = Object.fromEntries(
-      Object.entries(s.properties as Record<string, unknown>).map(([k, v]) => [k, toGeminiSchema(v)]),
+      Object.entries(s.properties as Record<string, unknown>).map(([k, v]) => [
+        k,
+        toGeminiSchema(v),
+      ]),
     );
     if (Array.isArray(s.required)) out.required = s.required;
   }
@@ -177,7 +184,14 @@ function assertGeminiSchemaObject(schema: unknown): Record<string, unknown> {
 function toGeminiSchema(schema: unknown): Record<string, unknown> {
   const s = assertGeminiSchemaObject(schema);
   if (s.const !== undefined) {
-    return { type: typeof s.const === "number" ? "number" : "string", enum: [String(s.const)] };
+    return {
+      type: typeof s.const === "number" ? "number" : "string",
+      enum: [
+        typeof s.const === "string" || typeof s.const === "number" || typeof s.const === "boolean"
+          ? String(s.const)
+          : JSON.stringify(s.const),
+      ],
+    };
   }
   const variants = (s.anyOf ?? s.oneOf) as unknown[] | undefined;
   if (Array.isArray(variants)) return convertGeminiUnion(variants);
@@ -300,6 +314,7 @@ function parseGeminiCandidateJson(
     throw new Error(
       `gemini returned invalid JSON (finishReason ${finish ?? "?"}): ` +
         `${err instanceof Error ? err.message : String(err)} — head: ${text.slice(0, 120)}`,
+      { cause: err },
     );
   }
 }
@@ -348,7 +363,11 @@ export class GeminiProvider implements LlmProvider {
     const started = Date.now();
     const res = await fetch(
       `${this.baseUrl}/models/${targetModel}:generateContent?key=${this.apiKey}`,
-      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      },
     );
     if (!res.ok) {
       const errText = (await res.text()).slice(0, 300);
@@ -411,14 +430,35 @@ export class GeminiProvider implements LlmProvider {
 
     const preflightBlock = this.rateLimiter.checkLimit(this.model, estimatedInput);
     if (preflightBlock && this.fallbackModel) {
-      return this.runFallback(req, preflightBlock, schemaText, responseSchema, maxOutputTokens, mediaParts);
+      return this.runFallback(
+        req,
+        preflightBlock,
+        schemaText,
+        responseSchema,
+        maxOutputTokens,
+        mediaParts,
+      );
     }
 
     try {
-      return await this.callModel(this.model, req, schemaText, responseSchema, maxOutputTokens, mediaParts);
+      return await this.callModel(
+        this.model,
+        req,
+        schemaText,
+        responseSchema,
+        maxOutputTokens,
+        mediaParts,
+      );
     } catch (err) {
       if (err instanceof GeminiRateLimitError && this.fallbackModel) {
-        return this.runFallback(req, err.detail, schemaText, responseSchema, maxOutputTokens, mediaParts);
+        return this.runFallback(
+          req,
+          err.detail,
+          schemaText,
+          responseSchema,
+          maxOutputTokens,
+          mediaParts,
+        );
       }
       throw err;
     }

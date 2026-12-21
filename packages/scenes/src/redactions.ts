@@ -48,10 +48,7 @@ export function redactionsPropsFor(value: unknown) {
  * Active redactions at output time `tSec` (inclusive `[outStart, outEnd]`,
  * matching FFmpeg's `between(t, outStart, outEnd)`).
  */
-export function activeRedactionsAt(
-  redactions: readonly ResolvedRedaction[],
-  tSec: number,
-) {
+export function activeRedactionsAt(redactions: readonly ResolvedRedaction[], tSec: number) {
   if (!Number.isFinite(tSec)) return [] as ResolvedRedaction[];
   return redactions.filter((r) => tSec >= r.outStart && tSec <= r.outEnd);
 }
@@ -79,6 +76,10 @@ export function redactionMaskVisualStyle(style: RedactionStyle): CSSProperties {
       return {
         backgroundColor: "#000",
       };
+    default: {
+      const exhaustive: never = style;
+      return exhaustive;
+    }
   }
 }
 

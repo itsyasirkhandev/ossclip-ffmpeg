@@ -51,7 +51,7 @@ const YoutubeTitlesField: React.FC<{
       <div key={entry.id} style={titleRow}>
         {titleAngles?.[i] !== undefined ? (
           <span data-testid={`youtube-title-angle-${i}`} style={angleTag}>
-            {angleLabel(titleAngles[i]!)}
+            {angleLabel(titleAngles[i])}
           </span>
         ) : null}
         <input
@@ -87,9 +87,7 @@ const YoutubeTitlesField: React.FC<{
 
 const YoutubeChaptersSection: React.FC<{ chapters: YoutubeChapterInfo[] }> = ({ chapters }) => (
   <div style={{ marginTop: 12 }}>
-    <div style={labelStyle}>
-      Chapters (read-only, embedded in the description on save/render)
-    </div>
+    <div style={labelStyle}>Chapters (read-only, embedded in the description on save/render)</div>
     <div data-testid="youtube-chapters" style={chaptersBox}>
       {withStableKeys(chapters, (c) => `${c.atSec}-${c.title}`).map(({ key, item: c }) => (
         <div key={key}>
@@ -258,9 +256,23 @@ function useYoutubeDraftFields() {
   }, []);
 
   return {
-    titles, setTitles, nextTitleIdRef, titleAngles, setTitleAngles,
-    description, setDescription, hashtagsLine, setHashtagsLine, tagsLine, setTagsLine,
-    hook60, setHook60, linkedinPost, setLinkedinPost, communityPost, setCommunityPost,
+    titles,
+    setTitles,
+    nextTitleIdRef,
+    titleAngles,
+    setTitleAngles,
+    description,
+    setDescription,
+    hashtagsLine,
+    setHashtagsLine,
+    tagsLine,
+    setTagsLine,
+    hook60,
+    setHook60,
+    linkedinPost,
+    setLinkedinPost,
+    communityPost,
+    setCommunityPost,
     applyPack,
   };
 }
@@ -271,9 +283,23 @@ function useYoutubePanelState() {
   const [busy, setBusy] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const {
-    titles, setTitles, nextTitleIdRef, titleAngles, setTitleAngles,
-    description, setDescription, hashtagsLine, setHashtagsLine, tagsLine, setTagsLine,
-    hook60, setHook60, linkedinPost, setLinkedinPost, communityPost, setCommunityPost,
+    titles,
+    setTitles,
+    nextTitleIdRef,
+    titleAngles,
+    setTitleAngles,
+    description,
+    setDescription,
+    hashtagsLine,
+    setHashtagsLine,
+    tagsLine,
+    setTagsLine,
+    hook60,
+    setHook60,
+    linkedinPost,
+    setLinkedinPost,
+    communityPost,
+    setCommunityPost,
     applyPack,
   } = useYoutubeDraftFields();
 
@@ -287,8 +313,15 @@ function useYoutubePanelState() {
   const onSave = (): Promise<void> =>
     runYoutubeSave(
       buildYoutubePackPayload({
-        titles, titleAngles, description, hashtagsLine, tagsLine,
-        chapters: info?.pack?.chapters, hook60, linkedinPost, communityPost,
+        titles,
+        titleAngles,
+        description,
+        hashtagsLine,
+        tagsLine,
+        chapters: info?.pack?.chapters,
+        hook60,
+        linkedinPost,
+        communityPost,
       }),
       setBusy,
       setSaveError,
@@ -334,7 +367,9 @@ function useYoutubePanelState() {
   };
 }
 
-const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState> }> = ({ state }) => {
+const YoutubeFormBody: React.FC<{ state: ReturnType<typeof useYoutubePanelState> }> = ({
+  state,
+}) => {
   const tagsUsed = tagsBudgetUsed(state.tagsLine);
   return (
     <>

@@ -35,9 +35,7 @@ import type { Transcript, Word } from "./schema";
  * here too — two normalizers that drift are two different transcripts.
  */
 export function normalizeAlignToken(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, "");
+  return text.toLowerCase().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}-]+$/gu, "");
 }
 
 /**
@@ -82,12 +80,13 @@ type Alignment = { kind: "matched"; newIndex: number } | { kind: "gap" };
 function lcsPairs(a: readonly string[], b: readonly string[]): Array<[number, number]> {
   const n = a.length;
   const m = b.length;
-  const table: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
+  const table: number[][] = Array.from({ length: n + 1 }, () =>
+    Array.from({ length: m + 1 }, () => 0),
+  );
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
-      table[i]![j] = a[i] === b[j]
-        ? table[i + 1]![j + 1]! + 1
-        : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
+      table[i]![j] =
+        a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!);
     }
   }
   const pairs: Array<[number, number]> = [];
@@ -110,7 +109,10 @@ function lcsPairs(a: readonly string[], b: readonly string[]): Array<[number, nu
 /**
  * The pairing `alignRestamp` matches on, as `[oldIndex, newIndex]`.
  */
-export function alignPairs(oldWords: readonly Word[], newWords: readonly Word[]): Array<[number, number]> {
+export function alignPairs(
+  oldWords: readonly Word[],
+  newWords: readonly Word[],
+): Array<[number, number]> {
   return lcsPairs(
     oldWords.map((w) => normalizeAlignToken(w.text)),
     newWords.map((w) => normalizeAlignToken(w.text)),
@@ -215,7 +217,9 @@ export function alignRestamp(
   const at = new Map<number, number>(pairs.map(([o, n]) => [o, n]));
   const plan: Alignment[] = oldWords.map((_, i) => {
     const newIndex = at.get(i);
-    return newIndex === undefined ? { kind: "gap" as const } : { kind: "matched" as const, newIndex };
+    return newIndex === undefined
+      ? { kind: "gap" as const }
+      : { kind: "matched" as const, newIndex };
   });
   const { words, squeezed } = applyAlignmentPlan(oldWords, newWords, plan, spanStart);
   if (squeezed > 0) {
@@ -244,14 +248,18 @@ export interface HeardWordsResult {
 function runEchoesSide(timedWords: readonly Word[], j0: number, j1: number, n: number): boolean {
   const token = (j: number): string => normalizeAlignToken(timedWords[j]?.text ?? "");
   const echoes = (from: number): boolean => {
-    for (let m = 0; m < n; m++) if (token(j0 + 1 + m) === "" || token(from + m) !== token(j0 + 1 + m)) return false;
+    for (let m = 0; m < n; m++)
+      if (token(j0 + 1 + m) === "" || token(from + m) !== token(j0 + 1 + m)) return false;
     return true;
   };
   return (j0 + 1 - n >= 0 && echoes(j0 + 1 - n)) || (j1 + n <= timedWords.length && echoes(j1));
 }
 
 function runFitsClock(run: readonly Word[], lo: number, hi: number): boolean {
-  return !run.some((w, m) => w.start < lo || w.end > hi || w.end < w.start || (m > 0 && w.start < run[m - 1]!.start));
+  return !run.some(
+    (w, m) =>
+      w.start < lo || w.end > hi || w.end < w.start || (m > 0 && w.start < run[m - 1]!.start),
+  );
 }
 
 function evaluateHeardGap(
@@ -270,10 +278,16 @@ function evaluateHeardGap(
   const said = run.map((w) => w.text).join(" ");
   const where = `after "${joined[i0]!.text}"`;
   if (n > MAX_HEARD_RUN) {
-    reports.push(`second listen heard ${n} more words ${where} — too many to add unchecked: "${said}"`);
+    reports.push(
+      `second listen heard ${n} more words ${where} — too many to add unchecked: "${said}"`,
+    );
     return null;
   }
-  if (runEchoesSide(timedWords, j0, j1, n) || !runFitsClock(run, joined[i0]!.start, joined[i1]!.end)) return null;
+  if (
+    runEchoesSide(timedWords, j0, j1, n) ||
+    !runFitsClock(run, joined[i0]!.start, joined[i1]!.end)
+  )
+    return null;
   reports.push(`second listen added "${said}" ${where}`);
   return run.map((w) => ({ ...w }));
 }
@@ -349,7 +363,9 @@ export function rekeyCaptionRecords(doc: OverrideDoc, mapping: readonly StampMov
    */
   const rekeyRecord = <T>(record: Record<string, T>, label: string): Record<string, T> => {
     const out: Record<string, T> = {};
-    const entries = Object.entries(record).sort((a, b) => (keyMs(a[0]) ?? 0) - (keyMs(b[0]) ?? 0));
+    const entries = Object.entries(record).toSorted(
+      (a, b) => (keyMs(a[0]) ?? 0) - (keyMs(b[0]) ?? 0),
+    );
     for (const [key, value] of entries) {
       const ms = keyMs(key);
       const to = ms === null ? undefined : moves.get(ms);
@@ -445,7 +461,9 @@ export function spliceTranscript(
 ): Transcript {
   const { from, to } = range;
   if (from < 0 || to > transcript.words.length || from > to) {
-    throw new Error(`spliceTranscript: range ${from}..${to} is outside 0..${transcript.words.length}`);
+    throw new Error(
+      `spliceTranscript: range ${from}..${to} is outside 0..${transcript.words.length}`,
+    );
   }
   if (restamped.length !== to - from) {
     throw new Error(

@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import {
   CONFIG_DIR,
   COVER_IN_VIDEO_CAP_SEC,
@@ -24,65 +24,53 @@ import {
   readCoverProvenance,
   resolveGradeToLook,
   scaleContentTimeline,
-  scaleFramingWindows,
-  wallpaperFile,
-  wallpaperIndex,
-  type AudioEnhancePreset,
   type CaptionChoreography,
   type CaptionLine,
   type CaptionThemeId,
-  type ClipWindow,
   type ContentRect,
   type FaceBox,
   type ZoomRegion,
   type FramingSegment,
-  type LlmEffort,
-  type LlmProvider,
   type NormalizePlan,
   type OverrideDoc,
   type OverlayCue,
   type Production,
-  type ProviderName,
   type ResolvedRedaction,
   type ResolvedScreenFocus,
   type SfxCue,
-  type SfxLevel,
   type SvgGradeFilterSpec,
   type Theme,
   type TimeMap,
 } from "@clipyk/core";
 import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
-import { recordRecentProject, resolveEditorPageDir } from "../edit";
-import { SIDE_IMAGE_SUBDIR } from "../paths";
-import { portraitOverridePath, resolvePortrait } from "../portrait-override";
-import { recordedProduceArgs } from "../replay-argv";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
 import { maybeRenderCoverImage, type CoverRenderStageArgs } from "./stage-post";
-import { faceSubject, resolveCaptionsHidden } from "./editorial-resolvers";
+import { resolveCaptionsHidden } from "./editorial-resolvers";
 import {
   coverInVideoCandidates,
   coverInVideoFileName,
-  frameWallpaperSource,
   resolveCoverInVideo,
   resolveProductionColorGrade,
-  resolveYoutube,
 } from "./flag-resolvers";
-import {
-  PRIMARY_VIDEO_SLOT_AREA,
-  copyIfChanged,
-  isRemoteScreenshotSrc,
-  linkRenderSource,
-} from "./fs-helpers";
+import { PRIMARY_VIDEO_SLOT_AREA, linkRenderSource } from "./fs-helpers";
 import { stageFrameStyleAssets } from "./frame-style-stage";
-import { buildFaceRenderProp, buildOptionalFeatureProps, buildOptionalVisualProps } from "./stage-render-props";
+import {
+  buildFaceRenderProp,
+  buildOptionalFeatureProps,
+  buildOptionalVisualProps,
+} from "./stage-render-props";
 import type { MediaTools, ProduceOptions } from "./types";
-
 
 function logPerSceneFraming(
   framingPlan: NormalizePlan | null,
   map: TimeMap,
-  graphicCues: Array<{ id: string; layout: Parameters<typeof layoutSlots>[0]; startSec: number; endSec: number }>,
+  graphicCues: Array<{
+    id: string;
+    layout: Parameters<typeof layoutSlots>[0];
+    startSec: number;
+    endSec: number;
+  }>,
   frame: { width: number; height: number },
 ): void {
   if (!framingPlan) return;
@@ -96,13 +84,15 @@ function logPerSceneFraming(
     graphicCues.flatMap((c) => {
       const v = layoutSlots(c.layout, DEFAULT_FACE, [], frame).video;
       if (v.opacity <= 0 || v.rect.w * v.rect.h < PRIMARY_VIDEO_SLOT_AREA) return [];
-      return [{
-        id: c.id,
-        layout: c.layout,
-        startSec: toSource(c.startSec),
-        endSec: toSource(c.endSec),
-        slot: { width: v.rect.w * frame.width, height: v.rect.h * frame.height },
-      }];
+      return [
+        {
+          id: c.id,
+          layout: c.layout,
+          startSec: toSource(c.startSec),
+          endSec: toSource(c.endSec),
+          slot: { width: v.rect.w * frame.width, height: v.rect.h * frame.height },
+        },
+      ];
     }),
     framingPlan.segments,
     framingPlan.faceFracOfCanvas,
@@ -201,7 +191,9 @@ async function encodeMezzanineIfMissing(args: {
   const label = args.contentFull
     ? "Building dense-keyframe mezzanine stream..."
     : "Building dense-keyframe mezzanine stream (trimming letterbox)...";
-  const mezzAnim = isInteractive() ? new StageAnimator("MEZZANINE ENCODE", label, "render").start() : null;
+  const mezzAnim = isInteractive()
+    ? new StageAnimator("MEZZANINE ENCODE", label, "render").start()
+    : null;
   if (!mezzAnim) {
     console.log(
       args.contentFull
@@ -240,13 +232,36 @@ async function buildOrLinkRenderVideo(args: {
   mezzanineWillBuild: boolean;
   gradeLut?: { path: string; hash: string };
 }) {
-  const { tools, input, work, contentRect, sourceFps, renderSize, sourceFit, cropVf, mezzanineWillBuild, gradeLut } = args;
+  const {
+    tools,
+    input,
+    work,
+    contentRect,
+    sourceFps,
+    renderSize,
+    sourceFit,
+    cropVf,
+    mezzanineWillBuild,
+    gradeLut,
+  } = args;
   let renderVideo = input;
   let mezzScale: ReturnType<typeof mezzanineScale> = null;
   if (mezzanineWillBuild) {
-    mezzScale = mezzanineScale({ width: contentRect.w, height: contentRect.h, fps: sourceFps }, renderSize, sourceFit ?? "cover");
+    mezzScale = mezzanineScale(
+      { width: contentRect.w, height: contentRect.h, fps: sourceFps },
+      renderSize,
+      sourceFit ?? "cover",
+    );
     const mezz = join(work, mezzanineFileName(!contentRect.full, mezzScale, gradeLut?.hash));
-    await encodeMezzanineIfMissing({ tools, input, mezz, contentFull: contentRect.full, cropVf, mezzScale, gradeLut });
+    await encodeMezzanineIfMissing({
+      tools,
+      input,
+      mezz,
+      contentFull: contentRect.full,
+      cropVf,
+      mezzScale,
+      gradeLut,
+    });
     if (mezzScale) {
       console.log(
         `▸ mezzanine: ${contentRect.w}x${contentRect.h}@${Math.round(sourceFps)} → ` +
@@ -266,7 +281,10 @@ type CoverInVideoArgs = CoverRenderStageArgs & {
   captionLines: CaptionLine[];
 };
 
-async function findCoverSource(work: string, outPath: string): Promise<{ source?: string; candidates: string[] }> {
+async function findCoverSource(
+  work: string,
+  outPath: string,
+): Promise<{ source?: string; candidates: string[] }> {
   const candidates = coverInVideoCandidates({
     provenanceOut: (await readCoverProvenance(work))?.out,
     outPath,
@@ -305,20 +323,17 @@ async function stageCoverInVideoAsset(args: CoverInVideoArgs): Promise<{
     { capSec: COVER_IN_VIDEO_CAP_SEC, floorSec: COVER_IN_VIDEO_FLOOR_SEC },
   );
   console.log(
-    `▸ cover in video: ${basename(source)} over the first ${durationSec.toFixed(2)}s` +
-      `${args.opts.coverInVideo === undefined ? " (from config; --no-cover-in-video overrides)" : ""}`,
+    `▸ cover in video: ${basename(source)} over the first ${durationSec.toFixed(2)}s${args.opts.coverInVideo === undefined ? " (from config; --no-cover-in-video overrides)" : ""}`,
   );
   return { coverInVideoOn, coverGenerated, coverInVideo: { fileName, durationSec } };
 }
-
-
 
 function findLastCtaCue(
   graphicCues: Array<{ startSec: number; endSec: number; props?: Record<string, unknown> }>,
 ) {
   const ctaCue = [...graphicCues]
-    .reverse()
-    .find((c) => typeof c.props?.keyword === "string" && (c.props.keyword as string).length > 0);
+    .toReversed()
+    .find((c) => typeof c.props?.keyword === "string" && c.props.keyword.length > 0);
   if (!ctaCue) return { ctaKeyword: undefined, ctaWindow: undefined };
   return {
     ctaKeyword: ctaCue.props!.keyword as string,
@@ -337,7 +352,9 @@ function stageCaptionsAndCta(args: {
   const captionsHidden = resolveCaptionsHidden(args.opts.captions, args.overrideDoc.captionsHidden);
   if (captionsHidden) {
     console.log(
-      args.opts.captions === false ? "▸ captions: off (--no-captions)" : "▸ captions: hidden by editor override",
+      args.opts.captions === false
+        ? "▸ captions: off (--no-captions)"
+        : "▸ captions: hidden by editor override",
     );
   }
   if (!captionsHidden && captionsNeedNastaliq(args.captionLines)) {
@@ -346,14 +363,16 @@ function stageCaptionsAndCta(args: {
       mkdirSync(dirname(dest), { recursive: true });
       copyFileSync(nastaliqFontFile(), dest);
     }
-    console.log(`▸ captions: RTL lines detected — bundled ${NASTALIQ_FONT_NAME} staged as ${NASTALIQ_FONT_REL}`);
+    console.log(
+      `▸ captions: RTL lines detected — bundled ${NASTALIQ_FONT_NAME} staged as ${NASTALIQ_FONT_REL}`,
+    );
   }
   const { ctaKeyword, ctaWindow } = findLastCtaCue(args.graphicCues);
   if (ctaKeyword) {
     console.log(
       captionsHidden
         ? `▸ CTA keyword "${ctaKeyword}" styling skipped — captions hidden`
-        : `▸ CTA keyword "${ctaKeyword}" styled only at ${ctaWindow!.startSec.toFixed(1)}–${ctaWindow!.endSec.toFixed(1)}s`,
+        : `▸ CTA keyword "${ctaKeyword}" styled only at ${ctaWindow.startSec.toFixed(1)}–${ctaWindow.endSec.toFixed(1)}s`,
     );
   }
   return { captionsHidden, ctaKeyword, ctaWindow };
@@ -407,35 +426,54 @@ export async function runVisualsAndPropsStage(args: {
 }) {
   logPerSceneFraming(args.framingPlan, args.map, args.graphicCues, args.frame);
   const { colorGradeSpec, gradeLut } = await resolveColorGradeAssets({
-    overrideDoc: args.overrideDoc, opts: args.opts, cfg: args.cfg,
-    mezzanineWillBuild: args.mezzanineWillBuild, work: args.work,
+    overrideDoc: args.overrideDoc,
+    opts: args.opts,
+    cfg: args.cfg,
+    mezzanineWillBuild: args.mezzanineWillBuild,
+    work: args.work,
   });
   const { renderVideo, mezzFactor, playedFullFrame } = await buildOrLinkRenderVideo({
-    tools: args.tools, input: args.input, work: args.work, contentRect: args.contentRect,
-    sourceFps: args.sourceProbe.fps, renderSize: args.production.render,
-    sourceFit: args.opts.sourceFit, cropVf: args.cropVf,
-    mezzanineWillBuild: args.mezzanineWillBuild, gradeLut,
+    tools: args.tools,
+    input: args.input,
+    work: args.work,
+    contentRect: args.contentRect,
+    sourceFps: args.sourceProbe.fps,
+    renderSize: args.production.render,
+    sourceFit: args.opts.sourceFit,
+    cropVf: args.cropVf,
+    mezzanineWillBuild: args.mezzanineWillBuild,
+    gradeLut,
   });
   const { captionsHidden, ctaKeyword, ctaWindow } = stageCaptionsAndCta({
-    opts: args.opts, overrideDoc: args.overrideDoc, captionLines: args.captionLines,
-    graphicCues: args.graphicCues, renderPublicDirPath: args.renderPublicDirPath,
+    opts: args.opts,
+    overrideDoc: args.overrideDoc,
+    captionLines: args.captionLines,
+    graphicCues: args.graphicCues,
+    renderPublicDirPath: args.renderPublicDirPath,
   });
   const { watermark } = args;
   if (watermark) {
     console.log(
-      `▸ watermark: "made with clipyk" in the top-left safe area` +
-        `${args.opts.watermark === undefined ? " (from config; --no-watermark overrides)" : ""}`,
+      `▸ watermark: "made with clipyk" in the top-left safe area${args.opts.watermark === undefined ? " (from config; --no-watermark overrides)" : ""}`,
     );
   }
   const { coverInVideoOn, coverGenerated, coverInVideo } = await stageCoverInVideoAsset({
-    opts: args.opts, cfg: args.cfg, tools: args.tools, input: args.input,
-    work: args.work, outPath: args.outPath,
+    opts: args.opts,
+    cfg: args.cfg,
+    tools: args.tools,
+    input: args.input,
+    work: args.work,
+    outPath: args.outPath,
     sourceDuration: args.sourceProbe.duration ?? args.map.outputDuration,
-    cropVf: args.cropVf, faceBox: args.faceBox, frame: args.frame, theme: args.theme,
+    cropVf: args.cropVf,
+    faceBox: args.faceBox,
+    frame: args.frame,
+    theme: args.theme,
     beatSheet: args.beatSheet,
     sourceTextRegions: args.sourceTextRegions ?? [],
     map: args.map,
-    renderPublicDirPath: args.renderPublicDirPath, captionLines: args.captionLines,
+    renderPublicDirPath: args.renderPublicDirPath,
+    captionLines: args.captionLines,
   });
   const frameStyle = stageFrameStyleAssets(args.overrideDoc, args.work, args.renderPublicDirPath);
 
@@ -482,7 +520,9 @@ export async function runVisualsAndPropsStage(args: {
       frameStyle,
       resolvedRedactions: args.resolvedRedactions,
       resolvedScreenFocus:
-        args.resolvedScreenFocus && args.overrideDoc.graphicsHidden !== true && args.graphicCues.length > 0
+        args.resolvedScreenFocus &&
+        args.overrideDoc.graphicsHidden !== true &&
+        args.graphicCues.length > 0
           ? excludeScreenFocusFromWindows(
               args.resolvedScreenFocus,
               args.graphicCues.map((g) => ({ start: g.startSec, end: g.endSec })),
@@ -496,4 +536,3 @@ export async function runVisualsAndPropsStage(args: {
   await writeFile(join(args.work, "render-props.json"), JSON.stringify(props, null, 2));
   return { props, watermark, coverInVideoOn, coverGenerated };
 }
-

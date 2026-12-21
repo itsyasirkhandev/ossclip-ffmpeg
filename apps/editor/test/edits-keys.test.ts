@@ -68,13 +68,14 @@ describe("editor writes source-anchored caption keys (§137)", () => {
  * The load-path repair (§137). Pure so it can be tested without a server: the
  * fetch stays in `App.tsx`, this decides what the caption lines become.
  */
+const legacy = (...ws: Array<[string, number, number]>): CaptionLine => ({
+  words: ws.map(([text, start, end]) => ({ text, start, end }) as CaptionLine["words"][number]),
+  start: ws[0]![1],
+  end: ws[ws.length - 1]![2],
+});
+
 describe("anchorCaptionLines — repairing a pre-§137 render-props.json", () => {
   /** A line as a legacy file holds it: no `srcStart` on any word. */
-  const legacy = (...ws: Array<[string, number, number]>): CaptionLine => ({
-    words: ws.map(([text, start, end]) => ({ text, start, end }) as CaptionLine["words"][number]),
-    start: ws[0]![1],
-    end: ws[ws.length - 1]![2],
-  });
 
   it("backfills srcStart through the file's own spans", () => {
     // One kept span starting 10s into the source: an output instant of 0.09
@@ -162,18 +163,14 @@ describe("anchorCaptionLines — repairing a pre-§137 render-props.json", () =>
  * The other half of the load-path repair (§137 Task 6): a doc saved before
  * this change keys its caption edits by POSITION, and any cut shifts them.
  */
+const anchoredLine = (text: string, start: number, srcStart: number): CaptionLine => ({
+  words: [{ text, start, end: start + 0.3, srcStart }],
+  start,
+  end: start + 0.3,
+});
+
 describe("migrateLoadedDoc — upgrading a pre-§137 overrides.json", () => {
   /** A line as a legacy render-props.json holds it: no `srcStart` anywhere. */
-  const legacy = (...ws: Array<[string, number, number]>): CaptionLine => ({
-    words: ws.map(([text, start, end]) => ({ text, start, end }) as CaptionLine["words"][number]),
-    start: ws[0]![1],
-    end: ws[ws.length - 1]![2],
-  });
-  const anchoredLine = (text: string, start: number, srcStart: number): CaptionLine => ({
-    words: [{ text, start, end: start + 0.3, srcStart }],
-    start,
-    end: start + 0.3,
-  });
   // 10s of source removed before the first word: source time and output time
   // disagree, so a migration that quietly keyed on `start` fails these.
   const CUT_SPANS = [{ srcIn: 10, srcOut: 41.9, outIn: 0, outOut: 31.9 }];

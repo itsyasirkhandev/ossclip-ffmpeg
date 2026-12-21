@@ -15,8 +15,8 @@ export interface TtyDeps {
 const liveDeps = (): TtyDeps => ({
   env: process.env,
   // `isTTY` is `undefined` rather than `false` on a pipe — compare explicitly.
-  stdinIsTty: process.stdin.isTTY === true,
-  stdoutIsTty: process.stdout.isTTY === true,
+  stdinIsTty: process.stdin.isTTY,
+  stdoutIsTty: process.stdout.isTTY,
 });
 
 export function isInteractive(deps: TtyDeps = liveDeps()): boolean {
@@ -55,7 +55,10 @@ export function unwrap<T>(
  * a caller forgot to check `isInteractive()` — a programming error that should
  * fail loudly in the test suite, not silently block a pipeline.
  */
-export function assertInteractive(what: string, check: () => boolean = () => isInteractive()): void {
+export function assertInteractive(
+  what: string,
+  check: () => boolean = () => isInteractive(),
+): void {
   if (!check()) {
     throw new Error(`internal: ${what} tried to prompt without a TTY`);
   }

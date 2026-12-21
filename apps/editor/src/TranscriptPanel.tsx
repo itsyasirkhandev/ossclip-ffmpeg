@@ -60,7 +60,9 @@ function handleListboxSpace(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
   if (!w) return;
   ctx.setActiveWordIndex(idx);
   if (e.shiftKey) {
-    ctx.setSel((prev) => (prev === null ? { anchor: idx, focus: idx } : { anchor: prev.anchor, focus: idx }));
+    ctx.setSel((prev) =>
+      prev === null ? { anchor: idx, focus: idx } : { anchor: prev.anchor, focus: idx },
+    );
     return;
   }
   const toPlayerSec = ctx.toPlayerSec ?? IDENTITY_SEC;
@@ -82,9 +84,18 @@ function handleListboxEnter(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
 }
 
 function handleTranscriptListboxKeyDown(e: React.KeyboardEvent, ctx: ListboxKeyCtx): void {
-  if (e.key === "ArrowLeft" || e.key === "ArrowRight") return handleListboxArrow(e, ctx);
-  if (e.key === " ") return handleListboxSpace(e, ctx);
-  if (e.key === "Enter") return handleListboxEnter(e, ctx);
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    handleListboxArrow(e, ctx);
+    return;
+  }
+  if (e.key === " ") {
+    handleListboxSpace(e, ctx);
+    return;
+  }
+  if (e.key === "Enter") {
+    handleListboxEnter(e, ctx);
+    return;
+  }
 }
 
 export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
@@ -101,13 +112,11 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
     sel,
     setSel,
     editing,
-    setEditing,
     rangeEditing,
     setRangeEditing,
     timing,
     closeTiming,
     allSelectedHidden,
-    anySelectedAnchorless,
   } = core;
   const { requestDelete, restoreSelection } = editActions;
 
@@ -125,7 +134,9 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
           x={wordMenu.x}
           y={wordMenu.y}
           onClose={() => setWordMenu(null)}
-          items={[{ label: "Add logo/image here…", onPick: () => props.onAddOverlayAt?.(wordMenu.sec) }]}
+          items={[
+            { label: "Add logo/image here…", onPick: () => props.onAddOverlayAt?.(wordMenu.sec) },
+          ]}
         />
       ) : null}
       <TranscriptHeader props={props} core={core} />
@@ -181,18 +192,22 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
               color: "var(--text-muted)",
             }}
           >
-            No captions to edit yet. Run <code style={{ color: "var(--text-secondary)" }}>clipyk produce</code>{" "}
-            with captions enabled, then reopen this panel.
+            No captions to edit yet. Run{" "}
+            <code style={{ color: "var(--text-secondary)" }}>clipyk produce</code> with captions
+            enabled, then reopen this panel.
           </div>
         ) : null}
         <div
           role="listbox"
           aria-label="Transcript words"
           aria-multiselectable="true"
-          aria-activedescendant={activeWordIndex !== null ? `transcript-word-${activeWordIndex}` : undefined}
+          aria-activedescendant={
+            activeWordIndex !== null ? `transcript-word-${activeWordIndex}` : undefined
+          }
           tabIndex={0}
           onKeyDown={(e) => {
-            if (editing !== null || rangeEditing !== null || timing !== null || words.length === 0) return;
+            if (editing !== null || rangeEditing !== null || timing !== null || words.length === 0)
+              return;
             handleTranscriptListboxKeyDown(e, {
               words,
               panelDir,
@@ -239,7 +254,6 @@ export const TranscriptPanel: React.FC<TranscriptPanelProps> = (props) => {
     </div>
   );
 };
-
 
 /** A menu row: full-width ghost button with a hover highlight. Hover via
  * local state rather than a stylesheet class (§138 put the picker rows'

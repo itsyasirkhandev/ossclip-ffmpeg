@@ -20,6 +20,14 @@ const cue = (id: string): SceneCue => ({
   endSec: 5,
 });
 
+const take = (): SceneCue => ({
+  id: "take-0",
+  kind: "plain",
+  layout: "full-bleed",
+  startSec: 0,
+  endSec: 10,
+});
+
 describe("override document", () => {
   it("applies prop overrides over the producer's props", () => {
     const doc = OverrideDocSchema.parse({
@@ -53,19 +61,12 @@ describe("override document", () => {
     let doc = OverrideDocSchema.parse({});
     doc = setElementTransform(doc, "scene-0", "value", { dx: 5, scale: 1.2 });
     doc = setElementTransform(doc, "scene-0", "value", { hidden: true });
-    expect(doc.scenes["scene-0"]!.elements!.value).toEqual({ dx: 5, scale: 1.2, hidden: true });
+    expect(doc.scenes["scene-0"]!.elements.value).toEqual({ dx: 5, scale: 1.2, hidden: true });
     doc = restoreElement(doc, "scene-0", "value");
-    expect(doc.scenes["scene-0"]!.elements!.value).toEqual({ dx: 5, scale: 1.2 });
+    expect(doc.scenes["scene-0"]!.elements.value).toEqual({ dx: 5, scale: 1.2 });
   });
 
   it("hiding an element on the ROOT (review fix wave, Important 1) suppresses it on EVERY resulting half, and restoring the root un-suppresses all of them", () => {
-    const take = (): SceneCue => ({
-      id: "take-0",
-      kind: "plain",
-      layout: "full-bleed",
-      startSec: 0,
-      endSec: 10,
-    });
     let doc = OverrideDocSchema.parse({
       scenes: { "take-0": { elements: { title: { hidden: true } } } },
     });
@@ -90,7 +91,7 @@ describe("override document", () => {
     doc = restoreElement(doc, "take-0@4000", "title");
     expect("title" in doc.scenes["take-0@4000"]!.elements).toBe(false);
     const halves = splitCues(
-      [{ id: "take-0", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 10 } as SceneCue],
+      [{ id: "take-0", kind: "plain", layout: "full-bleed", startSec: 0, endSec: 10 }],
       [{ at: 4, id: "4000" }],
     );
     const { cues } = applyOverrides(halves, doc);

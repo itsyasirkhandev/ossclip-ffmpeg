@@ -1,9 +1,4 @@
-import type {
-  OverlayEntrySnapshot,
-  OverlayPlacement,
-  ProductionSfx,
-  Word,
-} from "./schema";
+import type { OverlayEntrySnapshot, OverlayPlacement, ProductionSfx, Word } from "./schema";
 import type { TimeMap } from "./timemap";
 import { resolveOverlayCues } from "./overlay-cues";
 import { sfxPlacementKey, type SfxPlacementEdit } from "./overrides-scene-schema";
@@ -110,12 +105,16 @@ export function applySfxOverrides(
     if (!claimed.has(key)) dropped.push({ key, reason: "stale key" });
   }
   for (const add of sfx.added) {
-    placements.push({ soundId: add.soundId, word: add.word, ...(add.gain !== undefined ? { gain: add.gain } : {}) });
+    placements.push({
+      soundId: add.soundId,
+      word: add.word,
+      ...(add.gain !== undefined ? { gain: add.gain } : {}),
+    });
   }
   return {
     placements: placements
       .map((p, i) => ({ p, i }))
-      .sort((a, b) => a.p.word - b.p.word || a.i - b.i)
+      .toSorted((a, b) => a.p.word - b.p.word || a.i - b.i)
       .map((e) => e.p),
     dropped,
   };
@@ -185,7 +184,8 @@ function collectOccupiedStarts(
   words: readonly Word[],
   map?: TimeMap,
 ): number[] {
-  if (map) return resolveOverlayCues(applied, words, map, map.outputDuration).cues.map((c) => c.atSec);
+  if (map)
+    return resolveOverlayCues(applied, words, map, map.outputDuration).cues.map((c) => c.atSec);
   const starts: number[] = [];
   for (const p of applied.placements) {
     const w = words[p.word];

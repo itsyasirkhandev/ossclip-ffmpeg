@@ -64,7 +64,11 @@ function checkNode(p: DoctorProbes): DoctorCheck {
     name: "node",
     ok,
     detail: `v${p.nodeMajor}`,
-    ...(ok ? {} : { fix: "clipyk needs Node ≥ 22 — install from https://nodejs.org or via your version manager" }),
+    ...(ok
+      ? {}
+      : {
+          fix: "clipyk needs Node ≥ 22 — install from https://nodejs.org or via your version manager",
+        }),
   };
 }
 
@@ -103,7 +107,11 @@ async function checkWhisperCli(
 ): Promise<DoctorCheck> {
   const whisperOk = await p.binRuns(cfg.whisperPath, "--help");
   const ok = whisperOk || hasRemote;
-  const detail = whisperOk ? cfg.whisperPath : hasRemote ? notNeeded(cfg.whisperPath) : cfg.whisperPath;
+  const detail = whisperOk
+    ? cfg.whisperPath
+    : hasRemote
+      ? notNeeded(cfg.whisperPath)
+      : cfg.whisperPath;
   const fix = viaSetup(
     installHint(
       p.platform,
@@ -129,7 +137,11 @@ function checkWhisperModel(cfg: ClipykConfig, p: DoctorProbes, hasRemote: boolea
   return { name: `whisper model (${cfg.model})`, ok, detail, ...(ok ? {} : { fix }) };
 }
 
-function checkRemoteBackend(remoteBackend: { baseUrl: string; model: string; apiKey?: string }): DoctorCheck {
+function checkRemoteBackend(remoteBackend: {
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+}): DoctorCheck {
   const keyStatus =
     remoteBackend.apiKey !== undefined
       ? `${WHISPER_API_KEY_ENV} set`
@@ -142,14 +154,15 @@ function checkRemoteBackend(remoteBackend: { baseUrl: string; model: string; api
 }
 
 async function checkLlmProvider(p: DoctorProbes): Promise<DoctorCheck> {
-  const provider = await detectLlmProvider(p.binRuns, p.env);
+  const provider = await detectLlmProvider((bin, args) => p.binRuns(bin, args), p.env);
   if (provider !== null) {
     return { name: "LLM provider", ok: true, detail: provider };
   }
   return {
     name: "LLM provider",
     ok: false,
-    detail: "no agy or claude CLI on PATH and no key set — needed for --produce; cut+captions works without",
+    detail:
+      "no agy or claude CLI on PATH and no key set — needed for --produce; cut+captions works without",
     fix:
       "run `clipyk setup` (it can save a key for you), or " +
       "export ANTHROPIC_API_KEY or GEMINI_API_KEY (a .env file works — see README), " +

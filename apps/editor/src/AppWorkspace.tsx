@@ -170,7 +170,7 @@ const AppStageColumn: React.FC<AppStageProps> = ({ s, live, playerW, stageNeedsS
       if (updatedDoc) edits.load(updatedDoc);
     },
     async () => {
-      if (edits.dirty) await onSave();
+      if (edits.dirty) onSave();
     },
   );
   const targetSource: FeedbackTargetSource = {
@@ -575,12 +575,12 @@ const AppSidebarColumn: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   );
 };
 
-export const AppMainRow: React.FC<{ s: AppState; live: LiveProduction; playerW: number; stageNeedsScroll: boolean }> = ({
-  s,
-  live,
-  playerW,
-  stageNeedsScroll,
-}) => (
+export const AppMainRow: React.FC<{
+  s: AppState;
+  live: LiveProduction;
+  playerW: number;
+  stageNeedsScroll: boolean;
+}> = ({ s, live, playerW, stageNeedsScroll }) => (
   <div className="clipyk-workspace" style={mainRow}>
     {s.showTranscript ? <AppTranscriptColumn s={s} live={live} /> : null}
     <AppStageColumn s={s} live={live} playerW={playerW} stageNeedsScroll={stageNeedsScroll} />

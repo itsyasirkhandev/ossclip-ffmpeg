@@ -102,10 +102,11 @@ describe("reveal output (/api/reveal-output, 2026-08-18)", () => {
   });
 });
 
+const tmpRecentDir = (): Promise<string> => mkdtemp(join(tmpdir(), "clipyk-recent-"));
+
 describe("project open and switch (R17 §83)", () => {
   // Every test points `recentDir` at its own tmp dir — the suite must never
   // read or write the runner's real ~/.clipyk.
-  const tmpRecentDir = (): Promise<string> => mkdtemp(join(tmpdir(), "clipyk-recent-"));
 
   it("starts with NO workdir: production says so, and workdir endpoints 409", async () => {
     const server = await startEditServer(undefined, { port: 0, recentDir: await tmpRecentDir() });
@@ -232,13 +233,13 @@ describe("project open and switch (R17 §83)", () => {
   });
 });
 
-describe("GET /api/cleanup (cut review step 2, 2026-08-19)", () => {
-  const cleanupOf = async (url: string): Promise<{ status: number; cutlist: unknown[] }> => {
-    const res = await fetch(`${url}/api/cleanup`);
-    const body = (await res.json()) as { cutlist?: unknown[] };
-    return { status: res.status, cutlist: body.cutlist ?? [] };
-  };
+const cleanupOf = async (url: string): Promise<{ status: number; cutlist: unknown[] }> => {
+  const res = await fetch(`${url}/api/cleanup`);
+  const body = (await res.json()) as { cutlist?: unknown[] };
+  return { status: res.status, cutlist: body.cutlist ?? [] };
+};
 
+describe("GET /api/cleanup (cut review step 2, 2026-08-19)", () => {
   it("serves the labeled cutlist produce wrote into production.json", async () => {
     const dir = await fixtureWorkdir();
     const cutlist = [

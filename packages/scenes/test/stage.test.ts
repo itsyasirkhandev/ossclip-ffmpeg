@@ -63,12 +63,11 @@ describe("layoutSlots", () => {
         const tag = `${layout} (${name})`;
         expect(bandTop, tag).toBeGreaterThanOrEqual(safe.top);
         expect(bandBottom, tag).toBeLessThanOrEqual(1 - safe.bottom + 1e-9);
-        if (slots.graphic) {
-          const overlap =
-            Math.min(bandBottom, slots.graphic.y + slots.graphic.h) -
-            Math.max(bandTop, slots.graphic.y);
-          expect(overlap, `captions overlap graphic in ${tag}`).toBeLessThanOrEqual(0);
-        }
+        const overlap = slots.graphic
+          ? Math.min(bandBottom, slots.graphic.y + slots.graphic.h) -
+            Math.max(bandTop, slots.graphic.y)
+          : 0;
+        expect(overlap, `captions overlap graphic in ${tag}`).toBeLessThanOrEqual(0);
       }
     }
   });
@@ -138,9 +137,10 @@ describe("face-aware crop bias (FINDINGS §13/§19)", () => {
     for (const centerYFrac of [0.25, 0.3, 0.38, 0.45, 0.55]) {
       for (const sizeFrac of [0.15, 0.22, 0.3, 0.4]) {
         const { crown, headFits } = headInSlot(vtRect, { centerYFrac, sizeFrac });
-        if (headFits) {
-          expect(crown, `centre ${centerYFrac} size ${sizeFrac}`).toBeGreaterThanOrEqual(-1e-9);
-        }
+        expect(
+          headFits ? crown : 0,
+          `centre ${centerYFrac} size ${sizeFrac}`,
+        ).toBeGreaterThanOrEqual(-1e-9);
       }
     }
   });

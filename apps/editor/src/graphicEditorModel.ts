@@ -33,7 +33,10 @@ export const ADD_TYPE_COPY: Record<AddedOffered, { name: string; line: string }>
   TitleCard: { name: "Title card", line: "One big line of text" },
   StatCard: { name: "Stat", line: "A number with a short label" },
   RuleCard: { name: "Rule", line: "A short heading over the rule it introduces" },
-  StrikethroughReveal: { name: "Struck lines", line: "Up to four short lines that can be crossed out" },
+  StrikethroughReveal: {
+    name: "Struck lines",
+    line: "Up to four short lines that can be crossed out",
+  },
   BulletList: { name: "Bullet list", line: "Two to five short points" },
   FlowDiagram: { name: "Flow", line: "Two to five steps joined in a chain" },
   ChatMock: { name: "Chat", line: "Chat bubbles from a user and an agent" },
@@ -102,17 +105,15 @@ function propsIssue(component: AddedOffered, props: Record<string, unknown>): st
   return issue.path.length > 0 ? `${issue.path.join(".")}: ${issue.message}` : issue.message;
 }
 
-/** Raw schema validation error for raw add-form values, or null when valid. */
-function addFormIssue(component: AddedOffered, values: Record<string, unknown>): string | null {
-  return propsIssue(component, addFormProps(component, values));
-}
-
 /** The list or messages field for a component, or null if it has none. */
-export function listFieldOf(component: string): (AddFormField & { kind: "list" | "messages" }) | null {
+export function listFieldOf(
+  component: string,
+): (AddFormField & { kind: "list" | "messages" }) | null {
   if (!isAddedOffered(component)) return null;
   return (
     addFormFieldsFor(component).find(
-      (f): f is AddFormField & { kind: "list" | "messages" } => f.kind === "list" || f.kind === "messages",
+      (f): f is AddFormField & { kind: "list" | "messages" } =>
+        f.kind === "list" || f.kind === "messages",
     ) ?? null
   );
 }
@@ -122,25 +123,34 @@ const asString = (v: unknown): string | undefined => (typeof v === "string" ? v 
 /** Extracts the display/editable text of a list or message entry. */
 export function entryText(entry: unknown): string {
   if (typeof entry === "string") return entry;
-  if (entry !== null && typeof entry === "object") return asString((entry as Record<string, unknown>).text) ?? "";
+  if (entry !== null && typeof entry === "object")
+    return asString((entry as Record<string, unknown>).text) ?? "";
   return "";
 }
 
 /** Replaces an entry's text while preserving any sibling properties (`struck`, `from`, etc.). */
 export function withEntryText(entry: unknown, text: string): unknown {
-  if (entry !== null && typeof entry === "object" && !Array.isArray(entry)) return { ...entry, text };
+  if (entry !== null && typeof entry === "object" && !Array.isArray(entry))
+    return { ...entry, text };
   return text;
 }
 
-function listItemBlocker(list: readonly unknown[], one: string, plural: string, itemMax: number): string | null {
+const capitalize = (word: string): string => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`;
+
+function listItemBlocker(
+  list: readonly unknown[],
+  one: string,
+  plural: string,
+  itemMax: number,
+): string | null {
   const empty = list.filter((e) => entryText(e).trim() === "").length;
   if (empty > 0) {
-    return `${empty} ${empty === 1 ? `${one} needs` : `${plural} need`} text. Type it or delete the row.`;
+    const noun = empty === 1 ? `${one} needs` : `${plural} need`;
+    return `${empty} ${noun} text. Type it or delete the row.`;
   }
   const longIdx = list.findIndex((e) => entryText(e).length > itemMax);
   if (longIdx !== -1) {
-    const label = `${one[0]?.toUpperCase() ?? ""}${one.slice(1)}`;
-    return `${label} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${itemMax}).`;
+    return `${capitalize(one)} ${longIdx + 1} is too long (${entryText(list[longIdx]).length}/${itemMax}).`;
   }
   return null;
 }
@@ -166,9 +176,19 @@ function textFieldBlocker(label: string, max: number, value: unknown): string | 
   return null;
 }
 
-function numberFieldBlocker(label: string, min: number, max: number, value: unknown): string | null {
-  const valid = typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
-  return valid ? null : `${label} needs a whole number from ${min} to ${max}.`;
+function isIntInRange(value: unknown, min: number, max: number): boolean {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+function numberFieldBlocker(
+  label: string,
+  min: number,
+  max: number,
+  value: unknown,
+): string | null {
+  return isIntInRange(value, min, max)
+    ? null
+    : `${label} needs a whole number from ${min} to ${max}.`;
 }
 
 function scalarFieldBlocker(
@@ -188,7 +208,10 @@ function scalarFieldBlocker(
  * Human-readable reason the primary Save/Add button is disabled, or null when
  * all fields and the raw registry schema are satisfied.
  */
-export function saveBlocker(component: AddedOffered, props: Record<string, unknown>): string | null {
+export function saveBlocker(
+  component: AddedOffered,
+  props: Record<string, unknown>,
+): string | null {
   for (const field of addFormFieldsFor(component)) {
     const value = props[field.key];
     const err =
@@ -280,11 +303,17 @@ export function appendListItem(state: ModalState): ModalState {
 }
 
 function sameArrayValue(a: unknown, b: unknown): boolean {
-  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => sameValue(v, b[i]));
+  return (
+    Array.isArray(a) &&
+    Array.isArray(b) &&
+    a.length === b.length &&
+    a.every((v, i) => sameValue(v, b[i]))
+  );
 }
 
 function sameRecordValue(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
-  const definedKeys = (r: Record<string, unknown>) => Object.keys(r).filter((k) => r[k] !== undefined);
+  const definedKeys = (r: Record<string, unknown>) =>
+    Object.keys(r).filter((k) => r[k] !== undefined);
   const ka = definedKeys(a);
   return ka.length === definedKeys(b).length && ka.every((k) => sameValue(a[k], b[k]));
 }
@@ -319,7 +348,8 @@ export function saveFor(opened: ModalState, now: ModalState): GraphicEditorSave 
   const clearKeys = Object.keys(opened.props).filter(
     (key) => opened.props[key] !== undefined && now.props[key] === undefined,
   );
-  const timing = now.timing !== undefined && !sameValue(now.timing, opened.timing) ? now.timing : undefined;
+  const timing =
+    now.timing !== undefined && !sameValue(now.timing, opened.timing) ? now.timing : undefined;
   if (Object.keys(props).length === 0 && clearKeys.length === 0 && timing === undefined) {
     return null;
   }
@@ -356,7 +386,10 @@ export function wordOutputStart(word: Word, map: TimeMap): number | null {
 }
 
 /** Indices of transcript words whose source start lies in `[window.srcStart, window.srcEnd)`. */
-export function windowWords(words: readonly Word[], window: { srcStart: number; srcEnd: number }): number[] {
+export function windowWords(
+  words: readonly Word[],
+  window: { srcStart: number; srcEnd: number },
+): number[] {
   const out: number[] = [];
   words.forEach((w, i) => {
     if (w.start >= window.srcStart && w.start < window.srcEnd) out.push(i);
@@ -395,7 +428,8 @@ export function whenRowPin(
   cueEndSec: number,
 ): { srcStart: number; srcEnd: number } | null {
   const at = wordOutputStart(word, liveMap);
-  if (at === null) throw new Error(`graphic editor: "${word.text}" is cut, so nothing can start on it`);
+  if (at === null)
+    throw new Error(`graphic editor: "${word.text}" is cut, so nothing can start on it`);
   const minOut = prevGraphicEndSec === null ? -Infinity : prevGraphicEndSec + SCENE_GAP_SEC;
   const outStart = Math.max(at - ENTRY_LEAD_SEC, minOut);
   const srcStart = Math.max(liveMap.toSource(outStart), keptSpanStart);
@@ -493,7 +527,9 @@ function windowFromCueAnchor(
   if (anchor === undefined || words === null) return null;
   const first = words[anchor.startWord];
   const last = words[anchor.endWord];
-  return first && last && last.end > first.start ? { srcStart: first.start, srcEnd: last.end } : null;
+  return first && last && last.end > first.start
+    ? { srcStart: first.start, srcEnd: last.end }
+    : null;
 }
 
 function windowFromLiveClock(
@@ -555,6 +591,10 @@ export function editModalInput(args: {
 }
 
 /** Returns true when an open graphic editor modal has nothing to display and should close. */
-export function graphicModalStale(mode: "add" | "edit", hasLive: boolean, editable: boolean): boolean {
+export function graphicModalStale(
+  mode: "add" | "edit",
+  hasLive: boolean,
+  editable: boolean,
+): boolean {
   return !hasLive || (mode === "edit" && !editable);
 }

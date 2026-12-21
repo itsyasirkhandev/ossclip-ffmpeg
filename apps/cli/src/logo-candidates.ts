@@ -44,7 +44,11 @@ function isAttrNameStop(c: string | undefined): boolean {
   return c === undefined || isAttrSpace(c) || c === "=" || c === ">" || c === "/";
 }
 
-function readQuotedAttrValue(html: string, from: number, quote: string): { value: string; next: number } {
+function readQuotedAttrValue(
+  html: string,
+  from: number,
+  quote: string,
+): { value: string; next: number } {
   const endQ = html.indexOf(quote, from + 1);
   if (endQ === -1) return { value: html.slice(from + 1), next: html.length };
   return { value: html.slice(from + 1, endQ), next: endQ + 1 };
@@ -63,7 +67,10 @@ function readAttrValue(html: string, from: number): { value: string; next: numbe
   return readUnquotedAttrValue(html, i);
 }
 
-function readOneAttribute(html: string, from: number): { attr: string; value: string; next: number } {
+function readOneAttribute(
+  html: string,
+  from: number,
+): { attr: string; value: string; next: number } {
   let i = from;
   while (!isAttrNameStop(html[i])) i++;
   const attr = html.slice(from, i).toLowerCase();
@@ -73,7 +80,10 @@ function readOneAttribute(html: string, from: number): { attr: string; value: st
   return { attr, value: val.value, next: val.next };
 }
 
-function readAttributes(html: string, from: number): { attrs: Map<string, string>; end: number; selfClosing: boolean } {
+function readAttributes(
+  html: string,
+  from: number,
+): { attrs: Map<string, string>; end: number; selfClosing: boolean } {
   const attrs = new Map<string, string>();
   let i = from;
   let selfClosing = false;
@@ -89,7 +99,8 @@ function readAttributes(html: string, from: number): { attrs: Map<string, string
     }
     const parsed = readOneAttribute(html, i);
     i = parsed.next;
-    if (parsed.attr !== "" && !attrs.has(parsed.attr)) attrs.set(parsed.attr, decodeEntities(parsed.value));
+    if (parsed.attr !== "" && !attrs.has(parsed.attr))
+      attrs.set(parsed.attr, decodeEntities(parsed.value));
     selfClosing = false;
   }
   return { attrs, end: html.length, selfClosing };
@@ -200,7 +211,8 @@ const isIco = (url: string): boolean => new URL(url).pathname.toLowerCase().ends
  * largest, because it scales to any overlay size. Undeclared is 0.
  */
 function iconRank(url: string, sizes: string | undefined, type: string | undefined): number {
-  if (type?.toLowerCase().includes("svg") || new URL(url).pathname.toLowerCase().endsWith(".svg")) return Infinity;
+  if (type?.toLowerCase().includes("svg") || new URL(url).pathname.toLowerCase().endsWith(".svg"))
+    return Infinity;
   let best = 0;
   for (const token of (sizes ?? "").toLowerCase().split(/\s+/)) {
     if (token === "any") return Infinity;
@@ -212,9 +224,10 @@ function iconRank(url: string, sizes: string | undefined, type: string | undefin
 
 /** Ranked largest first; `sort` is stable, so equal ranks keep document order. */
 const byRank = (items: { url: string; rank: number }[]): string[] =>
-  [...items].sort((a, b) => b.rank - a.rank).map((x) => x.url);
+  [...items].toSorted((a, b) => b.rank - a.rank).map((x) => x.url);
 
-const relTokens = (tag: StartTag): string[] => (tag.attrs.get("rel") ?? "").toLowerCase().split(/\s+/);
+const relTokens = (tag: StartTag): string[] =>
+  (tag.attrs.get("rel") ?? "").toLowerCase().split(/\s+/);
 
 /**
  * Candidate image URLs for `name` from its homepage, in the spec's order
@@ -299,17 +312,21 @@ export function manifestUrl(html: string, pageUrl: string): string | undefined {
  * manifest.
  */
 const ManifestSchema = z.object({ icons: z.array(z.unknown()) });
-const ManifestIconSchema = z.object({ src: z.string(), sizes: z.string().optional(), type: z.string().optional() });
+const ManifestIconSchema = z.object({
+  src: z.string(),
+  sizes: z.string().optional(),
+  type: z.string().optional(),
+});
 
 /** A web app manifest's icon URLs, largest first (SVG largest), resolved against `manifestUrl`. */
-export function manifestIcons(json: unknown, manifestUrl: string): string[] {
+export function manifestIcons(json: unknown, baseManifestUrl: string): string[] {
   const manifest = ManifestSchema.safeParse(json);
   if (!manifest.success) return [];
   const icons: { url: string; rank: number }[] = [];
   for (const raw of manifest.data.icons) {
     const icon = ManifestIconSchema.safeParse(raw);
     if (!icon.success) continue;
-    const url = resolveHttp(icon.data.src, manifestUrl);
+    const url = resolveHttp(icon.data.src, baseManifestUrl);
     if (url === undefined || isIco(url)) continue;
     icons.push({ url, rank: iconRank(url, icon.data.sizes, icon.data.type) });
   }

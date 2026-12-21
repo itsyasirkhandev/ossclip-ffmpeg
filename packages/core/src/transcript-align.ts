@@ -67,7 +67,8 @@ function subdivideWindow(start: number, end: number, tokens: readonly string[]):
   const out: Word[] = [];
   let cursor = start;
   for (let i = 0; i < tokens.length; i++) {
-    const next = i === tokens.length - 1 ? safeEnd : cursor + duration * (weights[i]! / totalWeight);
+    const next =
+      i === tokens.length - 1 ? safeEnd : cursor + duration * (weights[i]! / totalWeight);
     out.push({
       text: tokens[i]!,
       start: roundMs(cursor),
@@ -87,7 +88,9 @@ function validateSpanEdits(sorted: readonly TranscriptSpanEdit[], wordCount: num
       );
     }
     if (cur.endIndex < cur.startIndex) {
-      throw new Error(`Transcript span edit endIndex (${cur.endIndex}) < startIndex (${cur.startIndex})`);
+      throw new Error(
+        `Transcript span edit endIndex (${cur.endIndex}) < startIndex (${cur.startIndex})`,
+      );
     }
     const prev = i > 0 ? sorted[i - 1]! : null;
     if (prev && cur.startIndex <= prev.endIndex) {
@@ -117,7 +120,9 @@ export function applyTranscriptSpanEdits(
   edits: readonly TranscriptSpanEdit[],
   options?: { language?: string },
 ): Transcript {
-  const sorted = [...edits].sort((a, b) => a.startIndex - b.startIndex || a.endIndex - b.endIndex);
+  const sorted = [...edits].toSorted(
+    (a, b) => a.startIndex - b.startIndex || a.endIndex - b.endIndex,
+  );
   validateSpanEdits(sorted, baseline.words.length);
 
   const outWords: Word[] = [];

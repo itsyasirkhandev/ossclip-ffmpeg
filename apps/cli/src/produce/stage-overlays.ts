@@ -115,10 +115,15 @@ function matchOrCarryOverlays(args: {
   }
   const library = loadLibrary();
   if (library.length === 0) {
-    return { overlayPlan: undefined as ProductionOverlays | undefined, matchDrops: [] as { entryId: string; word: number }[] };
+    return {
+      overlayPlan: undefined as ProductionOverlays | undefined,
+      matchDrops: [] as { entryId: string; word: number }[],
+    };
   }
   const at = transcript.words.map((w) => map.mapWord(w));
-  const words = transcript.words.map((w, i) => (at[i] ? { ...w, start: at[i]!.start, end: at[i]!.end } : w));
+  const words = transcript.words.map((w, i) =>
+    at[i] ? { ...w, start: at[i].start, end: at[i].end } : w,
+  );
   const guards = overlayRematchGuards(undefined, overrideDoc.overlays, transcript.words, map);
   const matched = matchLibrary(words, library, { kept: (i) => at[i] !== null, ...guards });
   let overlayPlan: ProductionOverlays | undefined;
@@ -144,7 +149,18 @@ async function fetchLogoSuggestionsForRun(args: {
   phases: PhaseTimer;
   markLlm: (active: boolean) => void;
 }): Promise<LogoSuggestion[]> {
-  const { opts, work, provider, transcript, map, appliedOverlays, loadLibrary, priorSuggestions, phases, markLlm } = args;
+  const {
+    opts,
+    work,
+    provider,
+    transcript,
+    map,
+    appliedOverlays,
+    loadLibrary,
+    priorSuggestions,
+    phases,
+    markLlm,
+  } = args;
   const words = transcript.words;
   const keptWord = words.map((w) => map.mapWord(w) !== null);
   const kept = (i: number): boolean => keptWord[i] === true;
@@ -153,7 +169,9 @@ async function fetchLogoSuggestionsForRun(args: {
     words: new Set(appliedOverlays.placements.map((pl) => pl.word)),
     names: appliedOverlays.entries.filter((e) => usedEntryIds.has(e.id)).flatMap((e) => e.names),
   };
-  const libraryNames = loadLibrary().flatMap((e) => e.names).sort();
+  const libraryNames = loadLibrary()
+    .flatMap((e) => e.names)
+    .toSorted();
   const flagsKey = logoFlagsCacheKey({
     promptVersion: LOGO_FINDER_PROMPT_VERSION,
     words: words.flatMap((w, i) => (kept(i) ? [`${i}: ${w.text}`] : [])),
@@ -166,7 +184,9 @@ async function fetchLogoSuggestionsForRun(args: {
     flags = validateLogoFlags(raw, words, kept, covered).flags;
   } else {
     markLlm(true);
-    const fresh = await phases.time("llm", () => generateLogoFlags(provider, words, kept, libraryNames, covered));
+    const fresh = await phases.time("llm", () =>
+      generateLogoFlags(provider, words, kept, libraryNames, covered),
+    );
     markLlm(false);
     await writeFile(flagsCache, JSON.stringify(fresh.raw, null, 2));
     flags = fresh.flags;
@@ -218,7 +238,10 @@ async function runLogoFinderStep(args: {
         inLlmCall = active;
       },
     });
-    return { logoSuggestions, logoFinderLine: formatLogoFinderLine({ suggestions: logoSuggestions }) };
+    return {
+      logoSuggestions,
+      logoFinderLine: formatLogoFinderLine({ suggestions: logoSuggestions }),
+    };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : String(e)).split("\n", 1)[0]!.trim();
     const skipped = inLlmCall ? `the LLM call failed: ${reason}` : `the finder failed: ${reason}`;
@@ -262,7 +285,8 @@ function createOverlaySoundResolver(sfxOn: boolean) {
   const resolveSound = (soundId: string) => {
     if (overlaySounds === undefined) {
       const lib = loadSfxLibrary({ includeBundled: true });
-      if (!sfxOn) for (const issue of lib.issues) console.log(`  ⚠ sfx pack ${issue.pack}: ${issue.issue}`);
+      if (!sfxOn)
+        for (const issue of lib.issues) console.log(`  ⚠ sfx pack ${issue.pack}: ${issue.issue}`);
       overlaySounds = lib.sounds;
     }
     const found = overlaySounds.find((x) => x.id === soundId);
@@ -323,11 +347,28 @@ function resolveAndFilterOverlayCues(args: {
   sfxAllIssues: SfxValidationIssue[];
   overlayWarn: (w: string) => void;
 }) {
-  const { opts, work, renderPublicDirPath, appliedOverlays, loadLibrary, sfxOn, transcript, map, captionLines, sceneCues, textRegions, overrideDoc, frame, overlayWarn } = args;
+  const {
+    work,
+    renderPublicDirPath,
+    appliedOverlays,
+    loadLibrary,
+    sfxOn,
+    transcript,
+    map,
+    frame,
+    overlayWarn,
+  } = args;
   const usedIds = new Set(appliedOverlays.placements.map((pl) => pl.entryId));
   const toStage = appliedOverlays.entries.filter((e) => usedIds.has(e.id));
-  const workCopyMissing = toStage.some((e) => !existsSync(join(work, ...overlayStagedFile(e).split("/"))));
-  const stage = stageOverlayFiles(toStage, workCopyMissing ? loadLibrary() : [], work, renderPublicDirPath);
+  const workCopyMissing = toStage.some(
+    (e) => !existsSync(join(work, ...overlayStagedFile(e).split("/"))),
+  );
+  const stage = stageOverlayFiles(
+    toStage,
+    workCopyMissing ? loadLibrary() : [],
+    work,
+    renderPublicDirPath,
+  );
   for (const i of stage.issues) overlayWarn(i);
 
   const soundResolver = createOverlaySoundResolver(sfxOn);
@@ -351,8 +392,15 @@ function resolveAndFilterOverlayCues(args: {
     );
   }
   const overlayCues = resolved.cues.filter((c) => !noRoom.has(c.id));
-  const overlaySoundCues = resolved.soundCues.filter((c) => c.overlayId === undefined || !noRoom.has(c.overlayId));
-  const spaced = dropSfxNearOverlayPops(args.sfxCues, overlaySoundCues, args.sfxCuePlacements, args.sfxAllIssues);
+  const overlaySoundCues = resolved.soundCues.filter(
+    (c) => c.overlayId === undefined || !noRoom.has(c.overlayId),
+  );
+  const spaced = dropSfxNearOverlayPops(
+    args.sfxCues,
+    overlaySoundCues,
+    args.sfxCuePlacements,
+    args.sfxAllIssues,
+  );
   return {
     overlayCues,
     overlaySoundCues,
@@ -367,7 +415,8 @@ function mergeOverlayPlanWithSuggestions(
   logoSuggestions: LogoSuggestion[] | undefined,
 ): ProductionOverlays | undefined {
   const { suggestions: _carried, ...matchedPlan } = overlayPlan ?? { entries: [], placements: [] };
-  if (logoSuggestions && logoSuggestions.length > 0) return { ...matchedPlan, suggestions: logoSuggestions };
+  if (logoSuggestions && logoSuggestions.length > 0)
+    return { ...matchedPlan, suggestions: logoSuggestions };
   return overlayPlan ? matchedPlan : undefined;
 }
 
@@ -384,14 +433,22 @@ function finalizeSfxCuesAndStage(args: {
 }) {
   let sfxLine: string | undefined;
   if (args.sfxPlan) {
-    sfxLine = formatSfxAccounting(args.sfxCues.length, args.sfxPlanned, args.sfxPlan.level, args.sfxAllIssues);
+    sfxLine = formatSfxAccounting(
+      args.sfxCues.length,
+      args.sfxPlanned,
+      args.sfxPlan.level,
+      args.sfxAllIssues,
+    );
     console.log(`▸ ${sfxLine}`);
   }
   const sfxCues =
     args.overlaySoundCues.length > 0
-      ? [...args.sfxCues, ...args.overlaySoundCues].sort((a, b) => a.atSec - b.atSec)
+      ? [...args.sfxCues, ...args.overlaySoundCues].toSorted((a, b) => a.atSec - b.atSec)
       : args.sfxCues;
-  stageSfxSounds([...args.sfxSounds, ...(args.overlaySounds ?? [])], sfxCues, [args.renderPublicDirPath, args.work]);
+  stageSfxSounds([...args.sfxSounds, ...(args.overlaySounds ?? [])], sfxCues, [
+    args.renderPublicDirPath,
+    args.work,
+  ]);
   return { sfxCues, sfxLine };
 }
 
@@ -437,9 +494,32 @@ export async function runOverlaysAndSfxStage(args: {
   watermark: boolean;
   phases: PhaseTimer;
 }) {
-  const { opts, work, renderPublicDirPath, provider, sfxOn, sfxPlan, sfxSounds, overrideDoc, transcript, map, captionLines, sceneCues, textRegions, frame, phases } = args;
+  const {
+    opts,
+    work,
+    renderPublicDirPath,
+    provider,
+    sfxOn,
+    sfxPlan,
+    sfxSounds,
+    overrideDoc,
+    transcript,
+    map,
+    captionLines,
+    sceneCues,
+    textRegions,
+    frame,
+    phases,
+  } = args;
   let { sfxCues, sfxCuePlacements, sfxAllIssues, sfxPlanned } = resolveSfxStageCues({
-    sfxPlan, sfxSounds, sfxIssues: args.sfxIssues, sfxPlanned: args.sfxPlanned, overrideDoc, transcript, map, sceneCues,
+    sfxPlan,
+    sfxSounds,
+    sfxIssues: args.sfxIssues,
+    sfxPlanned: args.sfxPlanned,
+    overrideDoc,
+    transcript,
+    map,
+    sceneCues,
   });
 
   const overlayWarnings: string[] = [];
@@ -457,7 +537,14 @@ export async function runOverlaysAndSfxStage(args: {
     return overlayLibrary;
   };
 
-  let { overlayPlan, matchDrops } = matchOrCarryOverlays({ opts, work, transcript, map, overrideDoc, loadLibrary });
+  let { overlayPlan, matchDrops } = matchOrCarryOverlays({
+    opts,
+    work,
+    transcript,
+    map,
+    overrideDoc,
+    loadLibrary,
+  });
   const appliedOverlays = applyOverlayOverrides(overlayPlan, overrideDoc.overlays);
   logOverlayDrops(appliedOverlays, matchDrops, overlayLibrary, transcript, overlayWarn);
 
@@ -468,27 +555,64 @@ export async function runOverlaysAndSfxStage(args: {
   if (appliedOverlays.placements.length > 0) {
     ({ overlayCues, overlaySoundCues, overlaySounds, overlayIssues, sfxCues, sfxAllIssues } =
       resolveAndFilterOverlayCues({
-        opts, work, renderPublicDirPath, appliedOverlays, loadLibrary, sfxOn,
-        transcript, map, captionLines, sceneCues, textRegions, overrideDoc, frame,
-        captionTheme: args.captionTheme, faceBox: args.faceBox, content: args.content, watermark: args.watermark,
-        sfxCues, sfxCuePlacements, sfxAllIssues, overlayWarn,
+        opts,
+        work,
+        renderPublicDirPath,
+        appliedOverlays,
+        loadLibrary,
+        sfxOn,
+        transcript,
+        map,
+        captionLines,
+        sceneCues,
+        textRegions,
+        overrideDoc,
+        frame,
+        captionTheme: args.captionTheme,
+        faceBox: args.faceBox,
+        content: args.content,
+        watermark: args.watermark,
+        sfxCues,
+        sfxCuePlacements,
+        sfxAllIssues,
+        overlayWarn,
       }));
   }
 
   let overlayLine: string | undefined;
   if (appliedOverlays.placements.length > 0 || overlayWarnings.length > 0) {
-    overlayLine = formatOverlayAccounting(appliedOverlays, overlayCues, overlayIssues, matchDrops.length);
+    overlayLine = formatOverlayAccounting(
+      appliedOverlays,
+      overlayCues,
+      overlayIssues,
+      matchDrops.length,
+    );
     console.log(`▸ ${overlayLine}`);
   }
 
   const { logoSuggestions, logoFinderLine } = await runLogoFinderStep({
-    opts, work, provider, transcript, map, appliedOverlays, loadLibrary, phases,
+    opts,
+    work,
+    provider,
+    transcript,
+    map,
+    appliedOverlays,
+    loadLibrary,
+    phases,
   });
   console.log(`▸ ${logoFinderLine}`);
   overlayPlan = mergeOverlayPlanWithSuggestions(overlayPlan, logoSuggestions);
 
   const finalSfx = finalizeSfxCuesAndStage({
-    sfxPlan, sfxCues, sfxPlanned, sfxAllIssues, overlaySoundCues, sfxSounds, overlaySounds, renderPublicDirPath, work,
+    sfxPlan,
+    sfxCues,
+    sfxPlanned,
+    sfxAllIssues,
+    overlaySoundCues,
+    sfxSounds,
+    overlaySounds,
+    renderPublicDirPath,
+    work,
   });
 
   return {

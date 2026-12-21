@@ -7,10 +7,9 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
-  rmSync,
   statSync,
 } from "node:fs";
-import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, extname, join, resolve } from "node:path";
 import {
   isParkedOverrideKey,
   isPlainTakeKey,
@@ -404,7 +403,8 @@ export function layoutSlotAspects(frame: {
  * without a produce run.
  */
 export function orphanEditLine(id: string): string {
-  if (!isParkedOverrideKey(id)) return `  ⚠ edit for ${id} dropped — the plan no longer has that scene`;
+  if (!isParkedOverrideKey(id))
+    return `  ⚠ edit for ${id} dropped — the plan no longer has that scene`;
   const base = parkedOverrideBaseKey(id);
   return base.includes("@") && isPlainTakeKey(base)
     ? `  ⚠ edit for ${base} is parked — its split moved to a piece that already has an edit`
@@ -422,4 +422,3 @@ export async function preflight(bin: string, hint: string): Promise<void> {
     }
   }
 }
-

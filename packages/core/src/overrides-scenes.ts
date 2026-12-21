@@ -88,7 +88,10 @@ export function isPlainTakeKey(key: string): boolean {
  * migrated doc: a plain take or its half, or a kept cleanup block or its half.
  */
 export function isLookPieceKey(id: string): boolean {
-  return !isParkedOverrideKey(id) && (plainTakeOrdinal(id) !== null || /^take-kept-\d+$/.test(splitRootId(id)));
+  return (
+    !isParkedOverrideKey(id) &&
+    (plainTakeOrdinal(id) !== null || /^take-kept-\d+$/.test(splitRootId(id)))
+  );
 }
 
 /** The ids of the splits whose take halves own their framing. */
@@ -98,7 +101,9 @@ export function ownFramingSplitIds(splits: readonly Split[]): Set<string> {
 
 function ownsTakeFraming(id: string, ownFraming: ReadonlySet<string> | undefined): boolean {
   const at = id.indexOf("@");
-  return ownFraming !== undefined && at !== -1 && isPlainTakeKey(id) && ownFraming.has(id.slice(at + 1));
+  return (
+    ownFraming !== undefined && at !== -1 && isPlainTakeKey(id) && ownFraming.has(id.slice(at + 1))
+  );
 }
 
 function withoutFraming<T extends Pick<SceneCue, "video" | "pip">>(cue: T): T {
@@ -380,7 +385,7 @@ function findBestAnchoredCue(
   return anchored
     .map((c) => ({ c, ov: wordOverlap(stored, c.anchor) }))
     .filter((x) => x.ov > 0)
-    .sort(
+    .toSorted(
       (a, b) =>
         b.ov - a.ov ||
         Number(b.c.id === rootId) - Number(a.c.id === rootId) ||
@@ -427,9 +432,15 @@ function classifySceneOverrideEntry(
   parks: ParkedSceneEntry[],
   rekeys: Map<string, SceneClaim[]>,
 ): void {
-  if (isAddedKey(key)) { scenes[key] = entry; return; }
+  if (isAddedKey(key)) {
+    scenes[key] = entry;
+    return;
+  }
   const stored = entry.anchor;
-  if (!stored) { scenes[key] = entry; return; }
+  if (!stored) {
+    scenes[key] = entry;
+    return;
+  }
   const { isParked, rootId, suffix, parkKey } = parseOverrideKeyParts(key);
   const current = anchored.find((c) => c.id === rootId);
   if (!isParked && current && wordOverlap(stored, current.anchor) > 0) {
@@ -465,7 +476,7 @@ function resolveRekeyContenders(
     }
     return;
   }
-  const [winner, ...losers] = [...contenders].sort((a, b) => b.ov - a.ov);
+  const [winner, ...losers] = [...contenders].toSorted((a, b) => b.ov - a.ov);
   scenes[newKey] = winner!.entry;
   notes.push(
     winner!.key.endsWith(PARKED_SUFFIX)
@@ -482,10 +493,7 @@ function resolveRekeyContenders(
   }
 }
 
-export function remapSceneOverrides(
-  doc: OverrideDoc,
-  cues: readonly SceneCue[],
-): SceneRemapResult {
+export function remapSceneOverrides(doc: OverrideDoc, cues: readonly SceneCue[]): SceneRemapResult {
   const anchored = cues.filter(
     (c): c is AnchoredCue => c.anchor !== undefined && !c.id.includes("@") && !isAddedKey(c.id),
   );
@@ -510,4 +518,3 @@ export function remapSceneOverrides(
   }
   return { doc: { ...doc, scenes }, notes };
 }
-

@@ -2,14 +2,12 @@ import { resolve } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod/v4";
 import {
-  AUDIO_ENHANCE_PRESETS,
   AudioEnhancePresetSchema,
   CAPTION_THEME_IDS,
   COVER_STYLE_IDS,
   CaptionThemeIdSchema,
   CoverStyleIdSchema,
   CleanupLevelSchema,
-  COVER_MAX_WORDS,
   REDACTION_STYLES,
   RESOLUTION_CHOICES,
   ResolutionChoiceSchema,
@@ -61,7 +59,10 @@ export function registerProduceOptions(cmd: Command): Command {
     .option("--cleanup <level>", "exact | light | standard | aggressive | tight", "standard")
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--no-render", "stop after writing production.json / render props")
-    .option("--plan-only", "alias for --no-render: write render-props.json and scene assets without rendering")
+    .option(
+      "--plan-only",
+      "alias for --no-render: write render-props.json and scene assets without rendering",
+    )
     .option(
       "--mezzanine",
       "re-encode a dense-keyframe mezzanine file before rendering (default: off)",
@@ -86,7 +87,7 @@ export function registerProduceOptions(cmd: Command): Command {
     .option(
       "--resolution <height>",
       "output height: 1080 (default), 1440, 2160, or auto (keep what the source has, " +
-        "capped at 2160). Config key: \"resolution\"",
+        'capped at 2160). Config key: "resolution"',
       (v: string) => {
         // Parse, never coerce (CLAUDE.md): a typo'd `--resolution 2610` must
         // not silently render 1080p, and `Number()` on "auto" is NaN.
@@ -101,7 +102,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--crf <value>",
-      "video quality CRF (Constant Rate Factor, 0–51). Lower means higher quality. Default: 18 (visually near-lossless). Config key: \"crf\"",
+      'video quality CRF (Constant Rate Factor, 0–51). Lower means higher quality. Default: 18 (visually near-lossless). Config key: "crf"',
       (v: string) => {
         const n = Number.parseInt(v.trim(), 10);
         if (!Number.isFinite(n) || n < 0 || n > 51) {
@@ -112,7 +113,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--preset <preset>",
-      "x264 encoding preset (ultrafast | veryfast | fast | medium | slow | slower | veryslow). Default: veryfast. Config key: \"ffmpegPreset\"",
+      'x264 encoding preset (ultrafast | veryfast | fast | medium | slow | slower | veryslow). Default: veryfast. Config key: "ffmpegPreset"',
     )
     .option("--produce", "run the LLM producer brain to plan title cards & graphics", false)
     .option(
@@ -141,12 +142,12 @@ export function registerProduceOptions(cmd: Command): Command {
       // UNDEFINED so the config's `sfx` key can supply it — a `false` default
       // here would make every run's flag beat the config it was written for.
       "place sound effects from the bundled pack (and any pack in ~/.clipyk/sfx) " +
-        "on the beats the producer planned. Requires --produce. Config key: \"sfx\"",
+        'on the beats the producer planned. Requires --produce. Config key: "sfx"',
     )
     .option(
       "--sfx-level <level>",
       "how much sound design: subtle | normal (default) | meme (unlocks the " +
-        "meme-tagged sounds). Implies --sfx. Config key: \"sfxLevel\"",
+        'meme-tagged sounds). Implies --sfx. Config key: "sfxLevel"',
       (v: string) => {
         // Parse, never coerce (CLAUDE.md): a typo'd `--sfx-level mem` must not
         // silently fall back to `normal` — the level decides whether a vine
@@ -162,7 +163,7 @@ export function registerProduceOptions(cmd: Command): Command {
     )
     .option(
       "--audio-enhance <preset>",
-      "clean and enhance speech audio: off (default) | clean (remove background hiss & mic rumble) | studio (denoise + de-ess + presence boost). Config key: \"audioEnhance\"",
+      'clean and enhance speech audio: off (default) | clean (remove background hiss & mic rumble) | studio (denoise + de-ess + presence boost). Config key: "audioEnhance"',
       (v: string) => {
         const parsed = AudioEnhancePresetSchema.safeParse(v.trim());
         if (!parsed.success) {
@@ -174,7 +175,10 @@ export function registerProduceOptions(cmd: Command): Command {
       },
     )
     .addOption(
-      new Option("--library-dir <dir>", "internal: overlay library folder (default ~/.clipyk/library)").hideHelp(),
+      new Option(
+        "--library-dir <dir>",
+        "internal: overlay library folder (default ~/.clipyk/library)",
+      ).hideHelp(),
     )
     .option(
       "--llm <provider>",
@@ -203,12 +207,27 @@ export function registerProduceOptions(cmd: Command): Command {
       'who is on camera, e.g. "Ahsan, host of Code with Ahsan" — helps repair recognise mangled names',
     )
     .option("--scenes <path>", "hand-authored scenes JSON (Scene[]) — no LLM in the loop")
-    .option("--no-llm", "disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation)")
-    .option("--screen-plan <path>", "deterministic screen-plan.json (zooms, spotlights, PII/secret redactions)")
-    .option("--chapters <path>", "deterministic chapters.json for YouTube chapters & chunk boundaries")
+    .option(
+      "--no-llm",
+      "disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation)",
+    )
+    .option(
+      "--screen-plan <path>",
+      "deterministic screen-plan.json (zooms, spotlights, PII/secret redactions)",
+    )
+    .option(
+      "--chapters <path>",
+      "deterministic chapters.json for YouTube chapters & chunk boundaries",
+    )
     .option("--cuts <path>", "deterministic cut-review JSON (approve/veto candidate cuts)")
-    .option("--caption-choreography <path>", "deterministic caption-choreography.json (phrases + word emphasis) — no LLM in the loop")
-    .option("--sfx-plan <path>", "deterministic sfx-plan.json (level + placements) — no LLM in the loop")
+    .option(
+      "--caption-choreography <path>",
+      "deterministic caption-choreography.json (phrases + word emphasis) — no LLM in the loop",
+    )
+    .option(
+      "--sfx-plan <path>",
+      "deterministic sfx-plan.json (level + placements) — no LLM in the loop",
+    )
     .option(
       "--no-repair",
       "skip the ASR mishearing repair pass (captions then show the raw transcription)",
@@ -263,7 +282,10 @@ export function registerProduceOptions(cmd: Command): Command {
         "(set it once with watermark: true in ~/.clipyk/config.json)",
     )
     .option("--no-watermark", "no wordmark, even when the config turns it on")
-    .option("--no-caption-retime", "time captions from the transcript's stamps instead of re-timing them on the cut audio (one extra whisper pass)")
+    .option(
+      "--no-caption-retime",
+      "time captions from the transcript's stamps instead of re-timing them on the cut audio (one extra whisper pass)",
+    )
     // Same tri-state shape as --watermark above (positive declared first so
     // commander's default stays undefined = "not typed"): the config's
     // `coverInVideo` key supplies the default (resolveCoverInVideo), and a
@@ -391,7 +413,11 @@ export function registerProduceOptions(cmd: Command): Command {
         "any motion crops the head. Per-scene control stays in the editor (autoZoom)",
     )
     .option("--cover <path>", "write the cover image to <path>, e.g. --cover reel.cover.jpg")
-    .option("--cover-style <style>", 'cover layout style: banner (default) | pill (config key: "coverStyle")', coverStyleFlag)
+    .option(
+      "--cover-style <style>",
+      'cover layout style: banner (default) | pill (config key: "coverStyle")',
+      coverStyleFlag,
+    )
     .option(
       "--cover-text-reset",
       "use this run's generated cover headline even if `clipyk cover --text` set one — " +
@@ -409,8 +435,12 @@ export function registerProduceOptions(cmd: Command): Command {
       "--review",
       "produce without rendering, then open the editor to review the cut before rendering once",
     )
-    .option("--editor-port <n>", "port for the editor started by --open-editor",
-      (v) => Number.parseInt(v, 10), 5174)
+    .option(
+      "--editor-port <n>",
+      "port for the editor started by --open-editor",
+      (v) => Number.parseInt(v, 10),
+      5174,
+    )
     // No default: undefined = "not typed" is what lets the config's
     // renderConcurrency (and then the cpus-2 guess) supply the value —
     // resolveRenderConcurrency owns the precedence. Recorded runs need nothing
@@ -466,12 +496,12 @@ export function registerProduceOptions(cmd: Command): Command {
     .option(
       "--redact-text <text>",
       "literal secret text to redact in addition to built-in patterns (repeatable; commas preserved)",
-      (val: string, prev: string[] = []) => [...prev, val],
+      (val: string, prev: string[]) => [...prev, val],
     )
     .option(
       "--redact-pattern <regex>",
       "custom regular expression to redact in addition to built-in patterns (repeatable)",
-      (val: string, prev: string[] = []) => {
+      (val: string, prev: string[]) => {
         try {
           compileRedactPattern(val);
         } catch (err) {
@@ -492,11 +522,14 @@ function resolveAspectFlag(raw: unknown): "16:9" | "original" | "9:16" {
 function parseValidatedProduceEnums(opts: Record<string, any>) {
   return {
     cleanup: CleanupLevelSchema.parse(opts.cleanup),
-    provider: typeof opts.llm === "string"
-      ? z.enum(["antigravity", "claude", "claude-cli", "gemini", "mock"]).parse(opts.llm)
-      : undefined,
+    provider:
+      typeof opts.llm === "string"
+        ? z.enum(["antigravity", "claude", "claude-cli", "gemini", "mock"]).parse(opts.llm)
+        : undefined,
     llmEffort: opts.llmEffort ? z.enum(["low", "medium", "high"]).parse(opts.llmEffort) : undefined,
-    forceComponent: opts.forceComponent ? SceneComponentIdSchema.parse(opts.forceComponent) : undefined,
+    forceComponent: opts.forceComponent
+      ? SceneComponentIdSchema.parse(opts.forceComponent)
+      : undefined,
     sourceFit: z.enum(["cover", "contain"]).parse(opts.sourceFit),
     sort: z.enum(["name", "mtime"]).parse(opts.sort),
   };
@@ -509,11 +542,19 @@ function resolveOptionalPath(value: unknown): string | undefined {
 export function parseProduceCommandOpts(
   opts: Record<string, any>,
   command: Command,
-): { produceOpts: ProduceOptions; render: boolean; openEditor: boolean | undefined; aspect: "16:9" | "original" | "9:16" } {
+): {
+  produceOpts: ProduceOptions;
+  render: boolean;
+  openEditor: boolean | undefined;
+  aspect: "16:9" | "original" | "9:16";
+} {
   const enums = parseValidatedProduceEnums(opts);
   const { whisperLanguage, whisperBackend, groq } = parseWhisperFlags(opts);
   const sortExplicit = command.getOptionValueSource("sort") === "cli";
-  const jumpCuts = jumpCutsFlag(opts.addJumpCuts, command.getOptionValueSource("jumpCuts") === "cli");
+  const jumpCuts = jumpCutsFlag(
+    opts.addJumpCuts,
+    command.getOptionValueSource("jumpCuts") === "cli",
+  );
   const renderRequested = opts.planOnly === true ? false : opts.render;
   const { render, openEditor } = reviewFlag(opts.review === true, renderRequested, opts.openEditor);
   const aspect = resolveAspectFlag(opts.aspect);

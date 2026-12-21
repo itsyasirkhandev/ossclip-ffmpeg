@@ -171,7 +171,7 @@ describe("carveKeptTakes — the head-hole case (live drive 2026-08-26)", () => 
 describe("carveKeptTakes: a user cut overlapping a kept range (AMA reel, 2026-11-30)", () => {
   const cutMap = new TimeMap([
     { srcIn: 0, srcOut: 4, kind: "keep" },
-    { srcIn: 4, srcOut: 5.5, kind: "remove", reason: "user" } as Segment,
+    { srcIn: 4, srcOut: 5.5, kind: "remove", reason: "user" },
     { srcIn: 5.5, srcOut: 10, kind: "keep" },
   ]);
 
@@ -192,7 +192,7 @@ describe("carveKeptTakes: a user cut overlapping a kept range (AMA reel, 2026-11
   it("still reports a kept range the cut removed entirely", () => {
     const gone = new TimeMap([
       { srcIn: 0, srcOut: 4, kind: "keep" },
-      { srcIn: 4, srcOut: 8, kind: "remove", reason: "user" } as Segment,
+      { srcIn: 4, srcOut: 8, kind: "remove", reason: "user" },
       { srcIn: 8, srcOut: 10, kind: "keep" },
     ]);
     const { cues, reports } = carveKeptTakes(

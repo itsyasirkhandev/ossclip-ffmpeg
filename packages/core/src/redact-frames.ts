@@ -145,22 +145,22 @@ export function selectChangedFrameIndices(
   if (totalFrames === 0) return [];
 
   const maxSamples = Math.max(1, Math.floor(opts.maxSamples ?? DEFAULT_MAX_SAMPLES));
-  const picked = scanChangedFrames(grayBuf, totalFrames, frameTimes, createDiffGrid(width, height), {
-    mad: opts.madThreshold ?? 0.8,
-    tileMad: opts.tileMadThreshold ?? 4.0,
-    minIntervalSec: opts.minIntervalSec ?? 0,
-  });
+  const picked = scanChangedFrames(
+    grayBuf,
+    totalFrames,
+    frameTimes,
+    createDiffGrid(width, height),
+    {
+      mad: opts.madThreshold ?? 0.8,
+      tileMad: opts.tileMadThreshold ?? 4.0,
+      minIntervalSec: opts.minIntervalSec ?? 0,
+    },
+  );
   return picked.length <= maxSamples ? picked : thinIndicesUniformly(picked, maxSamples);
 }
 
 export function readPngDimensions(buf: Buffer): { width: number; height: number } | null {
-  if (
-    buf.length < 24 ||
-    buf[0] !== 0x89 ||
-    buf[1] !== 0x50 ||
-    buf[2] !== 0x4e ||
-    buf[3] !== 0x47
-  ) {
+  if (buf.length < 24 || buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4e || buf[3] !== 0x47) {
     return null;
   }
   const width = buf.readUInt32BE(16);
@@ -169,7 +169,7 @@ export function readPngDimensions(buf: Buffer): { width: number; height: number 
 }
 
 export async function listPngFiles(dir: string): Promise<string[]> {
-  return (await readdir(dir)).filter((f) => f.endsWith(".png")).sort();
+  return (await readdir(dir)).filter((f) => f.endsWith(".png")).toSorted();
 }
 
 export async function sampleDiffKeyframes(args: {
@@ -191,11 +191,16 @@ export async function sampleDiffKeyframes(args: {
   ].join(",");
 
   const diffRes = await run(args.ffmpegPath, [
-    "-v", "info",
-    "-i", args.videoPath,
-    "-vf", diffVf,
-    "-f", "rawvideo",
-    "-y", diffGrayPath,
+    "-v",
+    "info",
+    "-i",
+    args.videoPath,
+    "-vf",
+    diffVf,
+    "-f",
+    "rawvideo",
+    "-y",
+    diffGrayPath,
   ]);
   if (!existsSync(diffGrayPath)) return [];
 
@@ -217,11 +222,16 @@ export async function sampleDiffKeyframes(args: {
   ].join(",");
 
   await run(args.ffmpegPath, [
-    "-v", "error",
-    "-i", args.videoPath,
-    "-vf", extractVf,
-    "-fps_mode", "vfr",
-    "-y", join(args.tmpDir, "frame-%06d.png"),
+    "-v",
+    "error",
+    "-i",
+    args.videoPath,
+    "-vf",
+    extractVf,
+    "-fps_mode",
+    "vfr",
+    "-y",
+    join(args.tmpDir, "frame-%06d.png"),
   ]);
   return selected.map((idx) => allTimes[idx]!);
 }
@@ -233,15 +243,16 @@ export async function sampleFixedRateFrames(args: {
   effectiveFps: number;
   cropVf?: string;
 }): Promise<string[]> {
-  const vfParts = [
-    ...(args.cropVf ? [args.cropVf] : []),
-    `fps=${args.effectiveFps.toFixed(4)}`,
-  ];
+  const vfParts = [...(args.cropVf ? [args.cropVf] : []), `fps=${args.effectiveFps.toFixed(4)}`];
   await run(args.ffmpegPath, [
-    "-v", "error",
-    "-i", args.videoPath,
-    "-vf", vfParts.join(","),
-    "-y", join(args.tmpDir, "frame-%06d.png"),
+    "-v",
+    "error",
+    "-i",
+    args.videoPath,
+    "-vf",
+    vfParts.join(","),
+    "-y",
+    join(args.tmpDir, "frame-%06d.png"),
   ]);
   return listPngFiles(args.tmpDir);
 }

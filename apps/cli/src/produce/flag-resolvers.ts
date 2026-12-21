@@ -1,5 +1,4 @@
-import { createHash } from "node:crypto";
-import { basename, extname, isAbsolute, join } from "node:path";
+import { extname, join } from "node:path";
 import {
   AudioEnhancePreset,
   AudioEnhancePresetSchema,
@@ -7,7 +6,6 @@ import {
   COVER_STYLE_IDS,
   CaptionThemeIdSchema,
   CoverStyleIdSchema,
-  CONFIG_DIR,
   REDACTION_STYLES,
   RedactionStyleSchema,
   RESOLUTION_CHOICES,
@@ -24,7 +22,7 @@ import {
   type ResolvedRedaction,
   type SfxLevel,
 } from "@clipyk/core";
-import { artifactPath, expandHome } from "../paths";
+import { artifactPath } from "../paths";
 
 export function resolveWatermark(
   flag: boolean | undefined,
@@ -220,7 +218,9 @@ export function resolveProductionCaptionTheme(p: {
   };
 }
 
-export function logCaptionThemeResolution(res: ReturnType<typeof resolveProductionCaptionTheme>): void {
+export function logCaptionThemeResolution(
+  res: ReturnType<typeof resolveProductionCaptionTheme>,
+): void {
   if (res.warning) console.log(res.warning);
   if (res.theme === "default") return;
   const note =
@@ -378,7 +378,7 @@ export function compileRedactPattern(raw: string): RegExp {
     return new RegExp(raw);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    throw new Error(`--redact-pattern invalid regex "${raw}": ${msg}`);
+    throw new Error(`--redact-pattern invalid regex "${raw}": ${msg}`, { cause: err });
   }
 }
 

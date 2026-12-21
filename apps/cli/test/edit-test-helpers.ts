@@ -19,7 +19,7 @@ async function tryStartSafeEphemeral(
 }
 
 export const startTestEditServer = (async (...args: Parameters<typeof startEditServerActual>) => {
-  const opts = args[1] as { port?: number } | undefined;
+  const opts = args[1];
   if (opts?.port !== 0) return startEditServerActual(...args);
   let lastErr: unknown;
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -33,8 +33,12 @@ export const startTestEditServer = (async (...args: Parameters<typeof startEditS
 export const CLIP_CONTENT = "not-a-real-video";
 export const SHARED_RECENTS = join(tmpdir(), "clipyk-test-recents");
 
-export const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3]);
-export const SVG = Buffer.from(`<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`);
+export const PNG = Buffer.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 1, 2, 3,
+]);
+export const SVG = Buffer.from(
+  `<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>`,
+);
 
 export async function fixtureWorkdir(prefix = "clipyk-edit-"): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
@@ -46,7 +50,11 @@ export async function fixtureWorkdir(prefix = "clipyk-edit-"): Promise<string> {
   return dir;
 }
 
-export async function recordCommand(dir: string, code: string, args: string[] = ["produce"]): Promise<void> {
+export async function recordCommand(
+  dir: string,
+  code: string,
+  args: string[] = ["produce"],
+): Promise<void> {
   await writeFile(join(dir, "recorded.cjs"), code);
   await writeFile(
     join(dir, "command.json"),
@@ -60,7 +68,9 @@ export async function recordCommand(dir: string, code: string, args: string[] = 
   );
 }
 
-export async function awaitRenderExit(url: string): Promise<{ exitCode: number | null; lines: string[] }> {
+export async function awaitRenderExit(
+  url: string,
+): Promise<{ exitCode: number | null; lines: string[] }> {
   let status = { running: true, exitCode: null as number | null, lines: [] as string[] };
   for (let i = 0; i < 50 && (status.running || status.exitCode === null); i++) {
     await new Promise((r) => setTimeout(r, 100));
@@ -82,7 +92,12 @@ export async function writeLibrary(
   await writeFile(
     join(lib, "library.json"),
     JSON.stringify({
-      entries: entries.map((e) => ({ id: e.id, file: `${e.id}.${e.ext ?? "png"}`, names: e.names, kind: "logo" })),
+      entries: entries.map((e) => ({
+        id: e.id,
+        file: `${e.id}.${e.ext ?? "png"}`,
+        names: e.names,
+        kind: "logo",
+      })),
     }),
   );
 }

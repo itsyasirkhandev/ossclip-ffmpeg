@@ -130,8 +130,11 @@ export function planFolderConcat(
 ): string[] {
   const byName = (a: ConcatEntry, b: ConcatEntry): number =>
     a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
-  const cmp = sort === "name" ? byName : (a: ConcatEntry, b: ConcatEntry) => a.mtimeMs - b.mtimeMs || byName(a, b);
-  return [...entries].sort(cmp).map((e) => e.name);
+  const cmp =
+    sort === "name"
+      ? byName
+      : (a: ConcatEntry, b: ConcatEntry) => a.mtimeMs - b.mtimeMs || byName(a, b);
+  return [...entries].toSorted(cmp).map((e) => e.name);
 }
 
 /**
@@ -163,7 +166,7 @@ export function planFolderConcat(
  */
 export function folderManifestKey(entries: readonly ConcatEntry[], sort: "name" | "mtime"): string {
   const canonical = [...entries]
-    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
     .map((e) => ({ name: e.name, size: e.size, mtimeMs: e.mtimeMs }));
   return JSON.stringify({ sort, entries: canonical });
 }
@@ -289,7 +292,7 @@ export async function probeClipsWithAudioGuard<T extends { hasAudio: boolean }>(
   concurrency = 8,
 ): Promise<T[]> {
   if (names.length === 0) return [];
-  const results: (T | undefined)[] = new Array(names.length);
+  const results: (T | undefined)[] = Array.from({ length: names.length });
   return await new Promise<T[]>((resolveAll, rejectAll) => {
     let nextIndex = 0;
     let settledCount = 0;
@@ -310,43 +313,44 @@ export async function probeClipsWithAudioGuard<T extends { hasAudio: boolean }>(
       Promise.resolve()
         .then(() => probeOne(name, i))
         .then(
-        (result) => {
-          if (finished) return;
-          results[i] = result;
-          settledCount++;
-          if (!result.hasAudio) {
-            const settled: Array<{ name: string; hasAudio: boolean }> = [];
-            for (let j = 0; j < names.length; j++) {
-              const r = results[j];
-              const n = names[j];
-              if (r !== undefined && n !== undefined) settled.push({ name: n, hasAudio: r.hasAudio });
+          (result) => {
+            if (finished) return;
+            results[i] = result;
+            settledCount++;
+            if (!result.hasAudio) {
+              const settled: Array<{ name: string; hasAudio: boolean }> = [];
+              for (let j = 0; j < names.length; j++) {
+                const r = results[j];
+                const n = names[j];
+                if (r !== undefined && n !== undefined)
+                  settled.push({ name: n, hasAudio: r.hasAudio });
+              }
+              const failure = evaluateAudioProbes(settled, names.length);
+              // Never null here — the result that brought us into this branch
+              // lacks audio — but throwing through the pure function keeps one
+              // single source of truth for the verdict.
+              if (failure !== null) {
+                finished = true;
+                rejectAll(new Error(audioGuardMessage(failure)));
+              }
+              return;
             }
-            const failure = evaluateAudioProbes(settled, names.length);
-            // Never null here — the result that brought us into this branch
-            // lacks audio — but throwing through the pure function keeps one
-            // single source of truth for the verdict.
-            if (failure !== null) {
+            if (settledCount === names.length) {
               finished = true;
-              rejectAll(new Error(audioGuardMessage(failure)));
+              resolveAll(results as T[]);
+            } else {
+              launch();
             }
-            return;
-          }
-          if (settledCount === names.length) {
+          },
+          (err: unknown) => {
+            // A probe that FAILS (e.g. `no video stream in <path>`) propagates
+            // as-is, same as the Promise.all it replaced — an error naming the
+            // file, not a silent skip (folder-input-brief.md).
+            if (finished) return;
             finished = true;
-            resolveAll(results as T[]);
-          } else {
-            launch();
-          }
-        },
-        (err: unknown) => {
-          // A probe that FAILS (e.g. `no video stream in <path>`) propagates
-          // as-is, same as the Promise.all it replaced — an error naming the
-          // file, not a silent skip (folder-input-brief.md).
-          if (finished) return;
-          finished = true;
-          rejectAll(err instanceof Error ? err : new Error(String(err)));
-        },
-      );
+            rejectAll(err instanceof Error ? err : new Error(String(err)));
+          },
+        );
     };
     const initial = Math.min(concurrency, names.length);
     for (let k = 0; k < initial; k++) launch();
@@ -379,7 +383,11 @@ type ConcatManifest = z.infer<typeof ConcatManifestSchema>;
  * by a hash collision or a folder mutated mid-run — this is what catches
  * either without trusting the hash alone.
  */
-function manifestStillValid(manifest: ConcatManifest, sort: "name" | "mtime", current: readonly ConcatEntry[]): boolean {
+function manifestStillValid(
+  manifest: ConcatManifest,
+  sort: "name" | "mtime",
+  current: readonly ConcatEntry[],
+): boolean {
   if (manifest.sort !== sort) return false;
   if (manifest.entries.length !== current.length) return false;
   const byName = new Map(manifest.entries.map((e) => [e.name, e]));
@@ -410,7 +418,10 @@ export interface FolderListing {
  * entirely and never counted — they are not a folder content decision the
  * user made, so reporting them as "non-video files ignored" would be noise.
  */
-async function isRegularOrLinkedFile(folder: string, d: { name: string; isFile(): boolean; isSymbolicLink(): boolean }): Promise<boolean> {
+async function isRegularOrLinkedFile(
+  folder: string,
+  d: { name: string; isFile(): boolean; isSymbolicLink(): boolean },
+): Promise<boolean> {
   if (d.isFile()) return true;
   if (!d.isSymbolicLink()) return false;
   try {
@@ -429,8 +440,14 @@ export async function listFolderVideos(folder: string): Promise<FolderListing> {
     if (d.name.startsWith(".") || !(await isRegularOrLinkedFile(folder, d))) continue;
     const dot = d.name.lastIndexOf(".");
     const ext = dot >= 0 ? d.name.slice(dot + 1).toLowerCase() : "";
-    if (!VIDEO_EXTENSION_SET.has(ext)) { nonVideoCount++; continue; }
-    if (isClipykOutputName(d.name)) { clipykOutputCount++; continue; }
+    if (!VIDEO_EXTENSION_SET.has(ext)) {
+      nonVideoCount++;
+      continue;
+    }
+    if (isClipykOutputName(d.name)) {
+      clipykOutputCount++;
+      continue;
+    }
     const st = await stat(join(folder, d.name));
     entries.push({ name: d.name, mtimeMs: st.mtimeMs, size: st.size });
   }
@@ -511,11 +528,22 @@ export async function concatFolder(
     await run(tools.ffmpegPath, [
       "-y",
       ...inputArgs,
-      "-filter_complex", filter,
-      "-map", "[outv]",
-      "-map", "[outa]",
-      "-c:v", "libx264", "-preset", "medium", "-crf", "18",
-      "-c:a", "aac", "-b:a", "192k",
+      "-filter_complex",
+      filter,
+      "-map",
+      "[outv]",
+      "-map",
+      "[outa]",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "medium",
+      "-crf",
+      "18",
+      "-c:a",
+      "aac",
+      "-b:a",
+      "192k",
       partial,
     ]);
     await rename(partial, outPath);

@@ -54,7 +54,11 @@ function inferEdgePadSec(
   gapSec: number,
   explicitEdgePadSec: number | undefined,
 ): number {
-  if (explicitEdgePadSec !== undefined && Number.isFinite(explicitEdgePadSec) && explicitEdgePadSec >= 0) {
+  if (
+    explicitEdgePadSec !== undefined &&
+    Number.isFinite(explicitEdgePadSec) &&
+    explicitEdgePadSec >= 0
+  ) {
     return explicitEdgePadSec;
   }
   const minDiff = minFrameInterval(collectUniqueFrameTimes(validFrames));
@@ -76,8 +80,8 @@ function closeExpiredTracks(
   }
 }
 
-function findBestTrackIndex<T extends { rect: RedactionRect; style?: RedactionStyle }>(
-  tracks: readonly T[],
+function findBestTrackIndex(
+  tracks: readonly { rect: RedactionRect; style?: RedactionStyle }[],
   rect: RedactionRect,
   style: RedactionStyle | undefined,
   iouThreshold: number,
@@ -132,7 +136,7 @@ export function mergeDetectionFrames(
 
   const validFrames = frames
     .filter((f) => Number.isFinite(f.tSec) && f.tSec >= 0)
-    .sort((a, b) => a.tSec - b.tSec);
+    .toSorted((a, b) => a.tSec - b.tSec);
   if (validFrames.length === 0) return [];
 
   const edgePad = inferEdgePadSec(validFrames, gapSec, opts.edgePadSec);
@@ -146,7 +150,7 @@ export function mergeDetectionFrames(
     }
   }
 
-  const all = [...closed, ...open].sort(
+  const all = [...closed, ...open].toSorted(
     (a, b) => a.firstT - b.firstT || a.rect.y - b.rect.y || a.rect.x - b.rect.x,
   );
   return all.map((t, idx) => ({
@@ -236,7 +240,13 @@ function stepKeyframeTracks(
       prev.rect = unionRect(prev.rect, rect);
       nextActive.push(prev);
     } else {
-      nextActive.push({ srcStart: segStart, srcEnd: segEnd, rect, style: cur.style, label: cur.label });
+      nextActive.push({
+        srcStart: segStart,
+        srcEnd: segEnd,
+        rect,
+        style: cur.style,
+        label: cur.label,
+      });
     }
   }
 
@@ -281,11 +291,13 @@ export function coalesceKeyframeRedactions(
 
   const sorted = frames
     .filter((f) => Number.isFinite(f.tSec) && f.tSec >= 0)
-    .sort((a, b) => a.tSec - b.tSec);
+    .toSorted((a, b) => a.tSec - b.tSec);
   if (sorted.length === 0) return [];
 
   const totalDur =
-    Number.isFinite(durationSec) && durationSec > 0 ? durationSec : sorted[sorted.length - 1]!.tSec + 0.5;
+    Number.isFinite(durationSec) && durationSec > 0
+      ? durationSec
+      : sorted[sorted.length - 1]!.tSec + 0.5;
   const finished: ActiveKeyTrack[] = [];
   let active: ActiveKeyTrack[] = [];
 
@@ -307,7 +319,7 @@ export function coalesceKeyframeRedactions(
     );
   }
 
-  const all = [...finished, ...active].sort(
+  const all = [...finished, ...active].toSorted(
     (a, b) => a.srcStart - b.srcStart || a.rect.y - b.rect.y || a.rect.x - b.rect.x,
   );
   return bridgeStationaryFlicker(all, iouThreshold).map((t, idx) => ({

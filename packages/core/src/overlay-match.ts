@@ -67,7 +67,8 @@ const POSSESSIVE = /['’][sS]$/u;
  * `“GDE’s”` both land on `GDE`. A plural "GDEs" stays "GDEs" — no stemming.
  */
 export function normalizeMatchToken(text: string): string {
-  const stripEdges = (t: string): string => t.replace(LEADING_PUNCTUATION, "").replace(TRAILING_PUNCTUATION, "");
+  const stripEdges = (t: string): string =>
+    t.replace(LEADING_PUNCTUATION, "").replace(TRAILING_PUNCTUATION, "");
   return stripEdges(stripEdges(text.trim()).replace(POSSESSIVE, ""));
 }
 
@@ -140,7 +141,12 @@ function prepareSpoken(words: readonly MatchWord[], kept?: (i: number) => boolea
 }
 
 /** Does `name` occur starting at kept position `p`, with none of its words already claimed? */
-function matchesAt(spoken: Spoken, p: number, name: CompiledName, claimed?: ReadonlySet<number>): boolean {
+function matchesAt(
+  spoken: Spoken,
+  p: number,
+  name: CompiledName,
+  claimed?: ReadonlySet<number>,
+): boolean {
   const side = name.exactCase ? spoken.exact : spoken.lower;
   if (p + name.tokens.length > side.length) return false;
   return name.tokens.every((t, k) => side[p + k] === t && !claimed?.has(p + k));
@@ -153,12 +159,15 @@ function matchesAt(spoken: Spoken, p: number, name: CompiledName, claimed?: Read
  * a fall-forward that claimed differently from the matcher could land on a
  * word a fresh match never would.
  */
-function claimWalk(spoken: Spoken, entries: readonly MatchEntry[]): { p: number; entryIndex: number }[] {
+function claimWalk(
+  spoken: Spoken,
+  entries: readonly MatchEntry[],
+): { p: number; entryIndex: number }[] {
   const names = entries
     .flatMap((e, ei) => e.names.map((n) => compileName(n, ei)))
     .filter((n): n is CompiledName => n !== null)
     // Array.prototype.sort is stable, so equal-length names keep library order.
-    .sort((a, b) => b.tokens.length - a.tokens.length || b.chars - a.chars);
+    .toSorted((a, b) => b.tokens.length - a.tokens.length || b.chars - a.chars);
   const claimed = new Set<number>();
   const hits: { p: number; entryIndex: number }[] = [];
   for (let p = 0; p < spoken.index.length; p++) {
@@ -216,7 +225,7 @@ export function matchLibrary(
   let lastStart = -Infinity;
   const ordered = [...firstAt.entries()]
     .filter(([ei]) => !opts.skipEntryIds?.has(entries[ei]!.id))
-    .sort((a, b) => a[1] - b[1]);
+    .toSorted((a, b) => a[1] - b[1]);
   for (const [ei, p] of ordered) {
     const entryId = entries[ei]!.id;
     const word = spoken.index[p]!;
@@ -253,7 +262,10 @@ export function mentionsOf(
   others: readonly { readonly names: readonly string[] }[] = [],
 ): number[] {
   const spoken = prepareSpoken(words, kept);
-  const entries: MatchEntry[] = [{ id: "", names }, ...others.map((o) => ({ id: "", names: o.names }))];
+  const entries: MatchEntry[] = [
+    { id: "", names },
+    ...others.map((o) => ({ id: "", names: o.names })),
+  ];
   return claimWalk(spoken, entries)
     .filter((h) => h.entryIndex === 0)
     .map((h) => spoken.index[h.p]!);

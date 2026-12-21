@@ -58,7 +58,7 @@ export const ScreenshotFrame: React.FC<{
           >
             {[0.9, 0.75, 0.85, 0.6, 0.8, 0.5].map((w, i) => (
               <div
-                key={i}
+                key={w}
                 style={{
                   height: 22,
                   width: `${w * 100}%`,

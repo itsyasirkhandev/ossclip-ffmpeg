@@ -15,8 +15,12 @@ import type { Segment, Word } from "../src/schema";
 
 const w = (text: string, start: number, end: number): Word => ({ text, start, end });
 const keep = (srcIn: number, srcOut: number): Segment => ({ srcIn, srcOut, kind: "keep" });
-const cut = (srcIn: number, srcOut: number): Segment =>
-  ({ srcIn, srcOut, kind: "remove", reason: "silence" }) as Segment;
+const cut = (srcIn: number, srcOut: number): Segment => ({
+  srcIn,
+  srcOut,
+  kind: "remove",
+  reason: "silence",
+});
 
 /** Source 0..10, silence 4..6 removed: two kept spans. */
 const map = new TimeMap([keep(0, 4), cut(4, 6), keep(6, 10)]);
@@ -116,14 +120,14 @@ describe("retimeWords", () => {
   });
 });
 
-describe("retimeWords with the cutlist (which words the cut really leaves audible)", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({
-    srcIn,
-    srcOut,
-    kind: "remove",
-    reason: "user",
-  });
+const userCut = (srcIn: number, srcOut: number): Segment => ({
+  srcIn,
+  srcOut,
+  kind: "remove",
+  reason: "user",
+});
 
+describe("retimeWords with the cutlist (which words the cut really leaves audible)", () => {
   it("restores a word whisper stamped inside a removed silence when the cut's decode hears it", () => {
     // ATS take, 2026-12-03: "For" collapsed to 6.35–6.37, inside the silence
     // removed at 6.30–10.25; it is spoken at 10.3, with "those of you".
@@ -229,13 +233,6 @@ describe("retimeWords with the cutlist (which words the cut really leaves audibl
 });
 
 describe("retimeWords: where the two listens disagree (unheard / uncaptioned)", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({
-    srcIn,
-    srcOut,
-    kind: "remove",
-    reason: "user",
-  });
-
   it("lists a captioned word the decode has no match for, and decode words nobody claimed", () => {
     // ATS take near 1:25: the cut's decode heard "Generic" before "AI" and
     // spelt "slopes" as "slops".
@@ -307,12 +304,6 @@ describe("retimeWords: where the two listens disagree (unheard / uncaptioned)", 
 });
 
 describe("retimeWords: a phrase the transcript doubles across a cut", () => {
-  const userCut = (srcIn: number, srcOut: number): Segment => ({
-    srcIn,
-    srcOut,
-    kind: "remove",
-    reason: "user",
-  });
   // ATS take with the new intro: the discarded attempt's "And similarly," was
   // stamped BEFORE the long silence, on audio the cut keeps; the rest of the
   // attempt is in the user cut. The cut plays "And similarly," once.
@@ -530,7 +521,7 @@ describe("coverageSatisfies", () => {
   });
 
   it("tells a decode of exactly this cut from one of an earlier, larger cut", () => {
-    const file: CaptionTimesFile = {
+    const timesFile: CaptionTimesFile = {
       version: CAPTION_TIMES_VERSION,
       model: "small.en",
       coverage: [
@@ -539,11 +530,11 @@ describe("coverageSatisfies", () => {
       ],
       decoded: [],
     };
-    expect(coverageIsExact(file, map)).toBe(true);
+    expect(coverageIsExact(timesFile, map)).toBe(true);
     // The same decode after a trim: still usable, no longer exact.
     const trimmed = new TimeMap([keep(0, 3), cut(3, 6), keep(6, 10)]);
-    expect(coverageSatisfies(file, trimmed, "small.en")).toBe(true);
-    expect(coverageIsExact(file, trimmed)).toBe(false);
+    expect(coverageSatisfies(timesFile, trimmed, "small.en")).toBe(true);
+    expect(coverageIsExact(timesFile, trimmed)).toBe(false);
   });
 
   it("re-runs on a different model or file version", () => {

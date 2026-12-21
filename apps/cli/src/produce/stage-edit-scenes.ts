@@ -41,7 +41,6 @@ import {
 } from "./fs-helpers";
 import type { MediaTools, ProduceOptions } from "./types";
 
-
 async function readPriorTimeMap(work: string): Promise<TimeMap | null> {
   const priorRenderProps = join(work, "render-props.json");
   if (!existsSync(priorRenderProps)) return null;
@@ -66,7 +65,9 @@ function backfillSplitSources(
     return { ...sp, src: Math.round(map.toSource(sp.at) * 1000) / 1000 };
   });
   if (!splitSrcResolved) return { overrideDoc, splitSrcResolved: false };
-  console.log(`▸ anchored ${withSrc.filter((sp) => sp.src !== undefined).length} split(s) to source time`);
+  console.log(
+    `▸ anchored ${withSrc.filter((sp) => sp.src !== undefined).length} split(s) to source time`,
+  );
   return { overrideDoc: { ...overrideDoc, splits: withSrc }, splitSrcResolved: true };
 }
 
@@ -93,10 +94,13 @@ function applyLoggedCleanupChoices(
   }
   const nextCutlist = applyCleanupChoices(cutlist, cleanup);
   const nextMap = new TimeMap(nextCutlist);
-  if (cleanupVetoed.length > 0) console.log(cleanupChoicesLine(cleanupVetoed, nextMap.outputDuration));
+  if (cleanupVetoed.length > 0)
+    console.log(cleanupChoicesLine(cleanupVetoed, nextMap.outputDuration));
   if (cleanupDismissed.length > 0) {
     const sec = cleanupDismissed.reduce((sum, seg) => sum + (seg.srcOut - seg.srcIn), 0);
-    console.log(`▸ dismissed ${cleanupDismissed.length} marker(s) — ${sec.toFixed(1)}s kept as footage`);
+    console.log(
+      `▸ dismissed ${cleanupDismissed.length} marker(s) — ${sec.toFixed(1)}s kept as footage`,
+    );
   }
   return { cutlist: nextCutlist, map: nextMap, cleanupVetoed, cleanupDismissed };
 }
@@ -146,7 +150,9 @@ function formatFaceStatusLine(
   sourceFit: ProduceOptions["sourceFit"],
 ): string {
   if (faceBox) {
-    const rotated = faceBox.framesRotated ? `, ${faceBox.framesRotated} recovered by tilt sweep` : "";
+    const rotated = faceBox.framesRotated
+      ? `, ${faceBox.framesRotated} recovered by tilt sweep`
+      : "";
     return (
       `▸ face at ${(faceBox.centerYFrac * 100).toFixed(0)}% down the frame, ` +
       `${(faceBox.sizeFrac * 100).toFixed(0)}% tall (${faceBox.framesDetected}/${faceBox.framesSampled} frames${rotated})`
@@ -167,7 +173,9 @@ function logFramingPlanStatus(
 ): boolean {
   if (!framingPlan) return false;
   if (framingPlan.ok) {
-    console.log(`▸ framing: ${framingPlan.segments.length} windows rendered from props (no re-encode)`);
+    console.log(
+      `▸ framing: ${framingPlan.segments.length} windows rendered from props (no re-encode)`,
+    );
     return false;
   }
   const why = [
@@ -201,17 +209,38 @@ export async function measureFaceAndRouteText(args: {
   map: TimeMap;
   assembled: Parameters<typeof routeAroundSourceText>[0];
 }) {
-  const { opts, tools, input, work, sourceProbe, detection, cropVf, framingPlan, frame, landscape, map, assembled } = args;
+  const {
+    opts,
+    tools,
+    input,
+    work,
+    sourceProbe,
+    detection,
+    cropVf,
+    framingPlan,
+    frame,
+    landscape,
+    map,
+    assembled,
+  } = args;
   const fitFallback = logFramingPlanStatus(framingPlan, detection.timeline.length);
   const contentRect: ContentRect = detection.uniform ?? {
-    x: 0, y: 0, w: sourceProbe.width, h: sourceProbe.height, full: true,
+    x: 0,
+    y: 0,
+    w: sourceProbe.width,
+    h: sourceProbe.height,
+    full: true,
   };
   const content = { width: contentRect.w, height: contentRect.h };
-  const mezzanineWillBuild = Boolean(opts.mezzanine);
+  const mezzanineWillBuild = opts.mezzanine;
 
   const faceSamples = 9;
   const faceSampleAnim = isInteractive()
-    ? new StageAnimator("FACE POSITIONING", `Sampling ${faceSamples} frames for speaker eye-line & crop framing...`, "render").start()
+    ? new StageAnimator(
+        "FACE POSITIONING",
+        `Sampling ${faceSamples} frames for speaker eye-line & crop framing...`,
+        "render",
+      ).start()
     : null;
   const faceBox = await measureFace(tools, input, sourceProbe.duration, {
     cacheDir: work,
@@ -231,7 +260,11 @@ export async function measureFaceAndRouteText(args: {
   }
 
   const sourceText = opts.sourceIsEdited
-    ? await scanSourceText(tools, input, sourceProbe.duration, { cacheDir: work, assumeEdited: true, cropVf })
+    ? await scanSourceText(tools, input, sourceProbe.duration, {
+        cacheDir: work,
+        assumeEdited: true,
+        cropVf,
+      })
     : { regions: [], assumed: false, framesSampled: 0 };
   if (sourceText.regions.length > 0) {
     console.log(
@@ -248,14 +281,24 @@ export async function measureFaceAndRouteText(args: {
   });
   const routed = routeAroundSourceText(assembled, textRegions, frame);
   logRoutedScenes(routed, landscape);
-  return { fitFallback, contentRect, content, mezzanineWillBuild, faceBox, sourceText, textRegions, routed };
+  return {
+    fitFallback,
+    contentRect,
+    content,
+    mezzanineWillBuild,
+    faceBox,
+    sourceText,
+    textRegions,
+    routed,
+  };
 }
 
 function logRoutedScenes(
   routed: ReturnType<typeof routeAroundSourceText>,
   landscape: boolean,
 ): void {
-  for (const r of routed.relayouts) console.log(`  ▸ scene ${r.id}: ${r.from} → ${r.to} (source text in the way)`);
+  for (const r of routed.relayouts)
+    console.log(`  ▸ scene ${r.id}: ${r.from} → ${r.to} (source text in the way)`);
   for (const m of routed.moved) {
     console.log(
       `  ▸ scene ${m.id}: graphic moved into the free band at ` +
@@ -263,7 +306,9 @@ function logRoutedScenes(
     );
   }
   for (const o of routed.overlaid) {
-    console.log(`  ▸ scene ${o.id}: ${o.from} → ${o.to} (no room clear of the video — moved to ${o.to})`);
+    console.log(
+      `  ▸ scene ${o.id}: ${o.from} → ${o.to} (no room clear of the video — moved to ${o.to})`,
+    );
   }
   for (const s of routed.skipped) console.log(`  ⚠ scene ${s.id} skipped: ${s.reason}`);
   if (!landscape) return;
@@ -287,14 +332,18 @@ function stripInvalidCtaKeywords(
     delete (holder.props as Record<string, unknown>).keyword;
     ctaRejections.push({ sceneId: holder.id, keyword: kw, reason });
   }
-  for (const r of [...new Map(ctaRejections.map((x) => [x.keyword, x])).values()]) {
+  for (const r of new Map(ctaRejections.map((x) => [x.keyword, x])).values()) {
     console.log(`  ⚠ CTA keyword dropped — ${r.reason}`);
   }
   return ctaRejections;
 }
 
 function logScreenshotResults(
-  srcRejections: Array<{ sceneId: string; src: string; reason: "unsafe" | "not-found" | "conflict" }>,
+  srcRejections: Array<{
+    sceneId: string;
+    src: string;
+    reason: "unsafe" | "not-found" | "conflict";
+  }>,
   srcCopies: Array<{ src: string; from: string; destRel: string }>,
   isFolder: boolean,
 ): void {
@@ -302,14 +351,14 @@ function logScreenshotResults(
     unsafe: "names a path, not a bare filename — refusing to let it drive a file lookup",
     "not-found": `not found in the workdir or ${isFolder ? "the source folder" : "beside the source video"}`,
   };
-  for (const r of [...new Map(srcRejections.map((x) => [x.src, x])).values()]) {
+  for (const r of new Map(srcRejections.map((x) => [x.src, x])).values()) {
     const why =
       r.reason === "conflict"
         ? `a DIFFERENT file already answers to "${basename(r.src)}" in ${SIDE_IMAGE_SUBDIR}/`
         : reasons[r.reason];
     console.log(`  ⚠ image "${r.src}" ${why} — rendering the frame as a placeholder instead`);
   }
-  for (const c of [...new Map(srcCopies.map((x) => [x.src, x])).values()]) {
+  for (const c of new Map(srcCopies.map((x) => [x.src, x])).values()) {
     console.log(`  ▸ image "${c.src}" copied into ${c.destRel} (found in ${c.from})`);
   }
 }
@@ -326,21 +375,47 @@ export function validateSceneCopyAndAssets(args: {
   input: string;
   mezzanineWillBuild: boolean;
 }) {
-  const { scenes, graphicCues, overrideDoc, transcript, speaker, isFolder, work, originalInput, input, mezzanineWillBuild } = args;
-  const scenesAsRendered = scenes.filter((sc) => !isAddedKey(sc.id)).map((sc) => {
-    const edit = overrideDoc.scenes[sc.id]?.props;
-    return edit && Object.keys(edit).length > 0 ? { ...sc, overrides: { ...sc.overrides, ...edit } } : sc;
-  });
+  const {
+    scenes,
+    graphicCues,
+    overrideDoc,
+    transcript,
+    speaker,
+    isFolder,
+    work,
+    originalInput,
+    input,
+    mezzanineWillBuild,
+  } = args;
+  const scenesAsRendered = scenes
+    .filter((sc) => !isAddedKey(sc.id))
+    .map((sc) => {
+      const edit = overrideDoc.scenes[sc.id]?.props;
+      return edit && Object.keys(edit).length > 0
+        ? { ...sc, overrides: { ...sc.overrides, ...edit } }
+        : sc;
+    });
   const groundingIssues = checkGrounding(scenesAsRendered, transcript, speaker);
   for (const g of groundingIssues) {
-    console.log(`  ⚠ grounding: ${g.component} ${g.sceneId} ${g.field} "${g.token}" — not in the take`);
+    console.log(
+      `  ⚠ grounding: ${g.component} ${g.sceneId} ${g.field} "${g.token}" — not in the take`,
+    );
   }
 
   const holders = [...scenes, ...graphicCues];
   const ctaRejections = stripInvalidCtaKeywords(holders);
-  const renderPublicDirPath = planRenderPublicDir({ input, inputIsAnalysisInput: true, mezzanineWillBuild, work });
+  const renderPublicDirPath = planRenderPublicDir({
+    input,
+    inputIsAnalysisInput: true,
+    mezzanineWillBuild,
+    work,
+  });
   const sideDirs = isFolder ? [work, originalInput] : [work, dirname(input)];
-  const srcRejections: Array<{ sceneId: string; src: string; reason: "unsafe" | "not-found" | "conflict" }> = [];
+  const srcRejections: Array<{
+    sceneId: string;
+    src: string;
+    reason: "unsafe" | "not-found" | "conflict";
+  }> = [];
   const srcCopies: Array<{ src: string; from: string; destRel: string }> = [];
   for (const holder of holders) {
     resolveHolderScreenshotSrc(holder, sideDirs, renderPublicDirPath, srcRejections, srcCopies);
@@ -376,7 +451,11 @@ function dropInvalidScreenshotSrc(
   holder: { id: string; props?: Record<string, unknown> },
   src: string,
   reason: "unsafe" | "not-found" | "conflict",
-  srcRejections: Array<{ sceneId: string; src: string; reason: "unsafe" | "not-found" | "conflict" }>,
+  srcRejections: Array<{
+    sceneId: string;
+    src: string;
+    reason: "unsafe" | "not-found" | "conflict";
+  }>,
 ): void {
   delete (holder.props as Record<string, unknown>).src;
   srcRejections.push({ sceneId: holder.id, src, reason });
@@ -392,16 +471,29 @@ function resolveHolderScreenshotSrc(
   holder: { id: string; props?: Record<string, unknown> },
   sideDirs: string[],
   renderPublicDirPath: string,
-  srcRejections: Array<{ sceneId: string; src: string; reason: "unsafe" | "not-found" | "conflict" }>,
+  srcRejections: Array<{
+    sceneId: string;
+    src: string;
+    reason: "unsafe" | "not-found" | "conflict";
+  }>,
   srcCopies: Array<{ src: string; from: string; destRel: string }>,
 ): void {
   const src = localScreenshotSrc(holder);
   if (src === null) return;
-  if (!isSafeScreenshotSrc(src)) return dropInvalidScreenshotSrc(holder, src, "unsafe", srcRejections);
+  if (!isSafeScreenshotSrc(src)) {
+    dropInvalidScreenshotSrc(holder, src, "unsafe", srcRejections);
+    return;
+  }
   const foundDir = sideDirs.find((dir) => existsSync(join(dir, src)));
-  if (!foundDir) return dropInvalidScreenshotSrc(holder, src, "not-found", srcRejections);
+  if (!foundDir) {
+    dropInvalidScreenshotSrc(holder, src, "not-found", srcRejections);
+    return;
+  }
   if (foundDir === renderPublicDirPath) return;
   const destRel = copySideScreenshotIfNeeded(src, foundDir, renderPublicDirPath, srcCopies);
-  if (destRel === null) return dropInvalidScreenshotSrc(holder, src, "conflict", srcRejections);
+  if (destRel === null) {
+    dropInvalidScreenshotSrc(holder, src, "conflict", srcRejections);
+    return;
+  }
   (holder.props as Record<string, unknown>).src = destRel;
 }

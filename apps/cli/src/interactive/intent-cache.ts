@@ -68,7 +68,7 @@ function readIntentFromWorkdirCommands(resolvedInput: string): string | undefine
         }
       })
       .filter((item): item is { cmdPath: string; mtimeMs: number } => item !== null)
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+      .toSorted((a, b) => b.mtimeMs - a.mtimeMs);
 
     for (const match of matches) {
       try {
@@ -92,7 +92,10 @@ function readIntentFromWorkdirCommands(resolvedInput: string): string | undefine
  * Checks the wizard's cache first, then falls back to any recorded `command.json`
  * in the input's `.clipyk` workdir.
  */
-export function loadCachedIntent(inputPath: string, baseDir: string = CONFIG_DIR): string | undefined {
+export function loadCachedIntent(
+  inputPath: string,
+  baseDir: string = CONFIG_DIR,
+): string | undefined {
   const key = resolve(inputPath);
   const cache = readCacheFile(baseDir);
   const cached = cache.byInput[key];

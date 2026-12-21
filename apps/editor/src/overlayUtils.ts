@@ -54,12 +54,15 @@ function resolveDynamicTarget(
   return { kind: parsed.kind, idx: parsed.idx, field, arr };
 }
 
-function patchDynamicItem(kind: DynamicKind, item: unknown, text: string): unknown | null {
+function patchDynamicItem(kind: DynamicKind, item: unknown, text: string): unknown {
   if (kind === "node" || (kind === "item" && typeof item === "string")) return text;
   if (typeof item !== "object" || item === null) return null;
   const record = item as Record<string, unknown>;
   if (kind === "window") {
-    const lines = text.split("\n").slice(0, 6).map((l) => l.slice(0, 40));
+    const lines = text
+      .split("\n")
+      .slice(0, 6)
+      .map((l) => l.slice(0, 40));
     return { ...record, lines };
   }
   return { ...record, text };
@@ -72,7 +75,8 @@ function readWindowLines(record: Record<string, unknown> | null): string | null 
 }
 
 function readDynamicItem(kind: DynamicKind, item: unknown): string | null {
-  if (kind === "node" || (kind === "item" && typeof item === "string")) return typeof item === "string" ? item : null;
+  if (kind === "node" || (kind === "item" && typeof item === "string"))
+    return typeof item === "string" ? item : null;
   const record = item as Record<string, unknown> | null;
   if (kind === "window") return readWindowLines(record);
   return typeof record?.text === "string" ? record.text : null;
@@ -86,7 +90,10 @@ export function buildArrayPatch(
   const parsed = parseDynamicId(elementId);
   if (!parsed) return null;
   if (isCtaKeywordMessage(parsed, props)) {
-    const mapped = text.trim().replace(/^"(.*)"$/, "$1").toLowerCase();
+    const mapped = text
+      .trim()
+      .replace(/^"(.*)"$/, "$1")
+      .toLowerCase();
     return mapped ? { keyword: mapped } : null;
   }
   const target = resolveDynamicTarget(parsed, props);
@@ -98,10 +105,7 @@ export function buildArrayPatch(
   return { [target.field]: next };
 }
 
-export function elementTextOf(
-  elementId: string,
-  props: Record<string, unknown>,
-): string | null {
+export function elementTextOf(elementId: string, props: Record<string, unknown>): string | null {
   const parsed = parseDynamicId(elementId);
   if (!parsed) {
     const v = props[elementId];
@@ -119,7 +123,6 @@ export function blurTypingElement(): void {
     active.blur();
   }
 }
-
 
 /**
  * The hit layer itself — plus, it turns out, several of Remotion's own

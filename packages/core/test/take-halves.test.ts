@@ -256,7 +256,7 @@ describe("rekeyTakeHalves (take-framing-identity P2)", () => {
     });
     const out = rekeyTakeHalves(doc, landedOf([["s", "take-2"]]));
     expect(out.doc.scenes["take-2@s"]?.video).toEqual({ scale: 1.5, dx: 5 });
-    expect(Object.keys(out.doc.scenes).sort()).toEqual(["take-2", "take-2@s"]);
+    expect(Object.keys(out.doc.scenes).toSorted()).toEqual(["take-2", "take-2@s"]);
     expect(out.notes).toEqual(["split s now owns its framing"]);
   });
 

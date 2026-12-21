@@ -18,6 +18,7 @@ import {
   type ComputedRect,
   createSpaceBetweenRow,
   Direction,
+  drawFramedTextBox,
   drawHorizontalDivider,
   drawMeasuredTextGroup,
   drawMeasuredTextNode,
@@ -82,15 +83,49 @@ function buildTitleSpecs(
   const title = textOf("title");
   const hideTitle = Boolean(emphasis) && emphasis.toLowerCase().includes(title.toLowerCase());
   const raw: readonly (TitleSpec | null)[] = [
-    makeTitleSpec("eyebrow", textOf("eyebrow").toUpperCase(), { family: displayFamily, size: 34, weight: 700, letterSpacingEm: 0.35 }, 1.2, theme.muted, edits),
-    makeTitleSpec("emphasis", emphasis, { family: displayFamily, size: 210, weight: 900 }, 0.95, theme.fg, edits),
-    makeTitleSpec("title", hideTitle ? "" : title.toUpperCase(), { family: displayFamily, size: emphasis ? 64 : 96, weight: 900, letterSpacingEm: 0.02 }, 1.05, theme.fg, edits),
-    makeTitleSpec("sub", textOf("sub"), { family: displayFamily, size: 40, weight: 600 }, 1.2, theme.muted, edits),
+    makeTitleSpec(
+      "eyebrow",
+      textOf("eyebrow").toUpperCase(),
+      { family: displayFamily, size: 34, weight: 700, letterSpacingEm: 0.35 },
+      1.2,
+      theme.muted,
+      edits,
+    ),
+    makeTitleSpec(
+      "emphasis",
+      emphasis,
+      { family: displayFamily, size: 210, weight: 900 },
+      0.95,
+      theme.fg,
+      edits,
+    ),
+    makeTitleSpec(
+      "title",
+      hideTitle ? "" : title.toUpperCase(),
+      { family: displayFamily, size: emphasis ? 64 : 96, weight: 900, letterSpacingEm: 0.02 },
+      1.05,
+      theme.fg,
+      edits,
+    ),
+    makeTitleSpec(
+      "sub",
+      textOf("sub"),
+      { family: displayFamily, size: 40, weight: 600 },
+      1.2,
+      theme.muted,
+      edits,
+    ),
   ];
   return raw.filter((item): item is TitleSpec => item !== null);
 }
 
-export function drawTitleCard({ ctx, props, theme, width, edits }: YogaCanvasRenderContext): number {
+export function drawTitleCard({
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+}: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const specs = buildTitleSpecs(props, theme, edits, displayFamily);
   if (specs.length === 0) return 0;
@@ -123,16 +158,20 @@ function drawStatCaptionPill(
   const pr = getYogaRect(capPillNode);
   const tr = getYogaRect(capMeasured.node, pr.left, pr.top);
   withEditTransform(ctx, edits, "caption", pr.left + pr.width / 2, pr.top + pr.height / 2, () => {
-    drawRoundedRect(ctx, pr.left, pr.top, pr.width, pr.height, theme.radiusPx / 2, theme.cardBg, theme.cardBorder, 2);
-    drawMultilineTextCanvas(ctx, {
-      lines: capMeasured.getLines(),
-      x: pr.left + pr.width / 2,
-      y: tr.top,
-      font: capFont,
-      lineHeight: 1.2,
-      fill: theme.fg,
-      align: "center",
-    });
+    drawFramedTextBox(
+      ctx,
+      pr,
+      { radius: theme.radiusPx / 2, fill: theme.cardBg, stroke: theme.cardBorder, strokeWidth: 2 },
+      {
+        lines: capMeasured.getLines(),
+        x: pr.left + pr.width / 2,
+        y: tr.top,
+        font: capFont,
+        lineHeight: 1.2,
+        fill: theme.fg,
+        align: "center",
+      },
+    );
   });
 }
 
@@ -147,10 +186,24 @@ interface CardFramePaint {
   readonly items: Parameters<typeof drawMeasuredTextGroup>[4];
 }
 
-function paintCardFrame(ctx: SKRSContext2D, edits: ElementEdits, frame: CardFramePaint): ComputedRect {
+function paintCardFrame(
+  ctx: SKRSContext2D,
+  edits: ElementEdits,
+  frame: CardFramePaint,
+): ComputedRect {
   frame.root.calculateLayout(frame.width, undefined, Direction.LTR);
   const cr = getYogaRect(frame.cardNode);
-  drawRoundedRect(ctx, cr.left, cr.top, cr.width, cr.height, frame.radius, frame.fill, frame.stroke, frame.strokeWidth);
+  drawRoundedRect(
+    ctx,
+    cr.left,
+    cr.top,
+    cr.width,
+    cr.height,
+    frame.radius,
+    frame.fill,
+    frame.stroke,
+    frame.strokeWidth,
+  );
   drawMeasuredTextGroup(ctx, edits, cr.left, cr.top, frame.items);
   return cr;
 }
@@ -167,9 +220,19 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
   const { cardW, inverted, label, value, caption } = stat;
   const innerW = Math.max(1, cardW - 104);
 
-  const labelFont: CanvasFontSpec = { family: displayFamily, size: 42, weight: 800, letterSpacingEm: 0.06 };
+  const labelFont: CanvasFontSpec = {
+    family: displayFamily,
+    size: 42,
+    weight: 800,
+    letterSpacingEm: 0.06,
+  };
   const valueFont: CanvasFontSpec = { family: displayFamily, size: 110, weight: 900 };
-  const capFont: CanvasFontSpec = { family: displayFamily, size: 38, weight: 800, letterSpacingEm: 0.08 };
+  const capFont: CanvasFontSpec = {
+    family: displayFamily,
+    size: 38,
+    weight: 800,
+    letterSpacingEm: 0.08,
+  };
   const fill = inverted ? "#141B24" : theme.cardBg;
   const stroke = inverted ? theme.accent : theme.cardBorder;
   const valueFill = inverted ? theme.accent : theme.fg;
@@ -183,8 +246,24 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
     cardNode.setMinHeight(130);
     root.insertChild(cardNode, 0);
 
-    const labelMeasured = appendMeasuredText(cardNode, ctx, label, labelFont, 1.15, innerW * 0.55, !isHidden(edits, "label"));
-    const valueMeasured = appendMeasuredText(cardNode, ctx, value, valueFont, 1.15, undefined, !isHidden(edits, "value"));
+    const labelMeasured = appendMeasuredText(
+      cardNode,
+      ctx,
+      label,
+      labelFont,
+      1.15,
+      innerW * 0.55,
+      !isHidden(edits, "label"),
+    );
+    const valueMeasured = appendMeasuredText(
+      cardNode,
+      ctx,
+      value,
+      valueFont,
+      1.15,
+      undefined,
+      !isHidden(edits, "value"),
+    );
 
     const showCaption = Boolean(caption) && !isHidden(edits, "caption");
     const capPillNode = showCaption ? Yoga.Node.create() : null;
@@ -194,7 +273,16 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
       capPillNode.setPadding(Edge.Vertical, 16);
       root.insertChild(capPillNode, root.getChildCount());
     }
-    const capMeasured = capPillNode ? appendMeasuredText(capPillNode, ctx, caption.toUpperCase(), capFont, 1.2, Math.max(1, cardW - 60)) : null;
+    const capMeasured = capPillNode
+      ? appendMeasuredText(
+          capPillNode,
+          ctx,
+          caption.toUpperCase(),
+          capFont,
+          1.2,
+          Math.max(1, cardW - 60),
+        )
+      : null;
 
     paintCardFrame(ctx, edits, {
       root,
@@ -205,8 +293,22 @@ export function drawStatCard({ ctx, props, theme, width, edits }: YogaCanvasRend
       stroke,
       strokeWidth: 2,
       items: [
-        { measured: labelMeasured, editId: "label", font: labelFont, lineHeight: 1.15, fill: theme.fg, align: "left" },
-        { measured: valueMeasured, editId: "value", font: valueFont, lineHeight: 1.15, fill: valueFill, align: "right" },
+        {
+          measured: labelMeasured,
+          editId: "label",
+          font: labelFont,
+          lineHeight: 1.15,
+          fill: theme.fg,
+          align: "left",
+        },
+        {
+          measured: valueMeasured,
+          editId: "value",
+          font: valueFont,
+          lineHeight: 1.15,
+          fill: valueFill,
+          align: "right",
+        },
       ],
     });
     drawStatCaptionPill(ctx, edits, theme, capPillNode, capMeasured, capFont);
@@ -232,10 +334,26 @@ function drawStruckFooter(
   const lines = struckMeasured.getLines();
   const lineStep = struckSize * 1.2;
   withEditTransform(ctx, edits, "struck", r.left + innerW / 2, r.top + r.height / 2, () => {
-    drawMultilineTextCanvas(ctx, { lines, x: r.left, y: r.top, font: struckFont, lineHeight: 1.2, fill: theme.muted, align: "left" });
+    drawMultilineTextCanvas(ctx, {
+      lines,
+      x: r.left,
+      y: r.top,
+      font: struckFont,
+      lineHeight: 1.2,
+      fill: theme.muted,
+      align: "left",
+    });
     lines.forEach((line, i) => {
       const lineW = Math.min(innerW, measureLineWidth(ctx, line, struckFont));
-      drawRoundedRect(ctx, r.left, r.top + i * lineStep + lineStep / 2 - 2.5, lineW, 5, 2.5, theme.danger);
+      drawRoundedRect(
+        ctx,
+        r.left,
+        r.top + i * lineStep + lineStep / 2 - 2.5,
+        lineW,
+        5,
+        2.5,
+        theme.danger,
+      );
     });
   });
 }
@@ -251,7 +369,11 @@ export function drawRuleCard({ ctx, props, theme, width, edits }: YogaCanvasRend
 
   const kickerFont: CanvasFontSpec = {
     family: monoFamily,
-    size: fitFontSizeToWidth(ctx, kickerStr, innerW, 28, 16, { family: monoFamily, weight: 800, letterSpacingEm: 0.2 }),
+    size: fitFontSizeToWidth(ctx, kickerStr, innerW, 28, 16, {
+      family: monoFamily,
+      weight: 800,
+      letterSpacingEm: 0.2,
+    }),
     weight: 800,
     letterSpacingEm: 0.2,
   };
@@ -260,16 +382,41 @@ export function drawRuleCard({ ctx, props, theme, width, edits }: YogaCanvasRend
     size: fitFontSizeToWidth(ctx, textStr, innerW, 72, 34, { family: displayFamily, weight: 900 }),
     weight: 900,
   };
-  const struckSize = fitFontSizeToWidth(ctx, struckStr, innerW, 34, 20, { family: displayFamily, weight: 800, letterSpacingEm: 0.04 });
-  const struckFont: CanvasFontSpec = { family: displayFamily, size: struckSize, weight: 800, letterSpacingEm: 0.04 };
+  const struckSize = fitFontSizeToWidth(ctx, struckStr, innerW, 34, 20, {
+    family: displayFamily,
+    weight: 800,
+    letterSpacingEm: 0.04,
+  });
+  const struckFont: CanvasFontSpec = {
+    family: displayFamily,
+    size: struckSize,
+    weight: 800,
+    letterSpacingEm: 0.04,
+  };
 
   return withCenteredColumnYoga(width, 0, (root) => {
     const cardNode = Yoga.Node.create();
     configureColumnCard(cardNode, cardW, 44, 36, 14);
     root.insertChild(cardNode, 0);
 
-    const kickerMeasured = appendMeasuredText(cardNode, ctx, kickerStr, kickerFont, 1.2, innerW, !isHidden(edits, "kicker"));
-    const textMeasured = appendMeasuredText(cardNode, ctx, textStr, textFont, 1.05, innerW, !isHidden(edits, "text"));
+    const kickerMeasured = appendMeasuredText(
+      cardNode,
+      ctx,
+      kickerStr,
+      kickerFont,
+      1.2,
+      innerW,
+      !isHidden(edits, "kicker"),
+    );
+    const textMeasured = appendMeasuredText(
+      cardNode,
+      ctx,
+      textStr,
+      textFont,
+      1.05,
+      innerW,
+      !isHidden(edits, "text"),
+    );
 
     const showStruck = Boolean(struckStr) && !isHidden(edits, "struck");
     const struckDivider = showStruck ? Yoga.Node.create() : null;
@@ -279,7 +426,9 @@ export function drawRuleCard({ ctx, props, theme, width, edits }: YogaCanvasRend
       struckDivider.setMargin(Edge.Top, 6);
       cardNode.insertChild(struckDivider, cardNode.getChildCount());
     }
-    const struckMeasured = showStruck ? appendMeasuredText(cardNode, ctx, struckStr, struckFont, 1.2, innerW) : null;
+    const struckMeasured = showStruck
+      ? appendMeasuredText(cardNode, ctx, struckStr, struckFont, 1.2, innerW)
+      : null;
 
     const cr = paintCardFrame(ctx, edits, {
       root,
@@ -290,11 +439,35 @@ export function drawRuleCard({ ctx, props, theme, width, edits }: YogaCanvasRend
       stroke: theme.accent,
       strokeWidth: 2.5,
       items: [
-        { measured: kickerMeasured, editId: "kicker", font: kickerFont, lineHeight: 1.2, fill: theme.accent, align: "left" },
-        { measured: textMeasured, editId: "text", font: textFont, lineHeight: 1.05, fill: theme.fg, align: "left" },
+        {
+          measured: kickerMeasured,
+          editId: "kicker",
+          font: kickerFont,
+          lineHeight: 1.2,
+          fill: theme.accent,
+          align: "left",
+        },
+        {
+          measured: textMeasured,
+          editId: "text",
+          font: textFont,
+          lineHeight: 1.05,
+          fill: theme.fg,
+          align: "left",
+        },
       ],
     });
-    drawStruckFooter(ctx, edits, theme, cr, struckDivider, struckMeasured, struckFont, struckSize, innerW);
+    drawStruckFooter(
+      ctx,
+      edits,
+      theme,
+      cr,
+      struckDivider,
+      struckMeasured,
+      struckFont,
+      struckSize,
+      innerW,
+    );
   });
 }
 
@@ -307,7 +480,11 @@ interface RevealRowItem {
   readonly editId: string;
 }
 
-function parseRevealLine(raw: unknown): { readonly text: string; readonly struck: boolean; readonly mark: RevealMark } {
+function parseRevealLine(raw: unknown): {
+  readonly text: string;
+  readonly struck: boolean;
+  readonly mark: RevealMark;
+} {
   const rec = asRecord(raw);
   const rawMark = rec.mark;
   const mark: RevealMark = rawMark === "cross" || rawMark === "check" ? rawMark : "none";
@@ -321,14 +498,18 @@ function buildRevealRows(
   height: number,
 ): { readonly fontSize: number; readonly rows: readonly RevealRowItem[] } {
   const parsed = asArray(props.lines).map(parseRevealLine);
-  const fontSize = revealMetrics(parsed.map((l) => (l.mark !== "none" ? `✗ ${l.text}` : l.text)), width, height);
+  const fontSize = revealMetrics(
+    parsed.map((l) => (l.mark !== "none" ? `✗ ${l.text}` : l.text)),
+    width,
+    height,
+  );
   const rows = parsed.flatMap((line, lineIndex) => {
     const editId = `line-${lineIndex}`;
     if (isHidden(edits, editId)) return [];
     return revealRows(line.text, fontSize, width).map((chunk, rowIdx) => ({
       text: chunk.toUpperCase(),
       struck: line.struck,
-      mark: (rowIdx === 0 ? line.mark : "none") as RevealMark,
+      mark: rowIdx === 0 ? line.mark : "none",
       editId,
     }));
   });
@@ -359,23 +540,47 @@ function drawRevealRow(
       const prefix = row.mark === "cross" ? "✗ " : "✓ ";
       const prefixW = measureLineWidth(ctx, prefix, font);
       const startX = cx - (prefixW + measureLineWidth(ctx, row.text, font)) / 2;
-      drawTextLine(ctx, prefix, startX, baselineY, font, row.mark === "cross" ? theme.danger : theme.success, "left");
+      drawTextLine(
+        ctx,
+        prefix,
+        startX,
+        baselineY,
+        font,
+        row.mark === "cross" ? theme.danger : theme.success,
+        "left",
+      );
       drawTextLine(ctx, row.text, startX + prefixW, baselineY, font, textFill, "left");
     }
     if (row.struck) {
       const fullStr = row.mark === "none" ? row.text : `✗ ${row.text}`;
-      const barW = Math.min(width, measureLineWidth(ctx, fullStr, font) * 1.04) * easeOutCubic(clamp01(progress * 1.25));
+      const barW =
+        Math.min(width, measureLineWidth(ctx, fullStr, font) * 1.04) *
+        easeOutCubic(clamp01(progress * 1.25));
       ctx.save();
       ctx.translate(cx, cy);
       ctx.rotate((-2 * Math.PI) / 180);
-      drawRoundedRect(ctx, -barW / 2, -(fontSize * 0.11) / 2, barW, fontSize * 0.11, fontSize * 0.055, theme.danger);
+      drawRoundedRect(
+        ctx,
+        -barW / 2,
+        -(fontSize * 0.11) / 2,
+        barW,
+        fontSize * 0.11,
+        fontSize * 0.055,
+        theme.danger,
+      );
       ctx.restore();
     }
   });
 }
 
 export function drawStrikethroughReveal({
-  ctx, props, theme, width, height, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  height,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const { fontSize, rows } = buildRevealRows(props, edits, width, height);
@@ -391,13 +596,31 @@ export function drawStrikethroughReveal({
       const node = rowNodes[idx];
       if (!node) return;
       const alpha = staggerAlpha(progress, idx, rows.length);
-      drawRevealRow(ctx, edits, theme, width, rowH, fontSize, font, progress, row, getYogaRect(node), alpha);
+      drawRevealRow(
+        ctx,
+        edits,
+        theme,
+        width,
+        rowH,
+        fontSize,
+        font,
+        progress,
+        row,
+        getYogaRect(node),
+        alpha,
+      );
     });
   });
 }
 
 export function drawBulletList({
-  ctx, props, theme, width, height, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  height,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title).trim();
@@ -407,13 +630,26 @@ export function drawBulletList({
   const textX = bulletSize * 0.75 + fontSize * 0.35;
   const rowH = fontSize * 1.15;
 
-  const titleFont: CanvasFontSpec = { family: displayFamily, size: fontSize * 0.36, weight: 700, letterSpacingEm: 0.28 };
+  const titleFont: CanvasFontSpec = {
+    family: displayFamily,
+    size: fontSize * 0.36,
+    weight: 700,
+    letterSpacingEm: 0.28,
+  };
   const itemFont: CanvasFontSpec = { family: displayFamily, size: fontSize, weight: 900 };
   const bulletFont: CanvasFontSpec = { family: displayFamily, size: bulletSize, weight: 900 };
 
   return withCenteredColumnYoga(width, fontSize * 0.45, (root) => {
     root.setAlignItems(Align.FlexStart);
-    const titleMeasured = appendMeasuredText(root, ctx, title.toUpperCase(), titleFont, 1.2, width, !isHidden(edits, "title"));
+    const titleMeasured = appendMeasuredText(
+      root,
+      ctx,
+      title.toUpperCase(),
+      titleFont,
+      1.2,
+      width,
+      !isHidden(edits, "title"),
+    );
 
     const itemNodes = items
       .map((item, i) => ({ text: item.toUpperCase(), editId: `item-${i}` }))

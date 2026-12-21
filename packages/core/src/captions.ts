@@ -107,7 +107,8 @@ export function backfillSrcStart(
  * Per-LINE direction from the text itself — the first-strong-character
  * heuristic (Unicode UAX #9 rules P2/P3), not the transcript's language code.
  */
-const STRONG_RTL = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
+const STRONG_RTL =
+  /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/u;
 const STRONG_LTR = /\p{L}/u;
 
 export function lineDirection(text: string): "rtl" | "ltr" {
@@ -162,7 +163,7 @@ export function enforceLineDwell(
   lines: readonly CaptionLine[],
   opts: { breakpoints?: readonly number[]; maxEnd?: number } = {},
 ): CaptionLine[] {
-  const breakpoints = [...(opts.breakpoints ?? [])].sort((a, b) => a - b);
+  const breakpoints = [...(opts.breakpoints ?? [])].toSorted((a, b) => a - b);
   return lines.map((line, i) => {
     if (line.end - line.start >= MIN_CAPTION_LINE_DWELL_SEC) return line;
     let end = line.start + MIN_CAPTION_LINE_DWELL_SEC;
@@ -241,19 +242,23 @@ function mapSingleTranscriptWord(
   };
 }
 
-function mapCaptionWords(transcript: Transcript, map: TimeMap, opts: CaptionOptions): CaptionWord[] {
+function mapCaptionWords(
+  transcript: Transcript,
+  map: TimeMap,
+  opts: CaptionOptions,
+): CaptionWord[] {
   const mapped: CaptionWord[] = [];
   const addedAfter = groupAddedWords(opts.addedWords);
   const choreoWords = opts.choreography?.words;
   const pushAdded = (i: number): void => {
     for (const a of addedAfter.get(i) ?? []) {
-      const m = map.mapWord({ text: a.text, start: a.start, end: a.end } as Word);
+      const m = map.mapWord({ text: a.text, start: a.start, end: a.end });
       if (m) mapped.push({ text: a.text, start: m.start, end: m.end, srcStart: a.start });
     }
   };
   for (const [i, w] of transcript.words.entries()) {
     if (!opts.hiddenWords?.has(i)) {
-      const mappedWord = mapSingleTranscriptWord(w as Word, opts.displayTimes?.get(i), map, choreoWords);
+      const mappedWord = mapSingleTranscriptWord(w, opts.displayTimes?.get(i), map, choreoWords);
       if (mappedWord) mapped.push(mappedWord);
     }
     pushAdded(i);
@@ -428,7 +433,7 @@ export function buildCaptionLines(
     maxGap: opts.maxGap ?? 0.6,
   };
   const hold = opts.hold ?? 0.35;
-  const breakpoints = [...(opts.breakpoints ?? [])].sort((a, b) => a - b);
+  const breakpoints = [...(opts.breakpoints ?? [])].toSorted((a, b) => a - b);
   const mapped = mapCaptionWords(transcript, map, opts);
 
   const lines = opts.choreography

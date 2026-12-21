@@ -124,7 +124,7 @@ const liveAskInputDeps = (): AskInputDeps => ({
 });
 
 const typePath = async (deps: AskInputDeps): Promise<string> => {
-  const typed = unwrap(
+  const typed = unwrap<string>(
     await deps.text({
       // Finding 1 (final-review fix wave): `clipyk produce <folder>` shipped
       // (folder-input-brief.md) but this prompt still rejected a directory —
@@ -132,14 +132,15 @@ const typePath = async (deps: AskInputDeps): Promise<string> => {
       // A folder is concatenated by name (codepoint order, like `ls`); --sort
       // mtime reorders it but stays a typed flag, not a wizard question (see
       // the file-level comment in produce-wizard.ts for why).
-      message: "Video file, or a folder of clips to concatenate (by name; --sort mtime is a typed flag)",
+      message:
+        "Video file, or a folder of clips to concatenate (by name; --sort mtime is a typed flag)",
       placeholder: "./raw/take1.mp4",
       // expandHome BEFORE the exists check (2026-08-16 incident, paths.ts):
       // no shell expands a wizard text input, so a typed `~/Videos/x.mov`
       // must validate as the home path, not fail as `<cwd>/~/...`.
       validate: (v) => validateInputPath(v === undefined ? v : expandHome(v)),
     }),
-  ) as string;
+  );
   // The expanded path is also what the wizard emits into argv — downstream
   // (produce, replay recording) must never see the literal `~`.
   return expandHome(typed);
@@ -179,9 +180,9 @@ export async function askInput(deps: AskInputDeps = liveAskInputDeps()): Promise
   }
 
   for (;;) {
-    const choice = unwrap(
+    const choice = unwrap<string>(
       await deps.select({ message: "Which video?", options: inputChoices(suggestions, canBrowse) }),
-    ) as string;
+    );
     const resolved = await resolveInputMenuChoice(choice, deps);
     if (resolved !== undefined) return resolved;
   }

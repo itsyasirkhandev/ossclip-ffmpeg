@@ -35,7 +35,7 @@ class ScriptedProvider implements LlmProvider {
   readonly name = "scripted";
   readonly usage = [];
   calls = 0;
-  constructor(private script: Array<unknown | Error>) {}
+  constructor(private script: unknown[]) {}
   async complete<T>(req: { schema: z.ZodType<T> }): Promise<T> {
     const step = this.script[Math.min(this.calls++, this.script.length - 1)];
     if (step instanceof Error) throw step;

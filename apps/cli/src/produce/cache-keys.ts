@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod/v4";
 import {
@@ -194,7 +194,9 @@ export function existingProducerStamp(work: string): Production["producer"] | un
  * is as hand-editable as anything else in the workdir, and a level of "MEME"
  * must not reach the report as a level.
  */
-export function priorSfxPlan(work: string): { level: SfxLevel; placements: SfxPlacement[] } | undefined {
+export function priorSfxPlan(
+  work: string,
+): { level: SfxLevel; placements: SfxPlacement[] } | undefined {
   try {
     const raw = JSON.parse(readFileSync(join(work, "production.json"), "utf8")) as {
       sfx?: unknown;
@@ -321,7 +323,6 @@ export function actualProvider(
   }
   return defaultName;
 }
-
 
 export const SfxPlanCacheSchema = SfxPlanSchema.extend({
   planned: z.number().int().nonnegative().default(0),

@@ -38,14 +38,18 @@ describe("overlay box geometry (overlay-transform)", () => {
     const page = { left: 60, top: 120, width: 50, height: 100 };
     const frac = pageToFrac(page, canvas);
     close(frac, { x: 0.25, y: 0.25, w: 0.25, h: 0.25 });
-    close(fracToPage(frac, canvas), page);
+    const roundTripped = fracToPage(frac, canvas);
+    expect(roundTripped.left).toBeCloseTo(page.left, 9);
+    close(roundTripped, page);
   });
 
   it("a move is clamped so the whole box stays in frame", () => {
     const start = { x: 0.4, y: 0.4, w: 0.2, h: 0.1 };
     close(moveOverlayRect(start, 0.1, -0.05), { x: 0.5, y: 0.35, w: 0.2, h: 0.1 });
     close(moveOverlayRect(start, 0.9, 0.9), { x: 0.8, y: 0.9, w: 0.2, h: 0.1 });
-    close(moveOverlayRect(start, -0.9, -0.9), { x: 0, y: 0, w: 0.2, h: 0.1 });
+    const clamped = moveOverlayRect(start, -0.9, -0.9);
+    expect(clamped.x).toBeCloseTo(0, 9);
+    close(clamped, { x: 0, y: 0, w: 0.2, h: 0.1 });
   });
 
   it("a corner resize keeps the aspect and pins the opposite corner", () => {
@@ -64,6 +68,7 @@ describe("overlay box geometry (overlay-transform)", () => {
     const start = { x: 0.6, y: 0.4, w: 0.2, h: 0.1 };
     // Pulling se far right: room on the right is 0.4 → at most ×2.
     const r = resizeOverlayRect(start, "se", 5, 0);
+    expect(r.w).toBeCloseTo(0.4, 9);
     close(r, { x: 0.6, y: 0.4, w: 0.4, h: 0.2 });
   });
 
@@ -75,7 +80,9 @@ describe("overlay box geometry (overlay-transform)", () => {
   });
 
   it("clamp pulls an oversized or off-frame box back in", () => {
-    close(clampOverlayRect({ x: -0.1, y: 0.95, w: 1.2, h: 0.1 }), { x: 0, y: 0.9, w: 1, h: 0.1 });
+    const clamped = clampOverlayRect({ x: -0.1, y: 0.95, w: 1.2, h: 0.1 });
+    expect(clamped.w).toBeCloseTo(1, 9);
+    close(clamped, { x: 0, y: 0.9, w: 1, h: 0.1 });
   });
 });
 

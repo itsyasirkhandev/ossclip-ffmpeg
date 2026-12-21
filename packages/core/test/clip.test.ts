@@ -109,6 +109,14 @@ describe("clip window pin (§93g replay)", () => {
   });
 });
 
+const m = (startWord: number, endWord: number): Moment => ({
+  startWord,
+  endWord,
+  purpose: "p",
+  onScreenCopy: "C",
+  sceneKind: "none",
+});
+
 describe("slicing (§93.1: slice, then run the pipeline unchanged)", () => {
   const t = mkLongTranscript();
   const window: ClipWindow = {
@@ -127,13 +135,6 @@ describe("slicing (§93.1: slice, then run the pipeline unchanged)", () => {
   });
 
   it("sliceMoments drops outside, clamps partials, shifts survivors", () => {
-    const m = (startWord: number, endWord: number): Moment => ({
-      startWord,
-      endWord,
-      purpose: "p",
-      onScreenCopy: "C",
-      sceneKind: "none",
-    });
     const out = sliceMoments([m(0, 50), m(90, 110), m(150, 160), m(210, 260), m(300, 400)], window);
     expect(out.map((x) => [x.startWord, x.endWord])).toEqual([
       [0, 10], // 90–110 clamped to 100–110, shifted
@@ -228,9 +229,9 @@ describe("produceScenes with clip (§93d: one editorial call)", () => {
     expect(dur).toBeGreaterThanOrEqual(30);
     expect(dur).toBeLessThanOrEqual(72 + 1e-9);
     expect(sliced.words.length).toBe(window.endWord - window.startWord + 1);
-    for (const m of result.beatSheet.moments) {
-      expect(m.startWord).toBeGreaterThanOrEqual(0);
-      expect(m.endWord).toBeLessThan(sliced.words.length);
+    for (const moment of result.beatSheet.moments) {
+      expect(moment.startWord).toBeGreaterThanOrEqual(0);
+      expect(moment.endWord).toBeLessThan(sliced.words.length);
     }
     // Deterministic: the same input resolves the same window (the mock never
     // varies, and resolution is pure) — the §93g property in unit form.

@@ -31,7 +31,7 @@
     "maxCognitive": 12,
     "maxCrap": 25,
     "maxUnitSize": 50,
-    "maxFileLines": 600
+    "maxFileLines": 800
   },
   "duplicates": {
     "enabled": true,

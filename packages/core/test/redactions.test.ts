@@ -25,22 +25,24 @@ describe("redaction schemas", () => {
     expect(RedactionStyleSchema.parse("blur")).toBe("blur");
     expect(RedactionStyleSchema.parse("pixelate")).toBe("pixelate");
     expect(RedactionStyleSchema.parse("solid")).toBe("solid");
-    expect(() => RedactionStyleSchema.parse("blurr")).toThrow();
-    expect(() => RedactionStyleSchema.parse(123)).toThrow();
+    expect(() => RedactionStyleSchema.parse("blurr")).toThrow(Error);
+    expect(() => RedactionStyleSchema.parse(123)).toThrow(Error);
   });
 
   it("validates RedactionRectSchema bounds, finiteness, and minimum 0.005 size", () => {
     const valid = RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.3, h: 0.02 });
     expect(valid).toEqual({ x: 0.1, y: 0.2, w: 0.3, h: 0.02 });
 
-    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.0049, h: 0.02 })).toThrow();
-    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.1, h: 0.004 })).toThrow();
-    expect(() => RedactionRectSchema.parse({ x: -0.01, y: 0.2, w: 0.1, h: 0.02 })).toThrow();
-    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 1.01, w: 0.1, h: 0.02 })).toThrow();
-    expect(() => RedactionRectSchema.parse({ x: Number.NaN, y: 0.2, w: 0.1, h: 0.02 })).toThrow();
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.0049, h: 0.02 })).toThrow(Error);
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: 0.1, h: 0.004 })).toThrow(Error);
+    expect(() => RedactionRectSchema.parse({ x: -0.01, y: 0.2, w: 0.1, h: 0.02 })).toThrow(Error);
+    expect(() => RedactionRectSchema.parse({ x: 0.1, y: 1.01, w: 0.1, h: 0.02 })).toThrow(Error);
+    expect(() => RedactionRectSchema.parse({ x: Number.NaN, y: 0.2, w: 0.1, h: 0.02 })).toThrow(
+      Error,
+    );
     expect(() =>
       RedactionRectSchema.parse({ x: 0.1, y: 0.2, w: Number.POSITIVE_INFINITY, h: 0.02 }),
-    ).toThrow();
+    ).toThrow(Error);
   });
 
   it("validates RedactionSchema defaults and srcEnd > srcStart ordering", () => {
@@ -61,7 +63,7 @@ describe("redaction schemas", () => {
         srcEnd: 3,
         rect: { x: 0.2, y: 0.3, w: 0.15, h: 0.03 },
       }),
-    ).toThrow();
+    ).toThrow(Error);
     expect(() =>
       RedactionSchema.parse({
         id: "r3",
@@ -69,7 +71,7 @@ describe("redaction schemas", () => {
         srcEnd: 2,
         rect: { x: 0.2, y: 0.3, w: 0.15, h: 0.03 },
       }),
-    ).toThrow();
+    ).toThrow(Error);
     expect(() =>
       RedactionSchema.parse({
         id: "r4",
@@ -77,7 +79,7 @@ describe("redaction schemas", () => {
         srcEnd: 2,
         rect: { x: 0.2, y: 0.3, w: 0.15, h: 0.03 },
       }),
-    ).toThrow();
+    ).toThrow(Error);
   });
 
   it("integrates into OverrideDocSchema and survives remapOverridesThroughRecut untouched", () => {
@@ -254,7 +256,7 @@ describe("DEFAULT_SECRET_PATTERNS & matchSecretTokens", () => {
     for (const token of samples) {
       const hits = matchSecretTokens([{ text: token, x: 0.1, y: 0.2, w: 0.4, h: 0.02 }]);
       expect(hits, `expected ${token} to match`).toHaveLength(1);
-      expect(() => RedactionRectSchema.parse(hits[0])).not.toThrow();
+      expect(() => RedactionRectSchema.parse(hits[0])).not.toThrow(Error);
     }
 
     const benign: OcrWord[] = [
@@ -315,7 +317,7 @@ describe("DEFAULT_SECRET_PATTERNS & matchSecretTokens", () => {
     for (const r of rects) {
       expect(r.w).toBeGreaterThanOrEqual(MIN_REDACTION_RECT_SIZE);
       expect(r.h).toBeGreaterThanOrEqual(MIN_REDACTION_RECT_SIZE);
-      expect(() => RedactionRectSchema.parse(r)).not.toThrow();
+      expect(() => RedactionRectSchema.parse(r)).not.toThrow(Error);
     }
   });
 

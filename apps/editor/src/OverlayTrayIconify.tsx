@@ -6,7 +6,10 @@ import {
   type IconifyScope,
 } from "./overlayTrayApi";
 
-import { SVG_BG_SWATCHES as BG_SWATCHES, SVG_TINT_SWATCHES as MONO_SWATCHES } from "./overlayTrayStyles";
+import {
+  SVG_BG_SWATCHES as BG_SWATCHES,
+  SVG_TINT_SWATCHES as MONO_SWATCHES,
+} from "./overlayTrayStyles";
 
 interface SearchState {
   status: "idle" | "loading" | "ok" | "error";
@@ -24,14 +27,15 @@ function useIconifySearch(query: string, scope: IconifyScope, delayMs: number): 
     const trimmed = query.trim();
     if (trimmed === "") {
       setState(INITIAL_SEARCH);
-      return;
+      return undefined;
     }
     let cancelled = false;
     setState((prev) => ({ ...prev, status: "loading", error: null }));
     const timer = setTimeout(() => {
       void searchIconifyIcons(trimmed, scope)
         .then((res) => {
-          if (!cancelled) setState({ status: "ok", icons: res.icons, total: res.total, error: null });
+          if (!cancelled)
+            setState({ status: "ok", icons: res.icons, total: res.total, error: null });
         })
         .catch((e: unknown) => {
           if (!cancelled) {
@@ -232,7 +236,7 @@ export interface OverlayTrayIconifyProps {
   selectedId: string | null;
   busy: boolean;
   searchDelayMs: number;
-  onSelectIcon: (item: IconifyIconItem, color: string | undefined, bg?: string | undefined) => void;
+  onSelectIcon: (item: IconifyIconItem, color: string | undefined, bg?: string) => void;
 }
 
 export const OverlayTrayIconify: React.FC<OverlayTrayIconifyProps> = ({

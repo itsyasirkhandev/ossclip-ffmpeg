@@ -1,4 +1,4 @@
-import { captionAnchorOf, captionKeyFor, type CaptionLine, type CaptionWord } from "@clipyk/core/browser";
+import { captionAnchorOf, type CaptionLine, type CaptionWord } from "@clipyk/core/browser";
 
 /** The timing widget's waveform strip, in CSS px — also the canvas bitmap
  * size, so the handle-drag px→seconds conversion needs no rect measure.

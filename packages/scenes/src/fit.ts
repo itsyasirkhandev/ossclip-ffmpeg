@@ -86,7 +86,11 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
  * width it will lay out in. Mirrors each component's own box model — see the
  * pixel values in `components/*.tsx`.
  */
-type HeightEstimator = (props: Record<string, unknown>, widthPx: number, heightPx: number) => number;
+type HeightEstimator = (
+  props: Record<string, unknown>,
+  widthPx: number,
+  heightPx: number,
+) => number;
 
 function estimateTitleCardHeight(props: Record<string, unknown>, widthPx: number): number {
   const inner = widthPx - 80;
@@ -123,22 +127,33 @@ function estimateRuleCardHeight(props: Record<string, unknown>, widthPx: number)
   const inner = widthPx - 60 - 96;
   let h = 80 + 30 * 1.2 + 14;
   h += textHeight(str(props.text).length, 72, inner, 1.02, CHAR_W_UPPER);
-  if (str(props.struck)) h += 26 + textHeight(str(props.struck).length, 44, inner, 1.2, CHAR_W_UPPER);
+  if (str(props.struck))
+    h += 26 + textHeight(str(props.struck).length, 44, inner, 1.2, CHAR_W_UPPER);
   return h;
 }
 
-function estimateRevealHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+function estimateRevealHeight(
+  props: Record<string, unknown>,
+  widthPx: number,
+  heightPx: number,
+): number {
   const lines = arr(props.lines).map((l) => str((l as Record<string, unknown>)?.text));
   const font = revealMetrics(lines, widthPx, heightPx);
   const rows = lines.reduce((n, l) => n + revealRows(l, font, widthPx).length, 0);
   return rows * font * 1.08 + font * 0.2 * Math.max(0, rows - 1);
 }
 
-function estimateFlowHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+function estimateFlowHeight(
+  props: Record<string, unknown>,
+  widthPx: number,
+  heightPx: number,
+): number {
   const nodes = arr(props.nodes).map((n) => str(n));
   const n = Math.max(1, nodes.length);
   const { mode, fontSize } = flowMetrics(nodes, widthPx, heightPx);
-  return mode === "row" ? fontSize * CHIP_H + 4 : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1)) + 4 * n;
+  return mode === "row"
+    ? fontSize * CHIP_H + 4
+    : fontSize * (CHIP_H * n + ARROW_ROW_H * (n - 1)) + 4 * n;
 }
 
 function estimateTerminalHeight(props: Record<string, unknown>): number {
@@ -154,7 +169,11 @@ function estimateTerminalHeight(props: Record<string, unknown>): number {
   return h;
 }
 
-function estimateChatHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+function estimateChatHeight(
+  props: Record<string, unknown>,
+  widthPx: number,
+  heightPx: number,
+): number {
   const texts = chatBubbles(props).map((b) => b.text);
   const font = chatMetrics(texts, { widthPx, heightPx });
   return chatStackHeightPx(texts, font, widthPx);
@@ -166,7 +185,11 @@ function estimateScreenshotHeight(props: Record<string, unknown>, widthPx: numbe
   return body + 4;
 }
 
-function estimateBulletHeight(props: Record<string, unknown>, widthPx: number, heightPx: number): number {
+function estimateBulletHeight(
+  props: Record<string, unknown>,
+  widthPx: number,
+  heightPx: number,
+): number {
   const items = arr(props.items).map((i) => str(i));
   const font = bulletMetrics(items, widthPx, heightPx, Boolean(str(props.title)), str(props.title));
   return bulletStackHeightPx(items.length, font, Boolean(str(props.title)));
@@ -178,7 +201,8 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
   RuleCard: estimateRuleCardHeight,
   StrikethroughReveal: estimateRevealHeight,
   FlowDiagram: estimateFlowHeight,
-  IsometricDiagram: (_props, _widthPx, heightPx) => (Number.isFinite(heightPx) ? heightPx * 0.85 : 640),
+  IsometricDiagram: (_props, _widthPx, heightPx) =>
+    Number.isFinite(heightPx) ? heightPx * 0.85 : 640,
   TerminalMock: estimateTerminalHeight,
   ChatMock: estimateChatHeight,
   ScreenshotFrame: estimateScreenshotHeight,
@@ -199,7 +223,8 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
     const rows = Math.max(arr(props.leftItems).length, arr(props.rightItems).length, 1);
     return (str(props.title) ? 160 : 110) + rows * 48;
   },
-  AnnotationSpotlight: (_props, _widthPx, heightPx) => (Number.isFinite(heightPx) ? heightPx * 0.9 : 480),
+  AnnotationSpotlight: (_props, _widthPx, heightPx) =>
+    Number.isFinite(heightPx) ? heightPx * 0.9 : 480,
   MetricChart: () => 340,
 };
 
@@ -253,21 +278,31 @@ function estimateStatCardMinWidth(props: Record<string, unknown>): number {
   return 60 + 104 + label + 40 + value;
 }
 
-const MIN_WIDTH_ESTIMATORS: Partial<Record<SceneComponentId, (props: Record<string, unknown>) => number>> = {
+const MIN_WIDTH_ESTIMATORS: Partial<
+  Record<SceneComponentId, (props: Record<string, unknown>) => number>
+> = {
   RuleCard: estimateRuleCardMinWidth,
   TitleCard: estimateTitleCardMinWidth,
   TerminalMock: estimateTerminalMinWidth,
   StatCard: estimateStatCardMinWidth,
-  TechBadge: (props) => 180 + Math.max(str(props.title).length * 32, str(props.subtitle).length * 16),
+  TechBadge: (props) =>
+    180 + Math.max(str(props.title).length * 32, str(props.subtitle).length * 16),
   ValidationChecklist: (props) => {
     const items = arr(props.items);
-    const maxItem = items.reduce<number>((m, it) => Math.max(m, str((it as Record<string, unknown>)?.text).length), 0);
+    const maxItem = items.reduce<number>(
+      (m, it) => Math.max(m, str((it as Record<string, unknown>)?.text).length),
+      0,
+    );
     return 180 + Math.max(str(props.title).length * 24, maxItem * 22);
   },
-  UploadProgress: (props) => 220 + Math.max(str(props.title).length * 24, str(props.subtitle).length * 14),
+  UploadProgress: (props) =>
+    220 + Math.max(str(props.title).length * 24, str(props.subtitle).length * 14),
   CodeCard: (props) => {
     const lines = arr(props.lines);
-    const maxLine = lines.reduce<number>((m, l) => Math.max(m, str((l as Record<string, unknown>)?.text).length), 0);
+    const maxLine = lines.reduce<number>(
+      (m, l) => Math.max(m, str((l as Record<string, unknown>)?.text).length),
+      0,
+    );
     return 120 + Math.max(str(props.title).length * 16, maxLine * 16);
   },
   KeyShortcut: (props) => {
@@ -479,7 +514,7 @@ export function chatMetrics(
   const inner = widthPx - 80; // root padding "0 40px"
   const longestText = texts.reduce((max, t) => Math.max(max, t.length), 0);
   if (longestText === 0) return CHAT_WRAP_FONT;
-  const longestWord = texts
+  const maxWordLen = texts
     .flatMap((t) => t.split(/\s+/))
     .reduce((max, w) => Math.max(max, w.length), 0);
   // bubbleWidth = font·(chars·CHAR_W + 2·PAD_X) ≤ inner·MAX_WIDTH
@@ -487,11 +522,8 @@ export function chatMetrics(
     (inner * BUBBLE_MAX_WIDTH) / (chars * CHAR_W_BOLD + 2 * BUBBLE_PAD_X);
   const line = Math.min(longestText, CHAT_TARGET_LINE_CHARS);
   const ceiling = longestText > CHAT_TARGET_LINE_CHARS ? CHAT_WRAP_FONT : CHAT_MAX_FONT;
-  let font = Math.floor(Math.min(fitChars(line), fitChars(longestWord), ceiling));
-  while (
-    font > CHAT_MIN_FONT &&
-    chatStackHeightPx(texts, font, widthPx) > heightPx * FILL_TARGET
-  ) {
+  let font = Math.floor(Math.min(fitChars(line), fitChars(maxWordLen), ceiling));
+  while (font > CHAT_MIN_FONT && chatStackHeightPx(texts, font, widthPx) > heightPx * FILL_TARGET) {
     font -= 1;
   }
   return Math.max(CHAT_MIN_FONT, font);
@@ -534,15 +566,26 @@ export function flowMetrics(
   const ARROW_W = 1.8;
   const budget = widthPx - 20; // root padding "0 10px"
 
-  const rowHeightBudget = Number.isFinite(heightPx) ? Math.max(0, heightPx * FILL_TARGET - 4) : Infinity;
+  const rowHeightBudget = Number.isFinite(heightPx)
+    ? Math.max(0, heightPx * FILL_TARGET - 4)
+    : Infinity;
   const rowFont = Math.floor(
-    Math.min(budget / (CHAR_W * chars + CHIP_PAD * n + ARROW_W * (n - 1)), rowHeightBudget / CHIP_H),
+    Math.min(
+      budget / (CHAR_W * chars + CHIP_PAD * n + ARROW_W * (n - 1)),
+      rowHeightBudget / CHIP_H,
+    ),
   );
   const longest = Math.max(...nodes.map((node) => node.length), 1);
   const stackUnits = CHIP_H * n + ARROW_ROW_H * (n - 1);
-  const stackHeightBudget = Number.isFinite(heightPx) ? Math.max(0, heightPx * FILL_TARGET - 4 * n) : Infinity;
+  const stackHeightBudget = Number.isFinite(heightPx)
+    ? Math.max(0, heightPx * FILL_TARGET - 4 * n)
+    : Infinity;
   const stackFont = Math.floor(
-    Math.min(budget / (CHAR_W * longest + CHIP_PAD), stackHeightBudget / stackUnits, MAX_STACK_FONT),
+    Math.min(
+      budget / (CHAR_W * longest + CHIP_PAD),
+      stackHeightBudget / stackUnits,
+      MAX_STACK_FONT,
+    ),
   );
 
   const rowFits = rowFont >= MIN_ROW_FONT;
@@ -578,7 +621,8 @@ export function fitScale(
   // solves both budgets itself instead.
   if (SELF_FITTING.has(component)) return 1;
   const target = slot.heightPx * FILL_TARGET;
-  const fits = (k: number): boolean => estimateHeightPx(component, props, slot.widthPx / k) * k <= target;
+  const fits = (k: number): boolean =>
+    estimateHeightPx(component, props, slot.widthPx / k) * k <= target;
   if (!fits(MIN_SCALE)) return MIN_SCALE; // content overflows even shrunk — clip rather than vanish
   // Content that cannot reflow caps the scale outright.
   const minWidth = estimateMinWidthPx(component, props);

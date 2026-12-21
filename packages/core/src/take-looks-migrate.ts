@@ -33,7 +33,13 @@ export interface TakeLookMigration {
   changed: boolean;
 }
 
-const LOOK_FIELDS = ["video", "pip", "layout", "captionY", "captionScale"] as const satisfies readonly (keyof TakeLook)[];
+const LOOK_FIELDS = [
+  "video",
+  "pip",
+  "layout",
+  "captionY",
+  "captionScale",
+] as const satisfies readonly (keyof TakeLook)[];
 
 /**
  * Move every current take piece's id-keyed look onto the source range it
@@ -113,7 +119,7 @@ export function migrateTakeLooks(
   const left = Object.keys(doc.scenes)
     .filter((k) => isLookPieceKey(k) && !resolvedThrough.has(k))
     .filter((k) => Object.keys(inScope(doc.scenes[k])).length > 0)
-    .sort();
+    .toSorted();
 
   const notes = [`moved the look of ${moved} take piece(s) onto source time`];
   if (left.length > 0) {

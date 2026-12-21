@@ -61,7 +61,9 @@ function trySidePlacement(
     return fits ? { top: Math.round(belowTop), placement: "below" } : null;
   }
   const fits = aboveTop >= margin && aboveTop + effectiveHeight <= viewportHeight - margin;
-  return fits && popoverHeight <= effectiveHeight ? { top: Math.round(aboveTop), placement: "above" } : null;
+  return fits && popoverHeight <= effectiveHeight
+    ? { top: Math.round(aboveTop), placement: "above" }
+    : null;
 }
 
 function resolveVerticalPosition(
@@ -102,7 +104,8 @@ function resolveVerticalPosition(
   const maxTop = Math.max(margin, viewportHeight - margin - effectiveHeight);
   const spaceAbove = anchor.top - gap - margin;
   const spaceBelow = viewportHeight - margin - belowTop;
-  const target = preferredSide === "above" && spaceAbove >= spaceBelow ? margin : Math.min(belowTop, maxTop);
+  const target =
+    preferredSide === "above" && spaceAbove >= spaceBelow ? margin : Math.min(belowTop, maxTop);
   return {
     top: Math.round(Math.max(margin, Math.min(target, maxTop))),
     placement: "clamped",
@@ -120,7 +123,13 @@ export function computePopoverPosition(input: PopoverPositionInput): PopoverPosi
   const effectiveWidth = Math.min(input.popover.width, maxWidth);
   const effectiveHeight = Math.min(input.popover.height, maxHeight);
 
-  const left = resolveHorizontalPosition(input.anchor, effectiveWidth, input.viewport.width, align, margin);
+  const left = resolveHorizontalPosition(
+    input.anchor,
+    effectiveWidth,
+    input.viewport.width,
+    align,
+    margin,
+  );
   const { top, placement } = resolveVerticalPosition(
     input.anchor,
     input.popover.height,
@@ -187,6 +196,25 @@ export function topLayerPopoverStyle(
   };
 }
 
+function depsChanged(prev: readonly unknown[], next: readonly unknown[]): boolean {
+  if (prev.length !== next.length) return true;
+  for (let i = 0; i < prev.length; i += 1) {
+    if (!Object.is(prev[i], next[i])) return true;
+  }
+  return false;
+}
+
+function remeasureIfOpen<T extends HTMLElement>(
+  open: boolean,
+  el: T | null,
+  measure: (el: T) => PopoverPositionResult | null,
+  setPos: (pos: PopoverPositionResult) => void,
+): void {
+  if (!open || !el) return;
+  const next = measure(el);
+  if (next) setPos(next);
+}
+
 export function usePopoverMeasure<T extends HTMLElement>(
   elRef: React.RefObject<T | null>,
   options: {
@@ -199,6 +227,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
 ): PopoverPositionResult | null {
   const [pos, setPos] = useState<PopoverPositionResult | null>(null);
   const measureRef = useRef(options.measure);
+  const prevDepsRef = useRef<readonly unknown[]>(deps);
   useLayoutEffect(() => {
     measureRef.current = options.measure;
   });
@@ -210,7 +239,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
     }
     if (!options.open) {
       setPos(null);
-      return;
+      return undefined;
     }
     const update = () => {
       const target = elRef.current;
@@ -223,8 +252,7 @@ export function usePopoverMeasure<T extends HTMLElement>(
     if (options.listenScroll) {
       window.addEventListener("scroll", update, true);
     }
-    const observer =
-      typeof ResizeObserver === "function" && el ? new ResizeObserver(update) : null;
+    const observer = typeof ResizeObserver === "function" && el ? new ResizeObserver(update) : null;
     observer?.observe(el!);
     return () => {
       observer?.disconnect();
@@ -236,7 +264,13 @@ export function usePopoverMeasure<T extends HTMLElement>(
         syncTopLayerPopover(el, false);
       }
     };
-  }, [elRef, options.open, options.topLayer, options.listenScroll, ...deps]);
+  }, [elRef, options.open, options.topLayer, options.listenScroll]);
+
+  useLayoutEffect(() => {
+    if (!depsChanged(prevDepsRef.current, deps)) return;
+    prevDepsRef.current = deps;
+    remeasureIfOpen(options.open, elRef.current, measureRef.current, setPos);
+  }, [deps, elRef, options.open]);
 
   return pos;
 }

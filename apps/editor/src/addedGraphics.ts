@@ -16,13 +16,13 @@ import {
 /** Matches `MAX_SCENE_SEC` in `@clipyk/core` (`assemble.ts`). */
 const MAX_SCENE_SEC = 15;
 
-const LANDSCAPE_LAYOUTS: readonly Layout[] = [
+const LANDSCAPE_LAYOUTS: ReadonlySet<Layout> = new Set([
   "full-bleed",
   "blurred-behind",
   "lower-third",
   "split-left",
   "split-right",
-];
+]);
 
 /**
  * Nearest landscape-appropriate layout (matches `landscapeLayout` in
@@ -31,7 +31,7 @@ const LANDSCAPE_LAYOUTS: readonly Layout[] = [
  * `split-left`.
  */
 function landscapeLayoutForAdded(layout: Layout): Layout {
-  if (LANDSCAPE_LAYOUTS.includes(layout)) return layout;
+  if (LANDSCAPE_LAYOUTS.has(layout)) return layout;
   return layout === "graphic-only" ? "blurred-behind" : "split-left";
 }
 
@@ -78,7 +78,9 @@ export function previewBaseCues(args: {
   return {
     ...preview,
     cues: preview.cues.map((c) =>
-      isAddedKey(c.id) && !baseIds.has(c.id) ? { ...c, layout: landscapeLayoutForAdded(c.layout) } : c,
+      isAddedKey(c.id) && !baseIds.has(c.id)
+        ? { ...c, layout: landscapeLayoutForAdded(c.layout) }
+        : c,
     ),
   };
 }
@@ -168,7 +170,9 @@ function addWindow(
   const span = addSpan(words);
   const { cues } = previewAddedScenes({
     baseCues: [],
-    added: [{ id: `${ADDED_ID_PREFIX}0`, component: "TitleCard", props: { title: "window" }, ...span }],
+    added: [
+      { id: `${ADDED_ID_PREFIX}0`, component: "TitleCard", props: { title: "window" }, ...span },
+    ],
     issueIds: new Set(),
     transcript: {
       language: "en",
@@ -219,7 +223,9 @@ export function addGraphicCheck(args: {
   };
   const allCut =
     clock !== null &&
-    words.every((w) => clock.mapWord({ text: w.text, start: w.srcStart, end: wordSrcEnd(w) }) === null);
+    words.every(
+      (w) => clock.mapWord({ text: w.text, start: w.srcStart, end: wordSrcEnd(w) }) === null,
+    );
   if (allCut) {
     return { span, refusal: ADD_CUT_REFUSAL, notes: [], at: onScreen };
   }

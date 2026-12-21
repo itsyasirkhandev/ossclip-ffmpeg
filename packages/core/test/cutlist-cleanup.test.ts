@@ -9,6 +9,18 @@ import { subtractRangesFromCutlist } from "../src/recut";
 import { TimeMap } from "../src/timemap";
 import type { Segment } from "../src/schema";
 
+const expectPartition = (segments: Segment[], srcIn: number, srcOut: number): void => {
+  expect(segments[0]!.srcIn).toBe(srcIn);
+  expect(segments[segments.length - 1]!.srcOut).toBe(srcOut);
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i]!;
+    expect(seg.srcOut).toBeGreaterThanOrEqual(seg.srcIn);
+    if (i > 0) expect(seg.srcIn).toBe(segments[i - 1]!.srcOut);
+  }
+  // The constructor throws on overlap/inversion — building one IS the check.
+  expect(() => new TimeMap(segments)).not.toThrow();
+};
+
 describe("applyCleanupChoices (the cleanup veto layer, cut review step 3)", () => {
   /** A canonical proposal: keeps and removals of every vetoable reason plus
    * a user cut and a clip bound, hand-built so each srcIn/srcOut is exact. */
@@ -28,17 +40,6 @@ describe("applyCleanupChoices (the cleanup veto layer, cut review step 3)", () =
   /** The invariant the task pins explicitly: the result is still a full
    * partition of the input's range — contiguous, monotonic, no overlaps —
    * and TimeMap's own constructor checks accept it. */
-  const expectPartition = (segments: Segment[], srcIn: number, srcOut: number): void => {
-    expect(segments[0]!.srcIn).toBe(srcIn);
-    expect(segments[segments.length - 1]!.srcOut).toBe(srcOut);
-    for (let i = 0; i < segments.length; i++) {
-      const seg = segments[i]!;
-      expect(seg.srcOut).toBeGreaterThanOrEqual(seg.srcIn);
-      if (i > 0) expect(seg.srcIn).toBe(segments[i - 1]!.srcOut);
-    }
-    // The constructor throws on overlap/inversion — building one IS the check.
-    expect(() => new TimeMap(segments)).not.toThrow();
-  };
 
   it("undefined and empty choices return the input content unchanged — the regression anchor", () => {
     expect(applyCleanupChoices(proposal, undefined)).toEqual(proposal);
@@ -185,6 +186,12 @@ describe("dismissedRemovals + the applyCleanupChoices union (cut-review rework, 
   });
 });
 
+const expectNoKeepSlivers = (segments: Segment[]): void => {
+  for (const seg of segments) {
+    if (seg.kind === "keep") expect(seg.srcOut - seg.srcIn).toBeGreaterThan(0.002);
+  }
+};
+
 describe("subtractRangesFromCutlist absorbs sub-frame keep slivers (§ADK crash, 2026-08-31)", () => {
   // The real numbers from the crash: the delete gesture rounds `src` to 3
   // decimals (App.tsx write boundary), the cutlist keeps full float
@@ -204,12 +211,6 @@ describe("subtractRangesFromCutlist absorbs sub-frame keep slivers (§ADK crash,
     { srcIn: 6.659125, srcOut: 7.71825, kind: "remove", reason: "silence", confidence: 0.9 },
     { srcIn: 7.71825, srcOut: 94.58, kind: "keep" },
   ];
-
-  const expectNoKeepSlivers = (segments: Segment[]): void => {
-    for (const seg of segments) {
-      if (seg.kind === "keep") expect(seg.srcOut - seg.srcIn).toBeGreaterThan(0.002);
-    }
-  };
 
   it("a rounded user cut leaves no sub-frame keep sliver (the ADK repro)", () => {
     const out = subtractRangesFromCutlist(cutlist, [{ start: 3.97, end: 6.659 }]);

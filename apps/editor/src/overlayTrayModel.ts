@@ -21,15 +21,21 @@ export interface LibraryEntryMeta {
 /** The grid thumbnail: the library's own file, by id (`/api/sfx/audio`'s
  * rule — the query never carries a path). A GIF animates through a plain
  * `<img>`, which is the spec's "GIF thumbnails animating" for free. */
-export const libraryFileUrl = (id: string): string => resolveEditorAssetUrl(`/api/library/file?id=${encodeURIComponent(id)}`);
+export const libraryFileUrl = (id: string): string =>
+  resolveEditorAssetUrl(`/api/library/file?id=${encodeURIComponent(id)}`);
 
 /** The grid's name search: case-insensitive substring over every name and the
  * id, so "gde" finds "Google Developers Expert" through its "GDE" alias. An
  * empty query shows everything. */
-export function filterLibrary(entries: readonly LibraryEntryMeta[], query: string): LibraryEntryMeta[] {
+export function filterLibrary(
+  entries: readonly LibraryEntryMeta[],
+  query: string,
+): LibraryEntryMeta[] {
   const q = query.trim().toLowerCase();
   if (q === "") return [...entries];
-  return entries.filter((e) => e.id.includes(q) || e.names.some((n) => n.toLowerCase().includes(q)));
+  return entries.filter(
+    (e) => e.id.includes(q) || e.names.some((n) => n.toLowerCase().includes(q)),
+  );
 }
 
 /** The upload cap (plan Global Constraints: 20 MB), restated because the
@@ -49,21 +55,37 @@ export type PasteSource = { url: string } | { path: string };
  * person who typed it, and the server does no shell expansion. An empty box
  * is `error: null` — nothing to complain about yet.
  */
-export function classifyPaste(text: string): { ok: true; source: PasteSource } | { ok: false; error: string | null } {
+export type PasteClassification =
+  | { ok: true; source: PasteSource }
+  | { ok: false; error: string | null };
+
+function classifyHttpUrl(t: string): PasteClassification {
+  return URL.canParse(t)
+    ? { ok: true, source: { url: t } }
+    : {
+        ok: false,
+        error: "Enter a valid http(s) URL (for example, https://example.com/logo.png).",
+      };
+}
+
+function isAbsoluteFilePath(t: string): boolean {
+  return t.startsWith("/") || /^[A-Za-z]:[\\/]/.test(t);
+}
+
+export function classifyPaste(text: string): PasteClassification {
   const t = text.trim();
   if (t === "") return { ok: false, error: null };
-  if (/^https?:\/\//i.test(t)) {
-    try {
-      new URL(t);
-      return { ok: true, source: { url: t } };
-    } catch {
-      return { ok: false, error: "Enter a valid http(s) URL (for example, https://example.com/logo.png)." };
-    }
+  if (/^https?:\/\//i.test(t)) return classifyHttpUrl(t);
+  if (t.startsWith("~")) {
+    return {
+      ok: false,
+      error: "Enter the full path (e.g. /Users/you/logo.png); ~ is not expanded.",
+    };
   }
-  if (t.startsWith("~")) return { ok: false, error: "Enter the full path (e.g. /Users/you/logo.png); ~ is not expanded." };
   // POSIX absolute, or a Windows drive path (`C:\…` / `C:/…`).
-  if (t.startsWith("/") || /^[A-Za-z]:[\\/]/.test(t)) return { ok: true, source: { path: t } };
-  return { ok: false, error: "paste an http(s) URL or an absolute file path" };
+  return isAbsoluteFilePath(t)
+    ? { ok: true, source: { path: t } }
+    : { ok: false, error: "paste an http(s) URL or an absolute file path" };
 }
 
 /** The last path part of a URL or a path, decoded — the file name the spec's
@@ -78,7 +100,7 @@ function lastSegment(text: string): string {
       return "";
     }
   }
-  const seg = path.split(/[\\/]/).filter((s) => s !== "").pop() ?? "";
+  const seg = path.split(/[\\/]/).findLast((s) => s !== "") ?? "";
   try {
     return decodeURIComponent(seg);
   } catch {
@@ -187,7 +209,9 @@ export interface LibraryPreview {
 
 /** The line under the preview: what was actually fetched, so a 16×16 favicon
  * or a 4 MB banner is visible as such before it lands in the library. */
-export function previewCaption(p: Pick<LibraryPreview, "format" | "bytes" | "width" | "height">): string {
+export function previewCaption(
+  p: Pick<LibraryPreview, "format" | "bytes" | "width" | "height">,
+): string {
   const size =
     p.bytes < 1024
       ? `${p.bytes} B`

@@ -1,15 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod/v4";
-import {
-  mergeRedactions,
-  RedactionSchema,
-  type Redaction,
-} from "./redactions-schema";
-import {
-  mergeScreenFocus,
-  ScreenFocusCueSchema,
-  type ScreenFocusCue,
-} from "./screen-focus";
+import { mergeRedactions, RedactionSchema, type Redaction } from "./redactions-schema";
+import { mergeScreenFocus, ScreenFocusCueSchema, type ScreenFocusCue } from "./screen-focus";
 
 export const ScreenPlanSchema = z.object({
   focus: z.array(ScreenFocusCueSchema).default([]),
@@ -73,13 +65,11 @@ export function mergeScreenPlanWithExisting(
     box.source === undefined ? { ...box, source: "manual" } : box,
   );
 
-  const focus = mergeScreenFocus(existingFocus, planFocus).sort(
-    (a, b) =>
-      a.srcStart - b.srcStart || a.srcEnd - b.srcEnd || a.id.localeCompare(b.id),
+  const focus = mergeScreenFocus(existingFocus, planFocus).toSorted(
+    (a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd || a.id.localeCompare(b.id),
   );
-  const redactions = mergeRedactions(existingRedactions, planRedactions).sort(
-    (a, b) =>
-      a.srcStart - b.srcStart || a.srcEnd - b.srcEnd || a.id.localeCompare(b.id),
+  const redactions = mergeRedactions(existingRedactions, planRedactions).toSorted(
+    (a, b) => a.srcStart - b.srcStart || a.srcEnd - b.srcEnd || a.id.localeCompare(b.id),
   );
 
   return { focus, redactions };

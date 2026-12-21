@@ -50,6 +50,11 @@ async function makeTempWorkdir(): Promise<{ workdir: string; sourceVideoPath: st
   return { workdir, sourceVideoPath };
 }
 
+const stubMockRender: ChunkRenderFn = async ({ outPath }) => {
+  await mkdir(dirname(outPath), { recursive: true });
+  await writeFile(outPath, "chunk-bytes");
+};
+
 describe("ChunkRenderWorker", () => {
   it("plans chunks and eagerly renders ahead of playheadSec", async () => {
     const { workdir, sourceVideoPath } = await makeTempWorkdir();
@@ -225,16 +230,12 @@ describe("ChunkRenderWorker", () => {
 
   it("invalidates only chunks overlapping edited time ranges", async () => {
     const { workdir, sourceVideoPath } = await makeTempWorkdir();
-    const mockRender: ChunkRenderFn = async ({ outPath }) => {
-      await mkdir(dirname(outPath), { recursive: true });
-      await writeFile(outPath, "chunk-bytes");
-    };
     const worker = new ChunkRenderWorker({
       workdir,
       ffmpegPath: "ffmpeg",
       sourceVideoPath,
       durationSec: 60,
-      renderChunk: mockRender,
+      renderChunk: stubMockRender,
     });
 
     await worker.start();

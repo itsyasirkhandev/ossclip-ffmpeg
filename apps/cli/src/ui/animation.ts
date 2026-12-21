@@ -12,7 +12,7 @@ import {
  * ANSI Color & Style Helpers for final static summary banners.
  */
 function isColorEnabled(): boolean {
-  if (process.stdout.isTTY !== true) return false;
+  if (!process.stdout.isTTY) return false;
   if (process.env.TERM === "dumb") return false;
   if (process.env.NO_COLOR !== undefined && process.env.NO_COLOR !== "") return false;
   return true;
@@ -52,7 +52,9 @@ function getAnsi() {
 function isTruthyEnv(val: string | undefined): boolean {
   if (!val) return false;
   const normalized = val.trim().toLowerCase();
-  return normalized !== "0" && normalized !== "false" && normalized !== "no" && normalized !== "off";
+  return (
+    normalized !== "0" && normalized !== "false" && normalized !== "no" && normalized !== "off"
+  );
 }
 
 function isReducedMotion(): boolean {
@@ -132,9 +134,14 @@ export class StageAnimator {
   }
 
   public start(intervalMs = 160): this {
-    this.session.begin(mountStageMonitor, () => this.currentProps(), intervalMs, () => {
-      this.frameIndex++;
-    });
+    this.session.begin(
+      mountStageMonitor,
+      () => this.currentProps(),
+      intervalMs,
+      () => {
+        this.frameIndex++;
+      },
+    );
     return this;
   }
 
@@ -195,10 +202,15 @@ export class RenderTimelineHUD {
 
   public start(): this {
     this.lastPushAt = Date.now();
-    this.session.begin(mountRenderHud, () => this.currentProps(), 100, () => {
-      this.frameCount++;
-      this.lastPushAt = Date.now();
-    });
+    this.session.begin(
+      mountRenderHud,
+      () => this.currentProps(),
+      100,
+      () => {
+        this.frameCount++;
+        this.lastPushAt = Date.now();
+      },
+    );
     return this;
   }
 
@@ -256,13 +268,19 @@ function optionalSummaryOutputLines(
 ): string[] {
   const rows: string[] = [];
   if (summary.coverPath) {
-    rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightMagenta}▸ Cover:${ansi.reset}   ${ansi.white}${summary.coverPath}${ansi.reset}`);
+    rows.push(
+      `${ansi.bold}║${ansi.reset}  ${ansi.brightMagenta}▸ Cover:${ansi.reset}   ${ansi.white}${summary.coverPath}${ansi.reset}`,
+    );
   }
   if (summary.youtubePath) {
-    rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightCyan}▸ YouTube:${ansi.reset} ${ansi.white}${summary.youtubePath}${ansi.reset}`);
+    rows.push(
+      `${ansi.bold}║${ansi.reset}  ${ansi.brightCyan}▸ YouTube:${ansi.reset} ${ansi.white}${summary.youtubePath}${ansi.reset}`,
+    );
   }
   if (summary.thumbnailPath) {
-    rows.push(`${ansi.bold}║${ansi.reset}  ${ansi.brightYellow}▸ Thumb:${ansi.reset}   ${ansi.white}${summary.thumbnailPath}${ansi.reset}`);
+    rows.push(
+      `${ansi.bold}║${ansi.reset}  ${ansi.brightYellow}▸ Thumb:${ansi.reset}   ${ansi.white}${summary.thumbnailPath}${ansi.reset}`,
+    );
   }
   return rows;
 }
@@ -273,13 +291,15 @@ function optionalSummaryOutputLines(
 export function printProductionCompleteBanner(summary: ProductionCompleteSummary): void {
   const ansi = getAnsi();
   const savedSec = Math.max(0, summary.sourceDurationSec - summary.outputDurationSec);
-  const cutPct = summary.sourceDurationSec > 0
-    ? Math.round((savedSec / summary.sourceDurationSec) * 100)
-    : 0;
+  const cutPct =
+    summary.sourceDurationSec > 0 ? Math.round((savedSec / summary.sourceDurationSec) * 100) : 0;
   const providerLabel = formatProviderLabel(summary.llmProvider);
-  const renderRows = summary.renderTimeSec !== undefined
-    ? [`${ansi.bold}║${ansi.reset}  ${ansi.brightGreen}▸ Render:${ansi.reset}  ${summary.renderTimeSec.toFixed(1)}s (${(summary.outputDurationSec / summary.renderTimeSec).toFixed(2)}x realtime export)`]
-    : [];
+  const renderRows =
+    summary.renderTimeSec !== undefined
+      ? [
+          `${ansi.bold}║${ansi.reset}  ${ansi.brightGreen}▸ Render:${ansi.reset}  ${summary.renderTimeSec.toFixed(1)}s (${(summary.outputDurationSec / summary.renderTimeSec).toFixed(2)}x realtime export)`,
+        ]
+      : [];
 
   const box = [
     `${ansi.bold}${ansi.brightCyan}╔════════════════════════════════════════════════════════════════════════════════╗${ansi.reset}`,

@@ -176,34 +176,41 @@ describe("buildCutlist", () => {
  * tail failed the same way by a 0.07s overlap, leaving the speaker on screen
  * looking down after the last word.
  */
+const stretched = (duration: number) => {
+  const words: Word[] = [
+    { text: "Video", start: 0, end: 0.53 }, // stamp covers the 0-0.53 silence
+    { text: "editing", start: 0.53, end: 1.1 },
+    { text: "is", start: 1.1, end: 1.4 },
+    { text: "hard.", start: 1.4, end: duration - 0.53 },
+  ];
+  const transcript: Transcript = { language: "en", words };
+  // Real dead air at both ends, overlapping those stretched stamps.
+  const silences: Span[] = [
+    { start: 0, end: 0.53 },
+    { start: duration - 0.6, end: duration },
+  ];
+  // Levels, as the CLI supplies them: this is what lets `analyze` override
+  // its own veto when a word is stamped over measurably dead air.
+  const windowSec = 0.1;
+  const windowsDb = Array.from({ length: Math.ceil(duration / windowSec) }, (_, i) => {
+    const t = i * windowSec;
+    return t < 0.53 || t >= duration - 0.6 ? -58 : -14;
+  });
+  return {
+    transcript,
+    analysis: analyze(transcript, silences, duration, { windowsDb, windowSec, speechDb: -14 }),
+    duration,
+  };
+};
+
+const tailStart = (level: "light" | "standard" | "aggressive"): number => {
+  const { transcript, analysis, duration } = stretched(10);
+  const cut = buildCutlist({ transcript, analysis, duration, level });
+  return cut.find((s) => s.kind === "remove" && Math.abs(s.srcOut - duration) < 1e-6)!.srcIn;
+};
+
 describe("lead and tail are decided by position in the file (§127)", () => {
   /** The measured shape of the real failure: stamps that cover the silence. */
-  const stretched = (duration: number) => {
-    const words: Word[] = [
-      { text: "Video", start: 0, end: 0.53 }, // stamp covers the 0-0.53 silence
-      { text: "editing", start: 0.53, end: 1.1 },
-      { text: "is", start: 1.1, end: 1.4 },
-      { text: "hard.", start: 1.4, end: duration - 0.53 },
-    ];
-    const transcript: Transcript = { language: "en", words };
-    // Real dead air at both ends, overlapping those stretched stamps.
-    const silences: Span[] = [
-      { start: 0, end: 0.53 },
-      { start: duration - 0.6, end: duration },
-    ];
-    // Levels, as the CLI supplies them: this is what lets `analyze` override
-    // its own veto when a word is stamped over measurably dead air.
-    const windowSec = 0.1;
-    const windowsDb = Array.from({ length: Math.ceil(duration / windowSec) }, (_, i) => {
-      const t = i * windowSec;
-      return t < 0.53 || t >= duration - 0.6 ? -58 : -14;
-    });
-    return {
-      transcript,
-      analysis: analyze(transcript, silences, duration, { windowsDb, windowSec, speechDb: -14 }),
-      duration,
-    };
-  };
 
   it("trims opening dead air even when the first word's stamp covers it", () => {
     const { transcript, analysis, duration } = stretched(10);
@@ -227,11 +234,6 @@ describe("lead and tail are decided by position in the file (§127)", () => {
     // A short that LOOPS shows every frame of post-speech dead air on repeat,
     // so "cut harder" has to reach the ends too — the fixed keeps were the one
     // thing --cleanup aggressive could not tighten.
-    const tailStart = (level: "light" | "standard" | "aggressive"): number => {
-      const { transcript, analysis, duration } = stretched(10);
-      const cut = buildCutlist({ transcript, analysis, duration, level });
-      return cut.find((s) => s.kind === "remove" && Math.abs(s.srcOut - duration) < 1e-6)!.srcIn;
-    };
     expect(tailStart("aggressive")).toBeLessThan(tailStart("standard"));
     expect(tailStart("standard")).toBeLessThan(tailStart("light"));
   });
@@ -267,6 +269,23 @@ describe("lead and tail are decided by position in the file (§127)", () => {
  * `keep`, despite holding zero transcript words and sitting between two
  * `silence` cuts.
  */
+function twoSilencesWithIsland(island: number) {
+  const words: Word[] = [
+    { text: "before", start: 0, end: 0.4 },
+    { text: "after", start: 20, end: 20.3 },
+  ];
+  const transcript: Transcript = { language: "en", words };
+  const duration = 20.3;
+  // Silence spans deliberately NOT contiguous — mirrors `silencedetect`
+  // finding two spans, not one, per §124's evidence chain.
+  const silences: Span[] = [
+    { start: 0.4, end: 9 },
+    { start: 9 + island, end: 20 },
+  ];
+  const analysis = analyze(transcript, silences, duration);
+  return { transcript, analysis, duration };
+}
+
 describe("wordless slivers between removals fold in regardless of MIN_KEEP (§124)", () => {
   /**
    * Two acoustic silences with a small non-silent island between them, inside
@@ -275,22 +294,6 @@ describe("wordless slivers between removals fold in regardless of MIN_KEEP (§12
    * spans; standard-level tightening (pad 0.088s in, 0.132s out) turns it into
    * the surviving keep-gap the merge step must decide about.
    */
-  function twoSilencesWithIsland(island: number) {
-    const words: Word[] = [
-      { text: "before", start: 0, end: 0.4 },
-      { text: "after", start: 20, end: 20.3 },
-    ];
-    const transcript: Transcript = { language: "en", words };
-    const duration = 20.3;
-    // Silence spans deliberately NOT contiguous — mirrors `silencedetect`
-    // finding two spans, not one, per §124's evidence chain.
-    const silences: Span[] = [
-      { start: 0.4, end: 9 },
-      { start: 9 + island, end: 20 },
-    ];
-    const analysis = analyze(transcript, silences, duration);
-    return { transcript, analysis, duration };
-  }
 
   it("folds a wordless gap wider than MIN_KEEP into one continuous removal", () => {
     // island=0.4 -> post-tighten keep-gap = 0.62s (> MIN_KEEP's 0.25s, well

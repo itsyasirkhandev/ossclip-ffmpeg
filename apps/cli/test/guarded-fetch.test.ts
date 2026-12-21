@@ -75,6 +75,18 @@ describe("isPublicAddress", () => {
   });
 });
 
+const lookupTo =
+  (addresses: { address: string; family?: number }[]): LookupFn =>
+  (_host, _opts, cb) =>
+    cb(null, addresses);
+
+const allowAll = (): boolean => true;
+
+const isAllowed = (ip: string, host: string): boolean =>
+  ip === "127.0.0.1" && host === "first.test";
+
+let closed: () => void = () => {};
+
 describe("createGuardedFetch", () => {
   let server: Server | undefined;
   let raw: NetServer | undefined;
@@ -92,13 +104,6 @@ describe("createGuardedFetch", () => {
     await new Promise<void>((r) => server!.listen(0, "127.0.0.1", r));
     return (server.address() as AddressInfo).port;
   };
-
-  const lookupTo =
-    (addresses: { address: string; family?: number }[]): LookupFn =>
-    (_host, _opts, cb) =>
-      cb(null, addresses);
-
-  const allowAll = (): boolean => true;
 
   it("refuses a name that resolves to 127.0.0.1 without reaching the server", async () => {
     let hits = 0;
@@ -147,8 +152,6 @@ describe("createGuardedFetch", () => {
       res.writeHead(302, { location: `http://127.0.0.1:${port}/x` }).end();
     });
     const lookup = lookupTo([{ address: "127.0.0.1", family: 4 }]);
-    const isAllowed = (ip: string, host: string): boolean =>
-      ip === "127.0.0.1" && host === "first.test";
     const err = await fetchLibraryBytes(`http://first.test:${port}/`, {
       fetch: createGuardedFetch({ lookup, isAllowed }),
       maxBytes: 1024,
@@ -209,7 +212,6 @@ describe("createGuardedFetch", () => {
   });
 
   it("aborting mid-request destroys it", async () => {
-    let closed: () => void = () => {};
     const serverSawClose = new Promise<void>((r) => (closed = r));
     const ac = new AbortController();
     const port = await listen((req) => {

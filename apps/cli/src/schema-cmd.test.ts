@@ -1,7 +1,13 @@
 import { LayoutSchema, SceneComponentIdSchema, SceneSchema } from "@clipyk/core";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { z } from "zod/v4";
-import { buildCaptionChoreographySchemaDoc, buildScenesSchemaDoc, buildScreenPlanSchemaDoc, buildSfxPlanSchemaDoc, runSchemaCommand } from "./schema-cmd";
+import {
+  buildCaptionChoreographySchemaDoc,
+  buildScenesSchemaDoc,
+  buildScreenPlanSchemaDoc,
+  buildSfxPlanSchemaDoc,
+  runSchemaCommand,
+} from "./schema-cmd";
 
 describe("schema-cmd", () => {
   it("builds scenes schema doc with all 16 scene components and valid layouts", () => {
@@ -11,7 +17,7 @@ describe("schema-cmd", () => {
 
     expect(doc.topic).toBe("scenes");
     expect(doc.layouts).toEqual(LayoutSchema.options);
-    expect(Object.keys(doc.components).sort()).toEqual([...expectedComponents].sort());
+    expect(Object.keys(doc.components).toSorted()).toEqual([...expectedComponents].toSorted());
     expect(Object.keys(doc.components)).toHaveLength(18);
 
     for (const id of expectedComponents) {
@@ -106,6 +112,8 @@ describe("schema-cmd", () => {
   });
 
   it("throws on unsupported schema topics", () => {
-    expect(() => runSchemaCommand("unknown")).toThrow(/Supported topics: scenes, caption-choreography, sfx-plan, screen-plan/);
+    expect(() => runSchemaCommand("unknown")).toThrow(
+      /Supported topics: scenes, caption-choreography, sfx-plan, screen-plan/,
+    );
   });
 });

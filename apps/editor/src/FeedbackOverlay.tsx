@@ -1,6 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackDrawer } from "./FeedbackDrawer";
-import { FeedbackNotePopover, FlagHintBanner, type PendingFeedbackDraft } from "./FeedbackNotePopover";
+import {
+  FeedbackNotePopover,
+  FlagHintBanner,
+  type PendingFeedbackDraft,
+} from "./FeedbackNotePopover";
 import type { OverrideDoc } from "@clipyk/core/browser";
 import type { PlayerRef } from "@remotion/player";
 import {
@@ -63,7 +67,11 @@ const passiveLayerStyle: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-function boxPercentStyle(box: FeedbackBox, borderColor: string, dashed: boolean): React.CSSProperties {
+function boxPercentStyle(
+  box: FeedbackBox,
+  borderColor: string,
+  dashed: boolean,
+): React.CSSProperties {
   return {
     position: "absolute",
     left: `${box.x * 100}%`,
@@ -94,7 +102,10 @@ function boxTagStyle(borderColor: string): React.CSSProperties {
 }
 
 function buildDraftFromSeed(seed: FeedbackDraftSeed, safeFps: number): PendingFeedbackDraft {
-  const span = seed.endTimestampSec !== undefined ? Math.max(0.5, seed.endTimestampSec - seed.timestampSec) : 2;
+  const span =
+    seed.endTimestampSec !== undefined
+      ? Math.max(0.5, seed.endTimestampSec - seed.timestampSec)
+      : 2;
   return {
     box: seed.box,
     timestampSec: seed.timestampSec,
@@ -108,7 +119,7 @@ function usePlayerFrame(playerRef: React.RefObject<PlayerRef | null>, enabled: b
   const [frame, setFrame] = useState(() => playerRef.current?.getCurrentFrame() ?? 0);
   useEffect(() => {
     const player = playerRef.current;
-    if (!player || !enabled) return;
+    if (!player || !enabled) return undefined;
     const onFrame = (e: { detail: { frame: number } }) => setFrame(e.detail.frame);
     player.addEventListener("frameupdate", onFrame);
     return () => player.removeEventListener("frameupdate", onFrame);
@@ -132,7 +143,11 @@ const OpenFeedbackBoxes: React.FC<{
   return (
     <div data-testid="open-feedback-boxes" style={passiveLayerStyle} aria-hidden="true">
       {visible.map((c) => (
-        <div key={c.id} data-testid={`feedback-box-${c.id}`} style={boxPercentStyle(c.box, "#f43f5e", false)}>
+        <div
+          key={c.id}
+          data-testid={`feedback-box-${c.id}`}
+          style={boxPercentStyle(c.box, "#f43f5e", false)}
+        >
           {c.target ? <span style={boxTagStyle("#f43f5e")}>{c.target.label}</span> : null}
         </div>
       ))}
@@ -148,9 +163,13 @@ function buildPointerDraft(
   endPt: DragPoint,
 ): PendingFeedbackDraft {
   const timeSec = frame / safeFps;
-  const target = targetSource ? detectStageTargetAtPointOrBox(targetSource, box, timeSec, endPt) : undefined;
+  const target = targetSource
+    ? detectStageTargetAtPointOrBox(targetSource, box, timeSec, endPt)
+    : undefined;
   const span =
-    target?.startSec !== undefined && target?.endSec !== undefined && target.endSec > target.startSec
+    target?.startSec !== undefined &&
+    target?.endSec !== undefined &&
+    target.endSec > target.startSec
       ? (target.endSec - target.startSec).toFixed(1).replace(/\.0$/, "")
       : "2";
   return {
@@ -234,7 +253,10 @@ function useActiveFeedbackDraft(
   const draft = manualDraft ?? timelineDraft;
   const existingSeed =
     !draft && targetSource
-      ? seedFromCurrentSelection(targetSource, Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps))
+      ? seedFromCurrentSelection(
+          targetSource,
+          Math.max(0, (playerRef.current?.getCurrentFrame() ?? 0) / safeFps),
+        )
       : null;
 
   const flagSelectedElement = () => {
@@ -246,7 +268,13 @@ function useActiveFeedbackDraft(
   const flagCurrentFrame = () => {
     playerRef.current?.pause();
     const frame = Math.max(0, Math.round(playerRef.current?.getCurrentFrame() ?? 0));
-    setManualDraft({ box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 }, timestampSec: frame / safeFps, frame, defaultDurationSec: "2", ...(existingSeed?.target ? { target: existingSeed.target } : {}) });
+    setManualDraft({
+      box: { x: 0.1, y: 0.1, w: 0.8, h: 0.8 },
+      timestampSec: frame / safeFps,
+      frame,
+      defaultDurationSec: "2",
+      ...(existingSeed?.target ? { target: existingSeed.target } : {}),
+    });
   };
 
   const cancelDraft = () => {
@@ -269,6 +297,9 @@ function useActiveFeedbackDraft(
   };
 }
 
+const draftPopoverKey = (draft: { timestampSec: number; target?: { id: string } }): string =>
+  `${draft.timestampSec}:${draft.target?.id ?? "frame"}`;
+
 const ActiveLayerContent: React.FC<{
   stageRef: React.RefObject<HTMLDivElement | null>;
   draft: React.ComponentProps<typeof FeedbackNotePopover>["draft"] | null;
@@ -280,26 +311,36 @@ const ActiveLayerContent: React.FC<{
   onCancelDraft: () => void;
   onClearTarget: () => void;
   onCreated: (c: FeedbackComment) => void;
-}> = ({ stageRef, draft, activeBox, existingTargetLabel, onFlagSelected, onFlagCurrentFrame, onExitMode, onCancelDraft, onClearTarget, onCreated }) => (
+}> = ({
+  stageRef,
+  draft,
+  activeBox,
+  existingTargetLabel,
+  onFlagSelected,
+  onFlagCurrentFrame,
+  onExitMode,
+  onCancelDraft,
+  onClearTarget,
+  onCreated,
+}) => (
   <>
-    {!draft && (
-      <FlagHintBanner
-        targetLabel={existingTargetLabel}
-        onFlagSelected={onFlagSelected}
-        onFlagCurrentFrame={onFlagCurrentFrame}
-        onExitMode={onExitMode}
-      />
-    )}
-    {activeBox && <div style={boxPercentStyle(activeBox, "#f59e0b", true)} />}
-    {draft && (
+    {activeBox ? <div style={boxPercentStyle(activeBox, "#f59e0b", true)} /> : null}
+    {draft ? (
       <FeedbackNotePopover
-        key={`${draft.timestampSec}:${draft.target?.id ?? "frame"}`}
+        key={draftPopoverKey(draft)}
         draft={draft}
         stageRef={stageRef}
         onCancel={onCancelDraft}
         onExitMode={onExitMode}
         onClearTarget={onClearTarget}
         onCreated={onCreated}
+      />
+    ) : (
+      <FlagHintBanner
+        targetLabel={existingTargetLabel}
+        onFlagSelected={onFlagSelected}
+        onFlagCurrentFrame={onFlagCurrentFrame}
+        onExitMode={onExitMode}
       />
     )}
   </>
@@ -314,16 +355,24 @@ const ActiveFeedbackLayer: React.FC<{
   targetSource?: FeedbackTargetSource;
 }> = ({ stageRef, playerRef, fps, onExitMode, onCommentCreated, targetSource }) => {
   const safeFps = fps > 0 ? fps : 30;
-  const { draft, existingTargetLabel, setManualDraft, flagSelectedElement, flagCurrentFrame, cancelDraft, clearDraftTarget } =
-    useActiveFeedbackDraft(playerRef, safeFps, targetSource);
-  const { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp } = useStageBoxDrag({
-    stageRef,
-    playerRef,
-    safeFps,
-    hasDraft: draft !== null,
-    targetSource,
-    onDraft: setManualDraft,
-  });
+  const {
+    draft,
+    existingTargetLabel,
+    setManualDraft,
+    flagSelectedElement,
+    flagCurrentFrame,
+    cancelDraft,
+    clearDraftTarget,
+  } = useActiveFeedbackDraft(playerRef, safeFps, targetSource);
+  const { dragBox, cancelActiveDrag, handlePointerDown, handlePointerMove, handlePointerUp } =
+    useStageBoxDrag({
+      stageRef,
+      playerRef,
+      safeFps,
+      hasDraft: draft !== null,
+      targetSource,
+      onDraft: setManualDraft,
+    });
 
   return (
     <div
@@ -498,7 +547,9 @@ export function useFeedbackNotes(
   const [error, setError] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [applySummary, setApplySummary] = useState<string | null>(null);
-  const [applyOutcome, setApplyOutcome] = useState<"resolved" | "partial" | "unresolved" | null>(null);
+  const [applyOutcome, setApplyOutcome] = useState<"resolved" | "partial" | "unresolved" | null>(
+    null,
+  );
 
   useEffect(() => {
     let active = true;
@@ -562,7 +613,8 @@ export function useFeedbackNotes(
           return c;
         }),
       );
-      const hasUnresolved = unresolvedMap.size > 0 || anyRemainingOpen || res.resolvedIds.length === 0;
+      const hasUnresolved =
+        unresolvedMap.size > 0 || anyRemainingOpen || res.resolvedIds.length === 0;
       setApplyOutcome(
         res.resolvedIds.length > 0 ? (hasUnresolved ? "partial" : "resolved") : "unresolved",
       );
@@ -575,5 +627,16 @@ export function useFeedbackNotes(
     }
   }, [onApplied, onBeforeApply]);
 
-  return { comments, loading, error, applying, applySummary, applyOutcome, addComment, toggleResolve, removeComment, applyWithAi };
+  return {
+    comments,
+    loading,
+    error,
+    applying,
+    applySummary,
+    applyOutcome,
+    addComment,
+    toggleResolve,
+    removeComment,
+    applyWithAi,
+  };
 }

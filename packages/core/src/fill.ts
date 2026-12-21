@@ -51,7 +51,7 @@ function cleanStarts(starts: readonly number[] | undefined, duration: number): n
   for (const t of starts ?? []) {
     if (Number.isFinite(t) && t > 0 && t < duration) seen.add(t);
   }
-  return [...seen].sort((a, b) => a - b);
+  return [...seen].toSorted((a, b) => a - b);
 }
 
 /**
@@ -60,7 +60,10 @@ function cleanStarts(starts: readonly number[] | undefined, duration: number): n
  * hidden ones already dropped) — feeding an already-filled list back in would
  * treat the previous fill's takes as occupied windows.
  */
-function collectCueGaps(sorted: readonly SceneCue[], duration: number): Array<{ start: number; end: number }> {
+function collectCueGaps(
+  sorted: readonly SceneCue[],
+  duration: number,
+): Array<{ start: number; end: number }> {
   const gaps: Array<{ start: number; end: number }> = [];
   let cursor = 0;
   for (const cue of sorted) {
@@ -98,15 +101,14 @@ function splitGapIntoPieces(
   return pieces;
 }
 
-export function fillPlainCues(
-  cues: readonly SceneCue[],
-  opts: FillPlainOptions,
-): SceneCue[] {
+export function fillPlainCues(cues: readonly SceneCue[], opts: FillPlainOptions): SceneCue[] {
   const duration = opts.outputDurationSec;
-  const sorted = [...cues].sort((a, b) => a.startSec - b.startSec);
+  const sorted = [...cues].toSorted((a, b) => a.startSec - b.startSec);
   if (duration <= 0) return sorted;
   const starts = cleanStarts(opts.clipStarts, duration);
-  const pieces = collectCueGaps(sorted, duration).flatMap((g) => splitGapIntoPieces(g, starts, duration));
+  const pieces = collectCueGaps(sorted, duration).flatMap((g) =>
+    splitGapIntoPieces(g, starts, duration),
+  );
 
   const perClip = new Map<number, number>();
   const plain: SceneCue[] = pieces.map((p) => {
@@ -121,5 +123,5 @@ export function fillPlainCues(
     };
   });
 
-  return [...sorted, ...plain].sort((a, b) => a.startSec - b.startSec);
+  return [...sorted, ...plain].toSorted((a, b) => a.startSec - b.startSec);
 }

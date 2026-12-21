@@ -138,7 +138,9 @@ describe("syncCutsAndCleanupIfNeeded", () => {
     await writeFile(join(workdir, "render-props.json"), JSON.stringify(makeBaseRawProps()));
     await writeFile(join(workdir, "overrides.json"), JSON.stringify(OverrideDocSchema.parse({})));
 
-    const spawnSpy = vi.fn().mockResolvedValue(undefined);
+    const spawnSpy = vi
+      .fn<(dir: string, cmd: RecordedCommand) => Promise<void>>()
+      .mockResolvedValue(undefined);
     const ran = await syncCutsAndCleanupIfNeeded(workdir, sampleCmd, spawnSpy);
 
     expect(ran).toBe(false);
@@ -162,12 +164,14 @@ describe("syncCutsAndCleanupIfNeeded", () => {
     );
     await utimes(overridesPath, new Date(5000), new Date(5000));
 
-    const spawnSpy = vi.fn().mockImplementation(async (dir: string) => {
-      await writeFile(
-        join(dir, "render-props.json"),
-        JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 9 }),
-      );
-    });
+    const spawnSpy = vi
+      .fn<(dir: string, cmd: RecordedCommand) => Promise<void>>()
+      .mockImplementation(async (dir) => {
+        await writeFile(
+          join(dir, "render-props.json"),
+          JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 9 }),
+        );
+      });
 
     const first = await syncCutsAndCleanupIfNeeded(workdir, sampleCmd, spawnSpy);
     expect(first).toBe(true);
@@ -220,16 +224,20 @@ describe("runFastExport", () => {
       return rawPath;
     });
 
-    const spawnNoRender = vi.fn().mockImplementation(async (dir: string) => {
-      await writeFile(
-        join(dir, "render-props.json"),
-        JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 8 }),
-      );
-    });
-    const loudnormSpy = vi.fn().mockImplementation(async (_tools, src: string, out: string) => {
-      const content = await readFile(src, "utf8");
-      await writeFile(out, `${content}+loudnorm`);
-    });
+    const spawnNoRender = vi
+      .fn<(dir: string, cmd: RecordedCommand) => Promise<void>>()
+      .mockImplementation(async (dir) => {
+        await writeFile(
+          join(dir, "render-props.json"),
+          JSON.stringify({ ...makeBaseRawProps(), outputDurationSec: 8 }),
+        );
+      });
+    const loudnormSpy = vi
+      .fn<(_tools: unknown, src: string, out: string) => Promise<void>>()
+      .mockImplementation(async (_tools, src, out) => {
+        const content = await readFile(src, "utf8");
+        await writeFile(out, `${content}+loudnorm`);
+      });
 
     const cmd: RecordedCommand = {
       cwd: outDir,

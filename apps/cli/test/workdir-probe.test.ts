@@ -28,7 +28,7 @@ describe("probeWorkdir", () => {
     const b = makeRun(root, "take-bbb");
     const { probe } = await probeWorkdir(root);
     expect(probe.isWorkdir).toBe(false);
-    expect(probe.candidates.map((c) => c.path).sort()).toEqual([a, b].sort());
+    expect(probe.candidates.map((c) => c.path).toSorted()).toEqual([a, b].toSorted());
   });
 
   // Rung 4: pointing at the video itself is a reasonable guess, and the runs

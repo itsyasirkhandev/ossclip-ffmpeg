@@ -93,7 +93,7 @@ export interface PlanScreenTasteResult {
 
 function groupFrameWordsIntoLines(words: readonly OcrWord[]): ScreenDigestLine[] {
   if (words.length === 0) return [];
-  const sorted = [...words].sort((a, b) => a.y - b.y || a.x - b.x);
+  const sorted = [...words].toSorted((a, b) => a.y - b.y || a.x - b.x);
   const groups: OcrWord[][] = [];
 
   for (const w of sorted) {
@@ -138,7 +138,10 @@ function groupFrameWordsIntoLines(words: readonly OcrWord[]): ScreenDigestLine[]
 
 function spokenWindowText(transcript: Transcript, fromSec: number, toSec: number): string {
   const words = transcript.words.filter((w) => w.end >= fromSec && w.start <= toSec);
-  return words.map((w) => w.text).join(" ").trim();
+  return words
+    .map((w) => w.text)
+    .join(" ")
+    .trim();
 }
 
 function frameSignatureText(lines: readonly ScreenDigestLine[]): string {
@@ -158,7 +161,7 @@ export function buildScreenTimelineDigest(
   transcript: Transcript,
   maxFrames: number = MAX_DIGEST_FRAMES,
 ): ScreenDigestEntry[] {
-  const sorted = [...frames].sort((a, b) => a.tSec - b.tSec);
+  const sorted = [...frames].toSorted((a, b) => a.tSec - b.tSec);
   const rawEntries: ScreenDigestEntry[] = [];
   let prevSig = "";
 
@@ -170,7 +173,11 @@ export function buildScreenTimelineDigest(
     if (sig === prevSig && i < sorted.length - 1) continue;
     prevSig = sig;
     const nextT = i + 1 < sorted.length ? sorted[i + 1]!.tSec : frame.tSec + 4;
-    const spoken = spokenWindowText(transcript, Math.max(0, frame.tSec - 1), Math.min(frame.tSec + 6, nextT));
+    const spoken = spokenWindowText(
+      transcript,
+      Math.max(0, frame.tSec - 1),
+      Math.min(frame.tSec + 6, nextT),
+    );
     rawEntries.push({ tSec: frame.tSec, lines, spoken });
   }
 
@@ -241,7 +248,6 @@ function buildScreenTasteSystemPrompt(instructions?: string): string {
   return `${base}\n\nCreator taste instructions (follow these closely):\n${instructions.trim()}`;
 }
 
-
 function groundSingleFocusProposal(
   item: ScreenTasteOutput["focusCues"][number],
   index: number,
@@ -284,10 +290,7 @@ function groundFocusProposals(
   return out;
 }
 
-function groundPiiTerms(
-  piiTerms: readonly string[],
-  args: PlanScreenTasteArgs,
-): Redaction[] {
+function groundPiiTerms(piiTerms: readonly string[], args: PlanScreenTasteArgs): Redaction[] {
   if (piiTerms.length === 0) return [];
   const style = args.redactionStyle ?? "blur";
   const detected = args.frames.map((frame) => ({
@@ -330,7 +333,9 @@ export async function planScreenTaste(args: PlanScreenTasteArgs): Promise<PlanSc
   });
 
   const focusCues = groundFocusProposals(raw.focusCues, args);
-  const piiTerms = [...new Set(raw.piiTerms.map((p) => p.text.trim()).filter((t) => t.length >= 2))];
+  const piiTerms = [
+    ...new Set(raw.piiTerms.map((p) => p.text.trim()).filter((t) => t.length >= 2)),
+  ];
   const piiRedactions = groundPiiTerms(piiTerms, args);
 
   return {

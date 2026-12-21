@@ -199,10 +199,13 @@ function findOverlayFallback(
   return null;
 }
 
-function candidateLayoutsFor(cue: SceneCue, meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY]): Layout[] {
+function candidateLayoutsFor(
+  cue: SceneCue,
+  meta: (typeof SCENE_REGISTRY)[keyof typeof SCENE_REGISTRY],
+): Layout[] {
   return [
     ...new Set<Layout>(
-      [cue.layout, meta?.defaultLayout, ...(meta?.altLayouts ?? [])].filter(Boolean) as Layout[],
+      [cue.layout, meta?.defaultLayout, ...(meta?.altLayouts ?? [])].filter(Boolean),
     ),
   ];
 }
@@ -267,7 +270,8 @@ function routeOneCue(
   frame: FrameSize,
   plan: SourceTextPlan,
 ): void {
-  const active = cue.component === undefined ? [] : regionsDuring(regions, cue.startSec, cue.endSec);
+  const active =
+    cue.component === undefined ? [] : regionsDuring(regions, cue.startSec, cue.endSec);
   if (active.length === 0) {
     plan.cues.push(cue);
     return;

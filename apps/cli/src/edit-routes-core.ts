@@ -30,7 +30,9 @@ import {
   packageVersion,
   readRawBody,
   readRecentProjects,
+  parseRequestJson,
   readRequestJson,
+  requireWorkdir,
   retranscribeRemoteSettings,
   retranscribeSettings,
   type RetranscribeConfig,
@@ -38,7 +40,9 @@ import {
 } from "./edit-http";
 import { type EditContext } from "./edit-context";
 
-async function readAutoRedactions(workdir: string): Promise<Array<z.infer<typeof RedactionSchema>>> {
+async function readAutoRedactions(
+  workdir: string,
+): Promise<Array<z.infer<typeof RedactionSchema>>> {
   try {
     const prodPath = join(workdir, "production.json");
     if (!existsSync(prodPath)) return [];
@@ -66,7 +70,8 @@ function readDefaultOutPath(commandPath: string): string | undefined {
 
 async function handleGetProduction(ctx: EditContext, send: SendFn): Promise<void> {
   if (!ctx.workdir) {
-    return send(200, { noWorkdir: true, recent: await readRecentProjects(ctx.opts.recentDir) });
+    send(200, { noWorkdir: true, recent: await readRecentProjects(ctx.opts.recentDir) });
+    return;
   }
   const renderProps = JSON.parse(await readFile(ctx.propsPath(), "utf8"));
   const overrides = existsSync(ctx.overridesPath())
@@ -93,7 +98,9 @@ async function tryReadWorkdirJson(workdir: string, name: string): Promise<unknow
   }
 }
 
-function formatProductionSummary(production: Record<string, unknown> | null): Record<string, unknown> | null {
+function formatProductionSummary(
+  production: Record<string, unknown> | null,
+): Record<string, unknown> | null {
   if (!production) return null;
   const source = production.source as { probe?: { duration?: number } } | undefined;
   return {
@@ -106,20 +113,31 @@ function formatProductionSummary(production: Record<string, unknown> | null): Re
 }
 
 async function handleGetUsage(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   const usage = await tryReadWorkdirJson(ctx.workdir, "usage.json");
-  const production = (await tryReadWorkdirJson(ctx.workdir, "production.json")) as Record<string, unknown> | null;
+  const production = (await tryReadWorkdirJson(ctx.workdir, "production.json")) as Record<
+    string,
+    unknown
+  > | null;
   send(200, { usage, production: formatProductionSummary(production) });
 }
 
 async function handleGetTranscript(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   try {
     const raw = JSON.parse(await readFile(join(ctx.workdir, "transcript.json"), "utf8")) as {
       language?: unknown;
       words?: unknown;
     };
-    send(200, { transcript: Array.isArray(raw.words) ? await ctx.withStoredRepairs(ctx.workdir, raw) : null });
+    send(200, {
+      transcript: Array.isArray(raw.words) ? await ctx.withStoredRepairs(ctx.workdir, raw) : null,
+    });
   } catch {
     send(200, { transcript: null });
   }
@@ -209,20 +227,36 @@ async function runRetranscribeRange(
 ): Promise<void> {
   const audio = join(dir, "audio.wav");
   if (!existsSync(audio)) {
-    return send(200, { ok: false, error: "this workdir has no audio.wav to re-decode — re-run `clipyk produce`." });
+    send(200, {
+      ok: false,
+      error: "this workdir has no audio.wav to re-decode — re-run `clipyk produce`.",
+    });
+    return;
   }
   const transcriptPath = join(dir, "transcript.json");
   if (!existsSync(transcriptPath)) {
-    return send(200, { ok: false, error: "this workdir has no transcript.json to re-stamp — re-run `clipyk produce`." });
+    send(200, {
+      ok: false,
+      error: "this workdir has no transcript.json to re-stamp — re-run `clipyk produce`.",
+    });
+    return;
   }
   const planRes = buildRetranscribePlan(ctx, outBase);
-  if (!planRes.ok) return send(200, { ok: false, error: planRes.error });
+  if (!planRes.ok) {
+    send(200, { ok: false, error: planRes.error });
+    return;
+  }
   const plan = planRes.plan;
 
   const transcript = TranscriptSchema.parse(JSON.parse(await readFile(transcriptPath, "utf8")));
   const range = wordsInSpan(transcript.words, srcIn, srcOut);
   if (range.to === range.from) {
-    return send(200, { ok: true, mapping: [], reports: ["no transcript words lie wholly inside that range"] });
+    send(200, {
+      ok: true,
+      mapping: [],
+      reports: ["no transcript words lie wholly inside that range"],
+    });
+    return;
   }
   await (ctx.opts.sliceAudio ?? extractAudioSpan)(plan.tools, audio, tmpWav, srcIn, srcOut - srcIn);
   const fresh = await plan.decode(tmpWav, {
@@ -234,23 +268,36 @@ async function runRetranscribeRange(
   send(200, { ok: true, mapping: restamped.mapping, reports: restamped.reports });
 }
 
-async function handleRetranscribeRange(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
-  if (ctx.retranscribeBusy) return send(409, { error: "a re-transcription is already running" });
-  const parsed = z
-    .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
-    .refine((v) => v.srcOut > v.srcIn, { message: "srcOut must be after srcIn" })
-    .safeParse(await readRequestJson(req));
-  if (!parsed.success) return send(400, { error: parsed.error.message });
-  const dir = ctx.workdir;
+async function handleRetranscribeRange(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  const dir = requireWorkdir(ctx.workdir, send);
+  if (!dir) return;
+  if (ctx.retranscribeBusy) {
+    send(409, { error: "a re-transcription is already running" });
+    return;
+  }
+  const data = await parseRequestJson(
+    req,
+    send,
+    z
+      .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
+      .refine((v) => v.srcOut > v.srcIn, { message: "srcOut must be after srcIn" }),
+  );
+  if (data === null) return;
   const tmpWav = join(dir, "whisper-range.wav");
   const outBase = join(dir, "whisper-range");
   ctx.retranscribeBusy = true;
   try {
-    await runRetranscribeRange(ctx, dir, parsed.data.srcIn, parsed.data.srcOut, tmpWav, outBase, send);
+    await runRetranscribeRange(ctx, dir, data.srcIn, data.srcOut, tmpWav, outBase, send);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    send(200, { ok: false, error: `${message} — run \`clipyk doctor\` if ffmpeg or whisper is the problem.` });
+    send(200, {
+      ok: false,
+      error: `${message} — run \`clipyk doctor\` if ffmpeg or whisper is the problem.`,
+    });
   } finally {
     ctx.retranscribeBusy = false;
     await unlink(tmpWav).catch(() => {});
@@ -259,14 +306,19 @@ async function handleRetranscribeRange(ctx: EditContext, req: IncomingMessage, s
 }
 
 async function handleGetCleanup(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   let cutlist: Segment[] = [];
   try {
     const production = JSON.parse(await readFile(join(ctx.workdir, "production.json"), "utf8")) as {
       cutlist?: unknown;
       cutlistProposed?: unknown;
     };
-    const source = Array.isArray(production.cutlistProposed) ? production.cutlistProposed : production.cutlist;
+    const source = Array.isArray(production.cutlistProposed)
+      ? production.cutlistProposed
+      : production.cutlist;
     if (Array.isArray(source)) {
       cutlist = source.flatMap((s) => {
         const parsed = SegmentSchema.safeParse(s);
@@ -279,14 +331,25 @@ async function handleGetCleanup(ctx: EditContext, send: SendFn): Promise<void> {
   send(200, { cutlist });
 }
 
-async function handlePostWorkdir(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (ctx.renderChild) return send(409, { error: "a render is running — cancel it first" });
+async function handlePostWorkdir(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  if (ctx.renderChild) {
+    send(409, { error: "a render is running — cancel it first" });
+    return;
+  }
   const parsed = z.object({ path: z.string().min(1) }).safeParse(await readRequestJson(req));
-  if (!parsed.success) return send(400, { error: "expected { path }" });
+  if (!parsed.success) {
+    send(400, { error: "expected { path }" });
+    return;
+  }
   try {
     await ctx.openWorkdir(parsed.data.path);
   } catch (err) {
-    return send(400, { error: err instanceof Error ? err.message : String(err) });
+    send(400, { error: err instanceof Error ? err.message : String(err) });
+    return;
   }
   send(200, { ok: true, workdir: ctx.workdir });
 }
@@ -302,7 +365,11 @@ async function parseDefaultSavePath(req: IncomingMessage): Promise<string | unde
   }
 }
 
-async function handlePickSavePath(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
+async function handlePickSavePath(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
   let startLoc = await parseDefaultSavePath(req);
   if (!startLoc && ctx.workdir) {
     const cmd = await ctx.readCommandRecord();
@@ -313,7 +380,9 @@ async function handlePickSavePath(ctx: EditContext, req: IncomingMessage, send: 
   send(200, { path: picked ?? null });
 }
 
-async function listClipykWorkdirs(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
+async function listClipykWorkdirs(
+  dir: string,
+): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
   const entries: Array<{ name: string; path: string; isWorkdir: boolean }> = [];
   try {
     const inner = await readdir(join(dir, ".clipyk"), { withFileTypes: true });
@@ -328,7 +397,9 @@ async function listClipykWorkdirs(dir: string): Promise<Array<{ name: string; pa
   return entries;
 }
 
-async function collectDirEntries(dir: string): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
+async function collectDirEntries(
+  dir: string,
+): Promise<Array<{ name: string; path: string; isWorkdir: boolean }>> {
   const names = await readdir(dir, { withFileTypes: true });
   const entries: Array<{ name: string; path: string; isWorkdir: boolean }> = [];
   let hasClipykDir = false;
@@ -344,7 +415,7 @@ async function collectDirEntries(dir: string): Promise<Array<{ name: string; pat
   if (hasClipykDir) {
     entries.push(...(await listClipykWorkdirs(dir)));
   }
-  return entries.sort((a, b) =>
+  return entries.toSorted((a, b) =>
     a.isWorkdir !== b.isWorkdir ? (a.isWorkdir ? -1 : 1) : a.name.localeCompare(b.name),
   );
 }
@@ -365,11 +436,19 @@ async function handleGetFs(url: URL, send: SendFn): Promise<void> {
   }
 }
 
-type CoreHandler = (ctx: EditContext, req: IncomingMessage, url: URL, send: SendFn) => Promise<void> | void;
+type CoreHandler = (
+  ctx: EditContext,
+  req: IncomingMessage,
+  url: URL,
+  send: SendFn,
+) => Promise<void> | void;
 
 const CORE_ROUTES: Record<string, CoreHandler> = {
   [`GET ${EDIT_HEALTH_PATH}`]: (ctx, _req, _url, send) =>
-    send(200, editHealthBody({ version: packageVersion(), workdir: ctx.workdir, pid: process.pid })),
+    send(
+      200,
+      editHealthBody({ version: packageVersion(), workdir: ctx.workdir, pid: process.pid }),
+    ),
   "GET /api/production": (ctx, _req, _url, send) => handleGetProduction(ctx, send),
   "GET /api/usage": (ctx, _req, _url, send) => handleGetUsage(ctx, send),
   "GET /api/transcript": (ctx, _req, _url, send) => handleGetTranscript(ctx, send),

@@ -29,13 +29,23 @@ describe("captionsHidden (doc-global captions OFF switch)", () => {
   });
 });
 
-describe("source-anchored caption keys (§137)", () => {
-  const line = (...ws: Array<[string, number]>): CaptionLine => ({
-    words: ws.map(([text, srcStart], i) => ({ text, start: i, end: i + 1, srcStart })),
-    start: 0,
-    end: ws.length,
-  });
+const line = (...ws: Array<[string, number]>): CaptionLine => ({
+  words: ws.map(([text, srcStart], i) => ({ text, start: i, end: i + 1, srcStart })),
+  start: 0,
+  end: ws.length,
+});
 
+const driftLines = (n: number): CaptionLine[] => [
+  line(["batch,", 1], ...Array.from({ length: n }, (_, i): [string, number] => [`w${i}`, i + 2])),
+];
+
+const legacyLine = (...ws: Array<[string, number]>): CaptionLine => ({
+  words: ws.map(([text, start]) => ({ text, start, end: start + 0.5 }) as CaptionWord),
+  start: 0,
+  end: ws.length,
+});
+
+describe("source-anchored caption keys (§137)", () => {
   it("applies an edit by source key, wherever the word has moved to", () => {
     const lines = [line(["status", 5.0], ["edge,", 6.0])];
     const { lines: out, dropped } = applyCaptionEdits(lines, {
@@ -117,12 +127,6 @@ describe("source-anchored caption keys (§137)", () => {
   });
 
   describe(`MIGRATION_SEARCH_RADIUS (${MIGRATION_SEARCH_RADIUS})`, () => {
-    const driftLines = (n: number): CaptionLine[] => [
-      line(
-        ["batch,", 1],
-        ...Array.from({ length: n }, (_, i): [string, number] => [`w${i}`, i + 2]),
-      ),
-    ];
     const migrateAtDrift = (drift: number) =>
       migrateCaptionKeys(
         { [String(drift)]: { text: "bash,", was: "batch," } },
@@ -163,12 +167,6 @@ describe("source-anchored caption keys (§137)", () => {
     ]);
   });
 
-  const legacyLine = (...ws: Array<[string, number]>): CaptionLine => ({
-    words: ws.map(([text, start]) => ({ text, start, end: start + 0.5 }) as CaptionWord),
-    start: 0,
-    end: ws.length,
-  });
-
   it("a word with NO srcStart carries no edit — reported, never a white screen", () => {
     const lines = [legacyLine(["hello", 0], ["world", 0.5])];
     const edits = { w0: { text: "HI", was: "hello" }, w500: { text: "YO", was: "world" } };
@@ -198,10 +196,10 @@ describe("source-anchored caption keys (§137)", () => {
   });
 });
 
-describe("captionAnchorOf — the tolerant form callers outside core must use (§137)", () => {
-  const word = (srcStart: unknown): CaptionWord =>
-    ({ text: "batch,", start: 1.2, end: 1.5, srcStart }) as CaptionWord;
+const word = (srcStart: unknown): CaptionWord =>
+  ({ text: "batch,", start: 1.2, end: 1.5, srcStart }) as CaptionWord;
 
+describe("captionAnchorOf — the tolerant form callers outside core must use (§137)", () => {
   it("returns null instead of throwing for every shape a pre-§137 file can hold", () => {
     expect(captionAnchorOf(undefined)).toBeNull();
     expect(captionAnchorOf(word(undefined))).toBeNull();
@@ -210,9 +208,9 @@ describe("captionAnchorOf — the tolerant form callers outside core must use (�
   });
 });
 
-describe("captionEditsToKeep — what survives a migration (§137)", () => {
-  const edit = (was: string) => ({ text: was.toUpperCase(), was });
+const edit = (was: string) => ({ text: was.toUpperCase(), was });
 
+describe("captionEditsToKeep — what survives a migration (§137)", () => {
   it("KEEPS an unresolved edit under its original key — a repair it cannot do is not a delete", () => {
     for (const reason of [
       "not-found",

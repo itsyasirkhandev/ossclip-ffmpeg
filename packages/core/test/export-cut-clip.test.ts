@@ -150,7 +150,7 @@ describe("cutClipWords", () => {
       const w = words[i]!;
       expect(w.end - w.start).toBeGreaterThanOrEqual(0.02 - 1e-9);
       expect(w.end).toBeLessThanOrEqual(Math.round(durationSec * 1000) / 1000);
-      if (i > 0) expect(w.start).toBeGreaterThanOrEqual(words[i - 1]!.start);
+      expect(w.start).toBeGreaterThanOrEqual(i > 0 ? words[i - 1]!.start : 0);
       // 3 decimals.
       expect(Math.round(w.start * 1000) / 1000).toBe(w.start);
       expect(Math.round(w.end * 1000) / 1000).toBe(w.end);

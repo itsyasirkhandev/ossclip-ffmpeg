@@ -23,7 +23,7 @@ import { identitySec, type PlayerProductionProps, type RawRenderProps } from "./
 import { useAppBaseState, type AppBaseState } from "./useAppBaseState";
 import { useAppProductionLoader } from "./useAppProductionLoader";
 import { useAppOverlayState } from "./useAppOverlayState";
-import { generateAutoZoomRegions, ZOOM_REGION_DEFAULTS, type ZoomRegion } from "@clipyk/core/browser";
+import { generateAutoZoomRegions, ZOOM_REGION_DEFAULTS } from "@clipyk/core/browser";
 import { useAppCaptionMemos, useAppRedactionMemos } from "./useAppAuxMemos";
 import { safeSpansMap, useAppLiveMemos } from "./useAppLiveMemos";
 
@@ -208,10 +208,7 @@ function resolveGraphicEditInput(
   });
 }
 
-function useAppGraphicModal(
-  b: AppBaseState,
-  liveM: ReturnType<typeof useAppLiveMemos>,
-) {
+function useAppGraphicModal(b: AppBaseState, liveM: ReturnType<typeof useAppLiveMemos>) {
   const { renderProps, edits, sfxPlan, playerRef, graphicModal, setGraphicModal } = b;
   const { liveRetimed, clock } = liveM;
 
@@ -240,7 +237,8 @@ function useAppGraphicModal(
 
   useEffect(() => {
     if (graphicModal === null) return;
-    if (!graphicModalStale(graphicModal.mode, liveRetimed !== null, graphicEditInput !== null)) return;
+    if (!graphicModalStale(graphicModal.mode, liveRetimed !== null, graphicEditInput !== null))
+      return;
     setGraphicModal(null);
     if (graphicModal.mode === "add") graphicModal.done(false);
   }, [graphicModal, liveRetimed, graphicEditInput, setGraphicModal]);
@@ -497,7 +495,16 @@ function useAppLifecycle(
     );
   }, [selectedCue, live]);
 
-  return { onSave, onRender, ghostCues, selectedCue, anchorText, cueClock, allTakeRanges, lookMode };
+  return {
+    onSave,
+    onRender,
+    ghostCues,
+    selectedCue,
+    anchorText,
+    cueClock,
+    allTakeRanges,
+    lookMode,
+  };
 }
 
 function findCoveringCueForGhost(
@@ -529,22 +536,37 @@ export function useAppController() {
   const ov = useAppOverlayState(b, liveM, sfx.sfxMarkers);
   const life = useAppLifecycle(b, loader, liveM);
   const graphic = useAppGraphicModal(b, liveM);
+  const { setSelection } = b;
   const liveCues = liveM.live?.sceneCues;
   useEffect(() => {
     if (!life.lookMode || liveCues === undefined) return;
-    b.setSelection((prev) => (prev === null ? prev : revalidateSelection(prev, liveCues, life.cueClock)));
-  }, [liveCues, life.cueClock, life.lookMode, b.setSelection]);
+    setSelection((prev) =>
+      prev === null ? prev : revalidateSelection(prev, liveCues, life.cueClock),
+    );
+  }, [liveCues, life.cueClock, life.lookMode, setSelection]);
   useEffect(() => {
     if (!liveM.live || !isHiddenSelection(b.selection, b.edits.doc.scenes)) return;
-    const covering = findCoveringCueForGhost(b.selection.sceneId, life.ghostCues, liveM.live.sceneCues);
-    b.setSelection(
+    const covering = findCoveringCueForGhost(
+      b.selection.sceneId,
+      life.ghostCues,
+      liveM.live.sceneCues,
+    );
+    setSelection(
       covering
         ? life.lookMode
           ? pieceSelection(covering, life.cueClock)
           : { sceneId: covering.id, elementId: null }
         : null,
     );
-  }, [b.selection, liveM.live, b.edits.doc.scenes, life.ghostCues, life.lookMode, life.cueClock, b.setSelection]);
+  }, [
+    b.selection,
+    liveM.live,
+    b.edits.doc.scenes,
+    life.ghostCues,
+    life.lookMode,
+    life.cueClock,
+    setSelection,
+  ]);
   return { ...b, ...loader, ...cap, ...red, ...liveM, ...sfx, ...ov, ...life, ...graphic };
 }
 

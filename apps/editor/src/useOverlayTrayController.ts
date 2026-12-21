@@ -56,11 +56,11 @@ function readDroppedOverlayFile(
     return;
   }
   const reader = new FileReader();
-  reader.onerror = () => onError("could not read the dropped file");
-  reader.onload = () => {
-    const url = String(reader.result);
+  reader.addEventListener("error", () => onError("could not read the dropped file"));
+  reader.addEventListener("load", () => {
+    const url = typeof reader.result === "string" ? reader.result : "";
     onLoaded(url.slice(url.indexOf(",") + 1));
-  };
+  });
   reader.readAsDataURL(file);
 }
 
@@ -99,7 +99,7 @@ function useOverlayPreview(
   useEffect(() => {
     if (givenKey === null) {
       setPreview({ status: "idle" });
-      return;
+      return undefined;
     }
     setPreview({ status: "loading" });
     let cancelled = false;
@@ -112,7 +112,8 @@ function useOverlayPreview(
           if (!cancelled) setPreview({ status: "ok", preview: p });
         })
         .catch((e: unknown) => {
-          if (!cancelled) setPreview({ status: "error", error: e instanceof Error ? e.message : String(e) });
+          if (!cancelled)
+            setPreview({ status: "error", error: e instanceof Error ? e.message : String(e) });
         });
     }, delay);
     return () => {
@@ -153,7 +154,7 @@ export function useOverlayTrayFormState(presetName: string | undefined) {
     prefill({ name: file.name, mimeType: file.type });
   };
 
-  const selectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string | undefined) => {
+  const selectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string) => {
     setPaste("");
     setDropped(null);
     setIconifyPick({
@@ -178,9 +179,24 @@ export function useOverlayTrayFormState(presetName: string | undefined) {
   };
 
   return {
-    paste, setPaste, dropped, setDropped, iconifyPick, setIconifyPick,
-    name, onNameChange, aliases, setAliases, kind, setKind,
-    dragOver, setDragOver, prefill, setDroppedFile, selectIconify, reset,
+    paste,
+    setPaste,
+    dropped,
+    setDropped,
+    iconifyPick,
+    setIconifyPick,
+    name,
+    onNameChange,
+    aliases,
+    setAliases,
+    kind,
+    setKind,
+    dragOver,
+    setDragOver,
+    prefill,
+    setDroppedFile,
+    selectIconify,
+    reset,
   };
 }
 
@@ -203,7 +219,7 @@ export function createOverlaySourceHandlers(
     if (classifyPaste(text).ok) form.prefill({ name: text });
   };
 
-  const onSelectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string | undefined) => {
+  const onSelectIconify = (item: IconifyIconItem, color: string | undefined, bg?: string) => {
     setError(null);
     form.selectIconify(item, color, bg);
   };
@@ -229,7 +245,11 @@ function deriveTraySource(
   pasted: ReturnType<typeof classifyPaste>,
 ): { given: NewOverlaySource | null; givenKey: string | null; immediate: boolean } {
   if (dropped !== null) {
-    return { given: { data: dropped.data, mimeType: dropped.mimeType }, givenKey: `drop:${dropped.seq}`, immediate: true };
+    return {
+      given: { data: dropped.data, mimeType: dropped.mimeType },
+      givenKey: `drop:${dropped.seq}`,
+      immediate: true,
+    };
   }
   if (iconifyPick !== null) {
     const iconify = {
@@ -244,7 +264,11 @@ function deriveTraySource(
     };
   }
   if (pasted.ok) {
-    return { given: pasted.source, givenKey: `paste:${JSON.stringify(pasted.source)}`, immediate: false };
+    return {
+      given: pasted.source,
+      givenKey: `paste:${JSON.stringify(pasted.source)}`,
+      immediate: false,
+    };
   }
   return { given: null, givenKey: null, immediate: false };
 }
@@ -315,7 +339,9 @@ export function useOverlayTrayDerived(
   const { given, givenKey, immediate } = deriveTraySource(form.dropped, form.iconifyPick, pasted);
   const preview = useOverlayPreview(given, givenKey, immediate, previewDelayMs);
   const source: NewOverlaySource | null =
-    preview.status === "ok" ? { data: preview.preview.data, mimeType: preview.preview.mimeType } : null;
+    preview.status === "ok"
+      ? { data: preview.preview.data, mimeType: preview.preview.mimeType }
+      : null;
   const shown = useMemo(() => filterLibrary(library ?? [], query), [library, query]);
   return { pasted, given, preview, source, shown };
 }
@@ -333,15 +359,28 @@ function buildTrayViewModel(
   actions: ReturnType<typeof useOverlayTrayActions>,
 ) {
   return {
-    tab, setTab, query, setQuery, library, shown: derived.shown, presetName,
+    tab,
+    setTab,
+    query,
+    setQuery,
+    library,
+    shown: derived.shown,
+    presetName,
     paste: form.paste,
     pasteError: derived.pasted.ok ? null : derived.pasted.error,
     droppedFileName: form.dropped?.fileName ?? null,
     selectedIconifyId: form.iconifyPick?.id ?? null,
-    dragOver: form.dragOver, setDragOver: form.setDragOver,
-    given: derived.given, preview: derived.preview, canAdd: derived.source !== null,
-    name: form.name, aliases: form.aliases, setAliases: form.setAliases,
-    kind: form.kind, setKind: form.setKind, error,
+    dragOver: form.dragOver,
+    setDragOver: form.setDragOver,
+    given: derived.given,
+    preview: derived.preview,
+    canAdd: derived.source !== null,
+    name: form.name,
+    aliases: form.aliases,
+    setAliases: form.setAliases,
+    kind: form.kind,
+    setKind: form.setKind,
+    error,
     onNameChange: form.onNameChange,
     ...actions,
   };
@@ -367,6 +406,24 @@ export function useOverlayTrayController({
   useOverlayTrayEscape(onClose);
   const { library, setLibrary } = useOverlayLibraryData(setError);
   const derived = useOverlayTrayDerived(form, library, query, previewDelayMs);
-  const actions = useOverlayTrayActions({ source: derived.source, form, mounted, onStaged, setLibrary, setError });
-  return buildTrayViewModel(tab, setTab, query, setQuery, library, presetName, error, form, derived, actions);
+  const actions = useOverlayTrayActions({
+    source: derived.source,
+    form,
+    mounted,
+    onStaged,
+    setLibrary,
+    setError,
+  });
+  return buildTrayViewModel(
+    tab,
+    setTab,
+    query,
+    setQuery,
+    library,
+    presetName,
+    error,
+    form,
+    derived,
+    actions,
+  );
 }

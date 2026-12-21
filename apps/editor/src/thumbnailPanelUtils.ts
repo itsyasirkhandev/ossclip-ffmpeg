@@ -36,6 +36,10 @@ export function portraitSourceLabel(source: PortraitSource): string {
     case "flag":
     case "config":
       return "Your default portrait";
+    default: {
+      const exhaustive: never = source;
+      return exhaustive;
+    }
   }
 }
 
@@ -45,9 +49,7 @@ export function portraitSourceLabel(source: PortraitSource): string {
  * not a base64 data URL (FileReader.readAsDataURL only ever produces one,
  * so null here means a reader bug, not a user error).
  */
-export function parsePortraitDataUrl(
-  dataUrl: string,
-): { data: string; mimeType: string } | null {
+export function parsePortraitDataUrl(dataUrl: string): { data: string; mimeType: string } | null {
   const match = /^data:([^;,]+);base64,(.+)$/s.exec(dataUrl);
   return match ? { mimeType: match[1]!, data: match[2]! } : null;
 }
@@ -62,13 +64,13 @@ export function unavailableMessage(reason: ThumbnailReason | undefined): string 
     case "no-youtube":
       return (
         "This project was produced without the YouTube pack. The AI thumbnail needs " +
-        "--youtube. Run produce with it (or set \"youtube\": true in " +
+        '--youtube. Run produce with it (or set "youtube": true in ' +
         "~/.clipyk/config.json) and render once."
       );
     case "no-portrait":
       return (
         "No portrait photo is configured. The thumbnail uses it as the likeness " +
-        "reference. Set \"portrait\" in ~/.clipyk/config.json or run produce with " +
+        'reference. Set "portrait" in ~/.clipyk/config.json or run produce with ' +
         "--portrait <path>."
       );
     case "no-key":

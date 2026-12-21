@@ -91,11 +91,11 @@ export function priceFor(
   overrides: Record<string, ModelPrice> = {},
 ): ModelPrice | null {
   if (!model) return null;
-  if (overrides[model]) return overrides[model]!;
+  if (overrides[model]) return overrides[model];
   const id = model.toLowerCase();
   // Longest key first so `gemini-2.5-flash` wins over a hypothetical `gemini`.
   const byLength = (t: Record<string, ModelPrice>): Array<[string, ModelPrice]> =>
-    Object.entries(t).sort((a, b) => b[0].length - a[0].length);
+    Object.entries(t).toSorted((a, b) => b[0].length - a[0].length);
   for (const [family, price] of byLength(overrides)) {
     if (id.includes(family.toLowerCase())) return price;
   }
@@ -285,7 +285,7 @@ export function groupUsage(
       calls: 0,
       inputTokens: 0,
       outputTokens: 0,
-      usd: 0 as number | null,
+      usd: 0,
       exact: true,
       ms: 0,
     };
@@ -322,7 +322,7 @@ function buildReportNotes(t: UsageTotals): string[] {
       t.equivalentUsd === 0
         ? "  Nothing was charged — this ran entirely offline."
         : "  Not billed per token — this ran on a subscription. The figures say what\n" +
-          "  the same tokens would have cost at API rates.",
+            "  the same tokens would have cost at API rates.",
     );
   }
   if (t.anyEstimated) {
@@ -334,7 +334,9 @@ function buildReportNotes(t: UsageTotals): string[] {
         "  ~/.clipyk/config.json to price it.",
     );
   } else if (t.equivalentUsd !== 0) {
-    notes.push("  Prices are the built-in per-family assumption; override in ~/.clipyk/config.json.");
+    notes.push(
+      "  Prices are the built-in per-family assumption; override in ~/.clipyk/config.json.",
+    );
   }
   return notes;
 }
@@ -441,11 +443,16 @@ export function appendUsageRun(
     ? modelsOfLog({ runs: prevRuns, records: prevRecords })
     : distinctSuccessfulModels(records);
   const provider =
-    records[0]?.provider ??
-    run.provider ??
-    providerOfLog({ runs: prevRuns, records: prevRecords });
+    records[0]?.provider ?? run.provider ?? providerOfLog({ runs: prevRuns, records: prevRecords });
   const totals = summarizeUsage(records, pricing);
-  const entry: UsageRun = { at: run.at, provider, models: inheritedModels, cached, records, totals };
+  const entry: UsageRun = {
+    at: run.at,
+    provider,
+    models: inheritedModels,
+    cached,
+    records,
+    totals,
+  };
   return {
     runs: [...prevRuns, entry],
     records: cached ? prevRecords : records,

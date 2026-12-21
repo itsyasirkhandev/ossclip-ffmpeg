@@ -247,7 +247,7 @@ export function normalizeChapters(
   durationSec: number,
 ): YoutubeChapter[] {
   const sorted = [...chapters]
-    .sort((a, b) => a.atSec - b.atSec)
+    .toSorted((a, b) => a.atSec - b.atSec)
     .filter((c) => c.atSec < durationSec);
   if (sorted.length === 0) return [];
   const first = sorted[0]!;
@@ -300,10 +300,10 @@ export function buildYoutubePrompt(args: YoutubePromptArgs): { system: string; u
     "transcript, and never make a claim the video does not deliver: click-drivers that deliver, " +
     "not clickbait.\n" +
     "- titles: 3-5 options for YouTube's Test & Compare A/B feature, each a DISTINCT angle, " +
-    "labeled in the parallel titleAngles array: \"browse\" — story/curiosity, zero jargon, " +
-    "before/after tension, built for home-page CTR; \"search\" — keyword-heavy, names the exact " +
-    "tools and technologies, built for evergreen search; \"benefit\" — the ROI, \"do X in N " +
-    "minutes\". Include at least one of each of those three; label any extra option \"alt\". " +
+    'labeled in the parallel titleAngles array: "browse" — story/curiosity, zero jargon, ' +
+    'before/after tension, built for home-page CTR; "search" — keyword-heavy, names the exact ' +
+    'tools and technologies, built for evergreen search; "benefit" — the ROI, "do X in N ' +
+    'minutes". Include at least one of each of those three; label any extra option "alt". ' +
     "Target at most 70 characters (search results truncate around 70, browse cards earlier).\n" +
     "- description: the FIRST TWO lines are the search snippet — the primary keyword plus a " +
     "curiosity hook. Then a body of short paragraphs or bullets carrying the secondary keywords, " +
@@ -317,17 +317,17 @@ export function buildYoutubePrompt(args: YoutubePromptArgs): { system: string; u
     "that stamp converted to seconds, never a time you estimated. The first chapter is at 0. " +
     "Titles at most 50 characters, keyword-bearing but written for a human scanning the list.\n" +
     "- hook60: a first-60-seconds retention note for the CREATOR (it is never published) — e.g. " +
-    "\"show the final result at 0:05, then rewind to how\" — grounded in what this transcript " +
+    '"show the final result at 0:05, then rewind to how" — grounded in what this transcript ' +
     "actually opens with.\n" +
     "- linkedinPost: a story-driven LinkedIn post about this video: short lines with line " +
     "breaks, a curiosity gap, no hashtag spam, ending by pointing to the link in the comments " +
     "(the LinkedIn convention for off-platform links).\n" +
     "- communityPost: a short, casual YouTube community post for existing subscribers.\n" +
     "- platformCaptions: ready-to-post captions for the OTHER platforms this short goes to, " +
-    "each written for that platform's culture, not copies of each other: \"instagram\" — a " +
-    "hook line, short scannable lines, 3-5 hashtags at the end (max 2200 chars); \"tiktok\" — " +
-    "casual and direct, 2-4 hashtags (max 2200 chars); \"x\" — ONE punchy post, max 280 " +
-    "characters INCLUDING hashtags, no link (links go in a reply); \"facebook\" — " +
+    'each written for that platform\'s culture, not copies of each other: "instagram" — a ' +
+    'hook line, short scannable lines, 3-5 hashtags at the end (max 2200 chars); "tiktok" — ' +
+    'casual and direct, 2-4 hashtags (max 2200 chars); "x" — ONE punchy post, max 280 ' +
+    'characters INCLUDING hashtags, no link (links go in a reply); "facebook" — ' +
     "conversational, a question or hook up front, minimal hashtags (max 2200 chars).";
   const capped =
     args.transcriptText.length > YOUTUBE_TRANSCRIPT_CHAR_CAP

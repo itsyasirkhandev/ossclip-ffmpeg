@@ -19,10 +19,10 @@ import { applyCaptionEdits, applyCaptionRangeEdits, applyCaptionWordHides } from
 import { TimeMap, type KeptSpan } from "../src/timemap";
 import type { Segment, Transcript } from "../src/schema";
 
-describe("buildCaptionLines", () => {
-  const identity = (duration: number): TimeMap =>
-    new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" } satisfies Segment]);
+const identity = (duration: number): TimeMap =>
+  new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" } satisfies Segment]);
 
+describe("buildCaptionLines", () => {
   it("groups words into lines of at most maxWords", () => {
     const transcript: Transcript = {
       language: "en",
@@ -36,7 +36,7 @@ describe("buildCaptionLines", () => {
     expect(lines.map((l) => l.words.length)).toEqual([3, 3, 1]);
   });
 
-  it("starts a new line after a long speech gap", () => {
+  it("starts a new timedLine after a long speech gap", () => {
     const transcript: Transcript = {
       language: "en",
       words: [
@@ -109,7 +109,7 @@ describe("buildCaptionLines", () => {
       ],
     };
 
-    it("clamps the display start toward the end stamp, and the packer breaks the line at the clamped gap", () => {
+    it("clamps the display start toward the end stamp, and the packer breaks the timedLine at the clamped gap", () => {
       const lines = buildCaptionLines(incident, identity(122));
       expect(lines).toHaveLength(2);
       const okay = lines[1]!;
@@ -119,7 +119,7 @@ describe("buildCaptionLines", () => {
       expect(okay.start).toBeGreaterThanOrEqual(120 - 1e-9);
     });
 
-    it("karaoke word timing uses the clamped start — the highlight cannot precede its line", () => {
+    it("karaoke word timing uses the clamped start — the highlight cannot precede its timedLine", () => {
       const lines = buildCaptionLines(incident, identity(122));
       const okay = lines[1]!.words[0]!;
       expect(okay.start).toBeCloseTo(120, 6);
@@ -139,7 +139,7 @@ describe("buildCaptionLines", () => {
     });
   });
 
-  it("never extends a line past the next line or the output end", () => {
+  it("never extends a timedLine past the next timedLine or the output end", () => {
     const transcript: Transcript = {
       language: "en",
       words: [
@@ -173,12 +173,14 @@ describe("buildCaptionLines", () => {
     for (const w of lines.flatMap((l) => l.words)) {
       expect(w.end - w.start).toBeLessThanOrEqual(MAX_CAPTION_WORD_LEAD_SEC + 1e-9);
     }
-    const starved = lines.map((line, i) => {
+    const starved = lines.map((timedLine, i) => {
       const cap = lines[i + 1]?.start ?? map.outputDuration;
-      return line.end >= cap - 1e-9;
+      return timedLine.end >= cap - 1e-9;
     });
-    lines.forEach((line, i) => {
-      expect(line.end - line.start >= MIN_CAPTION_LINE_DWELL_SEC - 1e-9 || starved[i]).toBe(true);
+    lines.forEach((timedLine, i) => {
+      expect(
+        timedLine.end - timedLine.start >= MIN_CAPTION_LINE_DWELL_SEC - 1e-9 || starved[i],
+      ).toBe(true);
     });
     expect(
       lines.some((l, i) => starved[i] && l.end - l.start < MIN_CAPTION_LINE_DWELL_SEC - 1e-9),
@@ -192,35 +194,40 @@ describe("buildCaptionLines", () => {
   });
 });
 
-describe("enforceLineDwell — MIN_CAPTION_LINE_DWELL_SEC (field case 2026-08-26)", () => {
-  const line = (start: number, end: number, text = "w"): CaptionLine => ({
-    words: [{ text, start, end, srcStart: start }],
-    start,
-    end,
-  });
+const timedLine = (start: number, end: number, text = "w"): CaptionLine => ({
+  words: [{ text, start, end, srcStart: start }],
+  start,
+  end,
+});
 
-  it("never extends past the next line's start — no overlap, no reorder (§115)", () => {
-    const out = enforceLineDwell([line(0, 0.06), line(0.4, 0.9)]);
+describe("enforceLineDwell — MIN_CAPTION_LINE_DWELL_SEC (field case 2026-08-26)", () => {
+  it("never extends past the next timedLine's start — no overlap, no reorder (§115)", () => {
+    const out = enforceLineDwell([timedLine(0, 0.06), timedLine(0.4, 0.9)]);
     expect(out[0]!.end).toBe(0.4);
     expect(out[0]!.end).toBeLessThanOrEqual(out[1]!.start);
   });
 
   it("leaves a zero-gap flash run alone — the display cannot slow speech down", () => {
-    const run = [line(0, 0.06), line(0.06, 0.12), line(0.12, 0.18), line(0.18, 5)];
+    const run = [
+      timedLine(0, 0.06),
+      timedLine(0.06, 0.12),
+      timedLine(0.12, 0.18),
+      timedLine(0.18, 5),
+    ];
     const out = enforceLineDwell(run);
     expect(out).toEqual(run);
     expect(out[0]).toBe(run[0]);
   });
 
-  it("stops at the next breakpoint — readability never moves a line into the wrong layout band (§6b)", () => {
-    const out = enforceLineDwell([line(0, 0.06), line(5, 5.5)], { breakpoints: [0.2] });
+  it("stops at the next breakpoint — readability never moves a timedLine into the wrong layout band (§6b)", () => {
+    const out = enforceLineDwell([timedLine(0, 0.06), timedLine(5, 5.5)], { breakpoints: [0.2] });
     expect(out[0]!.end).toBe(0.2);
   });
 
-  it("leaves the karaoke word stamps of an extended line byte-unchanged", () => {
-    const original = line(0, 0.06, "flash");
+  it("leaves the karaoke word stamps of an extended timedLine byte-unchanged", () => {
+    const original = timedLine(0, 0.06, "flash");
     const words = original.words;
-    const out = enforceLineDwell([original, line(5, 5.5)]);
+    const out = enforceLineDwell([original, timedLine(5, 5.5)]);
     expect(out[0]!.end).not.toBe(original.end);
     expect(out[0]!.words).toBe(words);
     expect(out[0]!.words[0]).toEqual({ text: "flash", start: 0, end: 0.06, srcStart: 0 });
@@ -247,14 +254,14 @@ describe("CaptionWord.srcStart (§137)", () => {
   });
 });
 
-describe("backfillSrcStart (§137 — render-props.json predates the field)", () => {
-  const legacyLine = (words: { text: string; start: number; end: number }[]): CaptionLine =>
-    ({
-      start: words[0]!.start,
-      end: words[words.length - 1]!.end,
-      words,
-    }) as unknown as CaptionLine;
+const legacyLine = (words: { text: string; start: number; end: number }[]): CaptionLine =>
+  ({
+    start: words[0]!.start,
+    end: words[words.length - 1]!.end,
+    words,
+  }) as unknown as CaptionLine;
 
+describe("backfillSrcStart (§137 — render-props.json predates the field)", () => {
   it("recovers the source start the file's own spans imply", () => {
     const spans: KeptSpan[] = [{ srcIn: 2, srcOut: 5, outIn: 0, outOut: 3 }];
     const lines = [legacyLine([{ text: "alpha", start: 0.5, end: 0.9 }])];
@@ -265,7 +272,7 @@ describe("backfillSrcStart (§137 — render-props.json predates the field)", ()
     expect(out[0]!.words[0]!.start).toBeCloseTo(0.5, 6);
   });
 
-  it("fills only the missing words in a MIXED line, never re-deriving a real anchor", () => {
+  it("fills only the missing words in a MIXED timedLine, never re-deriving a real anchor", () => {
     const spans: KeptSpan[] = [{ srcIn: 2, srcOut: 5, outIn: 0, outOut: 3 }];
     const migrated = { text: "alpha", start: 0.5, end: 0.9, srcStart: 9 };
     const lines = [
@@ -291,7 +298,7 @@ describe("backfillSrcStart (§137 — render-props.json predates the field)", ()
 });
 
 describe("lineDirection — first-strong-character heuristic (UAX #9 P2/P3)", () => {
-  it("resolves a leading-Latin code-switched Urdu line LTR", () => {
+  it("resolves a leading-Latin code-switched Urdu timedLine LTR", () => {
     expect(lineDirection("Fulfillment کیا ہے")).toBe("ltr");
   });
 
@@ -321,9 +328,6 @@ describe("captionsNeedNastaliq — the ONE font-staging predicate (2026-08-17)",
 });
 
 describe("CaptionThemeIdSchema & AI CaptionChoreography in buildCaptionLines", () => {
-  const identity = (duration: number): TimeMap =>
-    new TimeMap([{ srcIn: 0, srcOut: duration, kind: "keep" } satisfies Segment]);
-
   it("exposes the 6 deterministic caption theme presets", () => {
     expect(CAPTION_THEME_IDS).toEqual([
       "default",

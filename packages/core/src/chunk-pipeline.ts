@@ -52,7 +52,7 @@ function canonicalJson(value: unknown): string {
   }
   const entries = Object.entries(value)
     .filter(([, v]) => v !== undefined)
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    .toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonicalJson(v)}`).join(",")}}`;
 }
 
@@ -130,7 +130,7 @@ export function planRenderChunks(opts: PlanRenderChunksOptions): RenderChunk[] {
         (b) => Number.isFinite(b) && b > 0 && b < durationSec,
       ),
     ),
-  ).sort((a, b) => a - b);
+  ).toSorted((a, b) => a - b);
 
   const chunks: RenderChunk[] = [];
   let cursor = 0;
@@ -159,10 +159,7 @@ export function planRenderChunks(opts: PlanRenderChunksOptions): RenderChunk[] {
   return chunks;
 }
 
-export function diffChunkManifest(
-  prev: ChunkManifest | null,
-  next: RenderChunk[],
-): RenderChunk[] {
+export function diffChunkManifest(prev: ChunkManifest | null, next: RenderChunk[]): RenderChunk[] {
   if (prev === null) {
     return next.map((chunk) => ({
       id: chunk.id,
@@ -227,7 +224,7 @@ export function prioritizeChunksForPlayhead(
 ): RenderChunk[] {
   const nonReady = chunks
     .filter((chunk) => chunk.status !== "ready")
-    .sort((a, b) => a.startSec - b.startSec || a.index - b.index);
+    .toSorted((a, b) => a.startSec - b.startSec || a.index - b.index);
 
   const clampedPlayhead = Number.isFinite(playheadSec) ? Math.max(0, playheadSec) : 0;
 
@@ -307,10 +304,7 @@ export async function loadChunkManifest(workDir: string): Promise<ChunkManifest 
   return ChunkManifestSchema.parse(parsed);
 }
 
-export async function saveChunkManifest(
-  workDir: string,
-  manifest: ChunkManifest,
-): Promise<void> {
+export async function saveChunkManifest(workDir: string, manifest: ChunkManifest): Promise<void> {
   const validated = ChunkManifestSchema.parse(manifest);
   await mkdir(workDir, { recursive: true });
   const manifestPath = join(workDir, CHUNK_MANIFEST_FILENAME);

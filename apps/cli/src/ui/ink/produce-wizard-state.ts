@@ -1,6 +1,10 @@
 import type { ProduceAnswers } from "../../interactive/produce-argv";
 import { extrasFor } from "../../interactive/produce-wizard-options";
-import { applyIntentEditAction, type IntentEditAction, type IntentEditorAction } from "./intent-editor";
+import {
+  applyIntentEditAction,
+  type IntentEditAction,
+  type IntentEditorAction,
+} from "./intent-editor";
 
 export interface ProduceWizardSelection {
   aspect: ProduceAnswers["aspect"];
@@ -52,7 +56,11 @@ export const GRAPHICS_OPTIONS: readonly OptionItem<"no" | "yes">[] = [
 ];
 
 export const REVIEW_OPTIONS: readonly OptionItem<"review" | "render">[] = [
-  { value: "review", label: "Review the cut first", hint: "Opens the editor; render from its button" },
+  {
+    value: "review",
+    label: "Review the cut first",
+    hint: "Opens the editor; render from its button",
+  },
   { value: "render", label: "Render now", hint: "Straight to a finished video file" },
 ];
 
@@ -137,9 +145,21 @@ export function footerHintForStep(step: StepKind): string {
 function stepBack(state: WizardState): WizardState {
   const transitions: Record<StepKind, () => WizardState> = {
     aspect: () => state,
-    resolution: () => ({ ...state, step: "aspect", cursor: indexOrZero(ASPECT_OPTIONS, state.aspect) }),
-    cleanup: () => ({ ...state, step: "resolution", cursor: indexOrZero(RESOLUTION_OPTIONS, state.resolution) }),
-    graphics: () => ({ ...state, step: "cleanup", cursor: indexOrZero(CLEANUP_OPTIONS, state.cleanup) }),
+    resolution: () => ({
+      ...state,
+      step: "aspect",
+      cursor: indexOrZero(ASPECT_OPTIONS, state.aspect),
+    }),
+    cleanup: () => ({
+      ...state,
+      step: "resolution",
+      cursor: indexOrZero(RESOLUTION_OPTIONS, state.resolution),
+    }),
+    graphics: () => ({
+      ...state,
+      step: "cleanup",
+      cursor: indexOrZero(CLEANUP_OPTIONS, state.cleanup),
+    }),
     intent: () => ({ ...state, step: "graphics", cursor: state.graphics ? 1 : 0 }),
     extras: () => ({ ...state, step: state.graphics ? "intent" : "graphics", cursor: 0 }),
     review: () => ({ ...state, step: "extras", cursor: 0 }),
@@ -236,8 +256,8 @@ export function wizardReducer(state: WizardState, action: WizardAction): WizardS
     case "confirm":
       return confirmStep(state);
     default: {
-      const _exhaustive: never = action;
-      return _exhaustive;
+      const exhaustive: never = action;
+      return exhaustive;
     }
   }
 }

@@ -42,7 +42,8 @@ export function buildPostsPayload(
     dateIso: string;
   } & PostsPayloadMedia,
 ): Record<string, unknown> {
-  const byPath = args.media instanceof Map ? (args.media as ReadonlyMap<string, PostizUpload>) : null;
+  const byPath =
+    args.media instanceof Map ? (args.media as ReadonlyMap<string, PostizUpload>) : null;
   const single = byPath === null ? (args.media as PostizUpload) : null;
   const uploadFor = (p: PublishPost): PostizUpload => {
     if (single !== null) {
@@ -71,9 +72,7 @@ export function buildPostsPayload(
         settings: {
           __type: p.target.provider,
           ...(p.title !== undefined ? { title: p.title } : {}),
-          ...(p.target.provider === "youtube"
-            ? { type: p.youtubePrivacy ?? "private" }
-            : {}),
+          ...(p.target.provider === "youtube" ? { type: p.youtubePrivacy ?? "private" } : {}),
           ...(p.target.provider === "instagram" ? { post_type: "post" } : {}),
         },
       };
@@ -84,13 +83,16 @@ export function buildPostsPayload(
 export function extractPostIds(json: unknown): string[] {
   const items = Array.isArray(json)
     ? json
-    : typeof json === "object" && json !== null && Array.isArray((json as { posts?: unknown }).posts)
-      ? ((json as { posts: unknown[] }).posts)
+    : typeof json === "object" &&
+        json !== null &&
+        Array.isArray((json as { posts?: unknown }).posts)
+      ? (json as { posts: unknown[] }).posts
       : [json];
   const ids: string[] = [];
   for (const item of items) {
     if (typeof item === "object" && item !== null) {
-      const id = (item as { id?: unknown; postId?: unknown }).id ?? (item as { postId?: unknown }).postId;
+      const id =
+        (item as { id?: unknown; postId?: unknown }).id ?? (item as { postId?: unknown }).postId;
       if (typeof id === "string") ids.push(id);
     }
   }
@@ -119,7 +121,9 @@ export class PostizHttpError extends Error {
           : status === 429
             ? " — Postiz rate limit (90 posts/hour per self-hosted instance)"
             : "";
-    super(`Postiz ${method} ${path} failed: ${status}${hint}${bodySnippet ? `\n${bodySnippet}` : ""}`);
+    super(
+      `Postiz ${method} ${path} failed: ${status}${hint}${bodySnippet ? `\n${bodySnippet}` : ""}`,
+    );
     this.name = "PostizHttpError";
   }
 }
@@ -160,7 +164,9 @@ export function createPostizProvider(opts: PostizProviderOptions): PublishProvid
     try {
       return res.text.length > 0 ? JSON.parse(res.text) : null;
     } catch {
-      throw new Error(`Postiz ${method} ${path} answered non-JSON: ${res.text.slice(0, BODY_SNIPPET_CHARS)}`);
+      throw new Error(
+        `Postiz ${method} ${path} answered non-JSON: ${res.text.slice(0, BODY_SNIPPET_CHARS)}`,
+      );
     }
   };
 
@@ -183,6 +189,7 @@ export function createPostizProvider(opts: PostizProviderOptions): PublishProvid
         } catch (err) {
           throw new Error(
             `${err instanceof Error ? err.message : String(err)}\n(while uploading ${path})`,
+            { cause: err },
           );
         }
       }
@@ -204,6 +211,7 @@ export function createPostizProvider(opts: PostizProviderOptions): PublishProvid
         throw new Error(
           `${err instanceof Error ? err.message : String(err)}\n` +
             `(the video uploaded fine — media id ${ids}; retrying will re-upload it)`,
+          { cause: err },
         );
       }
       return {

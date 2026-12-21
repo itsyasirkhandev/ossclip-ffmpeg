@@ -183,7 +183,11 @@ function buildSceneCuesFromBase(
   });
   const splitTakes = splitCuesIfNeeded(filled, splitPoints);
   const { cues: merged } = applyOverrides(splitTakes, pinnedDoc);
-  return applyTakeLooksIfPresent(dropHiddenCues(merged, pinnedDoc).cues, pinnedDoc.takeLooks, clockMap);
+  return applyTakeLooksIfPresent(
+    dropHiddenCues(merged, pinnedDoc).cues,
+    pinnedDoc.takeLooks,
+    clockMap,
+  );
 }
 
 function buildSceneCuesWithOverrides(
@@ -195,7 +199,11 @@ function buildSceneCuesWithOverrides(
   const pinnedDoc = clockMap ? resolveSrcTimingPins(overrideDoc, clockMap).doc : overrideDoc;
   if (rawProps.baseSceneCues === undefined) {
     const { cues } = applyOverrides(rawProps.sceneCues ?? [], pinnedDoc);
-    return applyTakeLooksIfPresent(dropHiddenCues(cues, pinnedDoc).cues, pinnedDoc.takeLooks, clockMap);
+    return applyTakeLooksIfPresent(
+      dropHiddenCues(cues, pinnedDoc).cues,
+      pinnedDoc.takeLooks,
+      clockMap,
+    );
   }
   return buildSceneCuesFromBase(rawProps, pinnedDoc, clockMap, transcript);
 }
@@ -221,7 +229,7 @@ function mergeTimedOverrides<TInput, TResolved extends TimedEntry>(params: {
     (item) => !hiddenIds.has(item.id) && !overrideIds.has(item.id),
   );
   const visibleOverride = resolvedOverride.filter((item) => !hiddenIds.has(item.id));
-  return [...keptBase, ...visibleOverride].sort(
+  return [...keptBase, ...visibleOverride].toSorted(
     (a, b) => a.outStart - b.outStart || a.outEnd - b.outEnd,
   );
 }
@@ -309,11 +317,14 @@ function resolveChunkFrameStyle(
     : overrideDoc.frameStyle;
 }
 
-function resolveChunkTheme(rawProps: ChunkRawProps, overrideDoc: OverrideDoc): ProductionCompProps["theme"] {
+function resolveChunkTheme(
+  rawProps: ChunkRawProps,
+  overrideDoc: OverrideDoc,
+): ProductionCompProps["theme"] {
   return {
     ...(rawProps.baseTheme ?? rawProps.theme),
     ...overrideDoc.theme,
-  } as ProductionCompProps["theme"];
+  };
 }
 
 export function applyOverridesToChunkProps(
@@ -324,7 +335,11 @@ export function applyOverridesToChunkProps(
   const clockMap = rawProps.spans.length > 0 ? mapFromKeptSpans(rawProps.spans) : null;
   const fallbackMap = resolveFallbackMap(clockMap, rawProps.outputDurationSec);
   const sceneCues = buildSceneCuesWithOverrides(rawProps, overrideDoc, clockMap, opts?.transcript);
-  const captionLines = applyCaptionLayers(resolveBaseCaptionLines(rawProps), overrideDoc, fallbackMap).lines;
+  const captionLines = applyCaptionLayers(
+    resolveBaseCaptionLines(rawProps),
+    overrideDoc,
+    fallbackMap,
+  ).lines;
   const redactions = mergeTimedOverrides({
     base: rawProps.redactions,
     docItems: overrideDoc.redactions,

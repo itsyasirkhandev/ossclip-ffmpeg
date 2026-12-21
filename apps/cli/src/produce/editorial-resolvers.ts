@@ -10,7 +10,6 @@ import {
   type Segment,
   type Theme,
 } from "@clipyk/core";
-import { modelImpliedLanguage } from "../setup/manifest";
 import type { JumpCutsMode } from "./types";
 
 export function resolveLlmEffort(
@@ -99,8 +98,9 @@ export function resolveWhisperLanguage(
     configValue !== undefined && !configOk
       ? "⚠ config language ignored — expected a non-empty language code string"
       : undefined;
-  if (configOk) return { language: (configValue as string).trim(), source: "config" };
-  if (modelImplied !== undefined) return { language: modelImplied, source: "model", ...(warning ? { warning } : {}) };
+  if (configOk) return { language: configValue.trim(), source: "config" };
+  if (modelImplied !== undefined)
+    return { language: modelImplied, source: "model", ...(warning ? { warning } : {}) };
   return { language: undefined, source: null, ...(warning ? { warning } : {}) };
 }
 
@@ -125,10 +125,9 @@ export function configuredBaseTheme(cfgTheme: unknown): { theme: Theme; warning?
   if (!parsed.success) {
     return {
       theme: defaultTheme,
-      warning:
-        `⚠ config theme ignored — ${parsed.error.issues
-          .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
-          .join("; ")}`,
+      warning: `⚠ config theme ignored — ${parsed.error.issues
+        .map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`)
+        .join("; ")}`,
     };
   }
   // Re-parse the merge so zod's defaults fill anything the partial left out —

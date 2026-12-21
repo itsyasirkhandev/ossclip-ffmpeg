@@ -1,5 +1,11 @@
 import type React from "react";
-import { lookAt, type Redaction, type SceneCue, type SrcRange, type TimeMap } from "@clipyk/core/browser";
+import {
+  lookAt,
+  type Redaction,
+  type SceneCue,
+  type SrcRange,
+  type TimeMap,
+} from "@clipyk/core/browser";
 import {
   LOOK_NEEDS_CLOCK,
   hullOf,
@@ -22,7 +28,6 @@ import {
 } from "./overlayElementHandlers";
 import { findEditableFrom, findVideoFrom, rectOf, sceneRectOf } from "./hitTest";
 import { blurTypingElement, elementBelow } from "./overlayUtils";
-import type { GraphicRect } from "./useEdits";
 import {
   applyBoxHandle,
   clampRedactionBoxHandle,
@@ -34,15 +39,12 @@ import {
   type CanvasBoxFn,
   type ElementDragState,
   type ElResizeState,
-  type GraphicPreview,
   type OverlayProps,
   type PipDragState,
   type RectDragState,
   type RedactionDragState,
-  type RedactionPreview,
   type Selection,
   type VideoDragState,
-  type VideoPreview,
 } from "./overlayTypes";
 
 export interface MouseDownCtx {
@@ -132,12 +134,28 @@ function initElementResizeState(
   const startDist = Math.hypot(e.clientX - cx, e.clientY - cy);
   if (startDist <= 2) return;
   const prior = ctx.edits.doc.scenes[elSel.sceneId]?.elements[elSel.elementId]?.scale ?? 1;
-  ctx.elResizeRef.current = { sceneId: elSel.sceneId, elementId: elSel.elementId, cx, cy, startDist, prior, factor: 1 };
+  ctx.elResizeRef.current = {
+    sceneId: elSel.sceneId,
+    elementId: elSel.elementId,
+    cx,
+    cy,
+    startDist,
+    prior,
+    factor: 1,
+  };
   if (!ctx.onElementPreview) ctx.setElResizeFactor(1);
 }
 
-function tryStartElementHandleResize(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
-  const elHandle = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-el-handle]") : null;
+function closestFromEvent(e: MouseEvent, selector: string): HTMLElement | null {
+  return e.target instanceof Element ? e.target.closest<HTMLElement>(selector) : null;
+}
+
+function tryStartElementHandleResize(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  e: MouseEvent,
+): boolean {
+  const elHandle = closestFromEvent(e, "[data-el-handle]");
   const elSel = ctx.selectionRef.current;
   if (!elHandle || !elSel?.elementId) return false;
   initElementResizeState(ctx, stage, { sceneId: elSel.sceneId, elementId: elSel.elementId }, e);
@@ -160,31 +178,43 @@ function tryStartSceneBoxDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEve
       y: e.clientY,
       dx: 0,
       dy: 0,
-      start: { x: (r.left - canvas.left) / canvas.w, y: (r.top - canvas.top) / canvas.h, w: r.width / canvas.w, h: r.height / canvas.h },
+      start: {
+        x: (r.left - canvas.left) / canvas.w,
+        y: (r.top - canvas.top) / canvas.h,
+        w: r.width / canvas.w,
+        h: r.height / canvas.h,
+      },
     };
     ctx.setRectDragging(true);
   }
   return true;
 }
 
-function tryStartSelectedRedactionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+function tryStartSelectedRedactionDrag(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  e: MouseEvent,
+): boolean {
   const curRedId = ctx.redactionSelectionRef.current;
   if (!curRedId) return false;
-  const redHandleEl =
-    e.target instanceof Element ? e.target.closest<HTMLElement>("[data-redaction-handle]") : null;
-  if (redHandleEl && beginRedactionDrag(ctx, stage, e, curRedId, redHandleEl.dataset.redactionHandle as BoxHandle)) {
-    return true;
-  }
-  if (ctx.redactionBoxRef.current?.contains(e.target as Node)) {
-    return beginRedactionDrag(ctx, stage, e, curRedId, "move");
-  }
-  return false;
+  const redHandleEl = closestFromEvent(e, "[data-redaction-handle]");
+  const handle = redHandleEl
+    ? (redHandleEl.dataset.redactionHandle as BoxHandle)
+    : ctx.redactionBoxRef.current?.contains(e.target as Node)
+      ? "move"
+      : null;
+  return handle !== null && beginRedactionDrag(ctx, stage, e, curRedId, handle);
 }
 
 function resolveStagePress(ctx: MouseDownCtx, id: string): StagePressTarget {
   if (!ctx.lookMode) return { kind: "id" };
   const frame = ctx.playerRef.current?.getCurrentFrame();
-  return stagePressTarget(ctx.cues, id, frame === undefined ? null : frame / ctx.settings.fps, ctx.cueClock);
+  return stagePressTarget(
+    ctx.cues,
+    id,
+    frame === undefined ? null : frame / ctx.settings.fps,
+    ctx.cueClock,
+  );
 }
 
 function startPipBubbleDrag(
@@ -274,7 +304,11 @@ function handleNonEditableStageClick(
       ctx.onClockRefused(LOOK_NEEDS_CLOCK);
       return;
     }
-    ctx.select(target.kind === "piece" ? pieceSelection(target.piece, ctx.cueClock) : { sceneId: id, elementId: null });
+    ctx.select(
+      target.kind === "piece"
+        ? pieceSelection(target.piece, ctx.cueClock)
+        : { sceneId: id, elementId: null },
+    );
     return;
   }
   const videoSceneId = findVideoFrom(el);
@@ -285,7 +319,11 @@ function handleNonEditableStageClick(
   ctx.select(null);
 }
 
-function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e: MouseEvent): boolean {
+function tryStartExistingSelectionDrag(
+  ctx: MouseDownCtx,
+  stage: HTMLElement,
+  e: MouseEvent,
+): boolean {
   if (tryStartElementHandleResize(ctx, stage, e)) return true;
   const sel = ctx.selectionRef.current;
   if (sel?.elementId && ctx.boxRef.current?.contains(e.target as Node)) {
@@ -295,7 +333,10 @@ function tryStartExistingSelectionDrag(ctx: MouseDownCtx, stage: HTMLElement, e:
   return tryStartSceneBoxDrag(ctx, stage, e) || tryStartSelectedRedactionDrag(ctx, stage, e);
 }
 
-function shouldIgnoreStageMouseDown(stage: HTMLElement | null, target: EventTarget | null): boolean {
+function shouldIgnoreStageMouseDown(
+  stage: HTMLElement | null,
+  target: EventTarget | null,
+): boolean {
   if (!stage || !stage.contains(target as Node) || isActiveTypingTarget(target)) return true;
   return target instanceof Element && target.closest("[data-overlay-box]") !== null;
 }
@@ -362,7 +403,11 @@ export interface DragListenersCtx {
 
 function isPointerOverStageVideo(stage: HTMLElement, t: Element | null, clientY: number): boolean {
   if (!t || !stage.contains(t)) return false;
-  if (t.closest("button, input, select, textarea, [data-edit-id], [data-edit-scene], [data-caption-word]")) {
+  if (
+    t.closest(
+      "button, input, select, textarea, [data-edit-id], [data-edit-scene], [data-caption-word]",
+    )
+  ) {
     return false;
   }
   return clientY < stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX;
@@ -395,7 +440,12 @@ function moveRedactionDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
       ctx.redactionRafRef.current = 0;
       const drag = ctx.redactionDragRef.current;
       if (!drag || !ctx.onRedactionPreview) return;
-      const next = clampRedactionBoxHandle(drag.startRect, drag.handle, drag.dx / drag.frameW, drag.dy / drag.frameH);
+      const next = clampRedactionBoxHandle(
+        drag.startRect,
+        drag.handle,
+        drag.dx / drag.frameW,
+        drag.dy / drag.frameH,
+      );
       ctx.onRedactionPreview({ id: drag.id, rect: next });
     });
   }
@@ -414,7 +464,10 @@ function moveRectDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
       const drag = ctx.rectDragRef.current;
       const canvas = ctx.canvasBox();
       if (!drag || !canvas) return;
-      const next = clampGraphicRect(applyBoxHandle(drag.start, drag.handle, drag.dx / canvas.w, drag.dy / canvas.h), ctx.settings);
+      const next = clampGraphicRect(
+        applyBoxHandle(drag.start, drag.handle, drag.dx / canvas.w, drag.dy / canvas.h),
+        ctx.settings,
+      );
       if (e.altKey) {
         ctx.setGuides([]);
         ctx.onGraphicPreview({ sceneId: drag.sceneId, rect: next });
@@ -452,7 +505,11 @@ function movePipDrag(ctx: DragListenersCtx, e: MouseEvent): boolean {
   return true;
 }
 
-function moveVideoDrag(ctx: DragListenersCtx, pageToComposition: () => number, e: MouseEvent): boolean {
+function moveVideoDrag(
+  ctx: DragListenersCtx,
+  pageToComposition: () => number,
+  e: MouseEvent,
+): boolean {
   const videoDrag = ctx.videoDragRef.current;
   if (!videoDrag) return false;
   videoDrag.dx = e.clientX - videoDrag.x;
@@ -480,7 +537,12 @@ function finishRedactionDragUp(ctx: DragListenersCtx): boolean {
   ctx.redactionDragRef.current = null;
   cancelRafSlot(ctx.redactionRafRef);
   if (redDrag.dx !== 0 || redDrag.dy !== 0) {
-    const next = clampRedactionBoxHandle(redDrag.startRect, redDrag.handle, redDrag.dx / redDrag.frameW, redDrag.dy / redDrag.frameH);
+    const next = clampRedactionBoxHandle(
+      redDrag.startRect,
+      redDrag.handle,
+      redDrag.dx / redDrag.frameW,
+      redDrag.dy / redDrag.frameH,
+    );
     ctx.edits.patchRedaction(redDrag.id, { rect: next }, redDrag.base);
   }
   ctx.onRedactionPreview?.(null);
@@ -496,11 +558,24 @@ function finishRectDragUp(ctx: DragListenersCtx, e: MouseEvent): boolean {
   cancelRafSlot(ctx.rectRafRef);
   const canvas = rectDrag.dx !== 0 || rectDrag.dy !== 0 ? ctx.canvasBox() : null;
   if (canvas) {
-    let final = clampGraphicRect(applyBoxHandle(rectDrag.start, rectDrag.handle, rectDrag.dx / canvas.w, rectDrag.dy / canvas.h), ctx.settings);
+    let final = clampGraphicRect(
+      applyBoxHandle(
+        rectDrag.start,
+        rectDrag.handle,
+        rectDrag.dx / canvas.w,
+        rectDrag.dy / canvas.h,
+      ),
+      ctx.settings,
+    );
     if (!(ctx.rectMoveAltKeyRef.current ?? e.altKey)) {
       final = guideSnap(final, rectDrag.handle, safeAreaFor(ctx.settings), THRESHOLD_FRAC).rect;
     }
-    ctx.edits.patchGraphicRect(rectDrag.sceneId, { x: round4(final.x), y: round4(final.y), w: round4(final.w), h: round4(final.h) });
+    ctx.edits.patchGraphicRect(rectDrag.sceneId, {
+      x: round4(final.x),
+      y: round4(final.y),
+      w: round4(final.w),
+      h: round4(final.h),
+    });
   }
   ctx.rectMoveAltKeyRef.current = null;
   ctx.onGraphicPreview(null);
@@ -550,4 +625,3 @@ export function setupOverlayDragListeners(ctx: DragListenersCtx): () => void {
   };
   return attachWindowDragListeners(onMove, onUp);
 }
-

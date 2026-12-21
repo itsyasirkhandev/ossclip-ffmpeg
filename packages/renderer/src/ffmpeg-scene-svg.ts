@@ -1,5 +1,5 @@
 import type { SceneComponentId, SceneCue, Theme } from "@clipyk/core/browser";
-import { chatBubbles, chatMetrics, fitScale, flowMetrics, graphicSlotFor } from "@clipyk/scenes/geometry";
+import { fitScale, flowMetrics, graphicSlotFor } from "@clipyk/scenes/geometry";
 import {
   renderBulletList,
   renderRuleCard,
@@ -28,6 +28,7 @@ import {
   CHAR_W_MONO,
   CHAR_W_UPPER,
   compensateEdits,
+  computeChatGeometry,
   type ElementEdits,
   escapeXml,
   estimateTextWidth,
@@ -64,8 +65,14 @@ interface FlowMetricsSpec {
 }
 
 function renderFlowChip(opts: {
-  x: number; y: number; w: number; h: number;
-  text: string; emphasized: boolean; fontSize: number; theme: Theme;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text: string;
+  emphasized: boolean;
+  fontSize: number;
+  theme: Theme;
 }): string {
   const { x, y, w, h, text, emphasized, fontSize, theme } = opts;
   const palette = emphasized
@@ -80,7 +87,10 @@ function renderFlowChip(opts: {
 }
 
 function renderFlowRow(
-  visibleNodes: readonly FlowNode[], spec: FlowMetricsSpec, theme: Theme, edits: ElementEdits,
+  visibleNodes: readonly FlowNode[],
+  spec: FlowMetricsSpec,
+  theme: Theme,
+  edits: ElementEdits,
 ): RenderedBlock {
   const arrowSlotW = spec.fontSize * 1.8;
   const chipWidths = visibleNodes.map(
@@ -104,8 +114,14 @@ function renderFlowRow(
     }
     const cw = chipWidths[i]! * fitK;
     const chipSvg = renderFlowChip({
-      x: curX, y: 0, w: cw, h: spec.chipH, text: node.text,
-      emphasized: spec.emphasizeLast && node.index === spec.allCount - 1, fontSize: spec.fontSize * fitK, theme,
+      x: curX,
+      y: 0,
+      w: cw,
+      h: spec.chipH,
+      text: node.text,
+      emphasized: spec.emphasizeLast && node.index === spec.allCount - 1,
+      fontSize: spec.fontSize * fitK,
+      theme,
     });
     parts.push(wrapWithEdit(chipSvg, edits, node.editId, curX + cw / 2, spec.chipH / 2));
     curX += cw;
@@ -114,7 +130,10 @@ function renderFlowRow(
 }
 
 function renderFlowColumn(
-  visibleNodes: readonly FlowNode[], spec: FlowMetricsSpec, theme: Theme, edits: ElementEdits,
+  visibleNodes: readonly FlowNode[],
+  spec: FlowMetricsSpec,
+  theme: Theme,
+  edits: ElementEdits,
 ): RenderedBlock {
   const gap = spec.fontSize * 0.45;
   const cx = spec.width / 2;
@@ -136,8 +155,14 @@ function renderFlowColumn(
       estimateTextWidth(node.text, spec.fontSize, FLOW_CHAR_W, FLOW_TRACKING_EM) + spec.padX * 2,
     );
     const chipSvg = renderFlowChip({
-      x: cx - cw / 2, y, w: cw, h: spec.chipH, text: node.text,
-      emphasized: spec.emphasizeLast && node.index === spec.allCount - 1, fontSize: spec.fontSize, theme,
+      x: cx - cw / 2,
+      y,
+      w: cw,
+      h: spec.chipH,
+      text: node.text,
+      emphasized: spec.emphasizeLast && node.index === spec.allCount - 1,
+      fontSize: spec.fontSize,
+      theme,
     });
     parts.push(wrapWithEdit(chipSvg, edits, node.editId, cx, y + spec.chipH / 2));
     y += spec.chipH;
@@ -169,8 +194,14 @@ function renderFlowDiagram({ props, theme, width, height, edits }: RenderContext
 }
 
 function renderTerminalWindow(
-  win: { title: string; lines: readonly string[] }, editId: string, y: number,
-  winX: number, winW: number, bodyMaxW: number, theme: Theme, edits: ElementEdits,
+  win: { title: string; lines: readonly string[] },
+  editId: string,
+  y: number,
+  winX: number,
+  winW: number,
+  bodyMaxW: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; height: number } {
   const headerH = 56.8;
   const lineFont = 27;
@@ -182,7 +213,8 @@ function renderTerminalWindow(
     line.length === 0 ? [""] : wrapText(line, bodyMaxW, lineFont, CHAR_W_MONO),
   );
   const bodyLinesCount = Math.max(1, wrappedLines.length);
-  const winH = headerH + 2 + 36 + bodyLinesCount * lineH + lineGap * Math.max(0, bodyLinesCount - 1);
+  const winH =
+    headerH + 2 + 36 + bodyLinesCount * lineH + lineGap * Math.max(0, bodyLinesCount - 1);
 
   const dotsSvg = TRAFFIC_LIGHTS.map(
     (color, idx) =>
@@ -210,13 +242,26 @@ function renderTerminalWindow(
 }
 
 function renderTerminalFanOut(
-  fanOut: string, y: number, winW: number, width: number, theme: Theme, edits: ElementEdits,
+  fanOut: string,
+  y: number,
+  winW: number,
+  width: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; height: number } {
   const fanLines = wrapText(`⌄ ${fanOut.toUpperCase()}`, winW, 40, CHAR_W_UPPER, 0.2);
   const fanH = fanLines.length * 40 * 1.2;
   const fanSvg = renderMultilineText({
-    lines: fanLines, x: width / 2, y, fontSize: 40, lineHeight: 1.2,
-    fontFamily: theme.fontDisplay, fontWeight: 900, fill: theme.fg, anchor: "middle", letterSpacingEm: 0.2,
+    lines: fanLines,
+    x: width / 2,
+    y,
+    fontSize: 40,
+    lineHeight: 1.2,
+    fontFamily: theme.fontDisplay,
+    fontWeight: 900,
+    fill: theme.fg,
+    anchor: "middle",
+    letterSpacingEm: 0.2,
   });
   return { svg: wrapWithEdit(fanSvg, edits, "fanOut", width / 2, y + fanH / 2), height: fanH };
 }
@@ -240,7 +285,16 @@ function renderTerminalMock({ props, theme, width, edits }: RenderContext): Rend
     if (isHidden(edits, editId)) continue;
     if (renderedCount > 0) y += gap;
     renderedCount++;
-    const rendered = renderTerminalWindow(rawWindows[i]!, editId, y, winX, winW, bodyMaxW, theme, edits);
+    const rendered = renderTerminalWindow(
+      rawWindows[i]!,
+      editId,
+      y,
+      winX,
+      winW,
+      bodyMaxW,
+      theme,
+      edits,
+    );
     parts.push(rendered.svg);
     y += rendered.height;
   }
@@ -267,8 +321,12 @@ interface ChatLayout {
 }
 
 function renderChatBubble(
-  bubble: { from: string; text: string }, editId: string, y: number,
-  layout: ChatLayout, theme: Theme, edits: ElementEdits,
+  bubble: { from: string; text: string },
+  editId: string,
+  y: number,
+  layout: ChatLayout,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; height: number } {
   const mine = bubble.from === "user";
   const lines = wrapText(bubble.text, layout.maxTextW, layout.fontSize, CHAR_W_BOLD);
@@ -276,35 +334,53 @@ function renderChatBubble(
     (max, line) => Math.max(max, estimateTextWidth(line, layout.fontSize, CHAR_W_BOLD)),
     0,
   );
-  const bubbleW = Math.min(layout.maxBubbleW, Math.max(layout.fontSize * 1.5, widest + layout.padX * 2));
+  const bubbleW = Math.min(
+    layout.maxBubbleW,
+    Math.max(layout.fontSize * 1.5, widest + layout.padX * 2),
+  );
   const bubbleH = lines.length * layout.fontSize * 1.2 + layout.padY * 2;
   const style = mine
-    ? { fill: "#141D26", textFill: theme.fg, stroke: theme.accent, br: 8, bl: 28, bx: layout.padSide + layout.innerW - bubbleW }
-    : { fill: theme.cardBg, textFill: theme.fg, stroke: theme.cardBorder, br: 28, bl: 8, bx: layout.padSide };
+    ? {
+        fill: "#141D26",
+        textFill: theme.fg,
+        stroke: theme.accent,
+        br: 8,
+        bl: 28,
+        bx: layout.padSide + layout.innerW - bubbleW,
+      }
+    : {
+        fill: theme.cardBg,
+        textFill: theme.fg,
+        stroke: theme.cardBorder,
+        br: 28,
+        bl: 8,
+        bx: layout.padSide,
+      };
 
   const pathD = roundedRectPath(style.bx, y, bubbleW, bubbleH, 28, 28, style.br, style.bl);
   const bubbleSvg = [
     `<path d="${pathD}" fill="${escapeXml(style.fill)}" stroke="${escapeXml(style.stroke)}" stroke-width="2"/>`,
     renderMultilineText({
-      lines, x: style.bx + layout.padX, y: y + layout.padY, fontSize: layout.fontSize,
-      lineHeight: 1.2, fontFamily: theme.fontDisplay, fontWeight: 700, fill: style.textFill, anchor: "start",
+      lines,
+      x: style.bx + layout.padX,
+      y: y + layout.padY,
+      fontSize: layout.fontSize,
+      lineHeight: 1.2,
+      fontFamily: theme.fontDisplay,
+      fontWeight: 700,
+      fill: style.textFill,
+      anchor: "start",
     }),
   ].join("");
-  return { svg: wrapWithEdit(bubbleSvg, edits, editId, style.bx + bubbleW / 2, y + bubbleH / 2), height: bubbleH };
+  return {
+    svg: wrapWithEdit(bubbleSvg, edits, editId, style.bx + bubbleW / 2, y + bubbleH / 2),
+    height: bubbleH,
+  };
 }
 
 function renderChatMock({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
-  const bubbles = chatBubbles(props as Record<string, unknown>);
-  const fontSize = chatMetrics(bubbles.map((b) => b.text), { widthPx: width, heightPx: height });
-  const padSide = 40;
-  const innerW = Math.max(1, width - padSide * 2);
-  const maxBubbleW = innerW * 0.82;
-  const padX = fontSize * 0.85;
-  const layout: ChatLayout = {
-    padSide, innerW, maxBubbleW, padX, padY: fontSize * 0.6,
-    maxTextW: Math.max(1, maxBubbleW - padX * 2), fontSize,
-  };
-  const gap = fontSize * 0.5;
+  const { bubbles, ...layout } = computeChatGeometry(props, width, height);
+  const gap = layout.fontSize * 0.5;
   const parts: string[] = [];
   let y = 0;
   let renderedCount = 0;
@@ -323,7 +399,12 @@ function renderChatMock({ props, theme, width, height, edits }: RenderContext): 
 }
 
 function renderScreenshotImageContent(
-  frameX: number, frameW: number, frameH: number, rx: number, theme: Theme, screenshotDataUri: string,
+  frameX: number,
+  frameW: number,
+  frameH: number,
+  rx: number,
+  theme: Theme,
+  screenshotDataUri: string,
 ): string {
   return [
     `<defs><clipPath id="screenshot-frame-clip"><rect x="${fmt(frameX)}" y="0" width="${fmt(frameW)}" height="${fmt(frameH)}" rx="${fmt(rx)}" ry="${fmt(rx)}"/></clipPath></defs>`,
@@ -334,7 +415,11 @@ function renderScreenshotImageContent(
 }
 
 function renderScreenshotSkeletonContent(
-  frameX: number, frameW: number, frameH: number, rx: number, theme: Theme,
+  frameX: number,
+  frameW: number,
+  frameH: number,
+  rx: number,
+  theme: Theme,
 ): string {
   const barAreaW = Math.max(1, frameW - 60);
   const bars = SKELETON_WIDTHS.map((ratio, i) => {
@@ -347,8 +432,13 @@ function renderScreenshotSkeletonContent(
 }
 
 function renderScreenshotLabelBadge(
-  label: string, frameX: number, frameW: number, frameH: number,
-  width: number, theme: Theme, edits: ElementEdits,
+  label: string,
+  frameX: number,
+  frameW: number,
+  frameH: number,
+  width: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; bottomY: number } {
   if (!label || isHidden(edits, "label")) return { svg: "", bottomY: frameH };
   const labelText = label.toUpperCase();
@@ -361,15 +451,31 @@ function renderScreenshotLabelBadge(
   const badgeSvg = [
     `<rect x="${fmt(badgeX)}" y="${fmt(badgeY)}" width="${fmt(badgeW)}" height="${fmt(badgeH)}" rx="10" ry="10" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.accent)}" stroke-width="2"/>`,
     renderMultilineText({
-      lines: [labelText], x: badgeX + badgeW / 2, y: badgeY + 12, fontSize: labelFont,
-      lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
-      fill: theme.accent, anchor: "middle", letterSpacingEm: 0.08,
+      lines: [labelText],
+      x: badgeX + badgeW / 2,
+      y: badgeY + 12,
+      fontSize: labelFont,
+      lineHeight: 1.2,
+      fontFamily: theme.fontMono,
+      fontWeight: 800,
+      fill: theme.accent,
+      anchor: "middle",
+      letterSpacingEm: 0.08,
     }),
   ].join("");
-  return { svg: wrapWithEdit(badgeSvg, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2), bottomY: badgeY + badgeH };
+  return {
+    svg: wrapWithEdit(badgeSvg, edits, "label", badgeX + badgeW / 2, badgeY + badgeH / 2),
+    bottomY: badgeY + badgeH,
+  };
 }
 
-function renderScreenshotFrame({ props, theme, width, edits, screenshotDataUri }: RenderContext): RenderedBlock {
+function renderScreenshotFrame({
+  props,
+  theme,
+  width,
+  edits,
+  screenshotDataUri,
+}: RenderContext): RenderedBlock {
   const frameW = Math.max(1, width * 0.94);
   const frameX = (width - frameW) / 2;
   const frameH = screenshotDataUri ? Math.max(1, Math.round((frameW * 9) / 16)) : 420;
@@ -383,7 +489,15 @@ function renderScreenshotFrame({ props, theme, width, edits, screenshotDataUri }
     parts.push(wrapWithEdit(content, edits, "src", frameX + frameW / 2, frameH / 2));
   }
 
-  const badge = renderScreenshotLabelBadge(asString(props.label).trim(), frameX, frameW, frameH, width, theme, edits);
+  const badge = renderScreenshotLabelBadge(
+    asString(props.label).trim(),
+    frameX,
+    frameW,
+    frameH,
+    width,
+    theme,
+    edits,
+  );
   parts.push(badge.svg);
   return { body: parts.join(""), height: Math.max(frameH, badge.bottomY) };
 }
@@ -431,7 +545,14 @@ export function renderSceneGraphicSvg(
   const edits = compensateEdits(cue.elements, scale);
 
   const renderer = COMPONENT_RENDERERS[cue.component];
-  const rendered = renderer({ props: cue.props, theme, width: layoutW, height: layoutH, edits, screenshotDataUri });
+  const rendered = renderer({
+    props: cue.props,
+    theme,
+    width: layoutW,
+    height: layoutH,
+    edits,
+    screenshotDataUri,
+  });
   // Clamp scale when wrapped SVG content exceeds the slot height so the SVG
   // viewBox never clips top/bottom text (e.g. TitleCard eyebrow on landscape).
   const effectiveScale =

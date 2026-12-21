@@ -85,7 +85,7 @@ function parseArgs(argv: readonly string[]): CliOpts {
   return {
     workdir: values.workdir ? resolve(values.workdir) : null,
     out: resolve(values.out ?? DEFAULT_OUT),
-    embedVideo: Boolean(values["embed-video"]),
+    embedVideo: values["embed-video"],
   };
 }
 
@@ -98,7 +98,7 @@ function findAssetFile(assetsDir: string, prefix: string, ext: string): string {
 function listJpgFiles(dir: string): string[] {
   return readdirSync(dir)
     .filter((f) => f.endsWith(".jpg"))
-    .sort();
+    .toSorted();
 }
 
 function compressWallpaperPreview(src: string, dst: string): Buffer {

@@ -278,8 +278,8 @@ describe("ffmpeg-subtitles caption themes, emphasisScale, and choreography", () 
     const darkAss = generateAssSubtitles([threeWordLine], 1080, 1920, darkAccentTheme, {
       captionTheme: "founder",
     });
-    const darkTextEvents = dialogueLinesOf(darkAss).filter((d) => d.startsWith("Dialogue: 1,"));
-    expect(darkTextEvents[0]).toContain("\\c&H00FFFFFF&"); // auto-contrast white ink on navy
+    const firstDarkTextEvent = dialogueLinesOf(darkAss).find((d) => d.startsWith("Dialogue: 1,"));
+    expect(firstDarkTextEvent).toContain("\\c&H00FFFFFF&"); // auto-contrast white ink on navy
   });
 
   it("renders punch theme with word-build, uppercase LTR, RTL guard, 14% pop, and tilted \\frz1.5 pill only on emphasized words", () => {

@@ -1,13 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import fc from "fast-check";
 import { TimeMap } from "../src/timemap";
-import {
-  applyUserCuts,
-  pruneHidesInsideCuts,
-  remapOverridesThroughRecut,
-  resolveCutSourceRanges,
-  subtractRangesFromCutlist,
-} from "../src/recut";
+import { remapOverridesThroughRecut } from "../src/recut";
 import { OverrideDocSchema } from "../src/overrides";
 import type { Segment } from "../src/schema";
 
@@ -24,7 +18,7 @@ const partitionArb = fc
     fc.boolean(),
   )
   .map(([duration, fractions, startKeep]) => {
-    const points = [...new Set(fractions.map((f) => f * duration))].sort((a, b) => a - b);
+    const points = [...new Set(fractions.map((f) => f * duration))].toSorted((a, b) => a - b);
     const bounds = [0, ...points.filter((p) => p > 0 && p < duration), duration];
     const segments: Segment[] = [];
     for (let i = 0; i < bounds.length - 1; i++) {

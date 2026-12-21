@@ -9,7 +9,7 @@ import {
 } from "@clipyk/core/browser";
 import type { useEdits } from "./useEdits";
 import { button, label, row, section, textInput, type BackgroundKind } from "./inspectorTypes";
-import { backgroundTabFor, blurActive, gradientPreviewCss } from "./inspectorHelpers";
+import { backgroundTabFor } from "./inspectorHelpers";
 import {
   FrameCard,
   GlyphBackground,
@@ -25,163 +25,218 @@ const FrameStyleCards: React.FC<{
   open: { background: boolean; padding: boolean; shadow: boolean; border: boolean };
   setCard: (id: "background" | "padding" | "shadow" | "border") => void;
   write: (patch: Partial<FrameStyle>, coalesce?: string) => void;
-  colorRow: (title: string, css: string, apply: (v: string) => void, testId: string) => React.ReactNode;
+  colorRow: (
+    title: string,
+    css: string,
+    apply: (v: string) => void,
+    testId: string,
+  ) => React.ReactNode;
   resetPadding: () => void;
   resetShadow: () => void;
   resetBorder: () => void;
   onRemove: () => void;
-}> = ({ base, open, setCard, write, colorRow, resetPadding, resetShadow, resetBorder, onRemove }) => (
+}> = ({
+  base,
+  open,
+  setCard,
+  write,
+  colorRow,
+  resetPadding,
+  resetShadow,
+  resetBorder,
+  onRemove,
+}) => (
   <>
-          <FrameCard
-            testId="frame-card-padding"
-            title="Padding"
-            hint="Space around your video content"
-            glyph={<GlyphPadding />}
-            open={open.padding}
-            onToggle={() => setCard("padding")}
-            onReset={resetPadding}
-          >
-            <SliderField
-              id="padding"
-              label="Padding"
-              value={base.padding}
-              min={0}
-              max={30}
-              step={0.5}
-              unit="%"
-              dragStep={0.1}
-              onCommit={(v) => write({ padding: v }, "frame:padding")}
-            />
-          </FrameCard>
+    <FrameCard
+      testId="frame-card-padding"
+      title="Padding"
+      hint="Space around your video content"
+      glyph={<GlyphPadding />}
+      open={open.padding}
+      onToggle={() => setCard("padding")}
+      onReset={resetPadding}
+    >
+      <SliderField
+        id="padding"
+        label="Padding"
+        value={base.padding}
+        min={0}
+        max={30}
+        step={0.5}
+        unit="%"
+        dragStep={0.1}
+        onCommit={(v) => write({ padding: v }, "frame:padding")}
+      />
+    </FrameCard>
 
-          <FrameCard
-            testId="frame-card-shadow"
-            title="Shadow"
-            hint="Add depth with drop shadows"
-            glyph={<GlyphShadow />}
-            open={open.shadow}
-            onToggle={() => setCard("shadow")}
-            onReset={resetShadow}
-          >
-            <SliderField
-              id="shadowBlur"
-              label="Blur"
-              value={base.shadowBlur}
-              min={0}
-              max={200}
-              step={1}
-              unit="px"
-              dragStep={1}
-              onCommit={(v) => write({ shadowBlur: v }, "frame:shadowBlur")}
-            />
-            {/* Offset X/Y stacked, NOT the usual pairGrid: the sidebar is
+    <FrameCard
+      testId="frame-card-shadow"
+      title="Shadow"
+      hint="Add depth with drop shadows"
+      glyph={<GlyphShadow />}
+      open={open.shadow}
+      onToggle={() => setCard("shadow")}
+      onReset={resetShadow}
+    >
+      <SliderField
+        id="shadowBlur"
+        label="Blur"
+        value={base.shadowBlur}
+        min={0}
+        max={200}
+        step={1}
+        unit="px"
+        dragStep={1}
+        onCommit={(v) => write({ shadowBlur: v }, "frame:shadowBlur")}
+      />
+      {/* Offset X/Y stacked, NOT the usual pairGrid: the sidebar is
                 260px, so a two-up row leaves ~110px per cell and the label
                 plus a 64px readout pushed the Y slider past the card edge
                 (seen in the e2e screenshot, not predicted). */}
-            <SliderField
-              id="shadowOffsetX"
-              label="Offset X"
-              value={base.shadowOffsetX}
-              min={-200}
-              max={200}
-              step={1}
-              unit="px"
-              dragStep={1}
-              onCommit={(v) => write({ shadowOffsetX: v }, "frame:shadowOffsetX")}
-            />
-            <SliderField
-              id="shadowOffsetY"
-              label="Offset Y"
-              value={base.shadowOffsetY}
-              min={-200}
-              max={200}
-              step={1}
-              unit="px"
-              dragStep={1}
-              onCommit={(v) => write({ shadowOffsetY: v }, "frame:shadowOffsetY")}
-            />
-            {colorRow("Color", base.shadowColor, (v) => write({ shadowColor: v }, "frame:shadowColor"), "frame-shadow-color")}
-            {/* Stored 0..1, shown and scrubbed 0..100 like every other readout
+      <SliderField
+        id="shadowOffsetX"
+        label="Offset X"
+        value={base.shadowOffsetX}
+        min={-200}
+        max={200}
+        step={1}
+        unit="px"
+        dragStep={1}
+        onCommit={(v) => write({ shadowOffsetX: v }, "frame:shadowOffsetX")}
+      />
+      <SliderField
+        id="shadowOffsetY"
+        label="Offset Y"
+        value={base.shadowOffsetY}
+        min={-200}
+        max={200}
+        step={1}
+        unit="px"
+        dragStep={1}
+        onCommit={(v) => write({ shadowOffsetY: v }, "frame:shadowOffsetY")}
+      />
+      {colorRow(
+        "Color",
+        base.shadowColor,
+        (v) => write({ shadowColor: v }, "frame:shadowColor"),
+        "frame-shadow-color",
+      )}
+      {/* Stored 0..1, shown and scrubbed 0..100 like every other readout
                 here: "80%" is what the reference design shows, and the /100
                 keeps the schema's own bounds the only unit conversion. */}
-            <SliderField
-              id="shadowOpacity"
-              label="Opacity"
-              value={Math.round(base.shadowOpacity * 100)}
-              min={0}
-              max={100}
-              step={1}
-              unit="%"
-              dragStep={1}
-              onCommit={(v) => write({ shadowOpacity: v / 100 }, "frame:shadowOpacity")}
-            />
-          </FrameCard>
+      <SliderField
+        id="shadowOpacity"
+        label="Opacity"
+        value={Math.round(base.shadowOpacity * 100)}
+        min={0}
+        max={100}
+        step={1}
+        unit="%"
+        dragStep={1}
+        onCommit={(v) => write({ shadowOpacity: v / 100 }, "frame:shadowOpacity")}
+      />
+    </FrameCard>
 
-          <FrameCard
-            testId="frame-card-border"
-            title="Border"
-            hint="Frame your video with a border"
-            glyph={<GlyphBorder />}
-            open={open.border}
-            onToggle={() => setCard("border")}
-            onReset={resetBorder}
-          >
-            <SliderField
-              id="radius"
-              label="Radius"
-              value={base.radius}
-              min={0}
-              max={100}
-              step={0.5}
-              unit="px"
-              dragStep={0.5}
-              onCommit={(v) => write({ radius: v }, "frame:radius")}
-            />
-            <SliderField
-              id="borderWidth"
-              label="Thickness"
-              value={base.borderWidth}
-              min={0}
-              max={20}
-              step={0.5}
-              unit="px"
-              dragStep={0.1}
-              onCommit={(v) => write({ borderWidth: v }, "frame:borderWidth")}
-            />
-            {colorRow("Color", base.borderColor, (v) => write({ borderColor: v }, "frame:borderColor"), "frame-border-color")}
-          </FrameCard>
+    <FrameCard
+      testId="frame-card-border"
+      title="Border"
+      hint="Frame your video with a border"
+      glyph={<GlyphBorder />}
+      open={open.border}
+      onToggle={() => setCard("border")}
+      onReset={resetBorder}
+    >
+      <SliderField
+        id="radius"
+        label="Radius"
+        value={base.radius}
+        min={0}
+        max={100}
+        step={0.5}
+        unit="px"
+        dragStep={0.5}
+        onCommit={(v) => write({ radius: v }, "frame:radius")}
+      />
+      <SliderField
+        id="borderWidth"
+        label="Thickness"
+        value={base.borderWidth}
+        min={0}
+        max={20}
+        step={0.5}
+        unit="px"
+        dragStep={0.1}
+        onCommit={(v) => write({ borderWidth: v }, "frame:borderWidth")}
+      />
+      {colorRow(
+        "Color",
+        base.borderColor,
+        (v) => write({ borderColor: v }, "frame:borderColor"),
+        "frame-border-color",
+      )}
+    </FrameCard>
 
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            <button
-              type="button"
-              data-testid="frame-reset-background"
-              style={{ ...button, borderColor: "#2A2A33", color: "#EDEDF2" }}
-              onClick={() => write({ background: defaultFrameStyle().background })}
-            >
-              Reset background
-            </button>
-            <button
-              type="button"
-              data-testid="frame-reset-frame"
-              style={{ ...button, borderColor: "#2A2A33", color: "#EDEDF2" }}
-              onClick={() => write({ ...FRAME_STYLE_DEFAULTS })}
-            >
-              Reset frame
-            </button>
-            <button
-              type="button"
-              data-testid="frame-remove"
-              style={{ ...button, borderColor: "#2A2A33", color: "#FFE14D" }}
-              onClick={onRemove}
-            >
-              Remove
-            </button>
-          </div>
+    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+      <button
+        type="button"
+        data-testid="frame-reset-background"
+        style={{ ...button, borderColor: "#2A2A33", color: "#EDEDF2" }}
+        onClick={() => write({ background: defaultFrameStyle().background })}
+      >
+        Reset background
+      </button>
+      <button
+        type="button"
+        data-testid="frame-reset-frame"
+        style={{ ...button, borderColor: "#2A2A33", color: "#EDEDF2" }}
+        onClick={() => write({ ...FRAME_STYLE_DEFAULTS })}
+      >
+        Reset frame
+      </button>
+      <button
+        type="button"
+        data-testid="frame-remove"
+        style={{ ...button, borderColor: "#2A2A33", color: "#FFE14D" }}
+        onClick={onRemove}
+      >
+        Remove
+      </button>
+    </div>
   </>
 );
 
+const swatch = (css: string): string => {
+  const c = parseCssColor(css);
+  if (!c) return "#ffffff";
+  const h = (n: number) => n.toString(16).padStart(2, "0");
+  return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
+};
 
-export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({ edits }) => {
+function readFileAsDataUrl(file: File): Promise<string | null> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.addEventListener(
+      "error",
+      () => {
+        console.warn(`clipyk: could not read ${file.name}`);
+        resolve(null);
+      },
+      { once: true },
+    );
+    reader.addEventListener(
+      "load",
+      () => {
+        resolve(typeof reader.result === "string" ? reader.result : "");
+      },
+      { once: true },
+    );
+    reader.readAsDataURL(file);
+  });
+}
+
+export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdits> }> = ({
+  edits,
+}) => {
   const [open, setOpen] = React.useState({
     background: true,
     padding: false,
@@ -205,12 +260,6 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
   // `<input type="color">` only speaks #rrggbb, but borderColor and
   // shadowColor are stored as `rgba(...)` — fall back to white rather
   // than an invalid value the control would silently ignore.
-  const swatch = (css: string): string => {
-    const c = parseCssColor(css);
-    if (!c) return "#ffffff";
-    const h = (n: number) => n.toString(16).padStart(2, "0");
-    return `#${h(c.r)}${h(c.g)}${h(c.b)}`;
-  };
   const seedBackground = (kind: "color" | "gradient" | "wallpaper"): Background => {
     switch (kind) {
       case "color":
@@ -219,6 +268,10 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
         return { type: "gradient", start: "#6366f1", end: "#9ca9ff", direction: "to bottom" };
       case "wallpaper":
         return { type: "wallpaper", file: wallpaperFile(1) };
+      default: {
+        const exhaustive: never = kind;
+        return exhaustive;
+      }
     }
   };
   // A tab click turns the feature ON or switches what it shows; the footer's
@@ -237,24 +290,21 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
     });
   };
   const uploadBackground = (file: File): void => {
-    const reader = new FileReader();
-    reader.onerror = () => console.warn(`clipyk: could not read ${file.name}`);
-    reader.onload = () => {
-      void (async () => {
-        const res = await fetch("/api/frame-background", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: file.name, data: String(reader.result) }),
-        });
-        if (!res.ok) {
-          console.warn(`clipyk: background upload failed (${res.status})`);
-          return;
-        }
-        const { file: stored } = (await res.json()) as { file: string };
-        write({ background: { type: "image", file: stored } });
-      })();
-    };
-    reader.readAsDataURL(file);
+    void (async () => {
+      const data = await readFileAsDataUrl(file);
+      if (data === null) return;
+      const res = await fetch("/api/frame-background", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, data }),
+      });
+      if (!res.ok) {
+        console.warn(`clipyk: background upload failed (${res.status})`);
+        return;
+      }
+      const { file: stored } = (await res.json()) as { file: string };
+      write({ background: { type: "image", file: stored } });
+    })();
   };
   const TABS: ReadonlyArray<readonly [BackgroundKind, string]> = [
     ["wallpaper", "Wallpaper"],
@@ -366,8 +416,12 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
       </div>
 
       {!active ? (
-        <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.4 }} data-testid="frame-off-hint">
-          Turn on to frame your video with wallpapers, solid colors, gradients, padding, shadows, and borders.
+        <div
+          style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.4 }}
+          data-testid="frame-off-hint"
+        >
+          Turn on to frame your video with wallpapers, solid colors, gradients, padding, shadows,
+          and borders.
         </div>
       ) : (
         <>
@@ -409,10 +463,11 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
                       whiteSpace: "nowrap",
                       background: isSelected ? "var(--bg-elevated)" : "transparent",
                       color: isSelected ? "var(--text-primary)" : "var(--text-muted)",
-                      border: isSelected ? "1px solid var(--border-strong)" : "1px solid transparent",
+                      border: isSelected
+                        ? "1px solid var(--border-strong)"
+                        : "1px solid transparent",
                       boxShadow: isSelected ? "0 1px 3px rgba(0, 0, 0, 0.4)" : "none",
                       cursor: "pointer",
-
                     }}
                     onClick={() => selectBackground(id)}
                   >
@@ -463,4 +518,3 @@ export const BackgroundFrameSection: React.FC<{ edits: ReturnType<typeof useEdit
     </div>
   );
 };
-

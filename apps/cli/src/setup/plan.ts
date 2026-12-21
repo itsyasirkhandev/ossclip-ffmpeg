@@ -73,8 +73,7 @@ async function planFfmpegStep(
   brewAvailable: boolean,
 ): Promise<SetupStep> {
   const ffmpegOk =
-    (await p.binRuns(cfg.ffmpegPath, "-version")) &&
-    (await p.binRuns(cfg.ffprobePath, "-version"));
+    (await p.binRuns(cfg.ffmpegPath, "-version")) && (await p.binRuns(cfg.ffprobePath, "-version"));
   if (ffmpegOk && !(opts.force && isManaged(cfg.ffmpegPath, opts.configDir))) {
     return { kind: "ffmpeg", status: "satisfied", detail: cfg.ffmpegPath };
   }
@@ -89,7 +88,12 @@ async function planFfmpegStep(
     };
   }
   if (brewAvailable) {
-    return { kind: "ffmpeg", status: "brew", detail: "ffmpeg + ffprobe via Homebrew", hint: "ffmpeg" };
+    return {
+      kind: "ffmpeg",
+      status: "brew",
+      detail: "ffmpeg + ffprobe via Homebrew",
+      hint: "ffmpeg",
+    };
   }
   return {
     kind: "ffmpeg",
@@ -127,7 +131,12 @@ async function planWhisperStep(
     };
   }
   if (brewAvailable) {
-    return { kind: "whisper", status: "brew", detail: "whisper.cpp via Homebrew", hint: "whisper-cpp" };
+    return {
+      kind: "whisper",
+      status: "brew",
+      detail: "whisper.cpp via Homebrew",
+      hint: "whisper-cpp",
+    };
   }
   return {
     kind: "whisper",
@@ -167,7 +176,7 @@ function planModelStep(
 }
 
 async function planProviderStep(p: SetupProbes, opts: SetupOptions): Promise<SetupStep> {
-  const provider = await detectLlmProvider(p.binRuns, p.env);
+  const provider = await detectLlmProvider((bin, args) => p.binRuns(bin, args), p.env);
   if (opts.skipLlm) {
     return {
       kind: "provider",
@@ -188,8 +197,7 @@ export async function planSetup(
   p: SetupProbes,
   opts: SetupOptions,
 ): Promise<SetupStep[]> {
-  const brewAvailable =
-    p.platform === "darwin" ? await p.binRuns("brew", "--version") : false;
+  const brewAvailable = p.platform === "darwin" ? await p.binRuns("brew", "--version") : false;
   const remote = resolveWhisperBackend(undefined, cfg, p.env);
   const remoteDetail =
     remote.ok && remote.backend.kind === "remote"
@@ -221,6 +229,7 @@ export function formatPlan(steps: SetupStep[]): string {
     return `${mark} ${s.kind.padEnd(10)} ${action}`;
   });
   const totalMB = steps.reduce((n, s) => n + (s.status === "download" ? (s.sizeMB ?? 0) : 0), 0);
-  if (totalMB > 0) lines.push(`\n  total download ~${totalMB} MB → everything lands under ~/.clipyk`);
+  if (totalMB > 0)
+    lines.push(`\n  total download ~${totalMB} MB → everything lands under ~/.clipyk`);
   return lines.join("\n");
 }

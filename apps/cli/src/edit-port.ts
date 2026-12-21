@@ -137,9 +137,7 @@ function portsExhaustedMessage(from: number, attempts: number): string {
  * unknown catch value into an ErrnoException. */
 function isAddrInUse(err: unknown): boolean {
   return (
-    typeof err === "object" &&
-    err !== null &&
-    (err as NodeJS.ErrnoException).code === "EADDRINUSE"
+    typeof err === "object" && err !== null && (err as NodeJS.ErrnoException).code === "EADDRINUSE"
   );
 }
 
@@ -175,7 +173,11 @@ export interface EditPortDeps {
   start: (port: number) => Promise<EditServer>;
   health: (port: number) => Promise<EditHealth | null>;
   interactive: boolean;
-  ask: (d: { message: string; holder: PortHolder; port: number }) => Promise<"stop" | "next" | "cancel">;
+  ask: (d: {
+    message: string;
+    holder: PortHolder;
+    port: number;
+  }) => Promise<"stop" | "next" | "cancel">;
   kill: (pid: number) => void;
   log: (line: string) => void;
   wait: (ms: number) => Promise<void>;
@@ -243,7 +245,11 @@ export async function openEditServer(
     return await bumpFrom(opts.port + 1);
   }
 
-  const answer = await deps.ask({ message: decision.message, holder: decision.holder, port: opts.port });
+  const answer = await deps.ask({
+    message: decision.message,
+    holder: decision.holder,
+    port: opts.port,
+  });
   if (answer === "cancel") return { kind: "cancelled" };
   if (answer === "next") return await bumpFrom(opts.port + 1);
 
@@ -276,9 +282,9 @@ export function liveEditPortDeps(start: (port: number) => Promise<EditServer>): 
     start,
     health: (port) => probeEditHealth(port),
     interactive: isInteractive(),
-    ask: async ({ message, holder, port }) => {
+    ask: async ({ message, port }) => {
       assertInteractive("the edit port conflict prompt");
-      return unwrap(
+      return unwrap<"stop" | "next" | "cancel">(
         await select({
           message: `${message} — what now?`,
           options: [
@@ -287,7 +293,7 @@ export function liveEditPortDeps(start: (port: number) => Promise<EditServer>): 
             { value: "cancel", label: "Cancel" },
           ],
         }),
-      ) as "stop" | "next" | "cancel";
+      );
     },
     kill: (pid) => process.kill(pid),
     log: (line) => console.log(line),

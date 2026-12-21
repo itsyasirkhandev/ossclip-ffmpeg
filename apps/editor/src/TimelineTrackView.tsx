@@ -1,7 +1,7 @@
 import React from "react";
 import { withStableKeys } from "@clipyk/core/browser";
 import { pieceSelection } from "./takeLookTarget";
-import { formatTimecode, timeAtX } from "./timing";
+import { formatTimecode } from "./timing";
 import { TimelineCutItem } from "./TimelineCutItem";
 import {
   EMPTY_CUTS,
@@ -115,7 +115,10 @@ const TimelineRulerTicks: React.FC<{
   );
 };
 
-export const TimelineRuler: React.FC<{ props: TimelineProps; s: TimelineState }> = ({ props, s }) => {
+export const TimelineRuler: React.FC<{ props: TimelineProps; s: TimelineState }> = ({
+  props,
+  s,
+}) => {
   const { durationSec, fps } = props;
   const { seekTrack, scrubbingRef, scrollerRef, zoom } = s;
   return (
@@ -203,7 +206,11 @@ const TimelineTakeTrimHandles: React.FC<{
   );
 };
 
-function sceneBlockColors(isSelected: boolean, isKept: boolean, isPlain: boolean): React.CSSProperties {
+function sceneBlockColors(
+  isSelected: boolean,
+  isKept: boolean,
+  isPlain: boolean,
+): React.CSSProperties {
   if (isSelected) return { border: "2px solid #5b8cff", backgroundColor: "#1c2333" };
   if (isKept) return { border: "1px dashed #B78CFF", backgroundColor: "#1a1524" };
   if (isPlain) return { border: "1px solid #22222a", backgroundColor: "#131318" };
@@ -217,8 +224,7 @@ function sceneBlockColors(isSelected: boolean, isKept: boolean, isPlain: boolean
 function sceneBlockThumbStyle(thumb: string | undefined): React.CSSProperties {
   if (!thumb) return {};
   return {
-    backgroundImage:
-      "linear-gradient(rgba(10,10,14,0.35), rgba(10,10,14,0.6)), " + `url(${thumb})`,
+    backgroundImage: `linear-gradient(rgba(10,10,14,0.35), rgba(10,10,14,0.6)), url(${thumb})`,
     backgroundSize: "auto 100%, auto 100%",
     backgroundRepeat: "repeat-x",
   };
@@ -279,11 +285,23 @@ const GraphicBlockLabel: React.FC<{
   const showComp = Boolean(component) && String(component) !== "ClipScene";
   return (
     <span className="clipyk-lane-label" style={{ ...blockLabel, paddingInlineEnd }}>
-      <span style={{ fontWeight: 600, textTransform: "none", color: isSelected ? "#dbe4ff" : "#FBCFE8" }}>
+      <span
+        style={{
+          fontWeight: 600,
+          textTransform: "none",
+          color: isSelected ? "#dbe4ff" : "#FBCFE8",
+        }}
+      >
         {id}
       </span>
       {showComp ? (
-        <span style={{ marginInlineStart: 6, textTransform: "none", color: isSelected ? "#9fb0d8" : "#C9A3BA" }}>
+        <span
+          style={{
+            marginInlineStart: 6,
+            textTransform: "none",
+            color: isSelected ? "#9fb0d8" : "#C9A3BA",
+          }}
+        >
           {component}
         </span>
       ) : null}
@@ -344,8 +362,14 @@ function computeSceneBlockView(
   s: TimelineState,
 ) {
   const isPlain = cue.kind === "plain";
-  const { isDragging, left, width } = resolveBlockLayout(cue, props.durationSec, s.dragPreview, s.takeTrimPreview);
-  const isSelected = s.lookPiece !== undefined ? s.lookPiece === cue : props.selection?.sceneId === cue.id;
+  const { isDragging, left, width } = resolveBlockLayout(
+    cue,
+    props.durationSec,
+    s.dragPreview,
+    s.takeTrimPreview,
+  );
+  const isSelected =
+    s.lookPiece !== undefined ? s.lookPiece === cue : props.selection?.sceneId === cue.id;
   const volumeBadge = sceneBlockVolumeBadge(cue.video?.volume);
   const badgeCount = Number(volumeBadge !== null) + Number(Boolean(cue.pinned));
   const graphicBadges = isPlain ? 0 : badgeCount;
@@ -428,7 +452,11 @@ const TimelineSceneBlock: React.FC<{
         onMouseDown={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          onSelect(lookMode && isPlain ? pieceSelection(cue, cueClock) : { sceneId: cue.id, elementId: null });
+          onSelect(
+            lookMode && isPlain
+              ? pieceSelection(cue, cueClock)
+              : { sceneId: cue.id, elementId: null },
+          );
           blockPressRef.current = {
             sceneId: cue.id,
             startX: e.clientX,
@@ -500,12 +528,20 @@ const TimelineDragIndicators: React.FC<{
   );
 };
 
-export const TimelineTrack: React.FC<{ props: TimelineProps; s: TimelineState; playheadPct: number }> = ({
-  props,
-  s,
-  playheadPct,
-}) => {
-  const { cues, durationSec, fps, edits, spans = EMPTY_SPANS, toLive = IDENTITY_TO_LIVE, cuts = EMPTY_CUTS } = props;
+export const TimelineTrack: React.FC<{
+  props: TimelineProps;
+  s: TimelineState;
+  playheadPct: number;
+}> = ({ props, s, playheadPct }) => {
+  const {
+    cues,
+    durationSec,
+    fps,
+    edits,
+    spans = EMPTY_SPANS,
+    toLive = IDENTITY_TO_LIVE,
+    cuts = EMPTY_CUTS,
+  } = props;
   const { trackRef, seekTrack, scrubbingRef, dragPreview, seamTrimPreview, beginSeamTrim } = s;
   return (
     <div
@@ -521,7 +557,12 @@ export const TimelineTrack: React.FC<{ props: TimelineProps; s: TimelineState; p
       <div data-testid="timeline-lane-divider" style={laneDivider} />
       <div data-testid="timeline-footage" style={footageStrip} />
       {cues.map((cue) => (
-        <TimelineSceneBlock key={`${cue.id}:${cue.startSec.toFixed(3)}`} cue={cue} props={props} s={s} />
+        <TimelineSceneBlock
+          key={`${cue.id}:${cue.startSec.toFixed(3)}`}
+          cue={cue}
+          props={props}
+          s={s}
+        />
       ))}
       {withStableKeys(cuts, (c) => `cut-${c.startSec}-${c.endSec}`).map(({ key, item: cut }, i) => (
         <TimelineCutItem
@@ -554,4 +595,3 @@ export const TimelineTrack: React.FC<{ props: TimelineProps; s: TimelineState; p
     </div>
   );
 };
-

@@ -41,6 +41,21 @@ export default defineConfig({
     ],
     rules: {
       "vite-plus/prefer-vite-plus-imports": "error",
+      "import/no-unassigned-import": ["warn", { allow: ["**/*.css", "@fontsource*/*"] }],
+      "vitest/valid-expect": ["warn", { maxArgs: 2 }],
+      // Sequential awaits are intentional across CLI prompts, port polling, and ffmpeg loops.
+      "no-await-in-loop": "off",
+      // Narrowing casts at JSON.parse / res.json() / DOM / test fixture boundaries.
+      "typescript/no-unsafe-type-assertion": "off",
+      // Generic deserialization helpers like fetchJsonResponse<T> and readJsonIfExists<T>.
+      "typescript/no-unnecessary-type-parameters": "off",
+      // Local helper closures scoped to their enclosing function or test block.
+      "unicorn/consistent-function-scoping": "off",
+      // React Compiler experimental rules; standard react-hooks/exhaustive-deps stays enabled.
+      "react/refs": "off",
+      "react/set-state-in-effect": "off",
+      "react/exhaustive-effect-dependencies": "off",
+      "react/memo-dependencies": "off",
     },
   },
   test: {

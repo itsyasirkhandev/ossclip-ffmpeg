@@ -54,7 +54,11 @@ export function placeStamp(map: TimeMap, start: number, end: number): PlacedStam
   return { start: at, end: Math.min(end, span.srcOut), span };
 }
 
-export function uncaptionedOf(map: TimeMap, decoded: readonly Word[], taken: ReadonlySet<number>): Word[] {
+export function uncaptionedOf(
+  map: TimeMap,
+  decoded: readonly Word[],
+  taken: ReadonlySet<number>,
+): Word[] {
   const out: Word[] = [];
   for (let j = 0; j < decoded.length; j++) {
     if (taken.has(j)) continue;
@@ -69,7 +73,12 @@ export function uncaptionedOf(map: TimeMap, decoded: readonly Word[], taken: Rea
 function minDistanceToSpans(word: Word, spans: readonly KeptSpan[]): number {
   let dist = Infinity;
   for (const sp of spans) {
-    const d = word.end < sp.srcIn ? sp.srcIn - word.end : word.start > sp.srcOut ? word.start - sp.srcOut : 0;
+    const d =
+      word.end < sp.srcIn
+        ? sp.srcIn - word.end
+        : word.start > sp.srcOut
+          ? word.start - sp.srcOut
+          : 0;
     if (d < dist) dist = d;
   }
   return dist;
@@ -78,7 +87,8 @@ function minDistanceToSpans(word: Word, spans: readonly KeptSpan[]): number {
 function keptFraction(word: Word, spans: readonly KeptSpan[]): number {
   const length = word.end - word.start;
   let keptSec = 0;
-  for (const sp of spans) keptSec += Math.max(0, Math.min(word.end, sp.srcOut) - Math.max(word.start, sp.srcIn));
+  for (const sp of spans)
+    keptSec += Math.max(0, Math.min(word.end, sp.srcOut) - Math.max(word.start, sp.srcIn));
   return keptSec / length;
 }
 
@@ -164,7 +174,7 @@ export function resolveDoubtfulWords(
   let unsettled = 0;
   if (doubtful.length === 0) return { hidden, restored, unsettled };
 
-  const matched = [...matchOf.keys()].sort((a, b) => a - b);
+  const matched = [...matchOf.keys()].toSorted((a, b) => a - b);
   let floor = 0;
   for (const i of doubtful) {
     const word = words[i]!;
@@ -196,7 +206,8 @@ function runRepeatsAt(
   for (let m = 0; m < n; m++) {
     const t = normalizeAlignToken(words[keptIdx[k + m]!]!.text);
     const other = keptIdx[from + m]!;
-    if (t === "" || !matchOf.has(other) || normalizeAlignToken(words[other]!.text) !== t) return false;
+    if (t === "" || !matchOf.has(other) || normalizeAlignToken(words[other]!.text) !== t)
+      return false;
   }
   return true;
 }
@@ -228,7 +239,12 @@ export function doubledAcrossCut(
       continue;
     }
     let e = k;
-    while (e + 1 < keptIdx.length && !matchOf.has(keptIdx[e + 1]!) && keptIdx[e + 1] === keptIdx[e]! + 1) e++;
+    while (
+      e + 1 < keptIdx.length &&
+      !matchOf.has(keptIdx[e + 1]!) &&
+      keptIdx[e + 1] === keptIdx[e]! + 1
+    )
+      e++;
     if (isDoubledRun(words, keptIdx, matchOf, k, e)) {
       for (let m = k; m <= e; m++) out.push(keptIdx[m]!);
     }
@@ -237,10 +253,16 @@ export function doubledAcrossCut(
   return out;
 }
 
-function runEchoesNeighbour(decoded: readonly Word[], first: number, run: number, n: number): boolean {
+function runEchoesNeighbour(
+  decoded: readonly Word[],
+  first: number,
+  run: number,
+  n: number,
+): boolean {
   const tok = (idx: number): string => normalizeAlignToken(decoded[idx]?.text ?? "");
   const echoes = (from: number): boolean => {
-    for (let m = 0; m < n; m++) if (tok(first + m) === "" || tok(from + m) !== tok(first + m)) return false;
+    for (let m = 0; m < n; m++)
+      if (tok(first + m) === "" || tok(from + m) !== tok(first + m)) return false;
     return true;
   };
   return (first - n >= 0 && echoes(first - n)) || (run + n < decoded.length && echoes(run + 1));
@@ -275,18 +297,26 @@ function canAddRun(
   const n = end - first + 1;
   const before = owner.get(first - 1);
   const after = owner.get(end + 1);
-  if (before === undefined || after === undefined || after <= before || n > MAX_ADDED_RUN) return null;
+  if (before === undefined || after === undefined || after <= before || n > MAX_ADDED_RUN)
+    return null;
   if (shownSorted.some((i) => i > before && i < after)) return null;
   return runEchoesNeighbour(decoded, first, end, n) ? null : before;
 }
 
-function buildDecodeOwners(matchOf: ReadonlyMap<number, number>, shown: ReadonlySet<number>): Map<number, number> {
+function buildDecodeOwners(
+  matchOf: ReadonlyMap<number, number>,
+  shown: ReadonlySet<number>,
+): Map<number, number> {
   const owner = new Map<number, number>();
   for (const [i, j] of matchOf) if (shown.has(i)) owner.set(j, i);
   return owner;
 }
 
-function unownedRunEnd(decodedLen: number, owner: ReadonlyMap<number, number>, start: number): number {
+function unownedRunEnd(
+  decodedLen: number,
+  owner: ReadonlyMap<number, number>,
+  start: number,
+): number {
   let e = start;
   while (e + 1 < decodedLen && !owner.has(e + 1)) e++;
   return e;
@@ -300,7 +330,7 @@ export function addedWordsOf(
   neverAdd?: (text: string) => boolean,
 ): Array<AddedWord & { decodeIndex: number }> {
   const owner = buildDecodeOwners(matchOf, shown);
-  const shownSorted = [...shown].sort((a, b) => a - b);
+  const shownSorted = [...shown].toSorted((a, b) => a - b);
   const out: Array<AddedWord & { decodeIndex: number }> = [];
   let j = 0;
   while (j < decoded.length) {
@@ -340,9 +370,10 @@ export function spreadCaptionedWords(
   silences: readonly Span[],
 ): number {
   const timeAt = new Map(times.map((t, k) => [t.i, k]));
-  const captioned = [...keptIdx.filter((i) => !hiddenSet.has(i)), ...doubtful.filter((i) => matchOf.has(i))].sort(
-    (a, b) => a - b,
-  );
+  const captioned = [
+    ...keptIdx.filter((i) => !hiddenSet.has(i)),
+    ...doubtful.filter((i) => matchOf.has(i)),
+  ].toSorted((a, b) => a - b);
   const addedAfter = new Map<number, number[]>();
   added.forEach((a, k) => addedAfter.set(a.after, [...(addedAfter.get(a.after) ?? []), k]));
 
@@ -356,7 +387,9 @@ export function spreadCaptionedWords(
         text: words[i]!.text,
         start: at.start,
         end: at.end,
-        ...(k !== undefined && own !== null && own.end > own.start ? { alt: { start: own.start, end: own.end } } : {}),
+        ...(k !== undefined && own !== null && own.end > own.start
+          ? { alt: { start: own.start, end: own.end } }
+          : {}),
         word: i,
       });
     }

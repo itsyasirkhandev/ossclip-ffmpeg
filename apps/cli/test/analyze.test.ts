@@ -32,11 +32,11 @@ describe("ExportFormatSchema", () => {
   });
 
   it("a typo is an error, never a silent fallback (CLAUDE.md: parse, don't coerce)", () => {
-    expect(() => ExportFormatSchema.parse("fcpxmll")).toThrow();
+    expect(() => ExportFormatSchema.parse("fcpxmll")).toThrow(Error);
     // Bare "edl" stays an error on purpose: this is Resolve's marker-EDL
     // dialect, not a cut EDL — when a real cut EDL ships it gets its own
     // name, and "edl" meaning either would be an ambiguity forever (§142).
-    expect(() => ExportFormatSchema.parse("edl")).toThrow();
+    expect(() => ExportFormatSchema.parse("edl")).toThrow(Error);
   });
 });
 
@@ -187,7 +187,12 @@ describe.skipIf(!hasFfmpeg)("runAnalyze — behavioural", () => {
       expect(existsSync(join(result.workdir, "cut-clip.filter"))).toBe(false);
 
       const sidecar = JSON.parse(readFileSync(result.wordsPath!, "utf8"));
-      expect(Object.keys(sidecar).sort()).toEqual(["duration", "source", "transcriber", "words"]);
+      expect(Object.keys(sidecar).toSorted()).toEqual([
+        "duration",
+        "source",
+        "transcriber",
+        "words",
+      ]);
       expect(sidecar.source).toBe("take.cut.mp4");
       expect(sidecar.transcriber).toBe("clipyk");
       expect(typeof sidecar.duration).toBe("number");
@@ -199,7 +204,7 @@ describe.skipIf(!hasFfmpeg)("runAnalyze — behavioural", () => {
       );
       expect(sidecar.words.length).toBeGreaterThan(0);
       for (const w of sidecar.words as { text: string; start: number; end: number }[]) {
-        expect(Object.keys(w).sort()).toEqual(["end", "start", "text"]);
+        expect(Object.keys(w).toSorted()).toEqual(["end", "start", "text"]);
         expect(w.end).toBeGreaterThan(w.start);
         expect(w.end).toBeLessThanOrEqual(sidecar.duration + 0.001);
       }

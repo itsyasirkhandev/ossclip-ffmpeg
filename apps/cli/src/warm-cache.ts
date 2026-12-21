@@ -22,7 +22,10 @@ export function warmFileCache(
       settled = true;
       resolveP({ bytes, complete });
     };
-    if (signal?.aborted) return done(false);
+    if (signal?.aborted) {
+      done(false);
+      return;
+    }
     // Big chunks: the point is a sequential sweep the filesystem can stream,
     // not many small reads.
     const stream = createReadStream(path, { highWaterMark: 4 * 1024 * 1024 });

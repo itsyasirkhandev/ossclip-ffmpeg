@@ -28,7 +28,8 @@ import {
 async function resolveSeparateVideoPath(video: string | undefined): Promise<string> {
   if (video) {
     const resolved = resolve(expandHome(video));
-    if (!existsSync(resolved)) throw new Error(`File not found: ${resolved}. Check the path and try again.`);
+    if (!existsSync(resolved))
+      throw new Error(`File not found: ${resolved}. Check the path and try again.`);
     return resolved;
   }
   const { isInteractive } = await import("./interactive/tty");
@@ -38,14 +39,15 @@ async function resolveSeparateVideoPath(video: string | undefined): Promise<stri
   const { scanVideos } = await import("./media");
   const candidateDirs = [process.cwd(), "E:\\Youtube", resolve(process.cwd(), "..")];
   const videos = scanVideos(candidateDirs);
-  if (videos.length === 0) throw new Error("No video files found in this folder. Pass a file path or change directory.");
+  if (videos.length === 0)
+    throw new Error("No video files found in this folder. Pass a file path or change directory.");
   const { select, unwrap } = await import("./interactive/prompts");
-  const chosen = unwrap(
+  const chosen = unwrap<string>(
     await select({
       message: "Select video to separate",
       options: videos.slice(0, 15).map((v) => ({ value: v.path, label: v.label })),
     }),
-  ) as string;
+  );
   return resolve(chosen);
 }
 
@@ -54,11 +56,7 @@ async function runSeparateCommand(
   opts: { silentOut?: string; audioOut?: string },
 ): Promise<void> {
   const [{ loadConfig, run }, { separateArgs, defaultSeparatePaths }, { renderCommand }] =
-    await Promise.all([
-      import("@clipyk/core"),
-      import("./media"),
-      import("./interactive/render"),
-    ]);
+    await Promise.all([import("@clipyk/core"), import("./media"), import("./interactive/render")]);
   const ffmpeg = loadConfig().ffmpegPath || "ffmpeg";
   const videoPath = await resolveSeparateVideoPath(video);
   const defaults = defaultSeparatePaths(videoPath);
@@ -85,48 +83,62 @@ export function registerSecondaryCommands(
     .option("--transcript <path>", "inject a transcript JSON instead of running whisper")
     .option("--noise-db <db>", "override the measured silence threshold, e.g. -30", parseFloat)
     .option("--workdir <dir>", "cache/work directory")
-    .option("--json", "print machine-readable JSON (workdir, indexed words, cut candidates) to stdout", false);
+    .option(
+      "--json",
+      "print machine-readable JSON (workdir, indexed words, cut candidates) to stdout",
+      false,
+    );
   addWhisperOptions(transcribeCmd, true);
-  transcribeCmd
-    .action(async (input: string, opts) => {
-      const cleanup = CleanupLevelSchema.parse(opts.cleanup);
-      const result = await produce(input, {
-        captionRetime: opts.captionRetime,
-        cleanup,
-        transcript: opts.transcript,
-        render: false,
-        mezzanine: false,
-        noLlm: true,
-        workdir: opts.workdir,
-        noiseDb: opts.noiseDb,
-        whisperModel: opts.whisperModel,
-        // Same guard as produce's: empty must error, not become a bare `-l`.
-        whisperTranslate: opts.whisperTranslate === true,
-        ...parseWhisperFlags(opts),
-      });
-      if (opts.json === true) {
-        const transcriptPath = join(result.workdir, "transcript.json");
-        const prodPath = join(result.workdir, "production.json");
-        const transcript = existsSync(transcriptPath) ? JSON.parse(readFileSync(transcriptPath, "utf8")) : { words: [] };
-        const prod = existsSync(prodPath) ? JSON.parse(readFileSync(prodPath, "utf8")) : null;
-        const cutCandidates = prod?.cutlist ? buildCutCandidates(prod.cutlist, transcript) : [];
-        const indexedWords = Array.isArray(transcript.words)
-          ? transcript.words.map((w: { text: string; start: number; end: number }, i: number) => ({ i, ...w }))
-          : [];
-        console.log(JSON.stringify({
-          workdir: result.workdir,
-          sourceDurationSec: result.sourceDurationSec,
-          wordCount: indexedWords.length,
-          words: indexedWords,
-          cutCandidates,
-        }, null, 2));
-      }
-      telemetry.record("transcribe_completed", {
-        cleanup_level: cleanup,
-        source_duration_bucket: durationBucket(result.sourceDurationSec),
-      });
-      await telemetry.flush();
+  transcribeCmd.action(async (input: string, opts) => {
+    const cleanup = CleanupLevelSchema.parse(opts.cleanup);
+    const result = await produce(input, {
+      captionRetime: opts.captionRetime,
+      cleanup,
+      transcript: opts.transcript,
+      render: false,
+      mezzanine: false,
+      noLlm: true,
+      workdir: opts.workdir,
+      noiseDb: opts.noiseDb,
+      whisperModel: opts.whisperModel,
+      // Same guard as produce's: empty must error, not become a bare `-l`.
+      whisperTranslate: opts.whisperTranslate === true,
+      ...parseWhisperFlags(opts),
     });
+    if (opts.json === true) {
+      const transcriptPath = join(result.workdir, "transcript.json");
+      const prodPath = join(result.workdir, "production.json");
+      const transcript = existsSync(transcriptPath)
+        ? JSON.parse(readFileSync(transcriptPath, "utf8"))
+        : { words: [] };
+      const prod = existsSync(prodPath) ? JSON.parse(readFileSync(prodPath, "utf8")) : null;
+      const cutCandidates = prod?.cutlist ? buildCutCandidates(prod.cutlist, transcript) : [];
+      const indexedWords = Array.isArray(transcript.words)
+        ? transcript.words.map((w: { text: string; start: number; end: number }, i: number) => ({
+            i,
+            ...w,
+          }))
+        : [];
+      console.log(
+        JSON.stringify(
+          {
+            workdir: result.workdir,
+            sourceDurationSec: result.sourceDurationSec,
+            wordCount: indexedWords.length,
+            words: indexedWords,
+            cutCandidates,
+          },
+          null,
+          2,
+        ),
+      );
+    }
+    telemetry.record("transcribe_completed", {
+      cleanup_level: cleanup,
+      source_duration_bucket: durationBucket(result.sourceDurationSec),
+    });
+    await telemetry.flush();
+  });
 
   program
     // American spelling is primary (house style, 2026-08-12); the British
@@ -221,7 +233,10 @@ export function registerSecondaryCommands(
     .command("separate")
     .description("split a video into a silent video and an audio file (for external enhancement)")
     .argument("[video]", "path to video file")
-    .option("--silent-out <path>", "output path for the silent video (default: <base>_silent.<ext>)")
+    .option(
+      "--silent-out <path>",
+      "output path for the silent video (default: <base>_silent.<ext>)",
+    )
     .option("--audio-out <path>", "output path for the audio (default: <base>_audio.mp3)")
     .action(async (video: string | undefined, opts: { silentOut?: string; audioOut?: string }) => {
       await runSeparateCommand(video, opts);
@@ -238,11 +253,7 @@ export function registerSecondaryCommands(
     .option("-o, --out <path>", "output video path (default: <base>_combined.<ext>)")
     .action(async (video?: string, audio?: string, opts: { out?: string } = {}) => {
       const [{ isInteractive }, { loadConfig, run }, { combineArgs, defaultCombinePath }] =
-        await Promise.all([
-          import("./interactive/tty"),
-          import("@clipyk/core"),
-          import("./media"),
-        ]);
+        await Promise.all([import("./interactive/tty"), import("@clipyk/core"), import("./media")]);
 
       // Both paths supplied → pure mux, print the result, exit. Works with
       // or without a TTY; the wizard handoff is only for the interactive
@@ -250,11 +261,11 @@ export function registerSecondaryCommands(
       if (video !== undefined && audio !== undefined) {
         const videoPath = resolve(expandHome(video));
         const audioPath = resolve(expandHome(audio));
-        if (!existsSync(videoPath)) throw new Error(`File not found: ${videoPath}. Check the path and try again.`);
-        if (!existsSync(audioPath)) throw new Error(`File not found: ${audioPath}. Check the path and try again.`);
-        const outPath = opts.out
-          ? resolve(expandHome(opts.out))
-          : defaultCombinePath(videoPath);
+        if (!existsSync(videoPath))
+          throw new Error(`File not found: ${videoPath}. Check the path and try again.`);
+        if (!existsSync(audioPath))
+          throw new Error(`File not found: ${audioPath}. Check the path and try again.`);
+        const outPath = opts.out ? resolve(expandHome(opts.out)) : defaultCombinePath(videoPath);
         const cfg = loadConfig();
         const ffmpeg = cfg.ffmpegPath || "ffmpeg";
         const args = combineArgs(videoPath, audioPath, outPath);
@@ -291,30 +302,36 @@ export function registerSecondaryCommands(
       // Windows would need the .cmd shim. `@remotion/cli` is a dependency of
       // @clipyk/renderer, so resolving from THERE works in both a clone and a
       // published install, on every OS, run via the node that's running us.
-      const { createRequire } = await import("node:module");
       let remotionCliJs: string;
       try {
-        const require = createRequire(import.meta.url);
-        const rendererDir = dirname(require.resolve("@clipyk/renderer/package.json"));
         const cliPkgPath = resolveRemotionCliPackage();
         const cliPkg = JSON.parse(readFileSync(cliPkgPath, "utf8")) as {
           bin: string | Record<string, string>;
         };
         const binRel = typeof cliPkg.bin === "string" ? cliPkg.bin : cliPkg.bin.remotion;
-        if (!binRel) throw new Error("Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `bun install`.");
+        if (!binRel)
+          throw new Error(
+            "Remotion binary entry not found in @remotion/cli. Reinstall dependencies with `bun install`.",
+          );
         remotionCliJs = join(dirname(cliPkgPath), binRel);
       } catch {
-        throw new Error(
-          "Couldn't resolve @remotion/cli. In a clone, run `bun install` first.",
-        );
+        throw new Error("Couldn't resolve @remotion/cli. In a clone, run `bun install` first.");
       }
       const child = spawn(
         process.execPath,
-        [remotionCliJs, "studio", STUDIO_ENTRY, `--props=${propsPath}`, `--public-dir=${publicDir}`],
+        [
+          remotionCliJs,
+          "studio",
+          STUDIO_ENTRY,
+          `--props=${propsPath}`,
+          `--public-dir=${publicDir}`,
+        ],
         { stdio: "inherit" },
       );
       child.on("error", (e) => {
-        console.error(`✗ Failed to start Studio: ${e.message}. Verify dependencies with \`bun install\`.`);
+        console.error(
+          `✗ Failed to start Studio: ${e.message}. Verify dependencies with \`bun install\`.`,
+        );
         process.exit(1);
       });
       child.on("exit", (code) => process.exit(code ?? 0));
@@ -435,11 +452,19 @@ export function registerSecondaryCommands(
       "only these platforms, comma-separated (linkedin,instagram,tiktok,x,facebook,youtube)",
       platformsFlag,
     )
-    .option("--accounts <ids>", "explicit Postiz integration ids, comma-separated (the no-TTY path)", accountsFlag)
+    .option(
+      "--accounts <ids>",
+      "explicit Postiz integration ids, comma-separated (the no-TTY path)",
+      accountsFlag,
+    )
     .option("--all", "every connected account (after --platforms, when both are given)", false)
     .option("--dry-run", "print the targets and the exact payload; send nothing", false)
     .option("-y, --yes", "skip the confirmation prompt", false)
-    .option("--force", "publish again even though this workdir already has a publish receipt", false)
+    .option(
+      "--force",
+      "publish again even though this workdir already has a publish receipt",
+      false,
+    )
     .option(
       "--youtube-privacy <level>",
       "YouTube visibility: private (default), unlisted or public",
@@ -490,7 +515,12 @@ export function registerSecondaryCommands(
     .action(async (opts) => {
       if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
       const { setup } = await import("./setup/setup");
-      const summary = await setup({ model: opts.model, skipLlm: opts.skipLlm, force: opts.force, yes: opts.yes });
+      const summary = await setup({
+        model: opts.model,
+        skipLlm: opts.skipLlm,
+        force: opts.force,
+        yes: opts.yes,
+      });
       telemetry.record("setup_completed", {
         steps_total: summary.stepsTotal,
         steps_satisfied: summary.stepsSatisfied,
@@ -507,11 +537,7 @@ export function registerSecondaryCommands(
       // provider key living in a `.env` is visible here, not a false negative.
       if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
       const [{ runDoctor, formatDoctor, realProbes }, { resolveEditorPageDir }, { loadConfig }] =
-        await Promise.all([
-          import("./doctor"),
-          import("./edit"),
-          import("@clipyk/core"),
-        ]);
+        await Promise.all([import("./doctor"), import("./edit"), import("@clipyk/core")]);
       const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
       console.log(formatDoctor(checks));
       const passedCount = checks.filter((c) => c.ok).length;

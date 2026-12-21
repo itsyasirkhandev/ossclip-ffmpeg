@@ -335,8 +335,13 @@ function evaluateRepairProposal(
   claimed: ReadonlyArray<[number, number]>,
   vouchedWords: ReadonlySet<string>,
   opts: ApplyRepairsOptions,
-): { located: { startWord: number; endWord: number } | null; tokens?: string[]; rejected?: string } {
-  if (repair.endWord < repair.startWord) return { located: null, rejected: "span ends before it starts" };
+): {
+  located: { startWord: number; endWord: number } | null;
+  tokens?: string[];
+  rejected?: string;
+} {
+  if (repair.endWord < repair.startWord)
+    return { located: null, rejected: "span ends before it starts" };
   if (repair.endWord - repair.startWord + 1 > MAX_SPAN_WORDS) {
     return {
       located: null,
@@ -345,7 +350,10 @@ function evaluateRepairProposal(
   }
   const located = locateRepairSpan(transcript, repair, maxIndex);
   if (located === null) {
-    return { located: null, rejected: `quoted "${repair.heard}" but no span near ${repair.startWord} matches it` };
+    return {
+      located: null,
+      rejected: `quoted "${repair.heard}" but no span near ${repair.startWord} matches it`,
+    };
   }
   if (claimed.some(([s, e]) => located.startWord <= e && located.endWord >= s)) {
     return { located, rejected: "span overlaps an earlier repair" };
@@ -382,7 +390,7 @@ export function applyRepairs(
   }
 
   const words = [...transcript.words];
-  for (const r of [...accepted].sort((a, b) => b.startWord - a.startWord)) {
+  for (const r of [...accepted].toSorted((a, b) => b.startWord - a.startWord)) {
     const originals = words.slice(r.startWord, r.endWord + 1);
     words.splice(r.startWord, originals.length, ...retime(r.tokens, originals));
   }
@@ -474,7 +482,8 @@ function isInflection(a: string, b: string): boolean {
  * corrected from an ALL-CAPS on-screen label still reads as speech.
  */
 function matchCase(original: string, replacement: string): string {
-  if (original === original.toUpperCase() && /[A-Z]/.test(original)) return replacement.toUpperCase();
+  if (original === original.toUpperCase() && /[A-Z]/.test(original))
+    return replacement.toUpperCase();
   if (/^[A-Z]/.test(original)) {
     return replacement.charAt(0).toUpperCase() + replacement.slice(1).toLowerCase();
   }

@@ -9,7 +9,7 @@ import type {
   TimeMap,
   ZoomRegion,
 } from "@clipyk/core/browser";
-import { removalSeams, type RemovalSeam } from "./cleanup";
+import { type RemovalSeam } from "./cleanup";
 import type { OverlayMarker, SuggestionChip } from "./overlayLane";
 import type { Selection } from "./Overlay";
 import { selectedPiece } from "./takeLookTarget";
@@ -34,12 +34,7 @@ import {
 import { useSfxPreview, useTakeThumbs } from "./timelineMediaHooks";
 import { clampZoom, timeAtX, zoomedScrollLeft } from "./timing";
 import type { useEdits } from "./useEdits";
-import {
-  NO_SOUNDS,
-  NO_SUGGESTIONS,
-  PAGE_COOLDOWN_MS,
-  PAGE_EDGE_PX,
-} from "./timelineStyles";
+import { NO_SOUNDS } from "./timelineStyles";
 
 /** One `doc.cuts` entry, as far as the Timeline needs it — mirrors
  * `OverrideDoc["cuts"][number]` structurally without importing the whole
@@ -181,11 +176,12 @@ export interface TimelineProps {
   onSelectOverlay?: (id: string | null) => void;
   overlaySounds?: readonly SfxPlaybackMarker[];
   onAddOverlayAt?: (sec: number) => void;
-  onFindOverlayMatches?: (opts?: { includeRemoved?: boolean }) => Promise<string | { message: string; skippedRemoved: number }>;
+  onFindOverlayMatches?: (opts?: {
+    includeRemoved?: boolean;
+  }) => Promise<string | { message: string; skippedRemoved: number }>;
   suggestionChips?: readonly SuggestionChip[];
   onOpenSuggestion?: (id: string, anchor: { left: number; top: number }) => void;
 }
-
 
 export const IDENTITY_TO_LIVE = (sec: number): number => sec;
 const EMPTY_SFX_WORDS: NonNullable<TimelineProps["sfxWords"]> = [];
@@ -276,15 +272,32 @@ function useTimelineOverlayState() {
   useEffect(() => {
     overlayDragRef.current = overlayDrag;
   }, [overlayDrag]);
-  const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(null);
+  const [overlayMenu, setOverlayMenu] = useState<{ x: number; y: number; sec: number } | null>(
+    null,
+  );
   const [overlayMatching, setOverlayMatching] = useState(false);
   const [overlayMatchStatus, setOverlayMatchStatus] = useState<string | null>(null);
   const [overlaySkippedRemoved, setOverlaySkippedRemoved] = useState(0);
-  return { overlayPressRef, overlayDrag, setOverlayDrag, overlayDragRef, overlayMenu, setOverlayMenu, overlayMatching, setOverlayMatching, overlayMatchStatus, setOverlayMatchStatus, overlaySkippedRemoved, setOverlaySkippedRemoved };
+  return {
+    overlayPressRef,
+    overlayDrag,
+    setOverlayDrag,
+    overlayDragRef,
+    overlayMenu,
+    setOverlayMenu,
+    overlayMatching,
+    setOverlayMatching,
+    overlayMatchStatus,
+    setOverlayMatchStatus,
+    overlaySkippedRemoved,
+    setOverlaySkippedRemoved,
+  };
 }
 
 function useTimelineAuxState() {
-  const [chipMenu, setChipMenu] = useState<{ x: number; y: number; seam: RemovalSeam } | null>(null);
+  const [chipMenu, setChipMenu] = useState<{ x: number; y: number; seam: RemovalSeam } | null>(
+    null,
+  );
   const sfxPressRef = useRef<SfxPressState | null>(null);
   const [sfxDrag, setSfxDrag] = useState<SfxDragState | null>(null);
   const sfxDragRef = useRef(sfxDrag);
@@ -299,10 +312,17 @@ function useTimelineAuxState() {
   }, [blurDrag]);
   const ov = useTimelineOverlayState();
   return {
-    chipMenu, setChipMenu,
-    sfxPressRef, sfxDrag, setSfxDrag, sfxDragRef,
+    chipMenu,
+    setChipMenu,
+    sfxPressRef,
+    sfxDrag,
+    setSfxDrag,
+    sfxDragRef,
     ...ov,
-    blurPressRef, blurDrag, setBlurDrag, blurDragRef,
+    blurPressRef,
+    blurDrag,
+    setBlurDrag,
+    blurDragRef,
   };
 }
 
@@ -332,18 +352,34 @@ function useTimelineZoom() {
     const anchor = zoomAnchorRef.current;
     if (!scroller || !anchor) return;
     zoomAnchorRef.current = null;
-    scroller.scrollLeft = zoomedScrollLeft(anchor.prevZoom, zoom, scroller.clientWidth, scroller.scrollLeft, anchor.anchorX);
+    scroller.scrollLeft = zoomedScrollLeft(
+      anchor.prevZoom,
+      zoom,
+      scroller.clientWidth,
+      scroller.scrollLeft,
+      anchor.anchorX,
+    );
   }, [zoom]);
   useEffect(() => setupTimelineWheel(scrollerRef.current, zoomRef, applyZoom), [applyZoom]);
   return { zoom, setZoom, scrollerRef, applyZoom };
 }
 
 function useTimelineMedia(props: TimelineProps) {
-  const { cues, videoSrc, toSourceSec, playerRef, fps, sfxMarkers = null, overlaySounds = NO_SOUNDS } = props;
+  const {
+    cues,
+    videoSrc,
+    toSourceSec,
+    playerRef,
+    fps,
+    sfxMarkers = null,
+    overlaySounds = NO_SOUNDS,
+  } = props;
   const takeThumbTimes = React.useMemo(
     () =>
       toSourceSec
-        ? cues.filter((c) => c.kind === "plain").map((c) => toSourceSec((c.startSec + c.endSec) / 2))
+        ? cues
+            .filter((c) => c.kind === "plain")
+            .map((c) => toSourceSec((c.startSec + c.endSec) / 2))
         : [],
     [cues, toSourceSec],
   );
@@ -351,7 +387,7 @@ function useTimelineMedia(props: TimelineProps) {
   const [sfxPreview, setSfxPreview] = useState(true);
   const previewMarkers = React.useMemo<readonly SfxPlaybackMarker[] | null>(() => {
     if (sfxMarkers === null && overlaySounds.length === 0) return null;
-    return [...(sfxMarkers ?? []), ...overlaySounds].sort((a, b) => a.atSec - b.atSec);
+    return [...(sfxMarkers ?? []), ...overlaySounds].toSorted((a, b) => a.atSec - b.atSec);
   }, [sfxMarkers, overlaySounds]);
   useSfxPreview(playerRef, fps, previewMarkers, sfxPreview);
   return { takeThumbs, sfxPreview, setSfxPreview };
@@ -390,13 +426,24 @@ function useTimelineTrimControls(
         takeSrcStart,
         result: null,
       };
-      setTakeTrimPreview({ sceneId: cue.id, pieceStart: cue.startSec, startSec: cue.startSec, endSec: cue.endSec });
+      setTakeTrimPreview({
+        sceneId: cue.id,
+        pieceStart: cue.startSec,
+        startSec: cue.startSec,
+        endSec: cue.endSec,
+      });
     },
     [trackRef, pinSourceSec],
   );
 
   const beginSeamTrim = useCallback(
-    (index: number, side: "start" | "end", src: { startSec: number; endSec: number }, spans: readonly KeptSpan[], seamSec: number) =>
+    (
+      index: number,
+      side: "start" | "end",
+      src: { startSec: number; endSec: number },
+      spans: readonly KeptSpan[],
+      seamSec: number,
+    ) =>
       (e: React.MouseEvent) => {
         const startContentX = readTrackContentX(trackRef, e);
         if (startContentX === null) return;
@@ -414,7 +461,16 @@ function useTimelineTrimControls(
     [trackRef],
   );
 
-  return { takeTrimRef, takeTrimPreview, setTakeTrimPreview, beginTakeTrim, seamTrimRef, seamTrimPreview, setSeamTrimPreview, beginSeamTrim };
+  return {
+    takeTrimRef,
+    takeTrimPreview,
+    setTakeTrimPreview,
+    beginTakeTrim,
+    seamTrimRef,
+    seamTrimPreview,
+    setSeamTrimPreview,
+    beginSeamTrim,
+  };
 }
 
 function resolveLookPiece(
@@ -423,7 +479,9 @@ function resolveLookPiece(
   selection: Selection | null,
   cueClock: TimeMap | null,
 ): SceneCue | null | undefined {
-  return lookMode && selection?.pieceExtent !== undefined ? selectedPiece(cues, selection, cueClock) : undefined;
+  return lookMode && selection?.pieceExtent !== undefined
+    ? selectedPiece(cues, selection, cueClock)
+    : undefined;
 }
 
 function useTimelineAutoScroll(args: {
@@ -444,22 +502,51 @@ function useTimelineAutoScroll(args: {
   }, [lookMode, cues, cueClock]);
 
   useEffect(() => {
-    const busy = core.scrubbingRef.current || core.blockPressRef.current !== null || core.dragRef.current !== null;
+    const busy =
+      core.scrubbingRef.current ||
+      core.blockPressRef.current !== null ||
+      core.dragRef.current !== null;
     if (!busy) scrollPlayheadIntoView(scrollerRef.current, core.frame, fps, durationSec);
-  }, [core.frame, fps, durationSec, core.scrubbingRef, core.blockPressRef, core.dragRef, scrollerRef]);
+  }, [
+    core.frame,
+    fps,
+    durationSec,
+    core.scrubbingRef,
+    core.blockPressRef,
+    core.dragRef,
+    scrollerRef,
+  ]);
 
   useEffect(() => {
-    const busy = core.scrubbingRef.current || core.blockPressRef.current !== null || core.dragRef.current !== null;
+    const busy =
+      core.scrubbingRef.current ||
+      core.blockPressRef.current !== null ||
+      core.dragRef.current !== null;
     if (!busy && selection) {
       const ctx = selectionCtxRef.current;
-      const piece = ctx.lookMode && selection.pieceExtent !== undefined ? selectedPiece(ctx.cues, selection, ctx.cueClock) : null;
+      const piece =
+        ctx.lookMode && selection.pieceExtent !== undefined
+          ? selectedPiece(ctx.cues, selection, ctx.cueClock)
+          : null;
       scrollSelectionIntoView(scrollerRef.current, selection.sceneId, piece);
     }
   }, [selection, core.scrubbingRef, core.blockPressRef, core.dragRef, scrollerRef]);
 }
 
 export function useTimelineState(props: TimelineProps) {
-  const { cues, durationSec, fps, playerRef, selection, edits, cueClock = null, pinSourceSec = null, sfxWords = EMPTY_SFX_WORDS, overlayWords = EMPTY_SFX_WORDS, redactions = EMPTY_REDACTIONS } = props;
+  const {
+    cues,
+    durationSec,
+    fps,
+    playerRef,
+    selection,
+    edits,
+    cueClock = null,
+    pinSourceSec = null,
+    sfxWords = EMPTY_SFX_WORDS,
+    overlayWords = EMPTY_SFX_WORDS,
+    redactions = EMPTY_REDACTIONS,
+  } = props;
   const lookMode = edits.doc.takeLooks !== undefined;
   const lookPiece = resolveLookPiece(lookMode, cues, selection, cueClock);
   const core = useTimelineCoreRefs(playerRef);
@@ -495,11 +582,18 @@ export function useTimelineState(props: TimelineProps) {
       const startContentX = readTrackContentX(core.trackRef, e);
       if (startContentX === null) return;
       core.dragRef.current = {
-        sceneId: cue.id, edge,
+        sceneId: cue.id,
+        edge,
         startContentX,
-        origStart: cue.startSec, origEnd: cue.endSec,
+        origStart: cue.startSec,
+        origEnd: cue.endSec,
       };
-      setDragPreview({ sceneId: cue.id, startSec: cue.startSec, endSec: cue.endSec, snapped: null });
+      setDragPreview({
+        sceneId: cue.id,
+        startSec: cue.startSec,
+        endSec: cue.endSec,
+        snapped: null,
+      });
     },
     [core.trackRef, core.dragRef],
   );
@@ -507,20 +601,82 @@ export function useTimelineState(props: TimelineProps) {
   useEffect(
     () =>
       setupTimelineDragListeners({
-        cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, redactions,
-        trackRef: core.trackRef, dragRef: core.dragRef, scrubbingRef: core.scrubbingRef,
-        blockPressRef: core.blockPressRef, frameRef: core.frameRef, sfxPressRef: aux.sfxPressRef,
-        sfxDragRef: aux.sfxDragRef, overlayPressRef: aux.overlayPressRef, overlayDragRef: aux.overlayDragRef,
-        setOverlayDrag: aux.setOverlayDrag, overlayWords, blurPressRef: aux.blurPressRef, blurDragRef: aux.blurDragRef,
-        setSfxDrag: aux.setSfxDrag, setBlurDrag: aux.setBlurDrag, setDragPreview,
-        takeTrimRef: trim.takeTrimRef, setTakeTrimPreview: trim.setTakeTrimPreview,
-        seamTrimRef: trim.seamTrimRef, setSeamTrimPreview: trim.setSeamTrimPreview,
-        scrollerRef: zoomState.scrollerRef, lastPageRef: core.lastPageRef,
+        cues,
+        durationSec,
+        edits,
+        seekTrack,
+        fps,
+        pinSourceSec,
+        sfxWords,
+        redactions,
+        trackRef: core.trackRef,
+        dragRef: core.dragRef,
+        scrubbingRef: core.scrubbingRef,
+        blockPressRef: core.blockPressRef,
+        frameRef: core.frameRef,
+        sfxPressRef: aux.sfxPressRef,
+        sfxDragRef: aux.sfxDragRef,
+        overlayPressRef: aux.overlayPressRef,
+        overlayDragRef: aux.overlayDragRef,
+        setOverlayDrag: aux.setOverlayDrag,
+        overlayWords,
+        blurPressRef: aux.blurPressRef,
+        blurDragRef: aux.blurDragRef,
+        setSfxDrag: aux.setSfxDrag,
+        setBlurDrag: aux.setBlurDrag,
+        setDragPreview,
+        takeTrimRef: trim.takeTrimRef,
+        setTakeTrimPreview: trim.setTakeTrimPreview,
+        seamTrimRef: trim.seamTrimRef,
+        setSeamTrimPreview: trim.setSeamTrimPreview,
+        scrollerRef: zoomState.scrollerRef,
+        lastPageRef: core.lastPageRef,
       }),
-    [cues, durationSec, edits, seekTrack, fps, pinSourceSec, sfxWords, overlayWords, redactions, aux.overlayPressRef, aux.overlayDragRef, aux.setOverlayDrag, core.trackRef, core.dragRef, core.scrubbingRef, core.blockPressRef, core.frameRef, core.lastPageRef, aux.sfxPressRef, aux.sfxDragRef, aux.blurPressRef, aux.blurDragRef, aux.setSfxDrag, aux.setBlurDrag, trim.takeTrimRef, trim.setTakeTrimPreview, trim.seamTrimRef, trim.setSeamTrimPreview, zoomState.scrollerRef],
+    [
+      cues,
+      durationSec,
+      edits,
+      seekTrack,
+      fps,
+      pinSourceSec,
+      sfxWords,
+      overlayWords,
+      redactions,
+      aux.overlayPressRef,
+      aux.overlayDragRef,
+      aux.setOverlayDrag,
+      core.trackRef,
+      core.dragRef,
+      core.scrubbingRef,
+      core.blockPressRef,
+      core.frameRef,
+      core.lastPageRef,
+      aux.sfxPressRef,
+      aux.sfxDragRef,
+      aux.blurPressRef,
+      aux.blurDragRef,
+      aux.setSfxDrag,
+      aux.setBlurDrag,
+      trim.takeTrimRef,
+      trim.setTakeTrimPreview,
+      trim.seamTrimRef,
+      trim.setSeamTrimPreview,
+      zoomState.scrollerRef,
+    ],
   );
 
-  return { ...core, ...aux, ...zoomState, ...media, ...trim, lookMode, lookPiece, dragPreview, setDragPreview, seekTrack, beginEdgeDrag };
+  return {
+    ...core,
+    ...aux,
+    ...zoomState,
+    ...media,
+    ...trim,
+    lookMode,
+    lookPiece,
+    dragPreview,
+    setDragPreview,
+    seekTrack,
+    beginEdgeDrag,
+  };
 }
 export type TimelineState = ReturnType<typeof useTimelineState>;
-

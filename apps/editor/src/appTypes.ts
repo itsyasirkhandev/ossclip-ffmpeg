@@ -58,8 +58,8 @@ declare global {
 }
 
 export const resolveEditorAssetUrl = (path: string): string =>
-  typeof window !== "undefined" && typeof window.__clipykResolveAsset === "function"
-    ? window.__clipykResolveAsset(path)
+  typeof window !== "undefined" && typeof window["__clipykResolveAsset"] === "function"
+    ? window["__clipykResolveAsset"](path)
     : path;
 
 export const previewBackground = (bg: Background): Background =>

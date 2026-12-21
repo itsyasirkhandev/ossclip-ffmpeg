@@ -1,12 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import type { PlayerRef } from "@remotion/player";
 import { sfxAudioUrl } from "./sfxLane";
-import {
-  previewVolume,
-  sfxPreloadIds,
-  sfxToFire,
-  type SfxPlaybackMarker,
-} from "./sfxPlayback";
+import { previewVolume, sfxPreloadIds, sfxToFire, type SfxPlaybackMarker } from "./sfxPlayback";
 
 export const useTakeThumbs = (
   videoSrc: string | undefined,
@@ -16,11 +11,11 @@ export const useTakeThumbs = (
   const cacheRef = React.useRef<Record<string, string>>({});
   const key = times.map((t) => t.toFixed(1)).join(",");
   React.useEffect(() => {
-    if (!videoSrc || times.length === 0) return;
+    if (!videoSrc || times.length === 0) return undefined;
     const missing = [...new Set(times.map((t) => t.toFixed(1)))].filter(
       (t) => cacheRef.current[t] === undefined,
     );
-    if (missing.length === 0) return;
+    if (missing.length === 0) return undefined;
     let cancelled = false;
     const video = document.createElement("video");
     video.src = videoSrc;
@@ -29,8 +24,8 @@ export const useTakeThumbs = (
     const canvas = document.createElement("canvas");
     const run = async (): Promise<void> => {
       await new Promise<void>((res, rej) => {
-        video.onloadedmetadata = () => res();
-        video.onerror = () => rej(new Error("no video for thumbnails"));
+        video.addEventListener("loadedmetadata", () => res());
+        video.addEventListener("error", () => rej(new Error("no video for thumbnails")));
       });
       canvas.width = 168;
       canvas.height = Math.max(
@@ -44,7 +39,7 @@ export const useTakeThumbs = (
           chain.then(async () => {
             if (cancelled) return;
             await new Promise<void>((res) => {
-              video.onseeked = () => res();
+              video.addEventListener("seeked", () => res());
               video.currentTime = Math.max(0, Number(t));
             });
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
@@ -127,7 +122,7 @@ export const useSfxPreview = (
 
   useEffect(() => {
     const player = playerRef.current;
-    if (!player) return;
+    if (!player) return undefined;
     // ONLY WHILE PLAYING, mirrored off the player's own play/pause events —
     // App's `data-playing` rule ("the PLAYER's intent, straight from its own
     // events"). `frameupdate` also fires for a scrub, a frame step and a

@@ -28,15 +28,10 @@ import {
 import { remoteWhisperHost, resolveWhisperBackend } from "../whisper-backend";
 import { isInteractive } from "../interactive/tty";
 import { StageAnimator } from "../ui/animation";
-import {
-  TranscriptKeySchema,
-  transcriptCacheReusable,
-  type TranscriptKey,
-} from "./cache-keys";
+import { TranscriptKeySchema, transcriptCacheReusable, type TranscriptKey } from "./cache-keys";
 import { resolveWhisperLanguage } from "./editorial-resolvers";
 import { preflight } from "./fs-helpers";
 import type { MediaTools, ProduceOptions } from "./types";
-
 
 async function decodeByTake(
   args: {
@@ -76,7 +71,11 @@ async function runRemoteWhisper(args: {
   const host = remoteWhisperHost(args.backend.baseUrl);
   return args.phases.time("transcribe", async () => {
     const anim = isInteractive()
-      ? new StageAnimator("REMOTE ASR", `Transcribing via ${host} (${args.backend.model})...`, "whisper").start()
+      ? new StageAnimator(
+          "REMOTE ASR",
+          `Transcribing via ${host} (${args.backend.model})...`,
+          "whisper",
+        ).start()
       : null;
     if (!anim) console.log(`▸ transcribing remotely (${host}, ${args.backend.model})…`);
     try {
@@ -123,7 +122,11 @@ async function runLocalWhisper(args: {
     );
   }
   const whisperAnim = isInteractive()
-    ? new StageAnimator("WHISPER ASR", `Transcribing audio stream with ${basename(modelPath)}...`, "whisper").start()
+    ? new StageAnimator(
+        "WHISPER ASR",
+        `Transcribing audio stream with ${basename(modelPath)}...`,
+        "whisper",
+      ).start()
     : null;
   if (!whisperAnim) console.log(`▸ transcribing (${basename(modelPath)})…`);
   const transcript = await args.phases.time("transcribe", () =>
@@ -158,7 +161,9 @@ function resolveAndLogWhisperLanguage(
   if (whisperLang.warning) console.log(whisperLang.warning);
   if (whisperLang.source === "config" || whisperLang.source === "model") {
     const via = whisperLang.source === "config" ? "config" : `model ${requestedModel}`;
-    console.log(`▸ whisper language: ${whisperLang.language} (from ${via}; --whisper-language overrides)`);
+    console.log(
+      `▸ whisper language: ${whisperLang.language} (from ${via}; --whisper-language overrides)`,
+    );
   }
   return whisperLang.language;
 }
@@ -185,7 +190,9 @@ function buildRequestedTranscriptKey(
 ) {
   const requestedModel = opts.whisperModel ?? cfg.model;
   const language = resolveAndLogWhisperLanguage(opts, cfg, requestedModel);
-  const backendPick = resolveWhisperBackend(opts.whisperBackend, cfg, process.env, { groq: opts.groq });
+  const backendPick = resolveWhisperBackend(opts.whisperBackend, cfg, process.env, {
+    groq: opts.groq,
+  });
   if (!backendPick.ok) throw new Error(backendPick.message);
   const backend = backendPick.backend;
   if (backend.kind === "remote" && opts.whisperTranslate === true) {
@@ -196,7 +203,13 @@ function buildRequestedTranscriptKey(
   }
   return {
     backend,
-    requestedKey: assembleTranscriptKey(backend, requestedModel, language, opts.whisperTranslate, dictionary),
+    requestedKey: assembleTranscriptKey(
+      backend,
+      requestedModel,
+      language,
+      opts.whisperTranslate,
+      dictionary,
+    ),
   };
 }
 
@@ -235,6 +248,8 @@ async function resolveCacheVerdict(
     : null;
   return transcriptCacheReusable(recorded, requestedKey, defaultModel);
 }
+
+const fmt = (k: TranscriptKey) => `${k.model}/lang ${k.language ?? "default"}`;
 
 export async function runTranscribeStage(args: {
   opts: ProduceOptions;
@@ -279,7 +294,6 @@ export async function runTranscribeStage(args: {
   }
 
   if (cacheVerdict !== null) {
-    const fmt = (k: TranscriptKey) => `${k.model}/lang ${k.language ?? "default"}`;
     console.log(
       `▸ transcript cache is for model ${fmt(cacheVerdict.recorded)} — ` +
         `re-transcribing with ${fmt(requestedKey)}`,
@@ -287,8 +301,26 @@ export async function runTranscribeStage(args: {
   }
   const transcript =
     backend.kind === "remote"
-      ? await runRemoteWhisper({ backend, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases })
-      : await runLocalWhisper({ cfg, tools, audioPath, work, folderClipDurations, requestedKey, dictionary, phases });
+      ? await runRemoteWhisper({
+          backend,
+          tools,
+          audioPath,
+          work,
+          folderClipDurations,
+          requestedKey,
+          dictionary,
+          phases,
+        })
+      : await runLocalWhisper({
+          cfg,
+          tools,
+          audioPath,
+          work,
+          folderClipDurations,
+          requestedKey,
+          dictionary,
+          phases,
+        });
   console.log(`▸ transcribed ${transcript.words.length} words`);
   await writeFile(asrBaselinePath, JSON.stringify(transcript, null, 2));
   await writeFile(transcriptKeyPath, JSON.stringify(requestedKey, null, 2));

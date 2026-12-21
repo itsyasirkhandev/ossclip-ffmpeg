@@ -93,7 +93,6 @@ export interface DetectRedactionsResult {
 
 type FrameObservation = OcrFrameObservation;
 
-
 interface FrameSignature {
   mode?: "diff" | "fixed";
   width: number;
@@ -211,10 +210,18 @@ function buildDetectionPlan(
   opts: DetectRedactionsOptions,
 ): DetectionPlan {
   const explicitFps = isPositiveFinite(opts.fps);
-  const maxSamples = isPositiveFinite(opts.maxSamples) ? Math.floor(opts.maxSamples) : DEFAULT_MAX_SAMPLES;
+  const maxSamples = isPositiveFinite(opts.maxSamples)
+    ? Math.floor(opts.maxSamples)
+    : DEFAULT_MAX_SAMPLES;
   const requestedFps = explicitFps ? opts.fps! : DEFAULT_FPS;
-  const effectiveFps = Math.max(0.05, Math.min(requestedFps, maxSamples / Math.max(0.1, probe.duration)));
-  const diffFps = Math.max(1, Math.min(DIFF_TARGET_FPS, DIFF_MAX_RAW_FRAMES / Math.max(1, probe.duration)));
+  const effectiveFps = Math.max(
+    0.05,
+    Math.min(requestedFps, maxSamples / Math.max(0.1, probe.duration)),
+  );
+  const diffFps = Math.max(
+    1,
+    Math.min(DIFF_TARGET_FPS, DIFF_MAX_RAW_FRAMES / Math.max(1, probe.duration)),
+  );
   const samplingMode: "diff" | "fixed" = explicitFps ? "fixed" : "diff";
   const gapSec = opts.gapSec ?? Math.max(1.5, 1.5 / effectiveFps);
   const edgePadSec = 1.5 / effectiveFps;
@@ -257,10 +264,7 @@ function buildRedactionsFromFrames(
   return mergeDetectionFrames(detected, { gapSec, iouThreshold: opts.iouThreshold, edgePadSec });
 }
 
-async function writeCacheFile(
-  cachePath: string,
-  payload: CachedRedactionsFile,
-): Promise<void> {
+async function writeCacheFile(cachePath: string, payload: CachedRedactionsFile): Promise<void> {
   await writeFile(cachePath, JSON.stringify(payload, null, 2));
 }
 
@@ -268,7 +272,8 @@ function readExactCachedHit(
   cached: CachedRedactionsFile,
   plan: DetectionPlan,
 ): DetectRedactionsResult | null {
-  const sameOptions = JSON.stringify(cached.optionsSignature) === JSON.stringify(plan.optionsSignature);
+  const sameOptions =
+    JSON.stringify(cached.optionsSignature) === JSON.stringify(plan.optionsSignature);
   if (!sameOptions || !Array.isArray(cached.redactions)) return null;
   return {
     redactions: cached.redactions,
@@ -421,7 +426,10 @@ async function runOcrAcrossFrames(args: {
   effectiveFps: number;
   minConfidence?: number;
 }): Promise<{ rawFrames: FrameObservation[]; failedFrames: number; lastError: string }> {
-  const observations: Array<FrameObservation | null> = new Array(args.frameFiles.length).fill(null);
+  const observations: Array<FrameObservation | null> = Array.from(
+    { length: args.frameFiles.length },
+    () => null,
+  );
   let failedFrames = 0;
   let lastError = "";
   let nextIdx = 0;
@@ -434,7 +442,10 @@ async function runOcrAcrossFrames(args: {
           if (i >= args.frameFiles.length) break;
           const framePath = join(args.tmpDir, args.frameFiles[i]!);
           const buf = await readFile(framePath);
-          const dims = readPngDimensions(buf) ?? { width: args.probe.width, height: args.probe.height };
+          const dims = readPngDimensions(buf) ?? {
+            width: args.probe.width,
+            height: args.probe.height,
+          };
           try {
             const res = await worker.recognize(framePath, undefined, { blocks: true });
             const words = parseTesseractWords(res.data, dims.width, dims.height, {

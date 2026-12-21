@@ -12,7 +12,9 @@ import { atomicWriteJson, readRawBody, readRequestJson, type SendFn } from "./ed
 import { type EditContext } from "./edit-context";
 import { invalidateChunksForWorkdir } from "./edit-routes-feedback";
 
-async function parseRenderBody(req: IncomingMessage): Promise<{ customOut?: string; replan: boolean }> {
+async function parseRenderBody(
+  req: IncomingMessage,
+): Promise<{ customOut?: string; replan: boolean }> {
   let customOut: string | undefined;
   let replan = false;
   try {
@@ -28,7 +30,11 @@ async function parseRenderBody(req: IncomingMessage): Promise<{ customOut?: stri
   return { customOut, replan };
 }
 
-function checkCustomOutNotInInput(cmd: RecordedCommand, args: string[], customOut: string): string | null {
+function checkCustomOutNotInInput(
+  cmd: RecordedCommand,
+  args: string[],
+  customOut: string,
+): string | null {
   if (args[1] === undefined) return null;
   const inputAbs = resolve(cmd.cwd, expandHome(args[1]));
   let inputIsFolder = false;
@@ -90,24 +96,43 @@ function spawnRenderChild(ctx: EditContext, cmd: RecordedCommand, args: string[]
   });
 }
 
-async function handlePostRender(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
-  if (ctx.renderChild) return send(409, { error: "a render is already running" });
+async function handlePostRender(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
+  if (ctx.renderChild) {
+    send(409, { error: "a render is already running" });
+    return;
+  }
   if (!existsSync(ctx.commandPath())) {
-    return send(412, {
+    send(412, {
       error:
         "no command.json in this workdir — run `clipyk produce` once from " +
         "the terminal so the invocation is recorded, then Render can replay it",
     });
+    return;
   }
   const { customOut, replan } = await parseRenderBody(req);
-  const parsed = RecordedCommandSchema.safeParse(JSON.parse(await readFile(ctx.commandPath(), "utf8")));
-  if (!parsed.success) return send(500, { error: `command.json is not valid: ${parsed.error.message}` });
+  const parsed = RecordedCommandSchema.safeParse(
+    JSON.parse(await readFile(ctx.commandPath(), "utf8")),
+  );
+  if (!parsed.success) {
+    send(500, { error: `command.json is not valid: ${parsed.error.message}` });
+    return;
+  }
   const cmd = parsed.data;
   let args = cmd.args[0] === "produce" ? [...cmd.args] : ["produce", ...cmd.args];
   if (customOut !== undefined) {
     const insideErr = checkCustomOutNotInInput(cmd, args, customOut);
-    if (insideErr !== null) return send(400, { error: insideErr });
+    if (insideErr !== null) {
+      send(400, { error: insideErr });
+      return;
+    }
     args = await applyCustomOut(ctx, cmd, args, customOut);
   }
   const scenesPath = await pinReviewedScenes(ctx.workdir, replan);
@@ -116,7 +141,10 @@ async function handlePostRender(ctx: EditContext, req: IncomingMessage, send: Se
 }
 
 function handleRenderCancel(ctx: EditContext, send: SendFn): void {
-  if (!ctx.renderChild) return send(409, { error: "no render is running" });
+  if (!ctx.renderChild) {
+    send(409, { error: "no render is running" });
+    return;
+  }
   ctx.renderCancelled = true;
   ctx.renderChild.kill();
   send(202, { ok: true });
@@ -133,19 +161,38 @@ function handleRenderStatus(ctx: EditContext, send: SendFn): void {
 }
 
 async function handleRevealOutput(ctx: EditContext, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   const cmd = await ctx.readCommandRecord();
   const out = ctx.lastRenderOut ?? (cmd === null ? null : recordedOutPath(cmd));
-  if (out === null) return send(412, { error: "no recorded output path in this workdir" });
-  if (!existsSync(out)) return send(404, { error: `no output at ${out} yet` });
+  if (out === null) {
+    send(412, { error: "no recorded output path in this workdir" });
+    return;
+  }
+  if (!existsSync(out)) {
+    send(404, { error: `no output at ${out} yet` });
+    return;
+  }
   (ctx.opts.reveal ?? revealInFileManager)(out);
   send(200, { ok: true, path: out });
 }
 
-async function handlePutOverrides(ctx: EditContext, req: IncomingMessage, send: SendFn): Promise<void> {
-  if (!ctx.workdir) return send(409, { error: "no workdir open" });
+async function handlePutOverrides(
+  ctx: EditContext,
+  req: IncomingMessage,
+  send: SendFn,
+): Promise<void> {
+  if (!ctx.workdir) {
+    send(409, { error: "no workdir open" });
+    return;
+  }
   const parsed = OverrideDocSchema.safeParse(await readRequestJson(req, false));
-  if (!parsed.success) return send(400, { error: parsed.error.message });
+  if (!parsed.success) {
+    send(400, { error: parsed.error.message });
+    return;
+  }
   await atomicWriteJson(ctx.overridesPath(), parsed.data);
   await invalidateChunksForWorkdir(ctx.workdir);
   send(200, { ok: true });
