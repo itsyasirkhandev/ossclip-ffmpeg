@@ -42,7 +42,15 @@ ve motion sound intro.motion -o intro.wav
 ve motion render intro.motion --alpha -o intro.mov
 ```
 
-### 3. Transparent CLI pipeline (`clipyk produce`)
+### 3. Custom data animations (`yoga-layout` + `@napi-rs/canvas`)
+
+When a beat needs a layout outside the 18 built-in scenes, write a TypeScript frame renderer using `yoga-layout`, `@napi-rs/canvas`, and raw RGBA piping to FFmpeg. This 12-second 1080p clip at 30 fps moves from an eight-row benchmark table to the Harvey Legal Agent Benchmark-AA v1.1 bar chart, loads official model SVG icons, counts each bar up, and draws the `2.4x` multiplier bracket.
+
+![Benchmark table transitioning into a horizontal bar chart with a 2.4x multiplier bracket](./docs/site/assets/benchmark-demo.gif)
+
+Full 1080p MP4: [`docs/site/assets/benchmark-demo.mp4`](./docs/site/assets/benchmark-demo.mp4). Follow [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) for the layout, animation, and FFmpeg pipe workflow.
+
+### 4. Transparent CLI pipeline (`clipyk produce`)
 
 Every pipeline stage prints measured values, cut reasons, and render progress, and writes a permanent `report.txt` beside the output:
 
