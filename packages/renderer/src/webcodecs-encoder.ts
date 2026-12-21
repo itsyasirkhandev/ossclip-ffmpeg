@@ -143,6 +143,51 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
   };
 }
 
+function encodeFrameInput(
+  encoder: InProcessMp4Encoder,
+  input: FrameInput,
+  frameIndex: number,
+): void {
+  if (input instanceof Uint8Array) {
+    encoder.encodeRgba(input, frameIndex);
+  } else {
+    encoder.encodeCanvas(input, frameIndex);
+  }
+}
+
+function runFrameSequence(
+  totalFrames: number,
+  fps: number,
+  encoder: InProcessMp4Encoder,
+  renderFrame: (frameIndex: number, timeSec: number) => FrameInput | Promise<FrameInput>,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    let nextIndex = 0;
+
+    const step = (): void => {
+      if (nextIndex >= totalFrames) {
+        resolve();
+        return;
+      }
+      const frameIndex = nextIndex++;
+      try {
+        Promise.resolve(renderFrame(frameIndex, frameIndex / fps)).then((input) => {
+          try {
+            encodeFrameInput(encoder, input, frameIndex);
+            step();
+          } catch (err) {
+            reject(err);
+          }
+        }, reject);
+      } catch (err) {
+        reject(err);
+      }
+    };
+
+    step();
+  });
+}
+
 /**
  * Render and encode a full frame sequence directly to MP4 in-process using
  * `@napi-rs/webcodecs` (accepts either `@napi-rs/canvas` or raw RGBA buffers).
@@ -154,14 +199,7 @@ export async function encodeFramesWithWebCodecs(
   const encoder = createInProcessMp4Encoder(opts);
   const totalFrames = Math.max(1, Math.round(opts.totalFrames));
 
-  for (let f = 0; f < totalFrames; f++) {
-    const input = await renderFrame(f, f / opts.fps);
-    if (input instanceof Uint8Array) {
-      encoder.encodeRgba(input, f);
-    } else {
-      encoder.encodeCanvas(input, f);
-    }
-  }
+  await runFrameSequence(totalFrames, opts.fps, encoder, renderFrame);
 
   const bytes = await encoder.finishToFile(opts.outputPath);
   return {
