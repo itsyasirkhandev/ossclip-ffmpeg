@@ -1,1003 +1,1478 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>clipyk: local-first CLI video producer and web editor</title>
-<meta name="description" content="Local-first CLI (clipyk / ve) and direct-manipulation web editor: cuts silence and fillers, word-timed captions, face-aware framing, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, OCR redaction, and self-hosted publishing." />
-<link rel="icon" type="image/svg+xml" href="./assets/clipyk-logo.svg" />
-<link rel="canonical" href="https://itsyasirkhandev.github.io/clipyk/" />
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>clipyk: local-first CLI video producer and web editor</title>
+    <meta
+      name="description"
+      content="Local-first CLI (clipyk / ve) and direct-manipulation web editor: cuts silence and fillers, word-timed captions, face-aware framing, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, OCR redaction, and self-hosted publishing."
+    />
+    <link rel="icon" type="image/svg+xml" href="./assets/clipyk-logo.svg" />
+    <link rel="canonical" href="https://itsyasirkhandev.github.io/clipyk/" />
 
-<meta property="og:type" content="website" />
-<meta property="og:site_name" content="clipyk" />
-<meta property="og:url" content="https://itsyasirkhandev.github.io/clipyk/" />
-<meta property="og:title" content="clipyk: local-first CLI video producer and web editor" />
-<meta property="og:description" content="Cuts silence and fillers, word-timed captions, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, OCR redaction, and a live direct-manipulation web editor." />
-<meta property="og:image" content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png" />
-<meta property="og:image:width" content="1280" />
-<meta property="og:image:height" content="640" />
-<meta property="og:image:alt" content="clipyk local-first CLI video producer and web editor" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="clipyk: local-first CLI video producer and web editor" />
-<meta name="twitter:description" content="Cuts silence and fillers, word-timed captions, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, and a live direct-manipulation web editor." />
-<meta name="twitter:image" content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png" />
-<meta name="theme-color" content="#0B0B0E" />
-<style>
-  :root {
-    color-scheme: dark;
-    --bg: #0B0B0E;
-    --panel: #111116;
-    --elevated: #181820;
-    --border-subtle: #24242D;
-    --border: #6A6A80;
-    --border-strong: #7C7C94;
-    --fg: #EDEDF2;
-    --secondary: #C9C9D4;
-    --muted: #A3A3B0;
-    --accent: #FFE14D;
-    --blue: #8AB4F8;
-    --green: #5FBF77;
-    --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
-    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    --r-sm: 4px;
-    --r-md: 8px;
-    --r-lg: 12px;
-  }
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="clipyk" />
+    <meta property="og:url" content="https://itsyasirkhandev.github.io/clipyk/" />
+    <meta property="og:title" content="clipyk: local-first CLI video producer and web editor" />
+    <meta
+      property="og:description"
+      content="Cuts silence and fillers, word-timed captions, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, OCR redaction, and a live direct-manipulation web editor."
+    />
+    <meta
+      property="og:image"
+      content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png"
+    />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta property="og:image:alt" content="clipyk local-first CLI video producer and web editor" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="clipyk: local-first CLI video producer and web editor" />
+    <meta
+      name="twitter:description"
+      content="Cuts silence and fillers, word-timed captions, 18 code-rendered graphics, 3D isometric diagrams, native .motion DSL, and a live direct-manipulation web editor."
+    />
+    <meta
+      name="twitter:image"
+      content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png"
+    />
+    <meta name="theme-color" content="#0B0B0E" />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0b0e;
+        --panel: #111116;
+        --elevated: #181820;
+        --border-subtle: #24242d;
+        --border: #6a6a80;
+        --border-strong: #7c7c94;
+        --fg: #ededf2;
+        --secondary: #c9c9d4;
+        --muted: #a3a3b0;
+        --accent: #ffe14d;
+        --blue: #8ab4f8;
+        --green: #5fbf77;
+        --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
+        --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        --r-sm: 4px;
+        --r-md: 8px;
+        --r-lg: 12px;
+      }
 
-  *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; scroll-padding-top: 76px; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--sans);
-    font-size: 16px;
-    line-height: 1.6;
-    -webkit-font-smoothing: antialiased;
-  }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      html {
+        scroll-behavior: smooth;
+        scroll-padding-top: 76px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: var(--sans);
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
 
-  a[href], button, summary, select, label[for], [role="tab"], [role="button"] {
-    cursor: pointer;
-  }
-  :disabled, [aria-disabled="true"] {
-    cursor: not-allowed;
-    opacity: 0.55;
-  }
+      a[href],
+      button,
+      summary,
+      select,
+      label[for],
+      [role="tab"],
+      [role="button"] {
+        cursor: pointer;
+      }
+      :disabled,
+      [aria-disabled="true"] {
+        cursor: not-allowed;
+        opacity: 0.55;
+      }
 
-  :focus-visible {
-    outline: 2px solid var(--blue);
-    outline-offset: 2px;
-  }
+      :focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
 
-  .skip-link {
-    position: fixed;
-    top: -100px;
-    left: 16px;
-    z-index: 200;
-    background: var(--accent);
-    color: var(--bg);
-    font-weight: 700;
-    font-size: 14px;
-    padding: 10px 16px;
-    border-radius: var(--r-md);
-    text-decoration: none;
-  }
-  .skip-link:focus { top: 12px; }
+      .skip-link {
+        position: fixed;
+        top: -100px;
+        left: 16px;
+        z-index: 200;
+        background: var(--accent);
+        color: var(--bg);
+        font-weight: 700;
+        font-size: 14px;
+        padding: 10px 16px;
+        border-radius: var(--r-md);
+        text-decoration: none;
+      }
+      .skip-link:focus {
+        top: 12px;
+      }
 
-  a { color: var(--blue); text-decoration: none; }
-  a:hover { text-decoration: underline; }
-  code, pre, kbd { font-family: var(--mono); }
-  code {
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-sm);
-    padding: 1px 6px;
-    font-size: 0.875em;
-    color: var(--fg);
-  }
-  pre {
-    margin: 0;
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-md);
-    padding: 14px 16px;
-    overflow-x: auto;
-    font-size: 13.5px;
-    line-height: 1.65;
-    color: var(--secondary);
-  }
-  pre code { background: none; border: none; padding: 0; font-size: inherit; color: inherit; }
+      a {
+        color: var(--blue);
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+      code,
+      pre,
+      kbd {
+        font-family: var(--mono);
+      }
+      code {
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-sm);
+        padding: 1px 6px;
+        font-size: 0.875em;
+        color: var(--fg);
+      }
+      pre {
+        margin: 0;
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-md);
+        padding: 14px 16px;
+        overflow-x: auto;
+        font-size: 13.5px;
+        line-height: 1.65;
+        color: var(--secondary);
+      }
+      pre code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: inherit;
+        color: inherit;
+      }
 
-  kbd {
-    display: inline-block;
-    background: var(--elevated);
-    border: 1px solid var(--border);
-    border-bottom-width: 2px;
-    border-radius: var(--r-sm);
-    padding: 1px 7px;
-    font-size: 12px;
-    color: var(--fg);
-  }
+      kbd {
+        display: inline-block;
+        background: var(--elevated);
+        border: 1px solid var(--border);
+        border-bottom-width: 2px;
+        border-radius: var(--r-sm);
+        padding: 1px 7px;
+        font-size: 12px;
+        color: var(--fg);
+      }
 
-  /* Mobile top bar (< 960px) */
-  .mobile-header {
-    display: none;
-    position: sticky;
-    top: 0;
-    z-index: 100;
-    background: var(--bg);
-    border-bottom: 1px solid var(--border-subtle);
-    padding: 10px 16px;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-  .mobile-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-weight: 800;
-    font-size: 18px;
-    color: var(--fg);
-    text-decoration: none;
-    min-height: 44px;
-  }
-  .mobile-brand:hover { text-decoration: none; }
-  .mobile-brand .dot { color: var(--accent); }
-  .mobile-actions { display: flex; align-items: center; gap: 8px; }
-  .menu-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    min-width: 44px;
-    padding: 0 14px;
-    background: var(--panel);
-    color: var(--fg);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .menu-btn:hover { background: var(--elevated); }
-  .menu-btn:active { transform: translateY(1px); }
+      /* Mobile top bar (< 960px) */
+      .mobile-header {
+        display: none;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border-subtle);
+        padding: 10px 16px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .mobile-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 800;
+        font-size: 18px;
+        color: var(--fg);
+        text-decoration: none;
+        min-height: 44px;
+      }
+      .mobile-brand:hover {
+        text-decoration: none;
+      }
+      .mobile-brand .dot {
+        color: var(--accent);
+      }
+      .mobile-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .menu-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 14px;
+        background: var(--panel);
+        color: var(--fg);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        font-family: var(--sans);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .menu-btn:hover {
+        background: var(--elevated);
+      }
+      .menu-btn:active {
+        transform: translateY(1px);
+      }
 
-  .mobile-drawer {
-    display: none;
-    background: var(--panel);
-    border-bottom: 1px solid var(--border);
-    padding: 12px 16px 20px;
-  }
-  .mobile-drawer.open { display: block; }
-  .mobile-drawer-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 6px;
-  }
-  .mobile-drawer a {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 8px 12px;
-    border-radius: var(--r-md);
-    color: var(--secondary);
-    font-size: 14px;
-    background: var(--bg);
-    border: 1px solid var(--border-subtle);
-  }
-  .mobile-drawer a:hover {
-    color: var(--fg);
-    border-color: var(--border);
-    text-decoration: none;
-  }
+      .mobile-drawer {
+        display: none;
+        background: var(--panel);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 16px 20px;
+      }
+      .mobile-drawer.open {
+        display: block;
+      }
+      .mobile-drawer-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+        gap: 6px;
+      }
+      .mobile-drawer a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: var(--r-md);
+        color: var(--secondary);
+        font-size: 14px;
+        background: var(--bg);
+        border: 1px solid var(--border-subtle);
+      }
+      .mobile-drawer a:hover {
+        color: var(--fg);
+        border-color: var(--border);
+        text-decoration: none;
+      }
 
-  /* Page layout */
-  .shell {
-    display: flex;
-    max-width: 1320px;
-    margin: 0 auto;
-    min-height: 100vh;
-  }
+      /* Page layout */
+      .shell {
+        display: flex;
+        max-width: 1320px;
+        margin: 0 auto;
+        min-height: 100vh;
+      }
 
-  nav.sidebar {
-    position: sticky;
-    top: 0;
-    align-self: flex-start;
-    flex-shrink: 0;
-    width: 240px;
-    max-height: 100vh;
-    overflow-y: auto;
-    padding: 28px 18px 40px;
-    border-right: 1px solid var(--border-subtle);
-  }
-  .side-brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 800;
-    font-size: 20px;
-    color: var(--fg);
-    margin-bottom: 6px;
-  }
-  .side-brand:hover { text-decoration: none; }
-  .side-brand .dot { color: var(--accent); }
-  .side-tagline {
-    font-size: 13px;
-    color: var(--muted);
-    margin: 0 0 16px;
-    line-height: 1.45;
-  }
-  .side-group {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--muted);
-    margin: 18px 0 6px 8px;
-  }
-  nav.sidebar ul { list-style: none; margin: 0; padding: 0; }
-  nav.sidebar li a {
-    display: flex;
-    align-items: center;
-    min-height: 36px;
-    padding: 5px 10px;
-    margin: 2px 0;
-    border-radius: var(--r-sm);
-    font-size: 14px;
-    color: var(--secondary);
-    border-left: 2px solid transparent;
-  }
-  nav.sidebar li a:hover {
-    color: var(--fg);
-    background: var(--panel);
-    text-decoration: none;
-  }
-  nav.sidebar li a[aria-current="location"] {
-    color: var(--fg);
-    background: var(--panel);
-    border-left-color: var(--accent);
-    font-weight: 600;
-  }
+      nav.sidebar {
+        position: sticky;
+        top: 0;
+        align-self: flex-start;
+        flex-shrink: 0;
+        width: 240px;
+        max-height: 100vh;
+        overflow-y: auto;
+        padding: 28px 18px 40px;
+        border-right: 1px solid var(--border-subtle);
+      }
+      .side-brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 800;
+        font-size: 20px;
+        color: var(--fg);
+        margin-bottom: 6px;
+      }
+      .side-brand:hover {
+        text-decoration: none;
+      }
+      .side-brand .dot {
+        color: var(--accent);
+      }
+      .side-tagline {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 0 0 16px;
+        line-height: 1.45;
+      }
+      .side-group {
+        font-family: var(--mono);
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        margin: 18px 0 6px 8px;
+      }
+      nav.sidebar ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+      }
+      nav.sidebar li a {
+        display: flex;
+        align-items: center;
+        min-height: 36px;
+        padding: 5px 10px;
+        margin: 2px 0;
+        border-radius: var(--r-sm);
+        font-size: 14px;
+        color: var(--secondary);
+        border-left: 2px solid transparent;
+      }
+      nav.sidebar li a:hover {
+        color: var(--fg);
+        background: var(--panel);
+        text-decoration: none;
+      }
+      nav.sidebar li a[aria-current="location"] {
+        color: var(--fg);
+        background: var(--panel);
+        border-left-color: var(--accent);
+        font-weight: 600;
+      }
 
-  main {
-    flex: 1;
-    min-width: 0;
-    padding: 40px clamp(20px, 4vw, 56px) 96px;
-  }
+      main {
+        flex: 1;
+        min-width: 0;
+        padding: 40px clamp(20px, 4vw, 56px) 96px;
+      }
 
-  /* Buttons */
-  .btn-row { display: flex; flex-wrap: wrap; gap: 12px; margin: 22px 0 0; }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 44px;
-    padding: 10px 18px;
-    border-radius: var(--r-md);
-    font-family: var(--sans);
-    font-size: 14.5px;
-    font-weight: 600;
-    border: 1px solid transparent;
-    text-decoration: none;
-    transition: background-color 0.14s ease, border-color 0.14s ease;
-  }
-  .btn:hover { text-decoration: none; }
-  .btn:active { transform: translateY(1px); }
-  .btn-primary {
-    background: var(--accent);
-    color: var(--bg);
-    border-color: var(--accent);
-  }
-  .btn-primary:hover { background: #F5D53B; }
-  .btn-secondary {
-    background: var(--panel);
-    color: var(--fg);
-    border-color: var(--border);
-  }
-  .btn-secondary:hover { background: var(--elevated); border-color: var(--border-strong); }
+      /* Buttons */
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 22px 0 0;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 44px;
+        padding: 10px 18px;
+        border-radius: var(--r-md);
+        font-family: var(--sans);
+        font-size: 14.5px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        text-decoration: none;
+        transition:
+          background-color 0.14s ease,
+          border-color 0.14s ease;
+      }
+      .btn:hover {
+        text-decoration: none;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn-primary {
+        background: var(--accent);
+        color: var(--bg);
+        border-color: var(--accent);
+      }
+      .btn-primary:hover {
+        background: #f5d53b;
+      }
+      .btn-secondary {
+        background: var(--panel);
+        color: var(--fg);
+        border-color: var(--border);
+      }
+      .btn-secondary:hover {
+        background: var(--elevated);
+        border-color: var(--border-strong);
+      }
 
-  .gh-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-height: 40px;
-    padding: 6px 12px;
-    border-radius: var(--r-md);
-    background: var(--panel);
-    border: 1px solid var(--border);
-    color: var(--fg);
-    font-family: var(--mono);
-    font-size: 12.5px;
-    margin-bottom: 12px;
-  }
-  .gh-link:hover { background: var(--elevated); text-decoration: none; }
-  .gh-star-icon { color: var(--accent); }
-  .gh-stars {
-    color: var(--secondary);
-    border-left: 1px solid var(--border-subtle);
-    padding-left: 8px;
-  }
-  .gh-stars[hidden] { display: none; }
+      .gh-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 40px;
+        padding: 6px 12px;
+        border-radius: var(--r-md);
+        background: var(--panel);
+        border: 1px solid var(--border);
+        color: var(--fg);
+        font-family: var(--mono);
+        font-size: 12.5px;
+        margin-bottom: 12px;
+      }
+      .gh-link:hover {
+        background: var(--elevated);
+        text-decoration: none;
+      }
+      .gh-star-icon {
+        color: var(--accent);
+      }
+      .gh-stars {
+        color: var(--secondary);
+        border-left: 1px solid var(--border-subtle);
+        padding-left: 8px;
+      }
+      .gh-stars[hidden] {
+        display: none;
+      }
 
-  /* Hero: asymmetric 2-column split */
-  .hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-    gap: clamp(24px, 4vw, 48px);
-    align-items: start;
-    padding-bottom: 48px;
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  h1 {
-    font-size: clamp(2rem, 3.6vw, 2.85rem);
-    line-height: 1.12;
-    letter-spacing: -0.025em;
-    margin: 0 0 16px;
-    font-weight: 800;
-    color: var(--fg);
-  }
-  h1 .dot { color: var(--accent); }
-  .hero-lead {
-    font-size: clamp(1rem, 1.35vw, 1.125rem);
-    color: var(--secondary);
-    margin: 0 0 14px;
-    max-width: 58ch;
-  }
-  .hero-sub {
-    font-size: 14.5px;
-    color: var(--muted);
-    margin: 0 0 10px;
-    max-width: 58ch;
-  }
-  .hero-install {
-    margin-top: 22px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    padding: 8px 10px 8px 14px;
-    max-width: 460px;
-  }
-  .hero-install code {
-    background: none;
-    border: none;
-    padding: 0;
-    font-size: 13.5px;
-    color: var(--fg);
-    overflow-x: auto;
-    white-space: nowrap;
-  }
-  .copy-btn {
-    flex-shrink: 0;
-    min-height: 36px;
-    padding: 6px 12px;
-    border-radius: var(--r-sm);
-    border: 1px solid var(--border);
-    background: var(--elevated);
-    color: var(--fg);
-    font-family: var(--mono);
-    font-size: 12px;
-    font-weight: 600;
-  }
-  .copy-btn:hover { border-color: var(--border-strong); background: #22222C; }
-  .copy-btn:active { transform: translateY(1px); }
+      /* Hero: asymmetric 2-column split */
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: clamp(24px, 4vw, 48px);
+        align-items: start;
+        padding-bottom: 48px;
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      h1 {
+        font-size: clamp(2rem, 3.6vw, 2.85rem);
+        line-height: 1.12;
+        letter-spacing: -0.025em;
+        margin: 0 0 16px;
+        font-weight: 800;
+        color: var(--fg);
+      }
+      h1 .dot {
+        color: var(--accent);
+      }
+      .hero-lead {
+        font-size: clamp(1rem, 1.35vw, 1.125rem);
+        color: var(--secondary);
+        margin: 0 0 14px;
+        max-width: 58ch;
+      }
+      .hero-sub {
+        font-size: 14.5px;
+        color: var(--muted);
+        margin: 0 0 10px;
+        max-width: 58ch;
+      }
+      .hero-install {
+        margin-top: 22px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--r-md);
+        padding: 8px 10px 8px 14px;
+        max-width: 460px;
+      }
+      .hero-install code {
+        background: none;
+        border: none;
+        padding: 0;
+        font-size: 13.5px;
+        color: var(--fg);
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      .copy-btn {
+        flex-shrink: 0;
+        min-height: 36px;
+        padding: 6px 12px;
+        border-radius: var(--r-sm);
+        border: 1px solid var(--border);
+        background: var(--elevated);
+        color: var(--fg);
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+      }
+      .copy-btn:hover {
+        border-color: var(--border-strong);
+        background: #22222c;
+      }
+      .copy-btn:active {
+        transform: translateY(1px);
+      }
 
-  .media-frame {
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-lg);
-    overflow: hidden;
-  }
-  .media-frame video,
-  .media-frame img {
-    display: block;
-    width: 100%;
-    height: auto;
-  }
-  .media-caption {
-    padding: 12px 16px;
-    font-size: 13px;
-    color: var(--muted);
-    border-top: 1px solid var(--border-subtle);
-    margin: 0;
-  }
+      .media-frame {
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+      }
+      .media-frame video,
+      .media-frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .media-caption {
+        padding: 12px 16px;
+        font-size: 13px;
+        color: var(--muted);
+        border-top: 1px solid var(--border-subtle);
+        margin: 0;
+      }
 
-  /* Sections */
-  section {
-    padding-top: 56px;
-  }
-  h2 {
-    font-size: clamp(1.35rem, 2.2vw, 1.75rem);
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-    margin: 0 0 12px;
-    color: var(--fg);
-    font-weight: 700;
-  }
-  h3 {
-    font-size: 1.05rem;
-    line-height: 1.3;
-    margin: 28px 0 8px;
-    color: var(--fg);
-    font-weight: 650;
-  }
-  p { color: var(--secondary); margin: 0 0 14px; max-width: 72ch; }
-  ul, ol { color: var(--secondary); padding-left: 22px; margin: 0 0 16px; max-width: 72ch; }
-  li { margin-bottom: 8px; }
-  li strong, p strong { color: var(--fg); }
+      /* Sections */
+      section {
+        padding-top: 56px;
+      }
+      h2 {
+        font-size: clamp(1.35rem, 2.2vw, 1.75rem);
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        margin: 0 0 12px;
+        color: var(--fg);
+        font-weight: 700;
+      }
+      h3 {
+        font-size: 1.05rem;
+        line-height: 1.3;
+        margin: 28px 0 8px;
+        color: var(--fg);
+        font-weight: 650;
+      }
+      p {
+        color: var(--secondary);
+        margin: 0 0 14px;
+        max-width: 72ch;
+      }
+      ul,
+      ol {
+        color: var(--secondary);
+        padding-left: 22px;
+        margin: 0 0 16px;
+        max-width: 72ch;
+      }
+      li {
+        margin-bottom: 8px;
+      }
+      li strong,
+      p strong {
+        color: var(--fg);
+      }
 
-  .section-intro {
-    font-size: 15.5px;
-    color: var(--muted);
-    margin-bottom: 24px;
-    max-width: 68ch;
-  }
+      .section-intro {
+        font-size: 15.5px;
+        color: var(--muted);
+        margin-bottom: 24px;
+        max-width: 68ch;
+      }
 
-  /* Interactive Demo Tabs */
-  .tablist {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-bottom: 18px;
-    border-bottom: 1px solid var(--border-subtle);
-    padding-bottom: 12px;
-  }
-  .tab-btn {
-    min-height: 44px;
-    padding: 8px 16px;
-    border-radius: var(--r-md);
-    border: 1px solid var(--border-subtle);
-    background: var(--panel);
-    color: var(--secondary);
-    font-family: var(--sans);
-    font-size: 14px;
-    font-weight: 600;
-  }
-  .tab-btn:hover { color: var(--fg); border-color: var(--border); }
-  .tab-btn[aria-selected="true"] {
-    background: var(--elevated);
-    color: var(--fg);
-    border-color: var(--accent);
-  }
-  .demo-panel[hidden] { display: none; }
-  .demo-split {
-    display: grid;
-    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-    gap: 24px;
-    align-items: start;
-  }
-  .demo-meta h3 { margin-top: 0; }
-  .code-block-wrap { position: relative; margin: 12px 0 16px; }
-  .code-block-wrap .copy-btn {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    min-height: 32px;
-    padding: 4px 10px;
-  }
-  .code-block-wrap pre { padding-right: 84px; }
+      /* Interactive Demo Tabs */
+      .tablist {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 18px;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 12px;
+      }
+      .tab-btn {
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: var(--r-md);
+        border: 1px solid var(--border-subtle);
+        background: var(--panel);
+        color: var(--secondary);
+        font-family: var(--sans);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tab-btn:hover {
+        color: var(--fg);
+        border-color: var(--border);
+      }
+      .tab-btn[aria-selected="true"] {
+        background: var(--elevated);
+        color: var(--fg);
+        border-color: var(--accent);
+      }
+      .demo-panel[hidden] {
+        display: none;
+      }
+      .demo-split {
+        display: grid;
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+      }
+      .demo-meta h3 {
+        margin-top: 0;
+      }
+      .code-block-wrap {
+        position: relative;
+        margin: 12px 0 16px;
+      }
+      .code-block-wrap .copy-btn {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        min-height: 32px;
+        padding: 4px 10px;
+      }
+      .code-block-wrap pre {
+        padding-right: 84px;
+      }
 
-  /* Live Editor Section */
-  .editor-stage {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    overflow: hidden;
-    margin: 20px 0 28px;
-  }
-  .editor-stage-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 16px;
-    background: var(--elevated);
-    border-bottom: 1px solid var(--border-subtle);
-  }
-  .editor-stage-title {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-family: var(--mono);
-    font-size: 13px;
-    color: var(--fg);
-    font-weight: 600;
-  }
-  .editor-stage-viewport {
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16 / 10;
-    min-height: 360px;
-    background: var(--bg);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .editor-stage-viewport iframe {
-    width: 100%;
-    height: 100%;
-    border: 0;
-    display: block;
-  }
-  .editor-launcher {
-    text-align: center;
-    padding: 32px 24px;
-    max-width: 520px;
-  }
-  .editor-launcher p { margin: 0 auto 18px; color: var(--muted); font-size: 14.5px; }
-  .editor-loading {
-    color: var(--secondary);
-    font-family: var(--mono);
-    font-size: 13.5px;
-    padding: 24px;
-  }
+      /* Live Editor Section */
+      .editor-stage {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: var(--r-lg);
+        overflow: hidden;
+        margin: 20px 0 28px;
+      }
+      .editor-stage-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 16px;
+        background: var(--elevated);
+        border-bottom: 1px solid var(--border-subtle);
+      }
+      .editor-stage-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--mono);
+        font-size: 13px;
+        color: var(--fg);
+        font-weight: 600;
+      }
+      .editor-stage-viewport {
+        position: relative;
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        min-height: 360px;
+        background: var(--bg);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .editor-stage-viewport iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        display: block;
+      }
+      .editor-launcher {
+        text-align: center;
+        padding: 32px 24px;
+        max-width: 520px;
+      }
+      .editor-launcher p {
+        margin: 0 auto 18px;
+        color: var(--muted);
+        font-size: 14.5px;
+      }
+      .editor-loading {
+        color: var(--secondary);
+        font-family: var(--mono);
+        font-size: 13.5px;
+        padding: 24px;
+      }
 
-  /* Two-column editorial feature matrix (replaces uniform card grid) */
-  .feature-rows {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 36px;
-    margin-top: 20px;
-  }
-  .feature-item {
-    padding-top: 16px;
-    border-top: 1px solid var(--border-subtle);
-  }
-  .feature-item h3 { margin: 0 0 6px; font-size: 1rem; }
-  .feature-item p { font-size: 14.5px; color: var(--muted); margin: 0; }
+      /* Two-column editorial feature matrix (replaces uniform card grid) */
+      .feature-rows {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px 36px;
+        margin-top: 20px;
+      }
+      .feature-item {
+        padding-top: 16px;
+        border-top: 1px solid var(--border-subtle);
+      }
+      .feature-item h3 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+      }
+      .feature-item p {
+        font-size: 14.5px;
+        color: var(--muted);
+        margin: 0;
+      }
 
-  /* Pipeline strip */
-  .pipeline {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    margin: 18px 0 22px;
-    font-family: var(--mono);
-    font-size: 13px;
-  }
-  .pipeline-step {
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-sm);
-    padding: 6px 12px;
-    color: var(--fg);
-  }
-  .pipeline-arrow { color: var(--muted); }
+      /* Pipeline strip */
+      .pipeline {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin: 18px 0 22px;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+      .pipeline-step {
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-sm);
+        padding: 6px 12px;
+        color: var(--fg);
+      }
+      .pipeline-arrow {
+        color: var(--muted);
+      }
 
-  /* Callout note */
-  .callout {
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-left: 3px solid var(--accent);
-    border-radius: 0 var(--r-md) var(--r-md) 0;
-    padding: 14px 18px;
-    margin: 18px 0;
-    font-size: 14.5px;
-    color: var(--secondary);
-    max-width: 72ch;
-  }
-  .callout strong { color: var(--fg); }
+      /* Callout note */
+      .callout {
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-left: 3px solid var(--accent);
+        border-radius: 0 var(--r-md) var(--r-md) 0;
+        padding: 14px 18px;
+        margin: 18px 0;
+        font-size: 14.5px;
+        color: var(--secondary);
+        max-width: 72ch;
+      }
+      .callout strong {
+        color: var(--fg);
+      }
 
-  /* Component taxonomy columns */
-  .comp-groups {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px;
-    margin: 18px 0;
-  }
-  .comp-group {
-    background: var(--panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-md);
-    padding: 18px 20px;
-  }
-  .comp-group h3 {
-    margin: 0 0 12px;
-    font-size: 14px;
-    font-family: var(--mono);
-    color: var(--accent);
-  }
-  .comp-list { list-style: none; padding: 0; margin: 0; }
-  .comp-list li {
-    padding: 7px 0;
-    border-top: 1px solid var(--border-subtle);
-    font-size: 14px;
-    color: var(--muted);
-    margin: 0;
-  }
-  .comp-list li:first-child { border-top: none; padding-top: 0; }
-  .comp-list code { color: var(--fg); font-weight: 600; margin-right: 6px; }
+      /* Component taxonomy columns */
+      .comp-groups {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        margin: 18px 0;
+      }
+      .comp-group {
+        background: var(--panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-md);
+        padding: 18px 20px;
+      }
+      .comp-group h3 {
+        margin: 0 0 12px;
+        font-size: 14px;
+        font-family: var(--mono);
+        color: var(--accent);
+      }
+      .comp-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+      }
+      .comp-list li {
+        padding: 7px 0;
+        border-top: 1px solid var(--border-subtle);
+        font-size: 14px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .comp-list li:first-child {
+        border-top: none;
+        padding-top: 0;
+      }
+      .comp-list code {
+        color: var(--fg);
+        font-weight: 600;
+        margin-right: 6px;
+      }
 
-  /* Tables */
-  .table-wrap {
-    width: 100%;
-    overflow-x: auto;
-    margin: 14px 0 22px;
-    border: 1px solid var(--border-subtle);
-    border-radius: var(--r-md);
-    background: var(--panel);
-  }
-  table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 14px;
-  }
-  th {
-    text-align: left;
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--muted);
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border-subtle);
-    background: var(--elevated);
-  }
-  td {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border-subtle);
-    color: var(--secondary);
-    vertical-align: top;
-  }
-  tr:last-child td { border-bottom: none; }
-  td:first-child {
-    font-family: var(--mono);
-    color: var(--fg);
-    white-space: nowrap;
-    font-size: 13px;
-  }
-  td em { color: var(--fg); font-style: normal; }
+      /* Tables */
+      .table-wrap {
+        width: 100%;
+        overflow-x: auto;
+        margin: 14px 0 22px;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-md);
+        background: var(--panel);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font-size: 14px;
+      }
+      th {
+        text-align: left;
+        font-family: var(--mono);
+        font-size: 12px;
+        color: var(--muted);
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border-subtle);
+        background: var(--elevated);
+      }
+      td {
+        padding: 10px 14px;
+        border-bottom: 1px solid var(--border-subtle);
+        color: var(--secondary);
+        vertical-align: top;
+      }
+      tr:last-child td {
+        border-bottom: none;
+      }
+      td:first-child {
+        font-family: var(--mono);
+        color: var(--fg);
+        white-space: nowrap;
+        font-size: 13px;
+      }
+      td em {
+        color: var(--fg);
+        font-style: normal;
+      }
 
-  /* Footer */
-  footer {
-    margin-top: 72px;
-    padding-top: 24px;
-    border-top: 1px solid var(--border-subtle);
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    gap: 16px;
-    font-size: 13.5px;
-    color: var(--muted);
-  }
-  .footer-links { display: flex; flex-wrap: wrap; gap: 18px; }
+      /* Footer */
+      footer {
+        margin-top: 72px;
+        padding-top: 24px;
+        border-top: 1px solid var(--border-subtle);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 13.5px;
+        color: var(--muted);
+      }
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+      }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
 
-  /* Tablet breakpoint (<= 1040px) */
-  @media (max-width: 1040px) {
-    .hero { grid-template-columns: 1fr; }
-    .demo-split { grid-template-columns: 1fr; }
-    .comp-groups { grid-template-columns: 1fr; }
-  }
+      /* Tablet breakpoint (<= 1040px) */
+      @media (max-width: 1040px) {
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        .demo-split {
+          grid-template-columns: 1fr;
+        }
+        .comp-groups {
+          grid-template-columns: 1fr;
+        }
+      }
 
-  /* Mobile / narrow breakpoint (<= 880px) */
-  @media (max-width: 880px) {
-    .mobile-header { display: flex; }
-    nav.sidebar { display: none; }
-    .shell { display: block; }
-    main { padding: 24px 16px 64px; }
-    section { padding-top: 40px; }
-    .feature-rows { grid-template-columns: 1fr; gap: 16px; }
-    .editor-stage-viewport { aspect-ratio: 4 / 3; min-height: 280px; }
-    td:first-child { white-space: normal; }
-  }
+      /* Mobile / narrow breakpoint (<= 880px) */
+      @media (max-width: 880px) {
+        .mobile-header {
+          display: flex;
+        }
+        nav.sidebar {
+          display: none;
+        }
+        .shell {
+          display: block;
+        }
+        main {
+          padding: 24px 16px 64px;
+        }
+        section {
+          padding-top: 40px;
+        }
+        .feature-rows {
+          grid-template-columns: 1fr;
+          gap: 16px;
+        }
+        .editor-stage-viewport {
+          aspect-ratio: 4 / 3;
+          min-height: 280px;
+        }
+        td:first-child {
+          white-space: normal;
+        }
+      }
 
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { transition-duration: 0.01ms !important; }
-  }
-</style>
-</head>
-<body>
-<a class="skip-link" href="#main-content">Skip to main content</a>
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+        *,
+        *::before,
+        *::after {
+          transition-duration: 0.01ms !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
 
-<header class="mobile-header">
-  <a class="mobile-brand" href="#top">
-    <img src="./assets/clipyk-logo.svg" alt="" width="24" height="24" />
-    <span>clipyk<span class="dot">.</span></span>
-  </a>
-  <div class="mobile-actions">
-    <a class="btn btn-primary" href="./editor.html" style="min-height:44px;padding:0 12px;font-size:13px;">Web Editor</a>
-    <button type="button" class="menu-btn" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-drawer">Menu</button>
-  </div>
-</header>
-
-<nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation">
-  <div class="mobile-drawer-grid">
-    <a href="#demos">Demos</a>
-    <a href="#editor">Web Editor</a>
-    <a href="#features">Capabilities</a>
-    <a href="#install">Install</a>
-    <a href="#quickstart">Quick Start</a>
-    <a href="#pipeline">Pipeline</a>
-    <a href="#components">18 Components</a>
-    <a href="#ve-agent">Agent CLI (ve)</a>
-    <a href="#flags">produce Flags</a>
-    <a href="#analyze">NLE Exports</a>
-    <a href="#publish">Publish</a>
-    <a href="#config">Config &amp; Privacy</a>
-  </div>
-</nav>
-
-<div class="shell" id="top">
-  <nav class="sidebar" aria-label="Documentation navigation">
-    <a class="side-brand" href="#top">
-      <img src="./assets/clipyk-logo.svg" alt="" width="26" height="26" />
-      <span>clipyk<span class="dot">.</span></span>
-    </a>
-    <p class="side-tagline">Local-first CLI video producer, motion graphics engine, and web editor.</p>
-    <a class="gh-link" href="https://github.com/itsyasirkhandev/clipyk">
-      <span class="gh-star-icon" aria-hidden="true">&#9733;</span>
-      <span>GitHub</span>
-      <span class="gh-stars" hidden></span>
-    </a>
-
-    <div class="side-group">Product</div>
-    <ul>
-      <li><a href="#demos">New Demos</a></li>
-      <li><a href="#editor">Live Web Editor</a></li>
-      <li><a href="#features">Full Capabilities</a></li>
-    </ul>
-
-    <div class="side-group">Start</div>
-    <ul>
-      <li><a href="#install">Install &amp; Setup</a></li>
-      <li><a href="#quickstart">Quick Start</a></li>
-      <li><a href="#pipeline">How It Works</a></li>
-    </ul>
-
-    <div class="side-group">Reference</div>
-    <ul>
-      <li><a href="#components">18 Scene Components</a></li>
-      <li><a href="#layouts">Layouts</a></li>
-      <li><a href="#ve-agent">Agent CLI (ve) &amp; .motion</a></li>
-      <li><a href="#flags">produce Flags</a></li>
-      <li><a href="#analyze">analyze (NLE Exports)</a></li>
-      <li><a href="#publish">publish (Postiz)</a></li>
-      <li><a href="#keybinds">Editor Keybinds</a></li>
-      <li><a href="#config">Config, Telemetry &amp; License</a></li>
-    </ul>
-  </nav>
-
-  <main id="main-content">
-    <div class="hero">
-      <div>
-        <h1>Raw footage in. Finished video out, locally<span class="dot">.</span></h1>
-        <p class="hero-lead"><strong>clipyk</strong> (CLI alias <code>ve</code>) turns talking-head takes and screen recordings into edited videos: silence and filler cuts, word-timed kinetic captions, face-aware framing, 18 code-rendered graphic components, 3D isometric diagrams, a native <code>.motion</code> DSL, and a direct-manipulation web editor.</p>
-        <p class="hero-sub">Transcription (whisper.cpp, or opt-in remote Whisper/Groq) and native FFmpeg rendering run on your machine with Remotion Studio parity. Network calls happen only when you opt into LLM planning or self-hosted Postiz publishing.</p>
-
-        <div class="btn-row">
-          <a class="btn btn-primary" href="./editor.html">Open live web editor</a>
-          <a class="btn btn-secondary" href="#demos">Watch new demos</a>
-          <a class="btn btn-secondary" href="https://github.com/itsyasirkhandev/clipyk">View source on GitHub</a>
-        </div>
-
-        <div class="hero-install">
-          <code id="install-cmd">npm install -g clipyk &amp;&amp; clipyk setup</code>
-          <button type="button" class="copy-btn" data-copy="npm install -g clipyk && clipyk setup">Copy</button>
-        </div>
+    <header class="mobile-header">
+      <a class="mobile-brand" href="#top">
+        <img src="./assets/clipyk-logo.svg" alt="" width="24" height="24" />
+        <span>clipyk<span class="dot">.</span></span>
+      </a>
+      <div class="mobile-actions">
+        <a
+          class="btn btn-primary"
+          href="./editor.html"
+          style="min-height: 44px; padding: 0 12px; font-size: 13px"
+          >Web Editor</a
+        >
+        <button
+          type="button"
+          class="menu-btn"
+          id="mobile-menu-btn"
+          aria-expanded="false"
+          aria-controls="mobile-drawer"
+        >
+          Menu
+        </button>
       </div>
+    </header>
 
-      <div class="media-frame">
-        <video src="./assets/demo.mp4" width="1520" height="1460" autoplay muted loop playsinline controls preload="metadata"
-               aria-label="Before and after comparison: raw talking-head take beside the video produced by clipyk"></video>
-        <p class="media-caption">Left: raw take. Right: <code>clipyk produce</code> output with cuts, face-aware framing, word-timed captions, and code-rendered graphics. Starts muted; use the player controls to unmute or pause.</p>
+    <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation">
+      <div class="mobile-drawer-grid">
+        <a href="#demos">Demos</a>
+        <a href="#editor">Web Editor</a>
+        <a href="#features">Capabilities</a>
+        <a href="#install">Install</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#pipeline">Pipeline</a>
+        <a href="#components">18 Components</a>
+        <a href="#ve-agent">Agent CLI (ve)</a>
+        <a href="#flags">produce Flags</a>
+        <a href="#analyze">NLE Exports</a>
+        <a href="#publish">Publish</a>
+        <a href="#config">Config &amp; Privacy</a>
       </div>
-    </div>
+    </nav>
 
-    <section id="demos" aria-labelledby="demos-heading">
-      <h2 id="demos-heading">Product demos</h2>
-      <p class="section-intro">Every output below was rendered directly by the <code>clipyk</code> / <code>ve</code> CLI with zero external video editors.</p>
+    <div class="shell" id="top">
+      <nav class="sidebar" aria-label="Documentation navigation">
+        <a class="side-brand" href="#top">
+          <img src="./assets/clipyk-logo.svg" alt="" width="26" height="26" />
+          <span>clipyk<span class="dot">.</span></span>
+        </a>
+        <p class="side-tagline">
+          Local-first CLI video producer, motion graphics engine, and web editor.
+        </p>
+        <a class="gh-link" href="https://github.com/itsyasirkhandev/clipyk">
+          <span class="gh-star-icon" aria-hidden="true">&#9733;</span>
+          <span>GitHub</span>
+          <span class="gh-stars" hidden></span>
+        </a>
 
-      <div class="tablist" role="tablist" aria-label="Product demo switcher">
-        <button type="button" class="tab-btn" role="tab" id="tab-diagram" aria-selected="true" aria-controls="panel-diagram">3D Isometric Diagrams</button>
-        <button type="button" class="tab-btn" role="tab" id="tab-motion" aria-selected="false" aria-controls="panel-motion" tabindex="-1">Native .motion DSL + SFX</button>
-        <button type="button" class="tab-btn" role="tab" id="tab-cli" aria-selected="false" aria-controls="panel-cli" tabindex="-1">CLI Pipeline Output</button>
-      </div>
+        <div class="side-group">Product</div>
+        <ul>
+          <li><a href="#demos">New Demos</a></li>
+          <li><a href="#editor">Live Web Editor</a></li>
+          <li><a href="#features">Full Capabilities</a></li>
+        </ul>
 
-      <div class="demo-panel" role="tabpanel" id="panel-diagram" aria-labelledby="tab-diagram">
-        <div class="demo-split">
-          <div class="media-frame">
-            <video src="./assets/diagram-demo.mp4" poster="./assets/diagram-preview.png" width="1280" height="720" muted loop playsinline controls preload="metadata"
-                   aria-label="Animated 3D isometric technical architecture diagram rendered by ve diagram"></video>
-            <p class="media-caption">Rendered from <code>fixtures/call-router-diagram.json</code> via <code>ve diagram</code>. Animated isometric nodes, signal pulses, callout chips, and confidence HUD.</p>
+        <div class="side-group">Start</div>
+        <ul>
+          <li><a href="#install">Install &amp; Setup</a></li>
+          <li><a href="#quickstart">Quick Start</a></li>
+          <li><a href="#pipeline">How It Works</a></li>
+        </ul>
+
+        <div class="side-group">Reference</div>
+        <ul>
+          <li><a href="#components">18 Scene Components</a></li>
+          <li><a href="#layouts">Layouts</a></li>
+          <li><a href="#ve-agent">Agent CLI (ve) &amp; .motion</a></li>
+          <li><a href="#flags">produce Flags</a></li>
+          <li><a href="#analyze">analyze (NLE Exports)</a></li>
+          <li><a href="#publish">publish (Postiz)</a></li>
+          <li><a href="#keybinds">Editor Keybinds</a></li>
+          <li><a href="#config">Config, Telemetry &amp; License</a></li>
+        </ul>
+      </nav>
+
+      <main id="main-content">
+        <div class="hero">
+          <div>
+            <h1>Raw footage in. Finished video out, locally<span class="dot">.</span></h1>
+            <p class="hero-lead">
+              <strong>clipyk</strong> (CLI alias <code>ve</code>) turns talking-head takes and
+              screen recordings into edited videos: silence and filler cuts, word-timed kinetic
+              captions, face-aware framing, 18 code-rendered graphic components, 3D isometric
+              diagrams, a native <code>.motion</code> DSL, and a direct-manipulation web editor.
+            </p>
+            <p class="hero-sub">
+              Transcription (whisper.cpp, or opt-in remote Whisper/Groq) and browserless native
+              rendering (FFmpeg, Takumi Rust JSX/Tailwind, Skia Canvas, Pretext, and WebCodecs) run
+              locally on your machine. Network calls happen only when you opt into LLM planning or
+              self-hosted Postiz publishing.
+            </p>
+
+            <div class="btn-row">
+              <a class="btn btn-primary" href="./editor.html">Open live web editor</a>
+              <a class="btn btn-secondary" href="#demos">Watch new demos</a>
+              <a class="btn btn-secondary" href="https://github.com/itsyasirkhandev/clipyk"
+                >View source on GitHub</a
+              >
+            </div>
+
+            <div class="hero-install">
+              <code id="install-cmd">npm install -g clipyk &amp;&amp; clipyk setup</code>
+              <button
+                type="button"
+                class="copy-btn"
+                data-copy="npm install -g clipyk && clipyk setup"
+              >
+                Copy
+              </button>
+            </div>
           </div>
-          <div class="demo-meta">
-            <h3>3D animated architecture diagrams from JSON</h3>
-            <p>Render dark-mode isometric technical diagrams standalone with <code>ve diagram</code>, or place them inside any video timeline using the <code>IsometricDiagram</code> scene component.</p>
-            <div class="code-block-wrap">
-              <pre><code>ve diagram fixtures/call-router-diagram.json \
+
+          <div class="media-frame">
+            <video
+              src="./assets/demo.mp4"
+              width="1520"
+              height="1460"
+              autoplay
+              muted
+              loop
+              playsinline
+              controls
+              preload="metadata"
+              aria-label="Before and after comparison: raw talking-head take beside the video produced by clipyk"
+            ></video>
+            <p class="media-caption">
+              Left: raw take. Right: <code>clipyk produce</code> output with cuts, face-aware
+              framing, word-timed captions, and code-rendered graphics. Starts muted; use the player
+              controls to unmute or pause.
+            </p>
+          </div>
+        </div>
+
+        <section id="demos" aria-labelledby="demos-heading">
+          <h2 id="demos-heading">Product demos</h2>
+          <p class="section-intro">
+            Every output below was rendered directly by the <code>clipyk</code> /
+            <code>ve</code> CLI with zero external video editors.
+          </p>
+
+          <div class="tablist" role="tablist" aria-label="Product demo switcher">
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-diagram"
+              aria-selected="true"
+              aria-controls="panel-diagram"
+            >
+              3D Isometric Diagrams
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-motion"
+              aria-selected="false"
+              aria-controls="panel-motion"
+              tabindex="-1"
+            >
+              Native .motion DSL + SFX
+            </button>
+            <button
+              type="button"
+              class="tab-btn"
+              role="tab"
+              id="tab-cli"
+              aria-selected="false"
+              aria-controls="panel-cli"
+              tabindex="-1"
+            >
+              CLI Pipeline Output
+            </button>
+          </div>
+
+          <div class="demo-panel" role="tabpanel" id="panel-diagram" aria-labelledby="tab-diagram">
+            <div class="demo-split">
+              <div class="media-frame">
+                <video
+                  src="./assets/diagram-demo.mp4"
+                  poster="./assets/diagram-preview.png"
+                  width="1280"
+                  height="720"
+                  muted
+                  loop
+                  playsinline
+                  controls
+                  preload="metadata"
+                  aria-label="Animated 3D isometric technical architecture diagram rendered by ve diagram"
+                ></video>
+                <p class="media-caption">
+                  Rendered from <code>fixtures/call-router-diagram.json</code> via
+                  <code>ve diagram</code>. Animated isometric nodes, signal pulses, callout chips,
+                  and confidence HUD.
+                </p>
+              </div>
+              <div class="demo-meta">
+                <h3>3D animated architecture diagrams from JSON</h3>
+                <p>
+                  Render dark-mode isometric technical diagrams standalone with
+                  <code>ve diagram</code>, or place them inside any video timeline using the
+                  <code>IsometricDiagram</code> scene component.
+                </p>
+                <div class="code-block-wrap">
+                  <pre><code>ve diagram fixtures/call-router-diagram.json \
   --preview-png diagram-preview.png \
   -o diagram-demo.mp4</code></pre>
-              <button type="button" class="copy-btn" data-copy="ve diagram fixtures/call-router-diagram.json --preview-png diagram-preview.png -o diagram-demo.mp4">Copy</button>
+                  <button
+                    type="button"
+                    class="copy-btn"
+                    data-copy="ve diagram fixtures/call-router-diagram.json --preview-png diagram-preview.png -o diagram-demo.mp4"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <ul>
+                  <li>Declarative JSON spec for nodes, edges, animated packets, and callouts.</li>
+                  <li>Outputs both a static PNG check frame and an animated MP4.</li>
+                  <li>Validated against Zod schemas before a single frame renders.</li>
+                </ul>
+              </div>
             </div>
-            <ul>
-              <li>Declarative JSON spec for nodes, edges, animated packets, and callouts.</li>
-              <li>Outputs both a static PNG check frame and an animated MP4.</li>
-              <li>Validated against Zod schemas before a single frame renders.</li>
-            </ul>
           </div>
-        </div>
-      </div>
 
-      <div class="demo-panel" role="tabpanel" id="panel-motion" aria-labelledby="tab-motion" hidden>
-        <div class="demo-split">
-          <div class="media-frame">
-            <video src="./assets/motion-demo.mp4" width="1280" height="720" muted loop playsinline controls preload="metadata"
-                   aria-label="Motion graphic rendered from a .motion DSL file with procedural sound effects"></video>
-            <p class="media-caption">Rendered with <code>ve motion render</code> using native Canvas and FFmpeg. Includes synthesized 48 kHz procedural SFX (<code>whoosh</code>, <code>hit</code>, <code>tick</code>, <code>boom</code>).</p>
-          </div>
-          <div class="demo-meta">
-            <h3>Declarative .motion DSL and procedural SFX</h3>
-            <p>Author flat, line-oriented motion graphics with keyframe tracks, 14 easing curves, theme color tokens, and synthesized WAV sound effects. Render H.264 MP4 or transparent ProRes 4444 (<code>--alpha</code>) overlays.</p>
-            <div class="code-block-wrap">
-              <pre><code>ve motion check intro.motion
+          <div
+            class="demo-panel"
+            role="tabpanel"
+            id="panel-motion"
+            aria-labelledby="tab-motion"
+            hidden
+          >
+            <div class="demo-split">
+              <div class="media-frame">
+                <video
+                  src="./assets/motion-demo.mp4"
+                  width="1280"
+                  height="720"
+                  muted
+                  loop
+                  playsinline
+                  controls
+                  preload="metadata"
+                  aria-label="Motion graphic rendered from a .motion DSL file with procedural sound effects"
+                ></video>
+                <p class="media-caption">
+                  Rendered with <code>ve motion render</code> using native Canvas and FFmpeg.
+                  Includes synthesized 48 kHz procedural SFX (<code>whoosh</code>, <code>hit</code>,
+                  <code>tick</code>, <code>boom</code>).
+                </p>
+              </div>
+              <div class="demo-meta">
+                <h3>Declarative .motion DSL and procedural SFX</h3>
+                <p>
+                  Author flat, line-oriented motion graphics with keyframe tracks, 14 easing curves,
+                  theme color tokens, and synthesized WAV sound effects. Render H.264 MP4 or
+                  transparent ProRes 4444 (<code>--alpha</code>) overlays.
+                </p>
+                <div class="code-block-wrap">
+                  <pre><code>ve motion check intro.motion
 ve motion sheet intro.motion -o sheet.png --frames 8
 ve motion render intro.motion --alpha -o intro.mov</code></pre>
-              <button type="button" class="copy-btn" data-copy="ve motion check intro.motion&#10;ve motion sheet intro.motion -o sheet.png --frames 8&#10;ve motion render intro.motion --alpha -o intro.mov">Copy</button>
-            </div>
-            <div class="media-frame" style="margin-top:14px;">
-              <img src="./assets/motion-sheet.png" alt="Timestamped 8-frame contact sheet generated by ve motion sheet" width="1280" height="360" loading="lazy" />
-              <p class="media-caption">Contact sheet produced by <code>ve motion sheet</code> for visual verification before rendering.</p>
+                  <button
+                    type="button"
+                    class="copy-btn"
+                    data-copy="ve motion check intro.motion&#10;ve motion sheet intro.motion -o sheet.png --frames 8&#10;ve motion render intro.motion --alpha -o intro.mov"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <div class="media-frame" style="margin-top: 14px">
+                  <img
+                    src="./assets/motion-sheet.png"
+                    alt="Timestamped 8-frame contact sheet generated by ve motion sheet"
+                    width="1280"
+                    height="360"
+                    loading="lazy"
+                  />
+                  <p class="media-caption">
+                    Contact sheet produced by <code>ve motion sheet</code> for visual verification
+                    before rendering.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
 
-      <div class="demo-panel" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" hidden>
-        <div class="demo-split">
-          <div class="media-frame">
-            <img src="./assets/render-example.png" alt="Terminal output of clipyk produce showing transcription, silence thresholds, face detection, cut report, and render progress" width="1710" height="1199" loading="lazy" />
-            <p class="media-caption">Real terminal run of <code>clipyk produce</code>: every stage prints measured values, cut reasons, and render progress, and writes a permanent <code>report.txt</code>.</p>
-          </div>
-          <div class="demo-meta">
-            <h3>Transparent CLI with interactive wizard</h3>
-            <p>Run <code>clipyk</code> with no arguments to open an interactive menu and file picker, or pass explicit flags for repeatable scripts and AI agent pipelines.</p>
-            <div class="code-block-wrap">
-              <pre><code># Full run: cut, captions, LLM graphics, SFX, audio enhance
+          <div class="demo-panel" role="tabpanel" id="panel-cli" aria-labelledby="tab-cli" hidden>
+            <div class="demo-split">
+              <div class="media-frame">
+                <img
+                  src="./assets/render-example.png"
+                  alt="Terminal output of clipyk produce showing transcription, silence thresholds, face detection, cut report, and render progress"
+                  width="1710"
+                  height="1199"
+                  loading="lazy"
+                />
+                <p class="media-caption">
+                  Real terminal run of <code>clipyk produce</code>: every stage prints measured
+                  values, cut reasons, and render progress, and writes a permanent
+                  <code>report.txt</code>.
+                </p>
+              </div>
+              <div class="demo-meta">
+                <h3>Transparent CLI with interactive wizard</h3>
+                <p>
+                  Run <code>clipyk</code> with no arguments to open an interactive menu and file
+                  picker, or pass explicit flags for repeatable scripts and AI agent pipelines.
+                </p>
+                <div class="code-block-wrap">
+                  <pre><code># Full run: cut, captions, LLM graphics, SFX, audio enhance
 clipyk produce raw.mp4 --produce --sfx --audio-enhance studio -o out.mp4
 
 # Review cuts and graphics in the web editor before rendering
 clipyk produce raw.mp4 --produce --review</code></pre>
-              <button type="button" class="copy-btn" data-copy="clipyk produce raw.mp4 --produce --sfx --audio-enhance studio -o out.mp4">Copy</button>
-            </div>
-            <ul>
-              <li>Content-hashed work directories (<code>.clipyk/&lt;name&gt;-&lt;hash&gt;</code>) make re-runs near-instant.</li>
-              <li><code>clipyk doctor</code> checks every prerequisite and prints the exact fix for anything missing.</li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="editor" aria-labelledby="editor-heading">
-      <h2 id="editor-heading">The actual web editor</h2>
-      <p class="section-intro">Launch locally over any workdir with <code>clipyk edit</code>, or pack a single self-contained HTML file with <code>bun run build:standalone</code> that streams local videos straight from disk with no server.</p>
-
-      <div class="editor-stage">
-        <div class="editor-stage-bar">
-          <span class="editor-stage-title">
-            <img src="./assets/clipyk-logo.svg" alt="" width="18" height="18" />
-            <span>clipyk standalone web editor (preloaded demo project)</span>
-          </span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" class="copy-btn" id="load-editor-btn">Load interactive preview</button>
-            <a class="copy-btn" href="./editor.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;">Open full-screen</a>
-          </div>
-        </div>
-        <div class="editor-stage-viewport" id="editor-viewport">
-          <div class="editor-launcher" id="editor-launcher">
-            <p>This loads the real <code>apps/editor</code> React build bundled via <code>bun run build:standalone</code> with a real talking-head demo timeline, synced captions, scenes, and embedded preview proxy. You can drag elements, scrub the timeline, inspect cuts, edit captions, or open your own local video from disk.</p>
-            <div class="btn-row" style="justify-content:center;margin-top:0;">
-              <button type="button" class="btn btn-primary" id="load-editor-cta">Load live editor here</button>
-              <a class="btn btn-secondary" href="./editor.html" target="_blank" rel="noopener">Open in new tab</a>
+                  <button
+                    type="button"
+                    class="copy-btn"
+                    data-copy="clipyk produce raw.mp4 --produce --sfx --audio-enhance studio -o out.mp4"
+                  >
+                    Copy
+                  </button>
+                </div>
+                <ul>
+                  <li>
+                    Content-hashed work directories (<code>.clipyk/&lt;name&gt;-&lt;hash&gt;</code>)
+                    make re-runs near-instant.
+                  </li>
+                  <li>
+                    <code>clipyk doctor</code> checks every prerequisite and prints the exact fix
+                    for anything missing.
+                  </li>
+                </ul>
+              </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <div class="feature-rows">
-        <div class="feature-item">
-          <h3>Direct manipulation canvas</h3>
-          <p>Click to select, drag to move, use corner handles to resize, and double-click caption words to retype in place. Zoom the preview 25% to 800% with ⌘+scroll without altering layout geometry.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Multi-lane timeline and marker chips</h3>
-          <p>Every silence, pause, filler, and retake cut appears as a labeled chip above the ruler. Click a chip to restore it as a KEPT block, or right-click to dismiss a false retake across future re-produces. Split any take or scene at the playhead with <kbd>⌘B</kbd>.</p>
-        </div>
-        <div class="feature-item">
-          <h3>SFX diamond lane and per-take audio</h3>
-          <p>Drag planned sound effects to retime, swap sounds from the bundled or custom pack, audition with Hear it, and set per-placement gain. Adjust per-take volume from 0% to 400% for uneven folder runs.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Live color grading and .cube LUTs</h3>
-          <p>Pick a parametric preset (<code>talking-head</code>, <code>teal-orange</code>, <code>filmic-fade</code>, <code>cwa</code>, <code>punchy</code>, <code>mono</code>) with live exposure, temperature, saturation, and contrast sliders, or apply a <code>.cube</code> LUT from <code>~/.clipyk/luts</code>.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Spatial frame-pinned feedback</h3>
-          <p>Pin review notes directly onto any frame or graphic element to save an annotated PNG (<code>feedback/&lt;id&gt;.png</code>). Inspect and resolve comments from the CLI with <code>ve feedback list</code> and <code>ve feedback resolve</code>.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Cover, YouTube, Publish, and Library panels</h3>
-          <p>Regenerate cover headlines and frames in seconds, review YouTube SEO packs and AI thumbnails, search Iconify logos and recolor SVGs in the Overlay Library, and schedule multi-platform Postiz posts directly from the top bar.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Background chunk render and fast export</h3>
-          <p>Render directly from the editor with live progress, elapsed time, and token/cost logs. Background chunk pipelining and native FFmpeg fast export keep 1:1 parity for cuts, LUTs, SFX, and screen-focus overrides.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Word-anchored overrides that survive re-runs</h3>
-          <p>Every edit saves to <code>overrides.json</code>, which the producer never overwrites. Re-running <code>clipyk produce</code> re-plans the video while keeping your edits anchored to the words they were made against.</p>
-        </div>
-      </div>
-    </section>
+        <section id="editor" aria-labelledby="editor-heading">
+          <h2 id="editor-heading">The actual web editor</h2>
+          <p class="section-intro">
+            Launch locally over any workdir with <code>clipyk edit</code>, or pack a single
+            self-contained HTML file with <code>bun run build:standalone</code> that streams local
+            videos straight from disk with no server.
+          </p>
 
-    <section id="features" aria-labelledby="features-heading">
-      <h2 id="features-heading">Features beyond basic auto-captions</h2>
-      <p class="section-intro">Capabilities built into <code>clipyk</code> and <code>ve</code> for talking-head videos, software demos, and deterministic AI agent pipelines.</p>
+          <div class="editor-stage">
+            <div class="editor-stage-bar">
+              <span class="editor-stage-title">
+                <img src="./assets/clipyk-logo.svg" alt="" width="18" height="18" />
+                <span>clipyk standalone web editor (preloaded demo project)</span>
+              </span>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap">
+                <button type="button" class="copy-btn" id="load-editor-btn">
+                  Load interactive preview
+                </button>
+                <a
+                  class="copy-btn"
+                  href="./editor.html"
+                  target="_blank"
+                  rel="noopener"
+                  style="display: inline-flex; align-items: center"
+                  >Open full-screen</a
+                >
+              </div>
+            </div>
+            <div class="editor-stage-viewport" id="editor-viewport">
+              <div class="editor-launcher" id="editor-launcher">
+                <p>
+                  This loads the real <code>apps/editor</code> React build bundled via
+                  <code>bun run build:standalone</code> with a real talking-head demo timeline,
+                  synced captions, scenes, and embedded preview proxy. You can drag elements, scrub
+                  the timeline, inspect cuts, edit captions, or open your own local video from disk.
+                </p>
+                <div class="btn-row" style="justify-content: center; margin-top: 0">
+                  <button type="button" class="btn btn-primary" id="load-editor-cta">
+                    Load live editor here
+                  </button>
+                  <a class="btn btn-secondary" href="./editor.html" target="_blank" rel="noopener"
+                    >Open in new tab</a
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
 
-      <div class="feature-rows">
-        <div class="feature-item">
-          <h3>Screen Taste Director and screen-audit</h3>
-          <p>Pass <code>--screen-taste</code> (and optionally <code>--instructions GUIDE.md</code>) to combine OCR and LLM planning for screen-recording zooms, click spotlights, and contextual blur. Run <code>ve screen-audit</code> to verify focus regions stay stationary from start to end before rendering.</p>
-        </div>
-        <div class="feature-item">
-          <h3>OCR secret and PII redaction</h3>
-          <p>Scan screen recordings with <code>--redact</code> and <code>--redact-pii</code> to automatically blur, pixelate, or cover exposed API keys, tokens, emails, IPs, and custom strings (<code>--redact-text</code>, <code>--redact-pattern</code>).</p>
-        </div>
-        <div class="feature-item">
-          <h3>Timestamp-locked transcripts and RTL captions</h3>
-          <p>Transcript repairs and transliterations (such as Urdu to Roman Urdu) anchor to an immutable <code>transcript.asr.json</code> baseline with drift checks, so caption word highlights never desync. Choose from 5 caption themes (<code>default</code>, <code>founder</code>, <code>punch</code>, <code>boxed</code>, <code>minimal</code>) plus semantic phrase choreography (<code>--choreograph-captions</code>) and right-to-left layout for Urdu, Arabic, and Hebrew.</p>
-        </div>
-        <div class="feature-item">
-          <h3>GCC-PHAT audio sync and mastering</h3>
-          <p>Align external mic recordings against camera scratch audio with <code>ve sync</code>, master speech with deterministic denoise, EQ, de-ess, and EBU R128 loudness normalization (<code>ve audio --preset studio</code> or <code>--audio-enhance studio</code>), or roundtrip via <code>clipyk separate</code> and <code>combine</code>.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Highlight clipping and blooper markers</h3>
-          <p>Extract the single strongest sentence-snapped window from long recordings with <code>--clip 60</code>. Say a trigger word on camera (<code>--blooper-marker blooper</code>) to cut flubbed takes back to the start of the spoiled sentence and automatically collapse consecutive retakes.</p>
-        </div>
-        <div class="feature-item">
-          <h3>Local or remote Whisper transcription</h3>
-          <p>Default transcription runs locally via <code>whisper.cpp</code> (<code>small.en</code>, <code>base.en</code>, <code>medium.en</code>, or any GGML fine-tune in <code>~/.clipyk/models</code>). On slower CPUs, point <code>CLIPYK_WHISPER_URL</code> at Groq or a self-hosted OpenAI-compatible server, or use <code>ve transcribe --groq --json</code> with auto-chunking over 24 MB.</p>
-        </div>
-      </div>
-    </section>
+          <div class="feature-rows">
+            <div class="feature-item">
+              <h3>Direct manipulation canvas</h3>
+              <p>
+                Click to select, drag to move, use corner handles to resize, and double-click
+                caption words to retype in place. Zoom the preview 25% to 800% with ⌘+scroll without
+                altering layout geometry.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Multi-lane timeline and marker chips</h3>
+              <p>
+                Every silence, pause, filler, and retake cut appears as a labeled chip above the
+                ruler. Click a chip to restore it as a KEPT block, or right-click to dismiss a false
+                retake across future re-produces. Split any take or scene at the playhead with
+                <kbd>⌘B</kbd>.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>SFX diamond lane and per-take audio</h3>
+              <p>
+                Drag planned sound effects to retime, swap sounds from the bundled or custom pack,
+                audition with Hear it, and set per-placement gain. Adjust per-take volume from 0% to
+                400% for uneven folder runs.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Live color grading and .cube LUTs</h3>
+              <p>
+                Pick a parametric preset (<code>talking-head</code>, <code>teal-orange</code>,
+                <code>filmic-fade</code>, <code>cwa</code>, <code>punchy</code>, <code>mono</code>)
+                with live exposure, temperature, saturation, and contrast sliders, or apply a
+                <code>.cube</code> LUT from <code>~/.clipyk/luts</code>.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Spatial frame-pinned feedback</h3>
+              <p>
+                Pin review notes directly onto any frame or graphic element to save an annotated PNG
+                (<code>feedback/&lt;id&gt;.png</code>). Inspect and resolve comments from the CLI
+                with <code>ve feedback list</code> and <code>ve feedback resolve</code>.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Cover, YouTube, Publish, and Library panels</h3>
+              <p>
+                Regenerate cover headlines and frames in seconds, review YouTube SEO packs and AI
+                thumbnails, search Iconify logos and recolor SVGs in the Overlay Library, and
+                schedule multi-platform Postiz posts directly from the top bar.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Background chunk render and fast export</h3>
+              <p>
+                Render directly from the editor with live progress, elapsed time, and token/cost
+                logs. Background chunk pipelining and native FFmpeg fast export keep 1:1 parity for
+                cuts, LUTs, SFX, and screen-focus overrides.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Word-anchored overrides that survive re-runs</h3>
+              <p>
+                Every edit saves to <code>overrides.json</code>, which the producer never
+                overwrites. Re-running <code>clipyk produce</code> re-plans the video while keeping
+                your edits anchored to the words they were made against.
+              </p>
+            </div>
+          </div>
+        </section>
 
-    <section id="install" aria-labelledby="install-heading">
-      <h2 id="install-heading">Install and setup</h2>
-      <p>Works on macOS, Linux, and Windows (plain PowerShell, no WSL, no admin rights). Prerequisite: Node 22 or newer from <a href="https://nodejs.org">nodejs.org</a>.</p>
-      <div class="code-block-wrap">
-        <pre><code>npm install -g clipyk
+        <section id="features" aria-labelledby="features-heading">
+          <h2 id="features-heading">Features beyond basic auto-captions</h2>
+          <p class="section-intro">
+            Capabilities built into <code>clipyk</code> and <code>ve</code> for talking-head videos,
+            software demos, and deterministic AI agent pipelines.
+          </p>
+
+          <div class="feature-rows">
+            <div class="feature-item">
+              <h3>Screen Taste Director and screen-audit</h3>
+              <p>
+                Pass <code>--screen-taste</code> (and optionally
+                <code>--instructions GUIDE.md</code>) to combine OCR and LLM planning for
+                screen-recording zooms, click spotlights, and contextual blur. Run
+                <code>ve screen-audit</code> to verify focus regions stay stationary from start to
+                end before rendering.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>OCR secret and PII redaction</h3>
+              <p>
+                Scan screen recordings with <code>--redact</code> and <code>--redact-pii</code> to
+                automatically blur, pixelate, or cover exposed API keys, tokens, emails, IPs, and
+                custom strings (<code>--redact-text</code>, <code>--redact-pattern</code>).
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Timestamp-locked transcripts and RTL captions</h3>
+              <p>
+                Transcript repairs and transliterations (such as Urdu to Roman Urdu) anchor to an
+                immutable <code>transcript.asr.json</code> baseline with drift checks, so caption
+                word highlights never desync. Choose from 5 caption themes (<code>default</code>,
+                <code>founder</code>, <code>punch</code>, <code>boxed</code>, <code>minimal</code>)
+                plus semantic phrase choreography (<code>--choreograph-captions</code>) and
+                right-to-left layout for Urdu, Arabic, and Hebrew.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>GCC-PHAT audio sync and mastering</h3>
+              <p>
+                Align external mic recordings against camera scratch audio with
+                <code>ve sync</code>, master speech with deterministic denoise, EQ, de-ess, and EBU
+                R128 loudness normalization (<code>ve audio --preset studio</code> or
+                <code>--audio-enhance studio</code>), or roundtrip via
+                <code>clipyk separate</code> and <code>combine</code>.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Highlight clipping and blooper markers</h3>
+              <p>
+                Extract the single strongest sentence-snapped window from long recordings with
+                <code>--clip 60</code>. Say a trigger word on camera (<code
+                  >--blooper-marker blooper</code
+                >) to cut flubbed takes back to the start of the spoiled sentence and automatically
+                collapse consecutive retakes.
+              </p>
+            </div>
+            <div class="feature-item">
+              <h3>Local or remote Whisper transcription</h3>
+              <p>
+                Default transcription runs locally via
+                <code>whisper.cpp</code> (<code>small.en</code>, <code>base.en</code>,
+                <code>medium.en</code>, or any GGML fine-tune in <code>~/.clipyk/models</code>). On
+                slower CPUs, point <code>CLIPYK_WHISPER_URL</code> at Groq or a self-hosted
+                OpenAI-compatible server, or use <code>ve transcribe --groq --json</code> with
+                auto-chunking over 24 MB.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section id="install" aria-labelledby="install-heading">
+          <h2 id="install-heading">Install and setup</h2>
+          <p>
+            Works on macOS, Linux, and Windows (plain PowerShell, no WSL, no admin rights).
+            Prerequisite: Node 22 or newer from <a href="https://nodejs.org">nodejs.org</a>.
+          </p>
+          <div class="code-block-wrap">
+            <pre><code>npm install -g clipyk
 clipyk setup</code></pre>
-        <button type="button" class="copy-btn" data-copy="npm install -g clipyk&#10;clipyk setup">Copy</button>
-      </div>
-      <p><code>clipyk setup</code> installs into <code>~/.clipyk</code>: a static <a href="https://ffmpeg.org">ffmpeg</a> build, prebuilt <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a> (<code>whisper-cli</code>), and the <code>small.en</code> model (~466 MB). It asks before downloading, verifies checksums, skips binaries already on your PATH, and writes paths to <code>~/.clipyk/config.json</code>. Uninstall with <code>npm rm -g clipyk</code> and deleting <code>~/.clipyk</code>.</p>
-      <p>For <code>--produce</code> graphics planning, setup detects a logged-in Google Antigravity CLI (<code>agy</code>) or Claude Code CLI automatically, or stores a <code>GEMINI_API_KEY</code> or <code>ANTHROPIC_API_KEY</code>. Cuts and captions work offline without any LLM provider.</p>
-      <div class="callout">
-        <strong>Health check:</strong> run <code>clipyk doctor</code> at any time to check ffmpeg, ffprobe, whisper-cli, models, browser/renderer, editor build, and LLM configuration.
-      </div>
-    </section>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy="npm install -g clipyk&#10;clipyk setup"
+            >
+              Copy
+            </button>
+          </div>
+          <p>
+            <code>clipyk setup</code> installs into <code>~/.clipyk</code>: a static
+            <a href="https://ffmpeg.org">ffmpeg</a> build, prebuilt
+            <a href="https://github.com/ggml-org/whisper.cpp">whisper.cpp</a>
+            (<code>whisper-cli</code>), and the <code>small.en</code> model (~466 MB). It asks
+            before downloading, verifies checksums, skips binaries already on your PATH, and writes
+            paths to <code>~/.clipyk/config.json</code>. Uninstall with
+            <code>npm rm -g clipyk</code> and deleting <code>~/.clipyk</code>.
+          </p>
+          <p>
+            For <code>--produce</code> graphics planning, setup detects a logged-in Google
+            Antigravity CLI (<code>agy</code>) or Claude Code CLI automatically, or stores a
+            <code>GEMINI_API_KEY</code> or <code>ANTHROPIC_API_KEY</code>. Cuts and captions work
+            offline without any LLM provider.
+          </p>
+          <div class="callout">
+            <strong>Health check:</strong> run <code>clipyk doctor</code> at any time to check
+            ffmpeg, ffprobe, whisper-cli, models, browser/renderer, editor build, and LLM
+            configuration.
+          </div>
+        </section>
 
-    <section id="quickstart" aria-labelledby="quickstart-heading">
-      <h2 id="quickstart-heading">Quick start recipes</h2>
-      <div class="code-block-wrap">
-        <pre><code># Full short: cut + captions + LLM graphics + cover image
+        <section id="quickstart" aria-labelledby="quickstart-heading">
+          <h2 id="quickstart-heading">Quick start recipes</h2>
+          <div class="code-block-wrap">
+            <pre><code># Full short: cut + captions + LLM graphics + cover image
 clipyk produce input.mp4 --produce --cover out.cover.jpg -o out.mp4
 
 # Cut and captions only (fully offline, zero LLM calls)
@@ -1016,204 +1491,585 @@ clipyk edit
 # Export NLE markers or a Premiere sequence without rendering
 clipyk analyze input.mp4 --format resolve-edl
 clipyk analyze input.mp4 --format premiere-project</code></pre>
-        <button type="button" class="copy-btn" data-copy="clipyk produce input.mp4 --produce --cover out.cover.jpg -o out.mp4">Copy</button>
-      </div>
-    </section>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy="clipyk produce input.mp4 --produce --cover out.cover.jpg -o out.mp4"
+            >
+              Copy
+            </button>
+          </div>
+        </section>
 
-    <section id="pipeline" aria-labelledby="pipeline-heading">
-      <h2 id="pipeline-heading">How the pipeline works</h2>
-      <div class="pipeline" aria-label="Pipeline stages">
-        <span class="pipeline-step">transcribe</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">repair</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">analyze</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">cut</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">captions</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">scenes &amp; sfx</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">verify</span><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
-        <span class="pipeline-step">render</span>
-      </div>
-      <ul>
-        <li><strong>Transcribe and repair:</strong> whisper.cpp produces word-level timestamps; an optional repair pass fixes near-homophone mishearings while locking timestamps against <code>transcript.asr.json</code>.</li>
-        <li><strong>Analyze and cut:</strong> measured noise floor and speech levels drive silence, filler, blooper, and retake cuts across 5 cleanup levels (<code>exact</code>, <code>light</code>, <code>standard</code>, <code>aggressive</code>, <code>tight</code>).</li>
-        <li><strong>Captions:</strong> word-timed kinetic captions route around platform safe areas, active graphics, and burned-in source text.</li>
-        <li><strong>Producer and verification:</strong> planned scenes validate against Zod schemas, check transcript grounding so numbers match what was spoken, and adjust layouts so heads are never cropped.</li>
-        <li><strong>Native FFmpeg render:</strong> fast native FFmpeg pipeline with Remotion Studio parity (<code>clipyk studio</code>), optional <code>--cover</code> JPEG, and content-hashed caching in <code>.clipyk/&lt;name&gt;-&lt;hash&gt;</code>.</li>
-      </ul>
-      <div class="callout">
-        <strong>LLM provider order and cost reporting:</strong> without <code>--llm</code>, clipyk checks <code>agy</code> (Google Antigravity CLI), then Claude Code CLI, then <code>GEMINI_API_KEY</code>, then <code>ANTHROPIC_API_KEY</code>. Calls are tiered between an editorial model and a fast model. Every run logs exact token counts and per-call breakdowns to <code>report.txt</code> and <code>usage.json</code>.
-      </div>
-    </section>
-
-    <section id="components" aria-labelledby="components-heading">
-      <h2 id="components-heading">18 Zod-typed scene components</h2>
-      <p class="section-intro">Every component carries a <code>whenToUse</code> contract, validates its props before rendering, fits inside platform-safe bounds on real copy, and stays editable in place inside <code>clipyk edit</code>.</p>
-
-      <div class="comp-groups">
-        <div class="comp-group">
-          <h3>Typography and callouts</h3>
-          <ul class="comp-list">
-            <li><code>TitleCard</code> Headline moment with eyebrow, title, stat highlight, and subtitle.</li>
-            <li><code>StatCard</code> Label and big number with optional caption and inverted emphasis.</li>
-            <li><code>RuleCard</code> Kicker and principle statement with optional struck counter-line.</li>
-            <li><code>StrikethroughReveal</code> Contrast lines with strike-through or check/cross verdicts.</li>
-            <li><code>BulletList</code> Enumerated points with optional kicker heading.</li>
+        <section id="pipeline" aria-labelledby="pipeline-heading">
+          <h2 id="pipeline-heading">How the pipeline works</h2>
+          <div class="pipeline" aria-label="Pipeline stages">
+            <span class="pipeline-step">transcribe</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">repair</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">analyze</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">cut</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">captions</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">scenes &amp; sfx</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">verify</span
+            ><span class="pipeline-arrow" aria-hidden="true">-&gt;</span>
+            <span class="pipeline-step">render</span>
+          </div>
+          <ul>
+            <li>
+              <strong>Transcribe and repair:</strong> whisper.cpp produces word-level timestamps; an
+              optional repair pass fixes near-homophone mishearings while locking timestamps against
+              <code>transcript.asr.json</code>.
+            </li>
+            <li>
+              <strong>Analyze and cut:</strong> measured noise floor and speech levels drive
+              silence, filler, blooper, and retake cuts across 5 cleanup levels (<code>exact</code>,
+              <code>light</code>, <code>standard</code>, <code>aggressive</code>,
+              <code>tight</code>).
+            </li>
+            <li>
+              <strong>Captions:</strong> word-timed kinetic captions route around platform safe
+              areas, active graphics, and burned-in source text.
+            </li>
+            <li>
+              <strong>Producer and verification:</strong> planned scenes validate against Zod
+              schemas, check transcript grounding so numbers match what was spoken, and adjust
+              layouts so heads are never cropped.
+            </li>
+            <li>
+              <strong>Native browserless render:</strong> fast FFmpeg + Takumi/Skia/WebCodecs
+              pipeline with <code>clipyk edit</code> visual review, optional
+              <code>--cover</code> JPEG, and content-hashed caching in
+              <code>.clipyk/&lt;name&gt;-&lt;hash&gt;</code>.
+            </li>
           </ul>
-        </div>
-        <div class="comp-group">
-          <h3>Technical and developer</h3>
-          <ul class="comp-list">
-            <li><code>CodeCard</code> Syntax-clean code snippet or before/after diff with add/remove highlights.</li>
-            <li><code>TerminalMock</code> Command and output mockup for CLI or agent walkthroughs.</li>
-            <li><code>KeyShortcut</code> Animated keyboard keycaps with action label and subtitle.</li>
-            <li><code>TechBadge</code> Brand callout pill with built-in icon or Iconify SVG logo.</li>
-            <li><code>ChatMock</code> Chat message exchange or single comment-CTA bubble.</li>
+          <div class="callout">
+            <strong>LLM provider order and cost reporting:</strong> without <code>--llm</code>,
+            clipyk checks <code>agy</code> (Google Antigravity CLI), then Claude Code CLI, then
+            <code>GEMINI_API_KEY</code>, then <code>ANTHROPIC_API_KEY</code>. Calls are tiered
+            between an editorial model and a fast model. Every run logs exact token counts and
+            per-call breakdowns to <code>report.txt</code> and <code>usage.json</code>.
+          </div>
+        </section>
+
+        <section id="components" aria-labelledby="components-heading">
+          <h2 id="components-heading">18 Zod-typed scene components</h2>
+          <p class="section-intro">
+            Every component carries a <code>whenToUse</code> contract, validates its props before
+            rendering, fits inside platform-safe bounds on real copy, and stays editable in place
+            inside <code>clipyk edit</code>.
+          </p>
+
+          <div class="comp-groups">
+            <div class="comp-group">
+              <h3>Typography and callouts</h3>
+              <ul class="comp-list">
+                <li>
+                  <code>TitleCard</code> Headline moment with eyebrow, title, stat highlight, and
+                  subtitle.
+                </li>
+                <li>
+                  <code>StatCard</code> Label and big number with optional caption and inverted
+                  emphasis.
+                </li>
+                <li>
+                  <code>RuleCard</code> Kicker and principle statement with optional struck
+                  counter-line.
+                </li>
+                <li>
+                  <code>StrikethroughReveal</code> Contrast lines with strike-through or check/cross
+                  verdicts.
+                </li>
+                <li><code>BulletList</code> Enumerated points with optional kicker heading.</li>
+              </ul>
+            </div>
+            <div class="comp-group">
+              <h3>Technical and developer</h3>
+              <ul class="comp-list">
+                <li>
+                  <code>CodeCard</code> Syntax-clean code snippet or before/after diff with
+                  add/remove highlights.
+                </li>
+                <li>
+                  <code>TerminalMock</code> Command and output mockup for CLI or agent walkthroughs.
+                </li>
+                <li>
+                  <code>KeyShortcut</code> Animated keyboard keycaps with action label and subtitle.
+                </li>
+                <li>
+                  <code>TechBadge</code> Brand callout pill with built-in icon or Iconify SVG logo.
+                </li>
+                <li><code>ChatMock</code> Chat message exchange or single comment-CTA bubble.</li>
+              </ul>
+            </div>
+            <div class="comp-group">
+              <h3>Data and architecture</h3>
+              <ul class="comp-list">
+                <li>
+                  <code>IsometricDiagram</code> Dark-mode animated 3D isometric architecture
+                  diagram.
+                </li>
+                <li>
+                  <code>FlowDiagram</code> Causal chain rendered as connected chips and arrows.
+                </li>
+                <li>
+                  <code>MetricChart</code> Animated bar or line chart with ticking value counter.
+                </li>
+                <li>
+                  <code>SplitCompare</code> Two-column Before vs After or Old vs New comparison.
+                </li>
+              </ul>
+            </div>
+            <div class="comp-group">
+              <h3>Status and screen media</h3>
+              <ul class="comp-list">
+                <li>
+                  <code>ValidationChecklist</code> Verification checklist with pass, fail, or
+                  pending states.
+                </li>
+                <li>
+                  <code>UploadProgress</code> Animated progress bar for uploads, builds, or deploys.
+                </li>
+                <li>
+                  <code>ScreenshotFrame</code> Framed screenshot with label chip and optional Ken
+                  Burns motion.
+                </li>
+                <li>
+                  <code>AnnotationSpotlight</code> Animated SVG box, arrow, or underline with dim
+                  spotlight over screen recordings.
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section id="layouts" aria-labelledby="layouts-heading">
+          <h2 id="layouts-heading">Framing layouts</h2>
+          <p>
+            Layouts position the video while the scene component stays readable. Portrait
+            (<code>9:16</code>), landscape (<code>16:9</code>), and <code>original</code> each adapt
+            their split axis to the frame.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Layout</th>
+                  <th>Arrangement</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>full-bleed</td>
+                  <td>Talking head or screen fills the frame.</td>
+                </tr>
+                <tr>
+                  <td>blurred-behind</td>
+                  <td>Blurred and dimmed video behind a centered graphic.</td>
+                </tr>
+                <tr>
+                  <td>video-top</td>
+                  <td>Video band on top, graphic below (portrait).</td>
+                </tr>
+                <tr>
+                  <td>pip-bubble</td>
+                  <td>Full graphic with speaker in an editable picture-in-picture bubble.</td>
+                </tr>
+                <tr>
+                  <td>graphic-only</td>
+                  <td>The graphic owns the entire frame.</td>
+                </tr>
+                <tr>
+                  <td>lower-third</td>
+                  <td>Full video with a broadcast lower-third card.</td>
+                </tr>
+                <tr>
+                  <td>split-left / split-right</td>
+                  <td>
+                    Video fills one half, graphic fills the other (landscape; stacks in portrait).
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="ve-agent" aria-labelledby="ve-agent-heading">
+          <h2 id="ve-agent-heading">
+            Deterministic agent CLI (<code>ve</code>) and <code>.motion</code> DSL
+          </h2>
+          <p class="section-intro">
+            Every command also runs under the <code>ve</code> alias. Pass <code>--no-llm</code> when
+            an external AI agent authors transcripts, cuts, scenes, screen plans, chapters, or
+            motion files directly.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Command</th>
+                  <th>Purpose</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>ve sync &lt;video&gt; &lt;audio&gt;</td>
+                  <td>
+                    Cross-correlate external audio against scratch audio (GCC-PHAT) and mux in sync.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve audio &lt;input&gt;</td>
+                  <td>
+                    Deterministic audio mastering: denoise, EQ, de-ess, and EBU R128 loudness (<code
+                      >--preset clean|studio|off</code
+                    >).
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve transcribe &lt;input&gt; --groq --json</td>
+                  <td>
+                    Groq Whisper (auto-chunked over 24 MB) emitting <code>workdir</code>, indexed
+                    <code>words</code>, and <code>cutCandidates</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve schema &lt;topic&gt; --json</td>
+                  <td>
+                    Print exact JSON schemas for <code>scenes</code>,
+                    <code>caption-choreography</code>, <code>sfx-plan</code>, and
+                    <code>screen-plan</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve diagram &lt;spec.json&gt;</td>
+                  <td>
+                    Render an animated 3D isometric diagram MP4 and optional
+                    <code>--preview-png</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve motion check|still|sheet|sound|render</td>
+                  <td>
+                    Validate <code>.motion</code> files, render preview stills/contact sheets,
+                    synthesize 48 kHz WAV SFX, or render MP4 / transparent ProRes 4444
+                    (<code>--alpha</code>).
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve iconify / ve iconify-fetch</td>
+                  <td>
+                    Search Iconify brand logos and download SVGs locally for scenes or overlays.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve screen-audit &lt;video&gt;</td>
+                  <td>
+                    Verify <code>screen-plan.json</code> focus cues stay stationary from START to
+                    END before rendering.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve feedback list / resolve</td>
+                  <td>
+                    List or resolve spatial frame-pinned review comments left in
+                    <code>ve edit</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>ve produce --no-llm --plan-only ...</td>
+                  <td>
+                    Write deterministic <code>render-props.json</code> from agent JSON inputs
+                    without rendering or calling an LLM.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="flags" aria-labelledby="flags-heading">
+          <h2 id="flags-heading">Key <code>produce</code> flags</h2>
+          <p>
+            Run <code>clipyk produce --help</code> for the complete flag reference, or inspect
+            <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md"
+              >docs/cli-commands.md</a
+            >.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Flag</th>
+                  <th>What it controls</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>--produce</td>
+                  <td>Enable LLM planning for title cards, motion graphics, and cover text.</td>
+                </tr>
+                <tr>
+                  <td>--clip &lt;seconds&gt;</td>
+                  <td>
+                    Extract and produce the single strongest sentence-snapped window from a long
+                    take.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--cleanup &lt;level&gt;</td>
+                  <td>
+                    <em>exact | light | standard | aggressive | tight</em> silence and filler
+                    removal.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--aspect &lt;ratio&gt;</td>
+                  <td><em>9:16</em> (default), <em>16:9</em>, or <em>original</em>.</td>
+                </tr>
+                <tr>
+                  <td>--resolution &lt;height&gt;</td>
+                  <td><em>1080</em> (default), <em>1440</em>, <em>2160</em>, or <em>auto</em>.</td>
+                </tr>
+                <tr>
+                  <td>--source-fit &lt;mode&gt;</td>
+                  <td>
+                    <em>cover</em> crops to fill; <em>contain</em> shows the full frame inset (ideal
+                    for screen recordings).
+                  </td>
+                </tr>
+                <tr>
+                  <td>--caption-theme &lt;preset&gt;</td>
+                  <td><em>default | founder | punch | boxed | minimal</em>.</td>
+                </tr>
+                <tr>
+                  <td>--choreograph-captions</td>
+                  <td>
+                    Group captions into semantic phrases (<em>hook, body, impact</em>) with word
+                    emphasis.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--audio-enhance &lt;preset&gt;</td>
+                  <td>
+                    <em>off</em> (default) | <em>clean</em> | <em>studio</em> speech mastering.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--color-grade &lt;look&gt;</td>
+                  <td>
+                    Preset (<em>talking-head | teal-orange | filmic-fade | cwa | punchy | mono</em>)
+                    or <code>.cube</code> LUT in <code>~/.clipyk/luts</code>.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--sfx / --sfx-level &lt;level&gt;</td>
+                  <td>
+                    Beat-synced sound effects: <em>subtle | normal | meme</em> (bundled CC0 pack
+                    plus <code>~/.clipyk/sfx</code>).
+                  </td>
+                </tr>
+                <tr>
+                  <td>--screen-taste / --instructions</td>
+                  <td>
+                    Screen Taste Director (LLM + OCR) for screen-recording zooms, spotlights, and
+                    contextual blur.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--redact / --redact-pii</td>
+                  <td>
+                    OCR scan to blur, pixelate, or cover API keys, secrets
+                    (<code>--redact-text</code>, <code>--redact-pattern</code>), and PII.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--blooper-marker &lt;word&gt;</td>
+                  <td>
+                    Spoken trigger word that cuts flubbed takes and collapses consecutive retakes.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--youtube / --portrait</td>
+                  <td>
+                    Generate SEO titles, description, tags (<code>.youtube.md</code>), and an AI
+                    thumbnail (<code>.thumbnail.png</code>).
+                  </td>
+                </tr>
+                <tr>
+                  <td>--cover / --cover-in-video</td>
+                  <td>
+                    Write a cover JPEG beside the video, and optionally overlay it on frame 1 until
+                    first speech.
+                  </td>
+                </tr>
+                <tr>
+                  <td>--review / --no-render</td>
+                  <td>Stop after planning and optionally open the web editor before rendering.</td>
+                </tr>
+                <tr>
+                  <td>--no-llm</td>
+                  <td>Disable all internal LLM calls for deterministic agent workflows.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="analyze" aria-labelledby="analyze-heading">
+          <h2 id="analyze-heading"><code>analyze</code>: export cuts to your own NLE</h2>
+          <p>
+            Run analysis without rendering or calling an LLM (<code
+              >clipyk analyze input.mp4 --format ...</code
+            >). Every marker is a labeled span covering the full cut window, plus kept pauses so
+            waveform gaps stay clear.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Format</th>
+                  <th>Target</th>
+                  <th>Notes</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>premiere-xml</td>
+                  <td>Premiere Pro</td>
+                  <td>Sequence and clip-anchored span markers that move with your razor cuts.</td>
+                </tr>
+                <tr>
+                  <td>premiere-project</td>
+                  <td>Premiere Pro (full)</td>
+                  <td>
+                    Full sequence with cuts already applied, camera keyframes, and sidecar
+                    <code>.srt</code> captions.
+                  </td>
+                </tr>
+                <tr>
+                  <td>resolve-edl</td>
+                  <td>DaVinci Resolve</td>
+                  <td>
+                    Color-coded markers (Blue silence, Sky pause, Yellow filler, Red retake,
+                    Lavender kept pause). Import via Timelines -&gt; Import -&gt; Timeline Markers
+                    from EDL.
+                  </td>
+                </tr>
+                <tr>
+                  <td>fcpxml</td>
+                  <td>Final Cut Pro</td>
+                  <td>Default format; import via File -&gt; Import -&gt; XML.</td>
+                </tr>
+                <tr>
+                  <td>cut-clip</td>
+                  <td>Direct cut MP4</td>
+                  <td>
+                    Source-resolution cut video plus <code>.words.json</code> timeline stamps
+                    without overlays.
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="publish" aria-labelledby="publish-heading">
+          <h2 id="publish-heading"><code>publish</code>: push to socials via self-hosted Postiz</h2>
+          <p>
+            <code>clipyk publish</code> uploads finished renders directly through your own
+            self-hosted <a href="https://postiz.com">Postiz</a> instance (configured via
+            <code>postizUrl</code> in <code>~/.clipyk/config.json</code> and
+            <code>CLIPYK_POSTIZ_API_KEY</code>).
+          </p>
+          <ul>
+            <li>
+              <strong>Fitted delivery encodes:</strong> builds and caches a 1080p ~10 Mbps
+              <code>+faststart</code> delivery encode (plus duration-fitted encodes for size-capped
+              platforms like Instagram) while leaving your master render untouched.
+            </li>
+            <li>
+              <strong>Preflight safety checks:</strong> checks platform duration caps (Threads 5:00,
+              TikTok 10:00, Instagram 15:00), prevents accidental double-posting without
+              <code>--force</code>, supports <code>--dry-run</code> and
+              <code>--at &lt;iso&gt;</code> scheduling, and defaults YouTube uploads to
+              <code>private</code>.
+            </li>
           </ul>
-        </div>
-        <div class="comp-group">
-          <h3>Data and architecture</h3>
-          <ul class="comp-list">
-            <li><code>IsometricDiagram</code> Dark-mode animated 3D isometric architecture diagram.</li>
-            <li><code>FlowDiagram</code> Causal chain rendered as connected chips and arrows.</li>
-            <li><code>MetricChart</code> Animated bar or line chart with ticking value counter.</li>
-            <li><code>SplitCompare</code> Two-column Before vs After or Old vs New comparison.</li>
-          </ul>
-        </div>
-        <div class="comp-group">
-          <h3>Status and screen media</h3>
-          <ul class="comp-list">
-            <li><code>ValidationChecklist</code> Verification checklist with pass, fail, or pending states.</li>
-            <li><code>UploadProgress</code> Animated progress bar for uploads, builds, or deploys.</li>
-            <li><code>ScreenshotFrame</code> Framed screenshot with label chip and optional Ken Burns motion.</li>
-            <li><code>AnnotationSpotlight</code> Animated SVG box, arrow, or underline with dim spotlight over screen recordings.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <section id="layouts" aria-labelledby="layouts-heading">
-      <h2 id="layouts-heading">Framing layouts</h2>
-      <p>Layouts position the video while the scene component stays readable. Portrait (<code>9:16</code>), landscape (<code>16:9</code>), and <code>original</code> each adapt their split axis to the frame.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Layout</th><th>Arrangement</th></tr></thead>
-          <tbody>
-            <tr><td>full-bleed</td><td>Talking head or screen fills the frame.</td></tr>
-            <tr><td>blurred-behind</td><td>Blurred and dimmed video behind a centered graphic.</td></tr>
-            <tr><td>video-top</td><td>Video band on top, graphic below (portrait).</td></tr>
-            <tr><td>pip-bubble</td><td>Full graphic with speaker in an editable picture-in-picture bubble.</td></tr>
-            <tr><td>graphic-only</td><td>The graphic owns the entire frame.</td></tr>
-            <tr><td>lower-third</td><td>Full video with a broadcast lower-third card.</td></tr>
-            <tr><td>split-left / split-right</td><td>Video fills one half, graphic fills the other (landscape; stacks in portrait).</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
+        <section id="keybinds" aria-labelledby="keybinds-heading">
+          <h2 id="keybinds-heading">Web editor keybinds</h2>
+          <p>Press <kbd>?</kbd> inside <code>clipyk edit</code> for the in-app cheat sheet.</p>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Shortcut</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>Space</td>
+                  <td>Play / pause preview</td>
+                </tr>
+                <tr>
+                  <td>J / K / L</td>
+                  <td>Reverse, pause, forward (tap again to speed up)</td>
+                </tr>
+                <tr>
+                  <td>Left / Right</td>
+                  <td>Step one frame back or forward</td>
+                </tr>
+                <tr>
+                  <td>⌘/Ctrl + Left / Right</td>
+                  <td>Jump to and select previous or next scene</td>
+                </tr>
+                <tr>
+                  <td>⌘/Ctrl + B</td>
+                  <td>Split scene or take at playhead</td>
+                </tr>
+                <tr>
+                  <td>Delete / Backspace</td>
+                  <td>Soft-delete selected scene (restorable from covering take)</td>
+                </tr>
+                <tr>
+                  <td>⌘/Ctrl + Z / ⇧Z</td>
+                  <td>Undo and redo</td>
+                </tr>
+                <tr>
+                  <td>⌘/Ctrl + S</td>
+                  <td>Save <code>overrides.json</code></td>
+                </tr>
+                <tr>
+                  <td>⌘/Ctrl + Scroll</td>
+                  <td>Zoom preview (25% to 800%) or zoom timeline</td>
+                </tr>
+                <tr>
+                  <td>Esc</td>
+                  <td>Clear selection or close active modal</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
 
-    <section id="ve-agent" aria-labelledby="ve-agent-heading">
-      <h2 id="ve-agent-heading">Deterministic agent CLI (<code>ve</code>) and <code>.motion</code> DSL</h2>
-      <p class="section-intro">Every command also runs under the <code>ve</code> alias. Pass <code>--no-llm</code> when an external AI agent authors transcripts, cuts, scenes, screen plans, chapters, or motion files directly.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Command</th><th>Purpose</th></tr></thead>
-          <tbody>
-            <tr><td>ve sync &lt;video&gt; &lt;audio&gt;</td><td>Cross-correlate external audio against scratch audio (GCC-PHAT) and mux in sync.</td></tr>
-            <tr><td>ve audio &lt;input&gt;</td><td>Deterministic audio mastering: denoise, EQ, de-ess, and EBU R128 loudness (<code>--preset clean|studio|off</code>).</td></tr>
-            <tr><td>ve transcribe &lt;input&gt; --groq --json</td><td>Groq Whisper (auto-chunked over 24 MB) emitting <code>workdir</code>, indexed <code>words</code>, and <code>cutCandidates</code>.</td></tr>
-            <tr><td>ve schema &lt;topic&gt; --json</td><td>Print exact JSON schemas for <code>scenes</code>, <code>caption-choreography</code>, <code>sfx-plan</code>, and <code>screen-plan</code>.</td></tr>
-            <tr><td>ve diagram &lt;spec.json&gt;</td><td>Render an animated 3D isometric diagram MP4 and optional <code>--preview-png</code>.</td></tr>
-            <tr><td>ve motion check|still|sheet|sound|render</td><td>Validate <code>.motion</code> files, render preview stills/contact sheets, synthesize 48 kHz WAV SFX, or render MP4 / transparent ProRes 4444 (<code>--alpha</code>).</td></tr>
-            <tr><td>ve iconify / ve iconify-fetch</td><td>Search Iconify brand logos and download SVGs locally for scenes or overlays.</td></tr>
-            <tr><td>ve screen-audit &lt;video&gt;</td><td>Verify <code>screen-plan.json</code> focus cues stay stationary from START to END before rendering.</td></tr>
-            <tr><td>ve feedback list / resolve</td><td>List or resolve spatial frame-pinned review comments left in <code>ve edit</code>.</td></tr>
-            <tr><td>ve produce --no-llm --plan-only ...</td><td>Write deterministic <code>render-props.json</code> from agent JSON inputs without rendering or calling an LLM.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="flags" aria-labelledby="flags-heading">
-      <h2 id="flags-heading">Key <code>produce</code> flags</h2>
-      <p>Run <code>clipyk produce --help</code> for the complete flag reference, or inspect <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md">docs/cli-commands.md</a>.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Flag</th><th>What it controls</th></tr></thead>
-          <tbody>
-            <tr><td>--produce</td><td>Enable LLM planning for title cards, motion graphics, and cover text.</td></tr>
-            <tr><td>--clip &lt;seconds&gt;</td><td>Extract and produce the single strongest sentence-snapped window from a long take.</td></tr>
-            <tr><td>--cleanup &lt;level&gt;</td><td><em>exact | light | standard | aggressive | tight</em> silence and filler removal.</td></tr>
-            <tr><td>--aspect &lt;ratio&gt;</td><td><em>9:16</em> (default), <em>16:9</em>, or <em>original</em>.</td></tr>
-            <tr><td>--resolution &lt;height&gt;</td><td><em>1080</em> (default), <em>1440</em>, <em>2160</em>, or <em>auto</em>.</td></tr>
-            <tr><td>--source-fit &lt;mode&gt;</td><td><em>cover</em> crops to fill; <em>contain</em> shows the full frame inset (ideal for screen recordings).</td></tr>
-            <tr><td>--caption-theme &lt;preset&gt;</td><td><em>default | founder | punch | boxed | minimal</em>.</td></tr>
-            <tr><td>--choreograph-captions</td><td>Group captions into semantic phrases (<em>hook, body, impact</em>) with word emphasis.</td></tr>
-            <tr><td>--audio-enhance &lt;preset&gt;</td><td><em>off</em> (default) | <em>clean</em> | <em>studio</em> speech mastering.</td></tr>
-            <tr><td>--color-grade &lt;look&gt;</td><td>Preset (<em>talking-head | teal-orange | filmic-fade | cwa | punchy | mono</em>) or <code>.cube</code> LUT in <code>~/.clipyk/luts</code>.</td></tr>
-            <tr><td>--sfx / --sfx-level &lt;level&gt;</td><td>Beat-synced sound effects: <em>subtle | normal | meme</em> (bundled CC0 pack plus <code>~/.clipyk/sfx</code>).</td></tr>
-            <tr><td>--screen-taste / --instructions</td><td>Screen Taste Director (LLM + OCR) for screen-recording zooms, spotlights, and contextual blur.</td></tr>
-            <tr><td>--redact / --redact-pii</td><td>OCR scan to blur, pixelate, or cover API keys, secrets (<code>--redact-text</code>, <code>--redact-pattern</code>), and PII.</td></tr>
-            <tr><td>--blooper-marker &lt;word&gt;</td><td>Spoken trigger word that cuts flubbed takes and collapses consecutive retakes.</td></tr>
-            <tr><td>--youtube / --portrait</td><td>Generate SEO titles, description, tags (<code>.youtube.md</code>), and an AI thumbnail (<code>.thumbnail.png</code>).</td></tr>
-            <tr><td>--cover / --cover-in-video</td><td>Write a cover JPEG beside the video, and optionally overlay it on frame 1 until first speech.</td></tr>
-            <tr><td>--review / --no-render</td><td>Stop after planning and optionally open the web editor before rendering.</td></tr>
-            <tr><td>--no-llm</td><td>Disable all internal LLM calls for deterministic agent workflows.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="analyze" aria-labelledby="analyze-heading">
-      <h2 id="analyze-heading"><code>analyze</code>: export cuts to your own NLE</h2>
-      <p>Run analysis without rendering or calling an LLM (<code>clipyk analyze input.mp4 --format ...</code>). Every marker is a labeled span covering the full cut window, plus kept pauses so waveform gaps stay clear.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Format</th><th>Target</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>premiere-xml</td><td>Premiere Pro</td><td>Sequence and clip-anchored span markers that move with your razor cuts.</td></tr>
-            <tr><td>premiere-project</td><td>Premiere Pro (full)</td><td>Full sequence with cuts already applied, camera keyframes, and sidecar <code>.srt</code> captions.</td></tr>
-            <tr><td>resolve-edl</td><td>DaVinci Resolve</td><td>Color-coded markers (Blue silence, Sky pause, Yellow filler, Red retake, Lavender kept pause). Import via Timelines -&gt; Import -&gt; Timeline Markers from EDL.</td></tr>
-            <tr><td>fcpxml</td><td>Final Cut Pro</td><td>Default format; import via File -&gt; Import -&gt; XML.</td></tr>
-            <tr><td>cut-clip</td><td>Direct cut MP4</td><td>Source-resolution cut video plus <code>.words.json</code> timeline stamps without overlays.</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="publish" aria-labelledby="publish-heading">
-      <h2 id="publish-heading"><code>publish</code>: push to socials via self-hosted Postiz</h2>
-      <p><code>clipyk publish</code> uploads finished renders directly through your own self-hosted <a href="https://postiz.com">Postiz</a> instance (configured via <code>postizUrl</code> in <code>~/.clipyk/config.json</code> and <code>CLIPYK_POSTIZ_API_KEY</code>).</p>
-      <ul>
-        <li><strong>Fitted delivery encodes:</strong> builds and caches a 1080p ~10 Mbps <code>+faststart</code> delivery encode (plus duration-fitted encodes for size-capped platforms like Instagram) while leaving your master render untouched.</li>
-        <li><strong>Preflight safety checks:</strong> checks platform duration caps (Threads 5:00, TikTok 10:00, Instagram 15:00), prevents accidental double-posting without <code>--force</code>, supports <code>--dry-run</code> and <code>--at &lt;iso&gt;</code> scheduling, and defaults YouTube uploads to <code>private</code>.</li>
-      </ul>
-    </section>
-
-    <section id="keybinds" aria-labelledby="keybinds-heading">
-      <h2 id="keybinds-heading">Web editor keybinds</h2>
-      <p>Press <kbd>?</kbd> inside <code>clipyk edit</code> for the in-app cheat sheet.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Shortcut</th><th>Action</th></tr></thead>
-          <tbody>
-            <tr><td>Space</td><td>Play / pause preview</td></tr>
-            <tr><td>J / K / L</td><td>Reverse, pause, forward (tap again to speed up)</td></tr>
-            <tr><td>Left / Right</td><td>Step one frame back or forward</td></tr>
-            <tr><td>⌘/Ctrl + Left / Right</td><td>Jump to and select previous or next scene</td></tr>
-            <tr><td>⌘/Ctrl + B</td><td>Split scene or take at playhead</td></tr>
-            <tr><td>Delete / Backspace</td><td>Soft-delete selected scene (restorable from covering take)</td></tr>
-            <tr><td>⌘/Ctrl + Z / ⇧Z</td><td>Undo and redo</td></tr>
-            <tr><td>⌘/Ctrl + S</td><td>Save <code>overrides.json</code></td></tr>
-            <tr><td>⌘/Ctrl + Scroll</td><td>Zoom preview (25% to 800%) or zoom timeline</td></tr>
-            <tr><td>Esc</td><td>Clear selection or close active modal</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <section id="config" aria-labelledby="config-heading">
-      <h2 id="config-heading">Configuration, telemetry, and licensing</h2>
-      <p>Optional defaults live in <code>~/.clipyk/config.json</code> (CLI flags always win for a single run). Secrets stay environment-only, loaded in order from real shell env, <code>$CLIPYK_ENV_FILE</code>, nearest <code>.env</code>, and <code>~/.clipyk/.env</code>.</p>
-      <div class="code-block-wrap">
-        <pre><code>{
+        <section id="config" aria-labelledby="config-heading">
+          <h2 id="config-heading">Configuration, telemetry, and licensing</h2>
+          <p>
+            Optional defaults live in <code>~/.clipyk/config.json</code> (CLI flags always win for a
+            single run). Secrets stay environment-only, loaded in order from real shell env,
+            <code>$CLIPYK_ENV_FILE</code>, nearest <code>.env</code>, and
+            <code>~/.clipyk/.env</code>.
+          </p>
+          <div class="code-block-wrap">
+            <pre><code>{
   "model": "small.en",
   "speaker": "Your Name",
   "captionTheme": "founder",
@@ -1221,174 +2077,236 @@ clipyk analyze input.mp4 --format premiere-project</code></pre>
   "colorGrade": { "preset": "talking-head" },
   "postizUrl": "https://postiz.example.com"
 }</code></pre>
-        <button type="button" class="copy-btn" data-copy='{ "model": "small.en", "captionTheme": "founder", "audioEnhance": "studio" }'>Copy</button>
-      </div>
-      <h3>Telemetry</h3>
-      <p>Anonymous command counts and bucketed durations help prioritize fixes. Footage, transcripts, file names, paths, prompts, and keys are never sent and are blocked by a code guard pinned in the test suite. Disable permanently with <code>clipyk telemetry off</code>, <code>CLIPYK_TELEMETRY=0</code>, or <code>DO_NOT_TRACK=1</code>.</p>
-      <h3>Licensing</h3>
-      <p>clipyk's own code is <strong>MIT</strong> (<a href="https://github.com/itsyasirkhandev/clipyk/blob/main/LICENSE">LICENSE</a>). Default rendering uses a native FFmpeg pipeline; optional Remotion Studio debugging (<code>clipyk studio</code>) uses <a href="https://www.remotion.dev/">Remotion</a> under its own two-tier source-available license.</p>
-    </section>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy='{ "model": "small.en", "captionTheme": "founder", "audioEnhance": "studio" }'
+            >
+              Copy
+            </button>
+          </div>
+          <h3>Telemetry</h3>
+          <p>
+            Anonymous command counts and bucketed durations help prioritize fixes. Footage,
+            transcripts, file names, paths, prompts, and keys are never sent and are blocked by a
+            code guard pinned in the test suite. Disable permanently with
+            <code>clipyk telemetry off</code>, <code>CLIPYK_TELEMETRY=0</code>, or
+            <code>DO_NOT_TRACK=1</code>.
+          </p>
+          <h3>Licensing</h3>
+          <p>
+            clipyk's own code is <strong>MIT</strong> (<a
+              href="https://github.com/itsyasirkhandev/clipyk/blob/main/LICENSE"
+              >LICENSE</a
+            >). Rendering runs natively via FFmpeg, Takumi, Skia Canvas, Pretext, and WebCodecs; the
+            browser preview inside <code>apps/editor</code> currently embeds
+            <code>@remotion/player</code> under
+            <a href="https://www.remotion.dev/license">Remotion's two-tier license</a>.
+          </p>
+        </section>
 
-    <footer>
-      <span>clipyk: local-first CLI video producer and web editor (pre-1.0).</span>
-      <div class="footer-links">
-        <a href="https://github.com/itsyasirkhandev/clipyk">GitHub</a>
-        <a href="https://www.npmjs.com/package/clipyk">npm</a>
-        <a href="./editor.html">Live Web Editor</a>
-        <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md">CLI Reference</a>
-        <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/agent-workflow.md">Agent Guide</a>
-      </div>
-    </footer>
-  </main>
-</div>
+        <footer>
+          <span>clipyk: local-first CLI video producer and web editor (pre-1.0).</span>
+          <div class="footer-links">
+            <a href="https://github.com/itsyasirkhandev/clipyk">GitHub</a>
+            <a href="https://www.npmjs.com/package/clipyk">npm</a>
+            <a href="./editor.html">Live Web Editor</a>
+            <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/cli-commands.md"
+              >CLI Reference</a
+            >
+            <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/agent-workflow.md"
+              >Agent Guide</a
+            >
+          </div>
+        </footer>
+      </main>
+    </div>
 
-<div class="sr-only" aria-live="polite" id="live-status"></div>
+    <div class="sr-only" aria-live="polite" id="live-status"></div>
 
-<script>
-(function () {
-  var liveStatus = document.getElementById("live-status");
-  function announce(msg) {
-    if (liveStatus) liveStatus.textContent = msg;
-  }
-
-  /* 1. Mobile navigation drawer with Escape close */
-  var menuBtn = document.getElementById("mobile-menu-btn");
-  var drawer = document.getElementById("mobile-drawer");
-  if (menuBtn && drawer) {
-    function setDrawer(open) {
-      drawer.classList.toggle("open", open);
-      menuBtn.setAttribute("aria-expanded", String(open));
-      menuBtn.textContent = open ? "Close" : "Menu";
-    }
-    menuBtn.addEventListener("click", function () {
-      setDrawer(!drawer.classList.contains("open"));
-    });
-    drawer.querySelectorAll("a").forEach(function (link) {
-      link.addEventListener("click", function () { setDrawer(false); });
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && drawer.classList.contains("open")) {
-        setDrawer(false);
-        menuBtn.focus();
-      }
-    });
-  }
-
-  /* 2. Accessible ARIA demo tabs (click + Left/Right/Home/End keyboard navigation) */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
-  function activateTab(tab, moveFocus) {
-    tabs.forEach(function (t) {
-      var selected = t === tab;
-      t.setAttribute("aria-selected", String(selected));
-      t.tabIndex = selected ? 0 : -1;
-      var panel = document.getElementById(t.getAttribute("aria-controls"));
-      if (panel) {
-        panel.hidden = !selected;
-        var vid = panel.querySelector("video");
-        if (vid && !selected && !vid.paused) vid.pause();
-      }
-    });
-    if (moveFocus) tab.focus();
-  }
-  tabs.forEach(function (tab, idx) {
-    tab.addEventListener("click", function () { activateTab(tab, false); });
-    tab.addEventListener("keydown", function (e) {
-      var next = null;
-      if (e.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
-      else if (e.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
-      else if (e.key === "Home") next = tabs[0];
-      else if (e.key === "End") next = tabs[tabs.length - 1];
-      if (next) {
-        e.preventDefault();
-        activateTab(next, true);
-      }
-    });
-  });
-
-  /* 3. Live embedded standalone web editor loader (with loading and error states) */
-  var viewport = document.getElementById("editor-viewport");
-  var loadBtns = [
-    document.getElementById("load-editor-btn"),
-    document.getElementById("load-editor-cta")
-  ].filter(Boolean);
-  var editorLoaded = false;
-
-  function loadLiveEditor() {
-    if (editorLoaded || !viewport) return;
-    editorLoaded = true;
-    loadBtns.forEach(function (b) { b.disabled = true; b.textContent = "Loading editor..."; });
-    viewport.innerHTML = '<div class="editor-loading" role="status">Loading clipyk standalone web editor...</div>';
-
-    var iframe = document.createElement("iframe");
-    iframe.src = "./editor.html";
-    iframe.title = "clipyk live standalone web editor";
-    iframe.allow = "clipboard-write";
-    iframe.addEventListener("load", function () {
-      var msg = viewport.querySelector(".editor-loading");
-      if (msg) msg.remove();
-      loadBtns.forEach(function (b) { b.textContent = "Editor loaded"; });
-      announce("clipyk web editor loaded.");
-    });
-    iframe.addEventListener("error", function () {
-      editorLoaded = false;
-      viewport.innerHTML = '<div class="editor-launcher"><p>Could not load the embedded editor preview. Open it directly in a new tab instead.</p><a class="btn btn-primary" href="./editor.html" target="_blank" rel="noopener">Open live web editor</a></div>';
-      loadBtns.forEach(function (b) { b.disabled = false; b.textContent = "Retry preview"; });
-    });
-    viewport.appendChild(iframe);
-  }
-  loadBtns.forEach(function (btn) { btn.addEventListener("click", loadLiveEditor); });
-
-  /* 4. Real copy-to-clipboard buttons */
-  document.querySelectorAll("[data-copy]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
-      var text = btn.getAttribute("data-copy") || "";
-      var prev = btn.textContent;
-      function done(ok) {
-        btn.textContent = ok ? "Copied" : "Copy failed";
-        announce(ok ? "Copied command to clipboard." : "Could not copy command.");
-        setTimeout(function () { btn.textContent = prev; }, 1600);
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
-      } else {
-        try {
-          var ta = document.createElement("textarea");
-          ta.value = text;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          var ok = document.execCommand("copy");
-          ta.remove();
-          done(ok);
-        } catch (err) {
-          done(false);
+    <script>
+      (function () {
+        var liveStatus = document.getElementById("live-status");
+        function announce(msg) {
+          if (liveStatus) liveStatus.textContent = msg;
         }
-      }
-    });
-  });
 
-  /* 5. Live GitHub star count (gracefully hidden if offline or rate-limited) */
-  var starEls = document.querySelectorAll(".gh-stars");
-  if (starEls.length) {
-    function showStars(n) {
-      var s = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
-      starEls.forEach(function (el) { el.textContent = s; el.hidden = false; });
-    }
-    try {
-      var cached = JSON.parse(sessionStorage.getItem("clipyk-stars") || "null");
-      if (cached && Date.now() - cached.t < 36e5) { showStars(cached.n); return; }
-    } catch (e) {}
-    fetch("https://api.github.com/repos/itsyasirkhandev/clipyk")
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(r.status); })
-      .then(function (d) {
-        if (typeof d.stargazers_count !== "number") return;
-        try { sessionStorage.setItem("clipyk-stars", JSON.stringify({ n: d.stargazers_count, t: Date.now() })); } catch (e) {}
-        showStars(d.stargazers_count);
-      })
-      .catch(function () {});
-  }
-})();
-</script>
-</body>
+        /* 1. Mobile navigation drawer with Escape close */
+        var menuBtn = document.getElementById("mobile-menu-btn");
+        var drawer = document.getElementById("mobile-drawer");
+        if (menuBtn && drawer) {
+          function setDrawer(open) {
+            drawer.classList.toggle("open", open);
+            menuBtn.setAttribute("aria-expanded", String(open));
+            menuBtn.textContent = open ? "Close" : "Menu";
+          }
+          menuBtn.addEventListener("click", function () {
+            setDrawer(!drawer.classList.contains("open"));
+          });
+          drawer.querySelectorAll("a").forEach(function (link) {
+            link.addEventListener("click", function () {
+              setDrawer(false);
+            });
+          });
+          document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape" && drawer.classList.contains("open")) {
+              setDrawer(false);
+              menuBtn.focus();
+            }
+          });
+        }
+
+        /* 2. Accessible ARIA demo tabs (click + Left/Right/Home/End keyboard navigation) */
+        var tabs = Array.prototype.slice.call(document.querySelectorAll('[role="tab"]'));
+        function activateTab(tab, moveFocus) {
+          tabs.forEach(function (t) {
+            var selected = t === tab;
+            t.setAttribute("aria-selected", String(selected));
+            t.tabIndex = selected ? 0 : -1;
+            var panel = document.getElementById(t.getAttribute("aria-controls"));
+            if (panel) {
+              panel.hidden = !selected;
+              var vid = panel.querySelector("video");
+              if (vid && !selected && !vid.paused) vid.pause();
+            }
+          });
+          if (moveFocus) tab.focus();
+        }
+        tabs.forEach(function (tab, idx) {
+          tab.addEventListener("click", function () {
+            activateTab(tab, false);
+          });
+          tab.addEventListener("keydown", function (e) {
+            var next = null;
+            if (e.key === "ArrowRight") next = tabs[(idx + 1) % tabs.length];
+            else if (e.key === "ArrowLeft") next = tabs[(idx - 1 + tabs.length) % tabs.length];
+            else if (e.key === "Home") next = tabs[0];
+            else if (e.key === "End") next = tabs[tabs.length - 1];
+            if (next) {
+              e.preventDefault();
+              activateTab(next, true);
+            }
+          });
+        });
+
+        /* 3. Live embedded standalone web editor loader (with loading and error states) */
+        var viewport = document.getElementById("editor-viewport");
+        var loadBtns = [
+          document.getElementById("load-editor-btn"),
+          document.getElementById("load-editor-cta"),
+        ].filter(Boolean);
+        var editorLoaded = false;
+
+        function loadLiveEditor() {
+          if (editorLoaded || !viewport) return;
+          editorLoaded = true;
+          loadBtns.forEach(function (b) {
+            b.disabled = true;
+            b.textContent = "Loading editor...";
+          });
+          viewport.innerHTML =
+            '<div class="editor-loading" role="status">Loading clipyk standalone web editor...</div>';
+
+          var iframe = document.createElement("iframe");
+          iframe.src = "./editor.html";
+          iframe.title = "clipyk live standalone web editor";
+          iframe.allow = "clipboard-write";
+          iframe.addEventListener("load", function () {
+            var msg = viewport.querySelector(".editor-loading");
+            if (msg) msg.remove();
+            loadBtns.forEach(function (b) {
+              b.textContent = "Editor loaded";
+            });
+            announce("clipyk web editor loaded.");
+          });
+          iframe.addEventListener("error", function () {
+            editorLoaded = false;
+            viewport.innerHTML =
+              '<div class="editor-launcher"><p>Could not load the embedded editor preview. Open it directly in a new tab instead.</p><a class="btn btn-primary" href="./editor.html" target="_blank" rel="noopener">Open live web editor</a></div>';
+            loadBtns.forEach(function (b) {
+              b.disabled = false;
+              b.textContent = "Retry preview";
+            });
+          });
+          viewport.appendChild(iframe);
+        }
+        loadBtns.forEach(function (btn) {
+          btn.addEventListener("click", loadLiveEditor);
+        });
+
+        /* 4. Real copy-to-clipboard buttons */
+        document.querySelectorAll("[data-copy]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var text = btn.getAttribute("data-copy") || "";
+            var prev = btn.textContent;
+            function done(ok) {
+              btn.textContent = ok ? "Copied" : "Copy failed";
+              announce(ok ? "Copied command to clipboard." : "Could not copy command.");
+              setTimeout(function () {
+                btn.textContent = prev;
+              }, 1600);
+            }
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(text).then(
+                function () {
+                  done(true);
+                },
+                function () {
+                  done(false);
+                },
+              );
+            } else {
+              try {
+                var ta = document.createElement("textarea");
+                ta.value = text;
+                ta.style.position = "fixed";
+                ta.style.opacity = "0";
+                document.body.appendChild(ta);
+                ta.select();
+                var ok = document.execCommand("copy");
+                ta.remove();
+                done(ok);
+              } catch (err) {
+                done(false);
+              }
+            }
+          });
+        });
+
+        /* 5. Live GitHub star count (gracefully hidden if offline or rate-limited) */
+        var starEls = document.querySelectorAll(".gh-stars");
+        if (starEls.length) {
+          function showStars(n) {
+            var s = n >= 1000 ? (n / 1000).toFixed(1).replace(/\.0$/, "") + "k" : String(n);
+            starEls.forEach(function (el) {
+              el.textContent = s;
+              el.hidden = false;
+            });
+          }
+          try {
+            var cached = JSON.parse(sessionStorage.getItem("clipyk-stars") || "null");
+            if (cached && Date.now() - cached.t < 36e5) {
+              showStars(cached.n);
+              return;
+            }
+          } catch (e) {}
+          fetch("https://api.github.com/repos/itsyasirkhandev/clipyk")
+            .then(function (r) {
+              return r.ok ? r.json() : Promise.reject(r.status);
+            })
+            .then(function (d) {
+              if (typeof d.stargazers_count !== "number") return;
+              try {
+                sessionStorage.setItem(
+                  "clipyk-stars",
+                  JSON.stringify({ n: d.stargazers_count, t: Date.now() }),
+                );
+              } catch (e) {}
+              showStars(d.stargazers_count);
+            })
+            .catch(function () {});
+        }
+      })();
+    </script>
+  </body>
 </html>

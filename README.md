@@ -11,7 +11,7 @@
 
 **A local-first CLI (`clipyk` / `ve`) and direct-manipulation web editor that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, plans **18 Zod-typed code-rendered graphic components** from what was actually said, renders standalone **3D animated isometric diagrams** and declarative **`.motion` graphics with procedural SFX**, redacts exposed secrets and PII via OCR, and opens a browser-based timeline editor over every project.
 
-Transcription runs locally via `whisper.cpp` (with opt-in remote Whisper or Groq), and rendering runs locally via a fast native **FFmpeg** pipeline with **Remotion** Studio parity. Network calls happen only when you opt into LLM planning (on your own API key or your existing Google Antigravity / Claude Code subscription) or when you run `clipyk publish` against a self-hosted [Postiz](https://postiz.com) instance. Vertical `9:16` by default, or `16:9` / `original` with `--aspect`.
+Transcription runs locally via `whisper.cpp` (with opt-in remote Whisper or Groq), and rendering runs locally via a browserless native pipeline combining **FFmpeg**, **Takumi** (Rust JSX/Tailwind layout with Twemoji), **`@napi-rs/canvas`**, **`@chenglou/pretext`**, and **`@napi-rs/webcodecs`**. Network calls happen only when you opt into LLM planning (on your own API key or your existing Google Antigravity / Claude Code subscription) or when you run `clipyk publish` against a self-hosted [Postiz](https://postiz.com) instance. Vertical `9:16` by default, or `16:9` / `original` with `--aspect`.
 
 > **Status: working end to end, pre-1.0.** Docs and live demos live at **[itsyasirkhandev.github.io/clipyk](https://itsyasirkhandev.github.io/clipyk/)**. Try the actual standalone web editor in your browser at **[itsyasirkhandev.github.io/clipyk/editor.html](https://itsyasirkhandev.github.io/clipyk/editor.html)**. Full CLI reference: [`docs/cli-commands.md`](./docs/cli-commands.md). Agent workflow guide: [`docs/agent-workflow.md`](./docs/agent-workflow.md).
 
@@ -42,9 +42,9 @@ ve motion sound intro.motion -o intro.wav
 ve motion render intro.motion --alpha -o intro.mov
 ```
 
-### 3. Custom data animations (`yoga-layout` + `@napi-rs/canvas`)
+### 3. Custom data & motion animations (`takumi-js` + `yoga-layout` + `@napi-rs/canvas` + `@napi-rs/webcodecs`)
 
-When a beat needs a layout outside the 18 built-in scenes, write a TypeScript frame renderer using `yoga-layout`, `@napi-rs/canvas`, and raw RGBA piping to FFmpeg. This 12-second 1080p clip at 30 fps moves from an eight-row benchmark table to the Harvey Legal Agent Benchmark-AA v1.1 bar chart, loads official model SVG icons, counts each bar up, and draws the `2.4x` multiplier bracket.
+When a beat needs a layout outside the 18 built-in scenes, author a TypeScript frame renderer using `takumi-js` (declarative JSX/Tailwind layout with Twemoji), `yoga-layout`, `@napi-rs/canvas`, `@chenglou/pretext` (rich inline kinetic typography), and in-process `@napi-rs/webcodecs` MP4 encoding or raw RGBA piping to FFmpeg. This 12-second 1080p clip at 30 fps moves from an eight-row benchmark table to the Harvey Legal Agent Benchmark-AA v1.1 bar chart, loads official model SVG icons, counts each bar up, and draws the `2.4x` multiplier bracket.
 
 ![Benchmark table transitioning into a horizontal bar chart with a 2.4x multiplier bracket](./docs/site/assets/benchmark-demo.gif)
 
@@ -124,6 +124,7 @@ Not sure which flags to pick? Run bare `clipyk` (or `clipyk <video-or-folder>`) 
 
 ## Features beyond basic auto-captions
 
+- **Browserless native studio renderer (`@clipyk/renderer`):** compose custom scenes with `takumi-js` (Rust JSX/Tailwind layout with Twemoji enabled by default), `@napi-rs/canvas` vector layers, `@chenglou/pretext` inline kinetic typography, deterministic spring physics + 2D camera + timeline/stagger orchestration, animated Skia mesh gradients, FFT/lip-sync audio intelligence, in-process `@napi-rs/webcodecs` MP4 encoding, multi-core parallel worker rendering, and FFmpeg post-processing (bloom, LUTs, film grain, vignette, chromatic aberration).
 - **18 Zod-typed scene components** ([`packages/core/src/scene-registry.ts`](./packages/core/src/scene-registry.ts)): `TitleCard`, `StatCard`, `RuleCard`, `StrikethroughReveal`, `BulletList`, `CodeCard`, `TerminalMock`, `KeyShortcut`, `TechBadge`, `ChatMock`, `IsometricDiagram`, `FlowDiagram`, `MetricChart`, `SplitCompare`, `ValidationChecklist`, `UploadProgress`, `ScreenshotFrame`, and `AnnotationSpotlight`. Every component validates its props before rendering and fits inside platform-safe bounds.
 - **Screen Taste Director and `ve screen-audit`:** pass `--screen-taste` (optionally with `--instructions GUIDE.md`) to plan screen-recording zooms, click spotlights, and contextual blur. Verify focus regions stay stationary from START to END with `ve screen-audit`.
 - **OCR secret and PII redaction:** `--redact` and `--redact-pii` scan frames with OCR to blur, pixelate, or mask exposed API keys, tokens, emails, IPs, credit cards, and custom literals/regexes (`--redact-text`, `--redact-pattern`, `--redact-style blur|pixelate|solid`).
@@ -146,7 +147,6 @@ Full flag tables live in [`docs/cli-commands.md`](./docs/cli-commands.md).
 | `clipyk separate` / `combine`                                  | Split video and audio for external mastering (`separate`) and mux enhanced audio back (`combine`).                                                                                       |
 | `clipyk cover [workdir]`                                       | Regenerate the cover JPEG headline (`--text`) or frame (`--at`, `--from final\|source`) in seconds without re-rendering the video.                                                       |
 | `clipyk publish [workdir]`                                     | Push or schedule finished renders to social accounts via self-hosted Postiz (`--dry-run`, `--at`, `--platforms`, `--youtube-privacy`).                                                   |
-| `clipyk studio <renderProps>`                                  | Open Remotion Studio on a workdir's `render-props.json` for frame-by-frame debugging.                                                                                                    |
 | `clipyk setup` / `doctor` / `telemetry`                        | One-command toolchain install, environment health check, and anonymous telemetry controls.                                                                                               |
 | `ve sync` / `ve audio`                                         | GCC-PHAT external audio sync and deterministic speech mastering (`clean` / `studio`).                                                                                                    |
 | `ve diagram <spec.json>`                                       | Render a dark-mode animated 3D isometric technical diagram MP4 and preview PNG.                                                                                                          |
@@ -188,7 +188,7 @@ bun run build:standalone       # pack standalone offline web editor HTML
 packages/core      pipeline: schema, ingest, transcribe, analyze, cutlist, timemap,
                    captions, framing, OCR/redaction, motion DSL, LLM producer
 packages/scenes    React components shared by editor preview and render
-packages/renderer  native FFmpeg pipeline, Canvas/.motion/3D isometric renderers, Remotion parity
+packages/renderer  native FFmpeg, Takumi (Rust JSX/Tailwind), Skia Canvas, Pretext, WebCodecs MP4, .motion, 3D isometric, and post-FX engines
 apps/cli           the clipyk / ve CLI (published to npm as `clipyk`)
 apps/editor        direct-manipulation web editor (`clipyk edit` and standalone HTML)
 ```
@@ -197,4 +197,4 @@ apps/editor        direct-manipulation web editor (`clipyk edit` and standalone 
 
 clipyk's own code is **MIT** (see [LICENSE](./LICENSE)).
 
-Default rendering runs via a native **FFmpeg** pipeline; optional visual debugging (`clipyk studio`) uses [Remotion](https://www.remotion.dev/), which is source-available under its own two-tier license (free for individuals, non-profits, and qualifying companies; larger for-profit companies require a [Remotion Company License](https://www.remotion.dev/license)). Static FFmpeg binaries downloaded on request by `clipyk setup` ([BtbN](https://github.com/BtbN/FFmpeg-Builds)) are GPL and are not bundled in the MIT npm package.
+Rendering runs natively via MIT/Apache-2.0 libraries (FFmpeg pipeline, `takumi-js`, `@napi-rs/canvas`, `@napi-rs/webcodecs`, `@chenglou/pretext`, and `yoga-layout`). Static FFmpeg binaries downloaded on request by `clipyk setup` ([BtbN](https://github.com/BtbN/FFmpeg-Builds)) are GPL and are not bundled in the MIT npm package. The browser preview inside `apps/editor` currently embeds `@remotion/player` under [Remotion's two-tier license](https://www.remotion.dev/license).
