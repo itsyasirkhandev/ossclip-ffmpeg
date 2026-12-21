@@ -1,10 +1,13 @@
-import { mkdir } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { writeFile } from "node:fs/promises";
-import { createCanvas } from "@napi-rs/canvas";
 import { parseCssColor, type FaceCrop, type Layout, type SceneCue } from "@clipyk/core/browser";
 import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
-import { FRAME_ASSET_DIR } from "./frame-assets";
+import {
+  isActiveCueWindow,
+  preparePipMasks,
+  resolvePipGeometry,
+  toEvenDim,
+} from "./ffmpeg-stage-pip";
+
+export { preparePipMasks };
 
 export interface StageLayoutFilterParams {
   filterParts: string[];
@@ -24,17 +27,6 @@ export interface StageLayoutFilterResult {
   extraInputs: string[];
 }
 
-interface PipGeometry {
-  xPx: number;
-  yPx: number;
-  wPx: number;
-  hPx: number;
-  radiusPx: number;
-  maskKey: string;
-  objectPosX: number;
-  objectPosY: number;
-}
-
 interface TimedPlacement {
   enable: string;
   x: number;
@@ -48,13 +40,6 @@ interface BranchOverlayGroup {
   placements: TimedPlacement[];
 }
 
-function toEvenDim(px: number, maxPx?: number): number {
-  const rounded = Math.max(2, Math.round(px / 2) * 2);
-  if (maxPx === undefined) return rounded;
-  const maxEven = Math.max(2, Math.floor(maxPx / 2) * 2);
-  return Math.min(rounded, maxEven);
-}
-
 function clamp01(v: number): number {
   return Math.min(1, Math.max(0, v));
 }
@@ -64,11 +49,16 @@ function fmtNum(v: number): string {
   return String(Number(v.toFixed(6)));
 }
 
+function toHexByte(v: number): string {
+  return Math.max(0, Math.min(255, Math.round(v)))
+    .toString(16)
+    .padStart(2, "0");
+}
+
 function toFfmpegHex(cssColor: string): string {
   const c = parseCssColor(cssColor);
   if (!c) return "0x0b0b0e";
-  const hex = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
-  return `0x${hex(c.r)}${hex(c.g)}${hex(c.b)}`;
+  return `0x${[c.r, c.g, c.b].map(toHexByte).join("")}`;
 }
 
 function isDefaultStageLayout(layout: Layout): boolean {
@@ -82,14 +72,8 @@ function isChangedMetric(value: number | undefined, defaultValue: number): boole
 function hasCustomVideoTransform(video: SceneCue["video"]): boolean {
   if (!video) return false;
   return (
-    isChangedMetric(video.scale, 1) ||
-    isChangedMetric(video.dx, 0) ||
-    isChangedMetric(video.dy, 0)
+    isChangedMetric(video.scale, 1) || isChangedMetric(video.dx, 0) || isChangedMetric(video.dy, 0)
   );
-}
-
-function isActiveCueWindow(cue: SceneCue): boolean {
-  return Number.isFinite(cue.startSec) && Number.isFinite(cue.endSec) && cue.endSec > cue.startSec;
 }
 
 function cueNeedsStageOverlay(cue: SceneCue): boolean {
@@ -99,49 +83,6 @@ function cueNeedsStageOverlay(cue: SceneCue): boolean {
 
 function cueWindowEnable(cue: SceneCue): string {
   return `between(t,${cue.startSec.toFixed(4)},${cue.endSec.toFixed(4)})`;
-}
-
-function resolveClampedProp(
-  val: number | undefined,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
-  if (val === undefined || !Number.isFinite(val)) return fallback;
-  return Math.min(max, Math.max(min, val));
-}
-
-function resolvePipGeometry(
-  cue: SceneCue,
-  stageWidth: number,
-  stageHeight: number,
-  face: FaceCrop,
-): PipGeometry {
-  const stageW = toEvenDim(stageWidth);
-  const stageH = toEvenDim(stageHeight);
-  const v = layoutSlots("pip-bubble", face, [], { width: stageW, height: stageH }).video;
-  const pip = cue.pip;
-  const rectX = resolveClampedProp(pip?.x, v.rect.x, 0, 1 - v.rect.w);
-  const rectY = resolveClampedProp(pip?.y, v.rect.y, 0, 1 - v.rect.h);
-  const cornerRadius = resolveClampedProp(pip?.cornerRadius, v.cornerRadius, 0, 1);
-
-  const wPx = toEvenDim(v.rect.w * stageW, stageW);
-  const hPx = toEvenDim(v.rect.h * stageH, stageH);
-  const xPx = Math.max(0, Math.min(stageW - wPx, Math.round(rectX * stageW)));
-  const yPx = Math.max(0, Math.min(stageH - hPx, Math.round(rectY * stageH)));
-  const minDim = Math.min(wPx, hPx);
-  const radiusPx = Math.min(minDim / 2, Math.max(0, (cornerRadius * minDim) / 2));
-
-  return {
-    xPx,
-    yPx,
-    wPx,
-    hPx,
-    radiusPx,
-    maskKey: `${wPx}x${hPx}r${Math.round(radiusPx)}`,
-    objectPosX: v.objectPosX,
-    objectPosY: v.objectPosY,
-  };
 }
 
 function buildBaseSlotFit(
@@ -235,38 +176,6 @@ export function needsStageLayoutGraph(cues: readonly SceneCue[] | undefined): bo
   return cues.some(cueNeedsStageOverlay);
 }
 
-/**
- * Generates deduplicated antialiased grayscale alpha mask PNGs for `pip-bubble`
- * cues via `@napi-rs/canvas`, saved under `<publicDir>/frame/pip-mask-<key>.png`.
- */
-export async function preparePipMasks(
-  cues: readonly SceneCue[],
-  stageSize: { width: number; height: number },
-  publicDir: string,
-): Promise<Map<string, string>> {
-  const masks = new Map<string, string>();
-  for (const cue of cues) {
-    if (cue.layout !== "pip-bubble" || !isActiveCueWindow(cue)) continue;
-    const pip = resolvePipGeometry(cue, stageSize.width, stageSize.height, DEFAULT_FACE);
-    if (pip.radiusPx <= 0 || masks.has(pip.maskKey)) continue;
-
-    const outPath = join(publicDir, FRAME_ASSET_DIR, `pip-mask-${pip.maskKey}.png`);
-    await mkdir(dirname(outPath), { recursive: true });
-    const rx = Number(pip.radiusPx.toFixed(2));
-    const canvas = createCanvas(pip.wPx, pip.hPx);
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#000000";
-    ctx.fillRect(0, 0, pip.wPx, pip.hPx);
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath();
-    ctx.roundRect(0, 0, pip.wPx, pip.hPx, rx);
-    ctx.fill();
-    await writeFile(outPath, canvas.toBuffer("image/png"));
-    masks.set(pip.maskKey, outPath);
-  }
-  return masks;
-}
-
 function buildCoordExpr(placements: readonly TimedPlacement[], axis: "x" | "y"): string {
   const first = placements[0]![axis];
   if (placements.every((p) => p[axis] === first)) {
@@ -312,34 +221,69 @@ interface BranchEntry {
 
 const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top"]);
 
-function buildPipBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
+function buildPipBranchEntry(
+  cue: SceneCue,
+  enable: string,
+  ctx: StageClassifyContext,
+): BranchEntry {
   const pip = resolvePipGeometry(cue, ctx.stageW, ctx.stageH, ctx.effectiveFace);
-  const fitChain = buildSlotFitChain(pip.wPx, pip.hPx, pip.objectPosX, pip.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
+  const fitChain = buildSlotFitChain(
+    pip.wPx,
+    pip.hPx,
+    pip.objectPosX,
+    pip.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
   const maskKey = pip.radiusPx > 0 && ctx.pipMaskPaths.has(pip.maskKey) ? pip.maskKey : undefined;
-  return { key: `pip|${fitChain}|${maskKey ?? ""}`, kind: "pip", fitChain, placement: { enable, x: pip.xPx, y: pip.yPx }, maskKey };
+  return {
+    key: `pip|${fitChain}|${maskKey ?? ""}`,
+    kind: "pip",
+    fitChain,
+    placement: { enable, x: pip.xPx, y: pip.yPx },
+    maskKey,
+  };
 }
 
-function buildSlottedBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
-  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
-  const slotW = toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW);
-  const slotH = toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH);
-  const slotX = Math.max(0, Math.min(ctx.stageW - slotW, Math.round(slot.rect.x * ctx.stageW)));
-  const slotY = Math.max(0, Math.min(ctx.stageH - slotH, Math.round(slot.rect.y * ctx.stageH)));
-  const fitChain = buildSlotFitChain(slotW, slotH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
-  return { key: `slotted|${fitChain}`, kind: "slotted", fitChain, placement: { enable, x: slotX, y: slotY } };
-}
-
-function buildFullBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
-  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], { width: ctx.stageW, height: ctx.stageH }).video;
-  const fitChain = buildSlotFitChain(ctx.stageW, ctx.stageH, slot.objectPosX, slot.objectPosY, ctx.sourceFit, ctx.bgHex, cue.video);
-  const kind = cue.layout === "blurred-behind" ? "blurred-custom" : "full";
-  return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x: 0, y: 0 } };
+function buildLayoutBranchEntry(
+  cue: SceneCue,
+  enable: string,
+  ctx: StageClassifyContext,
+  slotted: boolean,
+): BranchEntry {
+  const slot = layoutSlots(cue.layout, ctx.effectiveFace, [], {
+    width: ctx.stageW,
+    height: ctx.stageH,
+  }).video;
+  const w = slotted ? toEvenDim(slot.rect.w * ctx.stageW, ctx.stageW) : ctx.stageW;
+  const h = slotted ? toEvenDim(slot.rect.h * ctx.stageH, ctx.stageH) : ctx.stageH;
+  const x = slotted
+    ? Math.max(0, Math.min(ctx.stageW - w, Math.round(slot.rect.x * ctx.stageW)))
+    : 0;
+  const y = slotted
+    ? Math.max(0, Math.min(ctx.stageH - h, Math.round(slot.rect.y * ctx.stageH)))
+    : 0;
+  const fitChain = buildSlotFitChain(
+    w,
+    h,
+    slot.objectPosX,
+    slot.objectPosY,
+    ctx.sourceFit,
+    ctx.bgHex,
+    cue.video,
+  );
+  const kind: BranchOverlayGroup["kind"] = slotted
+    ? "slotted"
+    : cue.layout === "blurred-behind"
+      ? "blurred-custom"
+      : "full";
+  return { key: `${kind}|${fitChain}`, kind, fitChain, placement: { enable, x, y } };
 }
 
 function resolveBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
   if (cue.layout === "pip-bubble") return buildPipBranchEntry(cue, enable, ctx);
-  if (SLOTTED_LAYOUTS.has(cue.layout)) return buildSlottedBranchEntry(cue, enable, ctx);
-  return buildFullBranchEntry(cue, enable, ctx);
+  return buildLayoutBranchEntry(cue, enable, ctx, SLOTTED_LAYOUTS.has(cue.layout));
 }
 
 function appendBranchEntry(
@@ -352,7 +296,12 @@ function appendBranchEntry(
     existing.placements.push(entry.placement);
     return;
   }
-  const group: BranchOverlayGroup = { kind: entry.kind, fitChain: entry.fitChain, maskKey: entry.maskKey, placements: [entry.placement] };
+  const group: BranchOverlayGroup = {
+    kind: entry.kind,
+    fitChain: entry.fitChain,
+    maskKey: entry.maskKey,
+    placements: [entry.placement],
+  };
   groupByKey.set(entry.key, group);
   branchGroups.push(group);
 }
@@ -420,6 +369,23 @@ function allocateGroupPipMasks(
   return { extraInputs, groupMaskLabels };
 }
 
+const BLURRED_BEHIND_SIGMA = 22;
+const BLURRED_BEHIND_KEEP = 0.45; // 1 - dim (0.55), matching VideoStage.tsx black@0.55 overlay
+
+/**
+ * Matches VideoStage.tsx `blurred-behind` (`blur(22px)` + `rgba(0,0,0,0.55)`).
+ * Uses `lutyuv` instead of `drawbox=color=black@0.55` because `drawbox` on
+ * 4:2:0 YUV blends subsampled U/V planes in-place per 2x2 block (4x), leaving
+ * ~4% chroma (`0.45^4`) and washing out colors.
+ */
+function buildBlurredBehindChain(enable: string): string {
+  const k = BLURRED_BEHIND_KEEP;
+  return (
+    `gblur=sigma=${BLURRED_BEHIND_SIGMA}:enable='${enable}',` +
+    `lutyuv=y='16+(val-16)*${k}':u='128+(val-128)*${k}':v='128+(val-128)*${k}':enable='${enable}'`
+  );
+}
+
 function appendBranchOverlayGroup(params: {
   filterParts: string[];
   group: BranchOverlayGroup;
@@ -438,16 +404,19 @@ function appendBranchOverlayGroup(params: {
 
   if (group.kind === "blurred-custom") {
     filterParts.push(
-      `${inBranch}${group.fitChain},gblur=sigma=11:enable='${combinedEnable}',` +
-        `drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill:enable='${combinedEnable}'${branchLabel}`,
+      `${inBranch}${group.fitChain},${buildBlurredBehindChain(combinedEnable)}${branchLabel}`,
     );
-    filterParts.push(`${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`);
+    filterParts.push(
+      `${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`,
+    );
     return outLabel;
   }
 
   if (group.kind === "full") {
     filterParts.push(`${inBranch}${group.fitChain}${branchLabel}`);
-    filterParts.push(`${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`);
+    filterParts.push(
+      `${curLabel}${branchLabel}overlay=x=0:y=0:enable='${combinedEnable}'${outLabel}`,
+    );
     return outLabel;
   }
 
@@ -460,7 +429,9 @@ function appendBranchOverlayGroup(params: {
     if (maskLabel) {
       const rawLabel = `[vstg_pipraw${index}]`;
       filterParts.push(`${inBranch}${group.fitChain},format=rgba${rawLabel}`);
-      filterParts.push(`${rawLabel}${maskLabel}alphamerge=enable='${combinedEnable}'${branchLabel}`);
+      filterParts.push(
+        `${rawLabel}${maskLabel}alphamerge=enable='${combinedEnable}'${branchLabel}`,
+      );
     } else {
       filterParts.push(`${inBranch}${group.fitChain},format=rgba${branchLabel}`);
     }
@@ -492,32 +463,45 @@ export function appendStageLayoutFilters(params: StageLayoutFilterParams): Stage
   const sourceFit = params.sourceFit ?? "cover";
   const activeSegments = params.cues.filter(cueNeedsStageOverlay);
 
-  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(activeSegments, {
-    stageW,
-    stageH,
-    effectiveFace,
-    sourceFit,
-    bgHex,
-    pipMaskPaths: params.pipMaskPaths,
-  });
+  const { inlineBlurEnables, graphicOnlyEnables, branchGroups } = classifyStageSegments(
+    activeSegments,
+    {
+      stageW,
+      stageH,
+      effectiveFace,
+      sourceFit,
+      bgHex,
+      pipMaskPaths: params.pipMaskPaths,
+    },
+  );
 
   let baseInLabel = params.inputLabel;
   if (branchGroups.length > 0) {
     const splitTargets = ["[vstg_base]", ...branchGroups.map((_, k) => `[vstg_in${k}]`)];
-    params.filterParts.push(`${params.inputLabel}split=${splitTargets.length}${splitTargets.join("")}`);
+    params.filterParts.push(
+      `${params.inputLabel}split=${splitTargets.length}${splitTargets.join("")}`,
+    );
     baseInLabel = "[vstg_base]";
   }
 
-  const baseSlot = layoutSlots("full-bleed", effectiveFace, [], { width: stageW, height: stageH }).video;
-  const baseFitChain = buildSlotFitChain(stageW, stageH, baseSlot.objectPosX, baseSlot.objectPosY, sourceFit, bgHex);
+  const baseSlot = layoutSlots("full-bleed", effectiveFace, [], {
+    width: stageW,
+    height: stageH,
+  }).video;
+  const baseFitChain = buildSlotFitChain(
+    stageW,
+    stageH,
+    baseSlot.objectPosX,
+    baseSlot.objectPosY,
+    sourceFit,
+    bgHex,
+  );
   params.filterParts.push(`${baseInLabel}${baseFitChain}[vstg_0]`);
 
   let curLabel = "[vstg_0]";
   if (inlineBlurEnables.length > 0) {
     const blurEnable = inlineBlurEnables.join("+");
-    params.filterParts.push(
-      `${curLabel}gblur=sigma=11:enable='${blurEnable}',drawbox=x=0:y=0:w=iw:h=ih:color=black@0.55:t=fill:enable='${blurEnable}'[vstg_blur]`,
-    );
+    params.filterParts.push(`${curLabel}${buildBlurredBehindChain(blurEnable)}[vstg_blur]`);
     curLabel = "[vstg_blur]";
   }
 
