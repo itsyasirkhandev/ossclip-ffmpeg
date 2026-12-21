@@ -46,6 +46,18 @@ function readFontTableOffsets(buf: Buffer): Map<string, number> | null {
   return tables;
 }
 
+function readOs2WinTotal(buf: Buffer, offset: number | undefined): number {
+  if (offset === undefined) return 0;
+  const winAsc = readUInt16(buf, offset + 74);
+  const winDesc = readUInt16(buf, offset + 76);
+  return winAsc !== null && winDesc !== null ? winAsc + winDesc : 0;
+}
+
+function readHheaTotal(buf: Buffer, offset: number | undefined): number {
+  if (offset === undefined || offset + 8 > buf.length) return 0;
+  return buf.readInt16BE(offset + 4) - buf.readInt16BE(offset + 6);
+}
+
 /**
  * Compute `unitsPerEm / (winAscent + winDescent)` from an SFNT (.ttf/.otf)
  * binary. Falls back to `hhea` ascender/descender, then `1`.
@@ -54,29 +66,12 @@ export function readSfntLibassScale(fontPath: string): number {
   try {
     const buf = readFileSync(fontPath);
     const tables = readFontTableOffsets(buf);
-    if (!tables) return 1;
-    const head = tables.get("head");
-    if (head === undefined) return 1;
-    const upem = readUInt16(buf, head + 18);
-    if (!upem || upem <= 0) return 1;
-
-    const os2 = tables.get("OS/2");
-    if (os2 !== undefined) {
-      const winAsc = readUInt16(buf, os2 + 74);
-      const winDesc = readUInt16(buf, os2 + 76);
-      if (winAsc !== null && winDesc !== null && winAsc + winDesc > 0) {
-        return upem / (winAsc + winDesc);
-      }
-    }
-
-    const hhea = tables.get("hhea");
-    if (hhea !== undefined && hhea + 8 <= buf.length) {
-      const asc = buf.readInt16BE(hhea + 4);
-      const desc = buf.readInt16BE(hhea + 6);
-      const total = asc - desc;
-      if (total > 0) return upem / total;
-    }
-    return 1;
+    const head = tables?.get("head");
+    const upem = head !== undefined ? readUInt16(buf, head + 18) : null;
+    if (!tables || !upem) return 1;
+    const total =
+      readOs2WinTotal(buf, tables.get("OS/2")) || readHheaTotal(buf, tables.get("hhea"));
+    return total > 0 ? upem / total : 1;
   } catch {
     return 1;
   }
