@@ -94,3 +94,43 @@ describe("clipyk qa pure checks", () => {
     ).toEqual({ score: 79, grade: "C" });
   });
 });
+
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { applyQaAutoPatches } from "../src/qa-patch";
+
+describe("applyQaAutoPatches", () => {
+  it("removes multi-word emphasis tokens from caption-choreography.json and writes qa-patches.json", () => {
+    const dir = mkdtempSync(join(tmpdir(), "clipyk-qa-patch-"));
+    try {
+      writeFileSync(
+        join(dir, "caption-choreography.json"),
+        JSON.stringify({ emphasizedWords: { w1600: 1.35, w2000: 1.25 } }),
+      );
+      const summary = applyQaAutoPatches(
+        dir,
+        {
+          captionLines: [
+            {
+              start: 1.5,
+              words: [
+                { text: "Pro plan", start: 1.6, emphasisScale: 1.35 },
+                { text: "fast", start: 2.0, emphasisScale: 1.25 },
+              ],
+            },
+          ],
+        },
+        ["[screen] tap-gmail-icon drift"],
+      );
+      expect(summary.applied).toHaveLength(1);
+      expect(summary.applied[0]?.target).toBe("w1600");
+      const updated = JSON.parse(readFileSync(join(dir, "caption-choreography.json"), "utf8"));
+      expect(updated.emphasizedWords).toEqual({ w2000: 1.25 });
+      const log = JSON.parse(readFileSync(join(dir, "qa-patches.json"), "utf8"));
+      expect(log.manualSuggestions).toEqual(["[screen] tap-gmail-icon drift"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

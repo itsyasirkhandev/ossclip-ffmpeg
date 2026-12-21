@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { applyQaAutoPatches } from "./qa-patch";
 import { loadAuditCues, runScreenAuditCommand } from "./screen-audit";
 
 export type QaSeverity = "info" | "warning" | "error";
@@ -52,7 +53,7 @@ interface CaptionLineLike {
   words?: CaptionWordLike[];
 }
 
-interface RenderPropsLike {
+export interface RenderPropsLike {
   outputDurationSec?: number;
   sourceFit?: "cover" | "contain";
   sourceSize?: { width?: number; height?: number } | null;
@@ -142,32 +143,41 @@ function normalizeToken(text: string): string {
   return text.toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]+/g, "");
 }
 
+function checkCaptionWord(
+  w: CaptionWordLike,
+  lineStart: number | undefined,
+  prev: string,
+  findings: QaFinding[],
+): string {
+  const raw = (w.text ?? "").trim();
+  if (!raw) return prev;
+  const atSec = w.start ?? lineStart;
+  if ((w.emphasisScale ?? 1) > 1.05 && raw.includes(" ")) {
+    findings.push({
+      pillar: "captions",
+      severity: "warning",
+      code: "multi-word-emphasis",
+      message: `Multi-word emphasis token "${raw}" may wrap and offset its pill`,
+      atSec,
+    });
+  }
+  const norm = normalizeToken(raw);
+  if (norm.length >= 2 && norm === prev) {
+    findings.push({
+      pillar: "captions",
+      severity: "info",
+      code: "duplicate-word",
+      message: `Repeated adjacent word "${raw}" in caption`,
+      atSec,
+    });
+  }
+  return norm;
+}
+
 function auditCaptionLine(line: CaptionLineLike, findings: QaFinding[]): void {
-  const words = line.words ?? [];
   let prev = "";
-  for (const w of words) {
-    const raw = (w.text ?? "").trim();
-    if (!raw) continue;
-    if ((w.emphasisScale ?? 1) > 1.05 && raw.includes(" ")) {
-      findings.push({
-        pillar: "captions",
-        severity: "warning",
-        code: "multi-word-emphasis",
-        message: `Multi-word emphasis token "${raw}" may wrap and offset its pill`,
-        atSec: w.start ?? line.start,
-      });
-    }
-    const norm = normalizeToken(raw);
-    if (norm.length >= 2 && norm === prev) {
-      findings.push({
-        pillar: "captions",
-        severity: "info",
-        code: "duplicate-word",
-        message: `Repeated adjacent word "${raw}" in caption`,
-        atSec: w.start ?? line.start,
-      });
-    }
-    prev = norm;
+  for (const w of line.words ?? []) {
+    prev = checkCaptionWord(w, line.start, prev, findings);
   }
 }
 
@@ -414,63 +424,91 @@ function buildContactSheet(
   }
 }
 
+function loadWorkdirContext(workdir?: string): {
+  renderPropsPath: string | null;
+  props: RenderPropsLike;
+  assContent: string | null;
+} {
+  if (!workdir) return { renderPropsPath: null, props: {}, assContent: null };
+  const renderPropsPath = join(workdir, "render-props.json");
+  if (!existsSync(renderPropsPath)) {
+    return { renderPropsPath: null, props: {}, assContent: null };
+  }
+  const props = JSON.parse(readFileSync(renderPropsPath, "utf8")) as RenderPropsLike;
+  const assPath = join(workdir, "subtitles.ass");
+  const assContent = existsSync(assPath) ? readFileSync(assPath, "utf8") : null;
+  return { renderPropsPath, props, assContent };
+}
+
+function collectScreenFindings(
+  videoPath: string,
+  renderPropsPath: string | null,
+): { count: number; findings: QaFinding[] } {
+  if (!renderPropsPath) return { count: 0, findings: [] };
+  const cues = loadAuditCues({ renderProps: renderPropsPath });
+  if (cues.length === 0) return { count: 0, findings: [] };
+  const results = runScreenAuditCommand(videoPath, { renderProps: renderPropsPath, json: true });
+  const findings: QaFinding[] = results
+    .filter((r) => r.status === "drift")
+    .map((r) => ({
+      pillar: "screen",
+      severity: "warning",
+      code: "screen-cue-drift",
+      message: `${r.id}: ${r.issues.join("; ")}`,
+      atSec: r.startSec,
+    }));
+  return { count: cues.length, findings };
+}
+
+function printQaReport(report: QaReport, json?: boolean): void {
+  if (json) {
+    console.log(JSON.stringify(report, null, 2));
+    return;
+  }
+  console.log(
+    `clipyk qa · score ${report.score}/100 (grade ${report.grade}) · ${report.durationSec.toFixed(2)}s`,
+  );
+  for (const f of report.findings) {
+    const icon = f.severity === "error" ? "✗" : f.severity === "warning" ? "⚠" : "·";
+    const at = f.atSec !== undefined ? ` @${f.atSec.toFixed(2)}s` : "";
+    console.log(`  ${icon} [${f.pillar}]${at} ${f.message}`);
+  }
+  if (report.contactSheetPath) console.log(`  contact sheet → ${report.contactSheetPath}`);
+}
+
 export function runQaCommand(
   videoPath: string,
   opts: {
     workdir?: string;
     sheet?: string;
     reportOut?: string;
+    autoPatch?: boolean;
     strict?: boolean;
     json?: boolean;
   },
 ): QaReport {
   const durationSec = probeDurationSec(videoPath);
-  const findings: QaFinding[] = [];
-  findings.push(...auditVisualFrames(videoPath, durationSec));
   const audioAudit = auditAudio(videoPath);
-  findings.push(...audioAudit.findings);
-
-  const renderPropsPath = opts.workdir ? join(opts.workdir, "render-props.json") : null;
-  const assPath = opts.workdir ? join(opts.workdir, "subtitles.ass") : null;
-  let props: RenderPropsLike = {};
-  if (renderPropsPath && existsSync(renderPropsPath)) {
-    props = JSON.parse(readFileSync(renderPropsPath, "utf8")) as RenderPropsLike;
-    const assContent = assPath && existsSync(assPath) ? readFileSync(assPath, "utf8") : null;
-    findings.push(...auditCaptionsFromProps(props, assContent));
-  }
-
-  let screenCueCount = 0;
-  if (renderPropsPath && existsSync(renderPropsPath)) {
-    const cues = loadAuditCues({ renderProps: renderPropsPath });
-    screenCueCount = cues.length;
-    if (cues.length > 0) {
-      const results = runScreenAuditCommand(videoPath, {
-        renderProps: renderPropsPath,
-        json: true,
-      });
-      for (const r of results) {
-        if (r.status === "drift") {
-          findings.push({
-            pillar: "screen",
-            severity: "warning",
-            code: "screen-cue-drift",
-            message: `${r.id}: ${r.issues.join("; ")}`,
-            atSec: r.startSec,
-          });
-        }
-      }
-    }
-  }
-
-  const sceneStamps = resolveSceneMidTimestamps(props.sceneCues);
+  const ctx = loadWorkdirContext(opts.workdir);
+  const screen = collectScreenFindings(videoPath, ctx.renderPropsPath);
+  const findings: QaFinding[] = [
+    ...auditVisualFrames(videoPath, durationSec),
+    ...audioAudit.findings,
+    ...(ctx.renderPropsPath ? auditCaptionsFromProps(ctx.props, ctx.assContent) : []),
+    ...screen.findings,
+  ];
+  const sceneStamps = resolveSceneMidTimestamps(ctx.props.sceneCues);
   let contactSheetPath: string | undefined;
   if (opts.sheet && sceneStamps.length > 0) {
     mkdirSync(join(opts.sheet, ".."), { recursive: true });
-    if (buildContactSheet(videoPath, sceneStamps, opts.sheet)) {
-      contactSheetPath = opts.sheet;
-    }
+    if (buildContactSheet(videoPath, sceneStamps, opts.sheet)) contactSheetPath = opts.sheet;
   }
-
+  if (opts.autoPatch && opts.workdir && ctx.renderPropsPath) {
+    const hints = findings
+      .filter((f) => f.severity === "warning" || f.severity === "error")
+      .map((f) => `[${f.pillar}] ${f.message}`);
+    applyQaAutoPatches(opts.workdir, ctx.props, hints);
+  }
   const { score, grade } = computeQaScore(findings);
   const report: QaReport = {
     videoPath,
@@ -480,27 +518,14 @@ export function runQaCommand(
     findings,
     audio: audioAudit.result,
     sceneCount: sceneStamps.length,
-    screenCueCount,
+    screenCueCount: screen.count,
     contactSheetPath,
   };
-
   if (opts.reportOut) {
     mkdirSync(join(opts.reportOut, ".."), { recursive: true });
     writeFileSync(opts.reportOut, JSON.stringify(report, null, 2));
   }
-  if (opts.json) {
-    console.log(JSON.stringify(report, null, 2));
-  } else {
-    console.log(`clipyk qa · score ${score}/100 (grade ${grade}) · ${durationSec.toFixed(2)}s`);
-    for (const f of findings) {
-      const icon = f.severity === "error" ? "✗" : f.severity === "warning" ? "⚠" : "·";
-      const at = f.atSec !== undefined ? ` @${f.atSec.toFixed(2)}s` : "";
-      console.log(`  ${icon} [${f.pillar}]${at} ${f.message}`);
-    }
-    if (contactSheetPath) console.log(`  contact sheet → ${contactSheetPath}`);
-  }
-  if (opts.strict && findings.some((f) => f.severity === "error")) {
-    process.exitCode = 1;
-  }
+  printQaReport(report, opts.json);
+  if (opts.strict && findings.some((f) => f.severity === "error")) process.exitCode = 1;
   return report;
 }

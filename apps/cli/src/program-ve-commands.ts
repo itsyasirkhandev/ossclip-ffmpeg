@@ -272,6 +272,11 @@ export function registerVeCommands(program: Command): void {
     .option("--workdir <dir>", "clipyk workdir containing render-props.json and subtitles.ass")
     .option("--sheet <path>", "write a PNG contact sheet of every non-plain graphic card")
     .option("--report <path>", "write qa-report.json to this path")
+    .option(
+      "--auto-patch",
+      "apply safe surgical fixes (multi-word emphasis) and write qa-patches.json",
+      false,
+    )
     .option("--strict", "exit non-zero if any error-severity finding is reported", false)
     .option("--json", "print JSON QA report to stdout", false)
     .action((video: string, opts) => {
@@ -279,6 +284,7 @@ export function registerVeCommands(program: Command): void {
         workdir: opts.workdir,
         sheet: opts.sheet,
         reportOut: opts.report,
+        autoPatch: opts.autoPatch,
         strict: opts.strict,
         json: opts.json,
       });
