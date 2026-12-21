@@ -28,10 +28,34 @@ export async function hasAudioStream(ffprobePath: string, path: string): Promise
   }
 }
 
-export interface VideoDimensions {
+interface VideoDimensions {
   width: number;
   height: number;
   isLandscape: boolean;
+}
+
+interface FfprobeVideoStream {
+  width?: unknown;
+  height?: unknown;
+  side_data_list?: Array<{ rotation?: unknown }>;
+}
+
+function isQuarterTurnRotation(sideData?: Array<{ rotation?: unknown }>): boolean {
+  const raw = sideData?.find((entry) => entry.rotation !== undefined)?.rotation;
+  const degrees = Number(raw ?? 0);
+  return Number.isFinite(degrees) && Math.abs(Math.round(degrees)) % 180 === 90;
+}
+
+function parsePositiveNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function extractFirstVideoStream(stdout: string): FfprobeVideoStream | null {
+  const parsed: unknown = JSON.parse(stdout);
+  if (typeof parsed !== "object" || parsed === null) return null;
+  const streams = (parsed as { streams?: unknown }).streams;
+  if (!Array.isArray(streams) || streams.length === 0) return null;
+  return streams[0] as FfprobeVideoStream;
 }
 
 /**
@@ -59,22 +83,13 @@ export async function probeVideoDimensions(
       "json",
       path,
     ]);
-    const parsed: unknown = JSON.parse(stdout);
-    if (typeof parsed !== "object" || parsed === null || !("streams" in parsed)) return null;
-    const streams = (parsed as { streams?: unknown }).streams;
-    if (!Array.isArray(streams) || streams.length === 0) return null;
-    const first = streams[0] as {
-      width?: unknown;
-      height?: unknown;
-      side_data_list?: Array<{ rotation?: unknown }>;
-    };
-    const rawW = typeof first.width === "number" ? first.width : Number.NaN;
-    const rawH = typeof first.height === "number" ? first.height : Number.NaN;
-    if (!Number.isFinite(rawW) || !Number.isFinite(rawH) || rawW <= 0 || rawH <= 0) return null;
+    const stream = extractFirstVideoStream(stdout);
+    if (!stream) return null;
+    const rawW = parsePositiveNumber(stream.width);
+    const rawH = parsePositiveNumber(stream.height);
+    if (rawW === null || rawH === null) return null;
 
-    const rotationRaw = first.side_data_list?.find((s) => s.rotation !== undefined)?.rotation;
-    const rotation = typeof rotationRaw === "number" ? rotationRaw : Number(rotationRaw ?? 0);
-    const swapped = Number.isFinite(rotation) && Math.abs(Math.round(rotation)) % 180 === 90;
+    const swapped = isQuarterTurnRotation(stream.side_data_list);
     const width = swapped ? rawH : rawW;
     const height = swapped ? rawW : rawH;
     return { width, height, isLandscape: width > height };
