@@ -1,101 +1,143 @@
 ---
 name: produce-video
-description: Guide a user through editing or producing a video with clipyk (`ve`) using the same progressive, confusion-free intake flow as the CLI wizard, then run the deterministic `--no-llm` pipeline where the agent acts as the editorial LLM. Use whenever a user uploads a video (or video + external audio), asks to edit, cut, caption, color-grade, redact, or produce a reel/short/YouTube video, or asks to export NLE markers with clipyk.
+description: Guide a user through editing or producing a video with clipyk (`ve`) using the exact same interactive options and step-by-step intake flow as the CLI wizard, then run the deterministic `--no-llm` pipeline where the agent acts as the editorial LLM. Use whenever a user uploads a video (or video + external audio), asks to edit, cut, caption, color-grade, redact, or produce a reel/short/YouTube video, or asks to export NLE markers with clipyk.
 ---
 # Produce Video (`clipyk` / `ve`)
 
-Mirror the `clipyk` CLI wizard in plain, creator-friendly language so the user never gets overwhelmed by raw flags or redundant questions—then execute the deterministic `--no-llm` pipeline where you act as the editorial LLM.
+Mirror the full `clipyk` interactive CLI wizard (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`) in plain, creator-friendly language so the user sees **every** interactive CLI option via structured choice prompts—then execute the deterministic `--no-llm` pipeline where you act as the editorial LLM.
 
-## Step 0: Silent Pre-Flight Inspection (Never Ask What You Can Detect)
+## Step 0: Acquire the Video & Run Silent Pre-Flight Inspection
 
-Before asking the user anything, inspect the uploaded media in the sandbox:
+### 0a. Acquire the Source Video (Direct Upload First, Remote URL Fallback)
+
+If the user has **not** provided a video yet—or hits an upload constraint (for example, a file over **2 GB**, a duration cap such as 5 min free / 1 hr Pro & Ultra, or a chat upload storage limit)—ask for the video first using your **interactive user input tool** (`ask_question` with clickable choices, falling back to a brief prompt only if unavailable):
+
+- **Default:** Upload the video directly (most platforms support videos well above 100 MB, e.g., up to 2 GB).
+- **Large-video / constraint fallback:** Provide a **direct remote media URL** (such as a presigned S3/R2 URL or direct `.mp4` link). Note that login-walled or HTML share pages (private Google Drive, Dropbox, or Loom pages) won't download cleanly without a direct media URL.
+- **Download once to disk:** When the user supplies a remote URL, download it once to a local working file in the sandbox before running `ffprobe`, `ffmpeg`, `ve transcribe`, or `ve produce` so downstream steps read from disk instead of re-streaming.
+
+### 0b. Silent Pre-Flight Inspection (Annotate Smart Defaults, Never Hide Options)
+
+Once the video is on disk, inspect it silently in the sandbox before presenting the wizard options (never inspect raw >100 MB videos directly with a binary file viewer—always use `ffprobe` + extracted JPEG frames):
 
 1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and audio streams (and whether a separate audio file was also uploaded).
-2. **Visual sample (`ffmpeg` + image inspection)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to identify:
-   - **Content type**: Talking-head, screen recording, or mixed.
-   - **Existing burned-in text**: Already-edited reel → auto-set `--source-is-edited`.
-   - **Visible sensitive content**: Terminals, dashboards, emails, or API keys → proactively offer screen zooms/spotlights (`--screen-plan`) and redaction (`--redact` / `--redact-pii`).
-   - **Source resolution**: If `> 1080p` (e.g., 1440p or 4K/2160p), offer preserving resolution (`auto` / `2160`) instead of silently downscaling to `1080`.
-   - **Long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
-   - **Separate audio uploaded**: Plan `ve sync <video> <audio>` (GCC-PHAT auto-align) automatically—do not ask whether to separate/recombine.
+2. **Visual sample (`ffmpeg` + image inspection)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to identify talking-head vs. screen recording, existing burned-in text, visible sensitive content, source resolution, and clip length so you can summarize what you detected and recommend defaults—while still showing the full CLI wizard options below.
 
-## Step 1: Progressive Intake Questions (Plain Language, 2 Stages Max)
+## Step 1: Full Interactive CLI-Parity Intake (Show All Options)
 
 Open with a **1-line summary** of what you detected (for example: *"I see a 3m 40s 16:9 4K screen recording with mic audio"*).
 
-- **Always prefer structured choice prompts** (e.g., `ask_question` with clickable options and multi-select for extras) so the user doesn't have to type out a long text reply. Fall back to a compact numbered list only if no structured question tool is available.
-- **Translate every flag into a creator outcome**: Ask *"Show the full screen over a backdrop instead of cropping?"* rather than *"Use `--source-fit contain`?"*.
-- **Provide a fast escape hatch**: Always let the user accept your recommended smart defaults in one click.
+- **Always use the interactive user input tool** (`ask_question` with clickable single-select and multi-select options) so the user can pick every option without typing long replies. Batch 2–3 questions per call (respecting tool limits such as max 5 options per question) so every CLI wizard step and category is presented cleanly without skipping or hiding options. Fall back to a compact numbered list only if no interactive input tool is available.
+- **Show all CLI options**: Present every step and every agent-applicable option from the interactive CLI wizard (only omitting `--llm` since you are the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes just like `extrasFor()` in `produce-wizard-options.ts`).
+- **Translate every flag into a creator outcome** and mark your recommended default where helpful.
 
-### Stage 1 — Core Production Brief (Ask 3–4 essentials together)
+### Stage 1 — Audio Workflow, Shape, Resolution, Pacing, Graphics & Transcription
 
-1. **Output Shape** (`--aspect`):
-   - `9:16` Vertical (Shorts, Reels, TikTok) **[default for short-form]**
-   - `16:9` Landscape (YouTube)
-   - `original` Keep source aspect ratio
-   *(Only ask **Resolution** (`1080`, `auto`, `2160`/4K, `1440`, `720`) if the source is >1080p or the user asks for a smaller/faster draft.)*
-2. **Pacing & Cuts** (`--cleanup`):
-   - `standard` — Balanced pause tightening + filler removal (`um`, `uh`) **[default]**
-   - `tight` — Fast Reel pacing (closes short hesitations too)
-   - `light` — Trim long pauses only (`>= 1.2s`), keep fillers
-   - `exact` — Keep every frame, no cuts
-   *(If the source is `> 2–3 min`, also offer: **"Extract the strongest ~60s highlight clip instead of the full video"** → `--clip-window`.)*
-3. **Captions & Graphics**:
-   - **Captions**: `founder` (clean SaaS), `punch` (high-contrast pill), `minimal` (editorial), `creator` (word-by-word glow), `boxed`, or `off` (`--no-captions`) — plus optional AI phrase emphasis (`--caption-choreography`).
-   - **Motion Graphics**: *Captions & cuts only (fast)* vs. *Add title cards, icons & motion graphics* (`--scenes`). If chosen, ask one short follow-up: **"What's the video about or what key points should the graphics highlight?"**
+Present all core CLI wizard steps (split across 2 compact interactive prompt rounds of up to 3 questions each):
 
-### Stage 2 — Tailored Polish & Extras (Multi-Select, Filtered to What Applies)
+1. **Audio Workflow** *(when the video has an audio stream and no separate audio is already attached, matching `maybeAudioWorkflow`)*:
+   - `Use video as-is` — no separation **[default]**
+   - `Separate audio → enhance externally → recombine` (`ve separate` / `ve combine`)
+   - `I already have enhanced audio ready` (`ve combine`)
+   - `Sync external mic audio automatically (GCC-PHAT)` (`ve sync`)
+2. **Output Shape / Aspect Ratio** (`--aspect`):
+   - `Vertical 9:16` — Shorts, Reels, TikTok **[default]**
+   - `Landscape 16:9` — YouTube 1920x1080
+   - `Original` — Keep source aspect ratio
+3. **Resolution** (`--resolution`):
+   - `1080p` — Full HD **[default]**
+   - `Auto (match source)` — Preserve source resolution up to 4K
+   - `2160p (4K)` — Ultra HD for YouTube
+   - `1440p (2K)` — QHD
+   - `720p` — HD (faster render)
+4. **Pacing & Cuts** (`--cleanup`):
+   - `exact` — No cuts at all
+   - `light` — Trim long pauses only (`>= 1.2s`)
+   - `standard` — Recommended balance (pause tightening + filler removal) **[default]**
+   - `aggressive` — Tighter pacing (`>= 0.5s` pauses)
+   - `tight` — For reels: closes short hesitations too (`>= 0.3s`)
+5. **Graphics & Creative Intent** (`--scenes`):
+   - `No, keep it fast` — Captions and cuts only **[default]**
+   - `Yes, plan graphics` — Title cards and motion overlays *(if chosen, ask for creative intent: what the video is about / key points to highlight)*
+6. **Transcription Engine**:
+   - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings; requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`)
+   - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine *(if chosen, offer local model & language follow-up: `base.en`, `small.en` [default], `medium.en`, curated fine-tunes like `medium-urdu`, or custom path + `--whisper-language`)*
 
-Only show options that make sense for the detected video and Stage 1 answers:
+### Stage 2 — All Optional Extras (Full CLI Categories via Multi-Select) + Launch Mode
 
-- **Audio & SFX**:
-  - Speech cleanup (`--audio-enhance`): `clean` (denoise/de-rumble) or `studio` (denoise + de-ess + presence boost).
-  - Sound effects (`--sfx-plan`: `subtle` / `normal` / `meme`) — **only offer when graphics/editorial planning is on**.
-- **Look & Framing**:
-  - Color grade (`--color-grade`): `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or a user `.cube` LUT.
-  - Framing: Show full frame over backdrop (`--source-fit contain` — default ON for landscape screen recordings targeting `9:16`), static camera (`--no-zoom`), or disable cut punch-ins (`--no-jump-cuts`).
-- **Language & Accuracy**:
-  - Non-English speech: Transcription language (`--whisper-language`), Urdu → Roman Urdu transliteration, or translate speech into English captions (`--whisper-translate`).
-  - Speaker & terms (`--speaker`, `--dictionary`): Names/brand spellings to get right.
-  - Blooper marker (`--blooper-marker`): Spoken word (e.g., `blooper`) that cuts a flubbed take.
-- **Screen & Privacy** *(only show when a screen recording or terminal/browser is detected)*:
-  - Smart screen zooms & click spotlights (`--screen-plan`).
-  - Blur API keys/secrets (`--redact`) or PII (`--redact-pii`), plus style (`blur` | `pixelate` | `solid`) and any custom strings to hide (`--redact-text`).
-- **Cover, YouTube & Delivery**:
-  - Cover image (`--cover`, style `banner` | `pill`, optional frame-1 overlay `--cover-in-video`).
-  - YouTube pack (`<out>.youtube.md` titles/description/tags + `chapters.json`).
-  - Watermark (`--watermark`).
-  - **Delivery mode**: Render final MP4 directly **[default for chat]** vs. preview plan / standalone interactive web editor first (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`).
+Present **all 5 agent-applicable Extras categories** from `produce-wizard-options.ts` using multi-select interactive prompts (plus a quick *"None / keep defaults"* option in each group if needed), followed by **Launch Mode**:
+
+1. **Captions & Language**:
+   - Pick a caption theme (`--caption-theme`: `default`, `founder`, `punch`, `boxed`, `minimal`, `creator`)
+   - Choreograph captions into semantic phrases (`--caption-choreography`)
+   - Turn burned-in captions off (`--no-captions`)
+   - Translate speech into English captions (`--whisper-translate`)
+   - Say who is on camera (`--speaker`)
+   - Add custom terms/brand names for accurate spelling (`--dictionary`)
+   - Cut flubbed takes on a spoken word (`--blooper-marker`)
+2. **Look & Framing**:
+   - Show the whole frame instead of cropping (`--source-fit contain` — pre-recommended for landscape sources targeting `9:16`)
+   - Apply a color grade preset or `.cube` LUT (`--color-grade`: `talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or custom `.cube` LUT)
+   - No punch-in zooms at cuts (`--no-jump-cuts` — pre-recommended for landscape sources)
+   - Static camera / disable all auto zoom & idle push (`--no-zoom`)
+   - Track subject per span: face vs screen (`--subject-tracking`)
+   - Source already has burned-in text (`--source-is-edited`)
+3. **Audio & SFX**:
+   - Enhance speech audio (`--audio-enhance`: `off`, `clean`, `studio`)
+   - Add sound effects (`--sfx-plan`: `subtle`, `normal`, `meme`) *(only shown when Graphics = Yes, matching `extrasFor()`)*
+4. **Privacy & Screen**:
+   - AI screen director: zoom, spotlight highlights & contextual PII blur (`--screen-plan`, optional taste guide) *(only shown when Graphics = Yes, matching `extrasFor()`)*
+   - Blur exposed API keys & tokens (`--redact`)
+   - Blur personal identifiable data: emails, phones, IPs, cards, usernames (`--redact-pii`)
+5. **Cover, Clip & YouTube**:
+   - Only the strongest N seconds of a long take (`--clip-window`) *(only shown when Graphics = Yes, matching `extrasFor()`)*
+   - Generate a cover image file (`--cover`, layout style `banner` | `pill`)
+   - Overlay cover image on opening frames (`--cover-in-video`)
+   - YouTube pack: SEO metadata + thumbnail/chapters (`<out>.youtube.md` + `chapters.json`)
+   - Credit the tool with a small "made with clipyk" (`--watermark`)
+6. **Launch / Delivery Mode** *(matching `REVIEW_OPTIONS`)*:
+   - `Review the cut first` — preview plan / standalone interactive web editor before rendering (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`; omit `--embed-video` for large >100 MB videos so users stream the local file from disk instead of bloating the HTML)
+   - `Render now` — straight to a finished MP4 file **[default for chat]**
+
+### Stage 3 — Follow-Up Prompts (Only for Extras Selected in Stage 2)
+
+Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs a sub-choice or value:
+
+- **Caption theme** → `default` | `founder` | `punch` | `boxed` | `minimal` | `creator`
+- **Color grade** → `talking-head` | `teal-orange` | `filmic-fade` | `cwa` | `punchy` | `mono` | custom `.cube` LUT
+- **Speech audio enhancement** → `off` | `clean` | `studio`
+- **Sound design (`--sfx-plan`)** → `subtle` | `normal` | `meme`
+- **Redaction (`--redact` / `--redact-pii`)** → style (`blur` | `pixelate` | `solid`) + optional comma-separated literal text (`--redact-text`)
+- **Cover image (`--cover`)** → layout style (`banner` | `pill`)
+- **Highlight clip (`--clip-window`)** → target duration in seconds (e.g. `60`)
+- **YouTube pack** → optional channel audience, portrait photo path, and thumbnail brief
+- **Text extras** → `--speaker`, `--dictionary` (comma-separated terms), `--blooper-marker` word, or `--whisper-language` (including Urdu → Roman Urdu transliteration if desired)
 
 ### Anti-Confusion Guardrails
 
 - **Never ask about `--llm` provider** when operating in agent `--no-llm` mode—you are the LLM.
-- **Never offer mutually exclusive or inert options**: Omit SFX and highlight-clipping when editorial planning/graphics is off (matching `extrasFor()` in `produce-wizard-options.ts`).
+- **Never offer mutually exclusive or inert options**: Omit `graphicsClip`, `sfx`, and `screenTaste` when Graphics = No (matching `extrasFor()` in `produce-wizard-options.ts`).
 - **Route specialized graphics to sibling skills**:
   - Bespoke animated benchmark charts, milestone timelines, or custom Canvas animations → read `.agents/skills/custom-video-graphics/SKILL.md`.
   - 3D isometric system/architecture story diagrams (`ve diagram`) → read `.agents/skills/isometric-story-diagram/SKILL.md`.
 
 ## Step 2: Execute the Deterministic `--no-llm` Pipeline
 
-1. **Audio prep (if separate audio provided)**:
-   - `ve sync <video> <audio> -o synced.mp4` (or `ve combine <video> <audio>` if already frame-aligned).
-2. **Transcribe & inspect**:
-   - `ve transcribe <input> --groq --json` (omit `--groq` if using local `whisper-cli`; add `--whisper-language` / `--whisper-translate` as chosen).
+1. **Audio prep (if separate audio provided or requested in Audio Workflow)**:
+   - `ve sync <video> <audio> -o synced.mp4` (or `ve combine <video> <audio>` if already frame-aligned; `ve separate <video>` if enhancing externally first).
+2. **Transcribe & inspect** *(match the user's Stage 1 choice)*:
+   - Remote Groq: `ve transcribe <input> --groq --json`
+   - Local (`whisper-cli`): `ve transcribe <input> --json` (pass `--whisper-model` if chosen)
+   - *(Add `--whisper-language` / `--whisper-translate` as chosen.)*
 3. **Agent editorial pass (you are the LLM)**:
    - **Transcript repair / transliteration**: Anchor edits to `<workdir>/transcript.asr.json` using timestamp-locked span edits (`applyTranscriptSpanEdits` from `@clipyk/core`) so downstream word timestamps never drift.
    - **Cuts**: Review `cutCandidates` and write `cuts.json` if any cuts should be vetoed or kept.
    - **Captions / Graphics / SFX / Screen Plan / Chapters**: Inspect schemas first (`ve schema scenes|caption-choreography|sfx-plan|screen-plan --json`) and fetch real brand logos via `ve iconify` + `ve iconify-fetch`. Validate screen cues with `ve screen-audit <input> --screen-plan screen-plan.json --strict`.
 4. **Render & deliver**:
    ```sh
-   ve produce <input> \
-     --no-llm \
-     --no-open-editor \
-     --aspect <aspect> \
-     --resolution <resolution> \
-     --cleanup <cleanup> \
-     -o <out.mp4>
+   ve produce <input>      --no-llm      --no-open-editor      --aspect <aspect>      --resolution <resolution>      --cleanup <cleanup>      -o <out.mp4>
    ```
-   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
+   *(Pass only the flags and agent-authored JSON files chosen for this run: `--transcript`, `--cuts`, `--caption-choreography`, `--scenes`, `--sfx-plan`, `--screen-plan`, `--chapters`, `--clip-window`, `--caption-theme`, `--no-captions`, `--audio-enhance`, `--color-grade`, `--source-fit`, `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`, `--redact`, `--redact-pii`, `--redact-style`, `--redact-text`, `--cover`, `--cover-style`, `--cover-in-video`, `--watermark`, `--speaker`, `--dictionary`, `--blooper-marker`.)*
 
 ## Step 3: Mandatory Post-Render Full-Timeline Audit (Before Delivering)
 

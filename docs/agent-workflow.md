@@ -48,7 +48,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 ### Always pass these non-interactive flags on `produce`
 
 - `--no-llm` (disables all internal LLM calls, including ASR repair and scene-caption reconciliation)
-- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --embed-video --compact -o <out.html>` when the user wants interactive standalone review without a live local server)
+- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --compact -o <out.html>` when the user wants interactive standalone review without a live local server; add `--embed-video` only for small clips, and omit it for large >100 MB videos so the user streams the local file from disk)
 
 ---
 
@@ -56,22 +56,21 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 
 When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), load [`.agents/skills/produce-video/SKILL.md`](../.agents/skills/produce-video/SKILL.md) and mirror the CLI's exact decision flow so you ask the right questions at the right time.
 
-### Step 0: Inspect the Uploaded Video First (Pre-Flight)
+### Step 0: Acquire & Inspect the Video First (Pre-Flight)
 
-Before asking the user anything, inspect the uploaded video in the sandbox so you never ask questions you can already answer:
+1. **Acquire the video (direct upload first, remote URL fallback)**: If no video is attached yet—or the user hits an upload constraint (file > 2 GB, duration limit such as 5 min free / 1 hr Pro & Ultra, or upload storage quota)—ask for the video first via your **interactive user input tool** (`ask_question` when available). Offer direct upload as the default and a **direct remote media URL** (e.g., presigned S3/R2 or direct `.mp4` link; warn that login-walled or HTML share pages won't download cleanly) as the fallback. When given a remote URL, download it once to a local file in the sandbox before running `ffprobe`, `ffmpeg`, `ve transcribe`, or `ve produce`.
+2. **Metadata (`ffprobe`)**: Before asking editing questions, check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present. Never inspect raw >100 MB video binaries directly with a file viewer.
+3. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
 
-1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present.
-2. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
+### Step 1: Full Interactive CLI-Parity Intake (Show All Options)
 
-### Step 1: Tailored Intake Questions (Grounded in What You Saw)
+Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` since the agent is the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes):
 
-Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then **always prefer your structured input / `ask_question` tool** (when available in your environment) so the user can click/select options directly instead of typing out answers to a long text prompt. Group into up to 3 concise, to-the-point questions per call (using multi-select for optional extras), and fall back to a compact numbered list only if no structured question tool is available:
-
-- **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
-- **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
-- **If separate audio file uploaded**: Plan `ve sync` automatically without asking.
-- **If 4K/high-res source (`> 1080p`)**: Offer preserving source resolution (`--resolution auto` or `2160`) instead of silently downscaling.
-
+0. **Audio Workflow** (when the video has an audio stream and no separate audio was already attached):
+   - `Use video as-is` **[default]**
+   - `Separate audio → enhance externally → recombine` (`ve separate` / `ve combine`)
+   - `I already have enhanced audio ready` (`ve combine`)
+   - `Sync external mic audio automatically (GCC-PHAT)` (`ve sync`)
 1. **Shape / Aspect Ratio** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
    - `16:9` — Landscape (YouTube 1920x1080)
@@ -91,17 +90,20 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
-5. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
-   - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--groq`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
+5. **Transcription Engine** *(ask via interactive choice)*:
+   - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
+   - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
+6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
+   - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
    - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
    - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
-6. **Launch Mode**:
+7. **Launch Mode**:
    - **Render straight to final video** **[default for chat]**
    - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
-_(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the user isn't hit with 15 separate prompts.)_
+_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, matching `produce-wizard.ts`.)_
 
 ### Step 2: Sync / Audio Prep (Only if Separate Audio Provided)
 
@@ -110,11 +112,15 @@ _(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the use
 
 ### Step 3: Transcribe & Inspect (`ve transcribe`)
 
-```sh
-ve transcribe <input> --groq --json
-```
+Run the transcription engine the user selected in Step 1:
 
-_(Omit `--groq` if using local `whisper-cli`.)_
+```sh
+# Remote (Groq Whisper)
+ve transcribe <input> --groq --json
+
+# Local (whisper-cli)
+ve transcribe <input> --json
+```
 
 - Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
 

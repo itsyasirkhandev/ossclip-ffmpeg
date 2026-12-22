@@ -21,7 +21,7 @@ bun run ve --help           # run the `ve` CLI from source (alias: `bun run clip
 
 First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly, install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
 
-- **Video Production Intake & Workflow Skill:** Whenever a user uploads a video or asks to edit/produce a video, read [`.agents/skills/produce-video/SKILL.md`](./.agents/skills/produce-video/SKILL.md) first so you inspect the media silently and ask the same progressive, plain-language questions as the CLI wizard without confusing the user.
+- **Video Production Intake & Workflow Skill:** Whenever a user uploads a video or asks to edit/produce a video, read [`.agents/skills/produce-video/SKILL.md`](./.agents/skills/produce-video/SKILL.md) first so you acquire the video (defaulting to direct upload and asking for a direct remote URL via the interactive user input tool if upload constraints apply), inspect the media silently, and present **all** interactive CLI wizard options (Audio Workflow, Shape, Resolution, Pacing/Cuts, Graphics, Groq vs. Local Transcription, all 5 Extras categories, and Launch Mode) via the interactive user input tool.
 - Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and flag/schema mapping. Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
 The CLI handles every **deterministic** media step with zero internal LLM calls (`--no-llm`), while the AI agent handles **editorial taste**:
@@ -30,7 +30,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - `ve sync <video> <audio> [-o synced.mp4]` — GCC-PHAT cross-correlation audio-video sync + mux.
    - `ve audio <input> --preset studio [-o clean.mp4]` — deterministic denoise, EQ, de-ess, and EBU R128 loudness normalization.
 2. **Transcribe & Analyze (CLI):**
-   - `ve transcribe <input> --groq --json` — fast Groq Whisper (`GROQ_API_KEY`, auto-chunked for >24 MB recordings) emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
+   - Let the user choose between remote Groq Whisper (`ve transcribe <input> --groq --json`, requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`, auto-chunked for >24 MB recordings) and local transcription (`ve transcribe <input> --json` via `whisper-cli`), emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
 3. **Editorial Plan (Agent):**
    - Repair or transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked per-index/span edits (`applyTranscriptSpanEdits` in `@clipyk/core`) so 1-to-many word expansions (e.g. Urdu → Roman Urdu) never drift downstream timestamps.
    - Approve or veto candidate cuts in `cuts.json`.
@@ -42,7 +42,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - **Developer Video Graphics Taste & Theming:** Before designing or rendering any technical explainer video, animated benchmark chart, isometric 2.5D system architecture diagram, or code-native UI graphic, read [`.agents/skills/developer-video-graphics/SKILL.md`](./.agents/skills/developer-video-graphics/SKILL.md) for the required obsidian-and-cobalt color system, state-driven dimming, typography, scene archetypes, and anti-slop rules.
 4. **Pre-Render Review & Final Render Loop (CLI + Web Editor):**
    - Stage `render-props.json` without waiting for a full MP4 render: `ve produce <input> --no-llm --plan-only --no-open-editor --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ...`
-   - For local browser review, open `ve edit <workdir>` (spatial frame-pinned comments land in `feedback/<id>.png`, readable via `ve feedback list <workdir> --json` and `ve feedback resolve <id> <workdir>`). In static/sandboxed agent environments (such as Gemini Canvas), bundle a single-file local-streaming editor with `bun run build:standalone --workdir <workdir> --embed-video --compact -o <out.html>` so the user can stream local videos or workdirs from disk and export/copy `overrides.json`.
+   - For local browser review, open `ve edit <workdir>` (spatial frame-pinned comments land in `feedback/<id>.png`, readable via `ve feedback list <workdir> --json` and `ve feedback resolve <id> <workdir>`). In static/sandboxed agent environments (such as Gemini Canvas), bundle a single-file local-streaming editor with `bun run build:standalone --workdir <workdir> --compact -o <out.html>` (add `--embed-video` only for small clips; omit it for large >100 MB videos) so the user can stream local videos or workdirs from disk and export/copy `overrides.json`.
    - Final render once approved: `ve produce <input> --no-llm --transcript ... --scenes ... --screen-plan ... --chapters ... --cuts ... --clip-window <start:end> --no-open-editor -o out.mp4`
 
 ## Docs Sync Rule
