@@ -15,6 +15,8 @@ export interface ClipykConfig {
   whisperPath: string;
   modelDir: string;
   model: string;
+  /** Optional portable studio directory (e.g. a Google Drive synced `clipyk-studio/` folder). */
+  studioDir?: string;
   /**
    * Model for mechanical LLM calls (repair, scene props) — the editorial beat
    * sheet always uses the main model. "same" disables tiering (FINDINGS §37).
@@ -295,7 +297,10 @@ export function configFilePath(baseDir: string = CONFIG_DIR): string {
  * `speaker`, comments-by-convention like `_note`) must survive a
  * `clipyk setup` run untouched.
  */
-export function saveConfigPatch(patch: Partial<ClipykConfig>, baseDir: string = CONFIG_DIR): string {
+export function saveConfigPatch(
+  patch: Partial<ClipykConfig>,
+  baseDir: string = CONFIG_DIR,
+): string {
   const path = configFilePath(baseDir);
   let existing: Record<string, unknown> = {};
   try {
@@ -339,9 +344,20 @@ export function loadConfig(): ClipykConfig {
  * exists only in the type is invisible at runtime, and nothing could say so
  * while the mapping lived behind the filesystem.
  */
-function pickConfigString(envVal: string | undefined, fileVal: string | undefined, fallback: string): string;
-function pickConfigString(envVal: string | undefined, fileVal: string | undefined): string | undefined;
-function pickConfigString(envVal: string | undefined, fileVal: string | undefined, fallback?: string): string | undefined {
+function pickConfigString(
+  envVal: string | undefined,
+  fileVal: string | undefined,
+  fallback: string,
+): string;
+function pickConfigString(
+  envVal: string | undefined,
+  fileVal: string | undefined,
+): string | undefined;
+function pickConfigString(
+  envVal: string | undefined,
+  fileVal: string | undefined,
+  fallback?: string,
+): string | undefined {
   if (envVal !== undefined) return envVal;
   if (fileVal !== undefined) return fileVal;
   return fallback;
@@ -360,12 +376,16 @@ export function resolveConfig(
     model: pickConfigString(env.CLIPYK_MODEL, fileCfg.model, DEFAULTS.model),
     fastModel: pickConfigString(env.CLIPYK_FAST_MODEL, fileCfg.fastModel),
     speaker: pickConfigString(env.CLIPYK_SPEAKER, fileCfg.speaker),
-    openEditorAfterProduce: pickConfigString(env.CLIPYK_OPEN_EDITOR, fileCfg.openEditorAfterProduce) as
-      | OpenEditorPref
-      | undefined,
+    openEditorAfterProduce: pickConfigString(
+      env.CLIPYK_OPEN_EDITOR,
+      fileCfg.openEditorAfterProduce,
+    ) as OpenEditorPref | undefined,
     browserExecutable: pickConfigString(env.CLIPYK_BROWSER, fileCfg.browserExecutable),
     whisperUrl: pickConfigString(env.CLIPYK_WHISPER_URL, fileCfg.whisperUrl),
-    whisperRemoteModel: pickConfigString(env.CLIPYK_WHISPER_REMOTE_MODEL, fileCfg.whisperRemoteModel),
+    whisperRemoteModel: pickConfigString(
+      env.CLIPYK_WHISPER_REMOTE_MODEL,
+      fileCfg.whisperRemoteModel,
+    ),
     ffmpegPreset: pickConfigString(env.CLIPYK_FFMPEG_PRESET, fileCfg.ffmpegPreset),
     crf: env.CLIPYK_FFMPEG_CRF ? Number(env.CLIPYK_FFMPEG_CRF) : fileCfg.crf,
   };

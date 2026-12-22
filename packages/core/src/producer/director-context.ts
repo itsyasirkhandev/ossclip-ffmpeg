@@ -41,7 +41,7 @@ export interface ProducerDirectorContext {
   locked?: ProducerLockedDecisions;
 }
 
-const DEFAULT_MAX_INSTRUCTIONS_CHARS = 2000;
+const DEFAULT_MAX_INSTRUCTIONS_CHARS = 4000;
 
 function trimCapped(text: string | undefined, maxChars: number): string | undefined {
   const trimmed = text?.trim();

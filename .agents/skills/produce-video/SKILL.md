@@ -16,6 +16,14 @@ If the user has **not** provided a video yet—or hits an upload constraint (for
 - **Large-video / constraint fallback:** Provide a **direct remote media URL** (such as a presigned S3/R2 URL or direct `.mp4` link). Note that login-walled or HTML share pages (private Google Drive, Dropbox, or Loom pages) won't download cleanly without a direct media URL.
 - **Download once to disk:** When the user supplies a remote URL, download it once to a local working file in the sandbox before running `ffprobe`, `ffmpeg`, `ve transcribe`, or `ve produce` so downstream steps read from disk instead of re-streaming.
 
+### 0a-studio. Load Creator Studio Memory (If Available)
+
+Before finalizing defaults or designing scenes/graphics, check whether the user has a portable `clipyk-studio/` folder (in Google Drive, `CLIPYK_STUDIO_DIR`, or `~/.clipyk/studio`):
+
+- Run `ve memory context --topic "<user intent>" --json` (passing `--studio <dir>` if synced from Google Drive into the sandbox).
+- Read `taste.md` and inspect matching `style-sheet.jpg` contact sheets (plus `proxy.mp4` only if the user asks to match a specific past video's pacing/motion).
+- Check `graphics` in the context pack so you reuse or fork existing `.motion`, isometric diagram, or `takumi`/Canvas sources instead of rebuilding recurring graphics from scratch.
+
 ### 0b. Silent Pre-Flight Inspection (Annotate Smart Defaults, Never Hide Options)
 
 Once the video is on disk, inspect it silently in the sandbox before presenting the wizard options (never inspect raw >100 MB videos directly with a binary file viewer—always use `ffprobe` + extracted JPEG frames):
@@ -150,5 +158,23 @@ Never deliver an edited video after checking only 1–2 sample frames. Inspect e
 5. **Quick transcript sanity check**: Flag any visible duplicate/stutter words (`"key, key,"`) or clipped speech joins noted in `cut-check.json`.
 
 Fix any defect found, re-render, and re-verify the affected frames before handing `<out.mp4>` to the user.
+
+## Step 4: Archive to Studio Memory & Refresh Taste
+
+Once the user approves `<out.mp4>` (and any `overrides.json` / resolved `feedback.json` edits):
+
+1. Save any reusable AI-generated graphics (source + rendered clip) into the vault:
+   ```sh
+   ve memory save-graphic <source> --render <clip> --title "<title>" --tags "<csv>" --video-id "<id>"
+   ```
+2. Archive the workdir, 4x2 `style-sheet.jpg`, lightweight 480p `proxy.mp4`, and optional final render:
+   ```sh
+   ve memory archive <workdir> --video <out.mp4> --title "<title>" --intent "<intent>" --tags "<csv>" [--star]
+   ```
+3. Recompute `taste.md` and `taste.json` from starred videos and manual overrides:
+   ```sh
+   ve memory taste --learn
+   ```
+4. Sync updated studio files back to the user's persistent `clipyk-studio/` folder (e.g. Google Drive) so future chats inherit the new style rules and assets automatically.
 
 See [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) for full schema tables, audit commands, and sandbox setup (`bash ./scripts/agent-setup.sh`).

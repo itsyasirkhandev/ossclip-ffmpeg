@@ -90,7 +90,7 @@ Use what you observed in Step 0 to summarize the media and highlight recommended
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
-5. **Transcription Engine** *(ask via interactive choice)*:
+5. **Transcription Engine** _(ask via interactive choice)_:
    - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
    - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
 6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
@@ -174,3 +174,50 @@ Before delivering a rendered `<out.mp4>` to the user, verify **every** element o
 | **Cut & transcript sanity**      | `cut-check.json` summary + any doubled/stutter tokens visible in inspected frames                                                                       | `0 joins on speech`; note any remaining filler/stutter words (e.g., `"key, key,"`) so the user can decide whether to trim.                             |
 
 If any frame fails inspection, fix the underlying JSON (`screen-plan.json`, `scenes.json`, `transcript.edited.json`) or renderer code, re-render, and re-inspect the affected frames before handing the video back.
+
+---
+
+## 5. Portable Studio Memory & Google Drive + Sandbox Workflow (`ve memory`)
+
+Because cloud AI sandboxes are ephemeral across new chats, keep a portable `clipyk-studio/` folder outside the sandbox (for example, synced in Google Drive or configured via `CLIPYK_STUDIO_DIR` / `config.studioDir`):
+
+```text
+clipyk-studio/
+├── taste.md                    # Distilled creator style guide (auto-loaded by `ve produce`)
+├── taste.json                  # Structured preferences & override statistics
+├── catalog.json                # Master index of archived videos and graphics
+├── graphics/<graphic-id>/      # AI-generated graphics vault
+│   ├── meta.json               # Tags, kind, prompt, aspect, source video
+│   ├── preview.jpg             # Lightweight still preview for multimodal LLMs
+│   ├── source/                 # Reusable .motion / diagram.json / takumi-js / Canvas script
+│   └── render.mov|mp4          # Optional rendered clip (transparent alpha or MP4)
+└── videos/<video-id>/
+    ├── project-summary.json    # Metadata, pacing/cut ratio, scene archetype counts
+    ├── style-sheet.jpg         # 4x2 keyframe contact sheet (~200 KB) for fast visual inspection
+    ├── scenes.json             # Final approved scene definitions
+    ├── overrides-diff.json     # Delta between AI draft and manual editor overrides
+    ├── feedback.json           # Spatial review comments from the web editor
+    ├── proxy.mp4               # Lightweight 480p preview (~3-10 MB) for on-demand pacing review
+    └── final.mp4               # Full-quality rendered master video
+```
+
+### Two-Tier Loading Across New Chats
+
+1. **Tier 1 — Fast Boot (every chat, <2 MB):**
+   Pull/read `taste.md`, `catalog.json`, and run `ve memory context --topic "<intent>" --json`. Inspect the top 1–3 matching `style-sheet.jpg` contact sheets and matching `graphics/<id>/source/` files so you immediately adopt the creator's visual taste and reuse or fork prior graphics.
+2. **Tier 2 — On-Demand Deep Inspection:**
+   When the creator asks to match the exact motion pacing or transitions of a specific past video, inspect that video's `proxy.mp4` (instead of downloading a multi-GB `final.mp4` master).
+3. **End-of-Session Archive & Taste Refresh:**
+   - Save reusable AI graphics (source + render + auto-preview):
+     ```sh
+     ve memory save-graphic <source> --render <clip.mov|mp4> --title "<title>" --tags "<csv>" --video-id "<id>"
+     ```
+   - Archive the finished run (writes `project-summary.json`, `overrides-diff.json`, `style-sheet.jpg`, `proxy.mp4`, and `final.mp4`):
+     ```sh
+     ve memory archive <workdir> --video <out.mp4> --title "<title>" --intent "<intent>" --tags "<csv>" --star
+     ```
+   - Refresh `taste.md` and `taste.json` from starred videos and manual editor overrides:
+     ```sh
+     ve memory taste --learn
+     ```
+   - Sync updated files back to the creator's `clipyk-studio/` Google Drive folder (syncing lightweight metadata/previews/graphics/proxies directly from the sandbox, and syncing multi-GB `final.mp4` masters locally when needed).
