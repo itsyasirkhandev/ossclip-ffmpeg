@@ -48,6 +48,8 @@ Choose the lightest integration path that fits the topic and visual complexity:
 
 ### 2. Establish Visual Grammar
 
+Read [`.agents/skills/developer-video-graphics/SKILL.md`](../developer-video-graphics/SKILL.md) first for the full visual taste, obsidian-and-cobalt color system, state-driven dimming, benchmark morph, isometric 2.5D architecture, and anti-slop rules.
+
 - **Canvas & surface**: Deep dark background (`#090B10` to `#111622`) or an animated `drawMeshGradient` backdrop with subtle radial vignette or 1px grid lines (`rgba(255,255,255,0.04)`), reserving bright saturated accents for the active subject.
 - **Hierarchy**: One muted uppercase eyebrow/kicker, one crisp hero title, and tabular-aligned numbers so count-ups never jitter horizontally.
 - **State contrast**: Keep inactive/baseline items muted (`#6B7280`, low alpha) and highlight the active item with a saturated accent (`#4F7CFF` blue, `#14B8A6` teal, `#F59E0B` amber, `#EF4444` alert red) plus a subtle outer glow or 1.5px border.
