@@ -1,15 +1,15 @@
 ---
 name: developer-video-graphics
-description: Visual taste, styling, theming, and motion choreography rules for professional dark-themed developer video graphics. Use whenever creating, designing, or rendering technical explainer videos, animated benchmark tables or bar charts, isometric 2.5D system architecture diagrams, live state/confidence meters, code/PR UI mockups, or developer motion graphics so outputs match high-craft studio developer aesthetics instead of generic AI slop.
+description: Visual taste, styling, theming, layout diversity, and motion choreography rules for professional dark-themed developer video graphics. Use whenever creating, designing, or rendering technical explainer videos, animated benchmarks, data visualizations, system architecture diagrams, live telemetry widgets, code/PR UI mockups, or developer motion graphics so outputs match high-craft studio developer aesthetics with fresh concept-native layouts instead of generic AI slop.
 ---
 # Developer Video Graphics
 
-Visual direction, color system, typography, and motion choreography for dark-themed developer explainer videos, animated benchmarks, and isometric system architecture diagrams.
+Visual direction, color system, typography, layout diversity, and motion choreography for dark-themed developer explainer videos, animated benchmarks, data visualizations, and system architecture diagrams.
 
 ## When to Use
 
-- Creating animated developer explainer videos, product demos, or technical shorts.
-- Rendering animated benchmark tables, horizontal bar charts, or comparative multiplier callouts.
+- Creating animated developer explainer videos, product demos, or technical deep dives.
+- Rendering animated benchmark comparisons, scatter/Pareto matrices, radar profiles, streaming velocity races, timelines, Sankey flows, or cost waterfalls.
 - Building isometric 2.5D system architecture diagrams, agent routers, request lifecycles, or state machines.
 - Styling code-native UI panels, PR diff reviews, or live telemetry widgets inside video frames.
 
@@ -28,10 +28,25 @@ Keep the frame deep, matte, and surgical. Never use purple-to-pink gradients, ra
 
 - **Font pairing**: Clean geometric sans (`Inter` or `IBM Plex Sans`) for titles, node labels, and UI text; tabular monospace (`DejaVu Sans Mono` or `IBM Plex Mono`) for axis ticks, code identifiers (`get_ticket`, `prompt.md`), diff counts, and ticking numerals; optional editorial serif wordmark for a named publication or benchmark brand.
 - **Zero horizontal jitter**: Format all animating percentages, multipliers, and counters with fixed decimal places and tabular alignment so digits never bounce sideways while counting up.
-- **Official brand icons only**: Fetch real SVGs via `ve iconify` / `ve iconify-fetch` (or verified brand assets) for models, frameworks, and tools. Never hand-draw crude approximations or use generic AI sparkle/robot clip-art.
-- **Zero decorative chrome or em dashes**: Never place fake status pills (`LIVE SIM`, `DEMO`) in the top-right corner, never add unnecessary bottom ticker captions when the graphic speaks for itself, and never use em dashes (`—`) in titles or subtitles (use commas, colons, or periods). If a real benchmark version tag (`AA v1.1`) is needed, place it inline directly beside the title in a quiet flat `#161B22` chip.
+- **Official brand icons only**: Fetch real SVGs via `ve iconify` / `ve iconify-fetch` (or verified brand assets) for models, frameworks, and tools, and recolor any dark hardcoded fills (`fill="#181818"` etc.) to crisp light tones on dark surfaces. Never hand-draw crude approximations or use generic AI sparkle/robot clip-art.
+- **Zero decorative chrome or em dashes**: Never place fake status pills (`LIVE SIM`, `DEMO`) in the top-right corner, never add unnecessary bottom ticker captions when the graphic speaks for itself, and never use em dashes (`—`) in titles or subtitles (use commas, colons, or periods). If a real benchmark version tag (`AA v1.1`, `DEC 2026`) is needed, place it inline directly beside the title in a quiet flat `#161B22` chip.
 
-## Proven Scene Archetypes
+## Visual Diversity and Concept-Native Graphic Invention
+
+**Do not reuse the same chart or diagram template across every scene or every new concept video.** The obsidian/cobalt/silver/crimson color system, typography, and motion restraint are fixed brand grammar, while the **visual layout must be invented freshly for each concept and data structure**.
+
+- **Zero back-to-back repeated chart types**: In multi-scene videos (60s+), every scene should introduce a distinct spatial layout tailored to the relationship being explained rather than repeating horizontal bar charts or the same 3-node isometric layout.
+- **Match graphic form to concept**:
+  - **Rank swaps / cross-benchmark shifts**: Bento KPI strip + **Slope Chart** with curved bezier rank-crossing lines.
+  - **Multi-dimensional trade-offs**: **4- to 6-Axis Radar / Spider Chart** paired with clean spec readout cards.
+  - **Throughput / streaming speed**: **Live Multi-Lane Token-Streaming Race** (discrete streaming token blocks + ticking counters) paired with a **Semicircular Velocity Arc Gauge**.
+  - **Price vs. performance / Pareto frontiers**: **4-Quadrant Bubble Matrix** (bubble radius encoding speed or volume) paired with a **Step-Down Cost Waterfall**.
+  - **Score variance / magnitude gaps**: **Precision Lollipop & 90% Confidence-Interval Whisker Plot** paired with **Proportional Cost-Area Blocks** (showing 10x to 50x ratios visually by area).
+  - **Historical trends & release cadence**: **Translucent Area Collapse / Growth Curve** paired with an **Alternating Horizontal Swimlane Timeline**.
+  - **Traffic splitting, pipelines & policy rollouts**: **Animated Curved Sankey Ribbon Flow** with moving packet dots paired with a **Code-Native PR / Config Diff Panel**.
+- **Invent new primitives freely**: When a new domain arises (memory layouts, GPU tensor parallelism, database B-trees, consensus protocols, audio spectrograms, compiler ASTs), design custom concept-native diagrams using the exact same matte surfaces, 1px hairlines, state-driven dimming, and surgical cobalt/crimson accents.
+
+## Core Scene Archetypes (Baseline Grammar)
 
 ### 1. Benchmark Table-to-Bar Morph
 
@@ -60,7 +75,7 @@ Use this pattern for routers, multi-agent pipelines, caches, and distributed sys
 Use this pattern for code review, CI checks, or diff walkthroughs:
 
 - Mirror real Git/IDE conventions: PR number and title header (`#482 Add analytics module`), crisp green/red diff counters (`+312 -18`) with 5 tiny diff-ratio squares, bold action prompt (`Merge?`) beside flat matte buttons, inline model decision readout, and clean unchecked-to-checked verification rows.
-- Reserve safe zones (for example, bottom-right `~320x360` or full right half in 50/50 split) whenever compositing beside a talking-head speaker.
+- Reserve safe zones (for example, bottom-right `~320x360` or full right half in 50/50 split) whenever compositing beside a talking-head speaker or pairing with a Sankey / telemetry diagram.
 
 ## Motion Choreography Rules
 
@@ -71,16 +86,17 @@ Use this pattern for code review, CI checks, or diff walkthroughs:
 
 ## Visual Verification Checklist
 
-Before delivering any rendered video, extract 4 to 6 keyframes across all phases and inspect them directly:
+Before delivering any rendered video, extract 4 to 8 keyframes across all scenes and inspect them directly:
 
-- Zero text, floating bubble, or label collides with headers, track-slot edges, or adjacent isometric stacks.
-- Winning bar numeral is noticeably larger than competitor numerals and sits in clean open space past the bar tip; multiplier text floats cleanly above the cobalt bracket without a pill box.
+- Zero text, floating bubble, or label collides with headers, track-slot edges, timeline cards, or adjacent nodes.
+- Multi-scene videos use varied, concept-native layouts with no repetitive back-to-back chart templates.
+- Winning numerals sit in clean open space; multiplier text floats cleanly above brackets without a pill box; dark SVG brand icons are recolored cleanly for high contrast.
 - Isometric nodes look like solid matte 3D hardware stacks with subtle LED/icon lighting (not TRON neon wireframes), and document stacks are isometric 3D paper sheets.
-- Downstream tools connect directly on the canvas via wires, and the confidence meter is a compact neutral-bordered floating widget (not a tall neon-bordered sidebar).
 - Final frame numbers, multipliers, and progress bars land on exact verified source values, with zero em dashes, zero purple-neon gradients, zero mesh blobs, and zero decorative badges.
 
 ## Gotchas
 
+- Always reset `ctx.lineWidth = 1` after drawing thick arc gauges or bold strokes so subsequent hairlines never inherit thick stroke widths.
 - Avoid `encodeFramesWithWebCodecs` holding thousands of full-HD frames in memory at once; stream raw RGBA frames to `ffmpeg` with `stdin.write()` + `once(stdin, "drain")` backpressure for long 30fps/60fps renders.
 - Keep `width` and `height` even integers for `libx264` `yuv420p` compatibility, and add `-movflags +faststart` for instant web/social playback.
 - Reserve generous right margin (~22% of plot width) past the maximum bar length so oversized bold winner numerals never overlap the track slot or canvas edge.
