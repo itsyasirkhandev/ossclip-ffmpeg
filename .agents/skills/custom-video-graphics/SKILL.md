@@ -113,6 +113,14 @@ const args = [
    - Contrast, emoji rendering, and readability hold at both 1080p desktop and mobile sizes.
 3. If modifying repository code under `packages/`, run `bun run typecheck`, `bun run check`, and `bun run test` before committing.
 
+### 7. Reuse & Save Graphics in the Studio Vault (`ve memory`)
+
+- Before authoring a new graphic from scratch, search the creator's reusable vault with `ve memory graphics --query "<topic>" --json` (or `ve memory context --topic "<topic>" --json`) to inspect `preview.jpg` and fork an existing `source/` script or reuse a rendered `.mov`/`.mp4`.
+- After verifying a new reusable graphic, save both its source code/spec and rendered clip so future chats can reuse or adapt it:
+  ```sh
+  ve memory save-graphic <script-or-spec> --render <out.mov|mp4> --title "<title>" --tags "<csv>" --prompt "<short prompt>"
+  ```
+
 ## Gotchas
 
 - Always free Yoga nodes (`root.freeRecursive()`) after extracting coordinates so long renders do not leak WASM memory.

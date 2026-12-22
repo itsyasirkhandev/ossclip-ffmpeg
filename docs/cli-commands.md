@@ -661,3 +661,16 @@ Analyze audio/video PCM energy onsets to estimate BPM and beat timestamps:
 - `-o, --out <path>`: write beat analysis JSON (`bpm`, `confidence`, `beats`).
 - `--snap-scenes <path>`: snap `startSec` of a scenes JSON array to the nearest beat within `--max-delta` seconds.
 - `--json`: print JSON analysis to stdout.
+
+### `ve memory` (Portable Video Memory, Graphics Vault & Creator Taste)
+
+Persist distilled video history, manual override diffs, AI-generated graphics, lightweight 480p proxies, and a learned creator taste profile in a portable studio directory (`--studio <dir>`, `CLIPYK_STUDIO_DIR`, `config.studioDir`, or `~/.clipyk/studio`). Pointing `CLIPYK_STUDIO_DIR` at a synced Google Drive folder (`clipyk-studio/`) lets both local runs and fresh cloud sandboxes learn from previous videos and reuse graphics.
+
+- **`ve memory archive <workdir>`**: Archive a finished workdir into `videos/<id>/` with `project-summary.json`, `overrides-diff.json` (diff of `overrides.json` + `feedback.json`), `scenes.json`, a 4x2 `style-sheet.jpg` contact sheet, an optional 480p `proxy.mp4`, and an optional full-quality `final.mp4` (`--video <path>`). Flags: `--studio <dir>`, `--id <slug>`, `--title <text>`, `--intent <text>`, `--speaker <text>`, `--tags <csv>`, `--star`, `--no-proxy`, `--no-sheet`, `--json`.
+- **`ve memory list`**: List archived videos from `catalog.json`. Flags: `--studio <dir>`, `--starred`, `--tag <tag>`, `--limit <n>`, `--json`.
+- **`ve memory inspect <id>`**: Inspect an archived video's summary, override diff, feedback rules, and paths to `style-sheet.jpg`, `proxy.mp4`, `final.mp4`, and `scenes.json`. Flags: `--studio <dir>`, `--json`.
+- **`ve memory star <id>`**: Star (or `--unstar`) a video so creator taste distillation prioritizes your best reference edits. Flags: `--studio <dir>`, `--unstar`, `--json`.
+- **`ve memory save-graphic <source>`**: Save an AI-generated graphic's source (`.motion`, isometric `diagram.json`, `takumi`/Canvas script, image, or clip) into `graphics/<id>/source/`, plus an optional rendered clip (`--render <path>`) and auto-generated `preview.jpg` (`--preview <path>`). Flags: `--studio <dir>`, `--id <slug>`, `--title <text>`, `--kind <motion|diagram|takumi|canvas|video|image|scene-preset>`, `--tags <csv>`, `--prompt <text>`, `--aspect <9:16|16:9|1:1>`, `--duration <sec>`, `--video-id <id>`, `--json`.
+- **`ve memory graphics`**: List or search reusable AI-generated graphics in the studio vault. Flags: `--studio <dir>`, `--query <text>`, `--kind <kind>`, `--json`.
+- **`ve memory taste`**: Show or recompute (`--learn`) `taste.json` and human-editable `taste.md` from starred videos (or all archived videos if none are starred). When `taste.md` exists, `ve produce` automatically loads it into `ProducerDirectorContext`. Flags: `--studio <dir>`, `--learn`, `--json`.
+- **`ve memory context`**: Export a compact, token-budgeted LLM context pack (`taste.md`, `taste.json`, top matching/starred videos with `style-sheet.jpg` & `proxy.mp4` paths, matching reusable graphics with `source/` & `render` paths, and `~/.clipyk/library/`). Flags: `--studio <dir>`, `--topic <text>`, `--refs <csv>`, `--limit <n>`, `--json`.

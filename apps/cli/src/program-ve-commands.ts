@@ -21,6 +21,7 @@ import { runQaCommand } from "./qa";
 import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
+import { registerStudioCommands } from "./studio-commands";
 
 export function registerVeCommands(program: Command): void {
   program
@@ -357,4 +358,6 @@ export function registerVeCommands(program: Command): void {
         json: opts.json,
       });
     });
+
+  registerStudioCommands(program);
 }

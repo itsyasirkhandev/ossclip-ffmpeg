@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import {
   loadConfig,
+  readStudioTasteMarkdown,
+  resolveStudioDir,
   type OverrideDoc,
   type ProducerDirectorContext,
   type SfxLevel,
@@ -41,10 +43,13 @@ export async function buildProducerDirectorContext(args: {
   choreographCaptionsOn: boolean;
 }) {
   const { opts, cfg, work, landscape, sfxOn, sfxLevel, choreographCaptionsOn } = args;
-  const [initialOverrideDoc, instructionsText] = await Promise.all([
+  const [initialOverrideDoc, explicitInstructions, studioTaste] = await Promise.all([
     loadOverrideDoc(join(work, "overrides.json")),
     readInstructionsFile(opts.instructions),
+    readStudioTasteMarkdown(resolveStudioDir(undefined, cfg.studioDir)),
   ]);
+  const instructionsText =
+    [studioTaste, explicitInstructions].filter(Boolean).join("\n\n") || undefined;
   const instructionsHash = hashInstructionsText(instructionsText);
   const captionThemeRes = resolveProductionCaptionTheme({
     override: initialOverrideDoc.captionTheme,
@@ -70,7 +75,8 @@ export async function buildProducerDirectorContext(args: {
       sfxEnabled: sfxOn,
       sfxLevel: sfxOn ? sfxLevel : undefined,
       choreographCaptions: choreographCaptionsOn && opts.captions !== false,
-      redactionsEnabled: opts.redact === true || opts.redactPii === true || opts.screenTaste === true,
+      redactionsEnabled:
+        opts.redact === true || opts.redactPii === true || opts.screenTaste === true,
       ...(colorGradeLabel ? { colorGrade: colorGradeLabel } : {}),
     },
   };

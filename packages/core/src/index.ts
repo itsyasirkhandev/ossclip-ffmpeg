@@ -88,3 +88,6 @@ export * from "./motion-dsl";
 export * from "./transcript-align";
 export * from "./export-otio";
 export * from "./beat-sync";
+export * from "./studio-schema";
+export * from "./studio-taste";
+export * from "./studio-store";
