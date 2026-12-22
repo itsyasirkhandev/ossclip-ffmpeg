@@ -23,7 +23,7 @@ Author full narrated developer explainers and custom motion graphics with concep
 
 ![Multi-layout dark-themed developer video graphics cycling through slope chart, radar, streaming velocity gauge, bubble matrix, lollipop plot, timeline, and traffic Sankey with PR diff](./docs/site/assets/frontier-ai-2026-demo.gif)
 
-Full 3m 40s narrated 720p MP4: [`docs/site/assets/frontier-ai-2026-demo.mp4`](./docs/site/assets/frontier-ai-2026-demo.mp4). Follow [`.agents/skills/developer-video-graphics/SKILL.md`](./.agents/skills/developer-video-graphics/SKILL.md) for visual taste, color tokens, and layout diversity, and [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) for the TypeScript renderer and FFmpeg pipe workflow.
+Full 3m 40s narrated 720p MP4: [`docs/site/assets/frontier-ai-2026-demo.mp4`](./docs/site/assets/frontier-ai-2026-demo.mp4). Follow [`.agents/skills/developer-video-graphics/SKILL.md`](./.agents/skills/developer-video-graphics/SKILL.md) for visual taste, speaker placement modes (50/50 split and bottom-right PiP safe zone), color tokens, and layout diversity, and [`.agents/skills/custom-video-graphics/SKILL.md`](./.agents/skills/custom-video-graphics/SKILL.md) for the TypeScript renderer and FFmpeg pipe workflow.
 
 ### 2. Custom benchmark animations (`takumi-js` + `yoga-layout` + `@napi-rs/canvas` + `@napi-rs/webcodecs`)
 

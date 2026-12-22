@@ -127,3 +127,5 @@ Before delivering any rendered video, extract 4 to 8 keyframes across all scenes
 - Stream raw RGBA frames (`Buffer.from(ctx.getImageData(0, 0, w, h).data.buffer)`) to `ffmpeg` with `stdin.write()` + `once(stdin, "drain")` backpressure instead of holding all frames in RAM.
 - Keep `width` and `height` even integers for `libx264` `yuv420p` compatibility, and add `-movflags +faststart` for instant web/social playback.
 - Reserve generous right margin (~22% of plot width) past the maximum bar length so oversized bold winner numerals never overlap the canvas edge or PiP dead zone.
+- Dim inactive 3D isometric blocks by mixing face RGB colors toward the `#0A0C10` canvas ground instead of lowering `ctx.globalAlpha`, so inner edges never bleed through semi-transparently.
+- When injecting an explicit `fill` attribute into SVGs that omit one, capture optional self-closing endings (`(\s*\/?)>`) so `sharp` does not hit an XML parse error.
