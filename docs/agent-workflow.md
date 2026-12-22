@@ -62,15 +62,15 @@ When a user uploads a video directly to the AI agent instead of running the term
 2. **Metadata (`ffprobe`)**: Before asking editing questions, check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present. Never inspect raw >100 MB video binaries directly with a file viewer.
 3. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
 
-### Step 1: Tailored Intake Questions (Grounded in What You Saw)
+### Step 1: Full Interactive CLI-Parity Intake (Show All Options)
 
-Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant questions, then **always prefer your structured input / `ask_question` tool** (when available in your environment) so the user can click/select options directly instead of typing out answers to a long text prompt. Group into up to 3 concise, to-the-point questions per call (using multi-select for optional extras), and fall back to a compact numbered list only if no structured question tool is available:
+Use what you observed in Step 0 to summarize the media and highlight recommended defaults—**without hiding or skipping CLI wizard options**. Always use your **interactive user input tool** (`ask_question` when available) so the user sees and can select from every CLI wizard step and category (batched cleanly into up to 3 questions per call, using multi-select for optional extras), mirroring the exact interactive CLI experience (`produce-wizard.ts` / `produce-wizard-options.ts` / `produce-wizard-state.ts`, omitting only `--llm` since the agent is the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes):
 
-- **If screen recording detected**: Default `--no-jump-cuts`, recommend `--source-fit contain` when targeting `9:16`, and offer screen zooms/highlights (`--screen-plan`) + PII/secret redaction (`--redact` / `--redact-pii`).
-- **If long take (`> 2–3 min`)**: Proactively offer extracting a highlight clip (`--clip-window`) vs. editing the full video.
-- **If separate audio file uploaded**: Plan `ve sync` automatically without asking.
-- **If 4K/high-res source (`> 1080p`)**: Offer preserving source resolution (`--resolution auto` or `2160`) instead of silently downscaling.
-
+0. **Audio Workflow** (when the video has an audio stream and no separate audio was already attached):
+   - `Use video as-is` **[default]**
+   - `Separate audio → enhance externally → recombine` (`ve separate` / `ve combine`)
+   - `I already have enhanced audio ready` (`ve combine`)
+   - `Sync external mic audio automatically (GCC-PHAT)` (`ve sync`)
 1. **Shape / Aspect Ratio** (`--aspect`):
    - `9:16` — Vertical (Shorts, Reels, TikTok) **[default]**
    - `16:9` — Landscape (YouTube 1920x1080)
@@ -103,7 +103,7 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
    - **Render straight to final video** **[default for chat]**
    - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
-_(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the user isn't hit with 15 separate prompts.)_
+_(Batch into compact interactive prompt rounds of up to 3 questions per call, presenting all core steps, all 5 Extras categories via multi-select, and Launch Mode—then ask follow-up sub-prompts only for extras the user selected, matching `produce-wizard.ts`.)_
 
 ### Step 2: Sync / Audio Prep (Only if Separate Audio Provided)
 
