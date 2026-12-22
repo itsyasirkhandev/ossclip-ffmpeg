@@ -30,7 +30,7 @@ The CLI handles every **deterministic** media step with zero internal LLM calls 
    - `ve sync <video> <audio> [-o synced.mp4]` — GCC-PHAT cross-correlation audio-video sync + mux.
    - `ve audio <input> --preset studio [-o clean.mp4]` — deterministic denoise, EQ, de-ess, and EBU R128 loudness normalization.
 2. **Transcribe & Analyze (CLI):**
-   - `ve transcribe <input> --groq --json` — fast Groq Whisper (`GROQ_API_KEY`, auto-chunked for >24 MB recordings) emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
+   - Let the user choose between remote Groq Whisper (`ve transcribe <input> --groq --json`, requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`, auto-chunked for >24 MB recordings) and local transcription (`ve transcribe <input> --json` via `whisper-cli`), emitting `workdir`, indexed `words`, and mechanical `cutCandidates`.
 3. **Editorial Plan (Agent):**
    - Repair or transliterate ASR words against `<workdir>/transcript.asr.json` using timestamp-locked per-index/span edits (`applyTranscriptSpanEdits` in `@clipyk/core`) so 1-to-many word expansions (e.g. Urdu → Roman Urdu) never drift downstream timestamps.
    - Approve or veto candidate cuts in `cuts.json`.

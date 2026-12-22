@@ -90,13 +90,16 @@ Use what you observed in Step 0 to pre-select smart defaults and skip irrelevant
 4. **Graphics & Creative Intent** (replaces `--produce` + `--intent` via agent-authored `--scenes`):
    - **Captions & cuts only** **[default]**
    - **Yes, add title cards & motion graphics** → If chosen, ask: _"What's the video about / what style or key points should the graphics highlight?"_
-5. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
-   - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--groq`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
+5. **Transcription Engine** *(ask via interactive choice)*:
+   - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings)
+   - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
+6. **Optional Extras** (offer as a categorized multi-select or brief checklist; defaults are off unless noted):
+   - **Captions & Language**: `--caption-theme` (`default`, `founder`, `punch`, `boxed`, `minimal`, `creator`), choreographed captions (`caption-choreography.json`), `--no-captions`, `--whisper-language` / `--whisper-translate`, `--speaker`, `--dictionary`, `--blooper-marker`
    - **Look & Framing**: `--source-fit contain`, `--color-grade` (`talking-head`, `teal-orange`, `filmic-fade`, `cwa`, `punchy`, `mono`, or `.cube` LUT), `--no-jump-cuts`, `--no-zoom`, `--subject-tracking`, `--source-is-edited`
    - **Audio & SFX**: `--audio-enhance` (`off`, `clean`, `studio`), sound effects (`sfx-plan.json`, only when graphics/editorial planning is on)
    - **Privacy & Screen**: `--screen-plan`, `--redact` / `--redact-pii` (+ `--redact-style blur|pixelate|solid` and custom `--redact-text`)
    - **Cover, Clip & YouTube**: highlight clip (`--clip-window`, only when graphics/editorial planning is on), `--cover` (+ `--cover-style banner|pill`, `--cover-in-video`), YouTube metadata & chapters, `--watermark`
-6. **Launch Mode**:
+7. **Launch Mode**:
    - **Render straight to final video** **[default for chat]**
    - **Preview plan first** (`--plan-only` + summary of planned cuts/captions/scenes or standalone HTML editor before rendering)
 
@@ -109,11 +112,15 @@ _(Tip: Group core questions 1–4 + key extras into 1–2 crisp turns so the use
 
 ### Step 3: Transcribe & Inspect (`ve transcribe`)
 
-```sh
-ve transcribe <input> --groq --json
-```
+Run the transcription engine the user selected in Step 1:
 
-_(Omit `--groq` if using local `whisper-cli`.)_
+```sh
+# Remote (Groq Whisper)
+ve transcribe <input> --groq --json
+
+# Local (whisper-cli)
+ve transcribe <input> --json
+```
 
 - Read the emitted `workdir`, `words` (with 0-based indices and `start`/`end` in source seconds), and `cutCandidates`.
 

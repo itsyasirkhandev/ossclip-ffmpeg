@@ -53,6 +53,9 @@ Open with a **1-line summary** of what you detected (for example: *"I see a 3m 4
 3. **Captions & Graphics**:
    - **Captions**: `founder` (clean SaaS), `punch` (high-contrast pill), `minimal` (editorial), `creator` (word-by-word glow), `boxed`, or `off` (`--no-captions`) — plus optional AI phrase emphasis (`--caption-choreography`).
    - **Motion Graphics**: *Captions & cuts only (fast)* vs. *Add title cards, icons & motion graphics* (`--scenes`). If chosen, ask one short follow-up: **"What's the video about or what key points should the graphics highlight?"**
+4. **Transcription** *(ask via interactive choice)*:
+   - **Remote with Groq Whisper** (`--groq`) — fast cloud transcription (auto-chunked for >24 MB recordings; requires `GROQ_API_KEY` / `CLIPYK_WHISPER_API_KEY`)
+   - **Local transcription** (omit `--groq`, uses `whisper-cli`) — offline, stays on machine
 
 ### Stage 2 — Tailored Polish & Extras (Multi-Select, Filtered to What Applies)
 
@@ -89,8 +92,10 @@ Only show options that make sense for the detected video and Stage 1 answers:
 
 1. **Audio prep (if separate audio provided)**:
    - `ve sync <video> <audio> -o synced.mp4` (or `ve combine <video> <audio>` if already frame-aligned).
-2. **Transcribe & inspect**:
-   - `ve transcribe <input> --groq --json` (omit `--groq` if using local `whisper-cli`; add `--whisper-language` / `--whisper-translate` as chosen).
+2. **Transcribe & inspect** *(match the user's Stage 1 choice)*:
+   - Remote Groq: `ve transcribe <input> --groq --json`
+   - Local (`whisper-cli`): `ve transcribe <input> --json`
+   - *(Add `--whisper-language` / `--whisper-translate` as chosen.)*
 3. **Agent editorial pass (you are the LLM)**:
    - **Transcript repair / transliteration**: Anchor edits to `<workdir>/transcript.asr.json` using timestamp-locked span edits (`applyTranscriptSpanEdits` from `@clipyk/core`) so downstream word timestamps never drift.
    - **Cuts**: Review `cutCandidates` and write `cuts.json` if any cuts should be vetoed or kept.
