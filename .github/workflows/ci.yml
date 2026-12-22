@@ -129,36 +129,25 @@ jobs:
           retention-days: 7
 
   docs-check:
-    name: docs sync check
+    name: codebase sync check
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Ensure new ve commands are documented
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - name: Run cross-codebase sync checks
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
-          if echo "$PR_BODY" | grep -qiE '(\[no-docs\]|Docs:\s*N/A)'; then
-            echo "Docs check bypassed via PR body marker."
-            exit 0
+          BYPASS_ARGS=()
+          if echo "$PR_BODY" | grep -qiE '(\[no-docs\]|(Docs|Sync):\s*N/A)'; then
+            echo "Diff doc-sync gate bypassed via PR body marker (static parity checks still run)."
+            BYPASS_ARGS+=(--bypass-diff)
           fi
-          CHANGED=$(git diff --name-only "$BASE_SHA"...HEAD)
-          if echo "$CHANGED" | grep -qx "apps/cli/src/program-ve-commands.ts"; then
-            if ! echo "$CHANGED" | grep -qx "docs/cli-commands.md"; then
-              echo "::error::apps/cli/src/program-ve-commands.ts changed without updating docs/cli-commands.md (add Docs: N/A to PR body if no doc change is needed)."
-              exit 1
-            fi
-          fi
-          MISSING=0
-          while IFS= read -r cmd; do
-            [ -z "$cmd" ] && continue
-            if ! grep -qE "ve ([a-z-]+ )?$cmd\b" docs/cli-commands.md; then
-              echo "::error::Command 've $cmd' is registered in program-ve-commands.ts but missing from docs/cli-commands.md."
-              MISSING=1
-            fi
-          done < <(git diff -U0 "$BASE_SHA"...HEAD -- apps/cli/src/program-ve-commands.ts | grep -oP '^\+.*\.command\("\K[^"]+' || true)
-          exit "$MISSING"
+          bun run check:sync --base "$BASE_SHA" "${BYPASS_ARGS[@]}"

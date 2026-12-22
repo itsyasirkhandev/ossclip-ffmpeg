@@ -8,18 +8,18 @@ never again. Verified against every release v0.1.5 → v0.1.16.
 
 Four packages move in **lockstep** — one version, one bump commit:
 
-| Package             | Directory            |
-| ------------------- | -------------------- |
-| `clipyk`           | `apps/cli`           |
-| `@clipyk/core`     | `packages/core`      |
-| `@clipyk/renderer` | `packages/renderer`  |
-| `@clipyk/scenes`   | `packages/scenes`    |
+| Package            | Directory           |
+| ------------------ | ------------------- |
+| `clipyk`           | `apps/cli`          |
+| `@clipyk/core`     | `packages/core`     |
+| `@clipyk/renderer` | `packages/renderer` |
+| `@clipyk/scenes`   | `packages/scenes`   |
 
 Cross-dependencies use `workspace:*`, so bumping the four `version` fields is
 the whole edit — no cross-version strings to chase.
 
 `apps/editor` stays at `0.0.1` forever: it is not published standalone. The
-CLI's `prepack` builds it (`pnpm --filter @clipyk/editor build`) and ships
+CLI's `prepack` builds it (`bun --filter @clipyk/editor build`) and ships
 the output inside the `clipyk` tarball as `editor-dist/` — expect that build
 to run during publish.
 
@@ -29,7 +29,7 @@ no separate release repo.
 ## The order (bump LAST)
 
 The 0.1.4 → 0.1.5 lesson, permanently: the fix for `clipyk edit` crashing on
-Windows/Linux landed one commit *after* the version bump, so npm shipped the
+Windows/Linux landed one commit _after_ the version bump, so npm shipped the
 crash to every non-macOS user for the life of the release. The bump commit is
 the LAST commit before publishing, and nothing lands between it and the tag.
 
@@ -43,8 +43,9 @@ the LAST commit before publishing, and nothing lands between it and the tag.
 2. **Green gate** (before the bump commit, not after):
 
    ```sh
-   pnpm test        # whole workspace must pass
-   pnpm typecheck
+   bun run test        # whole workspace must pass
+   bun run typecheck
+   bun run check:sync
    ```
 
 3. **Bump** the four `package.json` versions to `0.1.X`, commit as a single
@@ -60,7 +61,7 @@ the LAST commit before publishing, and nothing lands between it and the tag.
 4. **Publish** all four:
 
    ```sh
-   pnpm -r publish --access public   # or: pnpm release:publish
+   bun run release:publish
    ```
 
    npm auth realities, both hit during 0.1.16:
