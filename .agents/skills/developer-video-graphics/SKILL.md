@@ -1,6 +1,6 @@
 ---
 name: developer-video-graphics
-description: Visual taste, styling, theming, layout diversity, and motion choreography rules for professional dark-themed developer video graphics. Use whenever creating, designing, or rendering technical explainer videos, animated benchmarks, data visualizations, system architecture diagrams, live telemetry widgets, code/PR UI mockups, or developer motion graphics so outputs match high-craft studio developer aesthetics with fresh concept-native layouts instead of generic AI slop.
+description: Dark-themed developer video graphics taste, color tokens, and layout diversity rules. Use when creating animated benchmarks, data charts, architecture diagrams, or technical explainer videos.
 ---
 # Developer Video Graphics
 
