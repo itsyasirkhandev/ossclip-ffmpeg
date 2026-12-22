@@ -6,9 +6,19 @@ description: Guide a user through editing or producing a video with clipyk (`ve`
 
 Mirror the `clipyk` CLI wizard in plain, creator-friendly language so the user never gets overwhelmed by raw flags or redundant questions—then execute the deterministic `--no-llm` pipeline where you act as the editorial LLM.
 
-## Step 0: Silent Pre-Flight Inspection (Never Ask What You Can Detect)
+## Step 0: Acquire the Video & Run Silent Pre-Flight Inspection
 
-Before asking the user anything, inspect the uploaded media in the sandbox:
+### 0a. Acquire the Source Video (Direct Upload First, Remote URL Fallback)
+
+If the user has **not** provided a video yet—or hits an upload constraint (for example, a file over **2 GB**, a duration cap such as 5 min free / 1 hr Pro & Ultra, or a chat upload storage limit)—ask for the video first using your **interactive user input tool** (`ask_question` with clickable choices, falling back to a brief prompt only if unavailable):
+
+- **Default:** Upload the video directly (most platforms support videos well above 100 MB, e.g., up to 2 GB).
+- **Large-video / constraint fallback:** Provide a **direct remote media URL** (such as a presigned S3/R2 URL or direct `.mp4` link). Note that login-walled or HTML share pages (private Google Drive, Dropbox, or Loom pages) won't download cleanly without a direct media URL.
+- **Download once to disk:** When the user supplies a remote URL, download it once to a local working file in the sandbox before running `ffprobe`, `ffmpeg`, `ve transcribe`, or `ve produce` so downstream steps read from disk instead of re-streaming.
+
+### 0b. Silent Pre-Flight Inspection (Never Ask What You Can Detect)
+
+Once the video is on disk, inspect it silently in the sandbox before asking any editing questions (never inspect raw >100 MB videos directly with a binary file viewer—always use `ffprobe` + extracted JPEG frames):
 
 1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and audio streams (and whether a separate audio file was also uploaded).
 2. **Visual sample (`ffmpeg` + image inspection)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to identify:
@@ -65,7 +75,7 @@ Only show options that make sense for the detected video and Stage 1 answers:
   - Cover image (`--cover`, style `banner` | `pill`, optional frame-1 overlay `--cover-in-video`).
   - YouTube pack (`<out>.youtube.md` titles/description/tags + `chapters.json`).
   - Watermark (`--watermark`).
-  - **Delivery mode**: Render final MP4 directly **[default for chat]** vs. preview plan / standalone interactive web editor first (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`).
+  - **Delivery mode**: Render final MP4 directly **[default for chat]** vs. preview plan / standalone interactive web editor first (`--plan-only` + `bun run build:standalone --workdir <workdir> -o editor.html`; omit `--embed-video` for large >100 MB videos so users stream the local file from disk instead of bloating the HTML).
 
 ### Anti-Confusion Guardrails
 

@@ -48,7 +48,7 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 ### Always pass these non-interactive flags on `produce`
 
 - `--no-llm` (disables all internal LLM calls, including ASR repair and scene-caption reconciliation)
-- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --embed-video --compact -o <out.html>` when the user wants interactive standalone review without a live local server)
+- `--no-open-editor` (use `--plan-only` + `bun run build:standalone --workdir <workdir> --compact -o <out.html>` when the user wants interactive standalone review without a live local server; add `--embed-video` only for small clips, and omit it for large >100 MB videos so the user streams the local file from disk)
 
 ---
 
@@ -56,12 +56,11 @@ Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` wi
 
 When a user uploads a video directly to the AI agent instead of running the terminal wizard (`produce-wizard.ts` / `ProduceWizardApp.tsx`), load [`.agents/skills/produce-video/SKILL.md`](../.agents/skills/produce-video/SKILL.md) and mirror the CLI's exact decision flow so you ask the right questions at the right time.
 
-### Step 0: Inspect the Uploaded Video First (Pre-Flight)
+### Step 0: Acquire & Inspect the Video First (Pre-Flight)
 
-Before asking the user anything, inspect the uploaded video in the sandbox so you never ask questions you can already answer:
-
-1. **Metadata (`ffprobe`)**: Check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present.
-2. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
+1. **Acquire the video (direct upload first, remote URL fallback)**: If no video is attached yet—or the user hits an upload constraint (file > 2 GB, duration limit such as 5 min free / 1 hr Pro & Ultra, or upload storage quota)—ask for the video first via your **interactive user input tool** (`ask_question` when available). Offer direct upload as the default and a **direct remote media URL** (e.g., presigned S3/R2 or direct `.mp4` link; warn that login-walled or HTML share pages won't download cleanly) as the fallback. When given a remote URL, download it once to a local file in the sandbox before running `ffprobe`, `ffmpeg`, `ve transcribe`, or `ve produce`.
+2. **Metadata (`ffprobe`)**: Before asking editing questions, check resolution, aspect ratio (`16:9` vs `9:16`), duration, FPS, and whether an audio stream (or second uploaded audio file) is present. Never inspect raw >100 MB video binaries directly with a file viewer.
+3. **Visual Sample (`ffmpeg` + `view_file`)**: Extract 2–3 representative frames (`ffmpeg -ss <t> -i <input> -frames:v 1 frame.jpg`) to see whether it is a talking-head, screen recording, or mixed; whether burned-in text already exists (`--source-is-edited`); and whether visible terminals/secrets/PII suggest `--redact` or `--screen-plan` zooms.
 
 ### Step 1: Tailored Intake Questions (Grounded in What You Saw)
 
