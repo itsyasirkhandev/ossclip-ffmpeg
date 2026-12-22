@@ -1,10 +1,10 @@
 ---
 name: custom-video-graphics
-description: Design and render custom, topic-driven animated video graphics from scratch using yoga-layout, @napi-rs/canvas, and ffmpeg inside clipyk. Use whenever asked to create custom explainer animations, motion graphics, 3D isometric architecture stories, animated benchmark tables or bar charts with multiplier callouts, milestone timelines with counting spans, or topic-tailored video overlays from a script, repo, or reference clip.
+description: Design and render custom, topic-driven animated video graphics from scratch using clipyk's browserless native renderer stack (takumi-js Rust JSX/Tailwind with default Twemoji, @napi-rs/canvas, @chenglou/pretext, yoga-layout, spring/camera/timeline/mesh/audio/post-FX engines, @napi-rs/webcodecs, and ffmpeg). Use whenever asked to create custom explainer animations, motion graphics, 3D isometric architecture stories, animated benchmark tables or bar charts with multiplier callouts, milestone timelines with counting spans, or topic-tailored video overlays from a script, repo, or reference clip.
 ---
 # Custom Video Graphics
 
-A self-contained workflow for designing, laying out, animating, and verifying custom motion-graphics videos from scratch using `yoga-layout`, `@napi-rs/canvas`, and `ffmpeg` inside `clipyk`.
+A self-contained workflow for designing, laying out, animating, and verifying custom motion-graphics videos from scratch using `@clipyk/renderer`'s browserless native stack (`takumi-js`, `@napi-rs/canvas`, `@chenglou/pretext`, `yoga-layout`, studio motion/timeline/mesh/audio/post-FX engines, `@napi-rs/webcodecs`, and `ffmpeg`).
 
 ## Repo Integration Rules (`clipyk`)
 
@@ -21,12 +21,17 @@ Choose the lightest integration path that fits the topic and visual complexity:
    - Agent loop: `ve motion check <file> --json` → `ve motion sheet <file> -o sheet.png` (visual QA) → `ve motion render <file> --alpha -o overlay.mov` (transparent ProRes 4444 with SFX).
    - Implemented in `packages/core/src/motion-dsl.ts`, `packages/core/src/motion-eval.ts`, `packages/renderer/src/motion-canvas.ts`, and `packages/renderer/src/motion-sfx.ts`.
 4. **Custom topic-driven animations from scratch**:
-   - When the topic needs a bespoke visual pattern not covered by the built-in schemas (for example, a multi-column benchmark table morphing into a bar chart with `2.4x` multiplier brackets, a milestone timeline with counting day spans, or a custom product demo animation), author a dedicated TypeScript renderer module or generator script using `yoga-layout` + `@napi-rs/canvas` + `ffmpeg`.
-   - Reuse existing repository helpers instead of duplicating boilerplate:
-     - `packages/renderer/src/yoga-canvas-primitives.ts` for Yoga flex helpers, text measurement, rounded panels, and font registration (`ensureCanvasFonts`).
-     - `packages/renderer/src/isometric-story-primitives.ts` for dark-mode isometric cards, dialogue bubbles, and meters.
-     - `packages/renderer/src/isometric-diagram-render.ts` (`buildFfmpegRawPipeArgs`) for streaming raw RGBA frames into `ffmpeg`.
-     - `@clipyk/core/browser` (`defaultTheme`) for shared theme tokens.
+   - When the topic needs a bespoke visual pattern not covered by the built-in schemas (for example, a multi-column benchmark table morphing into a bar chart with `2.4x` multiplier brackets, a milestone timeline with counting day spans, a rich UI/dashboard mockup, or a custom product demo animation), author a dedicated TypeScript renderer module or generator script importing from `@clipyk/renderer`.
+   - Reuse existing `@clipyk/renderer` modules instead of duplicating boilerplate:
+     - **Declarative JSX/Tailwind UI & cards (`packages/renderer/src/takumi-scene.ts`)**: `drawTakumiToCanvas`, `renderTakumiRgba`, `renderTakumiPng`, `renderTakumiSvg`, `measureTakumiNode`. Renders React/JSX + `tw="..."` Tailwind trees via Rust (`takumi-js`) directly to RGBA buffers or onto a Skia canvas; `emoji` defaults to `true` (`"twemoji"`) so Unicode emoji render cleanly without system emoji fonts (pass `emoji: false` or `"openmoji"` / `"noto"` to override).
+     - **Rich inline kinetic typography (`packages/renderer/src/pretext-kinetic.ts`)**: `prepareRichKineticText`, `layoutRichKineticLines`, `drawRichKineticText`, `measureRichKineticForYoga`. Browser-accurate multiline wrapping, inline pill badges, and per-line/word coordinates for kinetic captions and callouts.
+     - **Declarative timeline & stagger orchestration (`packages/renderer/src/timeline-orchestrator.ts`)**: `createTimeline`, `evaluateCue`, `evaluateStagger`, `activeCueIds`. Label-anchored cues (`startSec`, `durationSec`) and deterministic grid/linear staggers.
+     - **Spring physics, 2D camera & subframe motion blur (`packages/renderer/src/motion-engine.ts`)**: `solveSpring`, `springValue`, `SPRING_PRESETS`, `evaluateCamera2D`, `applyCameraTransform`, `renderFrameWithMotionBlur`.
+     - **Animated Skia mesh gradients (`packages/renderer/src/mesh-gradient.ts`)**: `drawMeshGradient`, `MESH_GRADIENT_PRESETS`. Multi-orb procedural dark-mode backdrops.
+     - **Audio intelligence (`packages/renderer/src/audio-intelligence.ts`)**: `analyzeAudioIntelligence`, `computeFftBandsFromPcm`, `decodeAudioMonoPcm`, `classifyFormantMouths`, `runRhubarbLipSync`, `extractWordTimestamps`. Drives beat-reactive bars, camera pulses, and lip-sync cues.
+     - **In-process MP4 encoding (`packages/renderer/src/webcodecs-encoder.ts`)**: `createInProcessMp4Encoder`, `encodeFramesWithWebCodecs`. Encodes `@napi-rs/canvas` / RGBA `VideoFrame` buffers straight to H.264 MP4 in memory via `@napi-rs/webcodecs` with zero FFmpeg frame-piping overhead.
+     - **Cinematic post-processing & multi-core rendering (`packages/renderer/src/post-process.ts`, `parallel-render.ts`)**: `applyPostProcessPass` (bloom, `.cube` LUTs, film grain, vignette, `rgbashift` chromatic aberration) and `renderParallelVideo` (frame-range worker partitioning).
+     - **Legacy/Yoga & isometric helpers**: `packages/renderer/src/yoga-canvas-primitives.ts` (`ensureCanvasFonts`, Yoga flex helpers, rounded panels), `packages/renderer/src/typography-emoji.ts` (`registerClipykFonts`, vector emoji), `packages/renderer/src/isometric-story-primitives.ts`, `packages/renderer/src/isometric-diagram-render.ts` (`buildFfmpegRawPipeArgs`), and `@clipyk/core/browser` (`defaultTheme`).
    - Composite custom `.mp4` / alpha `.mov` clips into the final edit via `ffmpeg` (`overlay` / `concat`) or expose them as a new `SceneComponentId` in `@clipyk/core` + `@clipyk/renderer` when the pattern should be reusable by `ve produce`.
 
 ## Core Workflow
@@ -38,39 +43,43 @@ Choose the lightest integration path that fits the topic and visual complexity:
    - **Data comparison**: multi-column table with row highlight transitioning into a horizontal bar chart with icons, count-up numbers, and a dashed multiplier bracket (such as `2.4x`).
    - **Chronology / progression**: horizontal axis with date ticks, dashed stems, icon cards, sequential highlight frames, and a bottom span bracket counting elapsed days.
    - **System / architecture story**: 3D isometric stage with nodes, glowing directional edges, live status/confidence meters, dialogue bubbles, state color transitions, and stacked packets/documents.
-   - **Code / terminal / workflow**: staggered line typing, pass/fail badges, or split before-vs-after panels.
+   - **UI / code / workflow**: Takumi JSX/Tailwind cards with Twemoji badges, Pretext inline highlighted pills, staggered line typing, or split before-vs-after panels.
 3. Extract exact numbers, labels, dates, and comparisons from the topic, transcript, or source repo before writing rendering code. Never leave placeholder copy.
 
 ### 2. Establish Visual Grammar
 
-- **Canvas & surface**: Deep dark background (`#090B10` to `#111622`) with subtle radial vignette or 1px grid lines (`rgba(255,255,255,0.04)`), reserving bright saturated accents for the active subject.
+- **Canvas & surface**: Deep dark background (`#090B10` to `#111622`) or an animated `drawMeshGradient` backdrop with subtle radial vignette or 1px grid lines (`rgba(255,255,255,0.04)`), reserving bright saturated accents for the active subject.
 - **Hierarchy**: One muted uppercase eyebrow/kicker, one crisp hero title, and tabular-aligned numbers so count-ups never jitter horizontally.
 - **State contrast**: Keep inactive/baseline items muted (`#6B7280`, low alpha) and highlight the active item with a saturated accent (`#4F7CFF` blue, `#14B8A6` teal, `#F59E0B` amber, `#EF4444` alert red) plus a subtle outer glow or 1.5px border.
 - **Connectors & callouts**: Use `ctx.setLineDash([6, 6])` for guide lines, stems, and comparison brackets so annotations read cleanly above data without feeling heavy.
 - **Official brand & company logos (Iconify)**: Whenever a graphic references real companies, AI models, products, or tools (for example Claude/Anthropic, Gemini, OpenAI, GitHub, React, AWS), ALWAYS search and fetch the official SVG via `ve iconify <query> --json` and `ve iconify-fetch <id> -o logo.svg`, then load it with `@napi-rs/canvas` `loadImage()`. Never hand-draw dummy or approximated brand logos. Only fall back to custom canvas vector paths when no official Iconify logo exists (and for monochrome SVGs without an explicit `fill` such as `logos:openai-icon`, inject `fill="#FFFFFF"` on dark backgrounds).
 
-### 3. Compute Deterministic Layout with `yoga-layout`
+### 3. Choose Layout: `takumi-js` (JSX/Tailwind) vs. `yoga-layout`
 
-Use `yoga-layout` for all non-isometric panels, headers, cards, tables, and legend rows so nothing clips or overlaps across 16:9 and 9:16:
-
-1. Create a root `Yoga.Node` sized to `(width, height)` with safe outer padding (`6%`-`8%` of the shorter edge).
-2. Build flex containers for header, main stage, and footer/caption callout, avoiding overlap with any speaker PiP box.
-3. Call `root.calculateLayout(width, height, Yoga.DIRECTION_LTR)`, read `getComputedLeft/Top/Width/Height()` into a plain TypeScript layout map, and call `root.freeRecursive()` in a `finally` block.
-4. For 3D isometric stages, compute the Yoga stage box first, then project `(x, y, z)` world coordinates into that box using `isoX = (x - y) * tileW`, `isoY = (x + y) * tileH - z * unitZ` and auto-fit scale to the stage bounds.
+- **Prefer `takumi-js` (`drawTakumiToCanvas` / `renderTakumiRgba`)** for UI cards, stat grids, glassmorphic panels, badges, and layouts with Unicode emoji (Twemoji is enabled by default). Pass standard React elements with `tw="..."` Tailwind classes and composite directly onto your Skia canvas.
+- **Use `@chenglou/pretext` (`prepareRichKineticText` + `drawRichKineticText`)** whenever you need exact line/word/fragment coordinates for word-by-word reveals or mid-sentence highlighted pill badges.
+- **Use `yoga-layout`** for bespoke imperative canvas layouts (charts, timelines, isometric stage bounds):
+  1. Create a root `Yoga.Node` sized to `(width, height)` with safe outer padding (`6%`-`8%` of the shorter edge).
+  2. Build flex containers for header, main stage, and footer/caption callout, avoiding overlap with any speaker PiP box.
+  3. Call `root.calculateLayout(width, height, Yoga.DIRECTION_LTR)`, read `getComputedLeft/Top/Width/Height()` into a plain TypeScript layout map, and call `root.freeRecursive()` in a `finally` block.
+  4. For 3D isometric stages, compute the Yoga stage box first, then project `(x, y, z)` world coordinates into that box using `isoX = (x - y) * tileW`, `isoY = (x + y) * tileH - z * unitZ` and auto-fit scale to the stage bounds.
 
 ### 4. Choreograph and Render Frames with `@napi-rs/canvas`
 
-1. Write a pure `drawFrame(ctx, state, tSec)` function where every visual element is a deterministic function of `tSec` (no mutable frame-to-frame state that breaks seeking).
-2. Use smooth easing for motion and count-ups:
-   - `easeOutCubic(p) = 1 - Math.pow(1 - p, 3)` for entrances, bar growth, and bracket draws.
-   - `easeInOutCubic(p)` for camera/stage transitions and table-to-chart morphs.
-   - Stagger item `i` with `localP = clamp01((tSec - (start + i * stagger)) / duration)`.
-3. For counting numbers (percentages, multipliers, day spans), interpolate from `from` to `to` with `easeOutCubic` and format to fixed decimal places so text width stays stable.
+1. Write a pure `drawFrame(ctx, state, tSec)` function where every visual element is a deterministic function of `tSec` (no mutable frame-to-frame state that breaks seeking or parallel workers).
+2. Prefer `@clipyk/renderer`'s motion primitives over hand-rolled linear lerps:
+   - `createTimeline` + `evaluateCue` / `evaluateStagger` for multi-beat timing and staggered lists/grids.
+   - `springValue` / `solveSpring` (`SPRING_PRESETS`) for natural overshoot and settle.
+   - `evaluateCamera2D` + `applyCameraTransform` for smooth pan/zoom/handheld motion.
+   - `computeFftBandsFromPcm` when syncing visual bars, glows, or pulses to an audio track.
+3. For counting numbers (percentages, multipliers, day spans), interpolate from `from` to `to` with smooth easing or spring progress and format to fixed decimal places so text width stays stable.
 4. For multi-phase animations, define explicit phase windows (for example: `0.0-2.5s` table + row highlight, `2.5-3.2s` morph to bar chart, `3.2-6.5s` sequential bars + count-up, `6.5-9.0s` `2.4x` dashed bracket callout).
 
-### 5. Encode via `ffmpeg` Raw RGBA Pipe
+### 5. Encode: `@napi-rs/webcodecs` (Fast H.264) or `ffmpeg` Raw RGBA Pipe (Alpha / Complex Filters)
 
-Stream raw pixels directly from `@napi-rs/canvas` into `ffmpeg` without writing thousands of intermediate PNGs:
+- **Default fast path for opaque H.264 MP4 (`@napi-rs/webcodecs`)**:
+  Use `encodeFramesWithWebCodecs` or `createInProcessMp4Encoder` (`encoder.encodeCanvas(canvas, frameIdx)`) to encode directly in memory without spawning a rawvideo pipe, then run `applyPostProcessPass` (bloom, LUT, grain, vignette, chromatic aberration) and/or `ffmpeg` strictly for final audio muxing.
+- **When you need transparent alpha (`.mov` / `.webm`) or direct FFmpeg filtergraphs**, stream raw RGBA pixels from `@napi-rs/canvas` into `ffmpeg`:
 
 ```ts
 const args = [
@@ -99,13 +108,15 @@ const args = [
 2. Inspect the extracted PNGs directly to verify:
    - No clipped text, overlapping labels, or PiP collisions.
    - Count-ups, bars, stems, and brackets land on exact target values at the final frame.
-   - Contrast and readability hold at both 1080p desktop and mobile sizes.
+   - Contrast, emoji rendering, and readability hold at both 1080p desktop and mobile sizes.
 3. If modifying repository code under `packages/`, run `bun run typecheck`, `bun run check`, and `bun run test` before committing.
 
 ## Gotchas
 
 - Always free Yoga nodes (`root.freeRecursive()`) after extracting coordinates so long renders do not leak WASM memory.
 - `@napi-rs/canvas` `canvas.data()` returns raw RGBA bytes matching `-pix_fmt rgba`; keep dimensions even for `libx264` `yuv420p`.
-- Register custom fonts once before the render loop so text measurement matches rendered glyphs.
+- Register custom fonts once before the render loop (`registerClipykFonts` / `ensureCanvasFonts`) so text measurement matches rendered glyphs.
+- `computeFftBandsFromPcm`'s 4th argument is `fftSize` (a power of 2 such as `1024` or `2048`), not `totalFrames`.
+- `TimelineCueSpec` uses `startSec` / `durationSec`, and `evaluateCue` returns `{ progress, ... }`.
 - Target ES2022 in `tsconfig.base.json`: avoid `Array.prototype.findLast` (use `[...arr].reverse().find(...)` instead), and satisfy `noUncheckedIndexedAccess: true`.
 - Unit tests in CI may run without `ffmpeg` on `PATH`; guard any `ffmpeg`-spawning test with `it.skipIf(!hasFfmpeg)`.

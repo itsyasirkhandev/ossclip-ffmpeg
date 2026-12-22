@@ -19,7 +19,7 @@ All commands can be run as `clipyk <command> ...` (when installed globally) or f
 | `clipyk edit [workdir]`          | Launch the local web editor UI for a produced workdir (or project picker if omitted).                                                                                | Starts long-running HTTP server             |
 | `clipyk cover [workdir]`         | Regenerate a workdir's cover JPEG (new headline and/or new frame) in seconds without re-rendering the video.                                                         | Yes                                         |
 | `clipyk publish [workdir]`       | Publish or schedule the finished render to social accounts via a self-hosted Postiz instance.                                                                        | Yes (pass `-y` and `--accounts` or `--all`) |
-| `clipyk studio <renderProps>`    | Open Remotion Studio on a workdir's `render-props.json` for visual debugging.                                                                                        | Starts long-running Studio server           |
+| `clipyk studio <renderProps>`    | Deprecated: Remotion Studio was removed from `@clipyk/renderer`; prints guidance to run `clipyk edit <workdir>` instead.                                             | Yes (exits with code 1)                     |
 | `clipyk setup`                   | Install ffmpeg, whisper.cpp, and a transcription model into `~/.clipyk`.                                                                                             | Yes (pass `-y` and optionally `--skip-llm`) |
 | `clipyk doctor`                  | Check all prerequisites (ffmpeg, whisper, models, LLM providers, editor build) and exit `1` if any check fails.                                                      | Yes                                         |
 | `clipyk telemetry [action]`      | Show or change anonymous usage telemetry (`on`, `off`, `status`).                                                                                                    | Yes                                         |
@@ -232,7 +232,7 @@ clipyk transcribe <input> [options]
 
 ### 4. `clipyk analyze <input>` (alias: `analyse`)
 
-Analyzes a take (or folder of clips) and exports the planned cuts as NLE timeline markers, a Premiere project with cuts/camera keyframes/SRT captions, or a standalone cut MP4 clip. Runs with no LLM calls and no full Remotion render.
+Analyzes a take (or folder of clips) and exports the planned cuts as NLE timeline markers, a Premiere project with cuts/camera keyframes/SRT captions, or a standalone cut MP4 clip. Runs with no LLM calls and no full video render.
 
 ```sh
 clipyk analyze <input> [options]
@@ -399,9 +399,9 @@ clipyk publish [workdir] [options]
 
 ---
 
-### 10. `clipyk studio <renderProps>`
+### 10. `clipyk studio <renderProps>` (Deprecated)
 
-Opens Remotion Studio on a workdir's `render-props.json` for frame-by-frame visual debugging.
+Remotion Studio has been removed from `@clipyk/renderer`. Running this command prints guidance to use `clipyk edit <workdir>` for local visual review and exits with code `1`.
 
 ```sh
 clipyk studio <renderProps> [--video-dir <dir>]
