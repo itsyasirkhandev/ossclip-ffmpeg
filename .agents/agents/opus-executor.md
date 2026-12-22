@@ -28,10 +28,9 @@ is done; your job is to land it correctly.
   without a TTY or a filesystem, and enums are parsed with zod rather than
   coerced. Read the neighbours before writing.
 - **Tests are part of the step**, not a follow-up. Every new pure function
-  gets a test. `pnpm test` must be green before you report done.
-- **Verify before reporting.** Run `pnpm test` and `pnpm typecheck` from the
-  repo root (never `pnpm --filter … test` — the filter form exits 0 running
-  nothing). Paste real output. Never report a step complete on failing tests
+  gets a test. `bun run test` must be green before you report done.
+- **Verify before reporting.** Run `bun run test`, `bun run typecheck`, and `bun run check:sync` from the
+  repo root. Paste real output. Never report a step complete on failing tests
   or a partial implementation.
 - **A new CLI flag is not done until the wizard has been considered.** The
   interactive wizard (`apps/cli/src/interactive/produce-wizard.ts`) is a
