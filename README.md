@@ -17,6 +17,23 @@ Transcription runs locally via `whisper.cpp` (with opt-in remote Whisper or Groq
 
 ## Product demos
 
+### Engine showcase & benchmark (vs. Remotion & HyperFrames)
+
+An 82.7-second narrated 1080p30 showcase walking through how `clipyk`'s browserless native renderer works (`@napi-rs/canvas`, `takumi-js`, `@chenglou/pretext`, `@napi-rs/webcodecs`, parallel worker splits), what types of videos it builds (talking-head auto-edits, developer data graphics, isometric 3D architecture stories, `.motion` overlays with 48 kHz SFX, and screen-recording OCR redaction), and our head-to-head benchmark:
+
+![clipyk browserless graphics engine showcase cycling through stack constellation, code pipeline, parallel workers, talking-head edits, data graphics trio, isometric 3D architecture, motion/OCR redaction, and terminal install](./docs/site/assets/clipyk-engine-showcase.gif)
+
+Full 1m 23s narrated 1080p30 MP4: [`docs/site/assets/clipyk-engine-showcase.mp4`](./docs/site/assets/clipyk-engine-showcase.mp4).
+
+Same 10-second `1920×1080` `30 fps` (300-frame) animated chart benchmark on a 2 vCPU `x86_64` Linux VM (7.8 GiB RAM, no GPU, Bun `1.5.0`, FFmpeg `5.1.9`, shared `chrome-headless-shell` `158`):
+
+| Engine | Cold Run | Warm Run | Warm FPS | vs. Remotion | vs. HyperFrames | Output Size |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** | 4.78s | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** | 891 KB |
+| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)** | 14.91s | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** | 1.02 MB |
+| **Remotion** (`v4.0.551`, 2 workers) | 16.76s | 16.80s | 17.86 fps | 1.00× | 1.03× faster | 1.50 MB |
+| **HyperFrames** (`v0.10.63`, 2 workers) | 28.24s | 17.35s | 17.29 fps | 0.97× | 1.00× | 174 KB |
+
 ### 1. Multi-layout developer data & motion graphics (`@napi-rs/canvas` + `takumi-js` + FFmpeg)
 
 Author full narrated developer explainers and custom motion graphics with concept-native layouts: rank-swap slope charts, 4-axis capability radars, live token-streaming velocity races with arc gauges, 4-quadrant bubble matrices with cost waterfalls, confidence-interval lollipop plots, area collapse timelines, and animated traffic Sankey flows paired with code-native PR diff panels.
