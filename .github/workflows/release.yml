@@ -1,0 +1,102 @@
+name: Release
+
+# Tag-triggered lockstep release for:
+#   @clipyk-cli/core -> @clipyk-cli/scenes -> @clipyk-cli/renderer -> clipyk
+#
+# Uses npm Trusted Publishing (OIDC) with `--provenance` once configured in
+# npmjs.com package settings -> Publishing access -> GitHub Actions.
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run npm pack --dry-run instead of publishing"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+  id-token: write
+
+jobs:
+  release:
+    name: verify, publish & release
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: "https://registry.npmjs.org"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-cache-${{ runner.os }}-
+
+      - name: Verify tag matches lockstep package versions
+        if: github.event_name == 'push'
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          node -e '
+            const fs = require("node:fs");
+            const expected = process.argv[1];
+            for (const f of [
+              "packages/core/package.json",
+              "packages/scenes/package.json",
+              "packages/renderer/package.json",
+              "apps/cli/package.json",
+            ]) {
+              const v = JSON.parse(fs.readFileSync(f, "utf8")).version;
+              if (v !== expected) {
+                console.error(`Mismatch: ${f} has ${v}, tag expects ${expected}`);
+                process.exit(1);
+              }
+            }
+            console.log(`All 4 packages match tag v${expected}`);
+          ' "$TAG_VER"
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun run lint
+      - run: bun run test --dots
+
+      - name: Dry-run pack check
+        if: github.event_name == 'workflow_dispatch' && inputs.dry_run == true
+        run: node scripts/publish-npm.mjs --dry-run
+
+      - name: Publish all 4 packages with provenance
+        if: github.event_name == 'push' || inputs.dry_run == false
+        run: node scripts/publish-npm.mjs --provenance
+
+      - name: Verify packages are live on npm
+        if: github.event_name == 'push'
+        run: |
+          TAG_VER="${GITHUB_REF_NAME#v}"
+          for pkg in @clipyk-cli/core @clipyk-cli/scenes @clipyk-cli/renderer clipyk; do
+            echo "checking ${pkg}@${TAG_VER}…"
+            got="$(npm view "${pkg}@${TAG_VER}" version)"
+            test "$got" = "$TAG_VER"
+          done
+
+      - name: Create GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "${GITHUB_REF_NAME}" \
+            --generate-notes
