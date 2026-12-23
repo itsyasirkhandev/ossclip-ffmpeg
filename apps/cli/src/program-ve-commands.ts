@@ -365,11 +365,16 @@ export function registerVeCommands(program: Command): void {
     .description(
       "install bundled clipyk creator skills globally for coding agents (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, Antigravity)",
     )
-    .option("-y, --yes", "install non-interactively to default targets (~/.agents/skills and ~/.claude/skills)", false)
+    .option(
+      "-y, --yes",
+      "install non-interactively to default targets (~/.agents/skills and ~/.claude/skills)",
+      false,
+    )
     .option("--agent <ids...>", "target agent IDs (agents, claude-code, cursor, windsurf)")
     .option("--skill <names...>", "install only specific creator skills")
     .option("--copy", "write independent copies instead of symlinking from ~/.agents/skills", false)
     .option("--list", "list bundled creator skills and supported agent paths", false)
+    .option("--check", "check whether installed skills are outdated vs. this clipyk version", false)
     .option("--json", "print JSON output", false)
     .action(async (opts) => {
       try {
@@ -379,6 +384,7 @@ export function registerVeCommands(program: Command): void {
           skill: opts.skill,
           copy: opts.copy,
           list: opts.list,
+          check: opts.check,
           json: opts.json,
         });
       } catch (err) {

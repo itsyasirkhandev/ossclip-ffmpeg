@@ -2,7 +2,12 @@ import { existsSync, lstatSync, mkdtempSync, readlinkSync, rmSync } from "node:f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { CREATOR_SKILLS, installSkills, resolveBundledSkillsDir } from "./skills";
+import {
+  CREATOR_SKILLS,
+  checkSkillsUpdate,
+  installSkills,
+  resolveBundledSkillsDir,
+} from "./skills";
 
 const tempDirs: string[] = [];
 
@@ -33,6 +38,7 @@ describe("skills installer", () => {
     const result = installSkills({
       homeDir: home,
       agents: ["agents", "claude-code"],
+      version: "0.1.37",
     });
 
     expect(result.entries).toHaveLength(CREATOR_SKILLS.length * 2);
@@ -48,6 +54,27 @@ describe("skills installer", () => {
     expect(
       existsSync(join(home, ".agents/skills/produce-video/references/agent-workflow.md")),
     ).toBe(true);
+  });
+
+  it("tracks installed version and detects updates cleanly", () => {
+    const home = makeTempHome();
+    expect(checkSkillsUpdate(home, "0.1.37").installedVersion).toBeNull();
+
+    installSkills({
+      homeDir: home,
+      agents: ["claude-code"],
+      skills: ["produce-video"],
+      version: "0.1.37",
+    });
+
+    const upToDate = checkSkillsUpdate(home, "0.1.37");
+    expect(upToDate.outdated).toBe(false);
+    expect(upToDate.agents).toEqual(["claude-code"]);
+
+    const outdated = checkSkillsUpdate(home, "0.1.38");
+    expect(outdated.outdated).toBe(true);
+    expect(outdated.installedVersion).toBe("0.1.37");
+    expect(outdated.currentVersion).toBe("0.1.38");
   });
 
   it("supports --copy mode with independent directories", () => {

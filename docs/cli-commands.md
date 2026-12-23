@@ -675,3 +675,15 @@ Persist distilled video history, manual override diffs, AI-generated graphics, l
 - **`ve memory graphics`**: List or search reusable AI-generated graphics in the studio vault. Flags: `--studio <dir>`, `--query <text>`, `--kind <kind>`, `--json`.
 - **`ve memory taste`**: Show or recompute (`--learn`) `taste.json` and human-editable `taste.md` from starred videos (or all archived videos if none are starred). When `taste.md` exists, `ve produce` automatically loads it into `ProducerDirectorContext`. Flags: `--studio <dir>`, `--learn`, `--json`.
 - **`ve memory context`**: Export a compact, token-budgeted LLM context pack (`taste.md`, `taste.json`, top matching/starred videos with `style-sheet.jpg` & `proxy.mp4` paths, matching reusable graphics with `source/` & `render` paths, and `~/.clipyk/library/`). Flags: `--studio <dir>`, `--topic <text>`, `--refs <csv>`, `--limit <n>`, `--json`.
+
+### `ve skills` (or `clipyk skills`)
+
+Install or update the 4 bundled creator-facing agent skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally for coding agents (`~/.agents/skills` for Codex, Gemini CLI, OpenCode, and Antigravity, plus symlinks or copies for Claude Code, Cursor, and Windsurf). Writes a `~/.agents/skills/.clipyk-skills.json` version manifest so upgrades can be detected and re-applied cleanly:
+
+- `-y, --yes`: install or update non-interactively (reuses previously selected agents if `.clipyk-skills.json` exists, otherwise defaults to `agents` and `claude-code`).
+- `--agent <ids...>`: target agent IDs (`agents`, `claude-code`, `cursor`, `windsurf`).
+- `--skill <names...>`: install only specific creator skills.
+- `--copy`: write independent copies instead of symlinking from `~/.agents/skills`.
+- `--check`: compare the installed `.clipyk-skills.json` version against this `clipyk` package version.
+- `--list`: list bundled creator skills and supported global agent targets.
+- `--json`: print JSON output.

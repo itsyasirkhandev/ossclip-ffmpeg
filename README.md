@@ -27,12 +27,12 @@ Full 1m 23s narrated 1080p30 MP4: [`docs/site/assets/clipyk-engine-showcase.mp4`
 
 Same 10-second `1920×1080` `30 fps` (300-frame) animated chart benchmark on a 2 vCPU `x86_64` Linux VM (7.8 GiB RAM, no GPU, Bun `1.5.0`, FFmpeg `5.1.9`, shared `chrome-headless-shell` `158`):
 
-| Engine | Cold Run | Warm Run | Warm FPS | vs. Remotion | vs. HyperFrames | Output Size |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** | 4.78s | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** | 891 KB |
-| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)** | 14.91s | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** | 1.02 MB |
-| **Remotion** (`v4.0.551`, 2 workers) | 16.76s | 16.80s | 17.86 fps | 1.00× | 1.03× faster | 1.50 MB |
-| **HyperFrames** (`v0.10.63`, 2 workers) | 28.24s | 17.35s | 17.29 fps | 0.97× | 1.00× | 174 KB |
+| Engine                                                       | Cold Run | Warm Run  |   Warm FPS    |   vs. Remotion   | vs. HyperFrames  | Output Size |
+| :----------------------------------------------------------- | :------: | :-------: | :-----------: | :--------------: | :--------------: | :---------: |
+| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** |  4.78s   | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** |   891 KB    |
+| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)**      |  14.91s  | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** |   1.02 MB   |
+| **Remotion** (`v4.0.551`, 2 workers)                         |  16.76s  |  16.80s   |   17.86 fps   |      1.00×       |   1.03× faster   |   1.50 MB   |
+| **HyperFrames** (`v0.10.63`, 2 workers)                      |  28.24s  |  17.35s   |   17.29 fps   |      0.97×       |      1.00×       |   174 KB    |
 
 ### 1. Multi-layout developer data & motion graphics (`@napi-rs/canvas` + `takumi-js` + FFmpeg)
 
@@ -109,7 +109,7 @@ npx skills add itsyasirkhandev/clipyk -g \
   --skill isometric-story-diagram
 ```
 
-Skills are stored once in `~/.agents/skills/` and symlinked into agent-specific folders such as `~/.claude/skills/`. Pass `--copy` to write independent copies instead.
+Skills are stored once in `~/.agents/skills/` (with a `.clipyk-skills.json` version manifest) and symlinked into agent-specific folders such as `~/.claude/skills/`. Pass `--copy` to write independent copies instead. After upgrading `clipyk`, run `clipyk skills --check` or `clipyk skills -y` to update in place (or `npx skills update -g` if installed via `skills.sh`).
 
 ## Quick start
 
