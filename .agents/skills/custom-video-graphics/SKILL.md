@@ -8,6 +8,8 @@ A self-contained workflow for designing, laying out, animating, and verifying cu
 
 ## Repo Integration Rules (`clipyk`)
 
+> **npm Scope:** Inside this monorepo, imports use `@clipyk/*`. When running standalone scripts outside the workspace, install the published packages under **`@clipyk-cli/core`**, **`@clipyk-cli/renderer`**, and **`@clipyk-cli/scenes`**.
+
 Choose the lightest integration path that fits the topic and visual complexity:
 
 1. **Built-in scene cues (`ve schema scenes --json`)**:
@@ -60,7 +62,7 @@ Read [`.agents/skills/developer-video-graphics/SKILL.md`](../developer-video-gra
 
 ### 3. Choose Layout: `takumi-js` (JSX/Tailwind) vs. `yoga-layout`
 
-- **Prefer `takumi-js` (`drawTakumiToCanvas` / `renderTakumiRgba`)** for UI cards, stat grids, glassmorphic panels, badges, and layouts with Unicode emoji (Twemoji is enabled by default). Pass standard React elements with `tw="..."` Tailwind classes and composite directly onto your Skia canvas.
+- **Prefer `takumi-js` (`drawTakumiToCanvas` / `renderTakumiRgba`)** (for multi-frame animated loops, reuse a `Renderer` instance from `takumi-js/node` so font and image caches persist across frames instead of calling stateless `render()` per frame) for UI cards, stat grids, glassmorphic panels, badges, and layouts with Unicode emoji (Twemoji is enabled by default). Pass standard React elements with `tw="..."` Tailwind classes and composite directly onto your Skia canvas.
 - **Use `@chenglou/pretext` (`prepareRichKineticText` + `drawRichKineticText`)** whenever you need exact line/word/fragment coordinates for word-by-word reveals or mid-sentence highlighted pill badges.
 - **Use `yoga-layout`** for bespoke imperative canvas layouts (charts, timelines, isometric stage bounds):
   1. Create a root `Yoga.Node` sized to `(width, height)` with safe outer padding (`6%`-`8%` of the shorter edge).
@@ -81,8 +83,10 @@ Read [`.agents/skills/developer-video-graphics/SKILL.md`](../developer-video-gra
 
 ### 5. Encode: `@napi-rs/webcodecs` (Fast H.264) or `ffmpeg` Raw RGBA Pipe (Alpha / Complex Filters)
 
-- **Default fast path for opaque H.264 MP4 (`@napi-rs/webcodecs`)**:
-  Use `encodeFramesWithWebCodecs` or `createInProcessMp4Encoder` (`encoder.encodeCanvas(canvas, frameIdx)`) to encode directly in memory without spawning a rawvideo pipe, then run `applyPostProcessPass` (bloom, LUT, grain, vignette, chromatic aberration) and/or `ffmpeg` strictly for final audio muxing.
+- **Fastest path on CPU-only / headless Linux CI (`ffmpeg` raw RGBA pipe)**:
+  Benchmarked at `4.24s` (`70.71 fps`) vs. `8.98s` (`33.42 fps`) with software `@napi-rs/webcodecs` (2.12× faster on a 2 vCPU Linux VM). Prefer piping raw RGBA frames from `@napi-rs/canvas` into `ffmpeg` with `-c:v libx264 -preset veryfast -pix_fmt yuv420p -movflags +faststart`.
+- **Zero-subprocess / hardware-accelerated H.264 path (`@napi-rs/webcodecs`)**:
+  Use `encodeFramesWithWebCodecs` or `createInProcessMp4Encoder` (`encoder.encodeCanvas(canvas, frameIdx)`) when a hardware encoder is available or you want in-process MP4 encoding without spawning an FFmpeg child process, then run `applyPostProcessPass` (bloom, LUT, grain, vignette, chromatic aberration) and/or `ffmpeg` for final audio muxing.
 - **When you need transparent alpha (`.mov` / `.webm`) or direct FFmpeg filtergraphs**, stream raw RGBA pixels from `@napi-rs/canvas` into `ffmpeg`:
 
 ```ts
