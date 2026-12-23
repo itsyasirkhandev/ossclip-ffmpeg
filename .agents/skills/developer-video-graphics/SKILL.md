@@ -49,8 +49,11 @@ Keep the frame deep, matte, and surgical. Never use purple-to-pink gradients, ra
 
 ## Visual Diversity and Concept-Native Graphic Invention
 
-**Do not reuse the same chart or diagram template across every scene or every new concept video.** The obsidian/cobalt/silver/red color system, placement modes, zero-chrome typography, and motion restraint are fixed brand grammar, while the **visual layout must be invented freshly for each concept and data structure**.
+**HARD RULE: Never treat any chart list or archetype below as a closed menu.** Every graphic must be **generated uniquely** for the specific concept, data shape, and story beat being explained. Do **not** default to the same 3 to 4 layouts (for example, repeating bar charts, card stacks, or generic box-and-arrow diagrams) across scenes or across different videos.
 
+- **Zero template recycling**: Both within a single multi-scene video (never repeat a layout back-to-back) and across separate projects, invent fresh spatial compositions, geometry, motion mechanics, and visual metaphors tailored to the topic.
+- **Examples are inspiration, never limits**: Any listed pattern (slope charts, radars, gauges, bubble matrices, lollipops, timelines, Sankey flows, isometric diagrams) is only a starting point—never a ceiling. If a concept is better explained with a custom visual (such as a byte-level memory layout, compiler AST morph, physics spring simulation, packet-capture waterfall, state-machine transition map, flamegraph, or bespoke mechanical analogy), design and draw it from scratch.
+- **Vary structure, not just colors**: Changing accent colors or labels on the same bar chart or card grid does not count as diversity. Each beat should change the camera geometry, visual encoding, spatial hierarchy, and reveal mechanic.
 - **Zero back-to-back repeated chart types**: In multi-scene videos, every scene introduces a distinct spatial layout tailored to the relationship being explained.
 - **Match graphic form to concept**:
   - **Rank swaps / cross-benchmark shifts**: Bento KPI strip + **Slope Chart** with curved bezier rank-crossing lines.

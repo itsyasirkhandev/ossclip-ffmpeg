@@ -38,6 +38,8 @@ Choose the lightest integration path that fits the topic and visual complexity:
 
 ### 1. Analyze the Topic, Format, and Visual Beats
 
+> **Unique-Per-Concept Rule:** Do **not** restrict custom graphics to a small fixed set of charts or reuse the same layout for everything. The examples below are only starting points—design a unique, concept-native visual structure and motion mechanic for every beat and every video.
+
 1. Identify the canvas geometry first: `1920x1080` (16:9 landscape), `1080x1920` (9:16 vertical), or `1080x1080` (square), plus any speaker PiP / facecam safe zone (for example, bottom-right `~320x360` reserved).
 2. Break the topic into 2-5 second visual beats where each beat communicates one concrete idea:
    - **Data comparison**: multi-column table with row highlight transitioning into a horizontal bar chart with icons, count-up numbers, and a dashed multiplier bracket (such as `2.4x`).
