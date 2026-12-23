@@ -59,7 +59,7 @@ const AGENT_TARGETS: readonly AgentTarget[] = [
   },
 ];
 
-export interface SkillsManifest {
+interface SkillsManifest {
   version: string;
   skills: string[];
   agents: string[];
