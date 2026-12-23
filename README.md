@@ -7,7 +7,7 @@
 
 ![Before and after: raw talking-head take beside the produced short with captions, framing, and code-rendered graphics](./docs/site/assets/demo.gif)
 
-<p align="center"><em>Left: raw take. Right: <code>clipyk produce</code> output with cuts, face-aware framing, word-timed kinetic captions, and code-rendered graphics.</em></p>
+<p align="center"><em>Left: raw take with silence and filler gaps. Right: <code>clipyk produce</code> output with cuts, face-aware framing, word-timed captions, native graphics, and the 4-stage pipeline. Full 1080p30 MP4: <a href="./docs/site/assets/demo.mp4"><code>docs/site/assets/demo.mp4</code></a>.</em></p>
 
 A local-first CLI (`clipyk` / `ve`) and web editor that turns talking-head takes and screen recordings into finished videos. It cuts silence and filler words, builds word-timed kinetic captions, frames on the measured face, plans 18 Zod-typed scene components from the transcript, renders 3D isometric diagrams and `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
 
