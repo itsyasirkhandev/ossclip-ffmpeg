@@ -129,24 +129,68 @@ describe("ffmpeg-zoom-regions", () => {
       const src = join(tmp, "src.mp4");
       const out = join(tmp, "out.mp4");
       execFileSync("ffmpeg", [
-        "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=640x360:r=30:d=2",
-        "-vf", "drawbox=x=240:y=135:w=160:h=90:color=red:t=fill",
-        "-pix_fmt", "yuv420p", src,
+        "-v",
+        "error",
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        "color=c=blue:s=640x360:r=30:d=2",
+        "-vf",
+        "drawbox=x=240:y=135:w=160:h=90:color=red:t=fill",
+        "-pix_fmt",
+        "yuv420p",
+        src,
       ]);
       const parts: string[] = [];
       const lbl = appendZoomRegionFilters(
         parts,
         "[0:v]",
-        [{ id: "z1", startSec: 0.2, endSec: 1.8, x: 0.5, y: 0.5, scale: 2.0, speed: "rapid", easing: "balanced" }],
+        [
+          {
+            id: "z1",
+            startSec: 0.2,
+            endSec: 1.8,
+            x: 0.5,
+            y: 0.5,
+            scale: 2.0,
+            speed: "rapid",
+            easing: "balanced",
+          },
+        ],
         640,
         360,
       );
       execFileSync("ffmpeg", [
-        "-v", "error", "-y", "-i", src, "-filter_complex", parts.join(";"), "-map", lbl, "-pix_fmt", "yuv420p", out,
+        "-v",
+        "error",
+        "-y",
+        "-i",
+        src,
+        "-filter_complex",
+        parts.join(";"),
+        "-map",
+        lbl,
+        "-pix_fmt",
+        "yuv420p",
+        out,
       ]);
       const px = execFileSync("ffmpeg", [
-        "-v", "error", "-ss", "1.0", "-i", out, "-vf", "crop=w=2:h=2:x=200:y=120",
-        "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "pipe:1",
+        "-v",
+        "error",
+        "-ss",
+        "1.0",
+        "-i",
+        out,
+        "-vf",
+        "crop=w=2:h=2:x=200:y=120",
+        "-frames:v",
+        "1",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "pipe:1",
       ]);
       expect(px[0]).toBeGreaterThan(200);
       expect(px[2]).toBeLessThan(40);
@@ -174,13 +218,27 @@ describe("ffmpeg-zoom-regions", () => {
         staticCamera: false,
       },
       framingTimeline: [
-        { startSec: 0, endSec: 2, window: { x: 100, y: 0, w: 608, h: 1080 }, subject: "face", bias: { x: 0.5, y: 0.5 } },
-        { startSec: 3, endSec: 5, window: { x: 400, y: 0, w: 608, h: 1080 }, subject: "face", bias: { x: 0.5, y: 0.5 } },
+        {
+          startSec: 0,
+          endSec: 2,
+          window: { x: 100, y: 0, w: 608, h: 1080 },
+          subject: "face",
+          bias: { x: 0.5, y: 0.5 },
+        },
+        {
+          startSec: 3,
+          endSec: 5,
+          window: { x: 400, y: 0, w: 608, h: 1080 },
+          subject: "face",
+          bias: { x: 0.5, y: 0.5 },
+        },
       ],
     });
     expect(graphWithEdlZoom.filterComplex).toContain("[vzoomreg]");
     expect(graphWithEdlZoom.filterComplex).toContain("0.07*between(t,2,4)");
-    expect(graphWithEdlZoom.filterComplex).toContain("crop=w=608:h=1080:x='if(between(t,0,2),100,if(between(t,2,4),400,100))'");
+    expect(graphWithEdlZoom.filterComplex).toContain(
+      "crop=w=608:h=1080:x='if(between(t,0,2),100,if(between(t,2,4),400,100))'",
+    );
 
     const staticGraph = buildFfmpegFilterGraph({
       width: 1920,

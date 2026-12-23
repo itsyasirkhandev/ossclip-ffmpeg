@@ -1,5 +1,11 @@
 import React, { useMemo, useRef, useState } from "react";
-import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure, type PopoverPositionResult } from "./popoverPosition";
+import {
+  computePopoverPosition,
+  MANUAL_POPOVER_ATTR,
+  topLayerPopoverStyle,
+  usePopoverMeasure,
+  type PopoverPositionResult,
+} from "./popoverPosition";
 import { useCombobox } from "downshift";
 import { FONT_OPTIONS, fontLabelFor, type FontOption, optionFor } from "./fontComboboxUtils";
 
@@ -138,7 +144,10 @@ export const FontCombobox: React.FC<{
   const [anchorWidth, setAnchorWidth] = useState(0);
   const [listMaxHeight, setListMaxHeight] = useState(MENU_MAX_HEIGHT);
 
-  const items = useMemo<FontOption[]>(() => filterFontOptions(value, current, query), [current, query, value]);
+  const items = useMemo<FontOption[]>(
+    () => filterFontOptions(value, current, query),
+    [current, query, value],
+  );
 
   const {
     isOpen,
@@ -227,7 +236,11 @@ export const FontCombobox: React.FC<{
           className="clipyk-popover clipyk-top-popover"
           style={popoverPlacementStyle(pos, anchorWidth, isOpen)}
         >
-          <ul {...getMenuProps()} className="clipyk-scroll-list" style={{ ...list, maxHeight: listMaxHeight }}>
+          <ul
+            {...getMenuProps()}
+            className="clipyk-scroll-list"
+            style={{ ...list, maxHeight: listMaxHeight }}
+          >
             {isOpen
               ? items.map((item, index) => (
                   <li

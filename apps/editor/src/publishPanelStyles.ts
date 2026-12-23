@@ -15,7 +15,8 @@ export const chipStyle: React.CSSProperties = {
   cursor: "pointer",
   fontSize: 12,
   padding: "4px 10px",
-  transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
+  transition:
+    "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
 };
 
 export const chipOverCapStyle: React.CSSProperties = {

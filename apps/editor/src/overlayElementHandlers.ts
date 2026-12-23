@@ -1,5 +1,11 @@
 import type React from "react";
-import { round1, type ElResizeState, type ElementDragState, type OverlayProps, type Selection } from "./overlayTypes";
+import {
+  round1,
+  type ElResizeState,
+  type ElementDragState,
+  type OverlayProps,
+  type Selection,
+} from "./overlayTypes";
 
 export interface ElementDragInitCtx {
   dragRef: React.MutableRefObject<ElementDragState | null>;
@@ -46,7 +52,10 @@ export function moveElementResize(ctx: ElementDragListenersCtx, e: MouseEvent): 
   const elResize = ctx.elResizeRef.current;
   if (!elResize) return false;
   const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
-  elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, d / elResize.startDist));
+  elResize.factor = Math.min(
+    4 / elResize.prior,
+    Math.max(0.05 / elResize.prior, d / elResize.startDist),
+  );
   if (ctx.onElementPreview) {
     if (!ctx.elementRafRef.current) {
       ctx.elementRafRef.current = requestAnimationFrame(() => {
@@ -125,7 +134,10 @@ function commitElementDragPatch(
   });
 }
 
-export function finishElementDragUp(ctx: ElementDragListenersCtx, pageToComposition: () => number): void {
+export function finishElementDragUp(
+  ctx: ElementDragListenersCtx,
+  pageToComposition: () => number,
+): void {
   const drag = ctx.dragRef.current;
   const sel = ctx.selectionRef.current;
   ctx.dragRef.current = null;
@@ -133,7 +145,12 @@ export function finishElementDragUp(ctx: ElementDragListenersCtx, pageToComposit
   ctx.setElDragging(false);
   if (!drag || !sel?.elementId) return;
   if (drag.dx !== 0 || drag.dy !== 0) {
-    commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId: sel.elementId }, drag, pageToComposition());
+    commitElementDragPatch(
+      ctx,
+      { sceneId: sel.sceneId, elementId: sel.elementId },
+      drag,
+      pageToComposition(),
+    );
   }
   ctx.setDragOffset({ dx: 0, dy: 0 });
   ctx.onElementPreview?.(null);

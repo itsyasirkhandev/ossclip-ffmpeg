@@ -63,7 +63,17 @@ export function isValidHexColor(color: string): boolean {
   return HEX_COLOR_RE.test(color.trim());
 }
 
-const NOISE_SUFFIXES = new Set(["icon", "logo", "dark", "light", "plain", "original", "wordmark", "color", "solid"]);
+const NOISE_SUFFIXES = new Set([
+  "icon",
+  "logo",
+  "dark",
+  "light",
+  "plain",
+  "original",
+  "wordmark",
+  "color",
+  "solid",
+]);
 
 function iconifyDisplayName(id: string): string {
   const parsed = parseIconifyId(id);
@@ -91,10 +101,7 @@ function appendIconifyColor(params: URLSearchParams, rawColor: string | undefine
   params.set("color", trimmed);
 }
 
-function iconifySvgUrl(
-  id: string,
-  opts: { color?: string; height?: number } = {},
-): string {
+function iconifySvgUrl(id: string, opts: { color?: string; height?: number } = {}): string {
   const parsed = parseIconifyId(id);
   if (!parsed) throw new LibraryAddError(`invalid Iconify icon id: "${id}"`);
   const params = new URLSearchParams();
@@ -141,7 +148,10 @@ export async function searchIconify(
   const trimmed = query.trim();
   if (trimmed === "") return { icons: [], total: 0 };
   const scope = opts.scope ?? "logos";
-  const limit = Math.max(1, Math.min(MAX_SEARCH_LIMIT, Math.trunc(opts.limit ?? DEFAULT_SEARCH_LIMIT)));
+  const limit = Math.max(
+    1,
+    Math.min(MAX_SEARCH_LIMIT, Math.trunc(opts.limit ?? DEFAULT_SEARCH_LIMIT)),
+  );
   const url = buildSearchUrl(trimmed, scope, limit);
   const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const doFetch = opts.fetch ?? createGuardedFetch({ timeoutMs });
@@ -161,12 +171,17 @@ export async function searchIconify(
   }
   if (!res.ok) {
     await res.body?.cancel();
-    throw new LibraryAddError(`Iconify answered ${res.status}`, { kind: "status", status: res.status });
+    throw new LibraryAddError(`Iconify answered ${res.status}`, {
+      kind: "status",
+      status: res.status,
+    });
   }
   const raw: unknown = await res.json().catch(() => null);
   const parsed = IconifySearchResponseSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new LibraryAddError("Iconify returned an unexpected search response", { kind: "unreachable" });
+    throw new LibraryAddError("Iconify returned an unexpected search response", {
+      kind: "unreachable",
+    });
   }
   const collections = parsed.data.collections ?? {};
   const icons = parsed.data.icons

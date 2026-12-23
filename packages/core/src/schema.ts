@@ -223,7 +223,10 @@ export const OverlayPlacementSchema = z.object({
    * Gemini") still hides it (`visibleSuggestions`). Optional and absent on
    * every placement that predates the finder, so old files parse unchanged.
    */
-  fromSuggestion: z.string().regex(/^[a-z0-9][a-z0-9-]*$/).optional(),
+  fromSuggestion: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/)
+    .optional(),
 });
 export type OverlayPlacement = z.infer<typeof OverlayPlacementSchema>;
 

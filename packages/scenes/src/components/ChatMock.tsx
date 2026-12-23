@@ -54,7 +54,10 @@ export const ChatMock: React.FC<FittedSceneProps<z.infer<typeof ChatMockProps>>>
   const bubbles = chatBubbles(props);
   // Self-fitting (R11 Task 3): the type solves against the REAL slot, both
   // axes — the stage no longer magnifies this component.
-  const fontSize = chatMetrics(bubbles.map((b) => b.text), { widthPx, heightPx });
+  const fontSize = chatMetrics(
+    bubbles.map((b) => b.text),
+    { widthPx, heightPx },
+  );
   return (
     <div
       style={{
@@ -65,18 +68,20 @@ export const ChatMock: React.FC<FittedSceneProps<z.infer<typeof ChatMockProps>>>
         padding: "0 40px",
       }}
     >
-      {withStableKeys(bubbles, (b) => `${b.from}-${b.text}`).map(({ key: bubbleKey, item: b, index: i }) => (
-        <Bubble
-          key={bubbleKey}
-          from={b.from}
-          text={b.text}
-          delay={i * 8}
-          fontSize={fontSize}
-          theme={theme}
-          editId={`message-${i}`}
-          edits={edits}
-        />
-      ))}
+      {withStableKeys(bubbles, (b) => `${b.from}-${b.text}`).map(
+        ({ key: bubbleKey, item: b, index: i }) => (
+          <Bubble
+            key={bubbleKey}
+            from={b.from}
+            text={b.text}
+            delay={i * 8}
+            fontSize={fontSize}
+            theme={theme}
+            editId={`message-${i}`}
+            edits={edits}
+          />
+        ),
+      )}
     </div>
   );
 };

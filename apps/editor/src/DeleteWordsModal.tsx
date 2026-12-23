@@ -4,24 +4,26 @@ import type { DeleteWordsPlan, DeleteWordsTarget } from "./deleteWords";
 
 const pluralRules = new Intl.PluralRules("en-US");
 
-const COPY: Record<DeleteWordsTarget, { label: string; detail: (plan: DeleteWordsPlan) => string }> =
-  {
-    caption: {
-      label: "Remove from captions only",
-      detail: () => "Restorable (the words stay in the transcript and audio)",
+const COPY: Record<
+  DeleteWordsTarget,
+  { label: string; detail: (plan: DeleteWordsPlan) => string }
+> = {
+  caption: {
+    label: "Remove from captions only",
+    detail: () => "Restorable (the words stay in the transcript and audio)",
+  },
+  "caption-video": {
+    label: "Remove captions + video",
+    detail: (plan) => {
+      const total = plan.windows.reduce((s, w) => s + (w.endSec - w.startSec), 0);
+      const places = plan.windows.length > 1 ? ` in ${plan.windows.length} places` : "";
+      return (
+        `Cuts ${total.toFixed(1)}s out of the video${places} on the next Render; ` +
+        "captions disappear now"
+      );
     },
-    "caption-video": {
-      label: "Remove captions + video",
-      detail: (plan) => {
-        const total = plan.windows.reduce((s, w) => s + (w.endSec - w.startSec), 0);
-        const places = plan.windows.length > 1 ? ` in ${plan.windows.length} places` : "";
-        return (
-          `Cuts ${total.toFixed(1)}s out of the video${places} on the next Render; ` +
-          "captions disappear now"
-        );
-      },
-    },
-  };
+  },
+};
 
 export const DeleteWordsModal: React.FC<{
   plan: DeleteWordsPlan;

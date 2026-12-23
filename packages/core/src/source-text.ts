@@ -134,7 +134,13 @@ function scanRow(pixels: Uint8Array, w: number, y: number, maxRun: number) {
   return { edges, extreme, count: Math.max(0, w - 2), isStrokeRow };
 }
 
-function scoreSingleBand(pixels: Uint8Array, w: number, y0: number, y1: number, maxRun: number): BandScore {
+function scoreSingleBand(
+  pixels: Uint8Array,
+  w: number,
+  y0: number,
+  y1: number,
+  maxRun: number,
+): BandScore {
   let edges = 0;
   let extreme = 0;
   let count = 0;
@@ -299,7 +305,9 @@ async function readCachedSourceText(
     cropVf?: string;
     cacheTag?: string;
   };
-  const sameKey = sourceTextCacheKey(cached.cropVf, cached.cacheTag) === sourceTextCacheKey(opts.cropVf, opts.cacheTag);
+  const sameKey =
+    sourceTextCacheKey(cached.cropVf, cached.cacheTag) ===
+    sourceTextCacheKey(opts.cropVf, opts.cacheTag);
   return cached.version === SCAN_VERSION && sameKey ? cached : null;
 }
 
@@ -325,7 +333,13 @@ export async function scanSourceText(
   for (let i = 0; i < samples; i++) {
     const t = step * (i + 0.5);
     const framePath = join(opts.cacheDir ?? ".", `text-frame-${i}.gray`);
-    const pixels = await extractGrayFrame({ ffmpegPath: tools.ffmpegPath, videoPath, timeSec: t, vf, framePath });
+    const pixels = await extractGrayFrame({
+      ffmpegPath: tools.ffmpegPath,
+      videoPath,
+      timeSec: t,
+      vf,
+      framePath,
+    });
     const detH = Math.floor(pixels.length / DET_W);
     if (detH < BANDS) continue;
     const scores = bandScores(pixels, DET_W, detH);
@@ -343,7 +357,12 @@ export async function scanSourceText(
     await writeFile(
       cachePath,
       JSON.stringify(
-        { version: SCAN_VERSION, cropVf: opts.cropVf ?? "", cacheTag: opts.cacheTag ?? "", ...scan },
+        {
+          version: SCAN_VERSION,
+          cropVf: opts.cropVf ?? "",
+          cacheTag: opts.cacheTag ?? "",
+          ...scan,
+        },
         null,
         2,
       ),

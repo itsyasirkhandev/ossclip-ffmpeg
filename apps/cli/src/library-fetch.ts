@@ -25,7 +25,10 @@ function parseHttpUrl(raw: string, base?: URL): URL {
   }
   // `file:` would read the server's own disk through the URL box and `data:`
   // would skip the size cap's streaming path; only the web is a URL here.
-  if (!isHttp(u)) throw new LibraryAddError(`only http(s) URLs can be added (got ${u.protocol})`, { kind: "invalid" });
+  if (!isHttp(u))
+    throw new LibraryAddError(`only http(s) URLs can be added (got ${u.protocol})`, {
+      kind: "invalid",
+    });
   return u;
 }
 
@@ -80,7 +83,9 @@ export async function fetchLibraryBytes(
     timer = setTimeout(() => {
       controller.abort();
       reject(
-        new LibraryAddError(`the download timed out after ${Math.round(o.timeoutMs / 1000)}s`, { kind: "timeout" }),
+        new LibraryAddError(`the download timed out after ${Math.round(o.timeoutMs / 1000)}s`, {
+          kind: "timeout",
+        }),
       );
     }, o.timeoutMs);
   });
@@ -89,10 +94,14 @@ export async function fetchLibraryBytes(
     try {
       return await doFetch(target, { redirect: "manual", signal: controller.signal });
     } catch (e) {
-      if (controller.signal.aborted) throw new LibraryAddError("the download was aborted", { kind: "timeout" });
-      throw new LibraryAddError(`could not download ${target.host}: ${e instanceof Error ? e.message : String(e)}`, {
-        kind: "unreachable",
-      });
+      if (controller.signal.aborted)
+        throw new LibraryAddError("the download was aborted", { kind: "timeout" });
+      throw new LibraryAddError(
+        `could not download ${target.host}: ${e instanceof Error ? e.message : String(e)}`,
+        {
+          kind: "unreachable",
+        },
+      );
     }
   };
 
@@ -106,7 +115,9 @@ export async function fetchLibraryBytes(
       });
     }
     if (hop >= o.maxRedirects) {
-      throw new LibraryAddError(`too many redirects (more than ${o.maxRedirects})`, { kind: "unreachable" });
+      throw new LibraryAddError(`too many redirects (more than ${o.maxRedirects})`, {
+        kind: "unreachable",
+      });
     }
     return parseHttpUrl(location, target);
   };
@@ -120,7 +131,10 @@ export async function fetchLibraryBytes(
       }
       if (!res.ok) {
         await res.body?.cancel();
-        throw new LibraryAddError(`${current.host} answered ${res.status}`, { kind: "status", status: res.status });
+        throw new LibraryAddError(`${current.host} answered ${res.status}`, {
+          kind: "status",
+          status: res.status,
+        });
       }
       o.onFinalUrl?.(current);
       return readCapped(res, o.maxBytes, o.overflow ?? "error");
@@ -181,7 +195,11 @@ async function readStreamCapped(
   return { chunks, total };
 }
 
-async function readCapped(res: Response, maxBytes: number, overflow: "error" | "truncate"): Promise<Uint8Array> {
+async function readCapped(
+  res: Response,
+  maxBytes: number,
+  overflow: "error" | "truncate",
+): Promise<Uint8Array> {
   await checkDeclaredLength(res, maxBytes, overflow);
   if (res.body === null) return new Uint8Array(0);
   const { chunks, total } = await readStreamCapped(res.body.getReader(), maxBytes, overflow);

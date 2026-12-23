@@ -88,6 +88,46 @@ const SPARSE: Record<SceneComponentId, Record<string, unknown>> = {
       { label: "Q2", value: 25 },
     ],
   },
+  SocialPostCard: {
+    author: "Anthropic",
+    handle: "@AnthropicAI",
+    body: "Opus 5.6 is live with 2x limits.",
+  },
+  BrowserDocCard: {
+    url: "nodejs.org/security",
+    title: "CVE-2026-143945",
+    body: "Update Node.js to 26.15.1 immediately.",
+  },
+  RadialGauge: {
+    title: "HYPE METER",
+    value: 52,
+    verdict: "MID",
+  },
+  PodiumCompare: {
+    title: "RANKING",
+    items: [
+      { name: "Model A", rank: 1, metric: "92%" },
+      { name: "Model B", rank: 2, metric: "88%" },
+    ],
+  },
+  IdeWalkthrough: {
+    tabs: ["server.js"],
+    lines: [{ text: "app.post('/user', handler);" }],
+  },
+  LinkedVideoCard: {
+    title: "Full Breakdown",
+    duration: "20:00",
+    cta: "WATCH HERE",
+  },
+  KineticHeadline: {
+    eyebrow: "STOP BEING A",
+    title: "MEAT PROXY",
+  },
+  FeatureMatrix: {
+    title: "MODALITIES",
+    columns: ["A", "B"],
+    rows: [{ label: "Text", cells: ["check", "cross"] }],
+  },
 };
 
 /** Schema maxima — the cases that silently overflowed the safe area. */
@@ -199,6 +239,82 @@ const DENSE: Record<SceneComponentId, Record<string, unknown>> = {
       label: `METRIC-${i + 1}`,
       value: (i + 1) * 100,
     })),
+  },
+  SocialPostCard: {
+    author: "Matthew Prince (Cloudflare CEO)",
+    handle: "@eastdakota",
+    verified: true,
+    body: "Post-quantum cryptography migration deadline moved forward across all major browsers and cloud infrastructure.",
+    highlightPhrase: "Post-quantum cryptography",
+    date: "Dec 3, 2026",
+    likes: "18.4K",
+    reposts: "6.2K",
+  },
+  BrowserDocCard: {
+    url: "nodejs.org/en/blog/vulnerability/december-2026-security-releases",
+    badge: "CRITICAL CVSS 9.7",
+    title: "Node.js 26.15.1 Security Release Advisory",
+    body: "A remote code execution vulnerability in V8 JSON.parse affects all active release lines.",
+    highlightLines: ["Update immediately", "CVSS 9.7"],
+  },
+  RadialGauge: {
+    title: "GPT 6.3 ASTRA HYPE METER",
+    value: 48,
+    leftLabel: "CALM",
+    rightLabel: "AGI",
+    verdict: "SAME TIER",
+    caption: "Matches Gemini 4 Neon & Opus 5.5",
+  },
+  PodiumCompare: {
+    title: "$200/MO AI SUBSCRIPTION SHOWDOWN",
+    mode: "columns",
+    items: [
+      { name: "ChatGPT Pro", rank: 1, metric: "$200", sublabel: "GPT 6.3", highlighted: false },
+      { name: "Claude Max", rank: 2, metric: "$200", sublabel: "Opus 5.5", highlighted: false },
+      {
+        name: "Google AI Ultra",
+        rank: 3,
+        metric: "$200",
+        sublabel: "Best Value",
+        highlighted: true,
+      },
+    ],
+  },
+  IdeWalkthrough: {
+    tabs: ["server.js", "package.json", "routes.ts"],
+    activeTab: 0,
+    lines: Array.from({ length: 8 }, (_, i) => ({
+      num: i + 1,
+      text: "const payload = JSON.parse(req.body.data);",
+      kind: i === 3 ? "highlight" : "plain",
+    })),
+    calloutTitle: "V8 Heap Overflow",
+    calloutSub: "Triggered on untrusted JSON",
+  },
+  LinkedVideoCard: {
+    eyebrow: "FULL DEEP DIVE",
+    title: "Why Opus 5.6 Changes Coding Benchmarks Forever",
+    duration: "20:14",
+    chapters: ["00:00 Intro", "04:12 Benchmarks", "12:30 Guardrails"],
+    cta: "CLICK LINKED VIDEO",
+  },
+  KineticHeadline: {
+    eyebrow: "STOP BEING THE",
+    title: "MEAT PROXY",
+    subtitle: "Let agents collaborate in shared channels",
+    tone: "danger",
+  },
+  FeatureMatrix: {
+    title: "GEMINI DECISIONS VS JEV",
+    columns: ["Gemini API", "Jev"],
+    rows: [
+      { label: "Text", cells: ["check", "check"] },
+      { label: "Images", cells: ["check", "cross"] },
+      { label: "Audio", cells: ["check", "cross"] },
+      { label: "PDF", cells: ["check", "cross"] },
+      { label: "Video", cells: ["check", "cross"] },
+    ],
+    footer: "10,000 requests/day free tier",
   },
 };
 

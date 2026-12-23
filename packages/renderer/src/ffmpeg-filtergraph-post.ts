@@ -397,6 +397,7 @@ export function appendPostStagePipeline(params: {
   assPath?: string | null;
   assFontsDir?: string | null;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
@@ -420,15 +421,57 @@ export function appendPostStagePipeline(params: {
   );
   let nextIdx = params.firstInputIndex;
 
-  const sg = appendSceneGraphicFilters(
-    params.filterParts,
-    curLabel,
-    nextIdx,
-    fps,
-    params.sceneGraphics,
-  );
-  curLabel = sg.videoOutLabel;
-  nextIdx += sg.sceneGraphicInputs.length;
+  const allGraphics = params.sceneGraphics ?? [];
+  const behindGraphics = allGraphics.filter((g) => g.layer === "behind");
+  const frontGraphics = allGraphics.filter((g) => g.layer !== "behind");
+  const combinedSceneGraphicInputs: Array<{ filePath: string; loop: boolean }> = [];
+
+  if (behindGraphics.length > 0 && params.behindSpeakerMatte) {
+    params.filterParts.push(`${curLabel}split=2[v_bbase][v_bspk]`);
+    const bgSg = appendSceneGraphicFilters(
+      params.filterParts,
+      "[v_bbase]",
+      nextIdx,
+      fps,
+      behindGraphics,
+    );
+    combinedSceneGraphicInputs.push(...bgSg.sceneGraphicInputs);
+    nextIdx += bgSg.sceneGraphicInputs.length;
+
+    const matteIdx = nextIdx;
+    combinedSceneGraphicInputs.push({ filePath: params.behindSpeakerMatte.mattePath, loop: false });
+    nextIdx += 1;
+
+    const enableExpr = params.behindSpeakerMatte.windows
+      .map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`)
+      .join("+");
+    params.filterParts.push(
+      `[${matteIdx}:v]scale=${params.width}:${params.height}:flags=bicubic,format=gray,lut=y='clip((val-16)*255/219,0,255)'[v_bmatte]`,
+    );
+    params.filterParts.push(`[v_bspk]format=yuva420p[v_bspka]`);
+    params.filterParts.push(`[v_bspka][v_bmatte]alphamerge[v_bfg]`);
+    params.filterParts.push(
+      `${bgSg.videoOutLabel}[v_bfg]overlay=0:0:enable='${enableExpr}':eof_action=pass[v_bmerged]`,
+    );
+    curLabel = "[v_bmerged]";
+  } else if (behindGraphics.length > 0) {
+    const bgSg = appendSceneGraphicFilters(
+      params.filterParts,
+      curLabel,
+      nextIdx,
+      fps,
+      behindGraphics,
+    );
+    combinedSceneGraphicInputs.push(...bgSg.sceneGraphicInputs);
+    curLabel = bgSg.videoOutLabel;
+    nextIdx += bgSg.sceneGraphicInputs.length;
+  }
+
+  const fgSg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, frontGraphics);
+  combinedSceneGraphicInputs.push(...fgSg.sceneGraphicInputs);
+  curLabel = fgSg.videoOutLabel;
+  nextIdx += fgSg.sceneGraphicInputs.length;
+  const sg = { videoOutLabel: curLabel, sceneGraphicInputs: combinedSceneGraphicInputs };
 
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
   const hasTail = Boolean(params.watermark || params.coverInVideo);

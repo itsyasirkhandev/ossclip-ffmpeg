@@ -39,7 +39,10 @@ export function buildOptionalVisualProps(args: {
   content: { width: number; height: number };
   sourceFit: ProduceOptions["sourceFit"];
 }) {
-  const fallbackSize = args.playedFullFrame ?? { width: args.sourceProbe.width, height: args.sourceProbe.height };
+  const fallbackSize = args.playedFullFrame ?? {
+    width: args.sourceProbe.width,
+    height: args.sourceProbe.height,
+  };
   return {
     sourceSize: fallbackSize,
     ...(args.fitFallback
@@ -88,7 +91,8 @@ function buildOptionalMediaFeatureProps(args: {
   if (args.colorGradeSpec) out.colorGrade = args.colorGradeSpec;
   if (args.frameStyle) out.frameStyle = args.frameStyle;
   if (args.resolvedRedactions.length > 0) out.redactions = args.resolvedRedactions;
-  if (args.resolvedScreenFocus && args.resolvedScreenFocus.length > 0) out.screenFocus = args.resolvedScreenFocus;
+  if (args.resolvedScreenFocus && args.resolvedScreenFocus.length > 0)
+    out.screenFocus = args.resolvedScreenFocus;
   if (args.zoomRegions && args.zoomRegions.length > 0) out.zoomRegions = args.zoomRegions;
   return out;
 }
@@ -125,7 +129,10 @@ export function buildOptionalFeatureProps(args: {
   };
 }
 
-export function buildFaceRenderProp(faceBox: FaceBox | null, content: { width: number; height: number }) {
+export function buildFaceRenderProp(
+  faceBox: FaceBox | null,
+  content: { width: number; height: number },
+) {
   if (!faceBox) return null;
   return {
     centerYFrac: faceBox.centerYFrac,
@@ -164,12 +171,15 @@ export async function recordCommandAndResolveMeta(args: {
   })?.path;
   const audience = opts.audience ?? (typeof cfg.audience === "string" ? cfg.audience : undefined);
   const thumbnailBrief =
-    opts.thumbnailBrief ?? (typeof cfg.thumbnailBrief === "string" ? cfg.thumbnailBrief : undefined);
+    opts.thumbnailBrief ??
+    (typeof cfg.thumbnailBrief === "string" ? cfg.thumbnailBrief : undefined);
 
   const recordedArgs = recordedProduceArgs({
     llm: args.provider ? args.providerName : undefined,
     llmEffort: args.llmEffort,
-    clipWindow: args.clipWindow ? `${args.clipWindow.startWord}:${args.clipWindow.endWord}` : undefined,
+    clipWindow: args.clipWindow
+      ? `${args.clipWindow.startWord}:${args.clipWindow.endWord}`
+      : undefined,
     watermark: args.watermark,
     coverInVideo: args.coverInVideoOn,
     captions: opts.captions ?? true,

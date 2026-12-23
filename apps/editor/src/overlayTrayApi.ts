@@ -30,7 +30,11 @@ const errorOf = async (res: Response): Promise<string> => {
   return typeof body?.error === "string" ? body.error : `request failed (${res.status})`;
 };
 
-async function sendJsonEntry<T>(url: string, method: "POST" | "PATCH", payload: unknown): Promise<T> {
+async function sendJsonEntry<T>(
+  url: string,
+  method: "POST" | "PATCH",
+  payload: unknown,
+): Promise<T> {
   const res = await sendJson(url, method, payload);
   if (!res.ok) throw new Error(await errorOf(res));
   const body = (await res.json()) as { entry: T };

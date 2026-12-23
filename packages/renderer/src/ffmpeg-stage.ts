@@ -220,7 +220,7 @@ interface BranchEntry {
   maskKey?: string;
 }
 
-const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top"]);
+const SLOTTED_LAYOUTS = new Set<Layout>(["split-left", "split-right", "video-top", "graphic-top"]);
 
 function buildPipBranchEntry(
   cue: SceneCue,
@@ -283,7 +283,8 @@ function buildLayoutBranchEntry(
 }
 
 function resolveBranchEntry(cue: SceneCue, enable: string, ctx: StageClassifyContext): BranchEntry {
-  if (cue.layout === "pip-bubble") return buildPipBranchEntry(cue, enable, ctx);
+  if (cue.layout === "pip-bubble" || cue.layout === "speaker-card")
+    return buildPipBranchEntry(cue, enable, ctx);
   return buildLayoutBranchEntry(cue, enable, ctx, SLOTTED_LAYOUTS.has(cue.layout));
 }
 

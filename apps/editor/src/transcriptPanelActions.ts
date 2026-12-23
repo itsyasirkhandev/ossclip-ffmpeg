@@ -44,7 +44,12 @@ export function createTranscriptEditActions(props: TranscriptPanelProps, core: T
     setDeleteOpen(false);
     setAddGraphicOpen(true);
     onAddGraphic(
-      selected.map((w) => ({ srcStart: w.word.srcStart, start: w.start, end: w.end, text: w.live })),
+      selected.map((w) => ({
+        srcStart: w.word.srcStart,
+        start: w.start,
+        end: w.end,
+        text: w.live,
+      })),
       (added) => {
         setAddGraphicOpen(false);
         if (added) setSel(null);

@@ -91,7 +91,11 @@ function rectContainsPoint(r: DOMRect, x: number, y: number): boolean {
   return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-export function findRedactionAt(stage: HTMLElement, clientX: number, clientY: number): string | null {
+export function findRedactionAt(
+  stage: HTMLElement,
+  clientX: number,
+  clientY: number,
+): string | null {
   if (clientY >= stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX) return null;
   const nodes = stage.querySelectorAll<HTMLElement>("[data-redaction-id]");
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -104,7 +108,12 @@ export function findRedactionAt(stage: HTMLElement, clientX: number, clientY: nu
 }
 
 /** One resize/move step, in frame fractions. */
-export function applyBoxHandle(start: GraphicRect, handle: BoxHandle, fdx: number, fdy: number): GraphicRect {
+export function applyBoxHandle(
+  start: GraphicRect,
+  handle: BoxHandle,
+  fdx: number,
+  fdy: number,
+): GraphicRect {
   const r = { ...start };
   if (handle === "move") {
     r.x += fdx;
@@ -278,7 +287,6 @@ export const moveEdgeBase: React.CSSProperties = {
   zIndex: 5,
 };
 
-
 export const EMPTY_REDACTIONS: Redaction[] = [];
 export const IDENTITY_FROM_LIVE = (sec: number): number => sec;
 export const ALWAYS_TRUE = (): boolean => true;
@@ -362,4 +370,3 @@ export type CaptionEditState = {
 };
 
 export type CanvasBoxFn = () => { left: number; top: number; w: number; h: number } | null;
-

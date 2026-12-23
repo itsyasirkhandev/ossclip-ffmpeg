@@ -323,8 +323,14 @@ export function atSplitPoints(splits: readonly Split[]): ResolvedSplitPoint[] {
  * The graphic pass's points: `atSplitPoints` minus every split whose `src` is
  * in material `map` removes.
  */
-export function pass1SplitPoints(splits: readonly Split[], map: TimeMap | null): ResolvedSplitPoint[] {
-  const live = map === null ? splits : splits.filter((s) => s.src === undefined || map.toOutput(s.src) !== null);
+export function pass1SplitPoints(
+  splits: readonly Split[],
+  map: TimeMap | null,
+): ResolvedSplitPoint[] {
+  const live =
+    map === null
+      ? splits
+      : splits.filter((s) => s.src === undefined || map.toOutput(s.src) !== null);
   return atSplitPoints(live);
 }
 
@@ -475,6 +481,5 @@ export const SfxAddedPlacementSchema = z.object({
   gain: z.number().min(0).max(2).optional(),
 });
 export type SfxAddedPlacement = z.infer<typeof SfxAddedPlacementSchema>;
-
 
 export const MIN_CAPTION_SEC = 0.05;

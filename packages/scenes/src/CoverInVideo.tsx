@@ -1,10 +1,6 @@
 import React from "react";
 import { AbsoluteFill, Img, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import {
-  coverInVideoFrames,
-  coverInVideoOpacity,
-  type CoverInVideoProps,
-} from "./cover-in-video";
+import { coverInVideoFrames, coverInVideoOpacity, type CoverInVideoProps } from "./cover-in-video";
 
 /** The overlay's own frame — inside the Sequence, so frame 0 is frame 1 of
  * the video and the fade math (cover-in-video.ts) reads the local clock. */
@@ -30,7 +26,11 @@ const CoverImage: React.FC<{ cover: CoverInVideoProps; durationInFrames: number 
         // in the render's public dir — CoverComposition's exact rule, and the
         // one that also lets the editor hand this component a `/media/…` URL
         // (staticFile leaves an already-rooted path alone).
-        src={/^(?:https?|blob|data):/.test(cover.fileName) ? cover.fileName : staticFile(cover.fileName)}
+        src={
+          /^(?:https?|blob|data):/.test(cover.fileName)
+            ? cover.fileName
+            : staticFile(cover.fileName)
+        }
         style={{ width: "100%", height: "100%", objectFit: "cover" }}
       />
     </AbsoluteFill>

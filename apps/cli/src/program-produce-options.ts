@@ -33,7 +33,7 @@ import { addWhisperOptions, concurrencyFlag, parseWhisperFlags } from "./program
  * Parse, never coerce: a typo'd `--caption-theme neon` fails loudly naming
  * the valid presets rather than silently rendering default captions.
  */
-export const NAMED_ACCENT_COLORS: Record<string, string> = {
+const NAMED_ACCENT_COLORS: Record<string, string> = {
   purple: "#A855F7",
   violet: "#8B5CF6",
   blue: "#3B82F6",

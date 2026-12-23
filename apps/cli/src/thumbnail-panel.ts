@@ -35,11 +35,7 @@ export function lastFlagValue(
  * The last of an on/off flag pair in a recorded argv, or `undefined` when
  * neither appears (the config decides). Last wins, as above.
  */
-function lastBoolFlag(
-  args: readonly string[],
-  on: string,
-  off: string,
-): boolean | undefined {
+function lastBoolFlag(args: readonly string[], on: string, off: string): boolean | undefined {
   for (let i = args.length - 1; i >= 0; i--) {
     if (args[i] === on) return true;
     if (args[i] === off) return false;
@@ -152,7 +148,11 @@ export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPane
     ? { model, portraitPath: resolvedPortrait.path, portraitSource: resolvedPortrait.source }
     : { model };
   if (decision !== "generate") {
-    return { status: "unavailable", reason: UNAVAILABLE_REASON[decision] ?? "portrait-missing", ...base };
+    return {
+      status: "unavailable",
+      reason: UNAVAILABLE_REASON[decision] ?? "portrait-missing",
+      ...base,
+    };
   }
   // The skip file ranks BELOW unavailability: a decision about a thumbnail
   // that cannot generate anyway would show controls that cannot work.
@@ -161,5 +161,7 @@ export function thumbnailPanelState(inputs: ThumbnailPanelInputs): ThumbnailPane
   // finished) the thumbnail step. The panel shows empty fields and a
   // placeholder instead of pretending an image exists.
   const hasAny = inputs.hasConcept || inputs.hasImage;
-  return hasAny ? { status: "ready", ...base } : { status: "ready", reason: "never-generated", ...base };
+  return hasAny
+    ? { status: "ready", ...base }
+    : { status: "ready", reason: "never-generated", ...base };
 }

@@ -64,7 +64,12 @@ const Row: React.FC<{
   return (
     <div
       data-edit-id={editId}
-      style={{ ...rise(p, 30), position: "relative", display: "inline-block", ...editStyle(edits, editId) }}
+      style={{
+        ...rise(p, 30),
+        position: "relative",
+        display: "inline-block",
+        ...editStyle(edits, editId),
+      }}
     >
       <span
         style={{
@@ -90,9 +95,7 @@ export const StrikethroughReveal: React.FC<
   // The verdict glyph rides in the width estimate ("✗ " ≈ its real footprint)
   // so a marked line shrinks with its glyph instead of overflowing. `mark` is
   // read defensively: baked render-props from before §66 carry no key.
-  const texts = props.lines.map((l) =>
-    (l.mark ?? "none") !== "none" ? `✗ ${l.text}` : l.text,
-  );
+  const texts = props.lines.map((l) => ((l.mark ?? "none") !== "none" ? `✗ ${l.text}` : l.text));
   const fontSize = revealMetrics(texts, widthPx, heightPx);
   // Each logical line becomes one or more rows; a line only breaks at an
   // arrow, and the arrow leads the row it points into. lineIndex is kept
@@ -117,19 +120,21 @@ export const StrikethroughReveal: React.FC<
         fontFamily: theme.fontDisplay,
       }}
     >
-      {withStableKeys(rows, (row) => `${row.lineIndex}-${row.text}`).map(({ key: rowKey, item: row, index: i }) => (
-        <Row
-          key={rowKey}
-          text={row.text}
-          struck={row.struck}
-          mark={row.mark}
-          delay={i * 6}
-          fontSize={fontSize}
-          theme={theme}
-          editId={`line-${row.lineIndex}`}
-          edits={edits}
-        />
-      ))}
+      {withStableKeys(rows, (row) => `${row.lineIndex}-${row.text}`).map(
+        ({ key: rowKey, item: row, index: i }) => (
+          <Row
+            key={rowKey}
+            text={row.text}
+            struck={row.struck}
+            mark={row.mark}
+            delay={i * 6}
+            fontSize={fontSize}
+            theme={theme}
+            editId={`line-${row.lineIndex}`}
+            edits={edits}
+          />
+        ),
+      )}
     </div>
   );
 };

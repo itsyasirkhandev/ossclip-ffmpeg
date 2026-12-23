@@ -137,3 +137,9 @@ Before delivering any rendered video, extract 4 to 8 keyframes across all scenes
 - Stream raw RGBA frames (`Buffer.from(ctx.getImageData(0, 0, w, h).data.buffer)`) to `ffmpeg` with `stdin.write()` + `once(stdin, "drain")` backpressure instead of holding all frames in RAM.
 - Keep `width` and `height` even integers for `libx264` `yuv420p` compatibility, and add `-movflags +faststart` for instant web/social playback.
 - Reserve generous right margin (~22% of plot width) past the maximum bar length so oversized bold winner numerals never overlap the canvas edge or PiP dead zone.
+
+
+## High-Retention Shorts Layouts & Components
+- Prefer **`graphic-top`** (top 56% full-bleed graphic, bottom 44% speaker, seam captions) or **`speaker-card`** (top graphic + centered rounded bottom speaker card) for vertical `9:16` Shorts so YouTube/Reels bottom UI never covers graphics.
+- Use **`behind-speaker`** for hero moments (`IdeWalkthrough`, `KineticHeadline`, `PodiumCompare`, `RadialGauge`) — `clipyk` runs local cached RVM person matting automatically when `~/.clipyk/models/rvm_mobilenetv3_fp32.onnx` is present.
+- Available developer proof components: `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, and grouped multi-series `MetricChart` (`chartType: "grouped-bar"`).

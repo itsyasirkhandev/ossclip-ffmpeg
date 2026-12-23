@@ -24,7 +24,9 @@ export const SfxAddSection: React.FC<{
   const chosen = soundId || library[0]?.id || "";
   return (
     <div style={section} data-testid="sfx-add-section">
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <div
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+      >
         <span style={label}>Add a sound</span>
         <button
           type="button"
@@ -83,8 +85,8 @@ export const SfxAddSection: React.FC<{
           </div>
           {refused ? (
             <div data-testid="sfx-add-refused" style={{ fontSize: 12, color: "#FFE14D" }}>
-              No transcript word under the playhead. A sound effect is anchored to a word, so
-              park the playhead over speech and try again.
+              No transcript word under the playhead. A sound effect is anchored to a word, so park
+              the playhead over speech and try again.
             </div>
           ) : null}
         </>
@@ -93,7 +95,9 @@ export const SfxAddSection: React.FC<{
         <SfxManagerModal
           library={library}
           onClose={() => setManaging(false)}
-          onChanged={(sounds) => window.dispatchEvent(new CustomEvent("clipyk:sfx-library-changed", { detail: sounds }))}
+          onChanged={(sounds) =>
+            window.dispatchEvent(new CustomEvent("clipyk:sfx-library-changed", { detail: sounds }))
+          }
         />
       ) : null}
     </div>
@@ -107,7 +111,9 @@ export const SfxAddSection: React.FC<{
  * and place it in one go. Not gated on an sfx plan: an overlay needs only
  * a transcript word to anchor to.
  */
-export const OverlayAddSection: React.FC<{ onAddAtPlayhead: () => boolean }> = ({ onAddAtPlayhead }) => {
+export const OverlayAddSection: React.FC<{ onAddAtPlayhead: () => boolean }> = ({
+  onAddAtPlayhead,
+}) => {
   const [refused, setRefused] = React.useState(false);
   return (
     <div style={section} data-testid="overlay-add-section">
@@ -126,8 +132,8 @@ export const OverlayAddSection: React.FC<{ onAddAtPlayhead: () => boolean }> = (
       </div>
       {refused ? (
         <div data-testid="overlay-add-refused" style={{ fontSize: 12, color: "#FFE14D" }}>
-          No transcript word under the playhead. Images anchor to a word, so park the playhead
-          over speech and try again.
+          No transcript word under the playhead. Images anchor to a word, so park the playhead over
+          speech and try again.
         </div>
       ) : null}
     </div>
@@ -150,7 +156,8 @@ export const GradeSlider: React.FC<{
 }> = ({ id, value, min, max, step, onCommit }) => (
   <div style={row}>
     <span style={label}>
-      {id}{"  "}
+      {id}
+      {"  "}
       <span style={{ color: "#EDEDF2" }}>{value.toFixed(2)}</span>
     </span>
     <input
@@ -165,7 +172,6 @@ export const GradeSlider: React.FC<{
     />
   </div>
 );
-
 
 export const NumberField: React.FC<{
   id: string;
@@ -271,12 +277,24 @@ export const SliderField: React.FC<{
   onCommit: (v: number) => void;
 }> = ({ id, label: labelText, value, min, max, step, unit, dragStep, onCommit }) => (
   <div style={row}>
-    <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
+    <div
+      style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}
+    >
       <span style={label}>{labelText ?? id}</span>
       <span style={{ display: "inline-flex", alignItems: "baseline", gap: 0 }}>
-        <NumberField bare id={id} value={value} min={min} max={max} dragStep={dragStep} onCommit={onCommit} />
+        <NumberField
+          bare
+          id={id}
+          value={value}
+          min={min}
+          max={max}
+          dragStep={dragStep}
+          onCommit={onCommit}
+        />
         {unit ? (
-          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--accent-select)" }}>{unit}</span>
+          <span style={{ fontSize: 12, fontWeight: 600, color: "var(--accent-select)" }}>
+            {unit}
+          </span>
         ) : null}
       </span>
     </div>
@@ -326,7 +344,15 @@ export const GlyphBackground: React.FC = () => (
 );
 export const GlyphPadding: React.FC = () => (
   <FrameGlyph>
-    <rect vectorEffect="non-scaling-stroke" x={2.25} y={3} width={11.5} height={10} rx={1.5} strokeDasharray="2.4 2" />
+    <rect
+      vectorEffect="non-scaling-stroke"
+      x={2.25}
+      y={3}
+      width={11.5}
+      height={10}
+      rx={1.5}
+      strokeDasharray="2.4 2"
+    />
     <rect vectorEffect="non-scaling-stroke" x={5.5} y={6} width={5} height={4} rx={0.8} />
   </FrameGlyph>
 );
@@ -338,7 +364,15 @@ export const GlyphShadow: React.FC = () => (
 );
 export const GlyphBorder: React.FC = () => (
   <FrameGlyph>
-    <rect vectorEffect="non-scaling-stroke" x={2.25} y={3.25} width={11.5} height={9.5} rx={2.5} strokeWidth={1.8} />
+    <rect
+      vectorEffect="non-scaling-stroke"
+      x={2.25}
+      y={3.25}
+      width={11.5}
+      height={9.5}
+      rx={2.5}
+      strokeWidth={1.8}
+    />
     <rect vectorEffect="non-scaling-stroke" x={5} y={6} width={6} height={4} rx={1.2} />
   </FrameGlyph>
 );
@@ -384,7 +418,14 @@ export const FrameCard: React.FC<{
           blurActive();
           onToggle();
         }}
-        style={{ flex: 1, minWidth: 0, display: "flex", alignItems: "center", gap: 10, textAlign: "start" }}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          display: "flex",
+          alignItems: "center",
+          gap: 10,
+          textAlign: "start",
+        }}
       >
         <span
           style={{
@@ -404,12 +445,19 @@ export const FrameCard: React.FC<{
           {glyph}
         </span>
         <span style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{title}</span>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
+            {title}
+          </span>
           <span style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.35 }}>{hint}</span>
         </span>
         <span
           aria-hidden="true"
-          style={{ marginInlineStart: "auto", fontSize: 12, color: "var(--text-muted)", flexShrink: 0 }}
+          style={{
+            marginInlineStart: "auto",
+            fontSize: 12,
+            color: "var(--text-muted)",
+            flexShrink: 0,
+          }}
         >
           {open ? "▾" : "▸"}
         </span>
@@ -440,10 +488,11 @@ export const FrameCard: React.FC<{
         </button>
       ) : null}
     </div>
-    {open ? <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{children}</div> : null}
+    {open ? (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>{children}</div>
+    ) : null}
   </div>
 );
-
 
 export const ThemeField: React.FC<{
   id: string;
@@ -460,7 +509,14 @@ export const ThemeField: React.FC<{
           aria-label={`${id} color`}
           value={value}
           onChange={(e) => onCommit(e.target.value)}
-          style={{ width: 28, height: 28, border: "1px solid #2A2A33", borderRadius: 6, padding: 0, background: "none" }}
+          style={{
+            width: 28,
+            height: 28,
+            border: "1px solid #2A2A33",
+            borderRadius: 6,
+            padding: 0,
+            background: "none",
+          }}
         />
       ) : null}
       <input
@@ -480,7 +536,6 @@ export const ThemeField: React.FC<{
  * straight to `patchElement`/`patchTheme` rather than waiting on a blur.
  */
 
-
 export const InspectorToggleRow: React.FC<{
   labelText: string;
   switchTestId: string;
@@ -489,7 +544,14 @@ export const InspectorToggleRow: React.FC<{
   disabled?: boolean;
   onChange: (checked: boolean) => void;
 }> = ({ labelText, switchTestId, inputTestId, checked, disabled = false, onChange }) => (
-  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 0" }}>
+  <div
+    style={{
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      padding: "2px 0",
+    }}
+  >
     <span style={{ fontSize: 13, fontWeight: 500, color: "var(--text-primary)" }}>{labelText}</span>
     <label
       className="clipyk-switch"
@@ -526,4 +588,3 @@ export const InspectorToggleRow: React.FC<{
     </label>
   </div>
 );
-

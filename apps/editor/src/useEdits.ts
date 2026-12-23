@@ -45,7 +45,7 @@ import {
 export {
   COALESCE_MS,
   initialEditState,
-    REFUSED_LEGACY_LOOK,
+  REFUSED_LEGACY_LOOK,
   REFUSED_LOOK_WRITE,
   unseenRefusal,
   type AddAddedScene,
@@ -129,9 +129,12 @@ export function useEdits() {
     patchProps: (
       sceneId: string,
       patch: Record<string, unknown>,
-      coalesceOrOpts?: string | { coalesce?: string; timing?: SceneTiming; clearKeys?: readonly string[] },
+      coalesceOrOpts?:
+        | string
+        | { coalesce?: string; timing?: SceneTiming; clearKeys?: readonly string[] },
     ) => {
-      const opts = typeof coalesceOrOpts === "string" ? { coalesce: coalesceOrOpts } : coalesceOrOpts;
+      const opts =
+        typeof coalesceOrOpts === "string" ? { coalesce: coalesceOrOpts } : coalesceOrOpts;
       dispatch({
         type: "patchProps",
         sceneId,
@@ -143,8 +146,12 @@ export function useEdits() {
     },
     clearSceneProp: (sceneId: string, key: string) =>
       dispatch({ type: "clearSceneProp", sceneId, key }),
-    patchElement: (sceneId: string, elementId: string, patch: ElementTransform, coalesce?: string) =>
-      dispatch({ type: "patchElement", sceneId, elementId, patch, coalesce }),
+    patchElement: (
+      sceneId: string,
+      elementId: string,
+      patch: ElementTransform,
+      coalesce?: string,
+    ) => dispatch({ type: "patchElement", sceneId, elementId, patch, coalesce }),
     clearElement: (sceneId: string, elementId: string) =>
       dispatch({ type: "clearElement", sceneId, elementId }),
     hideElement: (sceneId: string, elementId: string) =>
@@ -183,7 +190,8 @@ export function useEdits() {
     addSplit: (split: { at?: number; src?: number; targetId?: string }) =>
       dispatch({ type: "addSplit", at: split.at, src: split.src, targetId: split.targetId }),
     setCaptionsHidden: (hidden: boolean) => dispatch({ type: "setCaptionsHidden", hidden }),
-    setCaptionTheme: (value: CaptionThemeId | undefined) => dispatch({ type: "setCaptionTheme", value }),
+    setCaptionTheme: (value: CaptionThemeId | undefined) =>
+      dispatch({ type: "setCaptionTheme", value }),
     setGraphicsHidden: (hidden: boolean) => dispatch({ type: "setGraphicsHidden", hidden }),
     setColorGrade: (value: OverrideDoc["colorGrade"], coalesce?: string) =>
       dispatch({ type: "setColorGrade", value, coalesce }),
@@ -201,8 +209,10 @@ export function useEdits() {
     clearGraphicRect: (sceneId: string) => dispatch({ type: "clearGraphicRect", sceneId }),
     patchComponent: (sceneId: string, component: SceneComponentId) =>
       dispatch({ type: "patchComponent", sceneId, component }),
-    patchLayout: (sceneId: string, layout: Layout) => dispatch({ type: "patchLayout", sceneId, layout }),
-    patchEntrance: (sceneId: string, entrance: EntrancePreset) => dispatch({ type: "patchEntrance", sceneId, entrance }),
+    patchLayout: (sceneId: string, layout: Layout) =>
+      dispatch({ type: "patchLayout", sceneId, layout }),
+    patchEntrance: (sceneId: string, entrance: EntrancePreset) =>
+      dispatch({ type: "patchEntrance", sceneId, entrance }),
     patchTransition: (sceneId: string, transition: SceneTransition) =>
       dispatch({ type: "patchTransition", sceneId, transition }),
     patchTextAnimation: (sceneId: string, textAnimation: TextAnimation) =>
@@ -222,9 +232,8 @@ export function useEdits() {
       entries: Array<{ fromSrcStart: number; toSrcStart: number; was: string }>,
       text: string,
     ) => dispatch({ type: "patchCaptionRangeAllOccurrences", entries, text }),
-    patchCaptionLineTiming: (
-      entries: Array<{ srcStart: number; lead: number; tail: number }>,
-    ) => dispatch({ type: "patchCaptionLineTiming", entries }),
+    patchCaptionLineTiming: (entries: Array<{ srcStart: number; lead: number; tail: number }>) =>
+      dispatch({ type: "patchCaptionLineTiming", entries }),
     patchCaptionLineWindows: (
       entries: Array<{ srcStart: number; window: { srcStart: number; srcEnd: number } | null }>,
     ) => dispatch({ type: "patchCaptionLineWindows", entries }),
@@ -286,7 +295,13 @@ export function useEdits() {
       placements: OverlayPlacement[],
       entries: OverlayEntrySnapshot[],
       restoredIds?: string[],
-    ) => dispatch({ type: "addOverlayMatches", placements, entries, ...(restoredIds?.length ? { restoredIds } : {}) }),
+    ) =>
+      dispatch({
+        type: "addOverlayMatches",
+        placements,
+        entries,
+        ...(restoredIds?.length ? { restoredIds } : {}),
+      }),
     clearRemovedOverlayEntry: (entryId: string) =>
       dispatch({ type: "clearRemovedOverlayEntry", entryId }),
     swapOverlay: (id: string, entry: OverlayEntrySnapshot) =>

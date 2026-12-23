@@ -44,9 +44,7 @@ export type EditRequestVerdict = { ok: true } | { ok: false; reason: string };
  * sends one). A missing `Origin` is allowed: same-origin GETs, the second
  * `clipyk edit` probing `/api/health`, and curl send none.
  */
-export function checkEditRequest(
-  headers: { host?: string; origin?: string },
-): EditRequestVerdict {
+export function checkEditRequest(headers: { host?: string; origin?: string }): EditRequestVerdict {
   const host = headers.host === undefined ? null : hostnameOf(headers.host, false);
   if (!isAllowedHost(host)) {
     return {

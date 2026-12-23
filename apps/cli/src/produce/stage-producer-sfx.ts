@@ -66,7 +66,12 @@ export async function runSfxPlacementStep(args: {
 }) {
   const sounds = loadUsableSfxLibrary(args.sfxLoad);
   if (!sounds) {
-    return { sfxSounds: [] as LoadedSfxSound[], sfxPlan: undefined, sfxPlanned: 0, sfxIssues: [] as SfxValidationIssue[] };
+    return {
+      sfxSounds: [] as LoadedSfxSound[],
+      sfxPlan: undefined,
+      sfxPlanned: 0,
+      sfxIssues: [] as SfxValidationIssue[],
+    };
   }
   const sfxKey = sfxCacheKey({
     promptVersion: SFX_PROMPT_VERSION,
@@ -88,7 +93,9 @@ export async function runSfxPlacementStep(args: {
       sfxPlan = { level: args.sfxLevel, placements: cached.data.placements };
       sfxPlanned = cached.data.planned;
       sfxIssues = cached.data.issues;
-      console.log(`▸ sfx cached (${sfxPlan.placements.length} placement(s), level ${args.sfxLevel})`);
+      console.log(
+        `▸ sfx cached (${sfxPlan.placements.length} placement(s), level ${args.sfxLevel})`,
+      );
     }
   }
   if (!sfxPlan && args.fullSheet === undefined) {
@@ -99,17 +106,30 @@ export async function runSfxPlacementStep(args: {
   } else if (!sfxPlan) {
     console.log(`▸ placing sound effects (level ${args.sfxLevel})…`);
     const result = await args.phases.time("llm", () =>
-      generateSfxPlan(args.provider, args.transcript, args.fullSheet!, sounds, args.sfxLevel, args.map, args.directorContext),
+      generateSfxPlan(
+        args.provider,
+        args.transcript,
+        args.fullSheet!,
+        sounds,
+        args.sfxLevel,
+        args.map,
+        args.directorContext,
+      ),
     );
     sfxPlan = { level: args.sfxLevel, placements: result.plan.placements };
     sfxPlanned = result.planned;
     sfxIssues = result.issues;
     await writeFile(
       sfxCache,
-      JSON.stringify({ placements: sfxPlan.placements, planned: sfxPlanned, issues: sfxIssues }, null, 2),
+      JSON.stringify(
+        { placements: sfxPlan.placements, planned: sfxPlanned, issues: sfxIssues },
+        null,
+        2,
+      ),
     );
   }
-  for (const issue of sfxIssues) console.log(`  ⚠ sfx placement ${issue.placement}: ${issue.issue}`);
+  for (const issue of sfxIssues)
+    console.log(`  ⚠ sfx placement ${issue.placement}: ${issue.issue}`);
   return { sfxSounds: sounds, sfxPlan, sfxPlanned, sfxIssues };
 }
 
@@ -130,10 +150,7 @@ export function carryForwardPriorSfx(work: string, sfxLoad: { includeBundled: bo
   return { sfxSounds: sounds, sfxPlan: prior, sfxPlanned: prior.placements.length };
 }
 
-export async function loadSfxPlanFile(
-  sfxPlanPath: string,
-  sfxLoad: { includeBundled: boolean },
-) {
+export async function loadSfxPlanFile(sfxPlanPath: string, sfxLoad: { includeBundled: boolean }) {
   const raw = JSON.parse(await readFile(sfxPlanPath, "utf8"));
   const sfxPlan = ProductionSfxSchema.parse(raw);
   const sounds = loadUsableSfxLibrary(sfxLoad);

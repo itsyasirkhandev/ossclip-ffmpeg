@@ -138,6 +138,57 @@ const LAYOUT_SPECS: Record<Layout, (landscape: boolean) => LayoutSlotSpec> = {
     graphic: { x: 0.07, y: 0.24, w: 0.77, h: 0.36 },
     captionAnchor: landscape ? 0.8 : 0.69,
   }),
+  "graphic-top": (landscape) =>
+    landscape
+      ? {
+          rect: { x: 0.52, y: 0, w: 0.48, h: 1 },
+          cornerRadius: 0,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.05, y: 0.06, w: 0.46, h: 0.7 },
+          captionAnchor: 0.82,
+        }
+      : {
+          rect: { x: 0, y: 0.56, w: 1, h: 0.44 },
+          cornerRadius: 0,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.04, y: 0.12, w: 0.8, h: 0.39 },
+          captionAnchor: 0.56,
+        },
+  "speaker-card": (landscape) =>
+    landscape
+      ? {
+          rect: { x: 0.68, y: 0.56, w: 0.28, h: 0.4 },
+          cornerRadius: 0.14,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.05, y: 0.06, w: 0.6, h: 0.7 },
+          captionAnchor: 0.82,
+        }
+      : {
+          rect: { x: 0.24, y: 0.67, w: 0.52, h: 0.31 },
+          cornerRadius: 0.12,
+          blurPx: 0,
+          dim: 0,
+          opacity: 1,
+          graphic: { x: 0.04, y: 0.12, w: 0.8, h: 0.46 },
+          captionAnchor: 0.63,
+        },
+  "behind-speaker": (landscape) => ({
+    rect: FULL,
+    cornerRadius: 0,
+    blurPx: 0,
+    dim: 0,
+    opacity: 1,
+    graphic: landscape
+      ? { x: 0.05, y: 0.06, w: 0.9, h: 0.68 }
+      : { x: 0.04, y: 0.12, w: 0.8, h: 0.52 },
+    captionAnchor: landscape ? 0.81 : 0.7,
+  }),
 };
 
 /**
@@ -312,6 +363,8 @@ const BACKDROP_LAYOUTS: ReadonlySet<Layout> = new Set<Layout>([
   "video-top",
   "pip-bubble",
   "graphic-only",
+  "graphic-top",
+  "speaker-card",
 ]);
 
 function backdropTarget(layout: Layout): number {

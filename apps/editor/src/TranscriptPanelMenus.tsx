@@ -131,7 +131,8 @@ const TranscriptDeleteFlyoutMenu: React.FC<{
   selected: TranscriptCore["selected"];
   onDeleteWords: TranscriptPanelProps["onDeleteWords"];
 }> = (props) => {
-  const { anySelectedAnchorless, setDeleteOpen, setDeleteAllOpen, hideSelection, requestDelete } = props;
+  const { anySelectedAnchorless, setDeleteOpen, setDeleteAllOpen, hideSelection, requestDelete } =
+    props;
   const anchorlessMsg =
     "A selected word has no source anchor (this project predates them). Re-run produce first.";
   const close = () => {
@@ -404,13 +405,7 @@ export const TranscriptRangePopover: React.FC<{
   core: TranscriptCore;
   editActions: TranscriptEditActions;
 }> = ({ core, editActions }) => {
-  const {
-    rangeEditing,
-    setRangeEditing,
-    menuPos,
-    attachMenuRef,
-    occurrences,
-  } = core;
+  const { rangeEditing, setRangeEditing, menuPos, attachMenuRef, occurrences } = core;
   const { commitRange, commitRangeAll } = editActions;
   return (
     <>

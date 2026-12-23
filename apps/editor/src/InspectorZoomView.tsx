@@ -9,14 +9,7 @@ import {
   type ZoomRegion,
   type ZoomSpeed,
 } from "@clipyk/core/browser";
-import {
-  button,
-  label,
-  numberInput,
-  row,
-  section,
-  type InspectorProps,
-} from "./inspectorTypes";
+import { button, label, numberInput, row, section, type InspectorProps } from "./inspectorTypes";
 import { blurActive } from "./inspectorHelpers";
 
 const cardContainer: React.CSSProperties = {
@@ -237,13 +230,17 @@ export const ZoomRegionInspectorView: React.FC<{
       </div>
 
       <div style={cardContainer} data-testid="zoom-animation-card">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}
+        >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span style={{ color: "#3b82f6", fontSize: 16, fontWeight: 700 }} aria-hidden>
               ⇄
             </span>
             <div>
-              <div style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>Animation &amp; level</div>
+              <div style={{ fontSize: 13, fontWeight: 700, color: "#ffffff" }}>
+                Animation &amp; level
+              </div>
               <div style={{ fontSize: 11, color: "#9a9aa3" }}>Adjust transition and zoom level</div>
             </div>
           </div>
@@ -290,7 +287,9 @@ export const ZoomRegionInspectorView: React.FC<{
                   const nextSpeed = opts[nextIdx];
                   if (nextSpeed === undefined) return;
                   patch({ speed: nextSpeed });
-                  e.currentTarget.querySelector<HTMLElement>(`[data-testid="zoom-speed-${nextSpeed}"]`)?.focus();
+                  e.currentTarget
+                    .querySelector<HTMLElement>(`[data-testid="zoom-speed-${nextSpeed}"]`)
+                    ?.focus();
                 }}
               >
                 {ZoomSpeedSchema.options.map((sp: ZoomSpeed) => {
@@ -331,7 +330,9 @@ export const ZoomRegionInspectorView: React.FC<{
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div
+                style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}
+              >
                 <span style={label}>Zoom Level</span>
                 <span
                   data-testid="zoom-level-readout"
@@ -349,7 +350,10 @@ export const ZoomRegionInspectorView: React.FC<{
                 step={0.1}
                 value={region.scale}
                 onChange={(e) =>
-                  patch({ scale: Math.round(Number(e.target.value) * 10) / 10 }, `zoom-scale:${region.id}`)
+                  patch(
+                    { scale: Math.round(Number(e.target.value) * 10) / 10 },
+                    `zoom-scale:${region.id}`,
+                  )
                 }
                 style={{ width: "100%", accentColor: "#3b82f6" }}
               />

@@ -70,10 +70,14 @@ const secArg = (s: number): string => String(Number(s.toFixed(6)));
 export function sliceWavArgs(src: string, out: string, window: TakeWindow): string[] {
   return [
     "-y",
-    "-i", src,
-    "-ss", secArg(window.startSec),
-    "-t", secArg(window.endSec - window.startSec),
-    "-c:a", "pcm_s16le",
+    "-i",
+    src,
+    "-ss",
+    secArg(window.startSec),
+    "-t",
+    secArg(window.endSec - window.startSec),
+    "-c:a",
+    "pcm_s16le",
     out,
   ];
 }

@@ -179,3 +179,9 @@ Once the user approves `<out.mp4>` (and any `overrides.json` / resolved `feedbac
 4. Sync updated studio files back to the user's persistent `clipyk-studio/` folder (e.g. Google Drive) so future chats inherit the new style rules and assets automatically.
 
 See [`references/agent-workflow.md`](./references/agent-workflow.md) for full schema tables, audit commands, and sandbox setup notes (`bash ./scripts/agent-setup.sh` when working inside the `clipyk` repo).
+
+
+## High-Retention Shorts Layouts & Components
+- Prefer **`graphic-top`** (top 56% full-bleed graphic, bottom 44% speaker, seam captions) or **`speaker-card`** (top graphic + centered rounded bottom speaker card) for vertical `9:16` Shorts so YouTube/Reels bottom UI never covers graphics.
+- Use **`behind-speaker`** for hero moments (`IdeWalkthrough`, `KineticHeadline`, `PodiumCompare`, `RadialGauge`) — `clipyk` runs local cached RVM person matting automatically when `~/.clipyk/models/rvm_mobilenetv3_fp32.onnx` is present.
+- Available developer proof components: `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, and grouped multi-series `MetricChart` (`chartType: "grouped-bar"`).

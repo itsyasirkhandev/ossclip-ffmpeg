@@ -15,7 +15,10 @@ const TONE_COLOR: Record<BadgeTone, (theme: Theme) => string> = {
   neutral: (t) => t.fg,
 };
 
-const BADGE_ICON_RENDERERS: Record<Exclude<BadgeIcon, "none">, (color: string) => React.ReactNode> = {
+const BADGE_ICON_RENDERERS: Record<
+  Exclude<BadgeIcon, "none">,
+  (color: string) => React.ReactNode
+> = {
   nextjs: (color) => (
     <svg width={44} height={44} viewBox="0 0 180 180" fill="none">
       <circle cx="90" cy="90" r="88" fill="#111116" stroke={color} strokeWidth="6" />
@@ -127,7 +130,10 @@ export const TechBadge: React.FC<FittedSceneProps<z.infer<typeof TechBadgeProps>
           }}
         >
           {resolvedLogoSrc ? (
-            <Img src={resolvedLogoSrc} style={{ width: 46, height: 46, objectFit: "contain", borderRadius: 8 }} />
+            <Img
+              src={resolvedLogoSrc}
+              style={{ width: 46, height: 46, objectFit: "contain", borderRadius: 8 }}
+            />
           ) : (
             <BadgeIconGlyph icon={icon} color={accent} />
           )}

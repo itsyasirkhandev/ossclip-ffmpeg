@@ -103,10 +103,48 @@ function collectTitleBlocks(
     Boolean(title) && !(Boolean(emphasis) && emphasis.toLowerCase().includes(title.toLowerCase()));
 
   const candidates = [
-    { id: "eyebrow", show: Boolean(eyebrow), text: eyebrow.toUpperCase(), fontSize: 34, lineHeight: 1.2, charW: CHAR_W_UPPER, fontWeight: 700, fill: theme.muted, letterSpacingEm: 0.35 },
-    { id: "emphasis", show: Boolean(emphasis), text: emphasis, fontSize: 210, lineHeight: 0.95, charW: CHAR_W_UPPER, fontWeight: 900, fill: theme.fg },
-    { id: "title", show: titleVisible, text: title.toUpperCase(), fontSize: emphasis ? 64 : 96, lineHeight: 1.05, charW: CHAR_W_UPPER, fontWeight: 900, fill: theme.fg, letterSpacingEm: 0.02 },
-    { id: "sub", show: Boolean(sub), text: sub, fontSize: 40, lineHeight: 1.2, charW: CHAR_W_BOLD, fontWeight: 600, fill: theme.muted },
+    {
+      id: "eyebrow",
+      show: Boolean(eyebrow),
+      text: eyebrow.toUpperCase(),
+      fontSize: 34,
+      lineHeight: 1.2,
+      charW: CHAR_W_UPPER,
+      fontWeight: 700,
+      fill: theme.muted,
+      letterSpacingEm: 0.35,
+    },
+    {
+      id: "emphasis",
+      show: Boolean(emphasis),
+      text: emphasis,
+      fontSize: 210,
+      lineHeight: 0.95,
+      charW: CHAR_W_UPPER,
+      fontWeight: 900,
+      fill: theme.fg,
+    },
+    {
+      id: "title",
+      show: titleVisible,
+      text: title.toUpperCase(),
+      fontSize: emphasis ? 64 : 96,
+      lineHeight: 1.05,
+      charW: CHAR_W_UPPER,
+      fontWeight: 900,
+      fill: theme.fg,
+      letterSpacingEm: 0.02,
+    },
+    {
+      id: "sub",
+      show: Boolean(sub),
+      text: sub,
+      fontSize: 40,
+      lineHeight: 1.2,
+      charW: CHAR_W_BOLD,
+      fontWeight: 600,
+      fill: theme.muted,
+    },
   ];
 
   return candidates
@@ -132,9 +170,16 @@ function renderStatLabel(
 ): string {
   if (labelLines.length === 0) return "";
   const svg = renderMultilineText({
-    lines: labelLines, x: cardX + 52, y: (cardH - labelH) / 2, fontSize: 42,
-    lineHeight: 1.15, fontFamily: theme.fontDisplay, fontWeight: 800,
-    fill: textFill, anchor: "start", letterSpacingEm: 0.06,
+    lines: labelLines,
+    x: cardX + 52,
+    y: (cardH - labelH) / 2,
+    fontSize: 42,
+    lineHeight: 1.15,
+    fontFamily: theme.fontDisplay,
+    fontWeight: 800,
+    fill: textFill,
+    anchor: "start",
+    letterSpacingEm: 0.06,
   });
   return wrapWithEdit(svg, edits, "label", cardX + 52 + innerW * 0.275, cardH / 2);
 }
@@ -151,9 +196,15 @@ function renderStatValue(
 ): string {
   if (!value || isHidden(edits, "value")) return "";
   const svg = renderMultilineText({
-    lines: [value], x: cardX + cardW - 52, y: (cardH - valueH) / 2, fontSize: 110,
-    lineHeight: 1.15, fontFamily: theme.fontDisplay, fontWeight: 900,
-    fill: textFill, anchor: "end",
+    lines: [value],
+    x: cardX + cardW - 52,
+    y: (cardH - valueH) / 2,
+    fontSize: 110,
+    lineHeight: 1.15,
+    fontFamily: theme.fontDisplay,
+    fontWeight: 900,
+    fill: textFill,
+    anchor: "end",
   });
   return wrapWithEdit(svg, edits, "value", cardX + cardW - 140, cardH / 2);
 }
@@ -166,10 +217,21 @@ function renderStatCaption(
   theme: Theme,
   edits: ElementEdits,
 ): { svg: string; totalH: number } {
-  const capLines = visibleWrappedLines(caption.toUpperCase(), edits, "caption", Math.max(1, cardW - 60), 38, CHAR_W_UPPER, 0.08);
+  const capLines = visibleWrappedLines(
+    caption.toUpperCase(),
+    edits,
+    "caption",
+    Math.max(1, cardW - 60),
+    38,
+    CHAR_W_UPPER,
+    0.08,
+  );
   if (capLines.length === 0) return { svg: "", totalH: cardH };
 
-  const maxLineW = capLines.reduce((max, l) => Math.max(max, estimateTextWidth(l, 38, CHAR_W_UPPER, 0.08)), 0);
+  const maxLineW = capLines.reduce(
+    (max, l) => Math.max(max, estimateTextWidth(l, 38, CHAR_W_UPPER, 0.08)),
+    0,
+  );
   const pillW = Math.min(cardW, maxLineW + 60);
   const pillH = capLines.length * 38 * 1.2 + 32;
   const pillY = cardH + 30;
@@ -177,11 +239,22 @@ function renderStatCaption(
   const capSvg = [
     `<rect x="${fmt(pillX)}" y="${fmt(pillY)}" width="${fmt(pillW)}" height="${fmt(pillH)}" rx="${fmt(theme.radiusPx / 2)}" ry="${fmt(theme.radiusPx / 2)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,
     renderMultilineText({
-      lines: capLines, x: width / 2, y: pillY + 16, fontSize: 38, lineHeight: 1.2,
-      fontFamily: theme.fontDisplay, fontWeight: 800, fill: theme.fg, anchor: "middle", letterSpacingEm: 0.08,
+      lines: capLines,
+      x: width / 2,
+      y: pillY + 16,
+      fontSize: 38,
+      lineHeight: 1.2,
+      fontFamily: theme.fontDisplay,
+      fontWeight: 800,
+      fill: theme.fg,
+      anchor: "middle",
+      letterSpacingEm: 0.08,
     }),
   ].join("");
-  return { svg: wrapWithEdit(capSvg, edits, "caption", width / 2, pillY + pillH / 2), totalH: pillY + pillH };
+  return {
+    svg: wrapWithEdit(capSvg, edits, "caption", width / 2, pillY + pillH / 2),
+    totalH: pillY + pillH,
+  };
 }
 
 export function renderStatCard({ props, theme, width, edits }: RenderContext): RenderedBlock {
@@ -193,7 +266,15 @@ export function renderStatCard({ props, theme, width, edits }: RenderContext): R
   const value = asString(props.value);
   const caption = asString(props.caption).trim();
 
-  const labelLines = visibleWrappedLines(label, edits, "label", innerW * 0.55, 42, CHAR_W_UPPER, 0.06);
+  const labelLines = visibleWrappedLines(
+    label,
+    edits,
+    "label",
+    innerW * 0.55,
+    42,
+    CHAR_W_UPPER,
+    0.06,
+  );
   const showValue = Boolean(value) && !isHidden(edits, "value");
   const labelH = labelLines.length * 42 * 1.15;
   const valueH = showValue ? 110 * 1.15 : 0;
@@ -243,16 +324,37 @@ function renderRuleField(opts: {
   return wrapWithEdit(svg, opts.edits, opts.id, opts.x + opts.innerW / 2, opts.y + opts.height / 2);
 }
 
-function fitRuleFont(text: string, maxW: number, base: number, min: number, charW: number, ls = 0): number {
+function fitRuleFont(
+  text: string,
+  maxW: number,
+  base: number,
+  min: number,
+  charW: number,
+  ls = 0,
+): number {
   const rawW = estimateTextWidth(text, base, charW, ls);
   if (rawW <= maxW) return base;
   return Math.max(min, Math.floor((base * maxW) / Math.max(1, rawW)));
 }
 
 function renderRuleStruckInside(
-  struck: string, cardX: number, innerW: number, struckY: number, struckFont: number, theme: Theme, edits: ElementEdits,
+  struck: string,
+  cardX: number,
+  innerW: number,
+  struckY: number,
+  struckFont: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; struckH: number } {
-  const struckLines = visibleWrappedLines(struck.toUpperCase(), edits, "struck", innerW, struckFont, CHAR_W_UPPER, 0.04);
+  const struckLines = visibleWrappedLines(
+    struck.toUpperCase(),
+    edits,
+    "struck",
+    innerW,
+    struckFont,
+    CHAR_W_UPPER,
+    0.04,
+  );
   if (struckLines.length === 0) return { svg: "", struckH: 0 };
 
   const lineStep = struckFont * 1.2;
@@ -261,8 +363,16 @@ function renderRuleStruckInside(
   const textY = struckY + 20;
   const dividerSvg = `<line x1="${fmt(cardX + 44)}" y1="${fmt(dividerY)}" x2="${fmt(cardX + 44 + innerW)}" y2="${fmt(dividerY)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="1"/>`;
   const struckTextSvg = renderMultilineText({
-    lines: struckLines, x: cardX + 44, y: textY, fontSize: struckFont, lineHeight: 1.2,
-    fontFamily: theme.fontDisplay, fontWeight: 800, fill: theme.muted, anchor: "start", letterSpacingEm: 0.04,
+    lines: struckLines,
+    x: cardX + 44,
+    y: textY,
+    fontSize: struckFont,
+    lineHeight: 1.2,
+    fontFamily: theme.fontDisplay,
+    fontWeight: 800,
+    fill: theme.muted,
+    anchor: "start",
+    letterSpacingEm: 0.04,
   });
   const strikeLinesSvg = struckLines
     .map((line, i) => {
@@ -272,7 +382,15 @@ function renderRuleStruckInside(
     })
     .join("");
   return {
-    svg: dividerSvg + wrapWithEdit(struckTextSvg + strikeLinesSvg, edits, "struck", cardX + 44 + innerW / 2, textY + (struckLines.length * lineStep) / 2),
+    svg:
+      dividerSvg +
+      wrapWithEdit(
+        struckTextSvg + strikeLinesSvg,
+        edits,
+        "struck",
+        cardX + 44 + innerW / 2,
+        textY + (struckLines.length * lineStep) / 2,
+      ),
     struckH,
   };
 }
@@ -289,26 +407,67 @@ export function renderRuleCard({ props, theme, width, edits }: RenderContext): R
   const textFont = fitRuleFont(textUpper, innerW, 72, 34, CHAR_W_UPPER);
   const struckFont = fitRuleFont(struckStr.toUpperCase(), innerW, 34, 20, CHAR_W_UPPER, 0.04);
 
-  const kickerLines = visibleWrappedLines(kickerUpper, edits, "kicker", innerW, kickerFont, CHAR_W_MONO, 0.2);
+  const kickerLines = visibleWrappedLines(
+    kickerUpper,
+    edits,
+    "kicker",
+    innerW,
+    kickerFont,
+    CHAR_W_MONO,
+    0.2,
+  );
   const textLines = visibleWrappedLines(textUpper, edits, "text", innerW, textFont, CHAR_W_UPPER);
   const kickerH = kickerLines.length * kickerFont * 1.2;
   const textH = textLines.length * textFont * 1.05;
   const gapInside = kickerLines.length > 0 && textLines.length > 0 ? 14 : 0;
   const struckY = 36 + kickerH + gapInside + textH + 10;
-  const struckBlock = renderRuleStruckInside(struckStr, cardX, innerW, struckY, struckFont, theme, edits);
-  const cardH = 36 + kickerH + gapInside + textH + (struckBlock.struckH > 0 ? 10 + struckBlock.struckH : 0) + 36;
+  const struckBlock = renderRuleStruckInside(
+    struckStr,
+    cardX,
+    innerW,
+    struckY,
+    struckFont,
+    theme,
+    edits,
+  );
+  const cardH =
+    36 +
+    kickerH +
+    gapInside +
+    textH +
+    (struckBlock.struckH > 0 ? 10 + struckBlock.struckH : 0) +
+    36;
 
   const parts = [
     `<rect x="${fmt(cardX)}" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.accent)}" stroke-width="2.5"/>`,
     renderRuleField({
-      id: "kicker", lines: kickerLines, height: kickerH, x: cardX + 44, y: 36, innerW,
-      fontSize: kickerFont, lineHeight: 1.2, fontFamily: theme.fontMono, fontWeight: 800,
-      fill: theme.accent, letterSpacingEm: 0.2, edits,
+      id: "kicker",
+      lines: kickerLines,
+      height: kickerH,
+      x: cardX + 44,
+      y: 36,
+      innerW,
+      fontSize: kickerFont,
+      lineHeight: 1.2,
+      fontFamily: theme.fontMono,
+      fontWeight: 800,
+      fill: theme.accent,
+      letterSpacingEm: 0.2,
+      edits,
     }),
     renderRuleField({
-      id: "text", lines: textLines, height: textH, x: cardX + 44, y: 36 + kickerH + gapInside, innerW,
-      fontSize: textFont, lineHeight: 1.05, fontFamily: theme.fontDisplay, fontWeight: 900,
-      fill: theme.fg, edits,
+      id: "text",
+      lines: textLines,
+      height: textH,
+      x: cardX + 44,
+      y: 36 + kickerH + gapInside,
+      innerW,
+      fontSize: textFont,
+      lineHeight: 1.05,
+      fontFamily: theme.fontDisplay,
+      fontWeight: 900,
+      fill: theme.fg,
+      edits,
     }),
     struckBlock.svg,
   ];
@@ -336,8 +495,13 @@ function buildRevealMarkPrefix(mark: RevealMark, theme: Theme): string {
 }
 
 function renderRevealStrikeBar(
-  mark: RevealMark, upperText: string, y: number, rowH: number,
-  fontSize: number, width: number, theme: Theme,
+  mark: RevealMark,
+  upperText: string,
+  y: number,
+  rowH: number,
+  fontSize: number,
+  width: number,
+  theme: Theme,
 ): string {
   const cx = width / 2;
   const fullStr = mark === "none" ? upperText : `✗ ${upperText}`;
@@ -349,8 +513,13 @@ function renderRevealStrikeBar(
 }
 
 function renderRevealRow(
-  row: RevealRow, y: number, rowH: number, fontSize: number,
-  width: number, theme: Theme, edits: ElementEdits,
+  row: RevealRow,
+  y: number,
+  rowH: number,
+  fontSize: number,
+  width: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): string {
   const cx = width / 2;
   const upperText = row.text.toUpperCase();
@@ -364,10 +533,20 @@ function renderRevealRow(
   return wrapWithEdit(textSvg + strikeSvg, edits, row.editId, cx, y + rowH / 2);
 }
 
-export function renderStrikethroughReveal({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
+export function renderStrikethroughReveal({
+  props,
+  theme,
+  width,
+  height,
+  edits,
+}: RenderContext): RenderedBlock {
   const rawLines = asArray(props.lines).map((item) => {
     const rec = asRecord(item);
-    return { text: asString(rec.text), struck: asBoolean(rec.struck, false), mark: parseRevealMark(rec.mark) };
+    return {
+      text: asString(rec.text),
+      struck: asBoolean(rec.struck, false),
+      mark: parseRevealMark(rec.mark),
+    };
   });
   const fontSize = revealMetrics(
     rawLines.map((l) => (l.mark !== "none" ? `✗ ${l.text}` : l.text)),
@@ -377,7 +556,10 @@ export function renderStrikethroughReveal({ props, theme, width, height, edits }
   const rows: RevealRow[] = rawLines.flatMap((line, lineIndex) => {
     if (isHidden(edits, `line-${lineIndex}`)) return [];
     return revealRows(line.text, fontSize, width).map((text, rowIdx) => ({
-      text, struck: line.struck, mark: rowIdx === 0 ? line.mark : "none", editId: `line-${lineIndex}`,
+      text,
+      struck: line.struck,
+      mark: rowIdx === 0 ? line.mark : "none",
+      editId: `line-${lineIndex}`,
     }));
   });
 
@@ -393,20 +575,46 @@ export function renderStrikethroughReveal({ props, theme, width, height, edits }
 }
 
 function renderBulletTitle(
-  title: string, width: number, fontSize: number, theme: Theme, edits: ElementEdits,
+  title: string,
+  width: number,
+  fontSize: number,
+  theme: Theme,
+  edits: ElementEdits,
 ): { svg: string; height: number } | null {
   const titleFont = fontSize * 0.36;
-  const titleLines = visibleWrappedLines(title.toUpperCase(), edits, "title", width, titleFont, CHAR_W_UPPER, 0.28);
+  const titleLines = visibleWrappedLines(
+    title.toUpperCase(),
+    edits,
+    "title",
+    width,
+    titleFont,
+    CHAR_W_UPPER,
+    0.28,
+  );
   if (titleLines.length === 0) return null;
   const titleH = titleLines.length * titleFont * 1.2;
   const titleSvg = renderMultilineText({
-    lines: titleLines, x: 0, y: 0, fontSize: titleFont, lineHeight: 1.2,
-    fontFamily: theme.fontDisplay, fontWeight: 700, fill: theme.muted, anchor: "start", letterSpacingEm: 0.28,
+    lines: titleLines,
+    x: 0,
+    y: 0,
+    fontSize: titleFont,
+    lineHeight: 1.2,
+    fontFamily: theme.fontDisplay,
+    fontWeight: 700,
+    fill: theme.muted,
+    anchor: "start",
+    letterSpacingEm: 0.28,
   });
   return { svg: wrapWithEdit(titleSvg, edits, "title", width / 2, titleH / 2), height: titleH };
 }
 
-export function renderBulletList({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
+export function renderBulletList({
+  props,
+  theme,
+  width,
+  height,
+  edits,
+}: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const items = asArray(props.items).map(asString);
   const fontSize = bulletMetrics(items, width, height, Boolean(title), title);

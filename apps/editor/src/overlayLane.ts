@@ -75,7 +75,8 @@ function buildOverlayMarker(
   addedIds: Set<string>,
 ): OverlayMarker {
   const isAdded = addedIds.has(c.id);
-  const sound = p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
+  const sound =
+    p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
   return {
     id: c.id,
     atSec: c.atSec,
@@ -94,7 +95,9 @@ function buildOverlayMarker(
   };
 }
 
-function indexFirstPlacements(placements: readonly OverlayPlacement[]): Map<string, OverlayPlacement> {
+function indexFirstPlacements(
+  placements: readonly OverlayPlacement[],
+): Map<string, OverlayPlacement> {
   const byId = new Map<string, OverlayPlacement>();
   for (const p of placements) {
     if (!byId.has(p.id)) byId.set(p.id, p);
@@ -161,20 +164,40 @@ export function overlayPreview(
   if (map === null) return { cues: [], sounds: [] };
   const library = new Map(sounds.map((s) => [s.id, s]));
   const idOfUrl = new Map<string, string>();
-  const resolved = resolveOverlayCues(applyOverlayOverrides(plan ?? undefined, layer), words, map, map.outputDuration, {
-    soundFile: (soundId) => {
-      const s = library.get(soundId);
-      if (s === undefined) return undefined;
-      const url = sfxAudioUrl(soundId);
-      idOfUrl.set(url, soundId);
-      return { soundFile: url, gain: s.gain, ...(s.durationSec === undefined ? {} : { durationSec: s.durationSec }) };
+  const resolved = resolveOverlayCues(
+    applyOverlayOverrides(plan ?? undefined, layer),
+    words,
+    map,
+    map.outputDuration,
+    {
+      soundFile: (soundId) => {
+        const s = library.get(soundId);
+        if (s === undefined) return undefined;
+        const url = sfxAudioUrl(soundId);
+        idOfUrl.set(url, soundId);
+        return {
+          soundFile: url,
+          gain: s.gain,
+          ...(s.durationSec === undefined ? {} : { durationSec: s.durationSec }),
+        };
+      },
     },
-  });
+  );
   return {
     cues: resolved.cues.map((c) => ({ ...c, file: overlayMediaUrl(c.file) })),
     sounds: resolved.soundCues.flatMap((c, i) => {
       const soundId = idOfUrl.get(c.soundFile);
-      return soundId === undefined ? [] : [{ key: overlaySoundKey(c.overlayId ?? String(i)), atSec: c.atSec, soundId, gain: c.gain, muted: false }];
+      return soundId === undefined
+        ? []
+        : [
+            {
+              key: overlaySoundKey(c.overlayId ?? String(i)),
+              atSec: c.atSec,
+              soundId,
+              gain: c.gain,
+              muted: false,
+            },
+          ];
     }),
   };
 }

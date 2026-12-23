@@ -49,7 +49,8 @@ export interface EditState {
 
 export const COALESCE_MS = 600;
 
-export const REFUSED_LOOK_WRITE = "Can't save that look on this take. Select the take again and retry.";
+export const REFUSED_LOOK_WRITE =
+  "Can't save that look on this take. Select the take again and retry.";
 export const REFUSED_LEGACY_LOOK =
   "Can't save that look until this take is synced. Render once and try again.";
 
@@ -276,7 +277,11 @@ export const initialEditState = (): EditState => ({
 export type CommitFn = (doc: OverrideDoc, coalesce?: string) => EditState;
 
 export type EditHandlerMap<K extends EditAction["type"] = EditAction["type"]> = {
-  [T in K]: (state: EditState, action: Extract<EditAction, { type: T }>, commit: CommitFn) => EditState;
+  [T in K]: (
+    state: EditState,
+    action: Extract<EditAction, { type: T }>,
+    commit: CommitFn,
+  ) => EditState;
 };
 
 export const withScene = (doc: OverrideDoc, id: string) =>

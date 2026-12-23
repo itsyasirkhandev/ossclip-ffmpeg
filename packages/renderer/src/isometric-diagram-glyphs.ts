@@ -206,7 +206,14 @@ function renderServerGlyph(center: Point2D, palette: AccentPalette, cam: IsoCame
   const { x: cx, y: cy } = center;
   return [0, 12, 24]
     .map((dz) => {
-      const prism = renderPrism({ x: cx, y: cy - dz }, 24, 24, 9, cam, serverLayerColors(palette, dz));
+      const prism = renderPrism(
+        { x: cx, y: cy - dz },
+        24,
+        24,
+        9,
+        cam,
+        serverLayerColors(palette, dz),
+      );
       const led = `<circle cx="${fmt(cx - 10)}" cy="${fmt(cy - dz + 11)}" r="2.2" fill="${palette.primary}"/>`;
       const slit = `<line x1="${fmt(cx - 3)}" y1="${fmt(cy - dz + 14)}" x2="${fmt(cx + 9)}" y2="${fmt(cy - dz + 8)}" stroke="${palette.text}" stroke-width="1.2" opacity="0.55"/>`;
       return `${prism}${led}${slit}`;

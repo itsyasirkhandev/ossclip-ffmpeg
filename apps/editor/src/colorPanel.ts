@@ -22,13 +22,7 @@ export const EMPTY_LUT_MENU: LutMenu = { items: [], issues: [], configGrade: nul
 
 export const GRADE_PRESET_IDS: string[] = Object.keys(GRADE_PRESETS);
 
-const TWEAK_KEYS = [
-  "intensity",
-  "exposure",
-  "temperature",
-  "saturation",
-  "contrast",
-] as const;
+const TWEAK_KEYS = ["intensity", "exposure", "temperature", "saturation", "contrast"] as const;
 
 function extractGradeTweaks(current: ColorGrade | false | undefined): Partial<ColorGrade> {
   if (!current) return {};
@@ -78,8 +72,8 @@ export function gradeSliderState(grade: ColorGrade): {
 } {
   const defaultIntensity =
     grade.preset !== undefined
-      ? (GRADE_PRESETS as Partial<Record<string, { defaultIntensity: number }>>)[grade.preset]
-          ?.defaultIntensity ?? 1
+      ? ((GRADE_PRESETS as Partial<Record<string, { defaultIntensity: number }>>)[grade.preset]
+          ?.defaultIntensity ?? 1)
       : 1;
   return {
     intensity: grade.intensity ?? defaultIntensity,

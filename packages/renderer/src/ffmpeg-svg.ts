@@ -24,11 +24,7 @@ async function rasterizeSvgFileToPng(
 ): Promise<string> {
   const svgBytes = await readFile(svgPath);
   const width = rasterTargetWidth(targetWidth);
-  const hash = createHash("sha1")
-    .update(svgBytes)
-    .update(`:${width}`)
-    .digest("hex")
-    .slice(0, 12);
+  const hash = createHash("sha1").update(svgBytes).update(`:${width}`).digest("hex").slice(0, 12);
   const stem = basename(svgPath, ".svg").replace(/[^A-Za-z0-9_-]+/g, "_") || "overlay";
   const outPath = join(outDir, `${stem}.${hash}.raster.png`);
   if (existsSync(outPath)) return outPath;

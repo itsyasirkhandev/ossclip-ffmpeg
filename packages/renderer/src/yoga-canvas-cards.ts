@@ -74,16 +74,46 @@ function makeTitleSpec(
   return { id, text, font, lineHeight, fill };
 }
 
+function fitLongestWordSize(
+  ctx: SKRSContext2D,
+  text: string,
+  baseFont: CanvasFontSpec,
+  maxWidth: number,
+  minSize: number,
+): number {
+  const words = text.split(/\s+/).filter(Boolean);
+  if (words.length === 0) return baseFont.size;
+  let size = baseFont.size;
+  for (const word of words) {
+    size = Math.min(size, fitFontSizeToWidth(ctx, word, maxWidth, size, minSize, baseFont));
+  }
+  return size;
+}
+
 function buildTitleSpecs(
+  ctx: SKRSContext2D,
   props: Readonly<Record<string, unknown>>,
   theme: Theme,
   edits: ElementEdits,
   displayFamily: string,
+  innerW: number,
 ): TitleSpec[] {
   const textOf = (key: string): string => asString(props[key]).trim();
   const emphasis = textOf("emphasis");
   const title = textOf("title");
   const hideTitle = Boolean(emphasis) && emphasis.toLowerCase().includes(title.toLowerCase());
+  const emphasisBase: CanvasFontSpec = { family: displayFamily, size: 210, weight: 900 };
+  const emphasisSize = emphasis ? fitLongestWordSize(ctx, emphasis, emphasisBase, innerW, 64) : 210;
+  const titleText = hideTitle ? "" : title.toUpperCase();
+  const titleBase: CanvasFontSpec = {
+    family: displayFamily,
+    size: emphasis ? 64 : 96,
+    weight: 900,
+    letterSpacingEm: 0.02,
+  };
+  const titleSize = titleText
+    ? fitLongestWordSize(ctx, titleText, titleBase, innerW, 36)
+    : titleBase.size;
   const raw: readonly (TitleSpec | null)[] = [
     makeTitleSpec(
       "eyebrow",
@@ -96,19 +126,12 @@ function buildTitleSpecs(
     makeTitleSpec(
       "emphasis",
       emphasis,
-      { family: displayFamily, size: 210, weight: 900 },
+      { ...emphasisBase, size: emphasisSize },
       0.95,
       theme.fg,
       edits,
     ),
-    makeTitleSpec(
-      "title",
-      hideTitle ? "" : title.toUpperCase(),
-      { family: displayFamily, size: emphasis ? 64 : 96, weight: 900, letterSpacingEm: 0.02 },
-      1.05,
-      theme.fg,
-      edits,
-    ),
+    makeTitleSpec("title", titleText, { ...titleBase, size: titleSize }, 1.05, theme.fg, edits),
     makeTitleSpec(
       "sub",
       textOf("sub"),
@@ -130,10 +153,9 @@ export function drawTitleCard({
   progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
-  const specs = buildTitleSpecs(props, theme, edits, displayFamily);
-  if (specs.length === 0) return 0;
-
   const innerW = Math.max(1, width - 80);
+  const specs = buildTitleSpecs(ctx, props, theme, edits, displayFamily, innerW);
+  if (specs.length === 0) return 0;
   return withCenteredColumnYoga(width, 28, (root) => {
     root.setPadding(Edge.Horizontal, 40);
     const items = specs.map((spec) => ({

@@ -60,7 +60,14 @@ const CandidateGrid: React.FC<{
           disabled={busy}
           onClick={() => onSelect(n)}
         >
-          <img src={logoCandidateUrl(chip.id, n)} alt="" width={56} height={56} draggable={false} style={thumbImg} />
+          <img
+            src={logoCandidateUrl(chip.id, n)}
+            alt=""
+            width={56}
+            height={56}
+            draggable={false}
+            style={thumbImg}
+          />
         </button>
       ))}
     </div>
@@ -148,14 +155,32 @@ const PopoverActionsRow: React.FC<{
   onUse: () => void;
 }> = ({ hasCandidates, busy, onSkip, onPasteOwn, onUse }) => (
   <div style={actions}>
-    <button type="button" data-testid="logo-skip" style={secondaryBtn} disabled={busy} onClick={onSkip}>
+    <button
+      type="button"
+      data-testid="logo-skip"
+      style={secondaryBtn}
+      disabled={busy}
+      onClick={onSkip}
+    >
       Skip
     </button>
-    <button type="button" data-testid="logo-paste-own" style={secondaryBtn} disabled={busy} onClick={onPasteOwn}>
+    <button
+      type="button"
+      data-testid="logo-paste-own"
+      style={secondaryBtn}
+      disabled={busy}
+      onClick={onPasteOwn}
+    >
       Paste my own
     </button>
     {hasCandidates ? (
-      <button type="button" data-testid="logo-use" style={confirmBtn} disabled={busy} onClick={onUse}>
+      <button
+        type="button"
+        data-testid="logo-use"
+        style={confirmBtn}
+        disabled={busy}
+        onClick={onUse}
+      >
         {busy ? "Adding…" : "Use this"}
       </button>
     ) : null}
@@ -175,7 +200,13 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
   const [aliases, setAliases] = useState("");
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   useNativeDialog(dialogRef, onClose, true);
-  const { busy, error, handleUse } = useSuggestionSubmit({ chip, selected, name, aliases, onPicked });
+  const { busy, error, handleUse } = useSuggestionSubmit({
+    chip,
+    selected,
+    name,
+    aliases,
+    onPicked,
+  });
   const pos = usePopoverMeasure(
     dialogRef,
     {
@@ -184,7 +215,10 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
         const rect = el.getBoundingClientRect();
         return computePopoverPosition({
           anchor: { left: anchor.left, top: anchor.top, width: 0, height: 24 },
-          popover: { width: Math.min(WIDTH, rect.width || WIDTH), height: el.scrollHeight || rect.height || 260 },
+          popover: {
+            width: Math.min(WIDTH, rect.width || WIDTH),
+            height: el.scrollHeight || rect.height || 260,
+          },
           viewport: { width: window.innerWidth, height: window.innerHeight },
           preferredSide: "above",
           gap: 6,
@@ -214,7 +248,13 @@ export const LogoSuggestionPopover: React.FC<LogoSuggestionPopoverProps> = ({
         <div style={title}>
           {chip.name} <span style={muted}>· {formatMinSec(chip.atSec)}</span>
         </div>
-        <button type="button" data-testid="logo-suggestion-close" style={closeBtn} onClick={onClose} aria-label="Close">
+        <button
+          type="button"
+          data-testid="logo-suggestion-close"
+          style={closeBtn}
+          onClick={onClose}
+          aria-label="Close"
+        >
           ✕
         </button>
       </div>
@@ -255,21 +295,93 @@ const panel: React.CSSProperties = {
   borderRadius: 8,
   padding: "12px 14px",
   boxShadow: "0 12px 30px rgba(0,0,0,0.6)",
-  fontFamily: "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+  fontFamily:
+    "ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   color: "var(--text-primary)",
 };
 
-const header: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center" };
+const header: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+};
 const title: React.CSSProperties = { fontSize: 14, fontWeight: 700 };
 const muted: React.CSSProperties = { fontSize: 12, fontWeight: 400, color: "var(--text-muted)" };
-const closeBtn: React.CSSProperties = { background: "transparent", border: "none", color: "var(--text-muted)", fontSize: 14, cursor: "pointer", padding: "2px 6px" };
-const thumbs: React.CSSProperties = { display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6, marginTop: 10 };
-const thumb: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, padding: 4, height: 56, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" };
+const closeBtn: React.CSSProperties = {
+  background: "transparent",
+  border: "none",
+  color: "var(--text-muted)",
+  fontSize: 14,
+  cursor: "pointer",
+  padding: "2px 6px",
+};
+const thumbs: React.CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+  gap: 6,
+  marginTop: 10,
+};
+const thumb: React.CSSProperties = {
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  padding: 4,
+  height: 56,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  cursor: "pointer",
+};
 const thumbImg: React.CSSProperties = { maxWidth: "100%", maxHeight: "100%", objectFit: "contain" };
-const form: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, marginTop: 10 };
-const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 3, fontSize: 11, color: "var(--text-secondary)" };
-const textInput: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, padding: "6px 8px", color: "var(--text-primary)", fontSize: 12 };
-const actions: React.CSSProperties = { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 12, flexWrap: "wrap" };
-const secondaryBtn: React.CSSProperties = { background: "var(--bg-elevated)", border: "1px solid var(--border-input)", borderRadius: 6, color: "var(--text-secondary)", fontSize: 12, padding: "6px 9px", cursor: "pointer" };
-const confirmBtn: React.CSSProperties = { background: "#00E5A3", border: "none", borderRadius: 6, color: "var(--bg-app)", fontSize: 12, fontWeight: 600, padding: "6px 10px", cursor: "pointer" };
-const errorStyle: React.CSSProperties = { marginTop: 8, fontSize: 12, color: "var(--accent-danger)" };
+const form: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  marginTop: 10,
+};
+const fieldLabel: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 3,
+  fontSize: 11,
+  color: "var(--text-secondary)",
+};
+const textInput: React.CSSProperties = {
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  padding: "6px 8px",
+  color: "var(--text-primary)",
+  fontSize: 12,
+};
+const actions: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 6,
+  marginTop: 12,
+  flexWrap: "wrap",
+};
+const secondaryBtn: React.CSSProperties = {
+  background: "var(--bg-elevated)",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  color: "var(--text-secondary)",
+  fontSize: 12,
+  padding: "6px 9px",
+  cursor: "pointer",
+};
+const confirmBtn: React.CSSProperties = {
+  background: "#00E5A3",
+  border: "none",
+  borderRadius: 6,
+  color: "var(--bg-app)",
+  fontSize: 12,
+  fontWeight: 600,
+  padding: "6px 10px",
+  cursor: "pointer",
+};
+const errorStyle: React.CSSProperties = {
+  marginTop: 8,
+  fontSize: 12,
+  color: "var(--accent-danger)",
+};

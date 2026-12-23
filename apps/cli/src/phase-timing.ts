@@ -112,9 +112,7 @@ export function formatPhaseLine(timings: PhaseTimings, totalMs: number): string 
  * in seconds: an llm plan at 8s and a render at 40 minutes both being ">1m"
  * would erase the very comparison §140 exists to make.
  */
-function phaseDurationBucket(
-  seconds: number,
-): "<10s" | "10-60s" | "1-5m" | "5-15m" | ">15m" {
+function phaseDurationBucket(seconds: number): "<10s" | "10-60s" | "1-5m" | "5-15m" | ">15m" {
   if (seconds < 10) return "<10s";
   if (seconds <= 60) return "10-60s";
   if (seconds <= 300) return "1-5m";

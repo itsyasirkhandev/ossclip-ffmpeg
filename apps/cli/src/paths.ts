@@ -59,9 +59,10 @@ export function ensureParentDir(
   filePath: string,
   mkdirFn: (dir: string) => void = (dir) => mkdirSync(dir, { recursive: true }),
 ): void {
-  const dir = filePath.includes("\\") || /^[a-zA-Z]:/.test(filePath)
-    ? win32.dirname(filePath)
-    : dirname(filePath);
+  const dir =
+    filePath.includes("\\") || /^[a-zA-Z]:/.test(filePath)
+      ? win32.dirname(filePath)
+      : dirname(filePath);
   if (isDriveOrFsRoot(dir)) return;
   mkdirFn(dir);
 }
@@ -110,7 +111,10 @@ export async function moveFile(
     await deps.rename(from, to);
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code;
-    if (code !== "EXDEV" && !(process.platform === "win32" && (code === "EPERM" || code === "EBUSY"))) {
+    if (
+      code !== "EXDEV" &&
+      !(process.platform === "win32" && (code === "EPERM" || code === "EBUSY"))
+    ) {
       throw err;
     }
     await deps.copyFile(from, to);

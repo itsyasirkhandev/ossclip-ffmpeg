@@ -176,7 +176,10 @@ async function writeCutClipExport(
   pauseCount: number,
 ): Promise<AnalyzeResult> {
   const sourcePath = production.source.path;
-  const isFile = await stat(sourcePath).then((s) => s.isFile(), () => false);
+  const isFile = await stat(sourcePath).then(
+    (s) => s.isFile(),
+    () => false,
+  );
   if (!isFile) {
     throw new Error(
       `cut-clip needs a single input file — ${sourcePath} is not one (a folder of clips cannot be cut-clip exported)`,
@@ -212,7 +215,11 @@ async function writeCutClipExport(
   const wordsPath = outPath.replace(/(\.[^.]+)?$/, ".words.json");
   await writeFile(
     wordsPath,
-    JSON.stringify(cutClipWordsFile({ clipBasename: basename(outPath), durationSec, words }), null, 2),
+    JSON.stringify(
+      cutClipWordsFile({ clipBasename: basename(outPath), durationSec, words }),
+      null,
+      2,
+    ),
   );
   console.log(
     `✓ cut-clip → ${outPath} + ${wordsPath} ` +
@@ -229,10 +236,7 @@ async function writeCutClipExport(
   };
 }
 
-export async function runAnalyze(
-  inputArg: string,
-  opts: AnalyzeOptions,
-): Promise<AnalyzeResult> {
+export async function runAnalyze(inputArg: string, opts: AnalyzeOptions): Promise<AnalyzeResult> {
   const result = await produce(inputArg, {
     cleanup: opts.cleanup,
     transcript: opts.transcript,

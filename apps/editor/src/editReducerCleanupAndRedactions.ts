@@ -2,7 +2,6 @@ import type { EditAction } from "./useEditsTypes.js";
 import { clampRedactionRect, type OverrideDoc, type Redaction } from "@clipyk/core/browser";
 import type { EditHandlerMap } from "./useEditsTypes.js";
 
-
 function redactionsEqual(a: Redaction, b: Redaction): boolean {
   return (
     a.srcStart === b.srcStart &&
@@ -26,7 +25,10 @@ function withOptionalHiddenRedactions(
   return out;
 }
 
-function resolveRedactionLabel(patchLabel: string | undefined, prevLabel: string | undefined): string | undefined {
+function resolveRedactionLabel(
+  patchLabel: string | undefined,
+  prevLabel: string | undefined,
+): string | undefined {
   if (patchLabel === undefined) return prevLabel;
   return patchLabel.trim() ? patchLabel : undefined;
 }
@@ -63,7 +65,8 @@ export const cleanupAndRedactionHandlers: EditHandlerMap<
   | "patchRedaction"
   | "removeRedaction"
   | "restoreRedaction"
-  | "resetRedaction"> = {
+  | "resetRedaction"
+> = {
   setReasonEnabled: (state, action, commit) => {
     const { reasons } = state.doc.cleanup;
     if (action.enabled) {
@@ -118,7 +121,9 @@ export const cleanupAndRedactionHandlers: EditHandlerMap<
     if (!(r.srcEnd > r.srcStart)) return state;
     const filtered = state.doc.redactions.filter((x) => x.id !== r.id);
     const nextHidden = state.doc.hiddenRedactions?.filter((id) => id !== r.id);
-    return commit(withOptionalHiddenRedactions({ ...state.doc, redactions: [...filtered, r] }, nextHidden));
+    return commit(
+      withOptionalHiddenRedactions({ ...state.doc, redactions: [...filtered, r] }, nextHidden),
+    );
   },
 
   patchRedaction: (state, action, commit) => {
@@ -156,6 +161,8 @@ export const cleanupAndRedactionHandlers: EditHandlerMap<
     const changedManual = nextRedactions.length !== state.doc.redactions.length;
     const changedHidden = (nextHidden?.length ?? 0) !== (state.doc.hiddenRedactions?.length ?? 0);
     if (!changedManual && !changedHidden) return state;
-    return commit(withOptionalHiddenRedactions({ ...state.doc, redactions: nextRedactions }, nextHidden));
+    return commit(
+      withOptionalHiddenRedactions({ ...state.doc, redactions: nextRedactions }, nextHidden),
+    );
   },
 };

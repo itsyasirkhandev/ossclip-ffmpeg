@@ -16,13 +16,22 @@ const PopWordsText: React.FC<{ text: string; timeSec: number; accent: string }> 
   const words = keyByOccurrence(text.split(/\s+/).filter(Boolean), (w) => w);
   const activeIdx = Math.floor(timeSec * WORDS_PER_SEC);
   return (
-    <span style={{ display: "inline-flex", flexWrap: "wrap", justifyContent: "center", gap: "0 0.28em" }}>
+    <span
+      style={{
+        display: "inline-flex",
+        flexWrap: "wrap",
+        justifyContent: "center",
+        gap: "0 0.28em",
+      }}
+    >
       {words.map(({ item: word, key, pos }) => {
         const wordStart = pos / WORDS_PER_SEC;
         const elapsed = timeSec - wordStart;
         const visible = pos <= activeIdx;
         const isCurrent = pos === activeIdx;
-        const popFrac = isCurrent ? easeOutQuad(Math.min(1, Math.max(0, elapsed / CAPTION_POP_SEC))) : 0;
+        const popFrac = isCurrent
+          ? easeOutQuad(Math.min(1, Math.max(0, elapsed / CAPTION_POP_SEC)))
+          : 0;
         const enterOpacity = visible
           ? 0.14 + 0.86 * easeOutQuad(Math.min(1, Math.max(0, elapsed / CAPTION_POP_SEC)))
           : 0.14;

@@ -29,6 +29,18 @@ import {
   drawTerminalMock,
 } from "./yoga-canvas-diagrams";
 import {
+  drawBrowserDocCard,
+  drawPodiumCompare,
+  drawRadialGauge,
+  drawSocialPostCard,
+} from "./yoga-canvas-mehul";
+import {
+  drawFeatureMatrix,
+  drawIdeWalkthrough,
+  drawKineticHeadline,
+  drawLinkedVideoCard,
+} from "./yoga-canvas-mehul-extra";
+import {
   drawCodeCard,
   drawTechBadge,
   drawUploadProgress,
@@ -66,6 +78,14 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, CanvasComponentRend
   SplitCompare: drawSplitCompare,
   AnnotationSpotlight: drawAnnotationSpotlight,
   MetricChart: drawMetricChart,
+  SocialPostCard: drawSocialPostCard,
+  BrowserDocCard: drawBrowserDocCard,
+  RadialGauge: drawRadialGauge,
+  PodiumCompare: drawPodiumCompare,
+  IdeWalkthrough: drawIdeWalkthrough,
+  LinkedVideoCard: drawLinkedVideoCard,
+  KineticHeadline: drawKineticHeadline,
+  FeatureMatrix: drawFeatureMatrix,
 };
 
 export interface RenderSceneClipOptions {
@@ -91,7 +111,12 @@ export function isAnimatedSceneCue(cue: SceneCue): boolean {
 }
 
 export function isAnimatedGraphicOnlyCue(cue: SceneCue): boolean {
-  return cue.layout === "graphic-only" && isAnimatedSceneCue(cue);
+  return (
+    (cue.layout === "graphic-only" ||
+      cue.layout === "graphic-top" ||
+      cue.layout === "behind-speaker") &&
+    isAnimatedSceneCue(cue)
+  );
 }
 
 function snapSlotDim(raw: number, even: boolean): number {
@@ -367,7 +392,10 @@ export async function renderSceneGraphicClip(
     screenshotDataUri,
   );
 
-  const opaqueBackground = cue.layout === "graphic-only";
+  const opaqueBackground =
+    cue.layout === "graphic-only" ||
+    cue.layout === "graphic-top" ||
+    cue.layout === "behind-speaker";
   const alpha = !opaqueBackground;
   const schedule = computeSceneFrameSchedule(durationSec, fps);
   const metrics = measureCueLayout(measureCtx, cue, theme, geo, image);

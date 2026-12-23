@@ -48,7 +48,10 @@ export const FONT_OPTIONS: readonly FontOption[] = [
 
 /** The stack's first family, unquoted — the name ffmpeg gets handed. */
 const firstFamily = (stack: string): string =>
-  stack.split(",")[0]?.trim().replace(/^['"]|['"]$/g, "") ?? "";
+  stack
+    .split(",")[0]
+    ?.trim()
+    .replace(/^['"]|['"]$/g, "") ?? "";
 
 export const optionFor = (stack: string): FontOption | undefined =>
   FONT_OPTIONS.find((o) => o.name.toLowerCase() === firstFamily(stack).toLowerCase());

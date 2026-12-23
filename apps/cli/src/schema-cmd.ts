@@ -71,6 +71,14 @@ export function buildScenesSchemaDoc(): ScenesSchemaDoc {
     SplitCompare: componentEntry("SplitCompare"),
     AnnotationSpotlight: componentEntry("AnnotationSpotlight"),
     MetricChart: componentEntry("MetricChart"),
+    SocialPostCard: componentEntry("SocialPostCard"),
+    BrowserDocCard: componentEntry("BrowserDocCard"),
+    RadialGauge: componentEntry("RadialGauge"),
+    PodiumCompare: componentEntry("PodiumCompare"),
+    IdeWalkthrough: componentEntry("IdeWalkthrough"),
+    LinkedVideoCard: componentEntry("LinkedVideoCard"),
+    KineticHeadline: componentEntry("KineticHeadline"),
+    FeatureMatrix: componentEntry("FeatureMatrix"),
   };
 
   const example: Scene[] = z.array(SceneSchema).parse([
@@ -295,7 +303,7 @@ function formatSchemaTopic<T>(doc: T, formatText: (d: T) => string, json: boolea
   return json ? JSON.stringify(doc, null, 2) : formatText(doc);
 }
 
-export function buildThemeSchemaDoc() {
+function buildThemeSchemaDoc() {
   return {
     topic: "theme" as const,
     description:
@@ -308,7 +316,7 @@ export function buildThemeSchemaDoc() {
   };
 }
 
-export function buildCaptionThemesSchemaDoc() {
+function buildCaptionThemesSchemaDoc() {
   const presets = [
     {
       id: "default",
@@ -360,7 +368,7 @@ export function buildCaptionThemesSchemaDoc() {
   };
 }
 
-export function buildCutsSchemaDoc() {
+function buildCutsSchemaDoc() {
   return {
     topic: "cuts" as const,
     description:
@@ -372,7 +380,7 @@ export function buildCutsSchemaDoc() {
   };
 }
 
-export function buildChaptersSchemaDoc() {
+function buildChaptersSchemaDoc() {
   return {
     topic: "chapters" as const,
     description:
@@ -384,7 +392,7 @@ export function buildChaptersSchemaDoc() {
   };
 }
 
-export function buildTranscribeSchemaDoc() {
+function buildTranscribeSchemaDoc() {
   return {
     topic: "transcribe" as const,
     description:
@@ -411,7 +419,7 @@ export function buildTranscribeSchemaDoc() {
   };
 }
 
-export function buildAllSchemasDoc() {
+function buildAllSchemasDoc() {
   return {
     topic: "all" as const,
     description: "Combined agent authoring reference for clipyk / ve --no-llm workflows.",

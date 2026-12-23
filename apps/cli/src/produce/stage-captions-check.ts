@@ -59,7 +59,10 @@ export function applyPass2SplitsAndTakeLooks(args: {
   const resolvedSplits = resolveSplitPoints(notLandedInPass1, map);
   logLines(resolvedSplits.reports, "  ⚠ ");
   const { cues: split, landed: splitLanded } = splitCuesWithLanding(filled, resolvedSplits.points);
-  logLines(doubleCutNotes(overrideDoc.splits, pass1Surviving, pass1LandedHost, filled, map), "  ▸ ");
+  logLines(
+    doubleCutNotes(overrideDoc.splits, pass1Surviving, pass1LandedHost, filled, map),
+    "  ▸ ",
+  );
 
   const takeRekey = rekeyTakeHalves(overrideDoc, splitLanded);
   logLines(takeRekey.notes, "  ▸ ");
@@ -131,7 +134,22 @@ async function maybeRetimeCaptions(
   addedWords: AddedWord[] | null;
   disagreement: { unheard: number[]; uncaptioned: Word[] } | null;
 }> {
-  const { opts, cfg, tools, work, audioPath, requestedKey, backendKind, dictionary, map, cutlist, transcript, analysis, sourceDuration, phases } = args;
+  const {
+    opts,
+    cfg,
+    tools,
+    work,
+    audioPath,
+    requestedKey,
+    backendKind,
+    dictionary,
+    map,
+    cutlist,
+    transcript,
+    analysis,
+    sourceDuration,
+    phases,
+  } = args;
   const retimeModelPath = whisperModelPath(requestedKey.model, cfg.modelDir);
   if (!canRunCaptionRetime(opts, cfg.whisperPath, backendKind, retimeModelPath, audioPath)) {
     return { displayTimes: null, hiddenWords: null, addedWords: null, disagreement: null };
@@ -236,8 +254,12 @@ export async function runCaptionsRetimeAndCutCheck(args: {
   });
   const baseCaptionLines = buildCaptionLines(args.transcript, args.map, {
     ...(retimed.displayTimes ? { displayTimes: retimed.displayTimes } : {}),
-    ...(retimed.hiddenWords && retimed.hiddenWords.size > 0 ? { hiddenWords: retimed.hiddenWords } : {}),
-    ...(retimed.addedWords && retimed.addedWords.length > 0 ? { addedWords: retimed.addedWords } : {}),
+    ...(retimed.hiddenWords && retimed.hiddenWords.size > 0
+      ? { hiddenWords: retimed.hiddenWords }
+      : {}),
+    ...(retimed.addedWords && retimed.addedWords.length > 0
+      ? { addedWords: retimed.addedWords }
+      : {}),
     breakpoints: args.graphicCues.flatMap((c) => [c.startSec, c.endSec]),
     ...captionPackingFor(args.landscape),
     ...(args.captionChoreography ? { choreography: args.captionChoreography } : {}),

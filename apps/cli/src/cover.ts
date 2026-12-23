@@ -50,7 +50,7 @@ export {
   RecordedCommandSchema,
   buildCoverRender,
   coverBannerText,
-      coverTextHold,
+  coverTextHold,
   parseCoverFlags,
   provenanceVideoPath,
   readRecordedCommand,
@@ -62,7 +62,11 @@ export {
 
 /** Shared pico-face adapter returning cover-geometry fractions (used by cover & produce). */
 export async function createCoverFaceDetector(): Promise<
-  (pixels: Uint8Array, w: number, h: number) => { centerXFrac: number; centerYFrac: number; sizeFrac: number } | null
+  (
+    pixels: Uint8Array,
+    w: number,
+    h: number,
+  ) => { centerXFrac: number; centerYFrac: number; sizeFrac: number } | null
 > {
   const detector = await createFaceDetector();
   return (pixels, w, h) => {
@@ -306,7 +310,11 @@ export async function regenerateCover(
   const frame = renderProps.settings ?? provenance?.size ?? { width: 1080, height: 1920 };
   const style = resolveCoverStyleChoice(opts.style, provenance?.style);
   const from = opts.from ?? "final";
-  const dest = coverDestination({ flag: opts.outPath, provenanceOut: provenance?.out, recordedOut });
+  const dest = coverDestination({
+    flag: opts.outPath,
+    provenanceOut: provenance?.out,
+    recordedOut,
+  });
   ensureParentDir(dest.render);
 
   const frameRecord =
@@ -362,12 +370,18 @@ async function extractCoverStill(
     `scale=${req.frame.width}:${req.frame.height}:force_original_aspect_ratio=increase,` +
     `crop=${req.frame.width}:${req.frame.height}`;
   await run(ffmpegPath, [
-    "-v", "error",
-    "-ss", req.timeSec.toFixed(3),
-    "-i", req.videoPath,
-    "-frames:v", "1",
-    "-vf", `${req.cropVf ? `${req.cropVf},` : ""}${scale}`,
-    "-y", req.framePath,
+    "-v",
+    "error",
+    "-ss",
+    req.timeSec.toFixed(3),
+    "-i",
+    req.videoPath,
+    "-frames:v",
+    "1",
+    "-vf",
+    `${req.cropVf ? `${req.cropVf},` : ""}${scale}`,
+    "-y",
+    req.framePath,
   ]);
   if (!existsSync(req.framePath)) {
     throw new Error(

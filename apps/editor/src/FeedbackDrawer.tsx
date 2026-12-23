@@ -1,6 +1,11 @@
 import React, { useRef } from "react";
 import { formatFeedbackTime, type FeedbackComment } from "./feedbackApi";
-import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
+import {
+  computePopoverPosition,
+  MANUAL_POPOVER_ATTR,
+  topLayerPopoverStyle,
+  usePopoverMeasure,
+} from "./popoverPosition";
 
 const drawerStyle: React.CSSProperties = {
   width: 340,
@@ -134,7 +139,9 @@ const FeedbackNoteRow: React.FC<{
         ...rowHighlight,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+      <div
+        style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}
+      >
         <button
           type="button"
           onClick={() => onSeek(comment.timestampSec)}
@@ -189,7 +196,15 @@ const FeedbackDrawerHeader: React.FC<{
   onApplyWithAi?: () => void;
   onClose: () => void;
 }> = ({ showApply, applying, onApplyWithAi, onClose }) => (
-  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, marginBottom: 8 }}>
+  <div
+    style={{
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: 6,
+      marginBottom: 8,
+    }}
+  >
     <strong>Spatial Review Notes</strong>
     <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
       {showApply ? (
@@ -220,7 +235,12 @@ const FeedbackDrawerHeader: React.FC<{
         type="button"
         aria-label="Close notes"
         onClick={onClose}
-        style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer" }}
+        style={{
+          background: "none",
+          border: "none",
+          color: "var(--text-muted)",
+          cursor: "pointer",
+        }}
       >
         ×
       </button>
@@ -258,21 +278,25 @@ const FeedbackDrawerStatus: React.FC<{
         ? "#fbbf24"
         : "var(--accent-success)";
   return (
-  <>
-    {applying ? <AiWorkingBanner openCount={openCount} /> : null}
-    {applySummary && !applying ? (
-      <div data-testid="feedback-apply-summary" style={{ color: summaryColor, marginBottom: 6, fontSize: 11 }}>
-        {applySummary}
-      </div>
-    ) : null}
-    {loading ? <div style={{ color: "var(--text-muted)" }}>Loading notes…</div> : null}
-    {error ? <div style={{ color: "var(--accent-danger)" }}>{error}</div> : null}
-    {isEmpty ? (
-      <div style={{ color: "var(--text-muted)" }}>
-        No flagged frames yet. Click &ldquo;Flag frame&rdquo;, then drag a box on the video or click any timeline element.
-      </div>
-    ) : null}
-  </>
+    <>
+      {applying ? <AiWorkingBanner openCount={openCount} /> : null}
+      {applySummary && !applying ? (
+        <div
+          data-testid="feedback-apply-summary"
+          style={{ color: summaryColor, marginBottom: 6, fontSize: 11 }}
+        >
+          {applySummary}
+        </div>
+      ) : null}
+      {loading ? <div style={{ color: "var(--text-muted)" }}>Loading notes…</div> : null}
+      {error ? <div style={{ color: "var(--accent-danger)" }}>{error}</div> : null}
+      {isEmpty ? (
+        <div style={{ color: "var(--text-muted)" }}>
+          No flagged frames yet. Click &ldquo;Flag frame&rdquo;, then drag a box on the video or
+          click any timeline element.
+        </div>
+      ) : null}
+    </>
   );
 };
 
@@ -339,7 +363,12 @@ export const FeedbackDrawer: React.FC<{
   onDelete,
 }) => {
   const drawerRef = useRef<HTMLDivElement>(null);
-  const { openCount, showApply, isEmpty } = summarizeFeedbackState(comments, loading, error, Boolean(onApplyWithAi));
+  const { openCount, showApply, isEmpty } = summarizeFeedbackState(
+    comments,
+    loading,
+    error,
+    Boolean(onApplyWithAi),
+  );
   const pos = usePopoverMeasure(
     drawerRef,
     {
@@ -360,7 +389,12 @@ export const FeedbackDrawer: React.FC<{
       className="clipyk-drawer clipyk-popover clipyk-top-popover clipyk-scroll-list"
       style={topLayerPopoverStyle(pos, drawerStyle, drawerMaxHeight)}
     >
-      <FeedbackDrawerHeader showApply={showApply} applying={applying} onApplyWithAi={onApplyWithAi} onClose={onClose} />
+      <FeedbackDrawerHeader
+        showApply={showApply}
+        applying={applying}
+        onApplyWithAi={onApplyWithAi}
+        onClose={onClose}
+      />
       <FeedbackDrawerStatus
         applying={applying}
         openCount={openCount}

@@ -84,8 +84,13 @@ async function buildMediaResourceBlock(media: LlmMediaInput): Promise<AcpResourc
 function textFromContent(content: unknown): string {
   if (Array.isArray(content)) {
     return content
-      .map((item) => (item && typeof item === "object" ? (item as Record<string, unknown>) : undefined))
-      .filter((rec): rec is Record<string, unknown> => rec?.type === "text" && typeof rec.text === "string")
+      .map((item) =>
+        item && typeof item === "object" ? (item as Record<string, unknown>) : undefined,
+      )
+      .filter(
+        (rec): rec is Record<string, unknown> =>
+          rec?.type === "text" && typeof rec.text === "string",
+      )
       .map((rec) => rec.text as string)
       .join("");
   }
@@ -97,17 +102,14 @@ function textFromContent(content: unknown): string {
 }
 
 function extractAcpChunkText(params: unknown): string {
-  const update = params && typeof params === "object" ? (params as Record<string, unknown>).update : undefined;
+  const update =
+    params && typeof params === "object" ? (params as Record<string, unknown>).update : undefined;
   if (!update || typeof update !== "object") return "";
   const rec = update as Record<string, unknown>;
   return rec.sessionUpdate === "agent_message_chunk" ? textFromContent(rec.content) : "";
 }
 
-function handleServerRequest(
-  state: AcpSessionState,
-  id: number | string,
-  method: string,
-): void {
+function handleServerRequest(state: AcpSessionState, id: number | string, method: string): void {
   if (method === "session/request_permission") {
     state.writeLine({
       jsonrpc: "2.0",
@@ -123,10 +125,7 @@ function handleServerRequest(
   });
 }
 
-function settlePendingResponse(
-  state: AcpSessionState,
-  msg: Record<string, unknown>,
-): void {
+function settlePendingResponse(state: AcpSessionState, msg: Record<string, unknown>): void {
   const entry = state.pending.get(msg.id as number);
   if (!entry) return;
   state.pending.delete(msg.id as number);
@@ -136,9 +135,8 @@ function settlePendingResponse(
     entry.reject(new Error(`agy acp error: ${message}`));
     return;
   }
-  const result = msg.result && typeof msg.result === "object"
-    ? (msg.result as Record<string, unknown>)
-    : {};
+  const result =
+    msg.result && typeof msg.result === "object" ? (msg.result as Record<string, unknown>) : {};
   entry.resolve(result);
 }
 

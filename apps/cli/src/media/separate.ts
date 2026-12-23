@@ -19,21 +19,19 @@ export function separateArgs(
   const faststart = FASTSTART_EXTS.has(silentExt);
   const videoArgs = [
     "-y",
-    "-i", video,
-    "-map", "0:v:0",
-    "-c:v", "copy",
+    "-i",
+    video,
+    "-map",
+    "0:v:0",
+    "-c:v",
+    "copy",
     "-an",
-    "-avoid_negative_ts", "make_zero",
+    "-avoid_negative_ts",
+    "make_zero",
     ...(faststart ? ["-movflags", "+faststart"] : []),
     silentOut,
   ];
-  const audioArgs = [
-    "-y",
-    "-i", video,
-    "-vn",
-    "-b:a", "320k",
-    audioOut,
-  ];
+  const audioArgs = ["-y", "-i", video, "-vn", "-b:a", "320k", audioOut];
   return { videoArgs, audioArgs };
 }
 

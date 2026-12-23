@@ -59,7 +59,9 @@ export async function runMotionStill(
   outPath?: string,
 ): Promise<string> {
   const scene = await loadMotionScene(specPath);
-  const target = outPath ? resolve(outPath) : defaultOutPath(specPath, `-${timeSec.toFixed(2)}s.png`);
+  const target = outPath
+    ? resolve(outPath)
+    : defaultOutPath(specPath, `-${timeSec.toFixed(2)}s.png`);
   await writeFile(target, rasterizeMotionPng(scene, timeSec));
   return target;
 }

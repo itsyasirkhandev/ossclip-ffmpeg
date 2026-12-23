@@ -1,10 +1,10 @@
 # Phase 1 — findings from the first real produced render
 
 > **Status 2026-07-26: all six sections fixed** (see the commit that touches this line; 70 tests green, golden fixture re-rendered and frame-verified).
-> §1 FlowDiagram: fit-to-width single row (font scales 26–44px with content), arrow+chip are one flex item, arrows enter *after* their chip. §2 captions never hidden — every layout reserves a caption band. §3 `MAX_SCENE_SEC = 5` in assembly. §4 StatCard/RuleCard default to `video-top`, prompt states the face-large policy, and `normalizeBeatSheet` deterministically demotes graphics beyond floor(N/2) (sparing hook + payoff). §5 TitleCard skips a title contained in `emphasis`, and the schema `.describe()`s steer the LLM. §6 `SAFE_AREA`/`SAFE_RECT` in `stage.ts`; all graphic slots + caption bands clamped inside and property-tested against overlap; caption lines split at scene boundaries with holds clamped, so a line can never carry one layout's anchor into another (the collision seen on the StatCard).
+> §1 FlowDiagram: fit-to-width single row (font scales 26–44px with content), arrow+chip are one flex item, arrows enter _after_ their chip. §2 captions never hidden — every layout reserves a caption band. §3 `MAX_SCENE_SEC = 5` in assembly. §4 StatCard/RuleCard default to `video-top`, prompt states the face-large policy, and `normalizeBeatSheet` deterministically demotes graphics beyond floor(N/2) (sparing hook + payoff). §5 TitleCard skips a title contained in `emphasis`, and the schema `.describe()`s steer the LLM. §6 `SAFE_AREA`/`SAFE_RECT` in `stage.ts`; all graphic slots + caption bands clamped inside and property-tested against overlap; caption lines split at scene boundaries with holds clamped, so a line can never carry one layout's anchor into another (the collision seen on the StatCard).
 > Deferred, still open: the `--safe-area <preset>` CLI flag (the constant is single-source but not yet configurable per render), and deriving the caption band from live occupancy rather than per-layout hand-tuned anchors (the anchors satisfy the §6b property tests; full derivation can come with editable layers in Phase 2). The `startSec`/`endSec` debug mirror on `production.json` also remains open.
 
-*First end-to-end `--produce --llm claude-cli` run on real footage (68 s portrait take, macOS, whisper `base.en`). The pipeline works: 7 scenes planned from 9 moments, all 5 layouts exercised, audio continuous across every transition, real numbers lifted from the take. These are the defects that run exposed, worst first, plus one new requirement (§6).*
+_First end-to-end `--produce --llm claude-cli` run on real footage (68 s portrait take, macOS, whisper `base.en`). The pipeline works: 7 scenes planned from 9 moments, all 5 layouts exercised, audio continuous across every transition, real numbers lifted from the take. These are the defects that run exposed, worst first, plus one new requirement (§6)._
 
 The comparison frames (and the design notes they informed, `BRAINSTORM.md`) were working materials local to the author's machine and are not distributed with this repo. The produced frames referenced below came from `ffmpeg -ss <t>` on the render.
 
@@ -12,7 +12,7 @@ The comparison frames (and the design notes they informed, `BRAINSTORM.md`) were
 
 At `fontSize: 44` with `flexWrap: "wrap"` (`packages/scenes/src/components/FlowDiagram.tsx:49`) three chips plus arrows overflow 1080 px: "1 AGENT → 1 LANE →" fills row one and "1 DOD" wraps to row two, leaving a **dangling arrow pointing at nothing**. The diagram also occupied the frame alone for 10.8 s with the speaker gone entirely.
 
-Fix: no wrapping. Fit-to-width (scale the font/gap down until the row fits, floor ~28 px), or switch to a vertical stack with downward arrows past 3 nodes. Arrows must be rendered *between* nodes, never trailing.
+Fix: no wrapping. Fit-to-width (scale the font/gap down until the row fits, floor ~28 px), or switch to a vertical stack with downward arrows past 3 nodes. Arrows must be rendered _between_ nodes, never trailing.
 
 ## 2. Captions are hidden for ~85% of the video
 
@@ -36,7 +36,7 @@ Fix in two places: state a layout-mix policy in the beat-sheet prompt (`packages
 
 The producer emitted `title: "861%"` and `emphasis: "861%"`; `TitleCard.tsx:40-55` renders both unconditionally, so "861%" appeared huge and then again small directly beneath it.
 
-Fix: skip `title` when it equals (or is contained in) `emphasis`, and make the schema/prompt state that `emphasis` is the *number pulled out of* the title, not a duplicate of it.
+Fix: skip `title` when it equals (or is contained in) `emphasis`, and make the schema/prompt state that `emphasis` is the _number pulled out of_ the title, not a duplicate of it.
 
 ## 6. NEW REQUIREMENT — platform safe areas, and captions must not collide
 
@@ -44,16 +44,16 @@ Two related constraints, neither currently modelled anywhere:
 
 **a) Platform chrome.** Reels/TikTok/Shorts overlay their own UI on the video: a top strip (status/search/tabs), a bottom band (username, caption, audio ticker), and a right-hand action rail (like/comment/share/profile). Anything clipyk draws in those regions is covered by the app. Conservative union to adopt as the default safe area, as fractions of the 1080×1920 frame:
 
-| Edge | Inset | What sits there |
-|---|---|---|
-| top | 0.12 | status bar, "Following / For You" tabs |
-| bottom | 0.22 | username, caption, audio ticker, progress bar |
-| right | 0.16 | like / comment / share / profile rail |
-| left | 0.04 | breathing room only |
+| Edge   | Inset | What sits there                               |
+| ------ | ----- | --------------------------------------------- |
+| top    | 0.12  | status bar, "Following / For You" tabs        |
+| bottom | 0.22  | username, caption, audio ticker, progress bar |
+| right  | 0.16  | like / comment / share / profile rail         |
+| left   | 0.04  | breathing room only                           |
 
 Make it a named constant (e.g. `SAFE_AREA` in `stage.ts`) with a `--safe-area <preset>` escape hatch (`reels` | `tiktok` | `youtube-shorts` | `none`) — someone exporting for a landing page wants the full frame. **Every** caption line and every graphic slot must be clamped inside it; the video slot itself may still bleed full-frame (it is fine for the face to sit under the chrome, it is not fine for text to).
 
-**b) Captions must use free space, never overlap.** Today the caption anchor is a single hardcoded fraction per layout, so it can land on the face or on a card. The caption slot should be *derived* from the frame's current occupancy: given the active layout's video and graphic rects intersected with the safe area, place captions in the largest remaining free band, and only then fall back to the default lower-third position.
+**b) Captions must use free space, never overlap.** Today the caption anchor is a single hardcoded fraction per layout, so it can land on the face or on a card. The caption slot should be _derived_ from the frame's current occupancy: given the active layout's video and graphic rects intersected with the safe area, place captions in the largest remaining free band, and only then fall back to the default lower-third position.
 
 - `full-bleed` → below the face, above the bottom inset.
 - `video-top` → in the gap between the video block and the graphic, or under the graphic if that band is taller.
@@ -61,7 +61,7 @@ Make it a named constant (e.g. `SAFE_AREA` in `stage.ts`) with a `--safe-area <p
 - `graphic-only` → in whatever band the graphic does not use (this layout should reserve one).
 - `blurred-behind` → the graphic is centred, so captions go below it, inside the bottom inset.
 
-Because the video slot eases between layouts over `LAYOUT_TRANSITION_SEC`, the caption slot should be resolved per line from the *settled* layout at that line's start (as it is today), not animated — a caption sliding mid-word reads as a bug.
+Because the video slot eases between layouts over `LAYOUT_TRANSITION_SEC`, the caption slot should be resolved per line from the _settled_ layout at that line's start (as it is today), not animated — a caption sliding mid-word reads as a bug.
 
 Worth property-testing: for every layout, the resolved caption rect intersects neither the graphic rect nor the safe-area insets.
 
@@ -70,11 +70,11 @@ Worth property-testing: for every layout, the resolved caption rect intersects n
 # Round 2 — after the fixes (fresh plan, real footage, 2026-07-27)
 
 > **Status 2026-07-26: §7–§11 fixed** (71 tests green, typecheck clean, golden fixture re-rendered and frame-verified).
-> §7+§8 the floor(N/2) count cap is gone — `normalizeBeatSheet` now schedules against a single **coverage budget** (`GRAPHICS_COVERAGE_TARGET = 0.45` × runtime, with each survivor costed at `min(momentDuration, MAX_SCENE_SEC)` — the same 5 s constant assembly clamps with, now exported from `assemble.ts`, so the two limits can no longer stack). When over budget it demotes the candidate whose removal opens the *smallest* gap between its surviving neighbours, so survivors stay spread across the timeline instead of the middle hollowing out; hook and payoff are always spared. §9 same-kind adjacency makes a candidate maximally demotable during budgeting, and a separate variety pass demotes the later of any adjacent same-kind pair even within budget (the earlier if the later is the payoff; never the hook). The prompt states the coverage (40–50%, no >~10 s gap) and variety (never the same component twice in a row) policies instead of the old hard cap. Both behaviours are unit-tested (`producer.test.ts`).
-> §10 FlowDiagram and TerminalMock both run in the golden fixture (`fixtures/scenes.json`) and frame-verify: FlowDiagram renders one fitted row with arrows *between* chips and none dangling; TerminalMock renders both windows inside the safe area with the caption in its free band — §1 can be called closed.
+> §7+§8 the floor(N/2) count cap is gone — `normalizeBeatSheet` now schedules against a single **coverage budget** (`GRAPHICS_COVERAGE_TARGET = 0.45` × runtime, with each survivor costed at `min(momentDuration, MAX_SCENE_SEC)` — the same 5 s constant assembly clamps with, now exported from `assemble.ts`, so the two limits can no longer stack). When over budget it demotes the candidate whose removal opens the _smallest_ gap between its surviving neighbours, so survivors stay spread across the timeline instead of the middle hollowing out; hook and payoff are always spared. §9 same-kind adjacency makes a candidate maximally demotable during budgeting, and a separate variety pass demotes the later of any adjacent same-kind pair even within budget (the earlier if the later is the payoff; never the hook). The prompt states the coverage (40–50%, no >~10 s gap) and variety (never the same component twice in a row) policies instead of the old hard cap. Both behaviours are unit-tested (`producer.test.ts`).
+> §10 FlowDiagram and TerminalMock both run in the golden fixture (`fixtures/scenes.json`) and frame-verify: FlowDiagram renders one fitted row with arrows _between_ chips and none dangling; TerminalMock renders both windows inside the safe area with the caption in its free band — §1 can be called closed.
 > §11 the video slot now carries an `objectPosY` crop bias (0 = top of source): `video-top` 0.12, pip/graphic-only bubble 0.22, full-bleed/blurred-behind 0.5, lerped through layout transitions and applied via `object-position` on the EDL video, so a short band shows the speaker's head, not their torso. Needs one confirming look on real footage (the fixture is a synthetic pattern), but the top-of-source bias is visible in the fixture render.
 
-*Same 68 s take, cache cleared so the new prompt and the deterministic demotion actually ran. All six items above verify as fixed on the render: captions visible on `video-top`, `blurred-behind` and full-bleed; every cue capped at 5.0 s; both StatCards on `video-top` with the face large; "861%" printed once; nothing textual below ~78% or in the right rail; no caption/graphic collisions in any sampled frame. The demotion logged itself honestly (`⚠ moment 6: demoted RuleCard to "none" (graphics cap 4)`).*
+_Same 68 s take, cache cleared so the new prompt and the deterministic demotion actually ran. All six items above verify as fixed on the render: captions visible on `video-top`, `blurred-behind` and full-bleed; every cue capped at 5.0 s; both StatCards on `video-top` with the face large; "861%" printed once; nothing textual below ~78% or in the right rail; no caption/graphic collisions in any sampled frame. The demotion logged itself honestly (`⚠ moment 6: demoted RuleCard to "none" (graphics cap 4)`)._
 
 **The tuning overcorrected.** Graphic coverage went 85% → **28%**.
 
@@ -96,7 +96,7 @@ Fix: make the cap target **coverage**, not moment count — aim for graphics on 
 
 ## 8. A 36-second graphic drought
 
-Between 26.8 s and 63.4 s nothing but talking head — more than half the video, failing the same "pattern interrupt every 3–6 s" rule (BRAINSTORM §4.5) that §3 set out to fix. The demotion drops *whichever moments come last in the overshoot list* (`beats.ts:100-105`), and here that removed moments 4 and 6 — exactly the middle.
+Between 26.8 s and 63.4 s nothing but talking head — more than half the video, failing the same "pattern interrupt every 3–6 s" rule (BRAINSTORM §4.5) that §3 set out to fix. The demotion drops _whichever moments come last in the overshoot list_ (`beats.ts:100-105`), and here that removed moments 4 and 6 — exactly the middle.
 
 Fix: when demoting, keep the survivors **spread across the timeline**. Sort candidates by position and drop so the remaining graphics stay roughly evenly spaced (or explicitly protect the largest gap), instead of dropping by list order. The existing carve-outs for hook and payoff are right; the middle needs the same care.
 
@@ -122,12 +122,12 @@ Fix: the video slot needs a crop bias, not just a rect — bias the source crop 
 
 > **Status 2026-07-27: §12–§16 addressed** (94 tests green, typecheck clean, golden fixture re-rendered and frame-verified).
 > §12 `flowLayout()` is a pure exported function: fit-to-width for a row, and when the row can't fit at the 26px floor the diagram becomes a **vertical stack with downward arrows** — wrapping is impossible (`nowrap` in both modes). The width model was also a real culprit and got fixed: 0.62em/char underestimated uppercase 900-weight (+letter-spacing), which is exactly why v3 wrapped at a size the math said fits; it is now a conservative 0.78em/char. The golden fixture's FlowDiagram uses 4×~15-char labels (renders as a stack) and a unit test pins the v3 copy ("1 AGENT / 1 DIR / 1 DONE BAR") to a fitting single row.
-> §13 implemented the measured version, not the constant: `measureFace()` in core samples 9 frames via ffmpeg (raw grayscale), runs the **pico** face detector (~150-line MIT-licensed pure-JS runtime ported from picojs; pretrained cascade vendored in `packages/core/assets/facefinder`, also MIT), takes the median box across frames (≥3 detections required), and caches `face.json` in the workdir. The stage derives every slot's `objectPosY` from the face box so the face center sits ~42% down the band — chin in, headroom above — lerped through transitions; the fallback when no face is found is an assumed selfie framing (center 38% down). The port was verified against the original pico.js on a real photo: identical box, 5/5 frames. One unit note: "bias 0.05–0.08" below is in "amount above center" terms; in CSS `object-position` terms that is ≈0.30–0.35, which is what the face derivation produces for a face ~40% down the source — a raw `objectPosY` of 0.06 would have pushed the crop *further* from the mouth.
+> §13 implemented the measured version, not the constant: `measureFace()` in core samples 9 frames via ffmpeg (raw grayscale), runs the **pico** face detector (~150-line MIT-licensed pure-JS runtime ported from picojs; pretrained cascade vendored in `packages/core/assets/facefinder`, also MIT), takes the median box across frames (≥3 detections required), and caches `face.json` in the workdir. The stage derives every slot's `objectPosY` from the face box so the face center sits ~42% down the band — chin in, headroom above — lerped through transitions; the fallback when no face is found is an assumed selfie framing (center 38% down). The port was verified against the original pico.js on a real photo: identical box, 5/5 frames. One unit note: "bias 0.05–0.08" below is in "amount above center" terms; in CSS `object-position` terms that is ≈0.30–0.35, which is what the face derivation produces for a face ~40% down the source — a raw `objectPosY` of 0.06 would have pushed the crop _further_ from the mouth.
 > §14 the props prompt now has hard GROUNDING rules (labels reuse the slice's nouns; number alone or the suggested copy when no noun exists; unfamiliar proper nouns treated as probable mishearings, never promoted to names) and the beat-sheet prompt carries the ASR warning too. `checkGrounding()` post-checks label-ish props (Stat/Title/Rule/Flow/Strike/Screenshot fields — chat/terminal copy is stylized by design) and flags tokens the take never says, printed at produce time and appended to `report.txt`. Whisper default is now `small.en` (README documents the model choice + download). Still open from §14: a transcript-repair pass that corrects the caption text itself.
 > §15 `buildZoomPlan()` derives phrase boundaries from caption-word gaps ≥250 ms (merged under 1.6 s, subdivided over 4.5 s so long stretches still breathe, metronome fallback with no captions) and alternates 1.00↔1.08 with cosine easing — continuous by construction, unit-tested for range/continuity/coverage. `VideoStage` applies it damped by the slot state itself — `opacity × (1 − 0.6·cornerRadius)` — so it fades out exactly as `graphic-only` fades the bubble and stays gentle on the pip, continuously through transitions. It multiplies with the cut-driven punch-in rather than fighting it.
 > §16 `ChatMockProps.keyword` marks the CTA word (schema-described so the producer sets it plainly); the component quote-and-caps it in messages (absorbing quotes the LLM already wrote), and the caption track does the same when the spoken word matches — `ctaKeyword` flows through render props. The fixture chat exercises it (`"UMS"`).
 
-*Same 68 s take, cache cleared. The scheduling work landed:*
+_Same 68 s take, cache cleared. The scheduling work landed:_
 
 ```
  0.2– 5.2s  StatCard            video-top
@@ -139,13 +139,13 @@ Fix: the video slot needs a crop bias, not just a rect — bias the source crop 
         29.2s / 67.8s = 43% coverage · longest gap 12.4s · 0 adjacent repeats
 ```
 
-| | v2 | v3 |
-|---|---|---|
-| Coverage | 28% | **43%** |
-| Scenes | 4 | **6** |
-| Longest drought | 36 s | **12.4 s** |
-| Adjacent repeats | 1 | **0** |
-| Distinct components | 3 | **6** |
+|                     | v2   | v3         |
+| ------------------- | ---- | ---------- |
+| Coverage            | 28%  | **43%**    |
+| Scenes              | 4    | **6**      |
+| Longest drought     | 36 s | **12.4 s** |
+| Adjacent repeats    | 1    | **0**      |
+| Distinct components | 3    | **6**      |
 
 §7–§9 are closed. `RuleCard` on `video-top` now reads like the reference. What follows is what the real footage still exposes, plus two additions to the reel grammar.
 
@@ -211,16 +211,16 @@ Also applies to the caption track when the speaker says the keyword in the payof
 # Round 4 — after §12–§16 (clean run: `small.en` re-transcribe, face measured, fresh plan, 2026-07-27)
 
 > **Status 2026-07-27: §17–§21 addressed** (152 tests green, typecheck clean, offline `--llm mock` run and golden fixture both re-verified).
-> **§17 + §21 are one fix: repair the transcript once, up front.** A new pass (`packages/core/src/producer/repair.ts`) asks the provider for a sparse diff of mishearings, and one repaired transcript then feeds captions, the producer *and* the grounding check — so the check can no longer call a correct repair an invention, and a graphic can no longer disagree with the caption beneath it. The pass is strict, as agreed: a proposal is applied only if it quotes the span correctly, spans ≤4 words, changes word count by ≤1, keeps length within 2×, and **sounds like** what it replaces (`phonetics.ts` — a consonant skeleton plus an onset test; the onset is what separates a repair from a rewrite, since resegmentation drags a genuine "coach and"→"code churn" down to ~0.4 similarity, right where an unrelated noun sits). Everything refused is logged with its reason. Word timings are treated as measurements: an unchanged token count keeps the ASR's own boundaries, and only a count change splits a span. `reconcileCopy()` then catches the residue §21 reported — a label word that sounds like, but isn't spelled like, a word spoken under it corrects the caption — with guards against rewriting inflections ("SHIP" for "shipped") or words the speaker genuinely says elsewhere.
+> **§17 + §21 are one fix: repair the transcript once, up front.** A new pass (`packages/core/src/producer/repair.ts`) asks the provider for a sparse diff of mishearings, and one repaired transcript then feeds captions, the producer _and_ the grounding check — so the check can no longer call a correct repair an invention, and a graphic can no longer disagree with the caption beneath it. The pass is strict, as agreed: a proposal is applied only if it quotes the span correctly, spans ≤4 words, changes word count by ≤1, keeps length within 2×, and **sounds like** what it replaces (`phonetics.ts` — a consonant skeleton plus an onset test; the onset is what separates a repair from a rewrite, since resegmentation drags a genuine "coach and"→"code churn" down to ~0.4 similarity, right where an unrelated noun sits). Everything refused is logged with its reason. Word timings are treated as measurements: an unchanged token count keeps the ASR's own boundaries, and only a count change splits a span. `reconcileCopy()` then catches the residue §21 reported — a label word that sounds like, but isn't spelled like, a word spoken under it corrects the caption — with guards against rewriting inflections ("SHIP" for "shipped") or words the speaker genuinely says elsewhere.
 > Placement is deliberate: **after** the cutlist, so the edit is identical whether or not an LLM ran, and `production.json` keeps the **raw** transcript (which `analysis` and `cutlist` index into) plus the repairs as a diff, so what was rendered stays reproducible without a second, unindexed truth.
 > No phonetic tolerance was added to `checkGrounding`, and that is deliberate. It was built, and it absolved the real hallucination: "CODECHUN REVENUE" reads as a repair of "code churn". Two mitigations pulling against each other is what produced §17 — so grounding stays exact-match and repair is the single fix. Consequence worth knowing: `--no-repair` brings §17's false positives back.
 > **§18** the root cause was the diagnosis being right and the remedy being aimed at the wrong signal. `analysis.silences` cannot carry phrase breaks — `silencedetect` runs with a 0.35 s floor while real breaths are 120–300 ms — so driving off it would have logged `acoustic` while still pacing uniformly. `analyze()` now derives **`breaths`** from the 100 ms RMS series already measured for threshold derivation (runs ≥120 ms below speech − 10 dB): 8 breaths vs 4 silences on the 18 s fixture, and no extra ffmpeg pass. Reversals land at each pause's **midpoint**, where the eased curve is momentarily still; caption line starts subdivide anything longer than `maxPhraseSec`; the metronome remains only as a **reported** fallback (`▸ zoom: acoustic (N phrase boundaries)`). Tests use contiguous stamps — the fixture's synthetic transcript has real gaps, which is exactly why this looked fine there.
-> **§19** `objectPosYFor` now models the **head**, not the detector's box: expanded 0.35× upward, then placed by a feasible interval (crown below the band top, chin above its bottom) instead of one tuned anchor. Margins are derived from `ZOOM_MAX_SCALE`, because the §15 zoom eats 3.0% off the top and 4.4% off the bottom at its peak and would otherwise silently undo this fix while the geometry tests passed. Honest limitation: on `video-top` (0.42 of frame height) a typical selfie head does **not** fit, so the interval is usually empty and the rule reduces to *keep the chin, lose some crown* — the right trade per §13, but the crop is a choice, not a solution. Property-tested across centres 0.25–0.55 and sizes 0.15–0.40.
-> **§20** repeats now vary **layout**, not component (a component swap is an editorial call a lookup table shouldn't make). `SCENE_REGISTRY` gains `altLayouts`, property-tested never to move a component into a *shorter* graphic slot — components size their type against their default slot, so a smaller one would re-open §1/§12. Three components already sit in the tallest slot and therefore have no alternate. `--force-component <Id>` exercises a component the producer never picks, applied after normalization so the coverage/variety passes can't demote it to nothing, and folded into the scene cache key.
+> **§19** `objectPosYFor` now models the **head**, not the detector's box: expanded 0.35× upward, then placed by a feasible interval (crown below the band top, chin above its bottom) instead of one tuned anchor. Margins are derived from `ZOOM_MAX_SCALE`, because the §15 zoom eats 3.0% off the top and 4.4% off the bottom at its peak and would otherwise silently undo this fix while the geometry tests passed. Honest limitation: on `video-top` (0.42 of frame height) a typical selfie head does **not** fit, so the interval is usually empty and the rule reduces to _keep the chin, lose some crown_ — the right trade per §13, but the crop is a choice, not a solution. Property-tested across centres 0.25–0.55 and sizes 0.15–0.40.
+> **§20** repeats now vary **layout**, not component (a component swap is an editorial call a lookup table shouldn't make). `SCENE_REGISTRY` gains `altLayouts`, property-tested never to move a component into a _shorter_ graphic slot — components size their type against their default slot, so a smaller one would re-open §1/§12. Three components already sit in the tallest slot and therefore have no alternate. `--force-component <Id>` exercises a component the producer never picks, applied after normalization so the coverage/variety passes can't demote it to nothing, and folded into the scene cache key.
 > Also: `--whisper-model` for A/B'ing `base.en` vs `small.en` vs `medium.en` on one clip (§17 asked for this; the default stays `small.en`), and the scene cache key now hashes the transcript **text** rather than its word count — a repair leaves the count identical and would otherwise silently reuse a stale plan.
 > Still open from §14b: nothing repairs a mishearing the model doesn't propose. And §19's crop plus §17/§21's repairs need a real take and a real provider to confirm — the fixture can only exercise the no-face and no-repair paths.
 
-*Whole workdir deleted first, so nothing was cached: new model, new face measurement, new plan.*
+_Whole workdir deleted first, so nothing was cached: new model, new face measurement, new plan._
 
 ```
  0.2– 5.2s  StatCard            video-top
@@ -236,7 +236,7 @@ Also applies to the caption track when the speaker says the keyword in the payof
 
 ## 17. The grounding check now punishes the model for repairing ASR — §14a and §14b are in conflict
 
-`small.en` transcribed "code churn" as **"coach and"** — *further from the truth than `base.en`'s "CodeChun"*. The producer nevertheless inferred the right phrase from context and wrote a correct label. `checkGrounding` then flagged it:
+`small.en` transcribed "code churn" as **"coach and"** — _further from the truth than `base.en`'s "CodeChun"_. The producer nevertheless inferred the right phrase from context and wrote a correct label. `checkGrounding` then flagged it:
 
 ```
 ⚠ grounding: StatCard scene-0 label "code" — not in the take
@@ -248,8 +248,8 @@ The two §14 mitigations pull in opposite directions: the prompt tells the model
 Fix, in rough order of preference:
 
 1. **Ground against a repaired transcript, not the raw one.** If a transcript-repair pass exists (still open from §14b), the check compares against its output and the conflict disappears — repair becomes the single source of truth for both captions and grounding.
-2. **Phonetic tolerance.** A flagged token that is a near-homophone of transcript text (Soundex/Metaphone/edit-distance on the surrounding window) is a *repair*, not an invention — report it as `repaired:` at most, not a warning. "churn" vs "and"/"chun" and "code" vs "coach" both land there.
-3. Failing both, have the producer emit the transcript span it grounded each label in, and check *that* rather than guessing by token membership.
+2. **Phonetic tolerance.** A flagged token that is a near-homophone of transcript text (Soundex/Metaphone/edit-distance on the surrounding window) is a _repair_, not an invention — report it as `repaired:` at most, not a warning. "churn" vs "and"/"chun" and "code" vs "coach" both land there.
+3. Failing both, have the producer emit the transcript span it grounded each label in, and check _that_ rather than guessing by token membership.
 
 Separately: **the `small.en` bump did not deliver.** It is worth re-testing `base.en` vs `small.en` vs `medium.en` on this one clip and keeping whichever actually gets the phrase right, rather than assuming bigger is better. A model that produces "coach and" is not an improvement over one that produces "CodeChun" — both are wrong, but the second at least preserves the consonants a repair pass could work from.
 
@@ -261,16 +261,16 @@ Root cause is a bug we have already diagnosed once: whisper's `-ml 1` word stamp
 
 Fix: drive phrase boundaries from data that actually exists in this pipeline —
 
-- **caption line boundaries** (75 of them this run; they are already grouped at ≤3 words / ≤1.2 s, which *is* a phrase), or
+- **caption line boundaries** (75 of them this run; they are already grouped at ≤3 words / ≤1.2 s, which _is_ a phrase), or
 - **`analysis.cuttable`** — acoustically measured, already computed, and independent of whisper's stamp behaviour.
 
 Worth a guard so this cannot regress silently: if the metronome fallback is chosen, log it (`▸ zoom: metronome fallback (no phrase boundaries found)`). A silent fallback is why this looked fine in the fixture.
 
 ## 19. §13 crop clips the crown — the detected box is not the head
 
-The mouth is in shot now, but the top of the head is cut mid-forehead (`video-top` at t≈36 s). pico's box bounds the **face** — eyes, nose, mouth — and excludes hair and skull, so centring *that box* at 42 % of the band seats the whole head too low.
+The mouth is in shot now, but the top of the head is cut mid-forehead (`video-top` at t≈36 s). pico's box bounds the **face** — eyes, nose, mouth — and excludes hair and skull, so centring _that box_ at 42 % of the band seats the whole head too low.
 
-Fix: expand the measured box upward by ~0.3–0.4 × its height (a head extends roughly that far above the face box) before deriving `objectPosY`, or equivalently target the *expanded* box's center rather than the face box's. This is a one-line adjustment to a measured number, not a return to hand-tuned constants.
+Fix: expand the measured box upward by ~0.3–0.4 × its height (a head extends roughly that far above the face box) before deriving `objectPosY`, or equivalently target the _expanded_ box's center rather than the face box's. This is a one-line adjustment to a measured number, not a return to hand-tuned constants.
 
 ## 20. Minor — `RuleCard` twice, and `FlowDiagram` still unexercised
 
@@ -290,7 +290,7 @@ Fix: expand the measured box upward by ~0.3–0.4 × its height (a head extends 
 > **§25 decided: the tight `video-top` crop is the house style.** No geometry change. Chin and mouth stay in, the crop cuts into the hair, which is normal framing for the format — and it keeps the graphic slot at h: 0.24 for the fill work to use. The alternative (a 0.50 band) would have cost a third of the graphic slot's height.
 > **§24 remains open by design**: FlowDiagram's long-copy stack is still fixture-verified only. `--force-component FlowDiagram` forces the component but not long copy, so this closes on a real take whose content needs it.
 
-*Workdir deleted, `small.en`, repair on, fresh plan.*
+_Workdir deleted, `small.en`, repair on, fresh plan._
 
 ```
  0.2– 5.2s  StatCard            video-top
@@ -316,9 +316,9 @@ Grounding warnings fell 5 → 3 and the survivors ("hidden", "cost", "build") ar
 
 `ctaDisplay` (`packages/scenes/src/CaptionTrack.tsx:23-26`) matches the keyword by **text, anywhere in the video**. "agents" occurs 9 times in this take's captions — at 6.3 s, 30.3 s, 34.8 s, 44.9 s, 59.1 s, 65.3 s the speaker is simply using the word — and every one of them renders as `"AGENTS"`.
 
-That inverts the meaning. Quoting marks *the thing you type in the comments*; applying it to ordinary speech makes the video look like it is shouting a brand name, and it devalues the one moment that matters. In the reference the treatment appears **only** at the call-to-action.
+That inverts the meaning. Quoting marks _the thing you type in the comments_; applying it to ordinary speech makes the video look like it is shouting a brand name, and it devalues the one moment that matters. In the reference the treatment appears **only** at the call-to-action.
 
-Fix: scope the treatment by **time, not text**. The keyword is styled only inside the CTA moment's window — the cue that carries the CTA (`ChatMock` today, any future CTA card) — and everywhere else the caption renders the word plainly. The producer already marks the keyword; it should also mark *which moment is the ask*, or the CTA cue's own `startSec`/`endSec` can define the window. Inside the `ChatMock` component itself the quoting is correct and should stay.
+Fix: scope the treatment by **time, not text**. The keyword is styled only inside the CTA moment's window — the cue that carries the CTA (`ChatMock` today, any future CTA card) — and everywhere else the caption renders the word plainly. The producer already marks the keyword; it should also mark _which moment is the ask_, or the CTA cue's own `startSec`/`endSec` can define the window. Inside the `ChatMock` component itself the quoting is correct and should stay.
 
 ## 23. `graphic-only` (and the graphic slot generally) wastes most of the frame
 
@@ -350,7 +350,7 @@ Per the §19 work: at `h: 0.42` a typical selfie head does not fit, so the rule 
 > **§31** `<out>.cover.jpg` renders as a separate still via a new `cover` composition, with `--cover <path>` and `--no-cover`. The frame is chosen by scoring sampled frames on face-present (weighted highest — a cover without the speaker is the wrong cover), sharpness (variance of Laplacian, which rejects motion blur) and earliness. Banner text comes from a new `coverText` on the beat sheet, so no extra LLM call. **Your grid catch drove the geometry**: `COVER_GRID_SAFE` models the profile grid's centre-square crop, and because it is tighter top-and-bottom while `SAFE_AREA` is tighter on the right, neither contains the other — cover text uses `COVER_TEXT_RECT`, their intersection, and the banner centres inside it rather than sitting flush against the crop edge.
 > **Not built: `--cover-in-video`.** Prepending a card means either offsetting every span, cue, caption and zoom segment inside the composition, or concatenating a still with silent audio in ffmpeg afterwards. Both are real work with real A/V-sync risk for the option you explicitly did not recommend, so I left it out rather than ship it fragile. "Eyes open" in frame selection is also not implemented — pico gives a face box with no eye state, and a landmark model is not worth the dependency for one thumbnail; `--cover <path>` is the escape hatch if a blink lands.
 
-*A different take entirely: different speaker framing, different room, different audio, and — importantly — **already an edited reel with burned-in text**.*
+_A different take entirely: different speaker framing, different room, different audio, and — importantly — **already an edited reel with burned-in text**._
 
 ```
  0.1– 5.1s  StatCard            video-top
@@ -386,13 +386,13 @@ Fix: treat the line as an unbreakable unit like `FlowDiagram`'s row — scale to
 
 Two things in the same frame (user-supplied, t≈29 s):
 
-**a) Bleed.** `"AGENTS"` fills its white bubble edge to edge with the quotes touching the boundary, and the dark bubble beneath renders "link sent 🔗" overflowing its rounded rect. The fit work bounded the *slot*; it did not bound text inside a component's own bubble geometry. Bubbles need internal padding as a hard constraint — text box = bubble minus padding, and the type scales to that, not to the slot.
+**a) Bleed.** `"AGENTS"` fills its white bubble edge to edge with the quotes touching the boundary, and the dark bubble beneath renders "link sent 🔗" overflowing its rounded rect. The fit work bounded the _slot_; it did not bound text inside a component's own bubble geometry. Bubbles need internal padding as a hard constraint — text box = bubble minus padding, and the type scales to that, not to the slot.
 
-**b) The second bubble is noise.** When the ask is *comment "X" to get the link*, the screen should show **just `"X"`** — a single bubble with the keyword. The "link sent 🔗" reply is invented reassurance for something that has not happened, it competes with the keyword for attention, and it is not in the reference. Change `ChatMock`'s CTA usage to a single-bubble form (keyword only); keep the multi-message form available for non-CTA conversational scenes.
+**b) The second bubble is noise.** When the ask is _comment "X" to get the link_, the screen should show **just `"X"`** — a single bubble with the keyword. The "link sent 🔗" reply is invented reassurance for something that has not happened, it competes with the keyword for attention, and it is not in the reference. Change `ChatMock`'s CTA usage to a single-bubble form (keyword only); keep the multi-message form available for non-CTA conversational scenes.
 
 ## 29. Short clips get proportionally starved
 
-35 % coverage from 3 scenes on a 32 s take, one of them only 2.2 s. The coverage budget is a percentage, so a short take yields few graphics *and* the `MIN_SCENE_SEC`/gap rules eat into what is left. Short-form is exactly where density matters most.
+35 % coverage from 3 scenes on a 32 s take, one of them only 2.2 s. The coverage budget is a percentage, so a short take yields few graphics _and_ the `MIN_SCENE_SEC`/gap rules eat into what is left. Short-form is exactly where density matters most.
 
 Fix: a floor for short takes — e.g. target `max(45 % of runtime, 4 scenes)` under ~45 s, and do not let a surviving scene fall below ~3 s.
 
@@ -416,7 +416,7 @@ Spec:
 - **Frame choice:** pick from the take automatically — prefer a frame inside the first ~20 %, with a detected face, eyes open, good sharpness (variance of Laplacian) and no motion blur. Fall back to the first face frame.
 - **Text:** the beat sheet's `hook`, shortened to ≤ 9 words by the producer (it already writes the hook; add a `coverText` field rather than a new LLM call).
 - **Styling:** reuse the existing theme tokens and the `TitleCard` banner treatment so the cover and the video look like one system.
-- **Critical geometry:** the Instagram *grid* crops covers to a centre square/4:5. Text must sit inside the **central square** of the 1080×1920 frame or it is cut off in the profile grid — this is a different safe area from `SAFE_AREA`, and both apply.
+- **Critical geometry:** the Instagram _grid_ crops covers to a centre square/4:5. Text must sit inside the **central square** of the 1080×1920 frame or it is cut off in the profile grid — this is a different safe area from `SAFE_AREA`, and both apply.
 - Offer `--cover-in-video` as an opt-in for anyone who does want a 2 s burned-in card, but default it off.
 
 ---
@@ -426,6 +426,7 @@ Spec:
 > **Status 2026-07-27: §32–§35 addressed, plus token/cost accounting and an aspect-ratio generalization pass** (249 tests green, typecheck clean, three fixtures re-verified, covers frame-checked).
 >
 > **§32 — detection rebuilt, and neither cause was the discriminator everyone suspected.** A reproduction of the clip was built as a fixture (`fixtures/edited-reel.mp4`, now in `scripts/make-fixture.mjs`) and instrumented, and the measurements settled it:
+>
 > 1. **A burned-in title is TRANSIENT.** It ran 6 s of 12 s, and the detector demanded a band be busy in half of ALL sampled frames — so a title occupying a third of the runtime was voted out by the frames it was never in. Regions are now **time-scoped** (`startSec`/`endSec`), which is both the fix and the more honest model: a title only conflicts with the scenes that share its window. `routeAroundSourceText` and the caption anchoring both filter through `regionsDuring` first.
 > 2. **The edge threshold sat inside the background noise.** Measured on that clip: the title band scores `edge 0.345`, every other band `0.021–0.069`. The old cut at `0.055` ran straight through that noise band — which is what made the golden fixture false-positive, and the bimodality gate added to suppress it then got the blame for suppressing real text too.
 >
@@ -441,13 +442,14 @@ Spec:
 > **NEW §36 — token and cost accounting, surfaced in the output.** Every provider now records one `LlmUsage` per call (tokens, model, wall-clock) into `provider.usage`; pricing lives in one place (`producer/usage.ts`) rather than in four providers. The console prints one line and `report.txt` gets a per-call-type breakdown; both also land in `usage.json`. Two honesty rules are enforced in code and tested: **tokens a provider reports are marked exact, anything derived from text length is marked `(est)`**, and **a model with no known price is reported with tokens and NO cost guess**, naming the model and pointing at the `pricing` override in `~/.clipyk/config.json`. The `claude-cli` path — what a Claude Max subscriber actually runs — reports the CLI's own `total_cost_usd` as an **equivalent**, `billed: false`: the plan pays, but the number still says how much work the generation represents. A self-repair retry counts as a second call, because the tokens were spent. An offline `--llm mock` run says "no charge (offline provider)" rather than implying a subscription absorbed it.
 >
 > **Generalization pass ("works on a variety of tasks").** Three places assumed the v1 target — a 9:16 phone take — outright:
+>
 > - `objectPosYFor` computed the displayed height as `slotW × 1920/1080`, i.e. as if every source were 9:16. `FaceCrop` now carries an optional `sourceAspect`, and `cover` is modelled properly: a portrait source spills vertically (unchanged), a **landscape source is height-constrained** and has no vertical bias to apply.
 > - …so a new `objectPosXFor` takes over there, biasing horizontally toward the measured `centerXFrac`. A 16:9 webcam take in a vertical slot loses ~70% of its width, and centring that blindly can crop the speaker out of their own video. Both omitted fields reproduce today's behaviour exactly, which is pinned by a test.
 > - Source-text detection scaled every frame into a fixed 240×426 box. Aspect is preserved now (`scale=240:-2`): all three signals are geometric, and squeezing a 16:9 frame into a portrait box narrows every run — which is the shape of text. On the landscape fixture the verdicts happen to match either way, but the stroke score for plain colour bars reads **0.65 stretched vs 0.20 aspect-preserved** against a 0.25 threshold, i.e. the stretch was quietly neutralizing one of the three gates.
 >
 > **Not addressed:** §32's fallback suggestions (OCR pass, auto-enabling `--source-is-edited` by resolution/bitrate) — the heuristic detector now fires on the clip it was built for, so neither is needed yet. The "print a hint when zero regions are found" idea is superseded: `source-text.json` now carries per-band debug scores for every sample.
 
-*Same 720×1280 clip with the burned-in title, clean workdir.*
+_Same 720×1280 clip with the burned-in title, clean workdir._
 
 **Improved:** §29's floor gave 4 scenes instead of 3 on this 32 s take, grounding warnings dropped to zero, and the repair caught "code with SM" → "Code with Ahsan" again. §31's cover pipeline produced a file: `cover from 0.3s (face, sharpness 835)`, banner inside the centre-square crop zone, themed correctly.
 
@@ -473,7 +475,7 @@ So the defect is **detection sensitivity only**. The bimodality discriminator ad
 Suggested direction:
 
 - Debug against this clip specifically: log per-band edge density and bimodality scores so the thresholds can be set from real numbers rather than guessed. The clip is the ideal fixture — obvious text, known location, and a known false-positive source to keep failing.
-- Separate the two signals rather than AND-ing them at fixed thresholds: text is *locally* bimodal in a **horizontally continuous band with sharp vertical stroke edges and interior gaps*, colour bars are bimodal but have no stroke structure. Stroke-width variance is the classic discriminator (SWT) and is cheap on a downscaled frame.
+- Separate the two signals rather than AND-ing them at fixed thresholds: text is _locally_ bimodal in a *_horizontally continuous band with sharp vertical stroke edges and interior gaps_, colour bars are bimodal but have no stroke structure. Stroke-width variance is the classic discriminator (SWT) and is cheap on a downscaled frame.
 - Failing that, prefer a light OCR pass over hand-rolled heuristics; the cost is one pass over ~12 sampled frames, cached like `face.json`.
 - Until it fires, consider defaulting `--source-is-edited` **on** when the source resolution/bitrate suggests a downloaded reel rather than camera output — or at minimum print a hint when zero regions are found, so silence isn't mistaken for "no text".
 
@@ -501,16 +503,16 @@ Fix: make `coverText` its own field with a hard word cap stated in the schema `.
 
 ## 36. The crop sliced the source's title — and the earlier diagnosis was wrong
 
-**Correction first:** Round 7 reported that detection "fires on scenery and misses the title". That was wrong, and the mistake was mine — I read the title's position off the *rendered* frame, where `video-top` crops from ~12% and pushes it to the top edge. In the SOURCE it sits at y 13–24%, and the detector reported y 17–25% @ 0–3s. **Detection was right all along.**
+**Correction first:** Round 7 reported that detection "fires on scenery and misses the title". That was wrong, and the mistake was mine — I read the title's position off the _rendered_ frame, where `video-top` crops from ~12% and pushes it to the top edge. In the SOURCE it sits at y 13–24%, and the detector reported y 17–25% @ 0–3s. **Detection was right all along.**
 
 The real defect was downstream: `objectPosYFor` positioned the crop window purely from the face, so nothing stopped its edge landing halfway through the source's own title box. The window ran 14.9–56.9% of the source while the title box started at ~12.5% — sliced along its top edge, exactly as rendered.
 
 Two fixes, both measured rather than guessed:
 
 - **`avoidSlicingText` in `stage.ts`.** A window that would cut a text band is nudged to either exclude the band or contain it whole, whichever moves the framing less — and **any shift that would push the chin out of frame is discarded**, so this cannot quietly re-open §13. `layoutSlots` and `videoSlotAt` thread the bands through, time-scoped, so the constraint only applies while the text is actually up.
-- **Regions are padded by one band.** Detection localises *glyphs*; the plate behind them runs past the last row of type, and it is the plate a crop visibly slices (glyphs at 17–25%, box from ~12.5%). One band is the detector's own resolution, so this claims no more precision than the measurement has. Padding happens **after** merging, or it would fuse regions the evidence kept apart.
+- **Regions are padded by one band.** Detection localises _glyphs_; the plate behind them runs past the last row of type, and it is the plate a crop visibly slices (glyphs at 17–25%, box from ~12.5%). One band is the detector's own resolution, so this claims no more precision than the measurement has. Padding happens **after** merging, or it would fuse regions the evidence kept apart.
 
-Result on the real reel: the source title is now excluded from the video slot entirely and clipyk's StatCard owns the messaging, with the face framing unchanged. A test pins the premise (the unadjusted crop *does* slice that clip's title) so the fix cannot silently rot.
+Result on the real reel: the source title is now excluded from the video slot entirely and clipyk's StatCard owns the messaging, with the face framing unchanged. A test pins the premise (the unadjusted crop _does_ slice that clip's title) so the fix cannot silently rot.
 
 Also fixed while in there: regions were produced in **source** time and consumed as **output** time — identical only while nothing is cut. They are now mapped through the TimeMap, and a region whose window is entirely removed drops with it.
 
@@ -518,14 +520,14 @@ Also fixed while in there: regions were produced in **source** time and consumed
 
 `llm: 6 calls · 269,818 in / 3,884 out · ~$1.71` on a 32 s clip — ~45k input per call against a ~600-word transcript. Measured directly with `claude -p`:
 
-| what | cache_write | cache_read | cost |
-|---|---|---|---|
-| trivial prompt, default flags | 28,562 | 15,185 | $0.29 |
-| `--system-prompt` + `--strict-mcp-config` | 25,668 | 0 | $0.26 |
-| identical prefix, immediately repeated | 0 | 40,098 | **$0.02** |
-| Sonnet / Haiku, same trivial prompt | — | — | $0.20 / **$0.04** |
+| what                                      | cache_write | cache_read | cost              |
+| ----------------------------------------- | ----------- | ---------- | ----------------- |
+| trivial prompt, default flags             | 28,562      | 15,185     | $0.29             |
+| `--system-prompt` + `--strict-mcp-config` | 25,668      | 0          | $0.26             |
+| identical prefix, immediately repeated    | 0           | 40,098     | **$0.02**         |
+| Sonnet / Haiku, same trivial prompt       | —           | —          | $0.20 / **$0.04** |
 
-So it is the Claude Code harness prefix — system prompt, tool definitions, project context — re-sent per invocation, with clipyk's own prompt a rounding error. Prompt trimming does nothing (`--allowed-tools ""` made it *worse*); a separate CLI invocation cannot reuse the previous one's cache. **The levers are call count and model tier.**
+So it is the Claude Code harness prefix — system prompt, tool definitions, project context — re-sent per invocation, with clipyk's own prompt a rounding error. Prompt trimming does nothing (`--allowed-tools ""` made it _worse_); a separate CLI invocation cannot reuse the previous one's cache. **The levers are call count and model tier.**
 
 Fixed by batching: one `scene_props_batch` call covers every graphic moment, each entry validated separately on the way out so a malformed one simply isn't returned and that moment alone falls back to its own call. Isolation is unchanged — the batch is a fast path, never a new failure mode — and a single graphic moment skips batching entirely.
 
@@ -538,7 +540,7 @@ The usage line now names the cached share, because a bare "270k in" reads like a
 
 ## 38. Model tiering — and the call it turned out NOT to apply to
 
-Each call now declares a `tier` (`editorial` | `mechanical`) and a `TieredProvider` routes it. A wrapper rather than a flag inside each provider, so providers stay dumb about policy and two of *different* kinds compose — which is what would let a subscription CLI do the editorial call while a metered flash model does the rest. `--llm-fast-model` overrides the per-provider default; `same` opts out. The fast defaults are same-family siblings (`claude-haiku-4-5`, `gemini-2.5-flash`), so tiering changes cost without also changing who you are talking to.
+Each call now declares a `tier` (`editorial` | `mechanical`) and a `TieredProvider` routes it. A wrapper rather than a flag inside each provider, so providers stay dumb about policy and two of _different_ kinds compose — which is what would let a subscription CLI do the editorial call while a metered flash model does the rest. `--llm-fast-model` overrides the per-provider default; `same` opts out. The fast defaults are same-family siblings (`claude-haiku-4-5`, `gemini-2.5-flash`), so tiering changes cost without also changing who you are talking to.
 
 **Then measuring it moved one call back.** With repair on the small model, the repair pass returned **zero repairs** on the reel where the large model recovers `"code with SM" → "Code with Ahsan"` every single run. Deciding what a person actually said is semantic work, not schema-filling, and it is the gate that keeps a mishearing off the screen (§17) — the wrong place to save $0.20. Repair is tagged `editorial` with that reasoning in the code, so nobody "optimises" it back.
 
@@ -552,7 +554,7 @@ final (repair=editorial) 3 calls · ~$0.85 · 1 grounding warning · repair ✓
 
 Cumulative against where §37 started: **6 calls / $1.71 → 3 calls / $0.85.**
 
-**Next provider to exercise: Gemini via Antigravity.** The seam is ready — `--llm gemini --llm-model <id> --llm-fast-model <id>` — and `DEFAULT_FAST_MODEL.gemini` is `gemini-2.5-flash` only because that is a model id this code can verify. A newer flash id should be passed explicitly rather than assumed here; if Antigravity is to be driven as a *CLI* (the way `claude-cli` rides the Claude subscription) that is a new provider implementing the same three-method seam, and `ClaudeCliProvider` is the template — envelope parse, one self-repair retry, usage recorded per attempt.
+**Next provider to exercise: Gemini via Antigravity.** The seam is ready — `--llm gemini --llm-model <id> --llm-fast-model <id>` — and `DEFAULT_FAST_MODEL.gemini` is `gemini-2.5-flash` only because that is a model id this code can verify. A newer flash id should be passed explicitly rather than assumed here; if Antigravity is to be driven as a _CLI_ (the way `claude-cli` rides the Claude subscription) that is a new provider implementing the same three-method seam, and `ClaudeCliProvider` is the template — envelope parse, one self-repair retry, usage recorded per attempt.
 
 ## Not defects, noted
 
@@ -565,7 +567,7 @@ Cumulative against where §37 started: **6 calls / $1.71 → 3 calls / $0.85.**
 
 # Round 9 — first real editing session (`5 ClaudeCode.v8`, 2026-07-29)
 
-*Author driving `clipyk edit` on `~/Downloads/.clipyk/5 ClaudeCode-07fbd090` for the first time. Seven items, all found by hand in ten minutes of use — none by a test.*
+_Author driving `clipyk edit` on `~/Downloads/.clipyk/5 ClaudeCode-07fbd090` for the first time. Seven items, all found by hand in ten minutes of use — none by a test._
 
 **Planned, not fixed:** [`docs/superpowers/plans/2026-07-29-editor-playback-and-captions.md`](./superpowers/plans/2026-07-29-editor-playback-and-captions.md).
 
@@ -585,7 +587,7 @@ It is two `<span>` labels with no handler, so every seek has to aim at a scene b
 
 ## 42. The safe area is invisible while dragging
 
-`SAFE_AREA` is top 12% / bottom 22% / right 16% / left 4%. An element dragged under the chrome looks like it vanished. Show the outline faintly *during a drag only*, from the exported constant rather than a copy.
+`SAFE_AREA` is top 12% / bottom 22% / right 16% / left 4%. An element dragged under the chrome looks like it vanished. Show the outline faintly _during a drag only_, from the exported constant rather than a copy.
 
 ## 43. Every numeric inspector field rejects decimals
 
@@ -607,9 +609,9 @@ Captions are DERIVED (`buildCaptionLines` over the repaired transcript through t
 
 # Round 12 — a landscape source, and text that does not fit (`Agents in 2026`, 2026-07-31)
 
-*Status (remote session, same date): §46–§49 fixed. §46 — `estimateMinWidthPx` gains RuleCard and TitleCard longest-word cases, so `fitScale`'s width cap binds (pinned on the real scene-4 props). §47 — element boxes grew four corner handles (radial drag = uniform scale, one rounded patch per gesture) and the panel a scale slider; number fields stay as the precision fallback. §48 — fields are `type=text inputMode=decimal`: comma decimals commit, display rounds to 3 decimals, and every drag commit rounds at the source. §49 — the element inline input is deleted; the panel's TEXT field covers the array-backed ids via `buildArrayPatch`/`elementTextOf`, caption double-click kept. The Render button's title now states it replays the last completed produce. 491 unit tests, 17 e2e green.*
+_Status (remote session, same date): §46–§49 fixed. §46 — `estimateMinWidthPx` gains RuleCard and TitleCard longest-word cases, so `fitScale`'s width cap binds (pinned on the real scene-4 props). §47 — element boxes grew four corner handles (radial drag = uniform scale, one rounded patch per gesture) and the panel a scale slider; number fields stay as the precision fallback. §48 — fields are `type=text inputMode=decimal`: comma decimals commit, display rounds to 3 decimals, and every drag commit rounds at the source. §49 — the element inline input is deleted; the panel's TEXT field covers the array-backed ids via `buildArrayPatch`/`elementTextOf`, caption double-click kept. The Render button's title now states it replays the last completed produce. 491 unit tests, 17 e2e green._
 
-*First run against a LANDSCAPE source: 1920×1080, 12m21s, 2396 words, Gemini as the producer (~$0.10 for beats + props). Two full runs of the same take, one cover and one contain, plus the author editing the workdir by hand while the second rendered.*
+_First run against a LANDSCAPE source: 1920×1080, 12m21s, 2396 words, Gemini as the producer (~$0.10 for beats + props). Two full runs of the same take, one cover and one contain, plus the author editing the workdir by hand while the second rendered._
 
 **Shipped this round:** `--source-fit contain` — a landscape source rendered whole instead of cover-cropped. Measured reason: cover-cropping 16:9 into 9:16 displays the picture 3413px wide and keeps 1080 of them, **32% of the width**, with the head filling the frame top to bottom. Round 10 had quietly made that worse — plain takes are `full-bleed` and takes cover most of the timeline, so a landscape source spent most of its runtime in the one layout that ruins it.
 
@@ -652,9 +654,9 @@ To investigate before removing anything: the panel's TEXT field only covers prop
 
 # Round 13 — the layout dropdown and the silent render (`Agents in 2026`, 2026-07-28)
 
-*Status (remote session, same date): §50 and §51 fixed. §50 — `graphicSlotFor` is the one slot resolver (SceneLayer and the Inspector both draw from it); full-bleed falls back to `FULL_BLEED_GRAPHIC_SLOT`, and a layout override drops a rect `routeAroundSourceText` baked for the OLD layout. A sweep e2e switches a ChatMock through every layout and asserts the graphic keeps a footprint. §51 — the status endpoint stamps `startedAt`; the panel grew a spinner, an elapsed clock, a progress bar parsed from the render's own `NN%` lines, and pinned provider/cost lines. 509 unit tests, 19 e2e green.*
+_Status (remote session, same date): §50 and §51 fixed. §50 — `graphicSlotFor` is the one slot resolver (SceneLayer and the Inspector both draw from it); full-bleed falls back to `FULL_BLEED_GRAPHIC_SLOT`, and a layout override drops a rect `routeAroundSourceText` baked for the OLD layout. A sweep e2e switches a ChatMock through every layout and asserts the graphic keeps a footprint. §51 — the status endpoint stamps `startedAt`; the panel grew a spinner, an elapsed clock, a progress bar parsed from the render's own `NN%` lines, and pinned provider/cost lines. 509 unit tests, 19 e2e green._
 
-*Two reports from the author's session editing the `Agents in 2026` contain workdir by hand, sent with screenshots rather than logged as a round.*
+_Two reports from the author's session editing the `Agents in 2026` contain workdir by hand, sent with screenshots rather than logged as a round._
 
 ## 50. Switching a scene's layout away from blurred-behind hides the graphic
 
@@ -672,9 +674,9 @@ Everything asked for was already IN the stream — `produce` prints `▸ produci
 
 # Round 14 — asked-for features: timeline zoom, and the bubble's shape (2026-07-28)
 
-*Status (remote session, same date): both shipped. §52 — a per-scene `pip` override (roundness 0–1, x/y placement) resolved inside `videoSlotAt` so the morph eases toward the bubble the user placed; Inspector grows a PiP section when the resolved layout is `pip-bubble`. §53 — the timeline zooms 1–16× (buttons + ctrl/cmd-wheel about the cursor) inside a horizontal scroller; every existing gesture self-calibrates because the drag math always divided by the track's own width. 525 unit tests, 21 e2e green.*
+_Status (remote session, same date): both shipped. §52 — a per-scene `pip` override (roundness 0–1, x/y placement) resolved inside `videoSlotAt` so the morph eases toward the bubble the user placed; Inspector grows a PiP section when the resolved layout is `pip-bubble`. §53 — the timeline zooms 1–16× (buttons + ctrl/cmd-wheel about the cursor) inside a horizontal scroller; every existing gesture self-calibrates because the drag math always divided by the track's own width. 525 unit tests, 21 e2e green._
 
-*Feature requests, not defects — asked for directly, with the author's own scope guard: the product is solid, don't overengineer.*
+_Feature requests, not defects — asked for directly, with the author's own scope guard: the product is solid, don't overengineer._
 
 ## 52. NEW FEATURE — pip bubble roundness and placement
 
@@ -686,11 +688,11 @@ Asked for: the usual video-editor zoom, horizontal scroll, easier dragging. The 
 
 # Round 15 — landscape layouts, a preview worth looking at, and caption editing that works (2026-07-28)
 
-*Status (remote session, same date): all six items of `docs/superpowers/plans/2026-08-01-editor-round-15-landscape-layouts-and-caption-editing.md` shipped — see that document for the requirements and per-item diagnosis; its checkboxes are ticked with implementation notes. Summary: §54 — `lower-third` and `split-left`/`split-right`, frame-aware in BOTH aspects (the split axis follows the frame's long edge), `landscapeLayout` remapping the vertical splits to `split-left`; verified by frame-extracting a real render of all three. §57 — the caption double-click resolved through the `elementBelow` walk instead of a bare `elementFromPoint`; mechanism confirmed by reverting the fix and watching the new small-preview landscape e2e fail (the Player's transport strip owns the caption band on a short preview). §55 — the preview sizes from the container (the 380px constant is gone), and view zoom works by resizing the Player inside the scrolling stage area, so `getScale()` stays authoritative and a view gesture (ctrl/cmd-wheel, Alt/middle-drag) can never write an override. §56 — `captionY` per scene, hand-set wins over the avoidance chain, with the cheap §56b: one "Apply to all scenes" fan-out in one undo step. §58 — the timeline pages by a viewport width when a live gesture reaches the scroller's edge; block/edge drags were converted to content-space deltas so the drag continues across the page. §59 — a transcript panel (search, click-to-jump, double-click 1:1 retype through the existing caption override), plus a latent bug fixed on the way: re-editing an already-edited word stored the live text as the `was` guard and the merge dropped the edit — `captionEditWas` keeps the guard anchored to the base. 544 unit tests, 28 e2e (a landscape project runs serialized after main against the same server, its workdir re-shaped per request).*
+_Status (remote session, same date): all six items of `docs/superpowers/plans/2026-08-01-editor-round-15-landscape-layouts-and-caption-editing.md` shipped — see that document for the requirements and per-item diagnosis; its checkboxes are ticked with implementation notes. Summary: §54 — `lower-third` and `split-left`/`split-right`, frame-aware in BOTH aspects (the split axis follows the frame's long edge), `landscapeLayout` remapping the vertical splits to `split-left`; verified by frame-extracting a real render of all three. §57 — the caption double-click resolved through the `elementBelow` walk instead of a bare `elementFromPoint`; mechanism confirmed by reverting the fix and watching the new small-preview landscape e2e fail (the Player's transport strip owns the caption band on a short preview). §55 — the preview sizes from the container (the 380px constant is gone), and view zoom works by resizing the Player inside the scrolling stage area, so `getScale()` stays authoritative and a view gesture (ctrl/cmd-wheel, Alt/middle-drag) can never write an override. §56 — `captionY` per scene, hand-set wins over the avoidance chain, with the cheap §56b: one "Apply to all scenes" fan-out in one undo step. §58 — the timeline pages by a viewport width when a live gesture reaches the scroller's edge; block/edge drags were converted to content-space deltas so the drag continues across the page. §59 — a transcript panel (search, click-to-jump, double-click 1:1 retype through the existing caption override), plus a latent bug fixed on the way: re-editing an already-edited word stored the live text as the `was` guard and the merge dropped the edit — `captionEditWas` keeps the guard anchored to the base. 544 unit tests, 28 e2e (a landscape project runs serialized after main against the same server, its workdir re-shaped per request)._
 
 # Round 16 — the render you can walk away from, and an editor that answers the keyboard (2026-07-28)
 
-*Status (remote session, same date): all six asks shipped. 553 unit tests, 33 e2e.*
+_Status (remote session, same date): all six asks shipped. 553 unit tests, 33 e2e._
 
 ## 60. A refresh orphaned a running render
 
@@ -769,6 +771,7 @@ The provider keys are the one thing clipyk takes from the environment rather tha
 Asked which projects had used Gemini and which Claude, two of five workdirs could not answer: `usage.json` read `records: []` and `report.txt` had no `llm` block at all. Cause: both files describe ONE run and are rewritten every run, and a fully-cached re-run legitimately makes zero calls — so the accounting of the run that actually did the planning was overwritten with an empty one. Only `command.json` (R11, so absent from older workdirs) still carried the `--llm` flag.
 
 Three fixes, all in the same direction — provenance travels with the artefact:
+
 - **`usage.json` is append-only.** It grows a `runs` history, one entry per run with its own provider, models, `cached` flag, records and totals. The top-level `records`/`totals` now hold the last run THAT MADE CALLS rather than simply the last run, so every existing reader keeps working and stops being lied to. A pre-§78 file is a valid input: it becomes the history's first record instead of an error.
 - **`production.json` carries a `producer` stamp** — provider, models (editorial first, so the tiering is visible), `cached`, timestamp — beside the scenes it explains.
 - **`report.txt` names the provider on a cached run** (`llm: no calls this run — planned by gemini (…), reused from the workdir cache`) instead of falling silent.
@@ -781,7 +784,7 @@ A cached run inherits both the provider and the models it is reusing, so a re-ru
 
 # Round 17 — an editor that opens on nothing, and the everyday verbs done properly (2026-07-29)
 
-*Status (remote session, same date): all eight asks shipped. 588 unit tests, 45 e2e.*
+_Status (remote session, same date): all eight asks shipped. 588 unit tests, 45 e2e._
 
 ## 80. Undo had no partner
 
@@ -815,7 +818,7 @@ On the request's other half — dropping side-panel controls now that dragging w
 
 # Round 18 — launch hygiene: what has to be true before strangers read this repo (2026-07-29)
 
-*From the OSS strategy audit (plan: `docs/superpowers/plans/2026-08-02-oss-launch-hygiene-and-highlight-selection.md`). Not features — the work of making the repo publishable under the author's real name. The repo was verified PRIVATE before the §86 purge, so the purge is an erasure, not a mitigation.*
+_From the OSS strategy audit (plan: `docs/superpowers/plans/2026-08-02-oss-launch-hygiene-and-highlight-selection.md`). Not features — the work of making the repo publishable under the author's real name. The repo was verified PRIVATE before the §86 purge, so the purge is an erasure, not a mitigation._
 
 ## 86. The working materials could not ship
 
@@ -851,7 +854,7 @@ Writing them surfaced a real one: the first full macOS run failed `§69-71` (pla
 
 # Round 19 — `--clip`: long-form in, one short out (2026-07-29)
 
-*§89 option A, built per `docs/superpowers/plans/2026-08-03-clip-highlight-selection.md` with the author's two decisions in: sentence snapping at ±20% of the target, one clip only.*
+_§89 option A, built per `docs/superpowers/plans/2026-08-03-clip-highlight-selection.md` with the author's two decisions in: sentence snapping at ±20% of the target, one clip only._
 
 ## 93. `--clip <seconds>` — produce only the best window
 
@@ -867,7 +870,7 @@ Exercised end to end on a synthetic 10-minute source with an injected 1200-word 
 
 # Round 20 — the first real landscape run talks back (2026-07-29)
 
-*Feedback from producing a real 16:9 promo (`Upwork Promo`, 1:05 via `--clip 60` on a 5:21 take) plus a mid-run field failure. §94–§97 from the author's editor session; §98 from the run's own console.*
+_Feedback from producing a real 16:9 promo (`Upwork Promo`, 1:05 via `--clip 60` on a 5:21 take) plus a mid-run field failure. §94–§97 from the author's editor session; §98 from the run's own console._
 
 ## 94. Nothing catered for contrast — now the over-video band does
 
@@ -891,7 +894,7 @@ Field failure on the first real long-form run: `transcript repair unavailable: U
 
 # Round 21 — second pass on the real promo (2026-07-29)
 
-*Seven items from continued editing of the Upwork promo. §99–§103 are editor behaviour, §104–§105 product honesty.*
+_Seven items from continued editing of the Upwork promo. §99–§103 are editor behaviour, §104–§105 product honesty._
 
 ## 99. The scrub belongs on the input
 
@@ -920,6 +923,7 @@ Two real traps: ⌥+arrows did NOTHING with no selection (the walk had no entry 
 ## 105. The standard honesty line
 
 "AI can make mistakes. The cut, captions and graphics are generated — review before publishing." — in the editor's side panel (always, LLM run or not: the cut and captions are machine-derived either way), at the end of every report.txt, in the README, and on the docs site.
+
 ## 106. A failed repair pass cached itself as "nothing to repair"
 
 Found while re-running the Upwork promo to verify §98. The §98 fixes were correct, and the re-run still skipped repair entirely — because the FAILED run had written its empty result to `repairs-<key>.json`. `repairTranscript` fails soft by design (a dead provider yields zero repairs, never a failed render), and zero repairs on disk is indistinguishable from "this take needed none": every later run read `[]`, reported `repairs cached (0)`, and never called the provider again. The failure was permanent and un-retryable short of deleting the file by hand — the same shape as §78, an artefact describing a state other than the one it was produced under.
@@ -1009,23 +1013,23 @@ const durationInFrames = Math.max(1, Math.round((line.end - line.start) * fps));
 
 Two independent roundings. The last frame is `round(start·fps) + round(duration·fps)`, which is not `round(end·fps)` — when the start rounds down and the duration rounds up, the window reaches one frame past its end and lands on the next window's first frame. For the pair above: `round(45.25×30) = 1358`, `round(0.75×30) = 23`, last frame 1380; the next line's `from` is `round(46.0×30) = 1380`. Both drew on frame 1380.
 
-**8 of that render's 76 caption transitions collided.** Only 3 were visible, and the reason is the interesting part: those 3 straddled a scene-cue boundary, so the two lines resolved to *different* anchors and stacked at different heights. The other 5 overlapped exactly and read as a one-frame bold flash — present in every render clipyk has ever produced, and invisible. Earlier 3-scene renders of the identical source looked clean at the same timestamp because they had fewer cue boundaries, not because they had fewer collisions. A latent per-boundary defect gets more *exposed* as scene counts rise, which is a trap waiting for the §116 floor.
+**8 of that render's 76 caption transitions collided.** Only 3 were visible, and the reason is the interesting part: those 3 straddled a scene-cue boundary, so the two lines resolved to _different_ anchors and stacked at different heights. The other 5 overlapped exactly and read as a one-frame bold flash — present in every render clipyk has ever produced, and invisible. Earlier 3-scene renders of the identical source looked clean at the same timestamp because they had fewer cue boundaries, not because they had fewer collisions. A latent per-boundary defect gets more _exposed_ as scene counts rise, which is a trap waiting for the §116 floor.
 
 The same idiom appeared at all three adjacent-`<Sequence>` sites, so all three are fixed, not just the reported one: captions (two lines), `SceneLayer` (**two graphics on screen**, the worst of the three) and `EdlVideo` (two video spans, plus a fade ramp measured against a length that was one frame long). The invariant now lives in one place, `frameWindow` in `packages/scenes/src/frames.ts`: **the end frame comes from the end time, never from a rounded duration.** Sub-frame windows still get one frame on purpose — a zero-length `<Sequence>` renders nothing, and a caption that never appears is worse than one that briefly shares a frame.
 
-Guarded by `packages/scenes/test/frames.test.ts`, which asserts the invariant against the verbatim 45.25/46.00/46.76 timings, all 77 real line spans, and a cross-fps sweep — and asserts that the *old* idiom collided on exactly 8 of those transitions, so the regression cannot quietly stop testing anything. Verified on a re-render of the same workdir: 45.97s, 46.00s and 46.03s now each carry one caption.
+Guarded by `packages/scenes/test/frames.test.ts`, which asserts the invariant against the verbatim 45.25/46.00/46.76 timings, all 77 real line spans, and a cross-fps sweep — and asserts that the _old_ idiom collided on exactly 8 of those transitions, so the regression cannot quietly stop testing anything. Verified on a re-render of the same workdir: 45.97s, 46.00s and 46.03s now each carry one caption.
 
 ## 117. `tar` on Windows is whichever tar PATH found first
 
 The first three-OS `setup-e2e` run: macOS green, Linux green, Windows failed both archives with `tar exited 128`. The model downloaded fine and its path was written to `config.json`, so the download and config halves were never in doubt — only extraction.
 
-`extractArchive` spawned a bare `tar`. On Windows that resolves through PATH, and any machine with Git for Windows installed — every GitHub runner, and most developer boxes — puts MSYS **GNU** tar ahead of the system bsdtar at `%SystemRoot%\System32\tar.exe`. GNU tar cannot read a zip; it exits 128. The §90 design note ("Windows 10+ ships tar.exe, which reads zip *and* tar.gz") was true about the OS and wrong about what `tar` means on a real box.
+`extractArchive` spawned a bare `tar`. On Windows that resolves through PATH, and any machine with Git for Windows installed — every GitHub runner, and most developer boxes — puts MSYS **GNU** tar ahead of the system bsdtar at `%SystemRoot%\System32\tar.exe`. GNU tar cannot read a zip; it exits 128. The §90 design note ("Windows 10+ ships tar.exe, which reads zip _and_ tar.gz") was true about the OS and wrong about what `tar` means on a real box.
 
-The fallback that existed for exactly this did not fire, which is the more instructive half. `Expand-Archive` was wired to the child's `error` event — that is ENOENT, "the binary isn't there". A binary that *is* there and exits nonzero takes the `exit` path, which rejected. So the recovery path was reachable only in the one scenario it was least needed for.
+The fallback that existed for exactly this did not fire, which is the more instructive half. `Expand-Archive` was wired to the child's `error` event — that is ENOENT, "the binary isn't there". A binary that _is_ there and exits nonzero takes the `exit` path, which rejected. So the recovery path was reachable only in the one scenario it was least needed for.
 
-Now: on win32 the system bsdtar is tried by **absolute path first**, then bare `tar`, then `Expand-Archive` for zips — and a candidate failing for *any* reason (spawn error or nonzero exit) falls through to the next rather than throwing. `tarCandidates` is pure over an injected platform and env so the ordering is unit-tested without a Windows box.
+Now: on win32 the system bsdtar is tried by **absolute path first**, then bare `tar`, then `Expand-Archive` for zips — and a candidate failing for _any_ reason (spawn error or nonzero exit) falls through to the next rather than throwing. `tarCandidates` is pure over an injected platform and env so the ordering is unit-tested without a Windows box.
 
-One bug inside the fix, caught by that test on the first run: the candidate path was built with `join`, which uses the *host* separator, so a Windows path assembled on macOS came out `C:\Windows/System32/tar.exe`. `win32.join` is the correct API when the platform is a parameter rather than the environment.
+One bug inside the fix, caught by that test on the first run: the candidate path was built with `join`, which uses the _host_ separator, so a Windows path assembled on macOS came out `C:\Windows/System32/tar.exe`. `win32.join` is the correct API when the platform is a parameter rather than the environment.
 
 Also fixed from the same run, in the workflow rather than the product: the end-to-end transcribe step passed a relative `sample.mp4`, and `pnpm --filter clipyk exec` runs with the cwd set to `apps/cli` — the identical cwd quirk `env.ts` documents for `.env` lookup. Linux's `setup` step had in fact fully succeeded; only the step verifying it was wrong.
 
@@ -1041,13 +1045,13 @@ Three limits were stacked:
 2. **The prompt steered away from density.** The COVERAGE line said graphics "spend their whole moment against that budget, so **be selective**". §114 made every graphic hold its full moment and repriced the budget accordingly — and the prompt's advice for living within that reprice was to plan fewer graphics rather than shorter ones.
 3. **`moments` was capped at 12.** With the mandated alternation between graphic and "none" moments, twelve moments is a hard ceiling of ~six graphics at any length. A five-feature take needs seven graphic beats — hook, five features, payoff — and therefore ~14 moments. **The schema cap was binding before the coverage budget ever was.**
 
-Fixed at all three: the cap is 24; the prompt asks for shorter moments rather than fewer when the target is high; and the user prompt now states an explicit count. The count comes from `graphicsTarget` — the larger of runtime density (one per 9s, the density the prompt's own "no stretch longer than ~10s" rule implies) and structure. Structure is free and deterministic: `countEnumeratedBeats` reads the take counting itself ("number one… number two", "first/second", "step 3"), counts *distinct* ordinals so a repeat doesn't inflate, and requires at least two so "first of all" isn't a list.
+Fixed at all three: the cap is 24; the prompt asks for shorter moments rather than fewer when the target is high; and the user prompt now states an explicit count. The count comes from `graphicsTarget` — the larger of runtime density (one per 9s, the density the prompt's own "no stretch longer than ~10s" rule implies) and structure. Structure is free and deterministic: `countEnumeratedBeats` reads the take counting itself ("number one… number two", "first/second", "step 3"), counts _distinct_ ordinals so a repeat doesn't inflate, and requires at least two so "first of all" isn't a list.
 
 **The floor was deliberately NOT extended above 45s**, against §116a's first instinct. A count floor that outranks the percentage at every length fights §114: more graphics × full spans exceeds 45%, the demote loop starts removing what the floor just required, and the two rules oscillate. It would also be aimed at the wrong failure — when the producer under-plans, that loop never runs, so no floor there could have helped. §29's short-take floor stands unchanged; above it the count lives in the prompt, and the scheduler's job is only to say when the result missed (§118b).
 
 Verified on the same 64s take, same model, fresh plan: **3 → 6 graphics**, with `scene-12` present — a beat the old cap made structurally impossible. 679 tests green, including the §7/§8/§114 ceiling tests, which still pass unchanged: the ceiling was never relaxed.
 
-**Deviation from §116b, stated plainly:** the shortfall is reported on the console with every other beat-sheet issue (`⚠ moment -1: graphics: 6 of 7 planned — the take enumerates 5 points`), not in `report.txt`. Putting it in the cut report would separate it from the issues it belongs with. If the report is where it is wanted, that is a small plumbing change, not a redesign. *(Closed in R26 — the report was where it was wanted.)*
+**Deviation from §116b, stated plainly:** the shortfall is reported on the console with every other beat-sheet issue (`⚠ moment -1: graphics: 6 of 7 planned — the take enumerates 5 points`), not in `report.txt`. Putting it in the cut report would separate it from the issues it belongs with. If the report is where it is wanted, that is a small plumbing change, not a redesign. _(Closed in R26 — the report was where it was wanted.)_
 
 # Round 26 — the accounting reaches the report, measured against the stated ask (2026-07-31)
 
@@ -1055,7 +1059,7 @@ Verified on the same 64s take, same model, fresh plan: **3 → 6 graphics**, wit
 
 The plumbing §118 deferred, plus one defect found while doing it.
 
-`report.txt` now carries the graphics accounting on every produced run — `graphics: 6 of 7 planned — the take enumerates 5 points`, followed by the scheduler's demotions — next to the cut justifications, where §116b always wanted it. The line prints whether or not the run under-delivered: a count that merely *meets* its target is also a fact worth one line in the artefact people forward. It survives cached re-runs the same way the provider stamp does (the §78 posture): the accounting and the beat-sheet issues are cached alongside the beat sheet, so a re-render's report keeps saying what was asked and delivered instead of silently dropping the section. A pre-§118b cache simply omits the section rather than guessing.
+`report.txt` now carries the graphics accounting on every produced run — `graphics: 6 of 7 planned — the take enumerates 5 points`, followed by the scheduler's demotions — next to the cut justifications, where §116b always wanted it. The line prints whether or not the run under-delivered: a count that merely _meets_ its target is also a fact worth one line in the artefact people forward. It survives cached re-runs the same way the provider stamp does (the §78 posture): the accounting and the beat-sheet issues are cached alongside the beat sheet, so a re-render's report keeps saying what was asked and delivered instead of silently dropping the section. A pre-§118b cache simply omits the section rather than guessing.
 
 The defect: the shortfall check measured against the wrong ask on `--clip` runs. `normalizeBeatSheet` derived its target from the transcript's own span — the FULL take — while the prompt had stated the clip-length target. A 5-minute source clipped to 60s would be measured against the span-derived cap of 12 when the model was asked for 7, reporting a shortfall the model never had; and the post-slice renormalization would then report it a second time. Now `generateBeatSheet` computes the ask once — the same number, from the same pure functions, that `buildBeatsUserPrompt` states — threads it into the check, and the pre-slice pass of a clip run skips the check entirely (the post-slice pass owns it). One formatter (`formatGraphicsAccounting`) builds the line for the console issue and the report alike, so the two can never disagree about the same run.
 
@@ -1069,7 +1073,7 @@ First real-footage run of a joined five-clip take ("What Is An Agent Loop", 85s)
 
 The camera wrote a **portrait** recording as a 3840×2160 stream plus a `rotation=90` display matrix. The displayed frame is 2160×3840 — **already 9:16, the exact target aspect, needing no crop at all.**
 
-`probe()` (`ingest.ts`) read `width`/`height` straight off `ffprobe -show_streams` and never looked at `side_data_list`, so the pipeline believed the source was landscape. But ffmpeg's *filter chain* auto-rotates, so every measurement taken through ffmpeg — cropdetect, face, the mezzanine — was already in the displayed space. Two orientations, one reconciliation:
+`probe()` (`ingest.ts`) read `width`/`height` straight off `ffprobe -show_streams` and never looked at `side_data_list`, so the pipeline believed the source was landscape. But ffmpeg's _filter chain_ auto-rotates, so every measurement taken through ffmpeg — cropdetect, face, the mezzanine — was already in the displayed space. Two orientations, one reconciliation:
 
 - cropdetect honestly reported `crop=2160:3840:0:0`: the full frame, no bars (verified — minimum column luma 103, where a real bar is ~0–16).
 - `stableContentRect` clamped that 3840-tall rect against a frame it believed was 2160 tall, and the union came out **2160×2160** — a square that was never on screen — logged as "source is letterboxed".
@@ -1083,19 +1087,19 @@ Second guard, at the place that produced the nonsense: `stableContentRect` now *
 
 ## 120. The source-text scan fired on the room, and shrank every graphic
 
-`scanSourceText` ran unconditionally; `--source-is-edited` only *added* assumed bands. On a raw take at a desk it read the background monitors as **45 bands** of "source text", and `placeInFreeBand` then moved and shrank every graphic to dodge them. The cost was not cosmetic:
+`scanSourceText` ran unconditionally; `--source-is-edited` only _added_ assumed bands. On a raw take at a desk it read the background monitors as **45 bands** of "source text", and `placeInFreeBand` then moved and shrank every graphic to dodge them. The cost was not cosmetic:
 
-| scene | authored slot h | routed to | consequence |
-| --- | --- | --- | --- |
-| BulletList | 0.36 | 0.15 | height budget 288px → font pinned at the 36px floor |
-| ScreenshotFrame | 0.36 | 0.25 | slid onto the speaker's face |
-| FlowDiagram | 0.54 | 0.27 | stack font 71 → 35 |
+| scene           | authored slot h | routed to | consequence                                         |
+| --------------- | --------------- | --------- | --------------------------------------------------- |
+| BulletList      | 0.36            | 0.15      | height budget 288px → font pinned at the 36px floor |
+| ScreenshotFrame | 0.36            | 0.25      | slid onto the speaker's face                        |
+| FlowDiagram     | 0.54            | 0.27      | stack font 71 → 35                                  |
 
 So the tiny bullets, the screenshot over the face and the tiny flow diagram were **one bug wearing three hats** — and none of them was a fit-contract bug, which is where the investigation would naturally have gone.
 
-The detector cannot tell burned-in *graphics* from text that is merely in the room, and only the user knows which they have. The scan is now behind `--source-is-edited`. Routing around a hazard pays only when there is a hazard.
+The detector cannot tell burned-in _graphics_ from text that is merely in the room, and only the user knows which they have. The scan is now behind `--source-is-edited`. Routing around a hazard pays only when there is a hazard.
 
-**Left open, deliberately, and pinned as a failing test:** routing never consults `layoutSlots(...).video`, so a dodging graphic can still land on a primary video slot. `blurred-behind`/`full-bleed`/`lower-third` intend that overlap; `video-top` and the splits author their graphic slot *clear* of the video, and routing violates it for all three. `source-fit.test.ts` asserts the separation holds today (it does) and uses `it.fails` to pin the violation — when routing is made video-aware the pinned test starts erroring, which is the reminder to promote it.
+**Left open, deliberately, and pinned as a failing test:** routing never consults `layoutSlots(...).video`, so a dodging graphic can still land on a primary video slot. `blurred-behind`/`full-bleed`/`lower-third` intend that overlap; `video-top` and the splits author their graphic slot _clear_ of the video, and routing violates it for all three. `source-fit.test.ts` asserts the separation holds today (it does) and uses `it.fails` to pin the violation — when routing is made video-aware the pinned test starts erroring, which is the reminder to promote it.
 
 ## 121. BulletList under-fills, and the reason is not tunable
 
@@ -1107,9 +1111,9 @@ The fill test that should have caught the under-fill did not exist — the gener
 
 ## 122. Blooper removal by spoken marker — the deterministic subset
 
-The take contained the pattern twice, unmistakably: a flubbed attempt, the word "blooper", another flubbed attempt, "blooper", then the good take. The marker *terminates* a bad attempt, so removal runs backwards from it to the start of the sentence it spoiled, and consecutive marked attempts collapse into one cut.
+The take contained the pattern twice, unmistakably: a flubbed attempt, the word "blooper", another flubbed attempt, "blooper", then the good take. The marker _terminates_ a bad attempt, so removal runs backwards from it to the start of the sentence it spoiled, and consecutive marked attempts collapse into one cut.
 
-`--blooper-marker <word>`, off unless given. Opt-in matters here: this very take says "the cases where you can say blooper", so an always-on default would eat real content in a video *about* bloopers.
+`--blooper-marker <word>`, off unless given. Opt-in matters here: this very take says "the cases where you can say blooper", so an always-on default would eat real content in a video _about_ bloopers.
 
 The authoring roadmap treats retake removal as inherently semantic and therefore as the thing that would end the guarantee that `buildCutlist` is a pure function of (raw transcript, analysis, duration, level). **A spoken marker is the third option that document did not consider** — not accepting a semantic stage, not approximating semantics deterministically, but letting the speaker supply the semantics at record time. The word is in the transcript or it is not. The spans arrive as an argument; `buildCutlist` stays pure.
 
@@ -1133,11 +1137,11 @@ This was logged in R26 as deserving its own round and deferred; it then blocked 
 
 Field report: a silent chunk visible near a scene around 0:32 of a 90.50s output (`anthropic-ci-compiler-03857547`, 122.33s → 90.50s, `--cleanup standard`). `production.json`'s `cutlist` pins it exactly: `{srcIn: 50.009125, srcOut: 50.379375, kind: "keep"}`, sandwiched between two `silence` removals (`44.38875→50.009125`, `-5.62s`; `50.379375→54.119188`, `-3.74s`). Summing removed duration ahead of it places the surviving sliver at output `31.956s–32.326s` — "around 0:32" to the frame.
 
-Not §(a): scenes don't touch `buildCutlist` at all — `cutlist.ts` has no notion of a scene, and scenes anchor to *word indices*, computed downstream. The bracketing scenes here (`scene-5`, words 77–87, ending 44.32s; `scene-6`, words 88–114, starting 54.08s) sit entirely outside the whole 44.32–54.08s dead-air stretch, not overlapping it. There is no pin to refuse.
+Not §(a): scenes don't touch `buildCutlist` at all — `cutlist.ts` has no notion of a scene, and scenes anchor to _word indices_, computed downstream. The bracketing scenes here (`scene-5`, words 77–87, ending 44.32s; `scene-6`, words 88–114, starting 54.08s) sit entirely outside the whole 44.32–54.08s dead-air stretch, not overlapping it. There is no pin to refuse.
 
 Not really §(b) either, despite the letter of it: `deriveThreshold` measured this take's threshold at −27.56dB (`speechDb −12`, both headroom bounds satisfied — a well-behaved calibration, not a globally "hot" floor; the other 12 cuts in the same report prove the take-wide threshold works). What actually happened is local: `ffmpeg silencedetect` (operating near-instantaneously, not on the 100ms RMS windows this codebase measures elsewhere) caught a ~150ms transient peaking at −24.18dB inside an otherwise dead 9.76s stretch (44.32–54.08s) that holds **zero transcript words** (confirmed against `transcript.json` directly — word 87 ends 44.32, word 88 starts 54.08, nothing between). The same instant is invisible to `detectBreaths`, whose coarser 100ms windows report one continuous breath run clear across 44.2–54.2s. Three independent signals (transcript, breaths, the take's own noise-floor calibration) agree this is dead air; only the fine-grained silencedetect pass saw a blip — most likely a knock or click, not sustained room tone (a second, smaller peak at 50.26–50.29s and a full decay in between argue against a steady "hot fan").
 
-§(c), then: `deriveThreshold` and `silencedetect` did their jobs — the two-way split of the silence is a correct read of a real, if tiny, amplitude event. The bug is downstream, in `cutlist.ts`'s merge step (~line 201): `r.start - prev.end < MIN_KEEP && !hasProtectedWordInside(...)` ANDs the wordless check to the duration check, so `hasProtectedWordInside` only gets asked when the gap is *already* short. A wordless gap that happens to clear `MIN_KEEP` (0.25s) — this one is 0.37s — is never asked the question at all and is kept by default, even though it holds no word and sits between two removals whose own `reason` is `silence`. The comment on `MIN_KEEP` ("kept fragments shorter than this, holding no word, are folded into the cut") already states the intended rule; the code just doesn't apply it to fragments that are wordless but not short.
+§(c), then: `deriveThreshold` and `silencedetect` did their jobs — the two-way split of the silence is a correct read of a real, if tiny, amplitude event. The bug is downstream, in `cutlist.ts`'s merge step (~line 201): `r.start - prev.end < MIN_KEEP && !hasProtectedWordInside(...)` ANDs the wordless check to the duration check, so `hasProtectedWordInside` only gets asked when the gap is _already_ short. A wordless gap that happens to clear `MIN_KEEP` (0.25s) — this one is 0.37s — is never asked the question at all and is kept by default, even though it holds no word and sits between two removals whose own `reason` is `silence`. The comment on `MIN_KEEP` ("kept fragments shorter than this, holding no word, are folded into the cut") already states the intended rule; the code just doesn't apply it to fragments that are wordless but not short.
 
 No threshold was retuned to produce this reading — `MIN_KEEP`, `deriveThreshold`'s constants and `d=0.35` in `detectSilences` are all unchanged and, on their own terms, correct on this sample. Fix task is mechanism-only: decouple the wordless check from the length gate in the merge condition, not raise `MIN_KEEP` past 0.37 — the plan (Task 5 brief) forbids single-sample threshold tuning, and 0.37s is not a ceiling anything else in this file would want to defend.
 
@@ -1145,11 +1149,11 @@ No threshold was retuned to produce this reading — `MIN_KEEP`, `deriveThreshol
 
 §122 shipped `findBloopSpans` accepting a marker word on normalized-exact match OR `soundsSimilar` OR Levenshtein distance ≤2 (marker ≥6 chars), reasoning that the two fuzzy arms "catch different ASR failure shapes." First field run of `--blooper-marker blooper` disproved that pairing on both sides at once: on a 125.9s take, the marker matched the unrelated word "builds" 14 times and removed 86.8% of the video.
 
-The mechanism: `soundsSimilar("builds", "blooper")` returns true — both start with "b", and the shared-onset scoring puts the pair at 0.500, over the 0.34 floor (`phonetics.ts`, `SOUNDS_LIKE_FLOOR`). Levenshtein distance between the same pair is 6, well outside the ≤2 edit-distance arm, so `soundsSimilar` was the only reason "builds" ever matched. Meanwhile the actual field mishearing this feature exists to catch — Whisper writing "blooper" as "looker" — is *rejected* by `soundsSimilar`'s own onset test (b/l differ) and only ever matched through the Levenshtein arm (distance 2). So on the one real transcript exercised so far, the sound-alike arm admitted the false positive and contributed nothing to the true positive: net harmful, not just redundant.
+The mechanism: `soundsSimilar("builds", "blooper")` returns true — both start with "b", and the shared-onset scoring puts the pair at 0.500, over the 0.34 floor (`phonetics.ts`, `SOUNDS_LIKE_FLOOR`). Levenshtein distance between the same pair is 6, well outside the ≤2 edit-distance arm, so `soundsSimilar` was the only reason "builds" ever matched. Meanwhile the actual field mishearing this feature exists to catch — Whisper writing "blooper" as "looker" — is _rejected_ by `soundsSimilar`'s own onset test (b/l differ) and only ever matched through the Levenshtein arm (distance 2). So on the one real transcript exercised so far, the sound-alike arm admitted the false positive and contributed nothing to the true positive: net harmful, not just redundant.
 
 Fix is deletion, not retuning: `matchMarker` (`blooper.ts`) now accepts only normalized-exact OR (marker ≥6 chars AND Levenshtein ≤2). Verified against both data points — "looker" (distance 2) still matches, "builds" (distance 6) no longer does. The trade this reopens: "blogger" is also distance 2 from "blooper" and would still match a marker typo or ASR slip nobody said. That is accepted, not fixed here — `formatBloopSpan` already puts every fuzzy hit in `report.txt` by name (§122's design), which is the safety net this class of false positive is supposed to fall into. Levenshtein-only narrows the failure mode from "cuts unrelated dialogue silently-ish" to "occasionally fuzzy-matches a real near-miss word, visibly, in the report" — the latter is the one the report line was built for.
 
-**Shipped fix (Task 6):** the merge condition folds a wordless gap up to `policy.pauseMin`, not unboundedly — `overlapping || (wordless && gap <= max(MIN_KEEP, policy.pauseMin))`. The cap isn't there to protect short gaps; it turns on what a wordless gap *longer* than `pauseMin` sitting between two removals implies. The interior-pause branch a few lines above already emits its own removal for every genuinely silent stretch longer than `pauseMin` (`pauseDur <= policy.pauseMin` is the only case it skips) — so a wordless-per-transcript gap that long, still standing as bare space between two *other* removals, means the acoustic detector looked at it and did not call it silence: a breath, laughter, room action, or b-roll audio the transcript can't see. Folding on word-count alone would eat that. A gap at or under `pauseMin` carries no such signal — it's debris left once both neighbors are already cut, exactly the field bug's shape (0.37s, well under standard's 0.7s `pauseMin`). `Math.max` with `MIN_KEEP` is defensive, not load-bearing: every current `pauseMin` (0.5–1.2s) already exceeds `MIN_KEEP` (0.25s).
+**Shipped fix (Task 6):** the merge condition folds a wordless gap up to `policy.pauseMin`, not unboundedly — `overlapping || (wordless && gap <= max(MIN_KEEP, policy.pauseMin))`. The cap isn't there to protect short gaps; it turns on what a wordless gap _longer_ than `pauseMin` sitting between two removals implies. The interior-pause branch a few lines above already emits its own removal for every genuinely silent stretch longer than `pauseMin` (`pauseDur <= policy.pauseMin` is the only case it skips) — so a wordless-per-transcript gap that long, still standing as bare space between two _other_ removals, means the acoustic detector looked at it and did not call it silence: a breath, laughter, room action, or b-roll audio the transcript can't see. Folding on word-count alone would eat that. A gap at or under `pauseMin` carries no such signal — it's debris left once both neighbors are already cut, exactly the field bug's shape (0.37s, well under standard's 0.7s `pauseMin`). `Math.max` with `MIN_KEEP` is defensive, not load-bearing: every current `pauseMin` (0.5–1.2s) already exceeds `MIN_KEEP` (0.25s).
 
 ## 126. A stale editor-dist shadowed a whole shipped feature
 
@@ -1169,7 +1173,7 @@ Cited by the shipped lead/tail-by-position rule (`cutlist.ts`, `cutlist.test.ts`
 
 **The predicate.** Segment the raw transcript into sentences by punctuation (`isSentenceEnd`/`isSentenceStart`, same as §122's marker walk-back). A sentence that runs into the next without a period is the abandoned-partial case — the speaker stopped mid-line and restarted, and ASR never inserted punctuation for the half they didn't finish — so a candidate sub-split point exists wherever a silence of at least `RESTART_SPLIT_MIN_SIL` (0.35s) sits inside it. Finding that silence CANNOT rely on inter-word gaps alone (audit fix): whisper `-ml 1` emits contiguous stamps and `parseWhisperJson` clamps `next.start = w.end` (§18), so on a real transcript the gaps are ~always zero — a field probe measured 241 of 254 at exactly 0 — and a gap-only trigger is inert exactly where the feature matters. The pause survives in `analysis.silences`, stamped INSIDE a stretched word interval (the same physics the hallucination guard exploits), so the sub-split reads silence spans against the STAMPED intervals: a span overlapping the sentence by at least `RESTART_SPLIT_MIN_SIL` marks a candidate split after the last word whose stamp begins before the silence does — whether the dead air was stamped into that word's own tail, across two contiguous stamps, or into the next word's head. A split landing after the sentence-FINAL word is a no-op and is dropped: a trailing inter-sentence pause is routinely stamped into that word's stretched tail (the field probe's "Linux."/"gate." shape), and treating it as a restart would fragment a finished sentence around a pause that is actually after it. The gap-based check is kept alongside (a real gap, where one exists, is still direct evidence). Two instances (fragments, or whole sentences) count as the same line when their normalized token sequences score `RETAKE_SIM_THRESHOLD` (0.8) or higher on `1 − tokenEditDistance/max(len)`. The comparison runs full-sequence when both instances are complete; when exactly one is incomplete, it runs as a PREFIX comparison — the incomplete instance's own tokens against the OTHER instance's same-length prefix — but ONLY when the incomplete instance is also the SHORTER side, falling back to full-sequence otherwise. The direction is load-bearing: a restart/abandoned attempt says FEWER words than the take it restarts, by construction, but a continuation or a `--clip` slice ending mid-sentence can say MORE — and picking the prefix role by raw token count instead of by which side was actually incomplete truncated a shorter COMPLETE sentence down to match: a verified repro, "Let me show you this." against the unpunctuated continuation "Let me show you this whole thing in detail", scored a spurious 1.0 and got the longer, more complete continuation cut instead of the short line. Token equality is exact-match OR (both tokens ≥ `TOKEN_FUZZ_MIN_LEN` (5) chars AND Levenshtein distance ≤ `TOKEN_FUZZ_MAX_DIST` (1)) — catches an ASR letter-flip on a long word ("condiiton" for "condition") without opening a phonetic channel. Below `RETAKE_MIN_TOKENS` (3) compared tokens, a match is not evidence: "Yes. Yes. Yes." is deliberate emphasis, not three attempts at one line, and at one token apiece it would otherwise score a trivial 1.0.
 
-**Deliberately NOT `soundsSimilar`.** §125 is the whole reason: `soundsSimilar("builds", "blooper")` scored 0.500 on shared onset alone and cut 86.8% of a real video. A retake pair needs to be *the same words*, not phonetically adjacent ones — this detector never reaches for a sound-alike heuristic, verified by a same-onset-unrelated-sentences regression test ported directly from §125's shape.
+**Deliberately NOT `soundsSimilar`.** §125 is the whole reason: `soundsSimilar("builds", "blooper")` scored 0.500 on shared onset alone and cut 86.8% of a real video. A retake pair needs to be _the same words_, not phonetically adjacent ones — this detector never reaches for a sound-alike heuristic, verified by a same-onset-unrelated-sentences regression test ported directly from §125's shape.
 
 **Chaining.** Comparison runs against the anchor — the most recent live (non-empty, non-hallucinated) COMPLETE instance in the chain, or the instance that founded the chain when nothing complete has joined yet. Anything that matches the anchor extends the same chain, and takes over as anchor only if it is itself complete, which is what lets a three-take chain collapse to one cut. An incomplete fragment is matchable and cuttable but never becomes the anchor (audit fix — the wildcard-bridge failure): matching is non-transitive, and a 3-token abandoned fragment prefix-scores 1.0 against ANY sentence sharing its opening, so an anchoring fragment turned "Let me show you this." / "Let me show—" / "Let me show you how deploys work here." into one chain and cut the first real, distinct sentence at a printed 50% match. Partial-then-complete ordering still works: a partial can found a chain as its original anchor, and the complete take arriving after it matches by the prefix rule and takes over. Anything that does NOT match starts a fresh anchor, and that single rule is also what makes an unrelated sentence in between BLOCK a chain: the next candidate compares against the un-matching sentence, not the attempt behind it. Filler words and a lone `--blooper-marker` word (when the flag is also given) normalize to zero tokens and are skipped outright — never compared, never become the anchor — so they bridge a chain for free, the same as any length of silence. Rephrasing a line (different words, same idea) scores well under 0.8 and never matches, on purpose: that residual stays semantic (ROADMAP.md).
 
@@ -1197,7 +1201,7 @@ Residual, accepted: a legacy record only holds what process.argv held. Wizard an
 
 First real non-Latin transcription (Urdu field test 2026-08-05, 941 words, ggml-medium-urdu): the captions showed `��اپک` where the speech says `ٹاپک` ("topic"). The whisper.json itself, read as bytes, is the whole story: with `-ml 1` whisper emits ~one byte-level BPE token per segment, and BPE has no reason to respect character boundaries — the field file's segment at 5.86s ends its text on the bare LEAD byte `0xD9` (`"text": " \xd9"`), and the next segment (5.86–6.13s) opens with the continuation `0xB9` followed by ا (`"text": "\xb9ا"`). `0xD9 0xB9` is ٹ (U+0679). The file as a whole is NOT valid UTF-8 — 35 invalid byte positions in this one transcript, every one of them this shape, always paired ~160 bytes apart (one JSON segment object) plus a couple of lone danglers.
 
-The instinct-level fix — detect U+FFFD in `parseWhisperJson` and merge segments — cannot work, and knowing why matters: the replacement characters do not EXIST in the file. They are manufactured by `readFile(path, "utf8")`, whose decoder replaces each unpaired half with U+FFFD *before any parsing runs*, and at that point the two halves of ٹ are unrecoverable — merging `" �"` with `"�ا"` yields `"��ا"`, not `" ٹا"`. The character dies in the read, so the fix must happen below it: `parseWhisperOutput` takes the raw bytes, and only when a strict UTF-8 decode fails (valid files — every English run to date — take the old path byte-identically) round-trips through latin1, which is byte-transparent and cannot corrupt JSON structure since continuation bytes are ≥0x80 and JSON's structural characters are all ASCII. In byte space the split is trivially healable: a segment ending on an incomplete sequence whose successor begins with continuation bytes merges with it, offsets spanning both, re-checked so a 3–4 byte character split across three one-byte tokens still closes. Only that exact shape merges; a dangling half with no continuing neighbor is genuinely gone — the field file has one, a lone `0xDA` at 161.70s between two complete characters whose continuation whisper never emitted at all (data loss at the source, not a split) — and decodes to U+FFFD. Since a replacement character is never displayable speech, `parseWhisperJson` strips it from the assembled word (`سپی�جس` → `سپیجس`, one letter short but showable); a word left EMPTY by the strip folds its time span into a neighboring word rather than shipping a literal `�` caption.
+The instinct-level fix — detect U+FFFD in `parseWhisperJson` and merge segments — cannot work, and knowing why matters: the replacement characters do not EXIST in the file. They are manufactured by `readFile(path, "utf8")`, whose decoder replaces each unpaired half with U+FFFD _before any parsing runs_, and at that point the two halves of ٹ are unrecoverable — merging `" �"` with `"�ا"` yields `"��ا"`, not `" ٹا"`. The character dies in the read, so the fix must happen below it: `parseWhisperOutput` takes the raw bytes, and only when a strict UTF-8 decode fails (valid files — every English run to date — take the old path byte-identically) round-trips through latin1, which is byte-transparent and cannot corrupt JSON structure since continuation bytes are ≥0x80 and JSON's structural characters are all ASCII. In byte space the split is trivially healable: a segment ending on an incomplete sequence whose successor begins with continuation bytes merges with it, offsets spanning both, re-checked so a 3–4 byte character split across three one-byte tokens still closes. Only that exact shape merges; a dangling half with no continuing neighbor is genuinely gone — the field file has one, a lone `0xDA` at 161.70s between two complete characters whose continuation whisper never emitted at all (data loss at the source, not a split) — and decodes to U+FFFD. Since a replacement character is never displayable speech, `parseWhisperJson` strips it from the assembled word (`سپی�جس` → `سپیجس`, one letter short but showable); a word left EMPTY by the strip folds its time span into a neighboring word rather than shipping a literal `�` caption.
 
 The residue this leaves on already-produced workdirs: transcript.json files written before this fix carry the FFFDs baked in (the field workdir's does), and nothing downstream can restore them — re-transcribing is the only cure, and the transcript cache key doesn't change with parser fixes. Accepted: the parse is cheap relative to whisper itself, and a stale-parse invalidation scheme is not worth building for one transition.
 
@@ -1227,17 +1231,17 @@ The original provider survey never considered Google Antigravity because it coul
 
 **The failure path nobody had measured (2026-08-22).** Everything above was verified against agy; the FAILURE path was not, and it was wrong in both directions. The incident: a `--produce --aspect 16:9` run on an 11-minute take timed out twice at `--print-timeout 10m`, burned 25 minutes, and died with "Is Antigravity installed and logged in?" — on an agy that was installed, logged in and working. The hint was appended to every failure unconditionally, so the message sent the user to debug auth after a 25-minute wait. Measuring the two surfaces (agy 1.1.18, forced by running with `--print-timeout 2s` and with a junk `--model`) explains why nothing above caught it:
 
-| failure | exit | stdout | stderr |
-| --- | --- | --- | --- |
-| print timeout fires | 1 | `{"status":"ERROR","error":"timeout waiting for response",…}` | *empty* |
-| unknown model slug | 1 | `{"status":"ERROR","error":"invalid model selection (--model \"…\") …"}` | *empty* |
-| bad flag / usage error | 2 | *empty* | usage text |
+| failure                | exit | stdout                                                                   | stderr     |
+| ---------------------- | ---- | ------------------------------------------------------------------------ | ---------- |
+| print timeout fires    | 1    | `{"status":"ERROR","error":"timeout waiting for response",…}`            | _empty_    |
+| unknown model slug     | 1    | `{"status":"ERROR","error":"invalid model selection (--model \"…\") …"}` | _empty_    |
+| bad flag / usage error | 2    | _empty_                                                                  | usage text |
 
-So agy speaks its OPERATIONAL failures through the stdout envelope and its PROCESS-level ones through stderr — and `run()` rejects a non-zero exit keeping only the stderr tail, discarding stdout. Two consequences, both live for the life of the provider. First, the message this paragraph's own fail-fast claim rests on ("run() embeds the stderr tail, so auth/bad-slug are matchable here") is false: on a real bad slug the rejection carried our echoed argv and nothing else, so `isNonRetryableAgyFailure` never matched, and the documented one-call fail-fast has never once fired in the field — every bad slug paid the second ~24k-token call it was written to avoid. Second, the suite could not see any of this, because `stubAgyFailing` wrote the reason to *stderr* — a shape agy does not produce. A stub that cannot fail the way the real tool fails is a green suite over an untested path.
+So agy speaks its OPERATIONAL failures through the stdout envelope and its PROCESS-level ones through stderr — and `run()` rejects a non-zero exit keeping only the stderr tail, discarding stdout. Two consequences, both live for the life of the provider. First, the message this paragraph's own fail-fast claim rests on ("run() embeds the stderr tail, so auth/bad-slug are matchable here") is false: on a real bad slug the rejection carried our echoed argv and nothing else, so `isNonRetryableAgyFailure` never matched, and the documented one-call fail-fast has never once fired in the field — every bad slug paid the second ~24k-token call it was written to avoid. Second, the suite could not see any of this, because `stubAgyFailing` wrote the reason to _stderr_ — a shape agy does not produce. A stub that cannot fail the way the real tool fails is a green suite over an untested path.
 
-The fix reads both surfaces: `run(…, { allowNonZero: true })`, `agyErrorText()` preferring the envelope's `error` and falling back to stderr, and `envelope.status === "SUCCESS"` as the only success test (an exit code we no longer see cannot be one). `classifyAgyFailure()` then names the failure — `auth | model | timeout | schema | unknown` — with the *timeout* and *model* anchors taken from the table above and *auth* left inferred, since establishing it would mean signing the user out. Guidance is gated on the class (the sign-in hint only for `auth`; a timeout names `--llm claude-cli`, `--llm gemini`, or dropping `--produce`), but the ATTEMPT FACTS print for every class — "2 attempts, 10m0s and 10m0s, --print-timeout 10m" — because they self-diagnose the hang regardless of the classification and stay true when the guess is wrong. Retry policy and `AGY_PRINT_TIMEOUT` are untouched; an adaptive timeout is a separate decision.
+The fix reads both surfaces: `run(…, { allowNonZero: true })`, `agyErrorText()` preferring the envelope's `error` and falling back to stderr, and `envelope.status === "SUCCESS"` as the only success test (an exit code we no longer see cannot be one). `classifyAgyFailure()` then names the failure — `auth | model | timeout | schema | unknown` — with the _timeout_ and _model_ anchors taken from the table above and _auth_ left inferred, since establishing it would mean signing the user out. Guidance is gated on the class (the sign-in hint only for `auth`; a timeout names `--llm claude-cli`, `--llm gemini`, or dropping `--produce`), but the ATTEMPT FACTS print for every class — "2 attempts, 10m0s and 10m0s, --print-timeout 10m" — because they self-diagnose the hang regardless of the classification and stay true when the guess is wrong. Retry policy and `AGY_PRINT_TIMEOUT` are untouched; an adaptive timeout is a separate decision.
 
-Claude Code's CLI had the same unconditional hint and a *different* surface, measured the same day: a bad `--model` slug exits 1 with `[claude-code:unrecognized_model] {…}` on stderr and a human sentence in the stdout envelope's `result`. Because it uses stderr — and because the prompt rides stdin there, so the argv echo is short — its rejection already carries the reason and needs no `allowNonZero`; only the hint gating and the attempt facts were applied. The `result` sentence is still dropped by the reject path, which is a smaller version of the same blindness and is left standing on purpose: no incident has asked for it yet.
+Claude Code's CLI had the same unconditional hint and a _different_ surface, measured the same day: a bad `--model` slug exits 1 with `[claude-code:unrecognized_model] {…}` on stderr and a human sentence in the stdout envelope's `result`. Because it uses stderr — and because the prompt rides stdin there, so the argv echo is short — its rejection already carries the reason and needs no `allowNonZero`; only the hint gating and the attempt facts were applied. The `result` sentence is still dropped by the reject path, which is a smaller version of the same blindness and is left standing on purpose: no incident has asked for it yet.
 
 Method note, since this is the second §132 claim to come from reasoning rather than measurement (the first was the provider survey itself): both corrections cost one command each — `agy --print-timeout 2s`, `claude --model nope`. Failure paths are cheap to measure and are exactly where an unmeasured assumption survives longest, because nothing exercises them until a user is already having a bad day.
 
@@ -1253,13 +1257,13 @@ Timeline note for anyone diffing old outputs: the accepted v3 render of that tak
 
 The problem was total blindness. Fifteen releases in, every product decision — is `--clip` used at all? does anyone run `16:9`? which provider do real installs actually resolve to? — was being answered from the handful of field reports that happened to arrive, which is a sample of people annoyed enough to write. npm download counts say nothing about completed runs, and a tool whose defaults are tuned findings-first (§14b, §37, §132) had zero findings about usage itself.
 
-**Opt-out, under a loud one-time notice — and why not opt-in.** The brand promise is "your footage never leaves your machine", and the telemetry design is built to keep that sentence true rather than lawyered: anonymous counts, durations-as-buckets and provider *names*, never content. Opt-in was considered and produces near-zero data from exactly the population that matters (people who never read docs), which is indistinguishable from the blindness it was meant to cure. The honest shape of opt-out is a notice that cannot be missed: printed before any command output on first run, stating what is sent, what never is, and both off switches in the same four lines. `DO_NOT_TRACK=1` is honored alongside clipyk's own `CLIPYK_TELEMETRY=0` and `clipyk telemetry off` — a user who already told every tool on their machine not to track should not have to tell this one again.
+**Opt-out, under a loud one-time notice — and why not opt-in.** The brand promise is "your footage never leaves your machine", and the telemetry design is built to keep that sentence true rather than lawyered: anonymous counts, durations-as-buckets and provider _names_, never content. Opt-in was considered and produces near-zero data from exactly the population that matters (people who never read docs), which is indistinguishable from the blindness it was meant to cure. The honest shape of opt-out is a notice that cannot be missed: printed before any command output on first run, stating what is sent, what never is, and both off switches in the same four lines. `DO_NOT_TRACK=1` is honored alongside clipyk's own `CLIPYK_TELEMETRY=0` and `clipyk telemetry off` — a user who already told every tool on their machine not to track should not have to tell this one again.
 
 **The placeholder key is a hard off, and that is a testing decision as much as a shipping one.** `POSTHOG_KEY` ships as `phc_REPLACE_ME` until a maintainer pastes the project's write-only key, and while it is the placeholder, telemetry is a no-op with teeth: no network, no notice, and no state file — `bootstrapTelemetry` returns an inert instance without touching disk. The third clause is the load-bearing one for the repo itself: every program-level test builds the REAL `buildProgram()`, and because the checked-in key is the placeholder, all of those tests get inert telemetry without a single mock — no fetch to stub, no `~/.clipyk` to guard, no notice text polluting captured output. telemetry.test.ts pins the invariant by name (a default-key `Telemetry` whose `record()` no-ops) precisely so nobody deletes the guard casually; if that test ever fails, someone pasted a real key and the hermeticity assumption needs re-checking before ship.
 
 **`FORBIDDEN_PROP_KEYS` is the privacy promise as a drift guard.** The dangerous version of a telemetry leak is not the launch-day event set — those got reviewed — it is the prop somebody adds in month six (`source_path` for debugging, `intentText` "just to see what people ask for"). `assertSafeProps` runs inside `buildEvent` and throws on any prop key containing `path`, `file`, `dir`, `transcript`, `intent`, `prompt`, `key`, `hook` or `text`, case-insensitively — so the future event fails a unit test the day it is written. In production the same trip is swallowed by `record()`, which drops the event instead of throwing at the user: fail closed, because no data beats wrong data in exactly one direction.
 
-**A metrics POST gets 2500 ms, once, and then it is gone.** `flush()` sends one batch with an AbortController cap and no retries, and the abort is *raced*, not merely passed as a signal — an injected or polyfilled fetch that ignores `signal` must still resolve inside the cap, because "telemetry never slows a run beyond the cap" is a promise about the await, not about the socket. Every error class — offline, refused, DNS, 4xx — is swallowed silently: a failed metrics request that prints a warning is a failed metrics request that just cost more attention than the metric was worth.
+**A metrics POST gets 2500 ms, once, and then it is gone.** `flush()` sends one batch with an AbortController cap and no retries, and the abort is _raced_, not merely passed as a signal — an injected or polyfilled fetch that ignores `signal` must still resolve inside the cap, because "telemetry never slows a run beyond the cap" is a promise about the await, not about the socket. Every error class — offline, refused, DNS, 4xx — is swallowed silently: a failed metrics request that prints a warning is a failed metrics request that just cost more attention than the metric was worth.
 
 ## 135. The restart split hid a textbook retake from its own detector
 
@@ -1347,13 +1351,13 @@ The complaint that forced this ("the process seems too slow", parked in next-dir
 
 **The measurement, 2026-08-12, same 7m05s synthetic 1080×1920 take on both machines, full render, no LLM:**
 
-| | M3 Max laptop (14c, corporate) | M4 Mac mini (10c, clean) |
-|---|---|---|
-| total | 27m09s | 7m22s |
-| whisper (small.en) | 44.1s | 18.6s |
-| render | **23m19s (86%)** | **6m17s (85%)** |
-| ffmpeg | 39.1s | 12.4s |
-| other | 2m27s | 34.1s |
+|                    | M3 Max laptop (14c, corporate) | M4 Mac mini (10c, clean) |
+| ------------------ | ------------------------------ | ------------------------ |
+| total              | 27m09s                         | 7m22s                    |
+| whisper (small.en) | 44.1s                          | 18.6s                    |
+| render             | **23m19s (86%)**               | **6m17s (85%)**          |
+| ffmpeg             | 39.1s                          | 12.4s                    |
+| other              | 2m27s                          | 34.1s                    |
 
 LLM planning, measured separately on the laptop (warm transcript, `--produce --no-render`, antigravity provider): **llm 51.6s** — repair plus a full scene plan for the 7-minute take, ~4% of the laptop's full-render wall clock, and cached in the workdir thereafter. The doc's "already cheap" survives contact, with one correction: it is a minute, not seconds, on a take this long.
 
@@ -1397,15 +1401,15 @@ The meta-lesson is the §117 one again, at the format level: "both NLEs read it"
 
 §132's incident closed with a corrected error message; this section is what happened when the underlying hang was chased. The failing call was ~63k input tokens AND carried the full beat-sheet JSON schema, and the two candidate causes — scale and schema — had never been separated. Three bounded probes (agy 1.1.18, `--print-timeout 3m`, same machine, 2026-08-22) separated them:
 
-| probe | prompt | schema | result |
-| --- | --- | --- | --- |
-| A | 23.6KB (33,428 in tokens) | real beat-sheet schema | validation ERROR in 46s |
-| B | 173KB (95,030 in tokens) | toy 3-field | **SUCCESS in 17.6s** |
-| C | 173KB (91,140 in tokens) | real beat-sheet schema | validation ERROR in 23s |
+| probe | prompt                    | schema                 | result                  |
+| ----- | ------------------------- | ---------------------- | ----------------------- |
+| A     | 23.6KB (33,428 in tokens) | real beat-sheet schema | validation ERROR in 46s |
+| B     | 173KB (95,030 in tokens)  | toy 3-field            | **SUCCESS in 17.6s**    |
+| C     | 173KB (91,140 in tokens)  | real beat-sheet schema | validation ERROR in 23s |
 
-**Both suspects are innocent.** The real schema, dumped from `z.toJSONSchema(BeatSheetSchema)`, is 1,299 bytes of clean JSON Schema — the `cappedText` preprocess leaves no artifacts. A 95k-token call — half again the size of the one that hung — succeeded in 17.6 seconds. And the combination, probe C, failed *fast*, not slow. The hang did not reproduce under any of the three, hours after two consecutive 10-minute expiries on the real call: it is intermittent and lives on agy's service side, which is exactly the kind of failure you route around rather than fix.
+**Both suspects are innocent.** The real schema, dumped from `z.toJSONSchema(BeatSheetSchema)`, is 1,299 bytes of clean JSON Schema — the `cappedText` preprocess leaves no artifacts. A 95k-token call — half again the size of the one that hung — succeeded in 17.6 seconds. And the combination, probe C, failed _fast_, not slow. The hang did not reproduce under any of the three, hours after two consecutive 10-minute expiries on the real call: it is intermittent and lives on agy's service side, which is exactly the kind of failure you route around rather than fix.
 
-Two smaller corrections rode along. First, §132's "server-enforced structured output" oversold the enforcement: probes A and C came back with `sceneKind: "hook"` and 147-char `purpose` fields — the model decodes unconstrained, the service *validates* afterwards and returns `status: "ERROR"` with a JSON-pointer issue list. Enforcement is a bouncer, not a rail, which is one more reason the provider's own `schema.parse()` stays. Second, the handoff's "extracting the schema via `npx tsx` hit import errors" mystery: the workspace root pins zod 3.25 (no `toJSONSchema`), while `packages/core` imports `zod/v4` — the dump works from anywhere once the import says `zod/v4`.
+Two smaller corrections rode along. First, §132's "server-enforced structured output" oversold the enforcement: probes A and C came back with `sceneKind: "hook"` and 147-char `purpose` fields — the model decodes unconstrained, the service _validates_ afterwards and returns `status: "ERROR"` with a JSON-pointer issue list. Enforcement is a bouncer, not a rail, which is one more reason the provider's own `schema.parse()` stays. Second, the handoff's "extracting the schema via `npx tsx` hit import errors" mystery: the workspace root pins zod 3.25 (no `toJSONSchema`), while `packages/core` imports `zod/v4` — the dump works from anywhere once the import says `zod/v4`.
 
 **The fix, given an intermittent cause, is a fallback, not a knob.** Three decisions, all landed 2026-08-22:
 
@@ -1435,7 +1439,7 @@ Full compute, zero output, on every render — `--produce`, `--aspect` and capti
 
 Three lessons, only one of which is about Remotion:
 
-- **A named option is not a contract.** "if-possible" reads like a runtime negotiation and is a compile-time preference. The option name and its legal values *were* verified against 4.0.499 at pin time; its *behaviour* was not. Verifying the spelling of a flag is not verifying what it does.
+- **A named option is not a contract.** "if-possible" reads like a runtime negotiation and is a compile-time preference. The option name and its legal values _were_ verified against 4.0.499 at pin time; its _behaviour_ was not. Verifying the spelling of a flag is not verifying what it does.
 - **The test asserted the constant, not the decision.** `expect(o.hardwareAcceleration).toBe("if-possible")` ran on one platform and passed everywhere, which is the same failure the openCommand matrix (§136) and the picker matrix exist to prevent. A cross-platform decision needs a cross-platform assertion; the platform is now an argument to `renderMediaOptions`, un-defaulted, so every case must say which machine it speaks for.
 - **Optimisations measured on one platform get gated to it.** `"disable"` is Remotion's own default, so off-darwin this is upstream behaviour rather than a downgrade. macOS keeps the win; nobody else pays for a benchmark they were never part of.
 
@@ -1447,20 +1451,20 @@ Live trap for whoever tunes quality next: adding a `crf` would silently drop dar
 
 The reporter read this as "BtbN rotates autobuild releases away" and proposed mirroring the builds ourselves. The retention policy is more specific than that, and the specificity is the whole fix — the release list, read 2026-08-22:
 
-| tag class | retention |
-| --- | --- |
-| daily `autobuild-YYYY-MM-DD-HH-MM` | ~14 days (oldest surviving: `2026-08-09`) |
-| **last autobuild of each month** | **indefinite — `2024-09-30` still serves all 48 assets** |
+| tag class                          | retention                                                |
+| ---------------------------------- | -------------------------------------------------------- |
+| daily `autobuild-YYYY-MM-DD-HH-MM` | ~14 days (oldest surviving: `2026-08-09`)                |
+| **last autobuild of each month**   | **indefinite — `2024-09-30` still serves all 48 assets** |
 
-The dead pin was a *daily*, so it was never going to survive two weeks. A month-end tag in the same build family (`autobuild-2026-07-31-14-10`, ffmpeg `n8.1.2-34-g9b6c8969e0`) serves today and has siblings alive from two years ago. Re-pinning there keeps the checksum guarantee this manifest exists for, costs no mirroring duty, and — unlike `latest`, whose asset changes daily — does not trade integrity for availability. Mirroring as clipyk release assets stays on the shelf next to the whisper darwin prebuilts, for the same reason: recurring rebuild duty needs a deliberate yes.
+The dead pin was a _daily_, so it was never going to survive two weeks. A month-end tag in the same build family (`autobuild-2026-07-31-14-10`, ffmpeg `n8.1.2-34-g9b6c8969e0`) serves today and has siblings alive from two years ago. Re-pinning there keeps the checksum guarantee this manifest exists for, costs no mirroring duty, and — unlike `latest`, whose asset changes daily — does not trade integrity for availability. Mirroring as clipyk release assets stays on the shelf next to the whisper darwin prebuilts, for the same reason: recurring rebuild duty needs a deliberate yes.
 
 The rule is now stated in the manifest where the next bump will read it: **pin a month-end tag only.** A value corrected without its rule regenerates the bug on the next bump.
 
-Second-order fix: a 404 is now typed (`PinnedAssetGoneError`) and distinguished from every other HTTP failure, because a stale pin is *our* bug and read as a broken network by the user. Setup catches it and prints the hand-install for their platform. That does not fix a pin, but it turns a dead end into a two-minute detour — which is precisely what the reporter had to reconstruct alone (`winget install ffmpeg`, then pin the paths in `config.json` because winget's shims land off PATH for already-open shells).
+Second-order fix: a 404 is now typed (`PinnedAssetGoneError`) and distinguished from every other HTTP failure, because a stale pin is _our_ bug and read as a broken network by the user. Setup catches it and prints the hand-install for their platform. That does not fix a pin, but it turns a dead end into a two-minute detour — which is precisely what the reporter had to reconstruct alone (`winget install ffmpeg`, then pin the paths in `config.json` because winget's shims land off PATH for already-open shells).
 
 ## 146. A canary that caches the thing it watches is not a canary
 
-`setup-e2e.yml` was written for exactly the failure in §145. Its own comments say so: *"weekly (to catch an upstream release asset disappearing)"*, *"a broken upstream pin should not wait for the next PR"*. It ran on 2026-08-03, 08-10 and 08-17 and **passed green all three times**, while the pinned URL was already dead. A user found the bug instead.
+`setup-e2e.yml` was written for exactly the failure in §145. Its own comments say so: _"weekly (to catch an upstream release asset disappearing)"_, _"a broken upstream pin should not wait for the next PR"_. It ran on 2026-08-03, 08-10 and 08-17 and **passed green all three times**, while the pinned URL was already dead. A user found the bug instead.
 
 The cause is one step: `actions/cache@v4` restoring `~/.clipyk`, keyed on `hashFiles('apps/cli/src/setup/manifest.ts')`. Its comment claimed "bumping any pin gets a genuinely cold run" — true, and irrelevant. The weekly cron by construction runs against an **unchanged** manifest, so it always hit the cache and never contacted BtbN. Run `31999276640` is the proof: the Windows job logs `Cache hit for: clipyk-setup-Windows-…` and finishes in 57 seconds, against a job whose purpose is to download ~200 MB. The cache made the canary cold-start only in the one case where a human had already looked at the pin.
 
@@ -1486,10 +1490,10 @@ So the product bug: **collapse is per-run state, and one run's collapse was gove
 
 Two lessons worth more than the fix:
 
-- **A retry policy is a reporting decision, not a correctness one.** `retries: 2` exists for good reasons (real timing against a shared runner), but "flaky" in a summary is a claim nobody had tested. The honest read of a persistent one-test flake is *an unexplained failure that happens to pass on attempt two*, and the cheapest way to test that claim is to run it where retries are off.
+- **A retry policy is a reporting decision, not a correctness one.** `retries: 2` exists for good reasons (real timing against a shared runner), but "flaky" in a summary is a claim nobody had tested. The honest read of a persistent one-test flake is _an unexplained failure that happens to pass on attempt two_, and the cheapest way to test that claim is to run it where retries are off.
 - **The assertion that mattered was the one nobody wrote.** Every line after the click depended on the log being open, and none of them said so. The precondition is now asserted explicitly, so the next regression names itself instead of arriving as a mystery collapse three assertions later.
 
-Also observed, and left alone deliberately: a failure between starting the render and cancelling it leaks the fixture's 50-second child, so the *retry* then fails on a disabled Render button — a second, misleading error on top of the first. Dormant now that the test passes, and worth an `afterEach` cancel if this file ever grows a third case.
+Also observed, and left alone deliberately: a failure between starting the render and cancelling it leaks the fixture's 50-second child, so the _retry_ then fails on a disabled Render button — a second, misleading error on top of the first. Dormant now that the test passes, and worth an `afterEach` cancel if this file ever grows a third case.
 
 ## 149. A timeout is a recovery deadline, not a patience allowance
 
@@ -1507,7 +1511,7 @@ llm usage (antigravity → claude-cli, 692s):
 
 The reporter's instinct was that a short video hanging proves the bug is ours — that scale was never the cause and something in the code must be stuck mid-run. The token counts say otherwise, and say something more useful: **the video is short but the call is not.** `beat_sheet` is ~25,763 input tokens per attempt and `transcript_repair` is 25,004, against a transcript worth maybe 350 — the rest is system prompt, schemas and the scene registry. §143 had already measured a **95,030-token** agy call answering in **17.6s**. Input size is not the variable, and this run is consistent with §143 rather than a counter-example to it.
 
-What the run does prove is that the budget was reasoned about backwards. `10m` was chosen as "long enough that a legitimately slow call is not cut off". But every healthy agy call ever measured here lands in **17–46s**, and the thing that rescues a hung one is the fallback, which costs seconds. So the only question the number answers is *how long before we give up and recover* — and answering it with ten minutes converts an intermittent upstream hiccup into ten minutes of dead air, every time it fires. It is now `90s`: 2x the slowest healthy call on record, and below agy's own `5m0s` default, which we had been overriding upward.
+What the run does prove is that the budget was reasoned about backwards. `10m` was chosen as "long enough that a legitimately slow call is not cut off". But every healthy agy call ever measured here lands in **17–46s**, and the thing that rescues a hung one is the fallback, which costs seconds. So the only question the number answers is _how long before we give up and recover_ — and answering it with ten minutes converts an intermittent upstream hiccup into ten minutes of dead air, every time it fires. It is now `90s`: 2x the slowest healthy call on record, and below agy's own `5m0s` default, which we had been overriding upward.
 
 The second half is that the wait was **illegible**. A hung agy looks exactly like a working one: the spinner said "Planning editorial beats & graphics with antigravity…" for ten minutes with no sign that a budget existed or that a recovery was coming, which reads as a freeze, not as waiting. The spinner now names the budget once a call has been silent for 30s — late enough that a healthy run never sees it, early enough to still mean something. The first draft of that line was too long and the clamp ate it (`"falling back to the n..."`), taking the number with it — the only part that changes what the user does.
 
@@ -1529,7 +1533,7 @@ The hang is not rare (§149), and that turns the accepted cost into a loop with 
 
 So a warm workdir never gets a warm plan. Every re-render pays the timeout again, and — because the beat sheet is a fresh LLM call each time — produces a **different** plan. The 2026-08-23 field run shows what that costs a user who had already edited their video: `⚠ edit for scene-11 dropped — the plan no longer has that scene`. Re-rendering after an edit silently rewrote the approved cut, changed the graphics, and threw away an edit anchored to a scene the new plan no longer contained.
 
-The read now tries a second key, and exactly one: the provider this run *would fall back to anyway*. That is not a substitution — it is what this run would produce, without paying the timeout to rediscover it. Anything looser (any provider's sheet, newest-file-wins) would hand a claude-cli plan to someone who asked for gemini and got gemini. Measured on the fixture: a cold run 134s, the re-run **1s**, with no agy call at all.
+The read now tries a second key, and exactly one: the provider this run _would fall back to anyway_. That is not a substitution — it is what this run would produce, without paying the timeout to rediscover it. Anything looser (any provider's sheet, newest-file-wins) would hand a claude-cli plan to someone who asked for gemini and got gemini. Measured on the fixture: a cold run 134s, the re-run **1s**, with no agy call at all.
 
 Two things this finding is careful about:
 
@@ -1538,7 +1542,7 @@ Two things this finding is careful about:
 
 The general shape, worth carrying: **an asymmetric cache key is a cache that cannot hit.** If the value written under key A is only ever looked up under key B, the store is write-only, and the symptom is not a miss — it is the expensive path running every single time, which reads as slowness rather than as a bug.
 
-Left open, and visible in the same run's output: the report's cached-run line reads `producerStamp.provider`, which records that antigravity answered *some* call that run (the transcript repair did succeed), so it prints "planned by antigravity" beside the new line naming claude-cli. Two true-ish statements that contradict each other about the thing that matters — who planned the video.
+Left open, and visible in the same run's output: the report's cached-run line reads `producerStamp.provider`, which records that antigravity answered _some_ call that run (the transcript repair did succeed), so it prints "planned by antigravity" beside the new line naming claude-cli. Two true-ish statements that contradict each other about the thing that matters — who planned the video.
 
 ## 151. The maxLength theory was wrong, and the disproof is the useful part
 
@@ -1551,7 +1555,7 @@ The theory came from a real capture. Replaying the beat-sheet call with a trivia
 "error": "invalid arguments:\n- at '/hook': maxLength: got 136, want 120"
 ```
 
-agy does not constrain decoding. It generates, validates server-side against the JSON Schema we hand it, and regenerates on a miss. Sixteen characters over on one field and the whole attempt is discarded. The beat sheet carries six capped strings, three of them per moment across up to 24 moments, so the chance that *every* field lands under its limit on the *same* attempt is not high — and each attempt costs 30-70s. That is a clean, complete story for a hang, and it was wrong.
+agy does not constrain decoding. It generates, validates server-side against the JSON Schema we hand it, and regenerates on a miss. Sixteen characters over on one field and the whole attempt is discarded. The beat sheet carries six capped strings, three of them per moment across up to 24 moments, so the chance that _every_ field lands under its limit on the _same_ attempt is not high — and each attempt costs 30-70s. That is a clean, complete story for a hang, and it was wrong.
 
 Three things killed it, in order:
 
@@ -1561,12 +1565,12 @@ Three things killed it, in order:
 
 So the schema is not implicated, size is not (the whole prompt is 6,284 bytes), and our plumbing is not — it reproduces with no clipyk in the picture. §143's original read was right: it is upstream, and our prompt reliably triggers a non-response.
 
-The methodological lesson is the one worth keeping. **A trivial-prompt reproduction is not a reproduction.** The `maxLength` error was genuine, reproducible, and about the right call — and still had nothing to do with the failure being investigated, because the prompt that produced it was one I wrote rather than the one that fails. §143 made the same class of error from the other direction (probing agy from the command line rather than through our spawn, §149), and the fix for both is the same: dump the real request from the running system and replay *that*.
+The methodological lesson is the one worth keeping. **A trivial-prompt reproduction is not a reproduction.** The `maxLength` error was genuine, reproducible, and about the right call — and still had nothing to do with the failure being investigated, because the prompt that produced it was one I wrote rather than the one that fails. §143 made the same class of error from the other direction (probing agy from the command line rather than through our spawn, §149), and the fix for both is the same: dump the real request from the running system and replay _that_.
 
 What survives, on its own merits rather than as a fix:
 
 - `stripAbsorbableCaps` stays. It removes a real way a generation gets discarded — one observed, not hypothesised — and `cappedText` already absorbs the overshoot locally, so the wire cap could only ever cost a generation, never save one. Its doc says plainly that it is not the cure for the timeouts.
-- `ClipHighlightSchema.reason` moves from a bare `.max(200)` to `cappedText(200)`. It was the only capped string in the beat sheet that *rejected* an overshoot while every other one truncated, which is precisely the asymmetry §123 exists to prevent: validate where the pipeline can degrade, not where it can only die.
+- `ClipHighlightSchema.reason` moves from a bare `.max(200)` to `cappedText(200)`. It was the only capped string in the beat sheet that _rejected_ an overshoot while every other one truncated, which is precisely the asymmetry §123 exists to prevent: validate where the pipeline can degrade, not where it can only die.
 
 What was deliberately NOT done: stating the copy budgets in the producer prompt, which was the third leg of the plan. `producerSystem`'s own doc requires the portrait wording stay byte-identical because the virality grammar was tuned against real runs of it, and any prompt edit must bump `PRODUCER_PROMPT_VERSION` — which invalidates every cached plan and forces exactly the re-plan-and-drop-edits behaviour §150 had just fixed. A prompt improvement that costs every user their edits needs to be a deliberate decision, not a side effect of a bug hunt.
 
@@ -1579,7 +1583,7 @@ Found while verifying §150, in the same run's output — two lines contradictin
 llm: no calls this run — planned by antigravity (…), reused from the workdir cache
 ```
 
-`production.json` is rewritten by every produce, cached or not, and its producer stamp is rebuilt from *this* run's usage records. On a fully cached run there are none, so `providersSeen` is empty, the expression falls through to `last.provider` — the provider we ASKED for — and the stamp that the planning run had correctly written as `antigravity → claude-cli` was overwritten with `antigravity`.
+`production.json` is rewritten by every produce, cached or not, and its producer stamp is rebuilt from _this_ run's usage records. On a fully cached run there are none, so `providersSeen` is empty, the expression falls through to `last.provider` — the provider we ASKED for — and the stamp that the planning run had correctly written as `antigravity → claude-cli` was overwritten with `antigravity`.
 
 So re-rendering a cached project quietly credited the plan to a provider that never produced it, and the longer a workdir lived the more certain that erasure became: one truthful stamp, then every subsequent run replacing it. §143 built the fallback to guarantee the user knows which model planned their video; this undid it one cached run later.
 
@@ -1588,7 +1592,7 @@ The fix is a sentence: a run with nothing answered keeps the stamp already on di
 Two things worth carrying:
 
 - **The bug was invisible until something else disagreed with it.** `planned by antigravity` is a completely plausible line. It only became a defect when §150 added a second line naming the real planner, and the two sat three rows apart. Redundant reporting is not waste when the thing being reported is easy to get quietly wrong.
-- **Derived files are still artefacts.** `production.json` is regenerated every run, which made it feel safe to rebuild every field every time. But one of those fields is a record of something that happened in a *different* run, and a rebuild had no way to know it. A regenerated file can still carry history, and the fields that do need to survive the regeneration.
+- **Derived files are still artefacts.** `production.json` is regenerated every run, which made it feel safe to rebuild every field every time. But one of those fields is a record of something that happened in a _different_ run, and a rebuild had no way to know it. A regenerated file can still carry history, and the fields that do need to survive the regeneration.
 
 ## 153. An edit id that names no prop is an invisible dead end
 
@@ -1598,7 +1602,7 @@ Reported as "make sure each component is editable — if I have a terminal scree
 
 That failure mode is why the fix is a test rather than a rename. `packages/scenes/test/edit-ids-resolve.test.ts` walks every component's `data-edit-id` and asserts it resolves to a real prop — literal ids against the schema's properties, dynamic ones (`window-${i}`) against the array they index. Written first, it failed on exactly one component, which is the best evidence a guard can offer about itself.
 
-Writing it did take two passes, and the reason is worth keeping: the components use two shapes. A leaf either hardcodes its id or takes one as a prop and renders `data-edit-id={editId}`, with the real id built at the *call* site as a template. Scanning only the attribute collects the literal string `"editId"` — a variable name — and reports five components broken that are fine. A static scan has to match how the code is actually written, not how it reads at one call site.
+Writing it did take two passes, and the reason is worth keeping: the components use two shapes. A leaf either hardcodes its id or takes one as a prop and renders `data-edit-id={editId}`, with the real id built at the _call_ site as a template. Scanning only the attribute collects the literal string `"editId"` — a variable name — and reports five components broken that are fine. A static scan has to match how the code is actually written, not how it reads at one call site.
 
 **The gap.** `elementTextOf` returning `null` for non-strings also meant every boolean prop had no control anywhere in the UI: `StatCard.inverted`, `ScreenshotFrame.kenBurns`, `FlowDiagram.emphasizeLast` were reachable only by hand-editing `overrides.json`. The Inspector now derives controls from the component's own `propsSchema` — booleans to checkboxes, enums to selects — so a component that gains one gets a control the day it lands. Hand-wiring per component is precisely how the id and the prop drifted apart in the first place.
 
@@ -1618,13 +1622,13 @@ render-props.json in /Users/…/.clipyk/Handy-84fdf09a is not valid:
 { "path": ["face"], "message": "Invalid input: expected object, received null" }
 ```
 
-`produce` writes `face: null` when the detector found nobody. That is a MEASUREMENT — we looked, there was no face — and core's own schema states it outright: *"null = no face found"*, typed `.nullable().optional()`. The cover kept a second, narrower copy of the same shape:
+`produce` writes `face: null` when the detector found nobody. That is a MEASUREMENT — we looked, there was no face — and core's own schema states it outright: _"null = no face found"_, typed `.nullable().optional()`. The cover kept a second, narrower copy of the same shape:
 
 ```ts
 face: z.object({ subject: z.enum(["face", "screen"]).optional() }).optional(),
 ```
 
-`.optional()` admits a *missing key* and rejects an *explicit null*, so the writer produced a value its own reader refused. Every take with nobody on camera — screen recordings, slides with a voiceover, the reporter's terminal capture — could write a project it could never reopen for a cover. The video rendered fine; only the cover path failed, which is why it survived to a release.
+`.optional()` admits a _missing key_ and rejects an _explicit null_, so the writer produced a value its own reader refused. Every take with nobody on camera — screen recordings, slides with a voiceover, the reporter's terminal capture — could write a project it could never reopen for a cover. The video rendered fine; only the cover path failed, which is why it survived to a release.
 
 The fix is `.nullable()`. Downstream was already null-safe (`renderProps.face?.subject`), so nothing else moved.
 
@@ -1650,7 +1654,7 @@ Reported on the published 0.1.29: regenerating the cover from the editor "did no
 
 One sentence on the theory that preceded it, because the handoff already paid for the lesson: a stale-image-cache story fit the symptom perfectly and was disproven only by the server's own log line naming "45.0s of the source video" — when a UI "doesn't update", make the server say what it actually did before theorising about the client.
 
-The design decision is a semantics decision before it is a fix: the seconds field means seconds on the SELECTED video's clock, always. That is what `clipyk cover --at` already means, so the server keeps re-mapping nothing; and it is the only denomination that keeps cut-out source moments reachable — a field always in output time could never *name* an instant the cut removed, and reaching those instants is half of why `--from source` exists. Conversion therefore happens only at the two gestures that genuinely cross clocks: the playhead button (output → source, `TimeMap.toSource`) and the final ↔ source toggle (both directions — with the source → final direction clamping to the nearest kept moment, under a spoken note, when the instant was cut rather than passing the snap off as a conversion). The ruler for both is the finished mp4's RESOLVED cutlist, which now rides `/api/cover` — the proposal `/api/cleanup` serves is the wrong ruler the moment a user's vetoes have changed it, and measuring the finished video with the proposal is this bug in a second costume.
+The design decision is a semantics decision before it is a fix: the seconds field means seconds on the SELECTED video's clock, always. That is what `clipyk cover --at` already means, so the server keeps re-mapping nothing; and it is the only denomination that keeps cut-out source moments reachable — a field always in output time could never _name_ an instant the cut removed, and reaching those instants is half of why `--from source` exists. Conversion therefore happens only at the two gestures that genuinely cross clocks: the playhead button (output → source, `TimeMap.toSource`) and the final ↔ source toggle (both directions — with the source → final direction clamping to the nearest kept moment, under a spoken note, when the instant was cut rather than passing the snap off as a conversion). The ruler for both is the finished mp4's RESOLVED cutlist, which now rides `/api/cover` — the proposal `/api/cleanup` serves is the wrong ruler the moment a user's vetoes have changed it, and measuring the finished video with the proposal is this bug in a second costume.
 
 Two smaller fixes are what made the bug diagnosable at all, and they earn their place here for that reason:
 

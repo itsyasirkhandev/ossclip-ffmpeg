@@ -138,7 +138,14 @@ function parseTesseractBlocks(
     for (let p = 0; p < block.paragraphs.length; p++) {
       const para = block.paragraphs[p]!;
       for (let l = 0; l < para.lines.length; l++) {
-        appendLineWords(words, para.lines[l]!, `${b}:${p}:${l}`, frameWidth, frameHeight, minConfidence);
+        appendLineWords(
+          words,
+          para.lines[l]!,
+          `${b}:${p}:${l}`,
+          frameWidth,
+          frameHeight,
+          minConfidence,
+        );
       }
     }
   }

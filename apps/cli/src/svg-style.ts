@@ -8,7 +8,13 @@ const VIEWBOX_ATTR_RE = /viewBox=["']([^"']*)["']/i;
 function normalizeHexColor(color: string): string | null {
   if (!HEX_COLOR_RE.test(color.trim())) return null;
   const raw = color.trim().replace(/^#/, "").toLowerCase();
-  const expanded = raw.length === 3 ? raw.split("").map((c) => c + c).join("") : raw;
+  const expanded =
+    raw.length === 3
+      ? raw
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : raw;
   return `#${expanded}`;
 }
 
@@ -19,7 +25,9 @@ function parsePositiveAttr(openTag: string, pattern: RegExp, fallback: number): 
 }
 
 function parseExplicitViewBox(openTag: string): [number, number, number, number] | null {
-  const vb = /viewBox=["']\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(openTag);
+  const vb = /viewBox=["']\s*(-?[\d.]+)[\s,]+(-?[\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)\s*["']/i.exec(
+    openTag,
+  );
   if (!vb) return null;
   const nums = vb.slice(1, 5).map(Number);
   if (nums.every((n) => Number.isFinite(n)) && nums[2]! > 0 && nums[3]! > 0) {
@@ -49,9 +57,10 @@ function removeSvgBackground(svg: string): string {
   let nextTag = openTag.replace(ORIG_VB_ATTR_RE, "");
   if (origMatch) {
     const origVb = origMatch[1]!;
-    nextTag = origVb === ""
-      ? nextTag.replace(/\s*viewBox=["'][^"']*["']/i, "")
-      : nextTag.replace(VIEWBOX_ATTR_RE, `viewBox="${origVb}"`);
+    nextTag =
+      origVb === ""
+        ? nextTag.replace(/\s*viewBox=["'][^"']*["']/i, "")
+        : nextTag.replace(VIEWBOX_ATTR_RE, `viewBox="${origVb}"`);
   }
   return `${out.slice(0, tagMatch.index)}${nextTag}${out.slice(tagMatch.index + openTag.length)}`;
 }

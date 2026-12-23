@@ -105,7 +105,10 @@ export async function approveThumbnailConcept(
           initialValue: concept.overlayText,
         }),
         scene: await prompts.text({ message: "Scene", initialValue: concept.scene }),
-        styleNotes: await prompts.text({ message: "Style notes", initialValue: concept.styleNotes }),
+        styleNotes: await prompts.text({
+          message: "Style notes",
+          initialValue: concept.styleNotes,
+        }),
       });
       continue;
     }

@@ -688,3 +688,9 @@ Install or update the 4 bundled creator-facing agent skills (`produce-video`, `c
 - `--check`: compare the installed `.clipyk-skills.json` version against this `clipyk` package version.
 - `--list`: list bundled creator skills and supported global agent targets.
 - `--json`: print JSON output.
+
+## Creator Shorts Layouts & Components (Mehul-Style Parity)
+
+- **Layouts (`11` total):** `full-bleed`, `video-top`, `pip-bubble`, `graphic-only`, `blurred-behind`, `lower-third`, `split-left`, `split-right`, plus **`graphic-top`** (100% × 56% full-bleed graphic on top, speaker on bottom 44%, seam captions at `y = 0.56`), **`speaker-card`** (pure dark full-frame canvas, top 58% graphic, seam captions, centered rounded bottom speaker card), and **`behind-speaker`** (full-frame graphic composited behind a local ONNX Robust Video Matting speaker cutout cached in `.clipyk/matte/`).
+- **New Scene Components (`26` total):** `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, plus grouped multi-series comparison mode (`chartType: "grouped-bar"`, `categories`, `series`) on `MetricChart`.
+- **CLI Flag Precedence:** `--accent` and `--accent2` always take precedence over cached `.clipyk/overrides.json` theme values.

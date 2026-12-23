@@ -168,10 +168,7 @@ const IsometricDiagramBaseSchema = z.object({
 
 type IsometricDiagramBase = z.infer<typeof IsometricDiagramBaseSchema>;
 
-function collectUniqueNodeIds(
-  nodes: readonly IsometricNode[],
-  ctx: z.RefinementCtx,
-): Set<string> {
+function collectUniqueNodeIds(nodes: readonly IsometricNode[], ctx: z.RefinementCtx): Set<string> {
   const nodeIds = new Set<string>();
   for (let i = 0; i < nodes.length; i += 1) {
     const node = nodes[i];
@@ -247,20 +244,36 @@ function validateStoryReferences(
   if (!story) return;
   story.chatBubbles.forEach((b, i) => {
     if (!nodeIds.has(b.targetNodeId)) {
-      addUnknownNodeIssue(ctx, ["story", "chatBubbles", i, "targetNodeId"], `ChatBubble references unknown target node "${b.targetNodeId}"`);
+      addUnknownNodeIssue(
+        ctx,
+        ["story", "chatBubbles", i, "targetNodeId"],
+        `ChatBubble references unknown target node "${b.targetNodeId}"`,
+      );
     }
   });
   story.travelingBadges.forEach((badge, i) => {
     if (!nodeIds.has(badge.from)) {
-      addUnknownNodeIssue(ctx, ["story", "travelingBadges", i, "from"], `TravelingBadge references unknown source node "${badge.from}"`);
+      addUnknownNodeIssue(
+        ctx,
+        ["story", "travelingBadges", i, "from"],
+        `TravelingBadge references unknown source node "${badge.from}"`,
+      );
     }
     if (!nodeIds.has(badge.to)) {
-      addUnknownNodeIssue(ctx, ["story", "travelingBadges", i, "to"], `TravelingBadge references unknown target node "${badge.to}"`);
+      addUnknownNodeIssue(
+        ctx,
+        ["story", "travelingBadges", i, "to"],
+        `TravelingBadge references unknown target node "${badge.to}"`,
+      );
     }
   });
   story.hudChips.forEach((chip, i) => {
     if (chip.connectFrom && !nodeIds.has(chip.connectFrom)) {
-      addUnknownNodeIssue(ctx, ["story", "hudChips", i, "connectFrom"], `HudChip references unknown source node "${chip.connectFrom}"`);
+      addUnknownNodeIssue(
+        ctx,
+        ["story", "hudChips", i, "connectFrom"],
+        `HudChip references unknown source node "${chip.connectFrom}"`,
+      );
     }
   });
 }
@@ -272,9 +285,8 @@ function validateDiagramReferences(diagram: IsometricDiagramBase, ctx: z.Refinem
   validateStoryReferences(diagram.story, nodeIds, ctx);
 }
 
-export const IsometricDiagramSchema = IsometricDiagramBaseSchema.superRefine(
-  validateDiagramReferences,
-);
+export const IsometricDiagramSchema =
+  IsometricDiagramBaseSchema.superRefine(validateDiagramReferences);
 
 export type IsometricDiagram = z.infer<typeof IsometricDiagramSchema>;
 export type IsometricDiagramInput = z.input<typeof IsometricDiagramSchema>;

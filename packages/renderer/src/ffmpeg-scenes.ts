@@ -28,6 +28,7 @@ export interface FfmpegSceneGraphicSpec {
   w: number;
   h: number;
   isVideo?: boolean;
+  layer?: "behind" | "front";
   entrance?: SceneCue["entrance"];
   transition?: SceneCue["transition"];
   textAnimation?: SceneCue["textAnimation"];
@@ -155,6 +156,7 @@ function buildBaseGraphicSpec(
     w: box.w,
     h: box.h,
     ...(isVideo ? { isVideo: true } : {}),
+    layer: cue.layout === "behind-speaker" ? "behind" : "front",
   };
 }
 
@@ -239,7 +241,13 @@ async function rasterizeYogaCanvasSceneCue(
   const h = roundSlotDim(slot.h * frame.height, animated);
   const durationSec = animated ? Math.max(0.2, cue.endSec - cue.startSec) : undefined;
   const hash = buildCueCacheHash(cue, theme, w, h, screenshotDataUri, durationSec);
-  const ext = animated ? (cue.layout === "graphic-only" ? "mp4" : "mov") : "png";
+  const ext = animated
+    ? cue.layout === "graphic-only" ||
+      cue.layout === "graphic-top" ||
+      cue.layout === "behind-speaker"
+      ? "mp4"
+      : "mov"
+    : "png";
   const filePath = join(outDir, `${sanitizeId(cue.id)}.${hash}.${ext}`);
 
   const ok = await writeCueAsset(

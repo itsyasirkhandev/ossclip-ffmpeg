@@ -61,7 +61,6 @@ import {
 } from "./render-signals";
 import type { MediaTools, ProduceOptions } from "./types";
 
-
 export interface AccountingReportInputs {
   cfg: ReturnType<typeof loadConfig>;
   graphicsLine: string | undefined;
@@ -108,7 +107,9 @@ async function scanOcrRedactions(args: {
   const animSub = keepRedactions
     ? "Scanning source frames for credentials, PII & screen layout..."
     : "Scanning source frames for screen layout & focus targets...";
-  const redactAnim = isInteractive() ? new StageAnimator(animTitle, animSub, "render").start() : null;
+  const redactAnim = isInteractive()
+    ? new StageAnimator(animTitle, animSub, "render").start()
+    : null;
   try {
     const detectResult = await detectRedactions(args.tools, args.input, args.sourceProbe, {
       cacheDir: args.work,
@@ -125,7 +126,9 @@ async function scanOcrRedactions(args: {
       frames: detectResult.frames ?? [],
     };
   } catch (err) {
-    console.log(`  ⚠ redactions: OCR scan skipped (${String(err instanceof Error ? err.message : err)})`);
+    console.log(
+      `  ⚠ redactions: OCR scan skipped (${String(err instanceof Error ? err.message : err)})`,
+    );
     return { redactions: [], frames: [] };
   } finally {
     redactAnim?.stop();
@@ -150,7 +153,11 @@ async function readTasteCache(
       focusCues?: ScreenFocusCue[];
       piiRedactions?: Redaction[];
     };
-    if (cached.sig !== cacheSig || !Array.isArray(cached.focusCues) || !Array.isArray(cached.piiRedactions)) {
+    if (
+      cached.sig !== cacheSig ||
+      !Array.isArray(cached.focusCues) ||
+      !Array.isArray(cached.piiRedactions)
+    ) {
       return null;
     }
     console.log(
@@ -174,7 +181,9 @@ async function runScreenTastePass(args: {
   const empty = { focusCues: [], piiRedactions: [] };
   if (args.opts.screenTaste !== true) return empty;
   if (!args.provider) {
-    console.log("  ⚠ screen-taste: skipped (needs an LLM provider — pass --produce or configure an LLM)");
+    console.log(
+      "  ⚠ screen-taste: skipped (needs an LLM provider — pass --produce or configure an LLM)",
+    );
     return empty;
   }
   if (args.frames.length === 0) {
@@ -204,7 +213,11 @@ async function runScreenTastePass(args: {
   });
   await writeFile(
     cachePath,
-    JSON.stringify({ sig: cacheSig, focusCues: res.focusCues, piiRedactions: res.piiRedactions }, null, 2),
+    JSON.stringify(
+      { sig: cacheSig, focusCues: res.focusCues, piiRedactions: res.piiRedactions },
+      null,
+      2,
+    ),
   );
   console.log(
     `▸ screen-taste: ${res.focusCues.length} focus cue(s), ${res.piiRedactions.length} contextual PII blur(s) from ${res.digestFrames} keyframe(s)`,
@@ -296,17 +309,22 @@ function buildRepairsReportSection(
   if (groundingIssues.length > 0) {
     out +=
       "\ngrounding warnings (labels the take never says — FINDINGS §14):\n" +
-      groundingIssues.map((g) => `  ${g.component} ${g.sceneId} ${g.field}: "${g.token}"`).join("\n") +
+      groundingIssues
+        .map((g) => `  ${g.component} ${g.sceneId} ${g.field}: "${g.token}"`)
+        .join("\n") +
       "\n";
   }
   return out;
 }
 
-function buildUsageReportSection(args: Pick<AccountingReportInputs, "provider" | "cfg" | "producerStamp">): string {
+function buildUsageReportSection(
+  args: Pick<AccountingReportInputs, "provider" | "cfg" | "producerStamp">,
+): string {
   if (!args.provider) return "";
   let out = formatUsageReport(args.provider.usage, args.cfg.pricing);
   if (args.provider.usage.length === 0 && args.producerStamp) {
-    const models = args.producerStamp.models.length > 0 ? ` (${args.producerStamp.models.join(", ")})` : "";
+    const models =
+      args.producerStamp.models.length > 0 ? ` (${args.producerStamp.models.join(", ")})` : "";
     out += `\nllm: no calls this run — planned by ${args.producerStamp.provider}${models}, reused from the workdir cache\n`;
   }
   return out;
@@ -323,7 +341,9 @@ function buildAccountingReportSections(args: AccountingReportInputs): string {
         .join("");
   }
   if (args.sfxLine) {
-    out += `\n${args.sfxLine}\n` + args.sfxAllIssues.map((i) => `  ⚠ placement ${i.placement}: ${i.issue}\n`).join("");
+    out +=
+      `\n${args.sfxLine}\n` +
+      args.sfxAllIssues.map((i) => `  ⚠ placement ${i.placement}: ${i.issue}\n`).join("");
   }
   if (args.overlayLine) {
     out += `\n${args.overlayLine}\n` + args.overlayWarnings.map((w) => `  ⚠ ${w}\n`).join("");
@@ -338,7 +358,17 @@ function buildAccountingReportSections(args: AccountingReportInputs): string {
 }
 
 function buildProduceReportText(args: ProduceReportInputs): string {
-  const { production, opts, clipWindow, clipTargetSec, sourceDuration, bloops, rawTranscript, retakeGroups, cutResult } = args;
+  const {
+    production,
+    opts,
+    clipWindow,
+    clipTargetSec,
+    sourceDuration,
+    bloops,
+    rawTranscript,
+    retakeGroups,
+    cutResult,
+  } = args;
   let report = formatCutReport(production);
   if (clipWindow && clipTargetSec !== undefined) {
     const dur = clipWindow.endSec - clipWindow.startSec;
@@ -369,7 +399,8 @@ function buildProduceReportText(args: ProduceReportInputs): string {
   }
   report += buildRepairsReportSection(args.repairs, args.groundingIssues);
   report += buildAccountingReportSections(args);
-  report += "\nnote: the cut, captions and graphics are AI-generated — review the output before publishing.\n";
+  report +=
+    "\nnote: the cut, captions and graphics are AI-generated — review the output before publishing.\n";
   return report;
 }
 
@@ -380,15 +411,30 @@ async function measureSpanFacesCached(args: {
   hash: string;
   map: TimeMap;
 }): Promise<boolean[] | null> {
-  const spanFaceCache = join(args.work, `face-spans-${spanFaceCacheKey(args.map.spans, args.hash)}.json`);
+  const spanFaceCache = join(
+    args.work,
+    `face-spans-${spanFaceCacheKey(args.map.spans, args.hash)}.json`,
+  );
   if (existsSync(spanFaceCache)) {
-    return z.array(z.boolean()).length(args.map.spans.length).parse(JSON.parse(await readFile(spanFaceCache, "utf8")));
+    return z
+      .array(z.boolean())
+      .length(args.map.spans.length)
+      .parse(JSON.parse(await readFile(spanFaceCache, "utf8")));
   }
   const maskAnim = isInteractive()
-    ? new StageAnimator("SUBJECT TRACKING", `Measuring who the subject is across ${args.map.spans.length} kept spans...`, "render").start()
+    ? new StageAnimator(
+        "SUBJECT TRACKING",
+        `Measuring who the subject is across ${args.map.spans.length} kept spans...`,
+        "render",
+      ).start()
     : null;
   try {
-    const spanFaces = await measureFaceInWindows(args.tools, args.input, spanFaceWindows(args.map.spans), { workDir: args.work });
+    const spanFaces = await measureFaceInWindows(
+      args.tools,
+      args.input,
+      spanFaceWindows(args.map.spans),
+      { workDir: args.work },
+    );
     const measured = spanFaceMaskFromFaces(spanFaces);
     await writeFile(spanFaceCache, JSON.stringify(measured));
     return measured;
@@ -413,12 +459,15 @@ async function resolveSpanFaceMask(args: {
   framingTimeline: FramingSegment[] | null;
   globalSubject: "face" | "screen";
 }): Promise<boolean[]> {
-  if (args.framingTimeline) return spanFaceMask(args.map.spans, args.framingTimeline, args.globalSubject);
+  if (args.framingTimeline)
+    return spanFaceMask(args.map.spans, args.framingTimeline, args.globalSubject);
   if (!args.opts.subjectTracking) return spanFaceMask(args.map.spans, null, args.globalSubject);
   const measured = await measureSpanFacesCached(args);
   if (measured) {
     const faceSpans = measured.filter(Boolean).length;
-    console.log(`▸ subject per span (measured): ${faceSpans} face-only, ${measured.length - faceSpans} screen`);
+    console.log(
+      `▸ subject per span (measured): ${faceSpans} face-only, ${measured.length - faceSpans} screen`,
+    );
   }
   return measured ?? spanFaceMask(args.map.spans, null, args.globalSubject);
 }
@@ -454,17 +503,32 @@ export async function runRedactionReportAndMotionStage(
   },
 ) {
   const { opts, tools, work, map, framingPlan, faceBox } = args;
-  const { autoRedactions, resolvedRedactions, resolvedScreenFocus, redactionsLine } = await runRedactionDetection({
-    opts, tools, input: args.input, work, sourceProbe: args.sourceProbe,
-    redactEnabled: args.redactEnabled, redactStyle: args.redactStyle,
-    compiledRedactPatterns: args.compiledRedactPatterns, overrideDoc: args.overrideDoc, map,
-    provider: args.provider, transcript: args.transcript, sourceDuration: args.sourceDuration,
-    aiVisualRedactions: args.aiVisualRedactions,
-  });
+  const { autoRedactions, resolvedRedactions, resolvedScreenFocus, redactionsLine } =
+    await runRedactionDetection({
+      opts,
+      tools,
+      input: args.input,
+      work,
+      sourceProbe: args.sourceProbe,
+      redactEnabled: args.redactEnabled,
+      redactStyle: args.redactStyle,
+      compiledRedactPatterns: args.compiledRedactPatterns,
+      overrideDoc: args.overrideDoc,
+      map,
+      provider: args.provider,
+      transcript: args.transcript,
+      sourceDuration: args.sourceDuration,
+      aiVisualRedactions: args.aiVisualRedactions,
+    });
 
   const production: Production = {
     version: 1,
-    source: { path: args.originalInput, probe: args.sourceProbe, audioPath: args.audioPath, face: faceBox },
+    source: {
+      path: args.originalInput,
+      probe: args.sourceProbe,
+      audioPath: args.audioPath,
+      face: faceBox,
+    },
     cleanup: opts.cleanup,
     intent: opts.intent,
     transcript: args.rawTranscript,
@@ -515,7 +579,14 @@ export async function runRedactionReportAndMotionStage(
   const jumpCutsMode = resolveJumpCuts(opts.jumpCuts);
   const globalSubject = faceSubject(faceBox);
   const spanIsFaceOnly = await resolveSpanFaceMask({
-    opts, tools, input: args.input, work, hash: args.hash, map, framingTimeline, globalSubject,
+    opts,
+    tools,
+    input: args.input,
+    work,
+    hash: args.hash,
+    map,
+    framingTimeline,
+    globalSubject,
   });
   const punch = punchPlanFor(map.spans, jumpCutsMode, spanIsFaceOnly);
   const zoomOff = opts.zoom === false;
@@ -531,7 +602,15 @@ export async function runRedactionReportAndMotionStage(
   );
 
   return {
-    resolvedRedactions, resolvedScreenFocus, production, acceptedFramingPlan, framingTimeline,
-    jumpCutsMode, globalSubject, punch, zoomOff, zoom,
+    resolvedRedactions,
+    resolvedScreenFocus,
+    production,
+    acceptedFramingPlan,
+    framingTimeline,
+    jumpCutsMode,
+    globalSubject,
+    punch,
+    zoomOff,
+    zoom,
   };
 }

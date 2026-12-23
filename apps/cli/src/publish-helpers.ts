@@ -48,18 +48,32 @@ export function atFlag(v: string, now: () => number = Date.now): string {
 
 /** `--platforms a,b` → trimmed, lowercased, deduped identifiers. */
 export function platformsFlag(v: string): string[] {
-  const list = [...new Set(v.split(",").map((p) => p.trim().toLowerCase()).filter((p) => p.length > 0))];
+  const list = [
+    ...new Set(
+      v
+        .split(",")
+        .map((p) => p.trim().toLowerCase())
+        .filter((p) => p.length > 0),
+    ),
+  ];
   if (list.length === 0) {
-    throw new InvalidArgumentError(`--platforms wants a comma-separated list like "linkedin,instagram", got "${v}"`);
+    throw new InvalidArgumentError(
+      `--platforms wants a comma-separated list like "linkedin,instagram", got "${v}"`,
+    );
   }
   return list;
 }
 
 /** `--accounts id1,id2` → trimmed ids (matched against integration ids). */
 export function accountsFlag(v: string): string[] {
-  const list = v.split(",").map((p) => p.trim()).filter((p) => p.length > 0);
+  const list = v
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p.length > 0);
   if (list.length === 0) {
-    throw new InvalidArgumentError(`--accounts wants a comma-separated list of integration ids, got "${v}"`);
+    throw new InvalidArgumentError(
+      `--accounts wants a comma-separated list of integration ids, got "${v}"`,
+    );
   }
   return list;
 }
@@ -73,8 +87,12 @@ export function publishConfigured(
   const url = typeof config.postizUrl === "string" ? config.postizUrl.trim() : "";
   const key = env[POSTIZ_API_KEY_ENV]?.trim() ?? "";
   const missing: string[] = [];
-  if (url.length === 0) missing.push(`"postizUrl" in ~/.clipyk/config.json (your Postiz instance's URL)`);
-  if (key.length === 0) missing.push(`${POSTIZ_API_KEY_ENV} in the environment or ~/.clipyk/.env (Postiz → Settings → Public API)`);
+  if (url.length === 0)
+    missing.push(`"postizUrl" in ~/.clipyk/config.json (your Postiz instance's URL)`);
+  if (key.length === 0)
+    missing.push(
+      `${POSTIZ_API_KEY_ENV} in the environment or ~/.clipyk/.env (Postiz → Settings → Public API)`,
+    );
   if (missing.length > 0) {
     return {
       ok: false,
@@ -85,14 +103,18 @@ export function publishConfigured(
 }
 
 function formatConnectedTargets(targets: PublishTarget[]): string {
-  return targets.map((t) => `  ${t.id}  ${t.provider}  ${t.name}`).join("\n") || "  (none connected)";
+  return (
+    targets.map((t) => `  ${t.id}  ${t.provider}  ${t.name}`).join("\n") || "  (none connected)"
+  );
 }
 
 function filterByPlatforms(targets: PublishTarget[], platforms: string[]): PublishTarget[] {
   const connectedProviders = new Set(targets.map((t) => t.provider));
   for (const p of platforms) {
     if (!connectedProviders.has(p)) {
-      throw new Error(`no connected ${p} account in Postiz. Connected:\n${formatConnectedTargets(targets)}`);
+      throw new Error(
+        `no connected ${p} account in Postiz. Connected:\n${formatConnectedTargets(targets)}`,
+      );
     }
   }
   const platformSet = new Set(platforms);
@@ -108,7 +130,10 @@ function pickByAccountIds(
   const picked: PublishTarget[] = [];
   for (const id of accountIds) {
     const hit = poolById.get(id);
-    if (!hit) throw new Error(`no integration with id "${id}". Connected:\n${formatConnectedTargets(allTargets)}`);
+    if (!hit)
+      throw new Error(
+        `no integration with id "${id}". Connected:\n${formatConnectedTargets(allTargets)}`,
+      );
     picked.push(hit);
   }
   return picked;
@@ -121,7 +146,9 @@ export function selectTargets(
   const pool = opts.platforms ? filterByPlatforms(targets, opts.platforms) : targets;
   if (opts.accounts) return pickByAccountIds(pool, targets, opts.accounts);
   if (opts.all && pool.length === 0) {
-    throw new Error(`no connected accounts in Postiz. Connected:\n${formatConnectedTargets(targets)}`);
+    throw new Error(
+      `no connected accounts in Postiz. Connected:\n${formatConnectedTargets(targets)}`,
+    );
   }
   return pool;
 }
@@ -137,9 +164,7 @@ export function buildPublishPosts(
     ...(target.provider === "youtube"
       ? {
           title: pack.titles[0],
-          ...(opts.youtubePrivacy !== undefined
-            ? { youtubePrivacy: opts.youtubePrivacy }
-            : {}),
+          ...(opts.youtubePrivacy !== undefined ? { youtubePrivacy: opts.youtubePrivacy } : {}),
         }
       : {}),
   }));
@@ -185,12 +210,14 @@ export function encodeProgressLine(
     p.outTimeSec !== undefined && p.speed !== undefined
       ? encodeEta(durationSec, p.outTimeSec, p.speed)
       : null;
-  const tail =
-    eta !== null ? ` · ~${formatMinSec(eta)} left (${p.speed!.toFixed(1)}x)` : "";
+  const tail = eta !== null ? ` · ~${formatMinSec(eta)} left (${p.speed!.toFixed(1)}x)` : "";
   return `▸ encoding delivery … ${pct}%${tail}`;
 }
 
-export function durationCapMessages(violations: DurationViolation[], durationSec: number): string[] {
+export function durationCapMessages(
+  violations: DurationViolation[],
+  durationSec: number,
+): string[] {
   return violations.map(
     (v) =>
       `▸ ${v.target.provider} capped at ${formatMinSec(v.capSec)}, video is ` +

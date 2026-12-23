@@ -59,7 +59,9 @@ export function sliceStateToClipWindow(args: {
   const rawTranscript = rawSlice.transcript;
   const transcript = sliceTranscript(args.transcript, clipWindow);
   const analysis = analyze(rawTranscript, silences, sourceDuration, levels);
-  const bloops = opts.blooperMarker ? findBloopSpans(rawTranscript, opts.blooperMarker, silences) : [];
+  const bloops = opts.blooperMarker
+    ? findBloopSpans(rawTranscript, opts.blooperMarker, silences)
+    : [];
   const retakeGroups = retakesEnabled
     ? findRetakeGroups(rawTranscript, analysis, { transparentMarker: opts.blooperMarker })
     : [];
@@ -83,7 +85,17 @@ export function sliceStateToClipWindow(args: {
     clipWindow,
     sourceDuration,
   );
-  return { rawTranscript, transcript, repairs, analysis, bloops, retakeGroups, retakes, cutlist, map: new TimeMap(cutlist) };
+  return {
+    rawTranscript,
+    transcript,
+    repairs,
+    analysis,
+    bloops,
+    retakeGroups,
+    retakes,
+    cutlist,
+    map: new TimeMap(cutlist),
+  };
 }
 
 export async function resolveClipWindowStep(args: {
@@ -108,7 +120,18 @@ export async function resolveClipWindowStep(args: {
   directorContext?: ProducerDirectorContext;
   phases: PhaseTimer;
 }) {
-  const { opts, cfg, work, provider, providerName, llmEffort, clipTargetSec, framingCtx, landscape, phases } = args;
+  const {
+    opts,
+    cfg,
+    work,
+    provider,
+    providerName,
+    llmEffort,
+    clipTargetSec,
+    framingCtx,
+    landscape,
+    phases,
+  } = args;
   const selectCut = cutWordIndices(args.transcript.words, args.cutlist);
   const windowKeyParts = {
     promptVersion: PRODUCER_PROMPT_VERSION,
@@ -121,13 +144,18 @@ export async function resolveClipWindowStep(args: {
     aspect: opts.aspect ?? (landscape ? "16:9" : "9:16"),
     cutWords: [...selectCut],
   };
-  const clipWindowCache = join(work, `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName })}.json`);
+  const clipWindowCache = join(
+    work,
+    `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName })}.json`,
+  );
   let clipWindow: ClipWindow;
   let clipFresh: Awaited<ReturnType<typeof produceScenes>> | null = null;
 
   if (opts.clipWindow) {
     clipWindow = parseClipWindowPin(args.transcript, opts.clipWindow);
-    console.log(`▸ clip window pinned by the recorded command: words ${clipWindow.startWord}–${clipWindow.endWord}`);
+    console.log(
+      `▸ clip window pinned by the recorded command: words ${clipWindow.startWord}–${clipWindow.endWord}`,
+    );
   } else if (existsSync(clipWindowCache)) {
     clipWindow = ClipWindowSchema.parse(JSON.parse(await readFile(clipWindowCache, "utf8")));
     console.log("▸ clip window cached");
@@ -151,7 +179,10 @@ export async function resolveClipWindowStep(args: {
     for (const note of clipFresh.clip!.notes) console.log(`  ▸ ${note}`);
     const writer = actualProvider(provider.usage, "clip_beat_sheet", providerName);
     await writeFile(
-      join(work, `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName: writer })}.json`),
+      join(
+        work,
+        `clipwindow-${clipWindowCacheKey({ ...windowKeyParts, providerName: writer })}.json`,
+      ),
       JSON.stringify(clipWindow, null, 2),
     );
   }

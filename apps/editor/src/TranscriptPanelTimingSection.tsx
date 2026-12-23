@@ -44,7 +44,6 @@ const TimingHandle: React.FC<{
   </div>
 );
 
-
 const TranscriptTimingControls: React.FC<{
   timing: NonNullable<TranscriptCore["timing"]>;
   timingPlaying: boolean;
@@ -90,7 +89,12 @@ const TranscriptTimingControls: React.FC<{
         Loop
       </button>
       <span data-testid="transcript-timing-span" style={menuLabel}>
-        {formatTimingSpanLabel(timing.newSpan.start, timing.newSpan.end, timedCaptionCount, overlaps)}
+        {formatTimingSpanLabel(
+          timing.newSpan.start,
+          timing.newSpan.end,
+          timedCaptionCount,
+          overlaps,
+        )}
       </span>
       <button
         data-testid="transcript-timing-apply"
@@ -117,7 +121,6 @@ const TranscriptTimingControls: React.FC<{
     </div>
   );
 };
-
 
 const TranscriptTimingHandlesOverlay: React.FC<{
   single: boolean;
@@ -229,23 +232,23 @@ export const TranscriptTimingSection: React.FC<{
   } = timingState;
   return (
     <>
-        <audio
-          data-testid="transcript-timing-audio"
-          ref={timingAudioRef}
-          src="/media/audio.wav"
-          preload="none"
-          onTimeUpdate={onTimingTimeUpdate}
-          // The element's own metadata is the second duration source
-          // (`audioDuration`): whichever of it and the decode arrives first
-          // clamps the window to the end of the recording.
-          onLoadedMetadata={(e) => {
-            const d = e.currentTarget.duration;
-            if (Number.isFinite(d) && d > 0) setAudioDuration(d);
-          }}
-        >
-          <track kind="captions" />
-        </audio>
-        {/* The TIMING widget (audio-first since 2026-08-26), in the bar's
+      <audio
+        data-testid="transcript-timing-audio"
+        ref={timingAudioRef}
+        src="/media/audio.wav"
+        preload="none"
+        onTimeUpdate={onTimingTimeUpdate}
+        // The element's own metadata is the second duration source
+        // (`audioDuration`): whichever of it and the decode arrives first
+        // clamps the window to the end of the recording.
+        onLoadedMetadata={(e) => {
+          const d = e.currentTarget.duration;
+          if (Number.isFinite(d) && d > 0) setAudioDuration(d);
+        }}
+      >
+        <track kind="captions" />
+      </audio>
+      {/* The TIMING widget (audio-first since 2026-08-26), in the bar's
             place at the same anchor — the range editor's swap idiom. A
             waveform strip of the SOURCE audio ±10s around the selected
             CAPTIONS, the selection region overlaid with a drag handle at each
@@ -253,49 +256,48 @@ export const TranscriptTimingSection: React.FC<{
             plays, and a row: Play/Pause · Loop · span readout · Apply ·
             Cancel. Escape cancels (the body keydown); selection moves and
             word-count changes close it (the sweep). */}
-        {timing !== null && timingWin !== null && menuPos !== null ? (
-          <div
-            data-testid="transcript-timing-popover"
-            ref={attachMenuRef}
-            // Chrome, pinned LTR (the bar's rule) — and here the direction is
-            // load-bearing beyond label order: the waveform strip and its two
-            // handles are positioned in `left` px over a time axis that runs
-            // left→right, which an rtl base would mirror against the drag.
-            dir="ltr"
-            style={{
-              ...floatingMenu,
-              top: menuPos.top,
-              left: menuPos.left,
-              flexDirection: "column",
-              alignItems: "stretch",
-              gap: 6,
-            }}
-          >
-            <TranscriptTimingWaveform
-              timedCaptionCount={timedCaptionCount}
-              timingDrag={timingDrag}
-              timingCanvasRef={timingCanvasRef}
-              timingHandleX={timingHandleX}
-              timingPlayhead={timingPlayhead}
-              timingToX={timingToX}
-              onTimingHandleDown={onTimingHandleDown}
-            />
-            <TranscriptTimingControls
-              timing={timing}
-              timingPlaying={timingPlaying}
-              timingLoop={timingLoop}
-              setTimingLoop={setTimingLoop}
-              toggleTimingPlay={toggleTimingPlay}
-              windowEntries={windowEntries}
-              overlappingKeys={overlappingKeys}
-              timingCaptions={timingCaptions}
-              timedCaptionCount={timedCaptionCount}
-              applyWindows={applyWindows}
-              closeTiming={closeTiming}
-            />
-          </div>
-        ) : null}
+      {timing !== null && timingWin !== null && menuPos !== null ? (
+        <div
+          data-testid="transcript-timing-popover"
+          ref={attachMenuRef}
+          // Chrome, pinned LTR (the bar's rule) — and here the direction is
+          // load-bearing beyond label order: the waveform strip and its two
+          // handles are positioned in `left` px over a time axis that runs
+          // left→right, which an rtl base would mirror against the drag.
+          dir="ltr"
+          style={{
+            ...floatingMenu,
+            top: menuPos.top,
+            left: menuPos.left,
+            flexDirection: "column",
+            alignItems: "stretch",
+            gap: 6,
+          }}
+        >
+          <TranscriptTimingWaveform
+            timedCaptionCount={timedCaptionCount}
+            timingDrag={timingDrag}
+            timingCanvasRef={timingCanvasRef}
+            timingHandleX={timingHandleX}
+            timingPlayhead={timingPlayhead}
+            timingToX={timingToX}
+            onTimingHandleDown={onTimingHandleDown}
+          />
+          <TranscriptTimingControls
+            timing={timing}
+            timingPlaying={timingPlaying}
+            timingLoop={timingLoop}
+            setTimingLoop={setTimingLoop}
+            toggleTimingPlay={toggleTimingPlay}
+            windowEntries={windowEntries}
+            overlappingKeys={overlappingKeys}
+            timingCaptions={timingCaptions}
+            timedCaptionCount={timedCaptionCount}
+            applyWindows={applyWindows}
+            closeTiming={closeTiming}
+          />
+        </div>
+      ) : null}
     </>
   );
 };
-

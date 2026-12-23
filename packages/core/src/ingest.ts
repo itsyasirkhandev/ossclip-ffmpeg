@@ -39,12 +39,19 @@ interface FfprobeStream {
 }
 
 function parseStreamFps(video: FfprobeStream): number {
-  const rate = video.avg_frame_rate && video.avg_frame_rate !== "0/0" ? video.avg_frame_rate : video.r_frame_rate;
+  const rate =
+    video.avg_frame_rate && video.avg_frame_rate !== "0/0"
+      ? video.avg_frame_rate
+      : video.r_frame_rate;
   const [num, den] = (rate ?? "30/1").split("/").map(Number);
   return den ? (num ?? 30) / den : 30;
 }
 
-function displayDimensions(video: FfprobeStream): { width: number; height: number; rotation: number } {
+function displayDimensions(video: FfprobeStream): {
+  width: number;
+  height: number;
+  rotation: number;
+} {
   const matrix = video.side_data_list?.find((s) => typeof s.rotation === "number");
   const rotation = normalizeRotation(matrix?.rotation ?? video.tags?.rotate);
   const rawW = video.width ?? 0;
@@ -55,8 +62,10 @@ function displayDimensions(video: FfprobeStream): { width: number; height: numbe
 
 export async function probe(tools: IngestTools, path: string): Promise<Probe> {
   const { stdout } = await run(tools.ffprobePath, [
-    "-v", "error",
-    "-print_format", "json",
+    "-v",
+    "error",
+    "-print_format",
+    "json",
     "-show_streams",
     "-show_format",
     path,
@@ -65,7 +74,8 @@ export async function probe(tools: IngestTools, path: string): Promise<Probe> {
   const video = info.streams?.find((s) => s.codec_type === "video");
   if (!video) throw new Error(`no video stream in ${path}`);
   const duration = Number(info.format?.duration);
-  if (!Number.isFinite(duration) || duration <= 0) throw new Error(`could not determine duration of ${path}`);
+  if (!Number.isFinite(duration) || duration <= 0)
+    throw new Error(`could not determine duration of ${path}`);
   const audio = info.streams?.find((s) => s.codec_type === "audio");
   const { width, height, rotation } = displayDimensions(video);
   return {
@@ -84,8 +94,16 @@ export async function probe(tools: IngestTools, path: string): Promise<Probe> {
 /** Extract 16 kHz mono PCM audio for ASR + silence analysis. */
 export async function extractAudio(tools: IngestTools, src: string, outWav: string): Promise<void> {
   await run(tools.ffmpegPath, [
-    "-y", "-i", src,
-    "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+    "-y",
+    "-i",
+    src,
+    "-vn",
+    "-ar",
+    "16000",
+    "-ac",
+    "1",
+    "-c:a",
+    "pcm_s16le",
     outWav,
   ]);
 }
@@ -103,7 +121,21 @@ export async function extractAudio(tools: IngestTools, src: string, outWav: stri
  * lossless buys ASR nothing and only reaches ~25 minutes.
  */
 export function uploadAudioArgs(wavPath: string, outOgg: string): string[] {
-  return ["-y", "-i", wavPath, "-vn", "-c:a", "libopus", "-b:a", "32k", "-ar", "16000", "-ac", "1", outOgg];
+  return [
+    "-y",
+    "-i",
+    wavPath,
+    "-vn",
+    "-c:a",
+    "libopus",
+    "-b:a",
+    "32k",
+    "-ar",
+    "16000",
+    "-ac",
+    "1",
+    outOgg,
+  ];
 }
 
 /**
@@ -111,7 +143,11 @@ export function uploadAudioArgs(wavPath: string, outOgg: string): string[] {
  * a user's own minimal build may lack it, in which case `run` surfaces
  * ffmpeg's own "Unknown encoder" verbatim — better than a guess at the cause.
  */
-export async function encodeUploadAudio(tools: IngestTools, wav: string, outOgg: string): Promise<void> {
+export async function encodeUploadAudio(
+  tools: IngestTools,
+  wav: string,
+  outOgg: string,
+): Promise<void> {
   await run(tools.ffmpegPath, uploadAudioArgs(wav, outOgg));
 }
 
@@ -152,10 +188,19 @@ export async function extractAudioSpan(
 ): Promise<void> {
   await run(tools.ffmpegPath, [
     "-y",
-    "-ss", fromSec.toFixed(3),
-    "-i", wav,
-    "-t", durSec.toFixed(3),
-    "-vn", "-ar", "16000", "-ac", "1", "-c:a", "pcm_s16le",
+    "-ss",
+    fromSec.toFixed(3),
+    "-i",
+    wav,
+    "-t",
+    durSec.toFixed(3),
+    "-vn",
+    "-ar",
+    "16000",
+    "-ac",
+    "1",
+    "-c:a",
+    "pcm_s16le",
     outWav,
   ]);
 }
@@ -238,7 +283,11 @@ export function mezzanineScale(
  * look). No LUT keeps today's names byte-for-byte, so existing warm workdirs
  * stay valid.
  */
-export function mezzanineFileName(cropped: boolean, scale: MezzanineScale | null, lutHash?: string): string {
+export function mezzanineFileName(
+  cropped: boolean,
+  scale: MezzanineScale | null,
+  lutHash?: string,
+): string {
   const base = cropped ? "mezzanine-content" : "mezzanine";
   const scaleSeg = scale ? `-${scale.width}x${scale.height}@${Math.round(scale.fps)}` : "";
   const lutSeg = lutHash ? `-lut${lutHash}` : "";
@@ -275,7 +324,11 @@ export function escapeFilterPath(p: string): string {
  * wasted math, and grading pre-scale pixels the render never sees changes
  * nothing but costs full-res per-pixel lookups.
  */
-export function mezzanineVf(opts: { cropVf?: string; scale?: MezzanineScale; lut?: MezzanineLut }): string {
+export function mezzanineVf(opts: {
+  cropVf?: string;
+  scale?: MezzanineScale;
+  lut?: MezzanineLut;
+}): string {
   return [
     ...(opts.cropVf ? [opts.cropVf] : []),
     ...(opts.scale ? [`scale=${opts.scale.width}:${opts.scale.height}`] : []),
@@ -302,11 +355,25 @@ export async function makeMezzanine(
 ): Promise<void> {
   const vf = mezzanineVf(opts);
   await run(tools.ffmpegPath, [
-    "-y", "-i", src,
+    "-y",
+    "-i",
+    src,
     ...(vf ? ["-vf", vf] : []),
     ...(opts.scale ? ["-r", String(opts.scale.fps)] : []),
-    "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-g", "30", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k",
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "18",
+    "-g",
+    "30",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
     out,
   ]);
 }
@@ -339,11 +406,19 @@ export function loudnormArgs(
   opts: { enhance?: AudioEnhancePreset } = {},
 ): string[] {
   return [
-    "-y", "-i", src,
-    "-c:v", "copy",
-    "-af", audioMasterFilter(opts.enhance),
-    "-ar", "48000",
-    "-c:a", "aac", "-b:a", "192k",
+    "-y",
+    "-i",
+    src,
+    "-c:v",
+    "copy",
+    "-af",
+    audioMasterFilter(opts.enhance),
+    "-ar",
+    "48000",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
     out,
   ];
 }

@@ -24,5 +24,8 @@ export function speak(
 }
 
 export function wordsIn(t: Transcript, start: number, end: number): string {
-  return t.words.slice(start, end + 1).map((w) => w.text).join(" ");
+  return t.words
+    .slice(start, end + 1)
+    .map((w) => w.text)
+    .join(" ");
 }

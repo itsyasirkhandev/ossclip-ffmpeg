@@ -17,6 +17,9 @@ export const LayoutSchema = z.enum([
   "lower-third",
   "split-left",
   "split-right",
+  "graphic-top",
+  "speaker-card",
+  "behind-speaker",
 ]);
 export type Layout = z.infer<typeof LayoutSchema>;
 
@@ -39,6 +42,14 @@ export const SceneComponentIdSchema = z.enum([
   "SplitCompare",
   "AnnotationSpotlight",
   "MetricChart",
+  "SocialPostCard",
+  "BrowserDocCard",
+  "RadialGauge",
+  "PodiumCompare",
+  "IdeWalkthrough",
+  "LinkedVideoCard",
+  "KineticHeadline",
+  "FeatureMatrix",
 ]);
 export type SceneComponentId = z.infer<typeof SceneComponentIdSchema>;
 
@@ -122,84 +133,84 @@ export const sceneVisualOverrideFields = {
 
 export const SceneCueSchema = z
   .object({
-  id: z.string(),
-  /**
-   * "graphic" cues come from the producer; "plain" cues are derived filler
-   * (`fillPlainCues`) — one per continuous take, so every second of the
-   * timeline is a selectable block whose framing can be edited. OPTIONAL
-   * rather than defaulted, deliberately: `render-props.json` reaches the
-   * editor as plain JSON with no schema parse, so cues written before this
-   * field existed carry no `kind` at runtime — absence means "graphic", and
-   * a defaulted (required-in-type) field would let code read `.kind` as
-   * always-present when it isn't. Always test `kind === "plain"`, never
-   * `=== "graphic"`.
-   */
-  kind: z.enum(["graphic", "plain"]).optional(),
-  /**
-   * Set on a plain cue carved out of a KEPT (vetoed) cleanup removal
-   * (`carveKeptTakes`, cut-review rework 2026-08-26) — the SOURCE range the
-   * user chose to keep, so the timeline can render the revived stretch as
-   * its own labeled block instead of an indistinguishable part of the
-   * neighbouring take. Explicit field over id-prefix sniffing on purpose;
-   * optional so every render-props/production.json written before it exists
-   * parses byte-identically. A DISMISSED range's carved cue does NOT carry
-   * this — dismissed material is ordinary footage.
-   */
-  kept: z
-    .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
-    .optional(),
-  /**
-   * The plan anchor this cue was resolved from — the scene's word range,
-   * carried through so an edit made against this cue can be re-keyed when a
-   * re-plan renumbers ids (handoff-edit-anchoring; §137 is the caption-side
-   * precedent). Optional: plain fill cues have no plan anchor, and
-   * render-props.json written before this field carries none — absence means
-   * "id-only identity", exactly today's behaviour.
-   */
-  anchor: SceneAnchorSchema.optional(),
-  layout: LayoutSchema,
-  /**
-   * Required for graphic cues (the superRefine below enforces it), absent on
-   * plain ones. The optionality is the consumer checklist: TS strict forces
-   * every `cue.component`/`cue.props` reader to state what it does with a
-   * plain cue.
-   */
-  component: SceneComponentIdSchema.optional(),
-  props: z.record(z.string(), z.unknown()).optional(),
-  startSec: z.number().nonnegative(),
-  endSec: z.number().nonnegative(),
-  /**
-   * Overrides the layout's graphic slot for this cue only. Set when the
-   * source already has text where the layout would have drawn, so the graphic
-   * is moved into a genuinely free band instead of being skipped
-   * (FINDINGS §26). Fractions of the frame, like every other rect.
-   */
-  graphicRect: z
-    .object({
-      x: z.number(),
-      y: z.number(),
-      w: z.number(),
-      h: z.number(),
-    })
-    .optional(),
-  /**
-   * Per-element nudges from the user's edit layer, by `data-edit-id`.
-   * Mirrors `ElementTransformSchema` (overrides.ts) field for field,
-   * duplicated because this is the RESOLVED cue shape, not the override
-   * doc — `hidden` (PLAN Task 2) travels the same path `dx`/`dy`/`scale`
-   * already do: `applyOverrides` copies the override's `elements` onto the
-   * cue verbatim, so a hand-set flag reaches here unchanged.
-   */
-  elements: z.record(z.string(), ElementTransformSchema).optional(),
-  ...sceneVisualOverrideFields,
-  /** True when the user set an absolute time, detaching this cue from its words. */
-  pinned: z.boolean().optional(),
+    id: z.string(),
+    /**
+     * "graphic" cues come from the producer; "plain" cues are derived filler
+     * (`fillPlainCues`) — one per continuous take, so every second of the
+     * timeline is a selectable block whose framing can be edited. OPTIONAL
+     * rather than defaulted, deliberately: `render-props.json` reaches the
+     * editor as plain JSON with no schema parse, so cues written before this
+     * field existed carry no `kind` at runtime — absence means "graphic", and
+     * a defaulted (required-in-type) field would let code read `.kind` as
+     * always-present when it isn't. Always test `kind === "plain"`, never
+     * `=== "graphic"`.
+     */
+    kind: z.enum(["graphic", "plain"]).optional(),
+    /**
+     * Set on a plain cue carved out of a KEPT (vetoed) cleanup removal
+     * (`carveKeptTakes`, cut-review rework 2026-08-26) — the SOURCE range the
+     * user chose to keep, so the timeline can render the revived stretch as
+     * its own labeled block instead of an indistinguishable part of the
+     * neighbouring take. Explicit field over id-prefix sniffing on purpose;
+     * optional so every render-props/production.json written before it exists
+     * parses byte-identically. A DISMISSED range's carved cue does NOT carry
+     * this — dismissed material is ordinary footage.
+     */
+    kept: z
+      .object({ srcIn: z.number().nonnegative(), srcOut: z.number().nonnegative() })
+      .optional(),
+    /**
+     * The plan anchor this cue was resolved from — the scene's word range,
+     * carried through so an edit made against this cue can be re-keyed when a
+     * re-plan renumbers ids (handoff-edit-anchoring; §137 is the caption-side
+     * precedent). Optional: plain fill cues have no plan anchor, and
+     * render-props.json written before this field carries none — absence means
+     * "id-only identity", exactly today's behaviour.
+     */
+    anchor: SceneAnchorSchema.optional(),
+    layout: LayoutSchema,
+    /**
+     * Required for graphic cues (the superRefine below enforces it), absent on
+     * plain ones. The optionality is the consumer checklist: TS strict forces
+     * every `cue.component`/`cue.props` reader to state what it does with a
+     * plain cue.
+     */
+    component: SceneComponentIdSchema.optional(),
+    props: z.record(z.string(), z.unknown()).optional(),
+    startSec: z.number().nonnegative(),
+    endSec: z.number().nonnegative(),
+    /**
+     * Overrides the layout's graphic slot for this cue only. Set when the
+     * source already has text where the layout would have drawn, so the graphic
+     * is moved into a genuinely free band instead of being skipped
+     * (FINDINGS §26). Fractions of the frame, like every other rect.
+     */
+    graphicRect: z
+      .object({
+        x: z.number(),
+        y: z.number(),
+        w: z.number(),
+        h: z.number(),
+      })
+      .optional(),
+    /**
+     * Per-element nudges from the user's edit layer, by `data-edit-id`.
+     * Mirrors `ElementTransformSchema` (overrides.ts) field for field,
+     * duplicated because this is the RESOLVED cue shape, not the override
+     * doc — `hidden` (PLAN Task 2) travels the same path `dx`/`dy`/`scale`
+     * already do: `applyOverrides` copies the override's `elements` onto the
+     * cue verbatim, so a hand-set flag reaches here unchanged.
+     */
+    elements: z.record(z.string(), ElementTransformSchema).optional(),
+    ...sceneVisualOverrideFields,
+    /** True when the user set an absolute time, detaching this cue from its words. */
+    pinned: z.boolean().optional(),
   })
   .superRefine((cue, ctx) => {
     if (cue.kind !== "plain" && (cue.component === undefined || cue.props === undefined)) {
       ctx.addIssue({
         code: "custom",
-        message: "a graphic cue requires component and props; only kind: \"plain\" may omit them",
+        message: 'a graphic cue requires component and props; only kind: "plain" may omit them',
       });
     }
   });
@@ -247,6 +258,7 @@ export const ThemeSchema = z.object({
   bg: z.string().default("#0B0B0E"),
   fg: z.string().default("#FFFFFF"),
   accent: z.string().default("#FFE14D"),
+  accent2: z.string().optional(),
   muted: z.string().default("#9A9AA3"),
   /** Affirmative green — the ✓ of §66's verdict lines; the editor's own
    * "Saved" green, so the system stays one palette. */
@@ -255,9 +267,7 @@ export const ThemeSchema = z.object({
   cardBorder: z.string().default("#2A2A33"),
   danger: z.string().default("#FF5C5C"),
   radiusPx: z.number().default(24),
-  fontDisplay: z
-    .string()
-    .default("'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif"),
+  fontDisplay: z.string().default("'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif"),
   fontMono: z.string().default("'SF Mono', 'Cascadia Code', Consolas, monospace"),
 });
 export type Theme = z.infer<typeof ThemeSchema>;

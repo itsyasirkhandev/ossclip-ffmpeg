@@ -105,7 +105,11 @@ function packExclusiveCues(
   for (const cue of resolved) {
     const prev = cues[cues.length - 1];
     if (prev) cue.startSec = Math.max(cue.startSec, prev.endSec + SCENE_GAP_SEC);
-    cue.endSec = Math.min(Math.max(cue.endSec, cue.startSec + minScene), cue.startSec + MAX_SCENE_SEC, outputDuration);
+    cue.endSec = Math.min(
+      Math.max(cue.endSec, cue.startSec + minScene),
+      cue.startSec + MAX_SCENE_SEC,
+      outputDuration,
+    );
     if (cue.endSec - cue.startSec < DROP_BELOW_SEC) {
       dropped.push({ id: cue.id, reason: "too short after clamping" });
       continue;
@@ -292,11 +296,19 @@ export function resolveSfxCues(
     const p = placements[i]!;
     const sound = byId.get(p.soundId);
     if (!sound) {
-      dropped.push({ placement: i, reason: "unknown sound", issue: `"${p.soundId}" is not in the sound library any more` });
+      dropped.push({
+        placement: i,
+        reason: "unknown sound",
+        issue: `"${p.soundId}" is not in the sound library any more`,
+      });
       continue;
     }
     if (!exists(sound.absPath)) {
-      dropped.push({ placement: i, reason: "missing file", issue: `"${p.soundId}" points at ${sound.absPath}, which is gone` });
+      dropped.push({
+        placement: i,
+        reason: "missing file",
+        issue: `"${p.soundId}" points at ${sound.absPath}, which is gone`,
+      });
       continue;
     }
     const atSec = resolveSfxAnchorSec(p, i, transcript, map, sceneStarts, dropped);

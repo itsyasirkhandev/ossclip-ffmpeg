@@ -18,7 +18,13 @@ const STATE_COLOR: Record<ItemState, (t: Theme) => string> = {
   pending: (t) => t.muted,
 };
 
-function fittedFontSize(text: string, maxW: number, baseFont: number, minFont: number, charRatio: number): number {
+function fittedFontSize(
+  text: string,
+  maxW: number,
+  baseFont: number,
+  minFont: number,
+  charRatio: number,
+): number {
   const rawW = Math.max(1, text.trim().length * baseFont * charRatio);
   if (rawW <= maxW) return baseFont;
   return Math.max(minFont, Math.floor((baseFont * maxW) / rawW));

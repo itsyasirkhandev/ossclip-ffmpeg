@@ -107,7 +107,10 @@ export interface GraphicEditorPreviewProps {
   component: AddedOffered | null;
   cue: SceneCue | null;
   playerRef: React.RefObject<PlayerRef>;
-  renderPreview?: (args: { cue: SceneCue; playerRef: React.RefObject<PlayerRef> }) => React.ReactNode;
+  renderPreview?: (args: {
+    cue: SceneCue;
+    playerRef: React.RefObject<PlayerRef>;
+  }) => React.ReactNode;
 }
 
 export const GraphicEditorPreview: React.FC<GraphicEditorPreviewProps> = ({

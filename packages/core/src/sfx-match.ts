@@ -33,7 +33,8 @@ function hasCrossChecklistItem(cue: SceneCue): boolean {
   const items = cue.props.items;
   if (!Array.isArray(items)) return false;
   return items.some(
-    (it) => typeof it === "object" && it !== null && (it as Record<string, unknown>).state === "cross",
+    (it) =>
+      typeof it === "object" && it !== null && (it as Record<string, unknown>).state === "cross",
   );
 }
 

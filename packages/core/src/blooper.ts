@@ -168,7 +168,11 @@ const RESTART_PROBE_WORDS = 8;
 const RESTART_MIN_WORDS = 3;
 const RESTART_MIN_WORDS_AT_CLAUSE = 2;
 
-function restartSearchFloor(transcript: Transcript, sentenceStart: number, markerIndex: number): number {
+function restartSearchFloor(
+  transcript: Transcript,
+  sentenceStart: number,
+  markerIndex: number,
+): number {
   const words = transcript.words;
   let floor = sentenceStart;
   if (floor > 0) {
@@ -188,7 +192,12 @@ function restartMatchLen(
   restart: readonly string[],
 ): number {
   let n = 0;
-  while (n < restart.length && p + n < markerIndex && restart[n] !== "" && normalizeToken(words[p + n]!.text) === restart[n]) {
+  while (
+    n < restart.length &&
+    p + n < markerIndex &&
+    restart[n] !== "" &&
+    normalizeToken(words[p + n]!.text) === restart[n]
+  ) {
     n++;
   }
   return n;

@@ -200,7 +200,10 @@ function validateSfxSound(
     return { reason: "unknown sound", issue: `unknown soundId "${placement.soundId}"` };
   }
   if (level !== "meme" && sound.tags.includes(SFX_MEME_TAG)) {
-    return { reason: "meme level", issue: `"${placement.soundId}" is meme-tagged; level is ${level}` };
+    return {
+      reason: "meme level",
+      issue: `"${placement.soundId}" is meme-tagged; level is ${level}`,
+    };
   }
   return null;
 }
@@ -347,7 +350,12 @@ export function normalizeSfxPlan(
 
   kept.sort((a, b) => a.placement.word - b.placement.word || a.index - b.index);
   const spaced = enforceSfxSpacing(kept, transcript, issues, timeline);
-  const budgeted = enforceSfxBudget(spaced, sfxBudget(transcript, level, timeline).max, level, issues);
+  const budgeted = enforceSfxBudget(
+    spaced,
+    sfxBudget(transcript, level, timeline).max,
+    level,
+    issues,
+  );
   const placements = parseSurvivingPlacements(budgeted, issues);
   return { plan: { placements }, issues };
 }

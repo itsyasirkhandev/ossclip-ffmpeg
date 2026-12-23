@@ -23,7 +23,9 @@ function label(seg: Segment): string {
 }
 
 export function buildPremiereXmlMarkers(production: Production): string {
-  const { path, probe, ntsc, toFrames, name, rateXml } = createXmemlSourceContext(production.source);
+  const { path, probe, ntsc, toFrames, name, rateXml } = createXmemlSourceContext(
+    production.source,
+  );
   const durFrames = toFrames(probe.duration);
   // Emitted at BOTH levels, deliberately (field feedback, first real editor,
   // §142). SEQUENCE markers sit at fixed timecode — the moment the editor
@@ -77,17 +79,17 @@ export function buildPremiereXmlMarkers(production: Production): string {
     !probe.hasAudio
       ? ""
       : `${indent}<link>\n` +
-    `${indent}  <linkclipref>ci-1</linkclipref>\n` +
-    `${indent}  <mediatype>video</mediatype>\n` +
-    `${indent}  <trackindex>1</trackindex>\n` +
-    `${indent}  <clipindex>1</clipindex>\n` +
-    `${indent}</link>\n` +
-    `${indent}<link>\n` +
-    `${indent}  <linkclipref>ci-2</linkclipref>\n` +
-    `${indent}  <mediatype>audio</mediatype>\n` +
-    `${indent}  <trackindex>1</trackindex>\n` +
-    `${indent}  <clipindex>1</clipindex>\n` +
-    `${indent}</link>`;
+        `${indent}  <linkclipref>ci-1</linkclipref>\n` +
+        `${indent}  <mediatype>video</mediatype>\n` +
+        `${indent}  <trackindex>1</trackindex>\n` +
+        `${indent}  <clipindex>1</clipindex>\n` +
+        `${indent}</link>\n` +
+        `${indent}<link>\n` +
+        `${indent}  <linkclipref>ci-2</linkclipref>\n` +
+        `${indent}  <mediatype>audio</mediatype>\n` +
+        `${indent}  <trackindex>1</trackindex>\n` +
+        `${indent}  <clipindex>1</clipindex>\n` +
+        `${indent}</link>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE xmeml>
 <xmeml version="4">

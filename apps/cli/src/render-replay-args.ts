@@ -52,7 +52,10 @@ export function renderReplayArgs(
   return out;
 }
 
-export async function pinReviewedScenes(workdir: string, replan: boolean): Promise<string | undefined> {
+export async function pinReviewedScenes(
+  workdir: string,
+  replan: boolean,
+): Promise<string | undefined> {
   if (replan) return undefined;
   try {
     const production = JSON.parse(await readFile(join(workdir, "production.json"), "utf8")) as {

@@ -22,7 +22,10 @@ import type { FrameSize, Rect } from "./stage";
  * blocks clicks only inside its own picture, only while it is on screen.
  * Irrelevant to a headless render, which has no pointer.
  */
-const editTag = (id: string) => ({ "data-edit-overlay": id, style: { pointerEvents: "auto" as const } });
+const editTag = (id: string) => ({
+  "data-edit-overlay": id,
+  style: { pointerEvents: "auto" as const },
+});
 
 /**
  * The image itself, inside its max box. A file that fails to load renders
@@ -57,7 +60,10 @@ const OverlayImage: React.FC<{
   };
   if (isGifFile(cue.file)) {
     return (
-      <div data-edit-overlay={tag["data-edit-overlay"]} style={{ ...overlayImageStyle(rect, scale, origin), ...tag.style }}>
+      <div
+        data-edit-overlay={tag["data-edit-overlay"]}
+        style={{ ...overlayImageStyle(rect, scale, origin), ...tag.style }}
+      >
         <Gif
           src={src}
           fit="contain"
@@ -71,13 +77,17 @@ const OverlayImage: React.FC<{
     );
   }
   return (
-    <div data-edit-overlay={tag["data-edit-overlay"]} style={{ ...overlayImageStyle(rect, scale, origin), ...tag.style }}>
+    <div
+      data-edit-overlay={tag["data-edit-overlay"]}
+      style={{ ...overlayImageStyle(rect, scale, origin), ...tag.style }}
+    >
       <Img
         src={src}
         onError={onError}
         onLoad={(e) => {
           const img = e.currentTarget;
-          if (img.naturalWidth > 0 && img.naturalHeight > 0) setAspect(img.naturalWidth / img.naturalHeight);
+          if (img.naturalWidth > 0 && img.naturalHeight > 0)
+            setAspect(img.naturalWidth / img.naturalHeight);
         }}
         style={{
           width: "100%",
@@ -112,9 +122,27 @@ const OverlayLook: React.FC<{
   const box = React.useMemo(
     () =>
       look === "overlay" && !cueRect
-        ? overlayBoxForCue({ atSec, endSec }, fps, { width, height }, captionTopAt, graphicRectAt, captionBottomAt)
+        ? overlayBoxForCue(
+            { atSec, endSec },
+            fps,
+            { width, height },
+            captionTopAt,
+            graphicRectAt,
+            captionBottomAt,
+          )
         : null,
-    [look, cueRect, atSec, endSec, fps, width, height, captionTopAt, captionBottomAt, graphicRectAt],
+    [
+      look,
+      cueRect,
+      atSec,
+      endSec,
+      fps,
+      width,
+      height,
+      captionTopAt,
+      captionBottomAt,
+      graphicRectAt,
+    ],
   );
   // A hand-placed box (overlay-transform) is drawn where the user put it and
   // dodges nothing: they moved it, so the caption-clearing placement no
@@ -191,7 +219,10 @@ export const OverlayTrack: React.FC<{
         return (
           <Sequence
             key={`${cue.id}:${cue.atSec}:${cue.endSec}`}
-            from={from} durationInFrames={durationInFrames} layout="none">
+            from={from}
+            durationInFrames={durationInFrames}
+            layout="none"
+          >
             <OverlayLook
               cue={cue}
               durationInFrames={durationInFrames}

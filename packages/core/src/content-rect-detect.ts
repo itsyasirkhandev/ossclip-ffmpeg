@@ -76,13 +76,20 @@ export async function detectContentRect(
   }
 
   const duration = Math.max(1, probe.duration);
-  const rate = Math.min(opts.rate ?? DEFAULT_RATE, (opts.maxSamples ?? DEFAULT_MAX_SAMPLES) / duration);
+  const rate = Math.min(
+    opts.rate ?? DEFAULT_RATE,
+    (opts.maxSamples ?? DEFAULT_MAX_SAMPLES) / duration,
+  );
   const { stderr } = await run(
     tools.ffmpegPath,
     [
-      "-i", videoPath,
-      "-vf", `fps=${Math.max(0.05, rate).toFixed(4)},cropdetect=limit=24:round=2:reset=1`,
-      "-f", "null", "-",
+      "-i",
+      videoPath,
+      "-vf",
+      `fps=${Math.max(0.05, rate).toFixed(4)},cropdetect=limit=24:round=2:reset=1`,
+      "-f",
+      "null",
+      "-",
     ],
     { allowNonZero: true },
   );
@@ -130,11 +137,17 @@ async function refineBoundaries(
     const { stderr } = await run(
       tools.ffmpegPath,
       [
-        "-ss", from.toFixed(3),
-        "-t", (REFINE_HALF_WINDOW_SEC * 2).toFixed(3),
-        "-i", videoPath,
-        "-vf", "cropdetect=limit=24:round=2:reset=1",
-        "-f", "null", "-",
+        "-ss",
+        from.toFixed(3),
+        "-t",
+        (REFINE_HALF_WINDOW_SEC * 2).toFixed(3),
+        "-i",
+        videoPath,
+        "-vf",
+        "cropdetect=limit=24:round=2:reset=1",
+        "-f",
+        "null",
+        "-",
       ],
       { allowNonZero: true },
     );

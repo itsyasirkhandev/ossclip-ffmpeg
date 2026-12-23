@@ -98,7 +98,12 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
         type="button"
         className="clipyk-btn"
         data-testid="render-button"
-        style={{ ...ghostButton, borderTopRightRadius: 0, borderBottomRightRadius: 0, borderRight: "none" }}
+        style={{
+          ...ghostButton,
+          borderTopRightRadius: 0,
+          borderBottomRightRadius: 0,
+          borderRight: "none",
+        }}
         onClick={() => void onRender(defaultOutPath)}
         disabled={disabled}
         title={renderButtonTitle(canRender)}
@@ -110,7 +115,12 @@ const AppRenderSplitButton: React.FC<{ s: AppState }> = ({ s }) => {
         className="clipyk-btn"
         data-testid="render-destination-button"
         aria-label="Choose export file destination"
-        style={{ ...ghostButton, borderTopLeftRadius: 0, borderBottomLeftRadius: 0, padding: "7px 8px" }}
+        style={{
+          ...ghostButton,
+          borderTopLeftRadius: 0,
+          borderBottomLeftRadius: 0,
+          padding: "7px 8px",
+        }}
         onClick={() => setShowRenderModal(true)}
         disabled={disabled}
         title="Choose export file destination (Browse…)"
@@ -127,7 +137,10 @@ function saveButtonTitle(running: boolean): string | undefined {
 
 function saveButtonAppearance(dirty: boolean): { className: string; style: React.CSSProperties } {
   if (dirty) {
-    return { className: "clipyk-btn clipyk-btn-primary", style: { ...ghostButton, ...primaryButton } };
+    return {
+      className: "clipyk-btn clipyk-btn-primary",
+      style: { ...ghostButton, ...primaryButton },
+    };
   }
   return { className: "clipyk-btn", style: ghostButton };
 }
@@ -314,9 +327,30 @@ export const AppTopBar: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
   return (
     <header className="clipyk-topbar" style={topBar}>
       <h1 style={{ ...wordmark, display: "inline-flex", alignItems: "center", gap: 6 }}>
-        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 64 64" fill="none" style={{ display: "block", flexShrink: 0 }}>
-          <rect x="2" y="2" width="60" height="60" rx="14" fill="#111116" stroke="#2A2A33" strokeWidth="3" />
-          <path d="M40 16H22C17.5817 16 14 19.5817 14 24V40C14 44.4183 17.5817 48 22 48H40" stroke="#FFE14D" strokeWidth="6" strokeLinecap="round" />
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 64 64"
+          fill="none"
+          style={{ display: "block", flexShrink: 0 }}
+        >
+          <rect
+            x="2"
+            y="2"
+            width="60"
+            height="60"
+            rx="14"
+            fill="#111116"
+            stroke="#2A2A33"
+            strokeWidth="3"
+          />
+          <path
+            d="M40 16H22C17.5817 16 14 19.5817 14 24V40C14 44.4183 17.5817 48 22 48H40"
+            stroke="#FFE14D"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
           <path d="M31 24.5L47 32L31 39.5V24.5Z" fill="#EDEDF2" />
           <circle cx="48" cy="46" r="3.5" fill="#FFE14D" />
         </svg>
@@ -350,9 +384,18 @@ const AppInfoPanelModals: React.FC<{ s: AppState }> = ({ s }) => (
     {s.showShortcuts ? <ShortcutsModal onClose={() => s.setShowShortcuts(false)} /> : null}
     {s.showThumbnail ? <ThumbnailPanel onClose={() => s.setShowThumbnail(false)} /> : null}
     {s.showCleanup ? (
-      <CleanupPanel cutlist={s.cleanupCutlist} edits={s.edits} onClose={() => s.setShowCleanup(false)} />
+      <CleanupPanel
+        cutlist={s.cleanupCutlist}
+        edits={s.edits}
+        onClose={() => s.setShowCleanup(false)}
+      />
     ) : null}
-    {s.showLibrary ? <LibraryManagerModal onClose={() => s.setShowLibrary(false)} onItemUpdated={(id) => s.edits.clearRemovedOverlayEntry(id)} /> : null}
+    {s.showLibrary ? (
+      <LibraryManagerModal
+        onClose={() => s.setShowLibrary(false)}
+        onItemUpdated={(id) => s.edits.clearRemovedOverlayEntry(id)}
+      />
+    ) : null}
   </>
 );
 
@@ -398,7 +441,10 @@ function cutSceneWithSourceAnchor(
   range: ReturnType<typeof cutRangeToOldClock>,
   toSource: (sec: number) => number,
 ): void {
-  const src = { startSec: roundMs(toSource(plan.startSec)), endSec: roundMs(toSource(plan.endSec)) };
+  const src = {
+    startSec: roundMs(toSource(plan.startSec)),
+    endSec: roundMs(toSource(plan.endSec)),
+  };
   const record =
     range.kind === "degenerate"
       ? { startSec: s.clock.fromLive(plan.startSec), endSec: s.clock.fromLive(plan.endSec) }
@@ -485,7 +531,11 @@ function confirmDeleteWords(
 const AppOverlayModals: React.FC<{ s: AppState }> = ({ s }) => (
   <>
     {s.overlayTray !== null ? (
-      <OverlayTray request={s.overlayTray} onStaged={s.onOverlayStaged} onClose={s.closeOverlayTray} />
+      <OverlayTray
+        request={s.overlayTray}
+        onStaged={s.onOverlayStaged}
+        onClose={s.closeOverlayTray}
+      />
     ) : null}
     {s.logoPopover !== null && s.openLogoChip !== null ? (
       <LogoSuggestionPopover
@@ -554,14 +604,38 @@ export const AppModals: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, 
 );
 
 const UndoIcon: React.FC = () => (
-  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg
+    aria-hidden="true"
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    vectorEffect="non-scaling-stroke"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ display: "block" }}
+  >
     <path d="M9 14 4 9l5-5" />
     <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
   </svg>
 );
 
 const RedoIcon: React.FC = () => (
-  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinecap="round" strokeLinejoin="round" style={{ display: "block" }}>
+  <svg
+    aria-hidden="true"
+    width="14"
+    height="14"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth={2}
+    vectorEffect="non-scaling-stroke"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    style={{ display: "block" }}
+  >
     <path d="m15 14 5-5-5-5" />
     <path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13" />
   </svg>

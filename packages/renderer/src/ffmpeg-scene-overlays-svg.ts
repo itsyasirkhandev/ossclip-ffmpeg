@@ -105,7 +105,13 @@ function renderTechBadgeIcon(
   return wrapWithEdit(badgeSvg, edits, "icon", iconBoxX + 35, iconBoxY + 35);
 }
 
-export function renderTechBadge({ props, theme, width, edits, screenshotDataUri }: RenderContext): RenderedBlock {
+export function renderTechBadge({
+  props,
+  theme,
+  width,
+  edits,
+  screenshotDataUri,
+}: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
   const icon = asString(props.icon) || "sparkles";
@@ -158,7 +164,12 @@ export function renderTechBadge({ props, theme, width, edits, screenshotDataUri 
   return { body: parts.join(""), height: boxH };
 }
 
-export function renderValidationChecklist({ props, theme, width, edits }: RenderContext): RenderedBlock {
+export function renderValidationChecklist({
+  props,
+  theme,
+  width,
+  edits,
+}: RenderContext): RenderedBlock {
   const title = asString(props.title).trim();
   const status = asString(props.status).trim();
   const items = asArray(props.items);
@@ -167,7 +178,8 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
   const rowH = 74;
   const rowGap = 12;
   const headerH = 74;
-  const totalH = 30 + headerH + 18 + items.length * rowH + Math.max(0, items.length - 1) * rowGap + 30;
+  const totalH =
+    30 + headerH + 18 + items.length * rowH + Math.max(0, items.length - 1) * rowGap + 30;
 
   const parts: string[] = [
     `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(totalH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,
@@ -181,7 +193,8 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
     const titleUpper = title.toUpperCase();
     const titleMaxW = Math.max(80, cardW - padX * 2 - (showStatus ? pillW + 18 : 0));
     const titleRawW = estimateTextWidth(titleUpper, 34, 0.68, 0.04);
-    const titleFont = titleRawW > titleMaxW ? Math.max(16, Math.floor((34 * titleMaxW) / titleRawW)) : 34;
+    const titleFont =
+      titleRawW > titleMaxW ? Math.max(16, Math.floor((34 * titleMaxW) / titleRawW)) : 34;
     const titleY = 36 + Math.round((34 - titleFont) * 0.45);
     const titleSvg = renderMultilineText({
       lines: [titleUpper],
@@ -195,7 +208,9 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
       anchor: "start",
       letterSpacingEm: 0.04,
     });
-    parts.push(wrapWithEdit(titleSvg, edits, "title", padX + Math.min(titleMaxW, titleRawW) / 2, 56));
+    parts.push(
+      wrapWithEdit(titleSvg, edits, "title", padX + Math.min(titleMaxW, titleRawW) / 2, 56),
+    );
   }
 
   if (showStatus) {
@@ -224,7 +239,8 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
     const rec = asRecord(raw);
     const text = asString(rec.text).trim();
     const state = asString(rec.state) || "check";
-    const color = state === "cross" ? theme.danger : state === "pending" ? theme.muted : theme.success;
+    const color =
+      state === "cross" ? theme.danger : state === "pending" ? theme.muted : theme.success;
     const glyph = state === "cross" ? "✗" : state === "pending" ? "○" : "✓";
     const rowRx = Math.max(10, theme.radiusPx / 2);
     const rowW = cardW - padX * 2;
@@ -245,8 +261,31 @@ export function renderValidationChecklist({ props, theme, width, edits }: Render
       renderMultilineText({
         lines: [text],
         x: padX + 76,
-        y: y + 20 + Math.round((32 - Math.min(32, Math.max(18, Math.floor((32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)))))) * 0.4),
-        fontSize: Math.min(32, Math.max(18, Math.floor((32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62))))),
+        y:
+          y +
+          20 +
+          Math.round(
+            (32 -
+              Math.min(
+                32,
+                Math.max(
+                  18,
+                  Math.floor(
+                    (32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)),
+                  ),
+                ),
+              )) *
+              0.4,
+          ),
+        fontSize: Math.min(
+          32,
+          Math.max(
+            18,
+            Math.floor(
+              (32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)),
+            ),
+          ),
+        ),
         lineHeight: 1.1,
         fontFamily: theme.fontDisplay,
         fontWeight: 700,
@@ -284,12 +323,19 @@ function renderUploadPercent(
   return wrapWithEdit(pctSvg, edits, "percent", cardW - padX - 48, 52);
 }
 
-function renderUploadBar(padX: number, barY: number, barW: number, pct: number, barColor: string): string {
+function renderUploadBar(
+  padX: number,
+  barY: number,
+  barW: number,
+  pct: number,
+  barColor: string,
+): string {
   const fillW = Math.max(0, (barW * pct) / 100);
   const track = `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(barW)}" height="22" rx="11" ry="11" fill="rgba(255,255,255,0.08)"/>`;
-  const fill = fillW > 0
-    ? `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(fillW)}" height="22" rx="11" ry="11" fill="${escapeXml(barColor)}"/>`
-    : "";
+  const fill =
+    fillW > 0
+      ? `<rect x="${fmt(padX)}" y="${fmt(barY)}" width="${fmt(fillW)}" height="22" rx="11" ry="11" fill="${escapeXml(barColor)}"/>`
+      : "";
   return track + fill;
 }
 
@@ -297,7 +343,8 @@ export function renderUploadProgress({ props, theme, width, edits }: RenderConte
   const title = asString(props.title).trim();
   const subtitle = asString(props.subtitle).trim();
   const status = asString(props.status).trim();
-  const rawPct = typeof props.percent === "number" && Number.isFinite(props.percent) ? props.percent : 100;
+  const rawPct =
+    typeof props.percent === "number" && Number.isFinite(props.percent) ? props.percent : 100;
   const pct = Math.max(0, Math.min(100, Math.round(rawPct)));
   const done = pct >= 100;
   const barColor = done ? theme.success : theme.accent;

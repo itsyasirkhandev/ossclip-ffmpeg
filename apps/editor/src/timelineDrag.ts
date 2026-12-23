@@ -52,8 +52,6 @@ export interface BlockPress {
 /** Pixel width of the invisible hit zone at each block edge — wider than the
  * visible handle so a slightly-off grab still finds it. */
 
-
-
 function resolveSfxDropWord(
   track: HTMLDivElement | null,
   clientX: number,
@@ -189,7 +187,8 @@ function commitBlurDragPatch(
   if (!blurPress.moved || !drag || drag.id !== blurPress.id) return;
   const base = redactions.find((r) => r.id === drag.id);
   if (!base) return;
-  const toSrc = (t: number): number => Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+  const toSrc = (t: number): number =>
+    Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
   const srcStart = Math.max(0, toSrc(drag.outStart));
   const rawEnd = toSrc(drag.outEnd);
   const minEnd = Math.round((srcStart + Math.max(0.1, drag.outEnd - drag.outStart)) * 1000) / 1000;
@@ -205,12 +204,25 @@ function isEdgeDragMoved(
   return preview.startSec !== drag.origStart || preview.endSec !== drag.origEnd;
 }
 
-export type DragPreviewState = { sceneId: string; startSec: number; endSec: number; snapped: number | null } | null;
+export type DragPreviewState = {
+  sceneId: string;
+  startSec: number;
+  endSec: number;
+  snapped: number | null;
+} | null;
 export type SfxPressState = { marker: SfxMarker; startX: number; moved: boolean };
 export type SfxDragState = { key: string; word: number; atSec: number };
 export type OverlayPressState = { marker: OverlayMarker; startX: number; moved: boolean };
 export type OverlayDragState = { id: string; word: number; atSec: number };
-export type BlurPressState = { id: string; idx: number; mode: "move" | "start" | "end"; startX: number; origStart: number; origEnd: number; moved: boolean };
+export type BlurPressState = {
+  id: string;
+  idx: number;
+  mode: "move" | "start" | "end";
+  startX: number;
+  origStart: number;
+  origEnd: number;
+  moved: boolean;
+};
 export type BlurDragState = { id: string; idx: number; outStart: number; outEnd: number };
 export type TakeTrimDragState = {
   sceneId: string;
@@ -275,7 +287,38 @@ export function setupTimelineDragListeners(ctx: {
   scrollerRef: React.RefObject<HTMLDivElement | null>;
   lastPageRef: React.MutableRefObject<number>;
 }): () => void {
-  const { blockPressRef, blurDragRef, blurPressRef, cues, dragRef, durationSec, edits, fps, frameRef, lastPageRef, overlayDragRef, overlayPressRef, overlayWords, pinSourceSec, redactions, scrollerRef, scrubbingRef, seamTrimRef, seekTrack, setBlurDrag, setDragPreview, setOverlayDrag, setSeamTrimPreview, setSfxDrag, setTakeTrimPreview, sfxDragRef, sfxPressRef, sfxWords, takeTrimRef, trackRef } = ctx;
+  const {
+    blockPressRef,
+    blurDragRef,
+    blurPressRef,
+    cues,
+    dragRef,
+    durationSec,
+    edits,
+    fps,
+    frameRef,
+    lastPageRef,
+    overlayDragRef,
+    overlayPressRef,
+    overlayWords,
+    pinSourceSec,
+    redactions,
+    scrollerRef,
+    scrubbingRef,
+    seamTrimRef,
+    seekTrack,
+    setBlurDrag,
+    setDragPreview,
+    setOverlayDrag,
+    setSeamTrimPreview,
+    setSfxDrag,
+    setTakeTrimPreview,
+    sfxDragRef,
+    sfxPressRef,
+    sfxWords,
+    takeTrimRef,
+    trackRef,
+  } = ctx;
   const pageAtEdge = (clientX: number): void => {
     const scroller = scrollerRef.current;
     if (!scroller || scroller.scrollWidth <= scroller.clientWidth) return;
@@ -317,7 +360,8 @@ export function setupTimelineDragListeners(ctx: {
   const moveOverlay = (e: MouseEvent): boolean => {
     const overlayPress = overlayPressRef.current;
     if (!overlayPress) return false;
-    if (!overlayPress.moved && Math.abs(e.clientX - overlayPress.startX) < MOVE_THRESHOLD_PX) return true;
+    if (!overlayPress.moved && Math.abs(e.clientX - overlayPress.startX) < MOVE_THRESHOLD_PX)
+      return true;
     overlayPress.moved = true;
     const hit = resolveSfxDropWord(trackRef.current, e.clientX, durationSec, overlayWords);
     if (hit) setOverlayDrag({ id: overlayPress.marker.id, word: hit.word, atSec: hit.atSec });
@@ -445,7 +489,15 @@ export function setupTimelineDragListeners(ctx: {
 
   const onMove = (e: MouseEvent) => {
     if (isGestureLive()) pageAtEdge(e.clientX);
-    const handlers = [moveSfx, moveOverlay, moveBlur, moveScrub, moveBlock, moveSeamTrim, moveTakeTrim];
+    const handlers = [
+      moveSfx,
+      moveOverlay,
+      moveBlur,
+      moveScrub,
+      moveBlock,
+      moveSeamTrim,
+      moveTakeTrim,
+    ];
     if (handlers.some((handle) => handle(e))) return;
     moveEdge(e);
   };
@@ -466,7 +518,12 @@ export function setupTimelineDragListeners(ctx: {
     overlayPressRef.current = null;
     const drag = overlayDragRef.current;
     setOverlayDrag(null);
-    if (overlayPress.moved && drag && drag.id === overlayPress.marker.id && drag.word !== overlayPress.marker.word) {
+    if (
+      overlayPress.moved &&
+      drag &&
+      drag.id === overlayPress.marker.id &&
+      drag.word !== overlayPress.marker.word
+    ) {
       edits.patchOverlay(overlayPress.marker.id, { word: drag.word });
     }
     return true;
@@ -489,7 +546,10 @@ export function setupTimelineDragListeners(ctx: {
     if (press.moved && !press.scrub) {
       setDragPreview((preview) => {
         if (preview && preview.sceneId === press.sceneId) {
-          edits.patchTiming(press.sceneId, pinTiming(preview.startSec, preview.endSec, pinSourceSec));
+          edits.patchTiming(
+            press.sceneId,
+            pinTiming(preview.startSec, preview.endSec, pinSourceSec),
+          );
         }
         return null;
       });
@@ -536,7 +596,10 @@ export function setupTimelineDragListeners(ctx: {
     if (!drag) return;
     setDragPreview((preview) => {
       if (isEdgeDragMoved(preview, drag)) {
-        edits.patchTiming(drag.sceneId, pinTiming(preview!.startSec, preview!.endSec, pinSourceSec));
+        edits.patchTiming(
+          drag.sceneId,
+          pinTiming(preview!.startSec, preview!.endSec, pinSourceSec),
+        );
       }
       return null;
     });
@@ -545,7 +608,6 @@ export function setupTimelineDragListeners(ctx: {
   return attachWindowDragListeners(onMove, onUp);
 }
 
-
 function nudgeBlurRedaction(
   r: { id: string; outStart: number; outEnd: number },
   mode: "move" | "start" | "end",
@@ -553,7 +615,9 @@ function nudgeBlurRedaction(
   durationSec: number,
   redactions: readonly { id: string; startSec?: number; endSec?: number }[],
   pinSourceSec: ((sec: number) => number) | null | undefined,
-  edits: { patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void },
+  edits: {
+    patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void;
+  },
 ): void {
   if (durationSec <= 0) return;
   const base = redactions.find((m) => m.id === r.id);
@@ -570,7 +634,8 @@ function nudgeBlurRedaction(
   } else {
     outEnd = Math.min(durationSec, Math.max(r.outStart + minDur, r.outEnd + deltaSec));
   }
-  const toSrc = (t: number): number => Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
+  const toSrc = (t: number): number =>
+    Math.round((pinSourceSec ? pinSourceSec(t) : t) * 1000) / 1000;
   const srcStart = Math.max(0, toSrc(outStart));
   const rawEnd = toSrc(outEnd);
   const minEnd = Math.round((srcStart + Math.max(0.1, outEnd - outStart)) * 1000) / 1000;
@@ -585,15 +650,29 @@ export function handleBlurBlockKey(
   durationSec: number,
   redactions: readonly { id: string; startSec?: number; endSec?: number }[],
   pinSourceSec: ((sec: number) => number) | null | undefined,
-  edits: { patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void },
+  edits: {
+    patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void;
+  },
   onSelectRedaction?: (id: string) => void,
 ): void {
   if (e.key === "Enter" || e.key === " ") {
-    e.preventDefault(); e.stopPropagation(); onSelectRedaction?.(r.id); return;
+    e.preventDefault();
+    e.stopPropagation();
+    onSelectRedaction?.(r.id);
+    return;
   }
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
-    e.preventDefault(); e.stopPropagation();
+    e.preventDefault();
+    e.stopPropagation();
     const step = e.shiftKey ? 0.5 : 0.1;
-    nudgeBlurRedaction(r, mode, e.key === "ArrowLeft" ? -step : step, durationSec, redactions, pinSourceSec, edits);
+    nudgeBlurRedaction(
+      r,
+      mode,
+      e.key === "ArrowLeft" ? -step : step,
+      durationSec,
+      redactions,
+      pinSourceSec,
+      edits,
+    );
   }
 }

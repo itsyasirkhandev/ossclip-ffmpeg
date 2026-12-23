@@ -59,8 +59,7 @@ const NETWORK_PRACTICES: Record<string, string> = {
     "Instagram: short — the visual leads, the caption carries ONE specific. Links do not " +
     "work in captions, so 'link in bio' phrasing, never a raw URL. Keep existing hashtags " +
     "unless instructed.",
-  threads:
-    "Threads: short and conversational like Instagram; one specific, no hashtag walls.",
+  threads: "Threads: short and conversational like Instagram; one specific, no hashtag walls.",
   x: "X: the gap and the one surprising detail — nothing padded.",
   tiktok: "TikTok: short hook line plus existing hashtags.",
 };
@@ -71,15 +70,15 @@ export function buildCaptionRegenPrompt(args: CaptionRegenArgs): { system: strin
     "instruction. Hard rules:\n" +
     "- Every factual claim in the caption must be supported by the transcript. If the video " +
     "uses a number or story as an EXAMPLE or hypothetical, never state it as a fact — this " +
-    "exact failure has shipped: a video said \"imagine 50 teams applied\" as an example, and " +
-    "the published caption stated \"50 teams applied\" as fact.\n" +
+    'exact failure has shipped: a video said "imagine 50 teams applied" as an example, and ' +
+    'the published caption stated "50 teams applied" as fact.\n' +
     "- NEVER use an em-dash (—) or en-dash (–) anywhere in the caption. Where a pause or " +
-    "soft pivot is needed, use an ellipsis (\"...\") — that is the author's voice, not a typo " +
+    'soft pivot is needed, use an ellipsis ("...") — that is the author\'s voice, not a typo ' +
     "to clean up.\n" +
-    "- Specifics over adjectives: no \"powerful\", \"seamless\", \"game-changing\". Name the " +
+    '- Specifics over adjectives: no "powerful", "seamless", "game-changing". Name the ' +
     "actual number or detail, and only numbers the transcript supports.\n" +
-    "- No engagement bait (\"thoughts?\", \"drop a comment\", \"who else...\"), no emoji " +
-    "bullets or rocket emoji; at most a single \":)\".\n" +
+    '- No engagement bait ("thoughts?", "drop a comment", "who else..."), no emoji ' +
+    'bullets or rocket emoji; at most a single ":)".\n' +
     "- Respect the character cap given for this network — the platform truncates or rejects " +
     "anything longer.\n" +
     "- Keep the author's voice and structure from the current caption unless the instruction " +

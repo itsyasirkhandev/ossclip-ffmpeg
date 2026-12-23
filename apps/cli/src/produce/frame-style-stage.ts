@@ -15,7 +15,9 @@ function stageWallpaperBackground(
   const source = frameWallpaperSource(bg.file, resolveEditorPageDir());
   if (source === undefined || !existsSync(source)) {
     if (!silent) {
-      console.log(`  ⚠ frame background: wallpaper #${n} not bundled — using the theme backdrop instead`);
+      console.log(
+        `  ⚠ frame background: wallpaper #${n} not bundled — using the theme backdrop instead`,
+      );
     }
     return { type: "none" };
   }
@@ -51,9 +53,18 @@ export function stageFrameStyleAssets(
   if (!overrideDoc.frameStyle) return undefined;
   const frameStyle = { ...overrideDoc.frameStyle };
   if (frameStyle.background.type === "wallpaper") {
-    frameStyle.background = stageWallpaperBackground(frameStyle.background, renderPublicDirPath, silent);
+    frameStyle.background = stageWallpaperBackground(
+      frameStyle.background,
+      renderPublicDirPath,
+      silent,
+    );
   } else if (frameStyle.background.type === "image") {
-    frameStyle.background = stageImageBackground(frameStyle.background, work, renderPublicDirPath, silent);
+    frameStyle.background = stageImageBackground(
+      frameStyle.background,
+      work,
+      renderPublicDirPath,
+      silent,
+    );
   }
   return frameStyle;
 }

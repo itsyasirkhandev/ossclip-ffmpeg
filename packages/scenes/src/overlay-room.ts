@@ -49,7 +49,13 @@ export function overlayGeometryFor(args: {
  * I3, ruling R19).
  */
 export function overlaysWithoutRoom(
-  cues: readonly { id: string; look: "overlay" | "card"; rect?: unknown; atSec: number; endSec: number }[],
+  cues: readonly {
+    id: string;
+    look: "overlay" | "card";
+    rect?: unknown;
+    atSec: number;
+    endSec: number;
+  }[],
   geometry: OverlayGeometry,
   frame: FrameSize,
   fps: number,
@@ -57,7 +63,14 @@ export function overlaysWithoutRoom(
   const out = new Set<string>();
   for (const cue of cues) {
     if (cue.look !== "overlay" || cue.rect) continue;
-    const box = overlayBoxForCue(cue, fps, frame, geometry.captionTopAt, geometry.graphicRectAt, geometry.captionBottomAt);
+    const box = overlayBoxForCue(
+      cue,
+      fps,
+      frame,
+      geometry.captionTopAt,
+      geometry.graphicRectAt,
+      geometry.captionBottomAt,
+    );
     if (!overlayFits(box, frame)) out.add(cue.id);
   }
   return out;

@@ -94,9 +94,7 @@ function buildDialogStyle(
 
 function dialogPanelClass(layout: "default" | "flex" | undefined, instant?: boolean): string {
   const base =
-    layout === "flex"
-      ? "clipyk-modal-panel clipyk-modal-panel-flex"
-      : "clipyk-modal-panel";
+    layout === "flex" ? "clipyk-modal-panel clipyk-modal-panel-flex" : "clipyk-modal-panel";
   return instant ? `${base} clipyk-modal-instant` : base;
 }
 

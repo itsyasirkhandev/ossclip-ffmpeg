@@ -78,8 +78,8 @@ const DirectoryBrowseSection: React.FC<{
   <div style={browseSection}>
     <div style={sectionTitle}>browse</div>
     <div style={{ color: "var(--text-faint)", fontSize: 12, marginBottom: 6 }}>
-      Folders only. Hidden ones are omitted, and any projects produced inside a folder
-      show up directly as <span style={{ color: "var(--accent-brand)" }}>▸ .clipyk/…</span> entries.
+      Folders only. Hidden ones are omitted, and any projects produced inside a folder show up
+      directly as <span style={{ color: "var(--accent-brand)" }}>▸ .clipyk/…</span> entries.
     </div>
     {listing ? (
       <>
@@ -129,7 +129,12 @@ const DirectoryBrowseSection: React.FC<{
               onClick={() => (e.isWorkdir ? onOpen(e.path) : onBrowse(e.path))}
               title={e.path}
             >
-              <span style={{ flexShrink: 0, color: e.isWorkdir ? "var(--accent-brand)" : "var(--text-faint)" }}>
+              <span
+                style={{
+                  flexShrink: 0,
+                  color: e.isWorkdir ? "var(--accent-brand)" : "var(--text-faint)",
+                }}
+              >
                 {e.isWorkdir ? "▸" : "▪"}
               </span>
               <span style={entryName}>
@@ -165,10 +170,7 @@ function toPickerError(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function useProjectPickerState(
-  recent: string[],
-  onOpen: (path: string) => Promise<string | null>,
-) {
+function useProjectPickerState(recent: string[], onOpen: (path: string) => Promise<string | null>) {
   const [listing, setListing] = useState<FsListing | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -245,10 +247,7 @@ export const ProjectPicker: React.FC<{
       onClose={onClose}
       title={required ? "Open a project" : "Switch project"}
       subtitle={
-        <>
-          A project is a work directory written by `clipyk produce`, holding
-          render-props.json.
-        </>
+        <>A project is a work directory written by `clipyk produce`, holding render-props.json.</>
       }
       testId="project-picker"
       close={required ? "none" : "chip"}

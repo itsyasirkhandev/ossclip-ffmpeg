@@ -49,7 +49,10 @@ function projectContentBox(
   const sh = Math.max(1, source.height);
   const cw = Math.max(1, rect.w);
   const ch = Math.max(1, rect.h);
-  const k = mode === "fit" ? Math.min(slot.width / cw, slot.height / ch) : Math.max(slot.width / cw, slot.height / ch);
+  const k =
+    mode === "fit"
+      ? Math.min(slot.width / cw, slot.height / ch)
+      : Math.max(slot.width / cw, slot.height / ch);
   const left = -rect.x * k + (slot.width - cw * k) * clamp01(posX);
   const top = -rect.y * k + (slot.height - ch * k) * clamp01(posY);
   return { width: sw * k, height: sh * k, left, top };

@@ -1,4 +1,10 @@
-import type { OverlayCue, Redaction, ResolvedRedaction, SceneCue, ZoomRegion } from "@clipyk/core/browser";
+import type {
+  OverlayCue,
+  Redaction,
+  ResolvedRedaction,
+  SceneCue,
+  ZoomRegion,
+} from "@clipyk/core/browser";
 import type { FeedbackBox, FeedbackTarget } from "./feedbackApi";
 import { findEditableFrom, rectOf, sceneRectOf } from "./hitTest";
 import type { OverlayMarker } from "./overlayLane";
@@ -33,11 +39,18 @@ function clamp01(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
-function boxFromRect(rect: { x: number; y: number; w: number; h: number } | undefined): FeedbackBox {
+function boxFromRect(
+  rect: { x: number; y: number; w: number; h: number } | undefined,
+): FeedbackBox {
   if (!rect || rect.w <= 0 || rect.h <= 0) return DEFAULT_CENTER_BOX;
   const x = clamp01(rect.x);
   const y = clamp01(rect.y);
-  return { x, y, w: Math.max(0.04, Math.min(1 - x, rect.w)), h: Math.max(0.04, Math.min(1 - y, rect.h)) };
+  return {
+    x,
+    y,
+    w: Math.max(0.04, Math.min(1 - x, rect.w)),
+    h: Math.max(0.04, Math.min(1 - y, rect.h)),
+  };
 }
 
 function boxFromDomRect(elRect: DOMRect | null, stageRect: DOMRect | null): FeedbackBox | null {
@@ -57,7 +70,8 @@ function boxesOverlap(a: FeedbackBox, b: FeedbackBox): boolean {
 }
 
 function hitTestStageAtPoint(stageEl: HTMLElement, x: number, y: number) {
-  if (typeof document === "undefined" || typeof document.elementsFromPoint !== "function") return null;
+  if (typeof document === "undefined" || typeof document.elementsFromPoint !== "function")
+    return null;
   for (const node of document.elementsFromPoint(x, y)) {
     if (!stageEl.contains(node) || node.closest('[data-testid="feedback-drag-layer"]')) continue;
     const hit = findEditableFrom(node);
@@ -66,10 +80,12 @@ function hitTestStageAtPoint(stageEl: HTMLElement, x: number, y: number) {
   return null;
 }
 
-export function selectionSignature(src: Pick<
-  FeedbackTargetSource,
-  "selection" | "selectedZoomRegion" | "sfxMarker" | "overlayMarker" | "selectedRedaction"
->): string {
+export function selectionSignature(
+  src: Pick<
+    FeedbackTargetSource,
+    "selection" | "selectedZoomRegion" | "sfxMarker" | "overlayMarker" | "selectedRedaction"
+  >,
+): string {
   if (src.selectedZoomRegion) return `zoom:${src.selectedZoomRegion.id}`;
   if (src.sfxMarker) return `sfx:${src.sfxMarker.key}`;
   if (src.overlayMarker) return `overlay:${src.overlayMarker.id}`;
@@ -161,12 +177,22 @@ function seedFromRedaction(
       label: `Blur · ${r.label ?? r.style}`,
       startSec,
       endSec,
-      details: { style: r.style, label: r.label, rect: r.rect, srcStart: r.srcStart, srcEnd: r.srcEnd },
+      details: {
+        style: r.style,
+        label: r.label,
+        rect: r.rect,
+        srcStart: r.srcStart,
+        srcEnd: r.srcEnd,
+      },
     },
   };
 }
 
-function seedSceneBox(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackBox {
+function seedSceneBox(
+  cue: SceneCue,
+  elementId: string | null,
+  stageEl: HTMLElement | null,
+): FeedbackBox {
   const stageRect = stageEl?.getBoundingClientRect() ?? null;
   if (elementId && stageEl) {
     const elBox = boxFromDomRect(rectOf(stageEl, cue.id, elementId), stageRect);
@@ -179,7 +205,11 @@ function seedSceneBox(cue: SceneCue, elementId: string | null, stageEl: HTMLElem
   return cue.graphicRect ? boxFromRect(cue.graphicRect) : DEFAULT_CENTER_BOX;
 }
 
-function seedFromScene(cue: SceneCue, elementId: string | null, stageEl: HTMLElement | null): FeedbackDraftSeed {
+function seedFromScene(
+  cue: SceneCue,
+  elementId: string | null,
+  stageEl: HTMLElement | null,
+): FeedbackDraftSeed {
   const baseLabel = cue.kind !== "plain" ? (cue.component ?? "Graphic") : "Scene";
   return {
     timestampSec: Math.max(0, cue.startSec),
@@ -210,7 +240,8 @@ export function seedFromCurrentSelection(
   if (src.sfxMarker) return seedFromSfx(src.sfxMarker);
   if (src.overlayMarker) return seedFromOverlay(src.overlayMarker, src.overlayCues);
   if (src.selectedRedaction) return seedFromRedaction(src.selectedRedaction, src, fallbackTimeSec);
-  if (src.selection && src.selectedCue) return seedFromScene(src.selectedCue, src.selection.elementId, src.stageEl);
+  if (src.selection && src.selectedCue)
+    return seedFromScene(src.selectedCue, src.selection.elementId, src.stageEl);
   return null;
 }
 
@@ -232,7 +263,11 @@ function detectDomElementTarget(
   };
 }
 
-function detectOverlayTarget(src: FeedbackTargetSource, box: FeedbackBox, timeSec: number): FeedbackTarget | undefined {
+function detectOverlayTarget(
+  src: FeedbackTargetSource,
+  box: FeedbackBox,
+  timeSec: number,
+): FeedbackTarget | undefined {
   const active = src.overlayCues.find(
     (c) => timeSec >= c.atSec && timeSec <= c.endSec && boxesOverlap(box, boxFromRect(c.rect)),
   );
@@ -252,7 +287,11 @@ function detectOverlayTarget(src: FeedbackTargetSource, box: FeedbackBox, timeSe
   };
 }
 
-function detectRedactionTarget(src: FeedbackTargetSource, box: FeedbackBox, timeSec: number): FeedbackTarget | undefined {
+function detectRedactionTarget(
+  src: FeedbackTargetSource,
+  box: FeedbackBox,
+  timeSec: number,
+): FeedbackTarget | undefined {
   const active = src.resolvedRedactions.find(
     (r) => timeSec >= r.outStart && timeSec <= r.outEnd && boxesOverlap(box, boxFromRect(r.rect)),
   );
@@ -267,8 +306,13 @@ function detectRedactionTarget(src: FeedbackTargetSource, box: FeedbackBox, time
   };
 }
 
-function detectGraphicOrZoomTarget(src: FeedbackTargetSource, timeSec: number): FeedbackTarget | undefined {
-  const graphic = src.sceneCues.find((c) => c.kind !== "plain" && timeSec >= c.startSec && timeSec <= c.endSec);
+function detectGraphicOrZoomTarget(
+  src: FeedbackTargetSource,
+  timeSec: number,
+): FeedbackTarget | undefined {
+  const graphic = src.sceneCues.find(
+    (c) => c.kind !== "plain" && timeSec >= c.startSec && timeSec <= c.endSec,
+  );
   if (graphic) {
     return {
       kind: "scene",

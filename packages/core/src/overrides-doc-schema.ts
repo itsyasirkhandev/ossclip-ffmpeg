@@ -3,11 +3,7 @@ import { CaptionThemeIdSchema } from "./captions";
 import { ColorGradeSchema } from "./color-grade";
 import { FrameStyleSchema } from "./frame-style";
 import { ThemeSchema, type Theme } from "./scene-schema";
-import {
-  OverlayEntrySnapshotSchema,
-  OverlayPlacementSchema,
-  RemovalReasonSchema,
-} from "./schema";
+import { OverlayEntrySnapshotSchema, OverlayPlacementSchema, RemovalReasonSchema } from "./schema";
 import { RedactionSchema } from "./redactions";
 import { ZoomRegionSchema } from "./zoom-regions";
 import { ScreenFocusCueSchema } from "./screen-focus";
@@ -23,7 +19,6 @@ import {
   SplitSchema,
 } from "./overrides-scene-schema";
 
-
 const ThemeOverrideSchema = z.object(
   Object.fromEntries(
     Object.entries(ThemeSchema.shape).map(([key, field]) => [
@@ -36,7 +31,13 @@ const ThemeOverrideSchema = z.object(
 const TakeLookEntryInputSchema = z.object({
   srcIn: z.number(),
   srcOut: z.number(),
-  look: SceneOverrideSchema.pick({ video: true, pip: true, layout: true, captionY: true, captionScale: true }),
+  look: SceneOverrideSchema.pick({
+    video: true,
+    pip: true,
+    layout: true,
+    captionY: true,
+    captionScale: true,
+  }),
 });
 
 export const OverrideDocSchema = z.object({
@@ -227,7 +228,8 @@ export const OverrideDocSchema = z.object({
         // in its temporal dead zone (the refine CALLBACK runs at parse time,
         // long after, so it may name it).
         .refine((w) => w.srcEnd - w.srcStart >= MIN_CAPTION_SEC, {
-          message: "caption window must be at least 50ms (MIN_CAPTION_SEC) wide, ordered start → end",
+          message:
+            "caption window must be at least 50ms (MIN_CAPTION_SEC) wide, ordered start → end",
         }),
     )
     .default({}),
@@ -428,14 +430,21 @@ export const OverrideDocSchema = z.object({
       edits: z
         .record(
           z.string(),
-          OverlayPlacementSchema.pick({ look: true, durationSec: true, sound: true, rect: true }).extend({
+          OverlayPlacementSchema.pick({
+            look: true,
+            durationSec: true,
+            sound: true,
+            rect: true,
+          }).extend({
             entryId: z.string().optional(),
             word: z.number().int().nonnegative().optional(),
             removed: z.boolean().optional(),
           }),
         )
         .default({}),
-      added: z.array(OverlayPlacementSchema.extend({ id: z.string().regex(/^[A-Za-z0-9_-]+$/) })).default([]),
+      added: z
+        .array(OverlayPlacementSchema.extend({ id: z.string().regex(/^[A-Za-z0-9_-]+$/) }))
+        .default([]),
       entries: z.array(OverlayEntrySnapshotSchema).default([]),
       skippedSuggestions: z.array(z.string()).optional(),
     })
@@ -458,4 +467,3 @@ export const OverrideDocSchema = z.object({
 export type OverrideDoc = z.infer<typeof OverrideDocSchema>;
 
 export const emptyOverrideDoc = (): OverrideDoc => OverrideDocSchema.parse({});
-

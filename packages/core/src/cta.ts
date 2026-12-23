@@ -28,10 +28,30 @@
  * one position "the word you type in the comments".
  */
 const REFERENTIAL = new Set([
-  "number", "numbers", "digit", "answer", "answers", "reply", "replies",
-  "comment", "comments", "response", "responses", "word", "words",
-  "below", "above", "thing", "something", "anything", "option", "choice",
-  "yours", "mine", "same", "which",
+  "number",
+  "numbers",
+  "digit",
+  "answer",
+  "answers",
+  "reply",
+  "replies",
+  "comment",
+  "comments",
+  "response",
+  "responses",
+  "word",
+  "words",
+  "below",
+  "above",
+  "thing",
+  "something",
+  "anything",
+  "option",
+  "choice",
+  "yours",
+  "mine",
+  "same",
+  "which",
 ]);
 
 /**
@@ -39,11 +59,55 @@ const REFERENTIAL = new Set([
  * pronoun or determiner is always a misread of the sentence around it.
  */
 const FUNCTION_WORDS = new Set([
-  "it", "this", "that", "these", "those", "one", "ones", "them", "they",
-  "me", "you", "your", "my", "our", "their", "his", "her", "its",
-  "a", "an", "the", "of", "to", "in", "on", "at", "for", "and", "or",
-  "is", "are", "was", "be", "do", "did", "does", "here", "there", "what",
-  "who", "how", "why", "when", "where", "if", "so", "but", "yes", "no",
+  "it",
+  "this",
+  "that",
+  "these",
+  "those",
+  "one",
+  "ones",
+  "them",
+  "they",
+  "me",
+  "you",
+  "your",
+  "my",
+  "our",
+  "their",
+  "his",
+  "her",
+  "its",
+  "a",
+  "an",
+  "the",
+  "of",
+  "to",
+  "in",
+  "on",
+  "at",
+  "for",
+  "and",
+  "or",
+  "is",
+  "are",
+  "was",
+  "be",
+  "do",
+  "did",
+  "does",
+  "here",
+  "there",
+  "what",
+  "who",
+  "how",
+  "why",
+  "when",
+  "where",
+  "if",
+  "so",
+  "but",
+  "yes",
+  "no",
 ]);
 
 /**
@@ -60,8 +124,10 @@ export function rejectCtaKeyword(keyword: string | undefined | null): string | n
   if (/^\d+$/.test(word)) return `"${word}" is a digit, not a word to type`;
   if (word.length < 3) return `"${word}" is too short to be a comment keyword`;
   if (REFERENTIAL.has(word)) {
-    return `"${word}" names the reply rather than being it — this is a ` +
-      `"reply with a number" ask, not a comment-a-keyword ask`;
+    return (
+      `"${word}" names the reply rather than being it — this is a ` +
+      `"reply with a number" ask, not a comment-a-keyword ask`
+    );
   }
   if (FUNCTION_WORDS.has(word)) return `"${word}" is a function word`;
   return null;

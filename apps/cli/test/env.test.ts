@@ -59,9 +59,7 @@ describe("loadEnvFiles (R16 §77)", () => {
     delete process.env.CLIPYK_TEST_A;
     delete process.env.CLIPYK_TEST_B;
     const dir = dirWithEnv(
-      ["# a comment", "", "export CLIPYK_TEST_A=plain", 'CLIPYK_TEST_B="quoted value"'].join(
-        "\n",
-      ),
+      ["# a comment", "", "export CLIPYK_TEST_A=plain", 'CLIPYK_TEST_B="quoted value"'].join("\n"),
     );
     loadEnvFiles(dir);
     expect(process.env.CLIPYK_TEST_A).toBe("plain");

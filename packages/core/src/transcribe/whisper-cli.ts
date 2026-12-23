@@ -72,10 +72,7 @@ export function parseWhisperOutput(raw: Buffer): Transcript {
   return parseWhisperJson(repairSplitSegments(JSON.parse(raw.toString("latin1")) as WhisperJson));
 }
 
-function appendSegmentWord(
-  words: Word[],
-  seg: WhisperJson["transcription"][number],
-): void {
+function appendSegmentWord(words: Word[], seg: WhisperJson["transcription"][number]): void {
   const raw = seg.text;
   const text = raw?.trim();
   if (!text || NOISE_TOKEN.test(text)) return;
@@ -130,11 +127,15 @@ export interface WhisperOptions {
 
 export function whisperArgs(opts: WhisperOptions, wavPath: string): string[] {
   const args = [
-    "-m", opts.modelPath,
-    "-f", wavPath,
+    "-m",
+    opts.modelPath,
+    "-f",
+    wavPath,
     "-oj",
-    "-of", opts.outBase,
-    "-ml", "1",
+    "-of",
+    opts.outBase,
+    "-ml",
+    "1",
     ...(opts.keepContext === true ? [] : ["-mc", "0"]),
     "--no-prints",
   ];

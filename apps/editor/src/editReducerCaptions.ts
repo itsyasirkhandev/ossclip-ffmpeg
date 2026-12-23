@@ -9,7 +9,6 @@ import {
 } from "@clipyk/core/browser";
 import type { EditHandlerMap } from "./useEditsTypes.js";
 
-
 function scrubRecordInInterval<T>(
   record: Record<string, T>,
   lo: number,
@@ -105,7 +104,8 @@ export const captionEditHandlers: EditHandlerMap<
   | "restoreCaptionWords"
   | "cutWords"
   | "rekeyCaptionKeys"
-  | "setCaptionTheme"> = {
+  | "setCaptionTheme"
+> = {
   patchCaption: (state, action, commit) => {
     const key = captionKeyFor(action.srcStart);
     const was = captionEditWas(state.doc.captions, key, action.was);

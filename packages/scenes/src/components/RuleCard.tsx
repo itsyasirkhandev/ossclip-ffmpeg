@@ -4,7 +4,13 @@ import { RuleCardProps } from "@clipyk/core/browser";
 import { pop, rise, useEnter } from "../anim";
 import { editStyle, type FittedSceneProps } from "../editable";
 
-function fitFontSize(text: string, maxW: number, baseFont: number, minFont: number, charRatio: number): number {
+function fitFontSize(
+  text: string,
+  maxW: number,
+  baseFont: number,
+  minFont: number,
+  charRatio: number,
+): number {
   const rawW = Math.max(1, text.trim().length * baseFont * charRatio);
   if (rawW <= maxW) return baseFont;
   return Math.max(minFont, Math.floor((baseFont * maxW) / rawW));

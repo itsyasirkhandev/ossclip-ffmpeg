@@ -76,11 +76,7 @@ export function buildResolveMarkerEdl(production: Production): string {
       label: pauseLabel.replaceAll("|", "/"),
     }),
   );
-  const lines: string[] = [
-    `TITLE: ${basename(path)} — clipyk markers`,
-    "FCM: NON-DROP FRAME",
-    "",
-  ];
+  const lines: string[] = [`TITLE: ${basename(path)} — clipyk markers`, "FCM: NON-DROP FRAME", ""];
   items.forEach((m, i) => {
     const inFrames = Math.round(m.start * fps);
     // At least one frame — a zero-length marker is invisible.

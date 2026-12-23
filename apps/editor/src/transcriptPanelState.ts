@@ -34,7 +34,9 @@ export function useTranscriptDraftState() {
     srcStart: number;
     base: string;
   } | null>(null);
-  const [selRaw, setSelRaw] = useState<{ anchor: number; focus: number; wordsLen: number } | null>(null);
+  const [selRaw, setSelRaw] = useState<{ anchor: number; focus: number; wordsLen: number } | null>(
+    null,
+  );
   const [rangeEditingRaw, setRangeEditing] = useState<{
     draft: string;
     fromSrcStart: number;
@@ -45,7 +47,16 @@ export function useTranscriptDraftState() {
     selLo: number;
     selHi: number;
   } | null>(null);
-  return { query, setQuery, editing, setEditing, selRaw, setSelRaw, rangeEditingRaw, setRangeEditing };
+  return {
+    query,
+    setQuery,
+    editing,
+    setEditing,
+    selRaw,
+    setSelRaw,
+    rangeEditingRaw,
+    setRangeEditing,
+  };
 }
 
 export function useTranscriptTimingUiState(workdir: string | null) {

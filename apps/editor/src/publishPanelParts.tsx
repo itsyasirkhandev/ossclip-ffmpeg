@@ -119,8 +119,16 @@ export const PublishRegenSection: React.FC<{
   onRegenerate: () => void;
   onToggleNotes: () => void;
 }> = ({
-  network, regenId, regenInstruction, regenBusy, batchActive, result, isNotesOpen,
-  onInstructionChange, onRegenerate, onToggleNotes,
+  network,
+  regenId,
+  regenInstruction,
+  regenBusy,
+  batchActive,
+  result,
+  isNotesOpen,
+  onInstructionChange,
+  onRegenerate,
+  onToggleNotes,
 }) => {
   const disabled = regenBusy !== null || batchActive || regenInstruction.trim().length === 0;
   return (
@@ -158,4 +166,3 @@ export const PublishRegenSection: React.FC<{
     </>
   );
 };
-

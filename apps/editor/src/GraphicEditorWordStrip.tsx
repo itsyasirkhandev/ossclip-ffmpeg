@@ -96,7 +96,8 @@ function nextStripIndex(
 ): number | null {
   const canFocus = (idx: number) => !pickingStart || blockWordSet.has(windowWordIndices[idx] ?? -1);
   const step = STRIP_STEP_MAP[key];
-  if (step !== undefined) return findSteppedFocusIndex(at, step, windowWordIndices.length, canFocus);
+  if (step !== undefined)
+    return findSteppedFocusIndex(at, step, windowWordIndices.length, canFocus);
   if (key !== "Home" && key !== "End") return null;
   const order = windowWordIndices.map((_, j) => j);
   if (key === "End") order.reverse();
@@ -210,7 +211,9 @@ const WordStripButton: React.FC<WordStripButtonProps> = ({
       <span style={wordMarksStyle(disabled)} aria-hidden="true">
         {isStart ? <StartMarkBadge /> : null}
       </span>
-      <span style={buildWordTextStyle({ cut, isNow, isStart, pickingStart, disabled })}>{word.text}</span>
+      <span style={buildWordTextStyle({ cut, isNow, isStart, pickingStart, disabled })}>
+        {word.text}
+      </span>
     </button>
   );
 };
@@ -231,8 +234,8 @@ const WordStripUnplaced: React.FC<{ mode: "add" | "edit"; selectionText?: string
 }) => (
   <div data-testid="graphic-editor-unplaced" style={{ ...stripBox, ...mutedText }}>
     {mode === "add" && selectionText ? <div dir="auto">&ldquo;{selectionText}&rdquo;</div> : null}
-    The preview cannot place this graphic on words yet: the editor has no transcript or timing for this project until
-    the next Render.
+    The preview cannot place this graphic on words yet: the editor has no transcript or timing for
+    this project until the next Render.
   </div>
 );
 
@@ -296,8 +299,17 @@ const WordStripListbox: React.FC<{
 );
 
 export const GraphicEditorWordStrip: React.FC<GraphicEditorWordStripProps> = (props) => {
-  const { headingId, mode, selectionText, placeable, words, liveMap, windowWordIndices, blockWordSet, pickingStart } =
-    props;
+  const {
+    headingId,
+    mode,
+    selectionText,
+    placeable,
+    words,
+    liveMap,
+    windowWordIndices,
+    blockWordSet,
+    pickingStart,
+  } = props;
   const wordRefs = useRef(new Map<number, HTMLButtonElement>());
 
   const registerRef = (wordIdx: number, el: HTMLButtonElement | null): void => {
@@ -335,7 +347,14 @@ export const GraphicEditorWordStrip: React.FC<GraphicEditorWordStripProps> = (pr
           registerRef={registerRef}
           onWordClick={props.onWordClick}
           onKeyDown={(e) =>
-            handleStripKeyNavigation(e, windowWordIndices, blockWordSet, pickingStart, props.onFocusWordChange, wordRefs.current)
+            handleStripKeyNavigation(
+              e,
+              windowWordIndices,
+              blockWordSet,
+              pickingStart,
+              props.onFocusWordChange,
+              wordRefs.current,
+            )
           }
         />
       ) : (

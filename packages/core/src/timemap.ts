@@ -33,7 +33,8 @@ export class TimeMap {
   constructor(cutlist: readonly Segment[]) {
     let prevOut = -Infinity;
     for (const s of cutlist) {
-      if (s.srcOut < s.srcIn) throw new Error(`segment ends before it starts: ${s.srcIn}..${s.srcOut}`);
+      if (s.srcOut < s.srcIn)
+        throw new Error(`segment ends before it starts: ${s.srcIn}..${s.srcOut}`);
       if (s.srcIn < prevOut) throw new Error(`cutlist segments overlap at ${s.srcIn}`);
       prevOut = s.srcOut;
     }
@@ -115,7 +116,11 @@ export class TimeMap {
    */
   mapWord(w: Word): { start: number; end: number } | null {
     const mid = (w.start + w.end) / 2;
-    if (this.toOutput(mid) === null && this.toOutput(w.start) === null && this.toOutput(w.end) === null) {
+    if (
+      this.toOutput(mid) === null &&
+      this.toOutput(w.start) === null &&
+      this.toOutput(w.end) === null
+    ) {
       return null;
     }
     const start = this.toOutputClamped(w.start);
@@ -136,7 +141,9 @@ export class TimeMap {
  * map without needing the original cutlist's `remove` segments at all.
  */
 export function mapFromKeptSpans(spans: readonly KeptSpan[]): TimeMap {
-  return new TimeMap(spans.map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut, kind: "keep" as const })));
+  return new TimeMap(
+    spans.map((s) => ({ srcIn: s.srcIn, srcOut: s.srcOut, kind: "keep" as const })),
+  );
 }
 
 /**

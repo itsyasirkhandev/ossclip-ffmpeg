@@ -4,7 +4,8 @@ import type { AppState } from "./useAppController";
 import { ghostButton, progressInner, progressOuter, renderStatusRow } from "./appStyles";
 
 function formatRunningLabel(render: NonNullable<AppState["render"]>, pct: number | null): string {
-  const elapsed = render.startedAt != null ? ` · ${formatElapsed(render.startedAt, Date.now())}` : "";
+  const elapsed =
+    render.startedAt != null ? ` · ${formatElapsed(render.startedAt, Date.now())}` : "";
   const progress = pct !== null ? ` · ${pct}%` : "";
   return `rendering${elapsed}${progress}`;
 }
@@ -18,10 +19,16 @@ export const AppRenderRunningRow: React.FC<{
   return (
     <div data-testid="render-status" style={renderStatusRow}>
       <span className="clipyk-spin" aria-hidden />
-      <span style={{ color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>{formatRunningLabel(render, pct)}</span>
+      <span style={{ color: "var(--text-primary)", fontVariantNumeric: "tabular-nums" }}>
+        {formatRunningLabel(render, pct)}
+      </span>
       {pct !== null ? (
         <div style={progressOuter}>
-          <div data-testid="render-progress-bar" className="clipyk-progress-fill" style={{ ...progressInner, transform: `scaleX(${pct / 100})` }} />
+          <div
+            data-testid="render-progress-bar"
+            className="clipyk-progress-fill"
+            style={{ ...progressInner, transform: `scaleX(${pct / 100})` }}
+          />
         </div>
       ) : null}
       <button
@@ -49,7 +56,9 @@ export const AppRenderSucceededRow: React.FC<{
       : "";
   return (
     <div data-testid="render-succeeded" style={renderStatusRow}>
-      <span style={{ color: "var(--accent-success)", fontVariantNumeric: "tabular-nums" }}>✓ done{elapsed}</span>
+      <span style={{ color: "var(--accent-success)", fontVariantNumeric: "tabular-nums" }}>
+        ✓ done{elapsed}
+      </span>
       <button
         className="clipyk-btn"
         data-testid="render-open-folder"
@@ -75,7 +84,11 @@ function renderFailurePresentation(render: NonNullable<AppState["render"]>) {
   if (render.cancelled) {
     return { color: "#9A9AA3", testId: "render-cancelled", label: "render cancelled" };
   }
-  return { color: "#FF5C5C", testId: "render-failed", label: `render failed (exit ${render.failed})` };
+  return {
+    color: "#FF5C5C",
+    testId: "render-failed",
+    label: `render failed (exit ${render.failed})`,
+  };
 }
 
 export const AppRenderFailedRow: React.FC<{

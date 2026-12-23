@@ -119,7 +119,11 @@ interface Gap {
  * opens), "end" keeps what is AFTER it (just before the gap closes).
  * `[floorSec, ceilSec]` bounds the answer.
  */
-function createHopReader(samples: Int16Array, sampleRate: number, totalHops: number): (hop: number) => number {
+function createHopReader(
+  samples: Int16Array,
+  sampleRate: number,
+  totalHops: number,
+): (hop: number) => number {
   const cache = new Map<number, number>();
   return (hop: number): number => {
     if (hop < 0 || hop >= totalHops) return Number.NaN;
@@ -158,7 +162,11 @@ function collectReachGaps(
     const to = Math.min(b, from + capHops - 1);
     let depth = 0;
     for (let k = from; k <= to; k++) depth += Math.min(GAP_DEPTH_CAP_DB, thresholdDb - db(k));
-    gaps.push({ start: a * SNAP_HOP_SEC, end: (b + 1) * SNAP_HOP_SEC, meanDepthDb: depth / (to - from + 1) });
+    gaps.push({
+      start: a * SNAP_HOP_SEC,
+      end: (b + 1) * SNAP_HOP_SEC,
+      meanDepthDb: depth / (to - from + 1),
+    });
     hop = b + 1;
   }
   return gaps;
@@ -190,7 +198,9 @@ function scoreGapCandidate(
   if (at < floorSec || at > ceilSec) return null;
   const dist = edgeSec < g.start ? g.start - edgeSec : edgeSec > g.end ? edgeSec - g.end : 0;
   if (dist > SNAP_REACH_SEC) return null;
-  const score = (Math.min(len, GAP_LENGTH_CAP_SEC) / SNAP_HOP_SEC) * g.meanDepthDb / (1 + (dist / HALF_WEIGHT_SEC) ** 2);
+  const score =
+    ((Math.min(len, GAP_LENGTH_CAP_SEC) / SNAP_HOP_SEC) * g.meanDepthDb) /
+    (1 + (dist / HALF_WEIGHT_SEC) ** 2);
   return { at, score };
 }
 
@@ -301,7 +311,10 @@ export function snapTakeCut<T extends TakeCut>(
     cut.endSec,
     "end",
     mid,
-    Math.min(samples.length / sampleRate, Math.max(opts.maxEndSec ?? Number.POSITIVE_INFINITY, cut.endSec)),
+    Math.min(
+      samples.length / sampleRate,
+      Math.max(opts.maxEndSec ?? Number.POSITIVE_INFINITY, cut.endSec),
+    ),
     opts,
   );
   return { ...cut, startSec, endSec };

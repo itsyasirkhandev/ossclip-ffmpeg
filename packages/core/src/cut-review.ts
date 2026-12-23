@@ -64,11 +64,7 @@ function contextWordsBefore(
   return before.slice(-windowSize);
 }
 
-function contextWordsAfter(
-  words: TranscriptWords,
-  endSec: number,
-  windowSize: number,
-): string[] {
+function contextWordsAfter(words: TranscriptWords, endSec: number, windowSize: number): string[] {
   if (windowSize === 0) return [];
   const after: string[] = [];
   for (const word of words) {

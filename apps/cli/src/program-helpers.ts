@@ -36,7 +36,10 @@ export async function resolveWorkdirArgument(typed: string, command: string): Pr
 
 export function addWhisperOptions(cmd: Command, includeTranslate = true): Command {
   cmd
-    .option("--whisper-model <name>", "transcription model for this run, e.g. base.en | small.en | medium.en")
+    .option(
+      "--whisper-model <name>",
+      "transcription model for this run, e.g. base.en | small.en | medium.en",
+    )
     .option(
       "--whisper-language <code>",
       "transcription language code for a multilingual model, e.g. ur | de | auto (whisper defaults to en)",
@@ -65,10 +68,18 @@ export function parseWhisperFlags(opts: {
   whisperLanguage?: unknown;
   whisperBackend?: unknown;
   groq?: unknown;
-}): { whisperLanguage: string | undefined; whisperBackend: "local" | "remote" | undefined; groq: boolean | undefined } {
+}): {
+  whisperLanguage: string | undefined;
+  whisperBackend: "local" | "remote" | undefined;
+  groq: boolean | undefined;
+} {
   const whisperLanguage =
     opts.whisperLanguage !== undefined
-      ? z.string().trim().min(1, "--whisper-language needs a code, e.g. ur").parse(opts.whisperLanguage)
+      ? z
+          .string()
+          .trim()
+          .min(1, "--whisper-language needs a code, e.g. ur")
+          .parse(opts.whisperLanguage)
       : undefined;
   const whisperBackend =
     opts.whisperBackend !== undefined

@@ -242,20 +242,165 @@ export const AnnotationSpotlightProps = z.object({
 });
 
 export const MetricChartProps = z.object({
-  title: z.string().min(1).max(32),
-  chartType: z.enum(["bar", "line"]).default("bar"),
+  title: z.string().min(1).max(40),
+  subtitle: z.string().max(48).optional(),
+  chartType: z.enum(["bar", "line", "grouped-bar"]).default("bar"),
   counterTarget: z.number().finite().min(0).max(1000000000).default(12400),
   counterPrefix: z.string().max(6).optional(),
   counterSuffix: z.string().max(6).optional(),
   data: z
     .array(
       z.object({
-        label: z.string().min(1).max(12),
+        label: z.string().min(1).max(16),
         value: z.number().finite().nonnegative(),
       }),
     )
     .min(2)
-    .max(8),
+    .max(8)
+    .optional(),
+  categories: z.array(z.string().min(1).max(20)).min(1).max(6).optional(),
+  series: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(24),
+        color: z.string().max(24).optional(),
+        values: z.array(z.number().finite().nonnegative()).min(1).max(6),
+      }),
+    )
+    .min(2)
+    .max(3)
+    .optional(),
+});
+
+export const SocialPostCardProps = z.object({
+  author: z.string().min(1).max(36),
+  handle: z.string().min(1).max(32),
+  verified: z.boolean().default(true),
+  body: z.string().min(1).max(320),
+  highlightPhrase: z.string().max(120).optional(),
+  highlightColor: z.string().max(24).optional(),
+  date: z.string().max(32).optional(),
+  likes: z.string().max(16).optional(),
+  reposts: z.string().max(16).optional(),
+  views: z.string().max(16).optional(),
+  platform: z.enum(["x", "advisory", "github"]).default("x"),
+});
+
+export const BrowserDocCardProps = z.object({
+  url: z.string().min(1).max(80),
+  heading: z.string().min(1).max(64),
+  body: z.string().min(1).max(420),
+  highlights: z
+    .array(
+      z.object({
+        text: z.string().min(1).max(120),
+        color: z.enum(["accent", "danger", "success", "blue"]).default("accent"),
+      }),
+    )
+    .max(4)
+    .default([]),
+  themeMode: z.enum(["dark", "light"]).default("light"),
+});
+
+export const RadialGaugeProps = z.object({
+  title: z.string().min(1).max(36),
+  value: z.number().finite(),
+  min: z.number().finite().default(0),
+  max: z.number().finite().default(10),
+  displayValue: z.string().max(16).optional(),
+  unit: z.string().max(20).optional(),
+  subtitle: z.string().max(40).optional(),
+  minLabel: z.string().max(16).optional(),
+  maxLabel: z.string().max(16).optional(),
+  tone: z.enum(["danger", "accent", "success", "blue"]).default("danger"),
+  style: z.enum(["semi", "ring"]).default("semi"),
+});
+
+export const PodiumCompareProps = z.object({
+  title: z.string().max(40).optional(),
+  mode: z.enum(["podium", "plans"]).default("podium"),
+  badgeText: z.string().max(24).optional(),
+  items: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(24),
+        metric: z.string().max(20).optional(),
+        sublabel: z.string().max(24).optional(),
+        rank: z.number().int().min(1).max(4).optional(),
+        heightRatio: z.number().min(0.25).max(1).optional(),
+        color: z.string().max(24).optional(),
+        highlighted: z.boolean().default(false),
+      }),
+    )
+    .min(2)
+    .max(4),
+});
+
+export const IdeWalkthroughProps = z.object({
+  tabs: z.array(z.string().min(1).max(24)).min(1).max(4),
+  activeTab: z.number().int().min(0).max(3).default(0),
+  lines: z
+    .array(
+      z.object({
+        num: z.number().int().min(1).max(9999).optional(),
+        text: z.string().max(80),
+        kind: z.enum(["plain", "highlight", "added", "removed", "dim"]).default("plain"),
+      }),
+    )
+    .min(1)
+    .max(12),
+  calloutTitle: z.string().max(32).optional(),
+  calloutSub: z.string().max(40).optional(),
+});
+
+export const LinkedVideoCardProps = z.object({
+  title: z.string().min(1).max(48),
+  duration: z.string().max(12).default("15:00"),
+  ctaLabel: z.string().max(24).default("Full video"),
+  chapters: z
+    .array(
+      z.object({
+        time: z.string().max(10).optional(),
+        label: z.string().min(1).max(38),
+      }),
+    )
+    .max(5)
+    .default([]),
+  showArrow: z.boolean().default(true),
+  thumbnailSrc: z.string().max(500).optional(),
+});
+
+export const KineticHeadlineProps = z.object({
+  lines: z.array(z.string().min(1).max(20)).min(1).max(3),
+  eyebrow: z.string().max(28).optional(),
+  color: z.string().max(24).optional(),
+  outline: z.boolean().default(false),
+});
+
+export const FeatureMatrixProps = z.object({
+  title: z.string().max(40).optional(),
+  columns: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(22),
+        sublabel: z.string().max(22).optional(),
+        highlighted: z.boolean().default(false),
+      }),
+    )
+    .min(2)
+    .max(3),
+  rows: z
+    .array(
+      z.object({
+        label: z.string().min(1).max(24),
+        values: z
+          .array(z.enum(["check", "cross", "partial"]))
+          .min(2)
+          .max(3),
+      }),
+    )
+    .min(2)
+    .max(6),
 });
 
 export interface SceneComponentMeta {
@@ -474,6 +619,116 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     altLayouts: ["graphic-only"],
     whenToUse: "A two-column Before vs After or Old vs New comparison card.",
   },
+  SocialPostCard: {
+    propsSchema: SocialPostCardProps,
+    defaultProps: {
+      author: "Node.js",
+      handle: "@nodejs",
+      verified: true,
+      body: "Security release available now.",
+      platform: "x",
+    },
+    defaultLayout: "graphic-top",
+    altLayouts: ["speaker-card", "behind-speaker", "graphic-only"],
+    whenToUse:
+      "An X/Twitter post, announcement, or security advisory card with animated phrase highlight.",
+  },
+  BrowserDocCard: {
+    propsSchema: BrowserDocCardProps,
+    defaultProps: {
+      url: "docs.example.com",
+      heading: "Documentation",
+      body: "Key technical detail highlighted from official docs.",
+      highlights: [],
+      themeMode: "light",
+    },
+    defaultLayout: "graphic-top",
+    altLayouts: ["speaker-card", "behind-speaker", "graphic-only"],
+    whenToUse: "Browser window with URL bar and highlighted documentation or benchmark excerpt.",
+  },
+  RadialGauge: {
+    propsSchema: RadialGaugeProps,
+    defaultProps: {
+      title: "CVSS 3.0",
+      value: 9.7,
+      min: 0,
+      max: 10,
+      tone: "danger",
+      style: "semi",
+    },
+    defaultLayout: "graphic-top",
+    altLayouts: ["speaker-card", "behind-speaker", "graphic-only"],
+    whenToUse:
+      "Animated radial speedometer/dial gauge for CVSS scores, tokens/sec, or hype meters.",
+  },
+  PodiumCompare: {
+    propsSchema: PodiumCompareProps,
+    defaultProps: {
+      title: "Comparison",
+      mode: "podium",
+      items: [
+        { name: "Model A", rank: 2, heightRatio: 0.72, highlighted: false },
+        { name: "Model B", rank: 1, heightRatio: 1.0, highlighted: true },
+        { name: "Model C", rank: 3, heightRatio: 0.56, highlighted: false },
+      ],
+    },
+    defaultLayout: "behind-speaker",
+    altLayouts: ["graphic-only"],
+    whenToUse: "Ranked 3D monolith podiums or side-by-side subscription plan selector cards.",
+  },
+  IdeWalkthrough: {
+    propsSchema: IdeWalkthroughProps,
+    defaultProps: {
+      tabs: ["server.js", "config.js"],
+      activeTab: 0,
+      lines: [{ num: 1, text: "const data = JSON.parse(req.body);", kind: "highlight" }],
+    },
+    defaultLayout: "behind-speaker",
+    altLayouts: ["graphic-only"],
+    whenToUse:
+      "Multi-tab dark IDE code walkthrough with line numbers, syntax highlighting, and line spotlighting.",
+  },
+  LinkedVideoCard: {
+    propsSchema: LinkedVideoCardProps,
+    defaultProps: {
+      title: "Full Deep-Dive Video",
+      duration: "15:00",
+      ctaLabel: "Full video",
+      chapters: [],
+      showArrow: true,
+    },
+    defaultLayout: "graphic-top",
+    altLayouts: ["speaker-card", "behind-speaker", "graphic-only"],
+    whenToUse:
+      "Closing Shorts CTA card showing the linked full-length video, chapters, and pointer arrow.",
+  },
+  KineticHeadline: {
+    propsSchema: KineticHeadlineProps,
+    defaultProps: {
+      lines: ["BIG CLAIM"],
+      outline: false,
+    },
+    defaultLayout: "behind-speaker",
+    altLayouts: ["graphic-only"],
+    whenToUse: "Giant full-bleed kinetic typography designed to sit behind the speaker cutout.",
+  },
+  FeatureMatrix: {
+    propsSchema: FeatureMatrixProps,
+    defaultProps: {
+      columns: [
+        { name: "Option A", highlighted: false },
+        { name: "Option B", highlighted: true },
+      ],
+      rows: [
+        { label: "Text", values: ["check", "check"] },
+        { label: "Video", values: ["cross", "check"] },
+      ],
+    },
+    defaultLayout: "speaker-card",
+    altLayouts: ["behind-speaker", "graphic-only"],
+    whenToUse:
+      "Multi-column feature comparison matrix with animated checkmarks and highlighted winner column.",
+  },
 };
 
 /**
@@ -486,7 +741,17 @@ export function resolveSceneProps(
   overrides: Record<string, unknown> = {},
 ): Record<string, unknown> | null {
   const meta = SCENE_REGISTRY[component];
-  const merged = { ...meta.defaultProps, ...props, ...overrides };
+  const incoming = { ...props, ...overrides };
+  // Bug fix: if caller passed non-empty props for TechBadge without `title` (e.g. mistyped `name`),
+  // fail validation rather than silently inheriting defaultProps.title = "Next.js".
+  if (
+    component === "TechBadge" &&
+    Object.keys(incoming).length > 0 &&
+    (typeof incoming.title !== "string" || incoming.title.trim().length === 0)
+  ) {
+    return null;
+  }
+  const merged = { ...meta.defaultProps, ...incoming };
   const parsed = meta.propsSchema.safeParse(merged);
   return parsed.success ? (parsed.data as Record<string, unknown>) : null;
 }
