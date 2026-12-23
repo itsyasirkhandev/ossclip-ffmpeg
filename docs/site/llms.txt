@@ -1,0 +1,151 @@
+# clipyk
+
+> Local-first CLI (`clipyk`, alias `ve`) and web video editor for talking-head takes and screen recordings: silence and filler cuts, word-timed captions, OCR redaction, 18 code-rendered scene types, 3D isometric diagrams, native `.motion` DSL, browserless motion graphics (FFmpeg + Skia + Takumi), and global skills for AI coding agents.
+
+- Docs: https://itsyasirkhandev.github.io/clipyk/
+- Live Web Editor: https://itsyasirkhandev.github.io/clipyk/editor.html
+- Repository: https://github.com/itsyasirkhandev/clipyk
+- npm: https://www.npmjs.com/package/clipyk
+
+## Rules for AI agents
+
+- Do **not** clone the monorepo to produce or edit videos. Install the published `clipyk` CLI globally.
+- Only clone `https://github.com/itsyasirkhandev/clipyk` if the user wants to modify or contribute to clipyk itself (see `AGENTS.md`).
+- Use the `@clipyk-cli/*` npm scope in external/standalone scripts (`@clipyk-cli/core`, `@clipyk-cli/scenes`, `@clipyk-cli/renderer`). The `@clipyk/*` scope is internal to the monorepo workspace.
+- Install only the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`). Skip maintainer-only `verify-clipyk`.
+- Pass `--no-llm` when you (the agent) author transcripts, cuts, scenes, screen plans, or chapters directly. The CLI executes deterministic media steps with zero internal LLM calls.
+
+## Quick setup (from scratch)
+
+Prerequisite: Node.js 22 or newer (macOS, Linux, or Windows PowerShell; no WSL or admin rights needed).
+
+```sh
+# 1. Install the published CLI globally
+npm install -g clipyk
+
+# 2. Download/verify ffmpeg, whisper-cli, and the small.en model (~466 MB) into ~/.clipyk
+clipyk setup
+
+# 3. Verify binaries, models, renderer, editor build, and LLM/transcription config
+clipyk doctor
+
+# 4. Install the 4 creator skills globally (offline from the npm package)
+clipyk skills -y
+```
+
+Alternative skill install via `skills.sh` (works even before installing `clipyk`):
+
+```sh
+npx skills add itsyasirkhandev/clipyk -g \
+  --skill produce-video \
+  --skill custom-video-graphics \
+  --skill developer-video-graphics \
+  --skill isometric-story-diagram
+```
+
+Useful skill commands:
+
+- `clipyk skills` — interactive agent picker and installer
+- `clipyk skills --list` — list bundled creator skills
+- `clipyk skills --check` — check installed skills against the current `clipyk` version
+- `clipyk skills -y` — install/update non-interactively
+
+What `clipyk setup` installs into `~/.clipyk`:
+
+- Static `ffmpeg` build (skipped if already on `PATH`)
+- Prebuilt `whisper.cpp` (`whisper-cli`, skipped if already on `PATH`)
+- `small.en` Whisper model (~466 MB)
+- Configuration file at `~/.clipyk/config.json`
+
+Transcription options:
+
+- **Local (default, offline):** `ve transcribe <input> --json` using `whisper-cli`
+- **Remote Groq Whisper (faster, auto-chunked >24 MB):** `ve transcribe <input> --groq --json` (requires `GROQ_API_KEY` or `CLIPYK_WHISPER_API_KEY`)
+
+Cuts and captions work offline without any LLM provider. For built-in `clipyk produce` graphics planning (when not using `--no-llm`), `clipyk setup` detects a logged-in Antigravity CLI (`agy`) or Claude Code CLI automatically, or stores `GEMINI_API_KEY` / `ANTHROPIC_API_KEY`.
+
+## Creator skills (read before producing videos or graphics)
+
+Read the relevant skill before executing its workflow:
+
+- [produce-video](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/produce-video/SKILL.md) — Intake workflow, interactive options, media inspection, and end-to-end production loop
+- [agent-workflow.md (produce-video reference)](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/produce-video/references/agent-workflow.md) — Full `--no-llm` agent-as-the-LLM guide and flag/schema mapping
+- [custom-video-graphics](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/custom-video-graphics/SKILL.md) — Custom 2D/3D animations using `takumi-js`, `@napi-rs/canvas`, `@chenglou/pretext`, `yoga-layout`, `@clipyk-cli/renderer` studio engines, and FFmpeg
+- [developer-video-graphics](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/developer-video-graphics/SKILL.md) — Obsidian/cobalt color system, typography, dimming, and anti-slop rules for technical explainers and benchmarks
+- [isometric-story-diagram](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/isometric-story-diagram/SKILL.md) — Story-driven animated 3D isometric system diagrams rendered with `ve diagram`
+
+## Agent video workflow (`ve` + `--no-llm`)
+
+Every `clipyk` command also runs under the `ve` alias.
+
+0. **Studio memory (optional):**
+   ```sh
+   ve memory context --topic "<intent>" --json
+   # After rendering, archive and learn style:
+   ve memory save-graphic <source> --render <clip> --tags <csv>
+   ve memory archive <workdir> --video <out.mp4> --title "<title>" --intent "<intent>" --tags <csv>
+   ve memory taste --learn
+   ```
+1. **Sync and master audio:**
+   ```sh
+   ve sync <video> <audio> -o synced.mp4
+   ve audio <input> --preset studio -o clean.mp4
+   ```
+2. **Transcribe and detect cut candidates:**
+   ```sh
+   ve transcribe <input> --json         # local whisper-cli
+   ve transcribe <input> --groq --json  # remote Groq Whisper
+   ```
+   Emits `workdir`, indexed `words`, and mechanical `cutCandidates`.
+3. **Inspect JSON schemas and author editorial files:**
+   ```sh
+   ve schema scenes --json
+   ve schema caption-choreography --json
+   ve schema sfx-plan --json
+   ve schema screen-plan --json
+   ```
+   Author `cuts.json`, `scenes.json`, `sfx-plan.json`, `screen-plan.json` (zooms, spotlights, PII/secret redactions), `chapters.json`, and optional `caption-choreography.json`.
+   Optional standalone graphics:
+   ```sh
+   ve diagram <spec.json> -o diagram.mp4 --preview-png diagram.png
+   ve motion check|still|sheet|sound|render <file.motion>   # add --alpha for ProRes 4444 .mov
+   ve screen-audit <video>                                  # verify focus cues before rendering
+   ```
+4. **Stage, review, and render:**
+   ```sh
+   # Stage render-props.json without rendering
+   ve produce <input> --no-llm --plan-only --no-open-editor \
+     --transcript <t.json> --scenes <s.json> --screen-plan <sp.json> \
+     --chapters <c.json> --cuts <cuts.json>
+
+   # Local browser review (spatial frame-pinned feedback)
+   ve edit <workdir>
+   ve feedback list <workdir> --json
+   ve feedback resolve <id> <workdir>
+
+   # Final render
+   ve produce <input> --no-llm \
+     --transcript <t.json> --scenes <s.json> --screen-plan <sp.json> \
+     --chapters <c.json> --cuts <cuts.json> --no-open-editor -o out.mp4
+   ```
+
+## Published npm packages (`@clipyk-cli/*`)
+
+| Package | Purpose |
+| --- | --- |
+| `clipyk` | CLI (`clipyk` / `ve`), web editor, and bundled creator skills |
+| `@clipyk-cli/core` | Framework-free schemas, transcription, cuts, captions, framing, and LLM producer |
+| `@clipyk-cli/scenes` | Shared React scene components (18 types), caption themes, and stage geometry |
+| `@clipyk-cli/renderer` | FFmpeg, `@napi-rs/canvas`, `takumi-js`, Pretext, WebCodecs, and 3D isometric engines |
+
+Encoding note: On CPU-only machines, piping `@napi-rs/canvas` frames to FFmpeg `libx264 veryfast` is faster than software `@napi-rs/webcodecs` (2.12x faster in our 1080p30 benchmark).
+
+## Reference docs
+
+- [CLI command reference](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/cli-commands.md)
+- [Agent workflow guide](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/docs/agent-workflow.md)
+- [Repository contributor instructions (AGENTS.md)](https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/AGENTS.md)
+
+## Contributing to the monorepo
+
+Only if modifying clipyk itself: requires Bun `>= 1.5`. Run `bun run test`, `bun run typecheck`, `bun run lint`, `bun run check:sync`, and `bun run format:check` before opening a PR. See `AGENTS.md` for the full change-impact and sync matrix.

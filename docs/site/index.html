@@ -10,6 +10,7 @@
     />
     <link rel="icon" type="image/svg+xml" href="./assets/clipyk-logo.svg" />
     <link rel="canonical" href="https://itsyasirkhandev.github.io/clipyk/" />
+    <link rel="alternate" type="text/plain" href="./llms.txt" title="LLM Context" />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="clipyk" />
@@ -721,6 +722,10 @@
       }
       .code-block-wrap pre {
         padding-right: 84px;
+      }
+      .code-block-wrap.prompt-wrap pre {
+        white-space: pre-wrap;
+        word-break: break-word;
       }
 
       /* Live Editor Section */
@@ -1683,6 +1688,49 @@ npx skills add itsyasirkhandev/clipyk -g \
             </button>
           </div>
 
+          <h3>Use with any AI agent</h3>
+          <p>
+            Give your coding agent (Claude Code, Codex, Cursor, Gemini CLI, or Antigravity) the
+            plain-text bootstrap file at <a href="./llms.txt"><code>llms.txt</code></a
+            >, or paste this prompt:
+          </p>
+          <div class="code-block-wrap prompt-wrap">
+            <pre><code>Read https://itsyasirkhandev.github.io/clipyk/llms.txt and set up clipyk from scratch (npm install -g clipyk, clipyk setup, clipyk doctor, clipyk skills -y). Do not clone the monorepo. Then ask me which video or graphic to create.</code></pre>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy="Read https://itsyasirkhandev.github.io/clipyk/llms.txt and set up clipyk from scratch (npm install -g clipyk, clipyk setup, clipyk doctor, clipyk skills -y). Do not clone the monorepo. Then ask me which video or graphic to create."
+            >
+              Copy
+            </button>
+          </div>
+          <div class="callout">
+            <strong>For AI agents reading this page directly:</strong> do not clone the monorepo to
+            produce videos. Run <code>npm install -g clipyk</code>, <code>clipyk setup</code>,
+            <code>clipyk doctor</code>, and <code>clipyk skills -y</code> (requires Node 22+; skips
+            <code>verify-clipyk</code>). Pass <code>--no-llm</code> when authoring transcripts,
+            cuts, scenes, screen plans, or chapters directly. Use the <code>@clipyk-cli/*</code> npm
+            scope in external scripts. Full plain-text playbook:
+            <a href="./llms.txt">https://itsyasirkhandev.github.io/clipyk/llms.txt</a>. Read the 4
+            creator skills before generating videos or graphics:
+            <a
+              href="https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/produce-video/SKILL.md"
+              >produce-video</a
+            >,
+            <a
+              href="https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/custom-video-graphics/SKILL.md"
+              >custom-video-graphics</a
+            >,
+            <a
+              href="https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/developer-video-graphics/SKILL.md"
+              >developer-video-graphics</a
+            >, and
+            <a
+              href="https://raw.githubusercontent.com/itsyasirkhandev/clipyk/main/.agents/skills/isometric-story-diagram/SKILL.md"
+              >isometric-story-diagram</a
+            >.
+          </div>
+
           <h3>Published npm packages (<code>@clipyk-cli/*</code>)</h3>
           <div class="bench-table-wrap">
             <table class="bench-table" aria-label="Published npm packages">
@@ -2377,6 +2425,7 @@ clipyk analyze input.mp4 --format premiere-project</code></pre>
             <a href="https://github.com/itsyasirkhandev/clipyk/blob/main/docs/agent-workflow.md"
               >Agent Guide</a
             >
+            <a href="./llms.txt">llms.txt</a>
           </div>
         </footer>
       </main>
