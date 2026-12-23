@@ -9,11 +9,11 @@
 
 <p align="center"><em>Left: raw take. Right: <code>clipyk produce</code> output with cuts, face-aware framing, word-timed kinetic captions, and code-rendered graphics.</em></p>
 
-**A local-first CLI (`clipyk` / `ve`) and direct-manipulation web editor that turns a talking-head take or screen recording into a finished video.** It cuts silence and filler words, writes word-timed kinetic captions, frames on the measured face, plans **18 Zod-typed code-rendered graphic components** from what was actually said, renders standalone **3D animated isometric diagrams** and declarative **`.motion` graphics with procedural SFX**, redacts exposed secrets and PII via OCR, and opens a browser-based timeline editor over every project.
+A local-first CLI (`clipyk` / `ve`) and web editor that turns talking-head takes and screen recordings into finished videos. It cuts silence and filler words, builds word-timed kinetic captions, frames on the measured face, plans 18 Zod-typed scene components from the transcript, renders 3D isometric diagrams and `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
 
-Transcription runs locally via `whisper.cpp` (with opt-in remote Whisper or Groq), and rendering runs locally via a browserless native pipeline combining **FFmpeg**, **Takumi** (Rust JSX/Tailwind layout with Twemoji), **`@napi-rs/canvas`**, **`@chenglou/pretext`**, and **`@napi-rs/webcodecs`**. Network calls happen only when you opt into LLM planning (on your own API key or your existing Google Antigravity / Claude Code subscription) or when you run `clipyk publish` against a self-hosted [Postiz](https://postiz.com) instance. Vertical `9:16` by default, or `16:9` / `original` with `--aspect`.
+Transcription runs locally via `whisper.cpp` (or opt-in remote Whisper / Groq). Rendering runs locally without headless Chrome using FFmpeg, `takumi-js`, `@napi-rs/canvas`, `@chenglou/pretext`, and `@napi-rs/webcodecs`. Network calls happen only when you opt into LLM planning or self-hosted [Postiz](https://postiz.com) publishing. Defaults to `9:16` vertical, or `16:9` / `original` with `--aspect`.
 
-> **Status: working end to end, pre-1.0.** Docs and live demos live at **[itsyasirkhandev.github.io/clipyk](https://itsyasirkhandev.github.io/clipyk/)**. Try the actual standalone web editor in your browser at **[itsyasirkhandev.github.io/clipyk/editor.html](https://itsyasirkhandev.github.io/clipyk/editor.html)**. Full CLI reference: [`docs/cli-commands.md`](./docs/cli-commands.md). Agent workflow guide: [`docs/agent-workflow.md`](./docs/agent-workflow.md).
+> **Status: pre-1.0.** Docs and demos: [itsyasirkhandev.github.io/clipyk](https://itsyasirkhandev.github.io/clipyk/) · Live web editor: [itsyasirkhandev.github.io/clipyk/editor.html](https://itsyasirkhandev.github.io/clipyk/editor.html) · CLI reference: [`docs/cli-commands.md`](./docs/cli-commands.md) · Agent workflow: [`docs/agent-workflow.md`](./docs/agent-workflow.md).
 
 ## Product demos
 
@@ -56,7 +56,7 @@ Every pipeline stage prints measured values, cut reasons, and render progress, a
 
 ![Terminal output of clipyk produce showing transcription, silence thresholds, face detection, cut report, and render progress](./docs/site/assets/render-example.png)
 
-## The actual web editor (`clipyk edit` and standalone HTML)
+## Web editor (`clipyk edit` and standalone HTML)
 
 Launch the local web editor over any produced work directory, or open the preloaded live build directly on GitHub Pages:
 
@@ -140,10 +140,10 @@ clipyk analyze input.mp4                                 # Final Cut Pro (.fcpxm
 
 Not sure which flags to pick? Run bare `clipyk` (or `clipyk <video-or-folder>`) to open the interactive menu and produce wizard. Every choice prints the exact equivalent command before running.
 
-## Features beyond basic auto-captions
+## Core capabilities
 
 - **Published npm packages (`@clipyk-cli/*`):** install `@clipyk-cli/core`, `@clipyk-cli/renderer`, and `@clipyk-cli/scenes` directly from npm (workspace packages in this repo use `@clipyk/*`).
-- **Browserless native studio renderer (`@clipyk/renderer`):** compose custom scenes with `takumi-js` (Rust JSX/Tailwind layout with Twemoji enabled by default), `@napi-rs/canvas` vector layers, `@chenglou/pretext` inline kinetic typography, deterministic spring physics + 2D camera + timeline/stagger orchestration, animated Skia mesh gradients, FFT/lip-sync audio intelligence, in-process `@napi-rs/webcodecs` MP4 encoding, multi-core parallel worker rendering, and FFmpeg post-processing (bloom, LUTs, film grain, vignette, chromatic aberration).
+- **Browserless native renderer (`@clipyk-cli/renderer`):** compose custom scenes with `takumi-js` (Rust JSX/Tailwind with Twemoji), `@napi-rs/canvas`, `@chenglou/pretext` inline kinetic typography, spring physics and 2D camera orchestration, mesh gradients, audio intelligence, `@napi-rs/webcodecs` MP4 encoding, parallel workers, and FFmpeg post-processing (bloom, LUTs, grain, vignette, chromatic aberration).
 - **18 Zod-typed scene components** ([`packages/core/src/scene-registry.ts`](./packages/core/src/scene-registry.ts)): `TitleCard`, `StatCard`, `RuleCard`, `StrikethroughReveal`, `BulletList`, `CodeCard`, `TerminalMock`, `KeyShortcut`, `TechBadge`, `ChatMock`, `IsometricDiagram`, `FlowDiagram`, `MetricChart`, `SplitCompare`, `ValidationChecklist`, `UploadProgress`, `ScreenshotFrame`, and `AnnotationSpotlight`. Every component validates its props before rendering and fits inside platform-safe bounds.
 - **Screen Taste Director and `ve screen-audit`:** pass `--screen-taste` (optionally with `--instructions GUIDE.md`) to plan screen-recording zooms, click spotlights, and contextual blur. Verify focus regions stay stationary from START to END with `ve screen-audit`.
 - **OCR secret and PII redaction:** `--redact` and `--redact-pii` scan frames with OCR to blur, pixelate, or mask exposed API keys, tokens, emails, IPs, credit cards, and custom literals/regexes (`--redact-text`, `--redact-pattern`, `--redact-style blur|pixelate|solid`).
@@ -167,6 +167,7 @@ Full flag tables live in [`docs/cli-commands.md`](./docs/cli-commands.md).
 | `clipyk cover [workdir]`                                       | Regenerate the cover JPEG headline (`--text`) or frame (`--at`, `--from final\|source`) in seconds without re-rendering the video.                                                       |
 | `clipyk publish [workdir]`                                     | Push or schedule finished renders to social accounts via self-hosted Postiz (`--dry-run`, `--at`, `--platforms`, `--youtube-privacy`).                                                   |
 | `clipyk setup` / `doctor` / `telemetry`                        | One-command toolchain install, environment health check, and anonymous telemetry controls.                                                                                               |
+| `clipyk skills [--check\|-y\|--list]`                          | Install, check, or update the 4 bundled creator skills globally for coding agents (`~/.agents/skills` and symlinks to Claude Code, Cursor, Windsurf).                                    |
 | `ve sync` / `ve audio`                                         | GCC-PHAT external audio sync and deterministic speech mastering (`clean` / `studio`).                                                                                                    |
 | `ve diagram <spec.json>`                                       | Render a dark-mode animated 3D isometric technical diagram MP4 and preview PNG.                                                                                                          |
 | `ve motion check\|still\|sheet\|sound\|render`                 | Declarative `.motion` DSL validator, contact sheet generator, procedural WAV SFX synthesizer, and MP4 / transparent ProRes 4444 renderer.                                                |
@@ -201,6 +202,7 @@ bun run typecheck              # TypeScript checks
 bun run check:fallow:audit     # dead code, duplication, and complexity audit
 bun run check:react:changed    # React Doctor check on changed files
 bun run build:standalone       # pack standalone offline web editor HTML
+bun run release:dry-run        # verify @clipyk-cli/* rewrites, editor-dist/, and skills/
 ```
 
 ```text
