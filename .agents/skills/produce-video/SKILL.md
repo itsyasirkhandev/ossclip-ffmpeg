@@ -177,4 +177,4 @@ Once the user approves `<out.mp4>` (and any `overrides.json` / resolved `feedbac
    ```
 4. Sync updated studio files back to the user's persistent `clipyk-studio/` folder (e.g. Google Drive) so future chats inherit the new style rules and assets automatically.
 
-See [`docs/agent-workflow.md`](../../../docs/agent-workflow.md) for full schema tables, audit commands, and sandbox setup (`bash ./scripts/agent-setup.sh`).
+See [`references/agent-workflow.md`](./references/agent-workflow.md) for full schema tables, audit commands, and sandbox setup notes (`bash ./scripts/agent-setup.sh` when working inside the `clipyk` repo).

@@ -33,6 +33,7 @@ BRAINSTORM.md
 
 # npm packaging artifacts (R18 §90b)
 apps/cli/editor-dist/
+apps/cli/skills/
 *.tgz
 
 # Screen-recording MASTERS (R22 §108). The derived, shipped assets live in

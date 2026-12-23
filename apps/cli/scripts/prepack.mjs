@@ -16,3 +16,22 @@ if (!existsSync(src)) {
 rmSync(dest, { recursive: true, force: true });
 cpSync(src, dest, { recursive: true });
 console.log(`prepack: copied ${src} → ${dest}`);
+
+const creatorSkills = [
+  "produce-video",
+  "custom-video-graphics",
+  "developer-video-graphics",
+  "isometric-story-diagram",
+];
+const skillsSrcRoot = join(here, "..", "..", "..", ".agents", "skills");
+const skillsDestRoot = join(here, "..", "skills");
+rmSync(skillsDestRoot, { recursive: true, force: true });
+for (const skill of creatorSkills) {
+  const skillSrc = join(skillsSrcRoot, skill);
+  if (!existsSync(join(skillSrc, "SKILL.md"))) {
+    console.error(`Missing creator skill SKILL.md at ${skillSrc}`);
+    process.exit(1);
+  }
+  cpSync(skillSrc, join(skillsDestRoot, skill), { recursive: true });
+}
+console.log(`prepack: copied ${creatorSkills.length} creator skills → ${skillsDestRoot}`);

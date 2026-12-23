@@ -31,7 +31,8 @@
     "README.md",
     "bin",
     "src",
-    "editor-dist"
+    "editor-dist",
+    "skills"
   ],
   "scripts": {
     "ve": "bun src/index.ts",

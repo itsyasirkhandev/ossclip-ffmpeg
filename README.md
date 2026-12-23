@@ -27,12 +27,12 @@ Full 1m 23s narrated 1080p30 MP4: [`docs/site/assets/clipyk-engine-showcase.mp4`
 
 Same 10-second `1920×1080` `30 fps` (300-frame) animated chart benchmark on a 2 vCPU `x86_64` Linux VM (7.8 GiB RAM, no GPU, Bun `1.5.0`, FFmpeg `5.1.9`, shared `chrome-headless-shell` `158`):
 
-| Engine | Cold Run | Warm Run | Warm FPS | vs. Remotion | vs. HyperFrames | Output Size |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** | 4.78s | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** | 891 KB |
-| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)** | 14.91s | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** | 1.02 MB |
-| **Remotion** (`v4.0.551`, 2 workers) | 16.76s | 16.80s | 17.86 fps | 1.00× | 1.03× faster | 1.50 MB |
-| **HyperFrames** (`v0.10.63`, 2 workers) | 28.24s | 17.35s | 17.29 fps | 0.97× | 1.00× | 174 KB |
+| Engine                                                       | Cold Run | Warm Run  |   Warm FPS    |   vs. Remotion   | vs. HyperFrames  | Output Size |
+| :----------------------------------------------------------- | :------: | :-------: | :-----------: | :--------------: | :--------------: | :---------: |
+| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** |  4.78s   | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** |   891 KB    |
+| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)**      |  14.91s  | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** |   1.02 MB   |
+| **Remotion** (`v4.0.551`, 2 workers)                         |  16.76s  |  16.80s   |   17.86 fps   |      1.00×       |   1.03× faster   |   1.50 MB   |
+| **HyperFrames** (`v0.10.63`, 2 workers)                      |  28.24s  |  17.35s   |   17.29 fps   |      0.97×       |      1.00×       |   174 KB    |
 
 ### 1. Multi-layout developer data & motion graphics (`@napi-rs/canvas` + `takumi-js` + FFmpeg)
 
@@ -92,6 +92,24 @@ clipyk setup
 `clipyk setup` installs into `~/.clipyk`: a static [ffmpeg](https://ffmpeg.org) build, prebuilt [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`whisper-cli`), and the `small.en` transcription model (~466 MB). It shows sizes before downloading, verifies checksums, skips binaries already on your `PATH`, and records paths in `~/.clipyk/config.json`. Uninstall with `npm rm -g clipyk` and deleting `~/.clipyk`.
 
 Setup also detects a logged-in [Google Antigravity](https://antigravity.google) (`agy`) or [Claude Code](https://claude.com/claude-code) CLI for `--produce`, or stores a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`. Cuts and captions run fully offline without any LLM key. Run `clipyk doctor` at any time to verify every prerequisite.
+
+### Use with AI coding agents (global skills)
+
+Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity know how to drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any folder:
+
+```sh
+# Built-in interactive installer (works offline from the npm package)
+clipyk skills
+
+# Or install via skills.sh (skips maintainer-only verify-clipyk)
+npx skills add itsyasirkhandev/clipyk -g \
+  --skill produce-video \
+  --skill custom-video-graphics \
+  --skill developer-video-graphics \
+  --skill isometric-story-diagram
+```
+
+Skills are stored once in `~/.agents/skills/` (with a `.clipyk-skills.json` version manifest) and symlinked into agent-specific folders such as `~/.claude/skills/`. Pass `--copy` to write independent copies instead. After upgrading `clipyk`, run `clipyk skills --check` or `clipyk skills -y` to update in place (or `npx skills update -g` if installed via `skills.sh`).
 
 ## Quick start
 
