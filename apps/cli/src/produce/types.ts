@@ -293,6 +293,14 @@ export interface ProduceOptions {
    */
   captionTheme?: CaptionThemeId;
   /**
+   * `--accent <color>`: primary accent hex (or named color) for captions and graphic cards.
+   */
+  accent?: string;
+  /**
+   * `--accent2 <color>`: secondary accent hex (or named color) for graphic cards.
+   */
+  accent2?: string;
+  /**
    * `--choreograph-captions` / `--no-choreograph-captions` tri-state: true/false
    * when TYPED, undefined when not so the config's `choreographCaptions` key can supply the default.
    */

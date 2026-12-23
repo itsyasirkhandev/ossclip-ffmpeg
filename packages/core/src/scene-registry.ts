@@ -25,8 +25,16 @@ export const TitleCardProps = z.object({
     .string()
     .max(16)
     .optional()
-    .describe("the number/punch token pulled OUT of the title (e.g. '861%') — not a duplicate of it"),
-  sub: z.string().max(64).optional(),
+    .describe(
+      "the number/punch token pulled OUT of the title (e.g. '861%') — not a duplicate of it",
+    ),
+  sub: z
+    .string()
+    .max(64)
+    .optional()
+    .describe(
+      "Optional supporting fact spoken in the take; omit rather than inventing a generic tagline.",
+    ),
 });
 
 export const StatCardProps = z.object({
@@ -164,7 +172,13 @@ export const TechBadgeProps = z.object({
     .enum(["nextjs", "convex", "vercel", "cloud", "server", "database", "code", "sparkles", "none"])
     .default("sparkles"),
   tone: z.enum(["accent", "success", "danger", "neutral"]).default("accent"),
-  logoUrl: z.string().max(500).optional(),
+  logoUrl: z
+    .string()
+    .max(500)
+    .optional()
+    .describe(
+      "Optional logo image/SVG: bare filename beside the input video (staged into side-images/), absolute path, data: URI, or /api/library/file URL.",
+    ),
 });
 
 export const ValidationChecklistProps = z.object({
@@ -409,8 +423,7 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     defaultProps: { keys: ["⌘", "K"], label: "Command Palette", subtitle: "Quick action" },
     defaultLayout: "lower-third",
     altLayouts: ["blurred-behind", "graphic-only"],
-    whenToUse:
-      "Animated keyboard shortcut keycaps with action label and optional subtitle.",
+    whenToUse: "Animated keyboard shortcut keycaps with action label and optional subtitle.",
   },
   AnnotationSpotlight: {
     propsSchema: AnnotationSpotlightProps,
@@ -459,8 +472,7 @@ export const SCENE_REGISTRY: Record<SceneComponentId, SceneComponentMeta> = {
     },
     defaultLayout: "blurred-behind",
     altLayouts: ["graphic-only"],
-    whenToUse:
-      "A two-column Before vs After or Old vs New comparison card.",
+    whenToUse: "A two-column Before vs After or Old vs New comparison card.",
   },
 };
 

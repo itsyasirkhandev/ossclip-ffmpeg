@@ -33,7 +33,38 @@ import { addWhisperOptions, concurrencyFlag, parseWhisperFlags } from "./program
  * Parse, never coerce: a typo'd `--caption-theme neon` fails loudly naming
  * the valid presets rather than silently rendering default captions.
  */
-export function captionThemeFlag(v: string): CaptionThemeId {
+export const NAMED_ACCENT_COLORS: Record<string, string> = {
+  purple: "#A855F7",
+  violet: "#8B5CF6",
+  blue: "#3B82F6",
+  cobalt: "#60A5FA",
+  cyan: "#06B6D4",
+  teal: "#14B8A6",
+  green: "#22C55E",
+  emerald: "#10B981",
+  yellow: "#FFE14D",
+  amber: "#F59E0B",
+  orange: "#F97316",
+  red: "#EF4444",
+  pink: "#EC4899",
+  white: "#F8FAFC",
+};
+
+function parseAccentColor(flag: string, raw: string): string {
+  const v = raw.trim().toLowerCase();
+  if (NAMED_ACCENT_COLORS[v]) return NAMED_ACCENT_COLORS[v];
+  if (/^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(v)) {
+    if (v.length === 4) {
+      return `#${v[1]}${v[1]}${v[2]}${v[2]}${v[3]}${v[3]}`.toUpperCase();
+    }
+    return v.toUpperCase();
+  }
+  throw new InvalidArgumentError(
+    `${flag} wants a hex color (#A855F7) or name (${Object.keys(NAMED_ACCENT_COLORS).join(", ")}), got "${raw}"`,
+  );
+}
+
+function captionThemeFlag(v: string): CaptionThemeId {
   const parsed = CaptionThemeIdSchema.safeParse(v.trim());
   if (!parsed.success) {
     throw new InvalidArgumentError(
@@ -91,7 +122,8 @@ export function registerProduceOptions(cmd: Command): Command {
       (v: string) => {
         // Parse, never coerce (CLAUDE.md): a typo'd `--resolution 2610` must
         // not silently render 1080p, and `Number()` on "auto" is NaN.
-        const parsed = ResolutionChoiceSchema.safeParse(v.trim());
+        const normalized = v.trim().replace(/^(\d+)p$/i, "$1");
+        const parsed = ResolutionChoiceSchema.safeParse(normalized);
         if (!parsed.success) {
           throw new InvalidArgumentError(
             `--resolution wants one of ${RESOLUTION_CHOICES.join(", ")}, got "${v}"`,
@@ -363,6 +395,16 @@ export function registerProduceOptions(cmd: Command): Command {
       captionThemeFlag,
     )
     .option(
+      "--accent <color>",
+      'primary accent color for captions and cards: hex (#A855F7) or name (purple, blue, green, yellow, red, ...). Config key: "theme.accent"',
+      (v: string) => parseAccentColor("--accent", v),
+    )
+    .option(
+      "--accent2 <color>",
+      'secondary accent color for graphic cards: hex (#FF5E5E) or name (purple, blue, green, yellow, red, ...). Config key: "theme.accent2"',
+      (v: string) => parseAccentColor("--accent2", v),
+    )
+    .option(
       "--choreograph-captions",
       'use the fast LLM to group captions into semantic phrases and emphasize key words (config key: "choreographCaptions")',
     )
@@ -612,6 +654,8 @@ export function parseProduceCommandOpts(
     thumbnailBrief: opts.thumbnailBrief,
     captions: opts.captions,
     captionTheme: opts.captionTheme,
+    accent: opts.accent,
+    accent2: opts.accent2,
     choreographCaptions: opts.choreographCaptions,
     jumpCuts,
     subjectTracking: opts.subjectTracking === true,

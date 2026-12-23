@@ -124,6 +124,13 @@ Before delivering any rendered video, extract 4 to 8 keyframes across all scenes
 - Isometric blocks look solid and opaque with crisp 3-face shading (not dark wireframes or glowing translucent glass); diagonal runways rise bottom-left to upper-right away from the PiP zone.
 - Brand icons are crisp square marks with explicit light fills injected where needed; winning numerals sit in open space; zero em dashes, zero purple-neon gradients, and zero decorative badges.
 
+
+## Copy Anti-Slop Rules
+
+- **Ground every word in the take:** Quote the speaker's exact phrases, numbers, and product names. Never invent slogans, subtitles, or abstract filler (e.g., *"bringing rigor"*, *"unlocking potential"*, *"the mission"*).
+- **Omit empty taglines:** Leave `TitleCard.sub` and card kickers blank when they do not add a concrete fact.
+- **Resolve grounding warnings:** If `clipyk produce` prints `⚠ grounding:` warnings, rewrite the card copy using the speaker's actual wording before final delivery.
+
 ## Gotchas
 
 - Always reset `ctx.lineWidth = 1` after drawing thick arc gauges or bold strokes so subsequent hairlines never inherit thick stroke widths.
