@@ -264,7 +264,13 @@ export async function setup(
   ]);
   const checks = await runDoctor(loadConfig(), realProbes(resolveEditorPageDir()));
   console.log(formatDoctor(checks));
-  if (failures.length > 0) process.exitCode = 1;
+  if (failures.length > 0) {
+    process.exitCode = 1;
+  } else {
+    console.log(
+      "\nTip: run `clipyk skills` to install the creator skills globally for Claude Code, Codex, Gemini CLI, Cursor, Windsurf, or Antigravity.",
+    );
+  }
   return {
     stepsTotal: steps.length,
     stepsSatisfied: steps.filter((s) => s.status === "satisfied").length,

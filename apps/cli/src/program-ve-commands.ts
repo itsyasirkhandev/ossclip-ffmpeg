@@ -22,6 +22,7 @@ import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
 import { registerStudioCommands } from "./studio-commands";
+import { runSkillsCommand } from "./skills";
 
 export function registerVeCommands(program: Command): void {
   program
@@ -357,6 +358,33 @@ export function registerVeCommands(program: Command): void {
         maxDelta: opts.maxDelta,
         json: opts.json,
       });
+    });
+
+  program
+    .command("skills")
+    .description(
+      "install bundled clipyk creator skills globally for coding agents (Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, Antigravity)",
+    )
+    .option("-y, --yes", "install non-interactively to default targets (~/.agents/skills and ~/.claude/skills)", false)
+    .option("--agent <ids...>", "target agent IDs (agents, claude-code, cursor, windsurf)")
+    .option("--skill <names...>", "install only specific creator skills")
+    .option("--copy", "write independent copies instead of symlinking from ~/.agents/skills", false)
+    .option("--list", "list bundled creator skills and supported agent paths", false)
+    .option("--json", "print JSON output", false)
+    .action(async (opts) => {
+      try {
+        await runSkillsCommand({
+          yes: opts.yes,
+          agent: opts.agent,
+          skill: opts.skill,
+          copy: opts.copy,
+          list: opts.list,
+          json: opts.json,
+        });
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+      }
     });
 
   registerStudioCommands(program);

@@ -93,6 +93,24 @@ clipyk setup
 
 Setup also detects a logged-in [Google Antigravity](https://antigravity.google) (`agy`) or [Claude Code](https://claude.com/claude-code) CLI for `--produce`, or stores a `GEMINI_API_KEY` or `ANTHROPIC_API_KEY`. Cuts and captions run fully offline without any LLM key. Run `clipyk doctor` at any time to verify every prerequisite.
 
+### Use with AI coding agents (global skills)
+
+Install the 4 creator-facing skills (`produce-video`, `custom-video-graphics`, `developer-video-graphics`, `isometric-story-diagram`) globally so Claude Code, Codex, Gemini CLI, Cursor, Windsurf, OpenCode, or Antigravity know how to drive `clipyk` (`ve`), run feedback loops, and design unique graphics from any folder:
+
+```sh
+# Built-in interactive installer (works offline from the npm package)
+clipyk skills
+
+# Or install via skills.sh (skips maintainer-only verify-clipyk)
+npx skills add itsyasirkhandev/clipyk -g \
+  --skill produce-video \
+  --skill custom-video-graphics \
+  --skill developer-video-graphics \
+  --skill isometric-story-diagram
+```
+
+Skills are stored once in `~/.agents/skills/` and symlinked into agent-specific folders such as `~/.claude/skills/`. Pass `--copy` to write independent copies instead.
+
 ## Quick start
 
 ```sh
