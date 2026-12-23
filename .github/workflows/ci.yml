@@ -151,3 +151,24 @@ jobs:
             BYPASS_ARGS+=(--bypass-diff)
           fi
           bun run check:sync --base "$BASE_SHA" "${BYPASS_ARGS[@]}"
+
+  pack-check:
+    name: npm pack dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-cache-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            bun-cache-${{ runner.os }}-
+      - run: bun install --frozen-lockfile
+      - run: bun run release:dry-run

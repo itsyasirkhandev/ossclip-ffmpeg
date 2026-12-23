@@ -8,12 +8,12 @@ never again. Verified against every release v0.1.5 → v0.1.16.
 
 Four packages move in **lockstep** — one version, one bump commit:
 
-| Package            | Directory           |
-| ------------------ | ------------------- |
-| `clipyk`           | `apps/cli`          |
-| `@clipyk/core`     | `packages/core`     |
-| `@clipyk/renderer` | `packages/renderer` |
-| `@clipyk/scenes`   | `packages/scenes`   |
+| Package                | Directory           |
+| ---------------------- | ------------------- |
+| `clipyk`               | `apps/cli`          |
+| `@clipyk-cli/core`     | `packages/core`     |
+| `@clipyk-cli/scenes`   | `packages/scenes`   |
+| `@clipyk-cli/renderer` | `packages/renderer` |
 
 Cross-dependencies use `workspace:*`, so bumping the four `version` fields is
 the whole edit — no cross-version strings to chase.
@@ -23,8 +23,15 @@ CLI's `prepack` builds it (`bun --filter @clipyk/editor build`) and ships
 the output inside the `clipyk` tarball as `editor-dist/` — expect that build
 to run during publish.
 
-This repo (`AhsanAyaz/clipyk`) **is** the public repo. No subtree mirrors,
+This repo (`itsyasirkhandev/clipyk`) **is** the public repo. No subtree mirrors,
 no separate release repo.
+
+Workspace packages stay named `@clipyk/*` with `workspace:*` deps, while npm
+publishes them under `@clipyk-cli/*` (and `clipyk`). `scripts/publish-npm.mjs`
+stages each package in a temp directory, rewrites internal package names and
+source import specifiers to `@clipyk-cli/*` + the exact lockstep version,
+verifies `editor-dist/` and all 4 bundled creator `skills/`, and publishes in
+dependency order (`core` → `scenes` → `renderer` → `clipyk`).
 
 ## The order (bump LAST)
 
@@ -60,8 +67,14 @@ the LAST commit before publishing, and nothing lands between it and the tag.
 
 4. **Publish** all four:
 
+   **Preferred (automated CI with OIDC provenance):** push the tag to trigger
+   `.github/workflows/release.yml` (configure each package on npmjs.com under
+   _Publishing access → GitHub Actions_ for `itsyasirkhandev/clipyk`, workflow
+   `release.yml`). Or test/publish locally:
+
    ```sh
-   bun run release:publish
+   bun run release:dry-run   # verifies editor-dist/, skills/, and npm pack
+   bun run release:publish   # publishes in dependency order
    ```
 
    npm auth realities, both hit during 0.1.16:
@@ -93,6 +106,7 @@ the LAST commit before publishing, and nothing lands between it and the tag.
    npm view clipyk version              # → 0.1.X (check all four packages)
    curl -s -o /dev/null -w "%{http_code}" \
      https://github.com/itsyasirkhandev/clipyk/releases/tag/v0.1.X   # → 200
+   clipyk skills --check                # confirms bundled skills version matches
    ```
 
 ## Invariants worth re-checking per release
