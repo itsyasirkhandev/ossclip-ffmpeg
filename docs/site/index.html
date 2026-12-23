@@ -36,22 +36,24 @@
       name="twitter:image"
       content="https://itsyasirkhandev.github.io/clipyk/assets/social-card.png"
     />
-    <meta name="theme-color" content="#0B0B0E" />
+    <meta name="theme-color" content="#090D16" />
     <style>
       :root {
         color-scheme: dark;
-        --bg: #0b0b0e;
-        --panel: #111116;
-        --elevated: #181820;
-        --border-subtle: #24242d;
-        --border: #6a6a80;
-        --border-strong: #7c7c94;
-        --fg: #ededf2;
-        --secondary: #c9c9d4;
-        --muted: #a3a3b0;
-        --accent: #ffe14d;
-        --blue: #8ab4f8;
-        --green: #5fbf77;
+        --bg: #090d16;
+        --panel: #0f172a;
+        --elevated: #162033;
+        --border-subtle: #1e293b;
+        --border: #475569;
+        --border-strong: #64748b;
+        --fg: #f8fafc;
+        --secondary: #cbd5e1;
+        --muted: #94a3b8;
+        --accent: #60a5fa;
+        --accent-strong: #3b82f6;
+        --highlight: #ffe14d;
+        --blue: #93c5fd;
+        --green: #4ade80;
         --mono: ui-monospace, "SF Mono", "Cascadia Code", Consolas, monospace;
         --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         --r-sm: 4px;
@@ -74,7 +76,8 @@
         color: var(--fg);
         font-family: var(--sans);
         font-size: 16px;
-        line-height: 1.6;
+        line-height: 1.68;
+        text-rendering: optimizeLegibility;
         -webkit-font-smoothing: antialiased;
       }
 
@@ -411,14 +414,78 @@
         display: none;
       }
 
-      /* Hero: asymmetric 2-column split */
+      /* Hero: crisp stacked editorial layout so 16:9 video is readable on desktop & mobile */
       .hero {
-        display: grid;
-        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-        gap: clamp(24px, 4vw, 48px);
-        align-items: start;
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
         padding-bottom: 48px;
         border-bottom: 1px solid var(--border-subtle);
+      }
+      .hero > div:first-child {
+        max-width: 72ch;
+      }
+      .hero-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 4px 12px;
+        margin-bottom: 14px;
+        border-radius: 999px;
+        background: rgba(59, 130, 246, 0.14);
+        border: 1px solid rgba(96, 165, 250, 0.35);
+        color: var(--blue);
+        font-family: var(--mono);
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+      .hero .media-frame video {
+        width: 100%;
+        height: auto;
+        display: block;
+        border-radius: var(--r-md);
+      }
+      table {
+        font-variant-numeric: tabular-nums;
+      }
+      main p {
+        max-width: 72ch;
+      }
+      .bench-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 18px;
+        margin-top: 18px;
+      }
+      .bench-table-wrap {
+        overflow-x: auto;
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--r-md);
+        background: var(--panel);
+      }
+      .bench-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+      }
+      .bench-table th,
+      .bench-table td {
+        padding: 10px 14px;
+        text-align: left;
+        border-bottom: 1px solid var(--border-subtle);
+        white-space: nowrap;
+      }
+      .bench-table th {
+        color: var(--muted);
+        font-weight: 600;
+        background: var(--elevated);
+      }
+      .bench-table tr:last-child td {
+        border-bottom: none;
+      }
+      .bench-row-fast td {
+        color: var(--fg);
+        background: rgba(59, 130, 246, 0.08);
       }
       h1 {
         font-size: clamp(2rem, 3.6vw, 2.85rem);
@@ -954,14 +1021,14 @@
 
         <div class="side-group">Product</div>
         <ul>
-          <li><a href="#demos">New Demos</a></li>
-          <li><a href="#editor">Live Web Editor</a></li>
-          <li><a href="#features">Full Capabilities</a></li>
+          <li><a href="#demos">Demos &amp; Benchmark</a></li>
+          <li><a href="#editor">Web Editor</a></li>
+          <li><a href="#features">Core Capabilities</a></li>
         </ul>
 
         <div class="side-group">Start</div>
         <ul>
-          <li><a href="#install">Install &amp; Setup</a></li>
+          <li><a href="#install">Install &amp; Skills</a></li>
           <li><a href="#quickstart">Quick Start</a></li>
           <li><a href="#pipeline">How It Works</a></li>
         </ul>
@@ -982,6 +1049,7 @@
       <main id="main-content">
         <div class="hero">
           <div>
+            <div class="hero-badge">v0.1.38 · OIDC Provenance · Global Agent Skills</div>
             <h1>Raw footage in. Finished video out, locally<span class="dot">.</span></h1>
             <p class="hero-lead">
               <strong>clipyk</strong> (CLI alias <code>ve</code>) turns talking-head takes and
@@ -1019,8 +1087,8 @@
           <div class="media-frame">
             <video
               src="./assets/demo.mp4"
-              width="1520"
-              height="1460"
+              width="1280"
+              height="720"
               autoplay
               muted
               loop
@@ -1030,19 +1098,90 @@
               aria-label="Before and after comparison: raw talking-head take beside the video produced by clipyk"
             ></video>
             <p class="media-caption">
-              Left: raw take. Right: <code>clipyk produce</code> output with cuts, face-aware
-              framing, word-timed captions, and code-rendered graphics. Starts muted; use the player
-              controls to unmute or pause.
+              Left: raw take with silence and filler gaps. Right: <code>clipyk produce</code> output
+              with tightened timeline, face-aware framing, word-timed captions, and native graphics.
+              Starts muted; use the player controls to unmute or pause.
             </p>
           </div>
         </div>
 
         <section id="demos" aria-labelledby="demos-heading">
-          <h2 id="demos-heading">Product demos</h2>
+          <h2 id="demos-heading">Demos and benchmark</h2>
           <p class="section-intro">
             Every output below was rendered directly by the <code>clipyk</code> /
             <code>ve</code> CLI with zero external video editors.
           </p>
+          <div class="bench-grid">
+            <div class="media-frame">
+              <video
+                src="./assets/clipyk-engine-showcase.mp4"
+                width="1920"
+                height="1080"
+                controls
+                preload="metadata"
+                aria-label="83-second narrated showcase of clipyk's browserless rendering engine and benchmark"
+              ></video>
+              <p class="media-caption">
+                83-second narrated walkthrough: stack constellation, code pipeline, parallel
+                workers, talking-head edits, data graphics, isometric 3D diagrams, and OCR
+                redaction.
+              </p>
+            </div>
+            <div class="bench-table-wrap">
+              <table class="bench-table" aria-label="1080p 30fps 300-frame benchmark results">
+                <thead>
+                  <tr>
+                    <th scope="col">Engine (10s 1080p30 · 2 vCPU, no GPU)</th>
+                    <th scope="col">Cold</th>
+                    <th scope="col">Warm</th>
+                    <th scope="col">Warm FPS</th>
+                    <th scope="col">vs. Remotion</th>
+                    <th scope="col">Size</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="bench-row-fast">
+                    <td>
+                      <strong>clipyk</strong> (<code>@napi-rs/canvas</code> + FFmpeg
+                      <code>libx264 veryfast</code>)
+                    </td>
+                    <td>4.78s</td>
+                    <td><strong>4.24s</strong></td>
+                    <td><strong>70.71 fps</strong></td>
+                    <td><strong>3.96× faster</strong></td>
+                    <td>891 KB</td>
+                  </tr>
+                  <tr>
+                    <td>
+                      <strong>clipyk</strong> (<code>@napi-rs/canvas</code> +
+                      <code>@napi-rs/webcodecs</code>)
+                    </td>
+                    <td>14.91s</td>
+                    <td><strong>8.98s</strong></td>
+                    <td><strong>33.42 fps</strong></td>
+                    <td><strong>1.87× faster</strong></td>
+                    <td>1.02 MB</td>
+                  </tr>
+                  <tr>
+                    <td>Remotion (<code>v4.0.551</code>, 2 workers)</td>
+                    <td>16.76s</td>
+                    <td>16.80s</td>
+                    <td>17.86 fps</td>
+                    <td>1.00×</td>
+                    <td>1.50 MB</td>
+                  </tr>
+                  <tr>
+                    <td>HyperFrames (<code>v0.10.63</code>, 2 workers)</td>
+                    <td>28.24s</td>
+                    <td>17.35s</td>
+                    <td>17.29 fps</td>
+                    <td>0.97×</td>
+                    <td>174 KB</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
 
           <div class="tablist" role="tablist" aria-label="Product demo switcher">
             <button
@@ -1242,7 +1381,7 @@ clipyk produce raw.mp4 --produce --review</code></pre>
         </section>
 
         <section id="editor" aria-labelledby="editor-heading">
-          <h2 id="editor-heading">The actual web editor</h2>
+          <h2 id="editor-heading">Web editor</h2>
           <p class="section-intro">
             Launch locally over any workdir with <code>clipyk edit</code>, or pack a single
             self-contained HTML file with <code>bun run build:standalone</code> that streams local
@@ -1360,7 +1499,7 @@ clipyk produce raw.mp4 --produce --review</code></pre>
         </section>
 
         <section id="features" aria-labelledby="features-heading">
-          <h2 id="features-heading">Features beyond basic auto-captions</h2>
+          <h2 id="features-heading">Core capabilities</h2>
           <p class="section-intro">
             Capabilities built into <code>clipyk</code> and <code>ve</code> for talking-head videos,
             software demos, and deterministic AI agent pipelines.
@@ -1462,6 +1601,76 @@ clipyk setup</code></pre>
             <code>GEMINI_API_KEY</code> or <code>ANTHROPIC_API_KEY</code>. Cuts and captions work
             offline without any LLM provider.
           </p>
+          <h3>Use with AI coding agents (global skills)</h3>
+          <p>
+            Install the 4 creator-facing skills (<code>produce-video</code>,
+            <code>custom-video-graphics</code>, <code>developer-video-graphics</code>,
+            <code>isometric-story-diagram</code>) globally so Claude Code, Codex, Gemini CLI,
+            Cursor, Windsurf, OpenCode, or Antigravity can drive <code>clipyk</code> from any
+            folder.
+          </p>
+          <div class="code-block-wrap">
+            <pre><code># Built-in interactive installer (works offline from the npm package)
+clipyk skills
+
+# Check or update skills after upgrading clipyk
+clipyk skills --check
+clipyk skills -y
+
+# Or install via skills.sh (skips maintainer-only verify-clipyk)
+npx skills add itsyasirkhandev/clipyk -g \
+  --skill produce-video \
+  --skill custom-video-graphics \
+  --skill developer-video-graphics \
+  --skill isometric-story-diagram</code></pre>
+            <button
+              type="button"
+              class="copy-btn"
+              data-copy="clipyk skills&#10;clipyk skills --check&#10;clipyk skills -y"
+            >
+              Copy
+            </button>
+          </div>
+
+          <h3>Published npm packages (<code>@clipyk-cli/*</code>)</h3>
+          <div class="bench-table-wrap">
+            <table class="bench-table" aria-label="Published npm packages">
+              <thead>
+                <tr>
+                  <th scope="col">Package</th>
+                  <th scope="col">What it does</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><code>clipyk</code></td>
+                  <td>
+                    CLI (<code>clipyk</code> / <code>ve</code>), web editor, and bundled creator
+                    skills
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@clipyk-cli/core</code></td>
+                  <td>
+                    Framework-free schemas, transcription, cuts, captions, framing, and LLM producer
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@clipyk-cli/scenes</code></td>
+                  <td>
+                    Shared React scene components (18 types), caption themes, and stage geometry
+                  </td>
+                </tr>
+                <tr>
+                  <td><code>@clipyk-cli/renderer</code></td>
+                  <td>
+                    FFmpeg, <code>@napi-rs/canvas</code>, <code>takumi-js</code>, Pretext,
+                    WebCodecs, and 3D isometric engines
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
           <div class="callout">
             <strong>Health check:</strong> run <code>clipyk doctor</code> at any time to check
             ffmpeg, ffprobe, whisper-cli, models, browser/renderer, editor build, and LLM
