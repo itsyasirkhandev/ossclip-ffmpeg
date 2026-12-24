@@ -29,8 +29,8 @@ Same 10-second `1920×1080` `30 fps` (300-frame) animated chart benchmark on a 2
 
 | Engine                                                       | Cold Run | Warm Run  |   Warm FPS    |   vs. Remotion   | vs. HyperFrames  | Output Size |
 | :----------------------------------------------------------- | :------: | :-------: | :-----------: | :--------------: | :--------------: | :---------: |
-| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** |  4.78s   | **4.24s** | **70.71 fps** | **3.96× faster** | **4.09× faster** |   891 KB    |
-| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)**      |  14.91s  | **8.98s** | **33.42 fps** | **1.87× faster** | **1.93× faster** |   1.02 MB   |
+| **`clipyk` (`@napi-rs/canvas` + FFmpeg `libx264 veryfast`)** |  3.49s   | **3.15s** | **95.36 fps** | **5.34× faster** | **5.51× faster** |   518 KB    |
+| **`clipyk` (`@napi-rs/canvas` + `@napi-rs/webcodecs`)**      |  5.51s   | **4.52s** | **66.42 fps** | **3.72× faster** | **3.84× faster** |   3.28 MB   |
 | **Remotion** (`v4.0.551`, 2 workers)                         |  16.76s  |  16.80s   |   17.86 fps   |      1.00×       |   1.03× faster   |   1.50 MB   |
 | **HyperFrames** (`v0.10.63`, 2 workers)                      |  28.24s  |  17.35s   |   17.29 fps   |      0.97×       |      1.00×       |   174 KB    |
 

@@ -138,7 +138,7 @@ Every `clipyk` command also runs under the `ve` alias.
 | `@clipyk-cli/scenes` | Shared React scene components (18 types), caption themes, and stage geometry |
 | `@clipyk-cli/renderer` | FFmpeg, `@napi-rs/canvas`, `takumi-js`, Pretext, WebCodecs, and 3D isometric engines |
 
-Encoding note: On CPU-only machines, piping `@napi-rs/canvas` frames to FFmpeg `libx264 veryfast` is faster than software `@napi-rs/webcodecs` (2.12x faster in our 1080p30 benchmark).
+Encoding note: On CPU-only machines, piping `@napi-rs/canvas` frames via `encodeFramesWithFfmpeg` (Bun `FileSink` + FFmpeg `libx264 veryfast`, 95.36 fps) is 1.44x faster than single-worker software `@napi-rs/webcodecs` (66.42 fps with `ondequeue` backpressure).
 
 ## Reference docs
 

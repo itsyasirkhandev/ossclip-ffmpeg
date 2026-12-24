@@ -25,7 +25,7 @@ export interface PostProcessOptions {
   gradePreset?: CinematicGradePreset;
   /** Output H.264 CRF quality (default: 17). */
   crf?: number;
-  /** Output H.264 preset (default: "medium"). */
+  /** Output H.264 preset (default: "veryfast"). */
   preset?: string;
   ffmpegPath?: string;
 }
@@ -155,7 +155,7 @@ export async function applyPostProcessPass(
         "-c:v",
         "libx264",
         "-preset",
-        opts.preset ?? "medium",
+        opts.preset ?? "veryfast",
         "-crf",
         String(opts.crf ?? 17),
         "-c:a",

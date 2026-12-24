@@ -1,3 +1,4 @@
+import { isThenable } from "./ffmpeg-pipe-encoder";
 import type { Canvas } from "@napi-rs/canvas";
 import { Mp4Muxer, VideoEncoder, VideoFrame } from "@napi-rs/webcodecs";
 import fs from "node:fs";
@@ -17,6 +18,16 @@ export interface WebCodecsMp4Options {
   readonly fastStart?: boolean;
   /** Hardware acceleration preference (default: "no-preference"). */
   readonly hardwareAcceleration?: "no-preference" | "prefer-hardware" | "prefer-software";
+  /** Encoder latency vs compression trade-off (default: "quality"). */
+  readonly latencyMode?: "quality" | "realtime";
+  /** Optional bitrate control mode ("variable", "constant", or "quantizer"). */
+  readonly bitrateMode?: "variable" | "constant" | "quantizer";
+  /**
+   * Maximum queued frames before `waitForQueue()` / `encodeFramesWithWebCodecs()`
+   * applies event-driven `ondequeue` backpressure (default: 16). Prevents unbounded
+   * RAM spikes and L3/page-table thrashing on high-FPS 1080p renders.
+   */
+  readonly maxQueueSize?: number;
 }
 
 export interface InProcessMp4Encoder {
@@ -24,12 +35,16 @@ export interface InProcessMp4Encoder {
   encodeCanvas(canvas: Canvas, frameIndex: number, keyFrame?: boolean): void;
   /** Encode a raw RGBA pixel buffer (`width * height * 4` bytes) directly in memory. */
   encodeRgba(rgba: Uint8Array, frameIndex: number, keyFrame?: boolean): void;
+  /** Wait via `ondequeue` when `encodeQueueSize >= maxQueueSize` to bound memory usage. */
+  waitForQueue(): Promise<void>;
   /** Flush the encoder, finalize the MP4 container, and return the complete MP4 bytes. */
   finish(): Promise<Uint8Array>;
   /** Finalize the MP4 and write it directly to `outputPath`, returning byte length. */
   finishToFile(outputPath: string): Promise<number>;
   /** Number of encoded video chunks emitted so far. */
   readonly chunkCount: number;
+  /** Number of uncompressed frames currently queued inside the encoder. */
+  readonly encodeQueueSize: number;
 }
 
 export interface EncodeFramesWebCodecsOptions extends WebCodecsMp4Options {
@@ -59,12 +74,22 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
   const codec = opts.codec ?? "avc1.420028";
   const bitrate = opts.bitrate ?? 6_000_000;
   const keyFrameInterval = Math.max(1, Math.round(opts.keyFrameInterval ?? fps * 2));
+  const maxQueueSize = Math.max(1, Math.round(opts.maxQueueSize ?? 16));
 
   const muxer = new Mp4Muxer({ fastStart: opts.fastStart ?? true });
   muxer.addVideoTrack({ codec, width, height, framerate: fps });
 
   let encodeError: Error | null = null;
   let chunks = 0;
+  let dequeueResolve: (() => void) | null = null;
+
+  function releaseWaiter(): void {
+    if (dequeueResolve) {
+      const resolve = dequeueResolve;
+      dequeueResolve = null;
+      resolve();
+    }
+  }
 
   const encoder = new VideoEncoder({
     output: (chunk, metadata) => {
@@ -73,8 +98,15 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
     },
     error: (err) => {
       encodeError = new Error(`WebCodecs VideoEncoder error: ${err.message}`);
+      releaseWaiter();
     },
   });
+
+  encoder.ondequeue = () => {
+    if (dequeueResolve && encoder.encodeQueueSize < maxQueueSize) {
+      releaseWaiter();
+    }
+  };
 
   encoder.configure({
     codec,
@@ -83,7 +115,8 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
     bitrate,
     framerate: fps,
     hardwareAcceleration: opts.hardwareAcceleration ?? "no-preference",
-    latencyMode: "quality",
+    latencyMode: opts.latencyMode ?? "quality",
+    ...(opts.bitrateMode ? { bitrateMode: opts.bitrateMode } : {}),
   });
 
   function checkError(): void {
@@ -119,10 +152,19 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
       submitFrame(frame, frameIndex, keyFrame);
     },
 
+    waitForQueue() {
+      checkError();
+      if (encoder.encodeQueueSize < maxQueueSize) return Promise.resolve();
+      return new Promise<void>((resolve) => {
+        dequeueResolve = resolve;
+      });
+    },
+
     async finish() {
       checkError();
       await encoder.flush();
       checkError();
+      encoder.ondequeue = null;
       encoder.close();
       muxer.flush();
       const mp4 = muxer.finalize();
@@ -139,6 +181,10 @@ export function createInProcessMp4Encoder(opts: WebCodecsMp4Options): InProcessM
 
     get chunkCount() {
       return chunks;
+    },
+
+    get encodeQueueSize() {
+      return encoder.encodeQueueSize;
     },
   };
 }
@@ -159,33 +205,35 @@ function runFrameSequence(
   totalFrames: number,
   fps: number,
   encoder: InProcessMp4Encoder,
+  maxQueueSize: number,
   renderFrame: (frameIndex: number, timeSec: number) => FrameInput | Promise<FrameInput>,
+  startFrame = 0,
 ): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    let nextIndex = 0;
-
-    const step = (): void => {
-      if (nextIndex >= totalFrames) {
-        resolve();
-        return;
-      }
-      const frameIndex = nextIndex++;
-      try {
-        Promise.resolve(renderFrame(frameIndex, frameIndex / fps)).then((input) => {
-          try {
-            encodeFrameInput(encoder, input, frameIndex);
-            step();
-          } catch (err) {
-            reject(err);
-          }
-        }, reject);
-      } catch (err) {
-        reject(err);
-      }
-    };
-
-    step();
-  });
+  for (let frameIndex = startFrame; frameIndex < totalFrames; frameIndex += 1) {
+    if (encoder.encodeQueueSize >= maxQueueSize) {
+      return encoder
+        .waitForQueue()
+        .then(() =>
+          runFrameSequence(totalFrames, fps, encoder, maxQueueSize, renderFrame, frameIndex),
+        );
+    }
+    const raw = renderFrame(frameIndex, frameIndex / fps);
+    if (isThenable(raw)) {
+      return raw.then((input) => {
+        encodeFrameInput(encoder, input, frameIndex);
+        return runFrameSequence(
+          totalFrames,
+          fps,
+          encoder,
+          maxQueueSize,
+          renderFrame,
+          frameIndex + 1,
+        );
+      });
+    }
+    encodeFrameInput(encoder, raw, frameIndex);
+  }
+  return Promise.resolve();
 }
 
 /**
@@ -196,10 +244,11 @@ export async function encodeFramesWithWebCodecs(
   opts: EncodeFramesWebCodecsOptions,
   renderFrame: (frameIndex: number, timeSec: number) => FrameInput | Promise<FrameInput>,
 ): Promise<{ outputPath: string; bytes: number; frames: number; chunks: number }> {
-  const encoder = createInProcessMp4Encoder(opts);
+  const maxQueueSize = Math.max(1, Math.round(opts.maxQueueSize ?? 16));
+  const encoder = createInProcessMp4Encoder({ ...opts, maxQueueSize });
   const totalFrames = Math.max(1, Math.round(opts.totalFrames));
 
-  await runFrameSequence(totalFrames, opts.fps, encoder, renderFrame);
+  await runFrameSequence(totalFrames, opts.fps, encoder, maxQueueSize, renderFrame);
 
   const bytes = await encoder.finishToFile(opts.outputPath);
   return {

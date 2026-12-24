@@ -20,20 +20,21 @@ Choose the lightest integration path that fits the topic and visual complexity:
    - Read `.agents/skills/isometric-story-diagram/SKILL.md` for the story schema (`phases`, `hud`, `dialogue`, `confidenceMeter`, `docStacks`).
 3. **Declarative `.motion` overlays (`ve motion`)**:
    - Use a flat `.motion` text file when the beat is a kinetic title (`stagger`/`rise`), animated `{}` counter, progress `ring`, `repeat` grid, speed `rays`, particle `burst`, or lightweight overlay with procedural 48 kHz SFX.
-   - Agent loop: `ve motion check <file> --json` → `ve motion sheet <file> -o sheet.png` (visual QA) → `ve motion render <file> --alpha -o overlay.mov` (transparent ProRes 4444 with SFX).
+   - Agent loop: `ve motion check <file> --json` → `ve motion sheet <file> -o sheet.png` (visual QA) → `ve motion render <file> --alpha -o overlay.mov` (transparent ProRes 4444 with SFX, tuned with `-qscale:v 9 -alpha_bits 8 -mbs_per_slice 8 -vendor apl0` and settled-tail `tpad` frame holding for 6× faster alpha export).
    - Implemented in `packages/core/src/motion-dsl.ts`, `packages/core/src/motion-eval.ts`, `packages/renderer/src/motion-canvas.ts`, and `packages/renderer/src/motion-sfx.ts`.
 4. **Custom topic-driven animations from scratch**:
    - When the topic needs a bespoke visual pattern not covered by the built-in schemas (for example, a multi-column benchmark table morphing into a bar chart with `2.4x` multiplier brackets, a milestone timeline with counting day spans, a rich UI/dashboard mockup, or a custom product demo animation), author a dedicated TypeScript renderer module or generator script importing from `@clipyk/renderer`.
    - Reuse existing `@clipyk/renderer` modules instead of duplicating boilerplate:
+     - **Fast raw-RGBA FFmpeg piping (`packages/renderer/src/ffmpeg-pipe-encoder.ts`)**: `encodeFramesWithFfmpeg`, `runFfmpegFramePipe`, `buildFfmpegRawPipeArgs`, `pumpFramesToStream`. Automatically uses Bun's native Zig `FileSink` (`Bun.spawn`) when running under Bun (~1.4× faster than `node:child_process.spawn` at 1080p), falls back cleanly to `node:child_process.spawn` on Node.js, and supports `frameKey` consecutive-frame deduplication, `holdTailFrames` (`tpad=stop_mode=clone`), and explicit `-threads` budgeting.
      - **Declarative JSX/Tailwind UI & cards (`packages/renderer/src/takumi-scene.ts`)**: `drawTakumiToCanvas`, `renderTakumiRgba`, `renderTakumiPng`, `renderTakumiSvg`, `measureTakumiNode`. Renders React/JSX + `tw="..."` Tailwind trees via Rust (`takumi-js`) directly to RGBA buffers or onto a Skia canvas; `emoji` defaults to `true` (`"twemoji"`) so Unicode emoji render cleanly without system emoji fonts (pass `emoji: false` or `"openmoji"` / `"noto"` to override).
      - **Rich inline kinetic typography (`packages/renderer/src/pretext-kinetic.ts`)**: `prepareRichKineticText`, `layoutRichKineticLines`, `drawRichKineticText`, `measureRichKineticForYoga`. Browser-accurate multiline wrapping, inline pill badges, and per-line/word coordinates for kinetic captions and callouts.
      - **Declarative timeline & stagger orchestration (`packages/renderer/src/timeline-orchestrator.ts`)**: `createTimeline`, `evaluateCue`, `evaluateStagger`, `activeCueIds`. Label-anchored cues (`startSec`, `durationSec`) and deterministic grid/linear staggers.
      - **Spring physics, 2D camera & subframe motion blur (`packages/renderer/src/motion-engine.ts`)**: `solveSpring`, `springValue`, `SPRING_PRESETS`, `evaluateCamera2D`, `applyCameraTransform`, `renderFrameWithMotionBlur`.
      - **Animated Skia mesh gradients (`packages/renderer/src/mesh-gradient.ts`)**: `drawMeshGradient`, `MESH_GRADIENT_PRESETS`. Multi-orb procedural dark-mode backdrops.
      - **Audio intelligence (`packages/renderer/src/audio-intelligence.ts`)**: `analyzeAudioIntelligence`, `computeFftBandsFromPcm`, `decodeAudioMonoPcm`, `classifyFormantMouths`, `runRhubarbLipSync`, `extractWordTimestamps`. Drives beat-reactive bars, camera pulses, and lip-sync cues.
-     - **In-process MP4 encoding (`packages/renderer/src/webcodecs-encoder.ts`)**: `createInProcessMp4Encoder`, `encodeFramesWithWebCodecs`. Encodes `@napi-rs/canvas` / RGBA `VideoFrame` buffers straight to H.264 MP4 in memory via `@napi-rs/webcodecs` with zero FFmpeg frame-piping overhead.
-     - **Cinematic post-processing & multi-core rendering (`packages/renderer/src/post-process.ts`, `parallel-render.ts`)**: `applyPostProcessPass` (bloom, `.cube` LUTs, film grain, vignette, `rgbashift` chromatic aberration) and `renderParallelVideo` (frame-range worker partitioning).
-     - **Legacy/Yoga & isometric helpers**: `packages/renderer/src/yoga-canvas-primitives.ts` (`ensureCanvasFonts`, Yoga flex helpers, rounded panels), `packages/renderer/src/typography-emoji.ts` (`registerClipykFonts`, vector emoji), `packages/renderer/src/isometric-story-primitives.ts`, `packages/renderer/src/isometric-diagram-render.ts` (`buildFfmpegRawPipeArgs`), and `@clipyk/core/browser` (`defaultTheme`).
+     - **In-process MP4 encoding (`packages/renderer/src/webcodecs-encoder.ts`)**: `createInProcessMp4Encoder`, `encodeFramesWithWebCodecs`. Encodes `@napi-rs/canvas` / RGBA `VideoFrame` buffers straight to H.264 MP4 in memory via `@napi-rs/webcodecs` with event-driven `ondequeue` backpressure (`maxQueueSize`, default `16`), `waitForQueue()`, and optional `latencyMode: "quality" | "realtime"`.
+     - **Cinematic post-processing & multi-core rendering (`packages/renderer/src/post-process.ts`, `parallel-render.ts`)**: `applyPostProcessPass` (bloom, `.cube` LUTs, film grain, vignette, `rgbashift` chromatic aberration; defaults to `-preset veryfast`) and `renderParallelVideo` (frame-range worker partitioning with per-worker `payload.threads` CPU budgeting and default `-preset veryfast`).
+     - **Legacy/Yoga & isometric helpers**: `packages/renderer/src/yoga-canvas-primitives.ts` (`ensureCanvasFonts`, Yoga flex helpers, rounded panels), `packages/renderer/src/typography-emoji.ts` (`registerClipykFonts`, vector emoji), `packages/renderer/src/isometric-story-primitives.ts`, `packages/renderer/src/isometric-diagram-render.ts`, `packages/renderer/src/motion-canvas.ts` (`computeMotionFrameSchedule`), and `@clipyk/core/browser` (`defaultTheme`).
    - Composite custom `.mp4` / alpha `.mov` clips into the final edit via `ffmpeg` (`overlay` / `concat`) or expose them as a new `SceneComponentId` in `@clipyk/core` + `@clipyk/renderer` when the pattern should be reusable by `ve produce`.
 
 ## Core Workflow
@@ -81,34 +82,30 @@ Read the sibling [`developer-video-graphics` skill](../developer-video-graphics/
 3. For counting numbers (percentages, multipliers, day spans), interpolate from `from` to `to` with smooth easing or spring progress and format to fixed decimal places so text width stays stable.
 4. For multi-phase animations, define explicit phase windows (for example: `0.0-2.5s` table + row highlight, `2.5-3.2s` morph to bar chart, `3.2-6.5s` sequential bars + count-up, `6.5-9.0s` `2.4x` dashed bracket callout).
 
-### 5. Encode: `@napi-rs/webcodecs` (Fast H.264) or `ffmpeg` Raw RGBA Pipe (Alpha / Complex Filters)
+### 5. Encode: `encodeFramesWithFfmpeg` (Fastest CPU Pipe) or `@napi-rs/webcodecs` (In-Process H.264)
 
-- **Fastest path on CPU-only / headless Linux CI (`ffmpeg` raw RGBA pipe)**:
-  Benchmarked at `4.24s` (`70.71 fps`) vs. `8.98s` (`33.42 fps`) with software `@napi-rs/webcodecs` (2.12× faster on a 2 vCPU Linux VM). Prefer piping raw RGBA frames from `@napi-rs/canvas` into `ffmpeg` with `-c:v libx264 -preset veryfast -pix_fmt yuv420p -movflags +faststart`.
-- **Zero-subprocess / hardware-accelerated H.264 path (`@napi-rs/webcodecs`)**:
-  Use `encodeFramesWithWebCodecs` or `createInProcessMp4Encoder` (`encoder.encodeCanvas(canvas, frameIdx)`) when a hardware encoder is available or you want in-process MP4 encoding without spawning an FFmpeg child process, then run `applyPostProcessPass` (bloom, LUT, grain, vignette, chromatic aberration) and/or `ffmpeg` for final audio muxing.
-- **When you need transparent alpha (`.mov` / `.webm`) or direct FFmpeg filtergraphs**, stream raw RGBA pixels from `@napi-rs/canvas` into `ffmpeg`:
+- **Fastest path on CPU-only / headless Linux CI (`encodeFramesWithFfmpeg`)**:
+  Benchmarked at `3.15s` warm wall (`95.36 fps`) vs. `4.52s` (`66.42 fps`) with single-worker software `@napi-rs/webcodecs` (1.44× faster on a 2 vCPU Linux VM). Use `encodeFramesWithFfmpeg` from `@clipyk/renderer` instead of hand-rolling `child_process.spawn("ffmpeg")` — it uses Bun's native Zig `FileSink` automatically (~1.4× faster at 1080p), defaults to `libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -movflags +faststart`, and supports `frameKey` deduplication and `holdTailFrames` (`tpad`):
 
 ```ts
-const args = [
-  "-y",
-  "-f", "rawvideo",
-  "-pix_fmt", "rgba",
-  "-s", `${width}x${height}`,
-  "-r", String(fps),
-  "-i", "pipe:0",
-  "-c:v", "libx264",
-  "-pix_fmt", "yuv420p",
-  "-preset", "medium",
-  "-crf", "16",
-  "-movflags", "+faststart",
-  outputPath,
-];
+import { encodeFramesWithFfmpeg } from "@clipyk/renderer";
+
+await encodeFramesWithFfmpeg(
+  { width: 1920, height: 1080, fps: 30, totalFrames: 300, outputPath: "out.mp4" },
+  (frameIdx, timeSec) => {
+    drawFrame(ctx, timeSec);
+    return canvas.data();
+  },
+);
 ```
 
-- Wait for `stdin.write(canvas.data())` backpressure via `once(stdin, "drain")` before drawing the next frame.
+- **Zero-subprocess / hardware-accelerated H.264 path (`@napi-rs/webcodecs`)**:
+  Use `encodeFramesWithWebCodecs(opts, renderFrame)` (same `{ width, height, fps, totalFrames, outputPath }` shape) when a hardware encoder is available or you want in-process MP4 encoding without spawning FFmpeg. It enforces event-driven `ondequeue` backpressure (`maxQueueSize: 16`) so 1080p renders never OOM. If you drive `createInProcessMp4Encoder` manually in a loop, always `await encoder.waitForQueue()` before calling `encoder.encodeCanvas(canvas, frameIdx)`.
+- **Multi-worker parallel rendering (`renderParallelVideo`)**:
+  For heavy frame renderers, split frame ranges across workers with `renderParallelVideo({ workerScriptPath, width, height, fps, totalFrames, outputPath, workers, sceneData })`. Always forward `payload.threads` to `encodeFramesWithFfmpeg({ ..., threads: payload.threads }, ...)` inside the worker so parallel FFmpeg processes do not oversubscribe CPU cores.
+- **Transparent alpha overlays (`.mov`)**:
+  Use `alpha: true` on `encodeFramesWithFfmpeg` (lossless QuickTime RLE `argb`) or `renderMotionVideo(..., { alpha: true })` (ProRes 4444 `yuva444p10le` with `-qscale:v 9 -alpha_bits 8 -mbs_per_slice 8 -vendor apl0`, 69+ dB PSNR and ~5× faster than default `prores_ks`). For custom FFmpeg alpha compositing, use `-filter_complex "[0:v][1:v]overlay=0:0:shortest=1"`.
 - Use `fps = 30` (or `60` for fast kinetic typography) and ensure `width` and `height` are even integers for `yuv420p`.
-- For transparent overlays intended to composite over talking-head footage, output `-c:v prores_ks -profile:v 4 -pix_fmt yuva444p10le` (`.mov`) or `-c:v libvpx-vp9 -pix_fmt yuva420p` (`.webm`), or composite directly in `ffmpeg` with `-filter_complex "[0:v][1:v]overlay=0:0:shortest=1"`.
 
 ### 6. Visually Verify and Run Repo Checks
 
@@ -117,7 +114,7 @@ const args = [
    - No clipped text, overlapping labels, or PiP collisions.
    - Count-ups, bars, stems, and brackets land on exact target values at the final frame.
    - Contrast, emoji rendering, and readability hold at both 1080p desktop and mobile sizes.
-3. If modifying repository code under `packages/`, run `bun run typecheck`, `bun run check`, and `bun run test` before committing.
+3. If modifying repository code under `packages/`, run `bun ./scripts/typecheck.ts`, `bunx --bun vp lint`, `bun ./scripts/check-sync.ts`, and `bun ./scripts/test.ts` before committing.
 
 ### 7. Reuse & Save Graphics in the Studio Vault (`ve memory`)
 
@@ -129,6 +126,13 @@ const args = [
 
 ## Gotchas
 
+- **Exact renderer API signatures**:
+  - `encodeFramesWithFfmpeg(opts, renderFrame)` and `encodeFramesWithWebCodecs(opts, renderFrame)` both take two arguments, and `opts` uses `totalFrames` + `outputPath` (not `frames` or `outPath`).
+  - `renderParallelVideo` takes `workerScriptPath` and `outputPath` (not `workerScript` or `outPath`), and supplies `payload.threads` to workers via `readParallelWorkerArgs()`.
+  - `renderIsometricDiagramClip(diagram, outPath, opts)` and `renderSceneGraphicClip(cue, theme, frame, outPath, screenshotDataUri?, opts?)` use positional arguments (pass `ThemeSchema.parse({})` from `@clipyk/core` for the default theme).
+  - `parseMotionDsl(source)` from `@clipyk/core` uses `key=value` syntax (`canvas 1920x1080 fps=30 duration=3 bg=#0b1020`, indented tracks like `opacity 0:0 0.5:1 outcubic`) and returns `{ ok, scene, errors }`.
+- **WebCodecs memory safety**: Never queue hundreds of 1080p `VideoFrame`s synchronously into `createInProcessMp4Encoder` without calling `await encoder.waitForQueue()` (or use `encodeFramesWithWebCodecs`, which enforces `ondequeue` backpressure automatically) — unbounded queues can OOM (`exit -9`) on 8 GB VMs.
+- **Monorepo script execution on Bun 1.5+**: Workspace packages install `@napi-rs/canvas` under `packages/renderer/node_modules`; run ad-hoc custom render scripts from `packages/renderer` (or set `NODE_PATH`) so `@napi-rs/canvas` resolves cleanly. Invoke repo scripts with a leading `./` (`bun ./scripts/test.ts`, `bun ./scripts/typecheck.ts`, `bun ./scripts/check-sync.ts`).
 - Always free Yoga nodes (`root.freeRecursive()`) after extracting coordinates so long renders do not leak WASM memory.
 - `@napi-rs/canvas` `canvas.data()` returns raw RGBA bytes matching `-pix_fmt rgba`; keep dimensions even for `libx264` `yuv420p`.
 - Register custom fonts once before the render loop (`registerClipykFonts` / `ensureCanvasFonts`) so text measurement matches rendered glyphs.
