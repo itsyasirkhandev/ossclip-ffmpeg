@@ -432,7 +432,7 @@ export function appendPostStagePipeline(params: {
       .join("+");
     params.filterParts.push(`${curLabel}split=2[v_bbase][v_bspk]`);
     params.filterParts.push(
-      `[v_bbase]drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='${enableExpr}'[v_bdark]`,
+      `[v_bbase]drawbox=x=0:y=0:w=iw:h=ih:color=0x0a0d14@1:t=fill:enable='${enableExpr}'[v_bdark]`,
     );
     const bgSg = appendSceneGraphicFilters(
       params.filterParts,
@@ -452,9 +452,13 @@ export function appendPostStagePipeline(params: {
       `[${matteIdx}:v]scale=${params.width}:${params.height}:flags=bicubic,format=gray,lut=y='clip((val-16)*255/219,0,255)'[v_bmatte]`,
     );
     params.filterParts.push(`[v_bspk]format=yuva420p[v_bspka]`);
+    const fgY =
+      params.height > params.width
+        ? Math.round(params.height * 0.22)
+        : Math.round(params.height * 0.14);
     params.filterParts.push(`[v_bspka][v_bmatte]alphamerge[v_bfg]`);
     params.filterParts.push(
-      `${bgSg.videoOutLabel}[v_bfg]overlay=0:0:enable='${enableExpr}':eof_action=pass[v_bmerged]`,
+      `${bgSg.videoOutLabel}[v_bfg]overlay=0:${fgY}:enable='${enableExpr}':eof_action=pass[v_bmerged]`,
     );
     curLabel = "[v_bmerged]";
   } else if (behindGraphics.length > 0) {

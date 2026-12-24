@@ -1,12 +1,5 @@
 import type { SKRSContext2D } from "@napi-rs/canvas";
 import { asArray, asRecord, asString } from "./ffmpeg-scene-svg-utils";
-
-export function asNumber(v: unknown, fallback: number): number {
-  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
-}
-export function asBoolean(v: unknown, fallback: boolean): boolean {
-  return typeof v === "boolean" ? v : fallback;
-}
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";
 import {
   clamp01,
@@ -21,6 +14,14 @@ import {
   wrapTextCanvas,
 } from "./yoga-canvas-primitives";
 
+export function asNumber(v: unknown, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? v : fallback;
+}
+
+export function asBoolean(v: unknown, fallback: boolean): boolean {
+  return typeof v === "boolean" ? v : fallback;
+}
+
 export function drawRoundedRect(
   ctx: SKRSContext2D,
   x: number,
@@ -31,6 +32,42 @@ export function drawRoundedRect(
   opts: { fill?: string; stroke?: string; strokeWidth?: number } = {},
 ): void {
   drawRoundedRectRaw(ctx, x, y, w, h, r, opts.fill, opts.stroke, opts.strokeWidth ?? 2);
+}
+
+export function drawElevatedCard(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+  opts: { fill?: string; stroke?: string; strokeWidth?: number; topHighlight?: boolean } = {},
+): void {
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.55)";
+  ctx.shadowBlur = 32;
+  ctx.shadowOffsetY = 12;
+  drawRoundedRect(ctx, x, y, w, h, r, {
+    fill: opts.fill ?? "#111622",
+    stroke: opts.stroke ?? "#252D3F",
+    strokeWidth: opts.strokeWidth ?? 1.5,
+  });
+  ctx.restore();
+
+  if (opts.topHighlight !== false) {
+    ctx.save();
+    const rim = ctx.createLinearGradient(x + r, y + 1, x + w - r, y + 1);
+    rim.addColorStop(0, "rgba(255,255,255,0)");
+    rim.addColorStop(0.5, "rgba(255,255,255,0.12)");
+    rim.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.strokeStyle = rim;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y + 1);
+    ctx.lineTo(x + w - r, y + 1);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 function resolveToneColor(
@@ -44,7 +81,7 @@ function resolveToneColor(
     case "success":
       return theme.success;
     case "blue":
-      return "#3B82F6";
+      return "#4F8BFF";
     case "accent":
       return theme.accent;
     default:
@@ -106,8 +143,8 @@ export function drawSocialPostCard({
   const views = asString(props.views);
 
   const pad = 36;
-  const cardX = 24;
-  const cardW = Math.max(200, width - cardX * 2);
+  const cardX = 20;
+  const cardW = Math.max(220, width - cardX * 2);
   const innerW = cardW - pad * 2;
   const bodyFont = { family: displayFamily, size: 32, weight: 500 };
   const bodyLines = wrapTextCanvas(ctx, body, innerW, bodyFont).slice(0, 7);
@@ -121,22 +158,25 @@ export function drawSocialPostCard({
   const p = easeOutCubic(clamp01(progress * 1.6));
   ctx.save();
   ctx.globalAlpha = p;
-  ctx.translate(0, (1 - p) * 28);
+  ctx.translate(0, (1 - p) * 24);
 
-  drawRoundedRect(ctx, cardX, 16, cardW, cardH, 22, {
-    fill: "#111318",
-    stroke: "#262A34",
-    strokeWidth: 2,
+  drawElevatedCard(ctx, cardX, 16, cardW, cardH, 22, {
+    fill: "#10141F",
+    stroke: "#262F42",
+    strokeWidth: 1.5,
   });
 
-  // Avatar circle with monogram
+  // Avatar circle with subtle gradient & monogram
   const avR = 30;
   const avCx = cardX + pad + avR;
   const avCy = 16 + pad + avR;
   ctx.save();
+  const avGrad = ctx.createLinearGradient(avCx - avR, avCy - avR, avCx + avR, avCy + avR);
+  avGrad.addColorStop(0, theme.accent);
+  avGrad.addColorStop(1, theme.accent2 ?? theme.accent);
   ctx.beginPath();
   ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = avGrad;
   ctx.fill();
   ctx.restore();
   drawTextLine(
@@ -144,8 +184,8 @@ export function drawSocialPostCard({
     author.slice(0, 2).toUpperCase(),
     avCx,
     avCy + 9,
-    { family: displayFamily, size: 24, weight: 800 },
-    "#0B0B0E",
+    { family: displayFamily, size: 23, weight: 800 },
+    "#0A0D14",
     "center",
   );
 
@@ -181,7 +221,7 @@ export function drawSocialPostCard({
   );
 
   // Body + animated highlight sweep
-  const hlProg = clamp01((progress - 0.22) * 2.2);
+  const hlProg = clamp01((progress - 0.2) * 2.3);
   const bodyStartY = 16 + pad + headerH + 34;
   drawWrappedLinesWithHighlight(
     ctx,
@@ -190,7 +230,7 @@ export function drawSocialPostCard({
     bodyStartY,
     lineH,
     bodyFont,
-    "#F4F4F7",
+    "#F4F6FA",
     highlightPhrase ? [{ phrase: highlightPhrase, color: highlightColor, progress: hlProg }] : [],
   );
 
@@ -198,7 +238,7 @@ export function drawSocialPostCard({
   if (date || likes || reposts || views) {
     const divY = bodyStartY + bodyH + 10;
     ctx.save();
-    ctx.strokeStyle = "#232730";
+    ctx.strokeStyle = "#222A3B";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.moveTo(cardX + pad, divY);
@@ -250,47 +290,62 @@ export function drawBrowserDocCard({
   const rawHighlights = asArray(props.highlights)
     .map((h) => asRecord(h))
     .filter((h): h is Record<string, unknown> => h !== null);
+  const fallbackHighlight = asString(props.highlightPhrase).trim();
 
-  const cardX = 20;
-  const cardW = Math.max(200, width - cardX * 2);
+  const cardX = 16;
+  const cardW = Math.max(220, width - cardX * 2);
   const pad = 34;
   const innerW = cardW - pad * 2;
-  const chromeH = 62;
-  const headingFont = { family: displayFamily, size: 36, weight: 800 };
+  const chromeH = 60;
+
+  // Auto-fit heading across up to 3 lines so long titles never silently drop words
+  let headingSize = 35;
+  let headingFont = { family: displayFamily, size: headingSize, weight: 800 };
+  let headingLines = wrapTextCanvas(ctx, heading, innerW, headingFont);
+  while (headingLines.length > 3 && headingSize > 22) {
+    headingSize -= 2;
+    headingFont = { family: displayFamily, size: headingSize, weight: 800 };
+    headingLines = wrapTextCanvas(ctx, heading, innerW, headingFont);
+  }
+  headingLines = headingLines.slice(0, 3);
+  const headingLineH = Math.round(headingSize * 1.26);
+
   const bodyFont = { family: displayFamily, size: 28, weight: 500 };
-  const headingLines = wrapTextCanvas(ctx, heading, innerW, headingFont).slice(0, 2);
   const bodyLines = wrapTextCanvas(ctx, body, innerW, bodyFont).slice(0, 8);
   const bodyLineH = 42;
-  const cardH = chromeH + 34 + headingLines.length * 46 + 18 + bodyLines.length * bodyLineH + 36;
+  const cardH =
+    chromeH + 34 + headingLines.length * headingLineH + 18 + bodyLines.length * bodyLineH + 34;
 
   const p = easeOutCubic(clamp01(progress * 1.7));
   ctx.save();
   ctx.globalAlpha = p;
+  ctx.translate(0, (1 - p) * 20);
 
-  const bgFill = light ? "#F8FAFC" : "#111318";
-  const chromeFill = light ? "#ECEFF4" : "#1A1D24";
-  const strokeCol = light ? "#CBD5E1" : "#282D38";
-  const fgCol = light ? "#0F172A" : "#F4F4F7";
-  const subCol = light ? "#334155" : "#D4D7DF";
+  const bgFill = light ? "#F8FAFC" : "#10141F";
+  const chromeFill = light ? "#EBEEF5" : "#181E2C";
+  const strokeCol = light ? "#CBD5E1" : "#283145";
+  const fgCol = light ? "#0F172A" : "#F4F6FA";
+  const subCol = light ? "#334155" : "#D4D9E6";
 
-  drawRoundedRect(ctx, cardX, 16, cardW, cardH, 20, {
+  drawElevatedCard(ctx, cardX, 16, cardW, cardH, 20, {
     fill: bgFill,
     stroke: strokeCol,
     strokeWidth: 2,
+    topHighlight: !light,
   });
   drawRoundedRect(ctx, cardX, 16, cardW, chromeH, [20, 20, 0, 0], { fill: chromeFill });
   drawTrafficLights(ctx, cardX + 26, 16 + chromeH / 2, 22, 7, ["#EF4444", "#F59E0B", "#10B981"]);
 
   // URL pill (strictly clear of traffic lights on the left)
   const urlX = cardX + 94;
-  const urlW = Math.max(120, cardW - 116);
-  drawRoundedRect(ctx, urlX, 16 + 13, urlW, 36, 10, {
-    fill: light ? "#FFFFFF" : "#0D0F14",
+  const urlW = Math.max(120, cardW - 114);
+  drawRoundedRect(ctx, urlX, 16 + 12, urlW, 36, 10, {
+    fill: light ? "#FFFFFF" : "#0B0E17",
     stroke: strokeCol,
     strokeWidth: 1,
   });
   const urlFont = { family: monoFamily, size: 16, weight: 500 };
-  const maxUrlW = Math.max(60, urlW - 28);
+  const maxUrlW = Math.max(60, urlW - 32);
   let displayUrl = url;
   if (measureLineWidth(ctx, displayUrl, urlFont) > maxUrlW) {
     while (displayUrl.length > 6 && measureLineWidth(ctx, `${displayUrl}…`, urlFont) > maxUrlW) {
@@ -302,37 +357,49 @@ export function drawBrowserDocCard({
     ctx,
     displayUrl,
     urlX + urlW / 2,
-    16 + 37,
+    16 + 36,
     urlFont,
     light ? "#475569" : "#94A3B8",
     "center",
   );
 
   // Heading
-  let y = 16 + chromeH + 56;
+  let y = 16 + chromeH + 52;
   for (const hl of headingLines) {
     drawTextLine(ctx, hl, cardX + pad, y, headingFont, fgCol, "left");
-    y += 46;
+    y += headingLineH;
   }
-  y += 14;
+  y += 12;
 
-  // Body with staggered highlighter sweeps
-  const mappedHl = rawHighlights.map((h, i) => {
-    const tone = asString(h.color) || "accent";
-    const base =
-      tone === "danger"
-        ? "#FDA4AF"
-        : tone === "success"
-          ? "#86EFAC"
-          : tone === "blue"
-            ? "#93C5FD"
-            : "#FDE047";
-    return {
-      phrase: asString(h.text),
-      color: light ? `${base}AA` : `${base}44`,
-      progress: clamp01((progress - 0.18 - i * 0.14) * 2.4),
-    };
-  });
+  // Body with staggered highlighter sweeps (like Mehul's doc highlight sweeps)
+  const mappedHl =
+    rawHighlights.length > 0
+      ? rawHighlights.map((h, i) => {
+          const tone = asString(h.color) || "blue";
+          const base =
+            tone === "danger"
+              ? "#FDA4AF"
+              : tone === "success"
+                ? "#86EFAC"
+                : tone === "blue"
+                  ? "#93C5FD"
+                  : "#FDE047";
+          return {
+            phrase: asString(h.text),
+            color: light ? `${base}99` : `${base}44`,
+            progress: clamp01((progress - 0.16 - i * 0.14) * 2.4),
+          };
+        })
+      : fallbackHighlight
+        ? [
+            {
+              phrase: fallbackHighlight,
+              color: light ? "#93C5FD99" : "#93C5FD44",
+              progress: clamp01((progress - 0.18) * 2.4),
+            },
+          ]
+        : [];
+
   drawWrappedLinesWithHighlight(
     ctx,
     bodyLines,
@@ -349,7 +416,7 @@ export function drawBrowserDocCard({
 }
 
 /**
- * 3. RadialGauge — Animated semicircular/ring dial for CVSS scores, tokens/s, hype meters.
+ * 3. RadialGauge — Open-stage semicircular/ring dial for CVSS scores, tokens/s, hype meters.
  */
 export function drawRadialGauge({
   ctx,
@@ -373,8 +440,9 @@ export function drawRadialGauge({
   const displayValue = asString(props.displayValue);
 
   const frac = clamp01((value - min) / (max - min));
-  const animFrac = frac * easeOutCubic(clamp01(progress * 1.4));
-  const curVal = min + (value - min) * easeOutCubic(clamp01(progress * 1.4));
+  const eased = easeOutCubic(clamp01(progress * 1.4));
+  const animFrac = frac * eased;
+  const curVal = min + (value - min) * eased;
   const formattedVal =
     displayValue && progress > 0.85
       ? displayValue
@@ -389,20 +457,22 @@ export function drawRadialGauge({
     const r = Math.min(180, width * 0.24);
     const cy = r + 72;
     ctx.save();
-    // Track ring
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.strokeStyle = "#232732";
+    ctx.strokeStyle = "#1E2534";
     ctx.lineWidth = 22;
     ctx.stroke();
 
-    // Active arc
+    ctx.save();
+    ctx.shadowColor = activeColor;
+    ctx.shadowBlur = 18;
     ctx.beginPath();
     ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * animFrac);
     ctx.strokeStyle = activeColor;
     ctx.lineWidth = 22;
     ctx.lineCap = "round";
     ctx.stroke();
+    ctx.restore();
 
     drawTextLine(
       ctx,
@@ -437,50 +507,79 @@ export function drawRadialGauge({
     return cy + r + 52;
   }
 
-  // Semicircular gauge (CVSS 9.7 / Calm → AGI)
-  const r = Math.min(200, width * 0.28);
-  const cy = r + 100;
+  // Semicircular open-stage gauge (matches Mehul's CVSS / rating arc)
+  const r = Math.min(210, width * 0.28);
+  const cy = r + 102;
   ctx.save();
+
+  // Subtle radial tick marks inside arc
+  const ticks = 18;
+  for (let i = 0; i <= ticks; i++) {
+    const a = Math.PI + (Math.PI * i) / ticks;
+    const isMajor = i % 3 === 0;
+    const r0 = r - (isMajor ? 34 : 28);
+    const r1 = r - 20;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+    ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+    ctx.strokeStyle = i / ticks <= animFrac ? `${activeColor}88` : "#252D3F";
+    ctx.lineWidth = isMajor ? 2.5 : 1.5;
+    ctx.stroke();
+  }
+
+  // Track arc
   ctx.beginPath();
   ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-  ctx.strokeStyle = "#232732";
-  ctx.lineWidth = 30;
+  ctx.strokeStyle = "#1E2534";
+  ctx.lineWidth = 28;
   ctx.lineCap = "round";
   ctx.stroke();
 
+  // Active gradient arc with subtle glow
+  const arcGrad = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+  arcGrad.addColorStop(0, tone === "danger" ? "#F59E0B" : (theme.accent2 ?? activeColor));
+  arcGrad.addColorStop(1, activeColor);
+  ctx.save();
+  ctx.shadowColor = activeColor;
+  ctx.shadowBlur = 22;
   ctx.beginPath();
   ctx.arc(cx, cy, r, Math.PI, Math.PI + Math.PI * animFrac);
-  ctx.strokeStyle = activeColor;
-  ctx.lineWidth = 30;
+  ctx.strokeStyle = arcGrad;
+  ctx.lineWidth = 28;
   ctx.lineCap = "round";
   ctx.stroke();
+  ctx.restore();
 
-  // Indicator dot on arc
+  // Glowing white indicator tip
   const ang = Math.PI + Math.PI * animFrac;
   const dotX = cx + Math.cos(ang) * r;
   const dotY = cy + Math.sin(ang) * r;
+  ctx.save();
+  ctx.shadowColor = "#FFFFFF";
+  ctx.shadowBlur = 12;
   ctx.beginPath();
-  ctx.arc(dotX, dotY, 12, 0, Math.PI * 2);
+  ctx.arc(dotX, dotY, 11, 0, Math.PI * 2);
   ctx.fillStyle = "#FFFFFF";
   ctx.fill();
+  ctx.restore();
 
   const maxW = Math.max(200, width - 48);
   const titleUpper = title.toUpperCase();
-  const titleSize = fitFontSizeToWidth(ctx, titleUpper, maxW, 26, 16, {
-    family: displayFamily,
-    weight: 800,
+  const titleSize = fitFontSizeToWidth(ctx, titleUpper, maxW, 24, 15, {
+    family: monoFamily,
+    weight: 700,
   });
   drawTextLine(
     ctx,
     titleUpper,
     cx,
     cy - r - 38,
-    { family: displayFamily, size: titleSize, weight: 800 },
-    theme.fg,
+    { family: monoFamily, size: titleSize, weight: 700 },
+    theme.muted,
     "center",
   );
   const centerText = unit ? unit : formattedVal;
-  const centerSize = fitFontSizeToWidth(ctx, centerText, Math.min(maxW, r * 1.35), 76, 26, {
+  const centerSize = fitFontSizeToWidth(ctx, centerText, Math.min(maxW, r * 1.32), 78, 26, {
     family: displayFamily,
     weight: 900,
   });
@@ -488,7 +587,7 @@ export function drawRadialGauge({
     ctx,
     centerText,
     cx,
-    cy + 8,
+    cy + 6,
     { family: displayFamily, size: centerSize, weight: 900 },
     theme.fg,
     "center",
@@ -497,8 +596,8 @@ export function drawRadialGauge({
     ctx,
     minLabel,
     cx - r,
-    cy + 44,
-    { family: monoFamily, size: 20, weight: 600 },
+    cy + 46,
+    { family: monoFamily, size: 19, weight: 600 },
     theme.muted,
     "center",
   );
@@ -506,8 +605,8 @@ export function drawRadialGauge({
     ctx,
     maxLabel,
     cx + r,
-    cy + 44,
-    { family: monoFamily, size: 20, weight: 600 },
+    cy + 46,
+    { family: monoFamily, size: 19, weight: 600 },
     activeColor,
     "center",
   );
@@ -520,18 +619,18 @@ export function drawRadialGauge({
       ctx,
       subtitle,
       cx,
-      cy + 84,
+      cy + 86,
       { family: displayFamily, size: subSize, weight: 600 },
       theme.muted,
       "center",
     );
   }
   ctx.restore();
-  return cy + (subtitle ? 114 : 74);
+  return cy + (subtitle ? 116 : 76);
 }
 
 /**
- * 4. PodiumCompare — 3D monolith podiums or side-by-side subscription plan selector cards.
+ * 4. PodiumCompare — 3D monolith podiums or side-by-side spotlight comparison cards.
  */
 export function drawPodiumCompare({
   ctx,
@@ -551,64 +650,96 @@ export function drawPodiumCompare({
 
   if (items.length === 0) return 0;
 
-  let topY = 24;
+  let topY = 20;
   if (badgeText) {
-    const bw = Math.min(300, width * 0.5);
-    drawRoundedRect(ctx, (width - bw) / 2, topY, bw, 56, 28, {
-      fill: "#151822",
+    const bw = Math.min(320, width * 0.52);
+    drawRoundedRect(ctx, (width - bw) / 2, topY, bw, 50, 25, {
+      fill: "#141A28",
       stroke: theme.accent,
-      strokeWidth: 2,
+      strokeWidth: 1.5,
     });
     drawTextLine(
       ctx,
       badgeText,
       width / 2,
-      topY + 37,
-      { family: displayFamily, size: 26, weight: 800 },
+      topY + 33,
+      { family: displayFamily, size: 22, weight: 800 },
       theme.fg,
       "center",
     );
-    topY += 78;
+    topY += 72;
   }
   if (title) {
+    const titleSize = fitFontSizeToWidth(ctx, title, Math.max(200, width - 64), 34, 18, {
+      family: displayFamily,
+      weight: 800,
+    });
     drawTextLine(
       ctx,
       title,
       width / 2,
-      topY + 36,
-      { family: displayFamily, size: 36, weight: 800 },
+      topY + 34,
+      { family: displayFamily, size: titleSize, weight: 800 },
       theme.fg,
       "center",
     );
-    topY += 64;
+    topY += 62;
   }
 
   const gap = 22;
-  const sidePad = 36;
+  const sidePad = 28;
   const colW = Math.floor((width - sidePad * 2 - gap * (items.length - 1)) / items.length);
-  const maxBarH = mode === "plans" ? 240 : 320;
-  const baseY = topY + maxBarH + 40;
+  const maxBarH = mode === "plans" ? 236 : 310;
+  const baseY = topY + maxBarH + 38;
 
   items.forEach((item, i) => {
     const alpha = staggerAlpha(progress, i, items.length);
     const rise = easeOutCubic(alpha);
     const highlighted = asBoolean(item.highlighted, false);
-    const ratio = mode === "plans" ? (highlighted ? 1.0 : 0.86) : asNumber(item.heightRatio, 0.72);
-    const h = Math.round(maxBarH * clamp01(ratio) * rise);
+    const ratio = mode === "plans" ? (highlighted ? 1.0 : 0.88) : asNumber(item.heightRatio, 0.72);
+    const h = Math.max(48, Math.round(maxBarH * clamp01(ratio) * rise));
     const x = sidePad + i * (colW + gap);
     const y = baseY - h;
-    const fill = asString(item.color) || (highlighted ? theme.accent : "#181B24");
-    const stroke = highlighted ? "#FFFFFF" : "#2D3240";
-    const textCol = highlighted && fill === theme.accent ? "#0B0B0E" : theme.fg;
+    const baseFill = asString(item.color) || (highlighted ? theme.accent : "#131826");
+    const stroke = highlighted ? theme.accent : "#262F42";
+    const isLightFill = highlighted && baseFill === theme.accent;
+    const textCol = isLightFill ? "#0A0D14" : theme.fg;
 
     ctx.save();
-    ctx.globalAlpha = highlighted ? 1 : 0.55 + 0.45 * alpha;
-    // 3D top bevel
-    drawRoundedRect(ctx, x, y, colW, Math.max(40, h), 18, {
-      fill,
+    ctx.globalAlpha = highlighted ? 1 : 0.62 * alpha;
+
+    // Subtle elevation & vertical depth gradient
+    ctx.save();
+    if (highlighted) {
+      ctx.shadowColor = `${baseFill}55`;
+      ctx.shadowBlur = 28;
+      ctx.shadowOffsetY = 8;
+    }
+    const cardGrad = ctx.createLinearGradient(x, y, x, y + h);
+    cardGrad.addColorStop(0, baseFill);
+    cardGrad.addColorStop(1, highlighted ? baseFill : "#0E121D");
+    ctx.fillStyle = cardGrad;
+    drawRoundedRect(ctx, x, y, colW, h, 20, {
       stroke,
-      strokeWidth: highlighted ? 3 : 1.5,
+      strokeWidth: highlighted ? 2.5 : 1.5,
     });
+    ctx.beginPath();
+    ctx.roundRect(x, y, colW, h, 20);
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = highlighted ? 2.5 : 1.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Top inner highlight bevel
+    ctx.save();
+    ctx.strokeStyle = highlighted ? "rgba(255,255,255,0.45)" : "rgba(255,255,255,0.1)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x + 20, y + 2);
+    ctx.lineTo(x + colW - 20, y + 2);
+    ctx.stroke();
+    ctx.restore();
 
     const name = asString(item.name);
     const rank =
@@ -622,45 +753,61 @@ export function drawPodiumCompare({
         rank,
         x + colW / 2,
         y + Math.min(h * 0.56, 130),
-        { family: displayFamily, size: 78, weight: 900 },
+        { family: displayFamily, size: 76, weight: 900 },
         textCol,
         "center",
       );
+      const nameSize = fitFontSizeToWidth(ctx, name, colW - 16, 24, 14, {
+        family: displayFamily,
+        weight: 700,
+      });
       drawTextLine(
         ctx,
         name,
         x + colW / 2,
         y - 18,
-        { family: displayFamily, size: 24, weight: 700 },
+        { family: displayFamily, size: nameSize, weight: 700 },
         highlighted ? theme.accent : theme.fg,
         "center",
       );
     } else {
-      const nameFont = { family: displayFamily, size: 26, weight: 800 };
-      const wrapped = wrapTextCanvas(ctx, name, colW - 24, nameFont).slice(0, 2);
+      const nameSize = fitFontSizeToWidth(ctx, name, colW - 28, 25, 16, {
+        family: displayFamily,
+        weight: 800,
+      });
+      const nameFont = { family: displayFamily, size: nameSize, weight: 800 };
+      const wrapped = wrapTextCanvas(ctx, name, colW - 28, nameFont).slice(0, 2);
       wrapped.forEach((wl, li) => {
         drawTextLine(ctx, wl, x + colW / 2, y + 54 + li * 32, nameFont, textCol, "center");
       });
       if (metric) {
+        const metricSize = fitFontSizeToWidth(ctx, metric, colW - 28, 44, 22, {
+          family: displayFamily,
+          weight: 900,
+        });
         drawTextLine(
           ctx,
           metric,
           x + colW / 2,
           y + h - 42,
-          { family: displayFamily, size: 38, weight: 900 },
+          { family: displayFamily, size: metricSize, weight: 900 },
           textCol,
           "center",
         );
       }
     }
     if (sublabel) {
+      const subSize = fitFontSizeToWidth(ctx, sublabel, colW - 12, 19, 13, {
+        family: monoFamily,
+        weight: 500,
+      });
       drawTextLine(
         ctx,
         sublabel,
         x + colW / 2,
         baseY + 34,
-        { family: monoFamily, size: 19, weight: 500 },
-        theme.muted,
+        { family: monoFamily, size: subSize, weight: 500 },
+        highlighted ? theme.fg : theme.muted,
         "center",
       );
     }

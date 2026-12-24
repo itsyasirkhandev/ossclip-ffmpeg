@@ -111,12 +111,7 @@ export function isAnimatedSceneCue(cue: SceneCue): boolean {
 }
 
 export function isAnimatedGraphicOnlyCue(cue: SceneCue): boolean {
-  return (
-    (cue.layout === "graphic-only" ||
-      cue.layout === "graphic-top" ||
-      cue.layout === "behind-speaker") &&
-    isAnimatedSceneCue(cue)
-  );
+  return (cue.layout === "graphic-only" || cue.layout === "graphic-top") && isAnimatedSceneCue(cue);
 }
 
 function snapSlotDim(raw: number, even: boolean): number {
@@ -213,12 +208,30 @@ function drawCueToContext(
   if (opaqueBackground) {
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, geo.slotW, geo.slotH);
+    const spot = ctx.createRadialGradient(
+      geo.slotW * 0.5,
+      geo.slotH * 0.38,
+      geo.slotW * 0.06,
+      geo.slotW * 0.5,
+      geo.slotH * 0.45,
+      Math.max(geo.slotW, geo.slotH) * 0.72,
+    );
+    spot.addColorStop(0, "rgba(26, 34, 52, 0.42)");
+    spot.addColorStop(1, "rgba(10, 13, 20, 0)");
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, geo.slotW, geo.slotH);
   }
 
   ctx.save();
-  ctx.translate(geo.slotW / 2, geo.slotH / 2);
-  ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
-  ctx.translate(-geo.layoutW / 2, -metrics.fullHeight / 2);
+  if (cue.layout === "behind-speaker") {
+    ctx.translate(geo.slotW / 2, 12);
+    ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
+    ctx.translate(-geo.layoutW / 2, 0);
+  } else {
+    ctx.translate(geo.slotW / 2, geo.slotH / 2);
+    ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
+    ctx.translate(-geo.layoutW / 2, -metrics.fullHeight / 2);
+  }
   renderer({
     ctx,
     props,
@@ -392,10 +405,7 @@ export async function renderSceneGraphicClip(
     screenshotDataUri,
   );
 
-  const opaqueBackground =
-    cue.layout === "graphic-only" ||
-    cue.layout === "graphic-top" ||
-    cue.layout === "behind-speaker";
+  const opaqueBackground = cue.layout === "graphic-only" || cue.layout === "graphic-top";
   const alpha = !opaqueBackground;
   const schedule = computeSceneFrameSchedule(durationSec, fps);
   const metrics = measureCueLayout(measureCtx, cue, theme, geo, image);

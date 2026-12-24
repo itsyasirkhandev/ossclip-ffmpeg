@@ -155,8 +155,8 @@ const LAYOUT_SPECS: Record<Layout, (landscape: boolean) => LayoutSlotSpec> = {
           blurPx: 0,
           dim: 0,
           opacity: 1,
-          graphic: { x: 0.04, y: 0.12, w: 0.8, h: 0.39 },
-          captionAnchor: 0.56,
+          graphic: { x: 0.04, y: 0.07, w: 0.92, h: 0.41 },
+          captionAnchor: 0.53,
         },
   "speaker-card": (landscape) =>
     landscape
@@ -175,8 +175,8 @@ const LAYOUT_SPECS: Record<Layout, (landscape: boolean) => LayoutSlotSpec> = {
           blurPx: 0,
           dim: 0,
           opacity: 1,
-          graphic: { x: 0.04, y: 0.12, w: 0.8, h: 0.46 },
-          captionAnchor: 0.63,
+          graphic: { x: 0.04, y: 0.07, w: 0.92, h: 0.48 },
+          captionAnchor: 0.61,
         },
   "behind-speaker": (landscape) => ({
     rect: FULL,
@@ -186,8 +186,8 @@ const LAYOUT_SPECS: Record<Layout, (landscape: boolean) => LayoutSlotSpec> = {
     opacity: 1,
     graphic: landscape
       ? { x: 0.05, y: 0.06, w: 0.9, h: 0.68 }
-      : { x: 0.04, y: 0.12, w: 0.8, h: 0.52 },
-    captionAnchor: landscape ? 0.81 : 0.7,
+      : { x: 0.04, y: 0.05, w: 0.92, h: 0.5 },
+    captionAnchor: landscape ? 0.81 : 0.72,
   }),
 };
 

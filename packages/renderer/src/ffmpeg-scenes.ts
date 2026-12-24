@@ -242,9 +242,7 @@ async function rasterizeYogaCanvasSceneCue(
   const durationSec = animated ? Math.max(0.2, cue.endSec - cue.startSec) : undefined;
   const hash = buildCueCacheHash(cue, theme, w, h, screenshotDataUri, durationSec);
   const ext = animated
-    ? cue.layout === "graphic-only" ||
-      cue.layout === "graphic-top" ||
-      cue.layout === "behind-speaker"
+    ? cue.layout === "graphic-only" || cue.layout === "graphic-top"
       ? "mp4"
       : "mov"
     : "png";
