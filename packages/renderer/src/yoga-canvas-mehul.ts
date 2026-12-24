@@ -212,12 +212,17 @@ export function drawSocialPostCard({
       likes ? `♥ ${likes}` : "",
       views ? `${views} Views` : "",
     ].filter(Boolean);
+    const footerStr = metaParts.join("  ·  ");
+    const footerSize = fitFontSizeToWidth(ctx, footerStr, innerW, 20, 13, {
+      family: monoFamily,
+      weight: 500,
+    });
     drawTextLine(
       ctx,
-      metaParts.join("   ·   "),
+      footerStr,
       cardX + pad,
       divY + 38,
-      { family: monoFamily, size: 20, weight: 500 },
+      { family: monoFamily, size: footerSize, weight: 500 },
       theme.muted,
       "left",
     );
@@ -284,13 +289,21 @@ export function drawBrowserDocCard({
     stroke: strokeCol,
     strokeWidth: 1,
   });
-  const shortUrl = url.length > 36 ? `${url.slice(0, 34)}…` : url;
+  const urlFont = { family: monoFamily, size: 16, weight: 500 };
+  const maxUrlW = Math.max(60, urlW - 28);
+  let displayUrl = url;
+  if (measureLineWidth(ctx, displayUrl, urlFont) > maxUrlW) {
+    while (displayUrl.length > 6 && measureLineWidth(ctx, `${displayUrl}…`, urlFont) > maxUrlW) {
+      displayUrl = displayUrl.slice(0, -1);
+    }
+    displayUrl = `${displayUrl}…`;
+  }
   drawTextLine(
     ctx,
-    shortUrl,
+    displayUrl,
     urlX + urlW / 2,
-    16 + 38,
-    { family: monoFamily, size: 18, weight: 500 },
+    16 + 37,
+    urlFont,
     light ? "#475569" : "#94A3B8",
     "center",
   );
@@ -467,7 +480,7 @@ export function drawRadialGauge({
     "center",
   );
   const centerText = unit ? unit : formattedVal;
-  const centerSize = fitFontSizeToWidth(ctx, centerText, Math.min(maxW, r * 1.65), 88, 30, {
+  const centerSize = fitFontSizeToWidth(ctx, centerText, Math.min(maxW, r * 1.35), 76, 26, {
     family: displayFamily,
     weight: 900,
   });

@@ -217,20 +217,23 @@ export function drawLinkedVideoCard({
   const barY = 16 + thumbH - 44;
   drawRoundedRect(ctx, cardX + 20, barY, cardW - 40, 6, 3, { fill: "#2E3340" });
   drawRoundedRect(ctx, cardX + 20, barY, (cardW - 40) * 0.25, 6, 3, { fill: "#EF4444" });
-  const thumbTitle = `▶  ${title}`;
-  const thumbTitleSize = fitFontSizeToWidth(ctx, thumbTitle, Math.max(120, cardW - 130), 22, 14, {
+  const maxTitleW = Math.max(120, cardW - 155);
+  let thumbTitle = `▶  ${title}`;
+  const thumbTitleSize = fitFontSizeToWidth(ctx, thumbTitle, maxTitleW, 21, 14, {
     family: displayFamily,
     weight: 700,
   });
-  drawTextLine(
-    ctx,
-    thumbTitle,
-    cardX + 22,
-    barY + 30,
-    { family: displayFamily, size: thumbTitleSize, weight: 700 },
-    theme.fg,
-    "left",
-  );
+  const thumbFont = { family: displayFamily, size: thumbTitleSize, weight: 700 };
+  if (measureLineWidth(ctx, thumbTitle, thumbFont) > maxTitleW) {
+    while (
+      thumbTitle.length > 8 &&
+      measureLineWidth(ctx, `${thumbTitle}…`, thumbFont) > maxTitleW
+    ) {
+      thumbTitle = thumbTitle.slice(0, -1);
+    }
+    thumbTitle = `${thumbTitle}…`;
+  }
+  drawTextLine(ctx, thumbTitle, cardX + 22, barY + 30, thumbFont, theme.fg, "left");
   drawTextLine(
     ctx,
     duration,
@@ -353,7 +356,7 @@ export function drawKineticHeadline({
 
   if (lines.length === 0) return 0;
 
-  let y = 80;
+  let y = 28;
   if (eyebrow) {
     drawTextLine(
       ctx,
@@ -465,14 +468,12 @@ export function drawFeatureMatrix({
 
   const totalH = headerH + rows.length * rowH + 16;
 
-  // Highlighted column halo
+  // Highlighted column subtle background fill (border stroke drawn ON TOP after rows)
   columns.forEach((col, ci) => {
     if (!asBoolean(col.highlighted, false)) return;
     const cx = padX + labelW + ci * colW;
     drawRoundedRect(ctx, cx + 4, topY, colW - 8, totalH, 16, {
-      fill: `${theme.accent}16`,
-      stroke: theme.accent,
-      strokeWidth: 2.5,
+      fill: `${theme.accent}14`,
     });
   });
 
@@ -560,6 +561,16 @@ export function drawFeatureMatrix({
       );
     });
     ctx.restore();
+  });
+
+  // Crisp highlight border stroke drawn ON TOP of rows so vertical lines are unbroken
+  columns.forEach((col, ci) => {
+    if (!asBoolean(col.highlighted, false)) return;
+    const cx = padX + labelW + ci * colW;
+    drawRoundedRect(ctx, cx + 4, topY, colW - 8, totalH, 16, {
+      stroke: theme.accent,
+      strokeWidth: 2.5,
+    });
   });
 
   return topY + totalH + 20;

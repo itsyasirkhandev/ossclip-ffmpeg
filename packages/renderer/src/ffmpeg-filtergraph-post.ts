@@ -427,10 +427,16 @@ export function appendPostStagePipeline(params: {
   const combinedSceneGraphicInputs: Array<{ filePath: string; loop: boolean }> = [];
 
   if (behindGraphics.length > 0 && params.behindSpeakerMatte) {
+    const enableExpr = params.behindSpeakerMatte.windows
+      .map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`)
+      .join("+");
     params.filterParts.push(`${curLabel}split=2[v_bbase][v_bspk]`);
+    params.filterParts.push(
+      `[v_bbase]drawbox=x=0:y=0:w=iw:h=ih:color=black@1:t=fill:enable='${enableExpr}'[v_bdark]`,
+    );
     const bgSg = appendSceneGraphicFilters(
       params.filterParts,
-      "[v_bbase]",
+      "[v_bdark]",
       nextIdx,
       fps,
       behindGraphics,
@@ -442,9 +448,6 @@ export function appendPostStagePipeline(params: {
     combinedSceneGraphicInputs.push({ filePath: params.behindSpeakerMatte.mattePath, loop: false });
     nextIdx += 1;
 
-    const enableExpr = params.behindSpeakerMatte.windows
-      .map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`)
-      .join("+");
     params.filterParts.push(
       `[${matteIdx}:v]scale=${params.width}:${params.height}:flags=bicubic,format=gray,lut=y='clip((val-16)*255/219,0,255)'[v_bmatte]`,
     );
