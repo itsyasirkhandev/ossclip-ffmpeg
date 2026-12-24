@@ -1,4 +1,4 @@
-import type { SKRSContext2D } from "@napi-rs/canvas";
+import type { Image, SKRSContext2D } from "@napi-rs/canvas";
 import { asArray, asRecord, asString } from "./ffmpeg-scene-svg-utils";
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";
 import {
@@ -53,23 +53,34 @@ function drawXLogoMark(ctx: SKRSContext2D, rightX: number, topY: number, size: n
   ctx.restore();
 }
 
-function drawSocialHeader(
+function drawSocialAvatar(
   ctx: SKRSContext2D,
-  opts: {
-    cardX: number;
-    pad: number;
-    author: string;
-    handle: string;
-    verified: boolean;
-    displayFamily: string;
-    monoFamily: string;
-    theme: YogaCanvasRenderContext["theme"];
-  },
+  avCx: number,
+  avCy: number,
+  avR: number,
+  author: string,
+  displayFamily: string,
+  theme: YogaCanvasRenderContext["theme"],
+  image?: Image,
 ): void {
-  const { cardX, pad, author, handle, verified, displayFamily, monoFamily, theme } = opts;
-  const avR = 30;
-  const avCx = cardX + pad + avR;
-  const avCy = 16 + pad + avR;
+  if (image) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(avCx - avR, avCy - avR, avR * 2, avR * 2);
+    ctx.drawImage(image, avCx - avR, avCy - avR, avR * 2, avR * 2);
+    ctx.restore();
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(avCx, avCy, avR, 0, Math.PI * 2);
+    ctx.strokeStyle = "#2F3542";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
   ctx.save();
   const avGrad = ctx.createLinearGradient(avCx - avR, avCy - avR, avCx + avR, avCy + avR);
   avGrad.addColorStop(0, theme.accent);
@@ -88,6 +99,27 @@ function drawSocialHeader(
     "#0A0D14",
     "center",
   );
+}
+
+function drawSocialHeader(
+  ctx: SKRSContext2D,
+  opts: {
+    cardX: number;
+    pad: number;
+    author: string;
+    handle: string;
+    verified: boolean;
+    displayFamily: string;
+    monoFamily: string;
+    theme: YogaCanvasRenderContext["theme"];
+    image?: Image;
+  },
+): void {
+  const { cardX, pad, author, handle, verified, displayFamily, monoFamily, theme, image } = opts;
+  const avR = 30;
+  const avCx = cardX + pad + avR;
+  const avCy = 16 + pad + avR;
+  drawSocialAvatar(ctx, avCx, avCy, avR, author, displayFamily, theme, image);
 
   const nameX = avCx + avR + 18;
   const nameFont = { family: displayFamily, size: 28, weight: 700 };
@@ -168,6 +200,7 @@ export function drawSocialPostCard({
   theme,
   width,
   progress,
+  image,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const author = asString(props.author) || "Update";
@@ -200,7 +233,17 @@ export function drawSocialPostCard({
     stroke: "#2F3542",
     strokeWidth: 1.5,
   });
-  drawSocialHeader(ctx, { cardX, pad, author, handle, verified, displayFamily, monoFamily, theme });
+  drawSocialHeader(ctx, {
+    cardX,
+    pad,
+    author,
+    handle,
+    verified,
+    displayFamily,
+    monoFamily,
+    theme,
+    image,
+  });
   drawXLogoMark(ctx, cardX + cardW - pad, 16 + pad + 6, 30);
 
   const bodyStartY = 16 + pad + headerH + 34;

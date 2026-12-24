@@ -284,6 +284,7 @@ export const SocialPostCardProps = z.object({
   reposts: z.string().max(16).optional(),
   views: z.string().max(16).optional(),
   platform: z.enum(["x", "advisory", "github"]).default("x"),
+  avatarSrc: z.string().max(500).optional(),
 });
 
 export const BrowserDocCardProps = z.object({
