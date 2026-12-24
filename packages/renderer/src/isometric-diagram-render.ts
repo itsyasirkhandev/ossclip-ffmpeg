@@ -2,12 +2,11 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
+import { createCanvas } from "@napi-rs/canvas";
 import type { IsometricDiagram } from "../../core/src/isometric-diagram-schema";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import {
   drawIsometricDiagramFrame,
-  type PreparedIsometricDiagram,
   prepareIsometricDiagram,
   rasterizeIsometricDiagramCanvasPng,
 } from "./isometric-diagram-canvas";
@@ -25,12 +24,6 @@ export async function rasterizeIsometricDiagramPng(
   timeSec: number,
 ): Promise<Buffer> {
   return rasterizeIsometricDiagramCanvasPng(spec, timeSec);
-}
-
-async function writeChunk(stream: NodeJS.WritableStream, chunk: Buffer): Promise<void> {
-  if (!stream.write(chunk)) {
-    await once(stream, "drain");
-  }
 }
 
 async function renderSinglePng(
@@ -120,38 +113,24 @@ function waitForFfmpegExit(
   });
 }
 
-function pipeRawFrameRange(
-  ctx: SKRSContext2D,
-  canvas: Canvas,
-  spec: IsometricDiagram,
-  prepared: PreparedIsometricDiagram,
-  frame: number,
-  totalFrames: number,
-  stdin: NodeJS.WritableStream,
-  getWriteError: () => Error | undefined,
-): Promise<void> {
-  if (frame >= totalFrames) {
-    stdin.end();
-    return Promise.resolve();
-  }
-  const streamErr = getWriteError();
-  if (streamErr) return Promise.reject(streamErr);
-  drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
-  return writeChunk(stdin, canvas.data()).then(() =>
-    pipeRawFrameRange(ctx, canvas, spec, prepared, frame + 1, totalFrames, stdin, getWriteError),
-  );
-}
-
-function pipeRawFramesToFfmpeg(
+async function pipeRawFramesToFfmpeg(
   spec: IsometricDiagram,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
 ): Promise<void> {
   const canvas = createCanvas(spec.width, spec.height);
   const ctx = canvas.getContext("2d");
-  const prepared = prepareIsometricDiagram(spec);
+  const prepared = spec.story ? undefined : prepareIsometricDiagram(spec);
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-  return pipeRawFrameRange(ctx, canvas, spec, prepared, 0, totalFrames, stdin, getWriteError);
+  for (let frame = 0; frame < totalFrames; frame += 1) {
+    const streamErr = getWriteError();
+    if (streamErr) throw streamErr;
+    drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
+    if (!stdin.write(canvas.data())) {
+      await once(stdin, "drain");
+    }
+  }
+  stdin.end();
 }
 
 async function encodeRawFramesToMp4(

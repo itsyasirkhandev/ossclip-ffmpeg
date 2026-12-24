@@ -25,10 +25,6 @@ export function linearToSrgb(linear: number): number {
   return Math.round(Math.max(0, Math.min(1, s)) * 255);
 }
 
-/**
- * Blend multiple RGBA32 or RGB24 frames in linear light to avoid dark gamma fringes
- * during 180° shutter motion-blur oversampling.
- */
 function normalizeBlendWeights(frameCount: number, weights?: readonly number[]): number[] {
   const raw =
     weights && weights.length === frameCount
@@ -38,26 +34,129 @@ function normalizeBlendWeights(frameCount: number, weights?: readonly number[]):
   return raw.map((w) => w / sum);
 }
 
-const SRGB_TO_LIN_LUT = Float32Array.from({ length: 256 }, (_, i) => srgbToLinear(i));
+const SRGB_TO_LIN_4095_LUT = Float32Array.from({ length: 256 }, (_, i) => srgbToLinear(i) * 4095);
 const LIN_TO_SRGB_LUT = Uint8Array.from({ length: 4096 }, (_, i) => linearToSrgb(i / 4095));
 
-function blendPixelChannel(
-  frames: readonly Uint8Array[],
-  normWeights: readonly number[],
-  index: number,
-  isAlpha: boolean,
-): number {
-  let acc = 0;
-  for (let f = 0; f < frames.length; f++) {
-    const val = frames[f]![index] ?? 0;
-    const sample = isAlpha ? val * (1 / 255) : SRGB_TO_LIN_LUT[val]!;
-    acc += sample * normWeights[f]!;
-  }
-  if (isAlpha) return Math.round(Math.max(0, Math.min(1, acc)) * 255);
-  const idx = Math.max(0, Math.min(4095, Math.round(acc * 4095)));
-  return LIN_TO_SRGB_LUT[idx]!;
+function clampSrgbFromLin4095(acc: number): number {
+  if (acc <= 0) return LIN_TO_SRGB_LUT[0]!;
+  if (acc >= 4095) return LIN_TO_SRGB_LUT[4095]!;
+  return LIN_TO_SRGB_LUT[(acc + 0.5) | 0]!;
 }
 
+function clampByte(val: number): number {
+  if (val <= 0) return 0;
+  if (val >= 255) return 255;
+  return (val + 0.5) | 0;
+}
+
+/** Unrolled fast path for the default 4-subframe 180° shutter RGBA blend. */
+function blendRgba4(
+  frames: readonly Uint8Array[],
+  weights: readonly number[],
+  out: Uint8Array,
+  len: number,
+): void {
+  const f0 = frames[0]!;
+  const f1 = frames[1]!;
+  const f2 = frames[2]!;
+  const f3 = frames[3]!;
+  const w0 = weights[0]!;
+  const w1 = weights[1]!;
+  const w2 = weights[2]!;
+  const w3 = weights[3]!;
+  const s2l = SRGB_TO_LIN_4095_LUT;
+  const l2s = LIN_TO_SRGB_LUT;
+  for (let i = 0; i < len; i += 4) {
+    out[i] =
+      l2s[
+        (s2l[f0[i]!]! * w0 + s2l[f1[i]!]! * w1 + s2l[f2[i]!]! * w2 + s2l[f3[i]!]! * w3 + 0.5) | 0
+      ]!;
+    out[i + 1] =
+      l2s[
+        (s2l[f0[i + 1]!]! * w0 +
+          s2l[f1[i + 1]!]! * w1 +
+          s2l[f2[i + 1]!]! * w2 +
+          s2l[f3[i + 1]!]! * w3 +
+          0.5) |
+          0
+      ]!;
+    out[i + 2] =
+      l2s[
+        (s2l[f0[i + 2]!]! * w0 +
+          s2l[f1[i + 2]!]! * w1 +
+          s2l[f2[i + 2]!]! * w2 +
+          s2l[f3[i + 2]!]! * w3 +
+          0.5) |
+          0
+      ]!;
+    out[i + 3] = (f0[i + 3]! * w0 + f1[i + 3]! * w1 + f2[i + 3]! * w2 + f3[i + 3]! * w3 + 0.5) | 0;
+  }
+}
+
+function blendGeneralRgba(
+  frames: readonly Uint8Array[],
+  normWeights: readonly number[],
+  out: Uint8Array,
+  len: number,
+): void {
+  const s2l = SRGB_TO_LIN_4095_LUT;
+  const frameCount = frames.length;
+  for (let i = 0; i < len; i += 4) {
+    let r = 0;
+    let g = 0;
+    let b = 0;
+    let a = 0;
+    for (let f = 0; f < frameCount; f++) {
+      const frame = frames[f]!;
+      const w = normWeights[f]!;
+      r += s2l[frame[i]!]! * w;
+      g += s2l[frame[i + 1]!]! * w;
+      b += s2l[frame[i + 2]!]! * w;
+      a += frame[i + 3]! * w;
+    }
+    out[i] = clampSrgbFromLin4095(r);
+    out[i + 1] = clampSrgbFromLin4095(g);
+    out[i + 2] = clampSrgbFromLin4095(b);
+    out[i + 3] = clampByte(a);
+  }
+}
+
+function blendGeneralRgb(
+  frames: readonly Uint8Array[],
+  normWeights: readonly number[],
+  out: Uint8Array,
+  len: number,
+): void {
+  const s2l = SRGB_TO_LIN_4095_LUT;
+  const frameCount = frames.length;
+  for (let i = 0; i < len; i++) {
+    let acc = 0;
+    for (let f = 0; f < frameCount; f++) {
+      acc += s2l[frames[f]![i]!]! * normWeights[f]!;
+    }
+    out[i] = clampSrgbFromLin4095(acc);
+  }
+}
+
+function canUseFastRgba4(
+  frames: readonly Uint8Array[],
+  normWeights: readonly number[],
+  channels: 3 | 4,
+  len: number,
+): boolean {
+  return (
+    frames.length === 4 &&
+    channels === 4 &&
+    len % 4 === 0 &&
+    normWeights.every((w) => w >= 0) &&
+    frames.every((f) => f.length >= len)
+  );
+}
+
+/**
+ * Blend multiple RGBA32 or RGB24 frames in linear light to avoid dark gamma fringes
+ * during 180° shutter motion-blur oversampling.
+ */
 export function blendFramesLinearLight(
   frames: readonly Uint8Array[],
   weights?: readonly number[],
@@ -65,10 +164,16 @@ export function blendFramesLinearLight(
 ): Uint8Array {
   if (frames.length === 0) return new Uint8Array(0);
   const len = frames[0]!.length;
+  if (frames.length === 1) return new Uint8Array(frames[0]!);
   const out = new Uint8Array(len);
   const normWeights = normalizeBlendWeights(frames.length, weights);
-  for (let i = 0; i < len; i++) {
-    out[i] = blendPixelChannel(frames, normWeights, i, channels === 4 && i % 4 === 3);
+
+  if (canUseFastRgba4(frames, normWeights, channels, len)) {
+    blendRgba4(frames, normWeights, out, len);
+  } else if (channels === 4 && len % 4 === 0) {
+    blendGeneralRgba(frames, normWeights, out, len);
+  } else {
+    blendGeneralRgb(frames, normWeights, out, len);
   }
   return out;
 }

@@ -136,16 +136,31 @@ function resolveFontFamily(themeFont: string, mono = false): string {
   return mono ? '"DejaVu Sans Mono", monospace' : 'Inter, "DejaVu Sans", sans-serif';
 }
 
+const MEASURE_WIDTH_CACHE = new Map<string, number>();
+const WRAP_TEXT_CACHE = new Map<string, readonly string[]>();
+const MAX_TEXT_CACHE_ENTRIES = 4096;
+
+function fontCacheKey(font: CanvasFontSpec): string {
+  return `${font.weight}|${font.size}|${font.family}|${font.letterSpacingEm ?? 0}`;
+}
+
 function applyCanvasFont(ctx: SKRSContext2D, font: CanvasFontSpec): void {
   ctx.font = `${font.weight} ${font.size}px ${font.family}`;
 }
 
 export function measureLineWidth(ctx: SKRSContext2D, text: string, font: CanvasFontSpec): number {
+  const key = `${fontCacheKey(font)}\u0000${text}`;
+  const cached = MEASURE_WIDTH_CACHE.get(key);
+  if (cached !== undefined) return cached;
   applyCanvasFont(ctx, font);
   const base = ctx.measureText(text).width;
   const trackingPx = (font.letterSpacingEm ?? 0) * font.size;
-  if (trackingPx <= 0 || text.length <= 1) return base;
-  return base + trackingPx * (text.length - 1);
+  const width = trackingPx <= 0 || text.length <= 1 ? base : base + trackingPx * (text.length - 1);
+  if (MEASURE_WIDTH_CACHE.size >= MAX_TEXT_CACHE_ENTRIES) {
+    MEASURE_WIDTH_CACHE.clear();
+  }
+  MEASURE_WIDTH_CACHE.set(key, width);
+  return width;
 }
 
 function splitWordByWidth(
@@ -209,8 +224,16 @@ export function wrapTextCanvas(
   font: CanvasFontSpec,
 ): string[] {
   const budget = Math.max(8, maxWidth);
+  const key = `${fontCacheKey(font)}|${Math.round(budget * 100)}\u0000${text}`;
+  const cached = WRAP_TEXT_CACHE.get(key);
+  if (cached !== undefined) return [...cached];
   const out = text.split(/\r?\n/).flatMap((para) => wrapParagraphCanvas(ctx, para, budget, font));
-  return out.length > 0 ? out : [""];
+  const result = out.length > 0 ? out : [""];
+  if (WRAP_TEXT_CACHE.size >= MAX_TEXT_CACHE_ENTRIES) {
+    WRAP_TEXT_CACHE.clear();
+  }
+  WRAP_TEXT_CACHE.set(key, result);
+  return [...result];
 }
 
 export function fitFontSizeToWidth(

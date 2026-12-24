@@ -1,4 +1,4 @@
-import type { SKRSContext2D } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import { easeOutCubic } from "./yoga-canvas-primitives";
 import type {
   IsometricAccent,
@@ -16,17 +16,66 @@ import {
   drawTravelingBadgeAt,
 } from "./isometric-story-hud";
 
+const STORY_BACKDROP_CACHE = new Map<string, Canvas>();
+const MAX_STORY_BACKDROP_CACHE = 4;
+
+function getStoryBackdropCanvas(w: number, h: number): Canvas {
+  const key = `${w}x${h}`;
+  const existing = STORY_BACKDROP_CACHE.get(key);
+  if (existing) return existing;
+  if (STORY_BACKDROP_CACHE.size >= MAX_STORY_BACKDROP_CACHE) {
+    const oldest = STORY_BACKDROP_CACHE.keys().next().value;
+    if (oldest !== undefined) STORY_BACKDROP_CACHE.delete(oldest);
+  }
+  const canvas = createCanvas(w, h);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#0e0e16";
+  ctx.fillRect(0, 0, w, h);
+
+  const bgGlow = ctx.createRadialGradient(w * 0.45, h * 0.45, 40, w * 0.45, h * 0.45, 580);
+  bgGlow.addColorStop(0, "rgba(30, 36, 56, 0.16)");
+  bgGlow.addColorStop(1, "rgba(14, 14, 22, 0)");
+  ctx.fillStyle = bgGlow;
+  ctx.fillRect(0, 0, w, h);
+
+  STORY_BACKDROP_CACHE.set(key, canvas);
+  return canvas;
+}
+
+const SORTED_KEYFRAMES_CACHE = new WeakMap<
+  readonly { readonly atSec: number }[],
+  readonly { readonly atSec: number }[]
+>();
+
+function getSortedKeyframes<T extends { readonly atSec: number }>(
+  keyframes: readonly T[],
+): readonly T[] {
+  const cached = SORTED_KEYFRAMES_CACHE.get(keyframes);
+  if (cached) return cached as readonly T[];
+  let alreadySorted = true;
+  for (let i = 1; i < keyframes.length; i++) {
+    if (keyframes[i]!.atSec < keyframes[i - 1]!.atSec) {
+      alreadySorted = false;
+      break;
+    }
+  }
+  const sorted = alreadySorted ? keyframes : [...keyframes].toSorted((a, b) => a.atSec - b.atSec);
+  SORTED_KEYFRAMES_CACHE.set(keyframes, sorted);
+  return sorted;
+}
+
 function findKeyframePair<T extends { readonly atSec: number }>(
   keyframes: readonly T[],
   t: number,
 ): { prev: T; next: T; span: number } | null {
   if (keyframes.length === 0) return null;
-  const sorted = [...keyframes].toSorted((a, b) => a.atSec - b.atSec);
+  const sorted = getSortedKeyframes(keyframes);
   const first = sorted[0];
   if (!first) return null;
   let prev = first;
   let next = first;
-  for (const kf of sorted) {
+  for (let i = 0; i < sorted.length; i++) {
+    const kf = sorted[i]!;
     if (kf.atSec <= t) prev = kf;
     if (kf.atSec > t) {
       next = kf;
@@ -231,13 +280,14 @@ function drawChatBubbles(
   for (const bubble of bubbles) {
     const pos = nodePos.get(bubble.targetNodeId);
     if (!pos) continue;
-    const activeTurn =
-      [...bubble.turns]
-        .toReversed()
-        .find(
-          (turn) =>
-            turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec),
-        ) ?? bubble.turns[0];
+    let activeTurn = bubble.turns[0];
+    for (let i = bubble.turns.length - 1; i >= 0; i--) {
+      const turn = bubble.turns[i]!;
+      if (turn.atSec <= timeSec && (turn.untilSec === undefined || timeSec < turn.untilSec)) {
+        activeTurn = turn;
+        break;
+      }
+    }
     if (activeTurn) {
       drawChatBubbleYoga(
         ctx,
@@ -268,6 +318,19 @@ function drawStoryOverlays(
   }
 }
 
+const NODE_POS_CACHE = new WeakMap<IsometricDiagram, ReadonlyMap<string, [number, number]>>();
+
+function getStoryNodePos(spec: IsometricDiagram): ReadonlyMap<string, [number, number]> {
+  const cached = NODE_POS_CACHE.get(spec);
+  if (cached) return cached;
+  const nodePos = new Map<string, [number, number]>();
+  for (const node of spec.nodes) {
+    nodePos.set(node.id, [node.x, node.y]);
+  }
+  NODE_POS_CACHE.set(spec, nodePos);
+  return nodePos;
+}
+
 export function drawIsometricStoryFrame(
   ctx: SKRSContext2D,
   spec: IsometricDiagram,
@@ -275,20 +338,10 @@ export function drawIsometricStoryFrame(
 ): void {
   const { width: w, height: h } = spec;
 
-  ctx.fillStyle = "#0e0e16";
-  ctx.fillRect(0, 0, w, h);
+  ctx.globalAlpha = 1;
+  ctx.drawImage(getStoryBackdropCanvas(w, h), 0, 0);
 
-  const bgGlow = ctx.createRadialGradient(w * 0.45, h * 0.45, 40, w * 0.45, h * 0.45, 580);
-  bgGlow.addColorStop(0, "rgba(30, 36, 56, 0.16)");
-  bgGlow.addColorStop(1, "rgba(14, 14, 22, 0)");
-  ctx.fillStyle = bgGlow;
-  ctx.fillRect(0, 0, w, h);
-
-  const nodePos = new Map<string, [number, number]>();
-  for (const node of spec.nodes) {
-    nodePos.set(node.id, [node.x, node.y]);
-  }
-
+  const nodePos = getStoryNodePos(spec);
   const dashFlow = -timeSec * 28;
   drawStoryEdges(ctx, spec.edges, nodePos, timeSec, dashFlow);
 

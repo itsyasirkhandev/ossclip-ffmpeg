@@ -192,6 +192,26 @@ function measureCueLayout(
   return { fullHeight, effectiveScale };
 }
 
+function buildOpaqueBackdropCanvas(slotW: number, slotH: number, bg: string): Canvas {
+  const bgCanvas = createCanvas(slotW, slotH);
+  const bgCtx = bgCanvas.getContext("2d");
+  bgCtx.fillStyle = bg;
+  bgCtx.fillRect(0, 0, slotW, slotH);
+  const spot = bgCtx.createRadialGradient(
+    slotW * 0.5,
+    slotH * 0.38,
+    slotW * 0.06,
+    slotW * 0.5,
+    slotH * 0.45,
+    Math.max(slotW, slotH) * 0.72,
+  );
+  spot.addColorStop(0, "rgba(26, 34, 52, 0.42)");
+  spot.addColorStop(1, "rgba(10, 13, 20, 0)");
+  bgCtx.fillStyle = spot;
+  bgCtx.fillRect(0, 0, slotW, slotH);
+  return bgCanvas;
+}
+
 function drawCueToContext(
   ctx: SKRSContext2D,
   metrics: CueLayoutMetrics,
@@ -201,27 +221,19 @@ function drawCueToContext(
   progress: number,
   opaqueBackground: boolean,
   image?: Image,
+  backdropCanvas?: Canvas,
 ): void {
   const renderer = COMPONENT_RENDERERS[cue.component!];
   if (!renderer) return;
   const props = cue.props ?? {};
 
-  ctx.clearRect(0, 0, geo.slotW, geo.slotH);
-  if (opaqueBackground) {
-    ctx.fillStyle = theme.bg;
-    ctx.fillRect(0, 0, geo.slotW, geo.slotH);
-    const spot = ctx.createRadialGradient(
-      geo.slotW * 0.5,
-      geo.slotH * 0.38,
-      geo.slotW * 0.06,
-      geo.slotW * 0.5,
-      geo.slotH * 0.45,
-      Math.max(geo.slotW, geo.slotH) * 0.72,
-    );
-    spot.addColorStop(0, "rgba(26, 34, 52, 0.42)");
-    spot.addColorStop(1, "rgba(10, 13, 20, 0)");
-    ctx.fillStyle = spot;
-    ctx.fillRect(0, 0, geo.slotW, geo.slotH);
+  if (opaqueBackground && backdropCanvas) {
+    ctx.drawImage(backdropCanvas, 0, 0);
+  } else {
+    ctx.clearRect(0, 0, geo.slotW, geo.slotH);
+    if (opaqueBackground) {
+      ctx.drawImage(buildOpaqueBackdropCanvas(geo.slotW, geo.slotH, theme.bg), 0, 0);
+    }
   }
 
   ctx.save();
@@ -317,29 +329,29 @@ export function computeSceneFrameSchedule(
   return { totalFrames, animatedFrames, holdTailFrames: totalFrames - animatedFrames, animSec };
 }
 
-async function writeSceneFrameAt(state: ScenePipeState, frameIdx: number): Promise<void> {
-  if (frameIdx >= state.animatedFrames) return;
-  const streamErr = state.getWriteError();
-  if (streamErr) throw streamErr;
-  const progress = clamp01(frameIdx / state.fps / state.animSec);
-  drawCueToContext(
-    state.ctx,
-    state.metrics,
-    state.cue,
-    state.theme,
-    state.geo,
-    progress,
-    state.opaqueBackground,
-    state.image,
-  );
-  if (!state.stdin.write(state.canvas.data())) {
-    await once(state.stdin, "drain");
-  }
-  return writeSceneFrameAt(state, frameIdx + 1);
-}
-
 async function pipeAllSceneFrames(state: ScenePipeState): Promise<void> {
-  await writeSceneFrameAt(state, 0);
+  const backdropCanvas = state.opaqueBackground
+    ? buildOpaqueBackdropCanvas(state.geo.slotW, state.geo.slotH, state.theme.bg)
+    : undefined;
+  for (let frameIdx = 0; frameIdx < state.animatedFrames; frameIdx += 1) {
+    const streamErr = state.getWriteError();
+    if (streamErr) throw streamErr;
+    const progress = clamp01(frameIdx / state.fps / state.animSec);
+    drawCueToContext(
+      state.ctx,
+      state.metrics,
+      state.cue,
+      state.theme,
+      state.geo,
+      progress,
+      state.opaqueBackground,
+      state.image,
+      backdropCanvas,
+    );
+    if (!state.stdin.write(state.canvas.data())) {
+      await once(state.stdin, "drain");
+    }
+  }
   state.stdin.end();
 }
 

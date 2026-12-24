@@ -67,6 +67,8 @@ export interface PreparedIsometricDiagram {
     readonly depth: number;
   }[];
   readonly customPaths: ReadonlyMap<string, readonly Path2D[]>;
+  readonly edgeLabelWidths: ReadonlyMap<string, number>;
+  readonly calloutTextWidths: ReadonlyMap<string, number>;
   readonly baseFit: FitTransform;
   readonly baseCamZoom: number;
 }
@@ -157,6 +159,37 @@ function computeBaseFitTransform(spec: IsometricDiagram, cam: IsoCamera): FitTra
   };
 }
 
+function measureLabelsMap(
+  ctx: SKRSContext2D,
+  font: string,
+  labels: readonly string[],
+  padPx: number,
+): ReadonlyMap<string, number> {
+  const widths = new Map<string, number>();
+  if (labels.length === 0) return widths;
+  ctx.font = font;
+  for (const label of labels) {
+    if (!widths.has(label)) widths.set(label, ctx.measureText(label).width + padPx);
+  }
+  return widths;
+}
+
+function premeasureStaticLabels(spec: IsometricDiagram): {
+  readonly edgeLabelWidths: ReadonlyMap<string, number>;
+  readonly calloutTextWidths: ReadonlyMap<string, number>;
+} {
+  const edgeLabels = spec.edges.map((e) => e.label).filter((l): l is string => Boolean(l));
+  const calloutTexts = spec.callouts.map((c) => c.text);
+  if (edgeLabels.length === 0 && calloutTexts.length === 0) {
+    return { edgeLabelWidths: new Map(), calloutTextWidths: new Map() };
+  }
+  const measureCtx = createCanvas(4, 4).getContext("2d");
+  return {
+    edgeLabelWidths: measureLabelsMap(measureCtx, `600 13px ${FONT_SANS}`, edgeLabels, 16),
+    calloutTextWidths: measureLabelsMap(measureCtx, `600 14px ${FONT_SANS}`, calloutTexts, 24),
+  };
+}
+
 export function prepareIsometricDiagram(spec: IsometricDiagram): PreparedIsometricDiagram {
   const customPaths = new Map<string, readonly Path2D[]>();
   for (const node of spec.nodes) {
@@ -174,12 +207,15 @@ export function prepareIsometricDiagram(spec: IsometricDiagram): PreparedIsometr
     .toSorted((a, b) => a.depth - b.depth || a.index - b.index);
 
   const baseCam = computeCamera(0);
+  const { edgeLabelWidths, calloutTextWidths } = premeasureStaticLabels(spec);
   return {
     backdropCanvas: buildBackdropCanvas(spec),
     headerCanvas: buildHeaderCanvas(spec),
     bounds: computeGridBounds(spec.nodes),
     sortedNodes,
     customPaths,
+    edgeLabelWidths,
+    calloutTextWidths,
     baseFit: computeBaseFitTransform(spec, baseCam),
     baseCamZoom: baseCam.zoom || 1,
   };
@@ -212,6 +248,7 @@ function drawEdges(
   ctx: SKRSContext2D,
   spec: IsometricDiagram,
   byId: ReadonlyMap<string, ProjectedNode>,
+  edgeLabelWidths: ReadonlyMap<string, number>,
   timeSec: number,
 ): void {
   for (const edge of spec.edges) {
@@ -248,7 +285,7 @@ function drawEdges(
       ctx.font = `600 13px ${FONT_SANS}`;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      const tw = ctx.measureText(edge.label).width + 16;
+      const tw = edgeLabelWidths.get(edge.label) ?? ctx.measureText(edge.label).width + 16;
       ctx.beginPath();
       ctx.roundRect(mid.x - tw / 2, mid.y - 12, tw, 24, 6);
       ctx.fillStyle = CALLOUT_BG;
@@ -318,6 +355,7 @@ function drawCallouts(
   ctx: SKRSContext2D,
   spec: IsometricDiagram,
   byId: ReadonlyMap<string, ProjectedNode>,
+  calloutTextWidths: ReadonlyMap<string, number>,
   timeSec: number,
 ): void {
   for (const callout of spec.callouts) {
@@ -332,7 +370,7 @@ function drawCallouts(
     ctx.save();
     ctx.globalAlpha = reveal;
     ctx.font = `600 14px ${FONT_SANS}`;
-    const tw = ctx.measureText(callout.text).width + 24;
+    const tw = calloutTextWidths.get(callout.text) ?? ctx.measureText(callout.text).width + 24;
     ctx.beginPath();
     ctx.roundRect(cx - tw / 2, cy - 16, tw, 30, 8);
     ctx.fillStyle = CALLOUT_BG;
@@ -392,9 +430,9 @@ export function drawIsometricDiagramFrame(
   ctx.scale(scale, scale);
 
   drawFloorGrid(ctx, prep.bounds, cam);
-  drawEdges(ctx, spec, byId, timeSec);
+  drawEdges(ctx, spec, byId, prep.edgeLabelWidths, timeSec);
   drawProjectedNodes(ctx, projected, cam, prep.customPaths);
-  drawCallouts(ctx, spec, byId, timeSec);
+  drawCallouts(ctx, spec, byId, prep.calloutTextWidths, timeSec);
 
   ctx.restore();
 }

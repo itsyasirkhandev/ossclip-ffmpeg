@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import {
   applyMotionEase,
   createSeededRandom,
@@ -95,13 +95,18 @@ function alignStartX(align: MotionElement["align"], x: number, totalWidth: numbe
 
 function drawTextGlyphs(
   s: DrawState,
-  chars: readonly string[],
+  label: string,
   startX: number,
   y: number,
   tracking: number,
 ): void {
   const stagger = propVal(s, "stagger", 0);
   const rise = propVal(s, "rise", 0);
+  if (stagger <= 0 && tracking === 0) {
+    s.ctx.fillText(label, startX, y);
+    return;
+  }
+  const chars = Array.from(label);
   const ldur = Math.max(0.05, propVal(s, "ldur", 0.5));
   const lstart = propVal(s, "lstart", propVal(s, "from", 0));
   const baseAlpha = s.ctx.globalAlpha;
@@ -135,8 +140,8 @@ function drawTextElement(s: DrawState): void {
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
 
-  const chars = Array.from(label);
-  const totalWidth = ctx.measureText(label).width + Math.max(0, chars.length - 1) * tracking;
+  const charCount = tracking !== 0 ? Array.from(label).length : 0;
+  const totalWidth = ctx.measureText(label).width + Math.max(0, charCount - 1) * tracking;
   const startX = alignStartX(el.align, propVal(s, "x", 0), totalWidth);
 
   ctx.save();
@@ -145,7 +150,7 @@ function drawTextElement(s: DrawState): void {
     ctx.rect(startX - 8, y - size, (totalWidth + 16) * Math.max(0, reveal), size * 2);
     ctx.clip();
   }
-  drawTextGlyphs(s, chars, startX, y, tracking);
+  drawTextGlyphs(s, label, startX, y, tracking);
   ctx.restore();
 }
 
@@ -166,11 +171,12 @@ function drawBurst(s: DrawState): void {
   const { cx, cy, count, rand } = particleMeta(s, 18, 42);
   const reach = propVal(s, "reach", 180);
   const radius = propVal(s, "r", 6);
+  const easedU = applyMotionEase("outcubic", u);
   s.ctx.fillStyle = resolveColor(s.el.fill, s.theme, s.theme.accent);
   s.ctx.globalAlpha *= 1 - u;
   for (let i = 0; i < count; i += 1) {
     const angle = rand() * Math.PI * 2;
-    const dist = reach * (0.45 + 0.55 * rand()) * applyMotionEase("outcubic", u);
+    const dist = reach * (0.45 + 0.55 * rand()) * easedU;
     const sz = Math.max(0.5, radius * (0.6 + 0.7 * rand()) * (1 - u * 0.7));
     s.ctx.beginPath();
     s.ctx.arc(cx + Math.cos(angle) * dist, cy + Math.sin(angle) * dist, sz, 0, Math.PI * 2);
@@ -188,19 +194,21 @@ function drawRays(s: DrawState): void {
   const inner = propVal(s, "inner", 80);
   const outer = propVal(s, "outer", 220);
   const len = propVal(s, "len", 60);
+  const r0 = inner + (outer - inner) * applyMotionEase("outcubic", u);
+  const r1 = r0 + len * (1 - u * 0.6);
   s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.accent);
   s.ctx.lineWidth = propVal(s, "width", 4);
   s.ctx.lineCap = "round";
   s.ctx.globalAlpha *= 1 - u;
+  s.ctx.beginPath();
   for (let i = 0; i < count; i += 1) {
     const angle = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.25;
-    const r0 = inner + (outer - inner) * applyMotionEase("outcubic", u);
-    const r1 = r0 + len * (1 - u * 0.6);
-    s.ctx.beginPath();
-    s.ctx.moveTo(cx + Math.cos(angle) * r0, cy + Math.sin(angle) * r0);
-    s.ctx.lineTo(cx + Math.cos(angle) * r1, cy + Math.sin(angle) * r1);
-    s.ctx.stroke();
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    s.ctx.moveTo(cx + cos * r0, cy + sin * r0);
+    s.ctx.lineTo(cx + cos * r1, cy + sin * r1);
   }
+  s.ctx.stroke();
 }
 
 function fillAndStroke(s: DrawState, defaultFill: string, defaultStroke: string): void {
@@ -460,22 +468,28 @@ function buildFfmpegMotionArgs(
 
 async function pumpFramesToPipe(
   stdin: NodeJS.WritableStream,
+  canvas: Canvas,
   ctx: SKRSContext2D,
   scene: MotionScene,
   theme: Theme,
   totalFrames: number,
-  frameIdx: number,
+  useStraightAlpha: boolean,
 ): Promise<void> {
-  if (frameIdx >= totalFrames) {
-    stdin.end();
-    return;
+  const { width, height, fps } = scene.header;
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += 1) {
+    drawMotionFrame(ctx, scene, frameIdx / fps, theme);
+    let rgba: Buffer;
+    if (useStraightAlpha) {
+      const data = ctx.getImageData(0, 0, width, height).data;
+      rgba = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+    } else {
+      rgba = canvas.data();
+    }
+    if (!stdin.write(rgba)) {
+      await once(stdin, "drain");
+    }
   }
-  drawMotionFrame(ctx, scene, frameIdx / scene.header.fps, theme);
-  const rgba = Buffer.from(ctx.getImageData(0, 0, scene.header.width, scene.header.height).data);
-  if (!stdin.write(rgba)) {
-    await once(stdin, "drain");
-  }
-  return pumpFramesToPipe(stdin, ctx, scene, theme, totalFrames, frameIdx + 1);
+  stdin.end();
 }
 
 export async function renderMotionVideo(
@@ -507,14 +521,16 @@ export async function renderMotionVideo(
 
   const canvas = createCanvas(scene.header.width, scene.header.height);
   const totalFrames = Math.max(1, Math.ceil(scene.header.duration * scene.header.fps));
+  const useStraightAlpha = opts.alpha === true || scene.header.bg === "transparent";
   try {
     await pumpFramesToPipe(
       child.stdin,
+      canvas,
       canvas.getContext("2d"),
       scene,
       opts.theme ?? defaultTheme,
       totalFrames,
-      0,
+      useStraightAlpha,
     );
     await new Promise<void>((resolveExit, rejectExit) => {
       child.on("error", (err) => rejectExit(new Error(`${ffmpegBin} failed: ${err.message}`)));
