@@ -174,7 +174,13 @@ export function drawLinkedVideoCard({
   const ctaLabel = asString(props.ctaLabel) || "Full video";
   const showArrow = asBoolean(props.showArrow, true);
   const chapters = asArray(props.chapters)
-    .map((c) => asRecord(c))
+    .map((c) => {
+      if (typeof c === "string") {
+        const m = c.trim().match(/^(\d{1,2}:\d{2})\s+(.+)$/);
+        return m ? { time: m[1], label: m[2] } : { time: "", label: c.trim() };
+      }
+      return asRecord(c);
+    })
     .filter((c): c is Record<string, unknown> => c !== null)
     .slice(0, 5);
 
@@ -211,12 +217,17 @@ export function drawLinkedVideoCard({
   const barY = 16 + thumbH - 44;
   drawRoundedRect(ctx, cardX + 20, barY, cardW - 40, 6, 3, { fill: "#2E3340" });
   drawRoundedRect(ctx, cardX + 20, barY, (cardW - 40) * 0.25, 6, 3, { fill: "#EF4444" });
+  const thumbTitle = `▶  ${title}`;
+  const thumbTitleSize = fitFontSizeToWidth(ctx, thumbTitle, Math.max(120, cardW - 130), 22, 14, {
+    family: displayFamily,
+    weight: 700,
+  });
   drawTextLine(
     ctx,
-    `▶  ${title}`,
+    thumbTitle,
     cardX + 22,
     barY + 30,
-    { family: displayFamily, size: 22, weight: 700 },
+    { family: displayFamily, size: thumbTitleSize, weight: 700 },
     theme.fg,
     "left",
   );
@@ -429,7 +440,7 @@ export function drawFeatureMatrix({
 
   const padX = 28;
   const tableW = Math.max(260, width - padX * 2);
-  const labelW = Math.round(tableW * 0.42);
+  const labelW = Math.round(tableW * 0.52);
   const colW = Math.floor((tableW - labelW) / columns.length);
   const headerH = 74;
   const rowH = 66;
@@ -503,12 +514,17 @@ export function drawFeatureMatrix({
       stroke: "#232834",
       strokeWidth: 1,
     });
+    const rowLabel = asString(row.label);
+    const rowLabelSize = fitFontSizeToWidth(ctx, rowLabel, Math.max(100, labelW - 32), 23, 14, {
+      family: displayFamily,
+      weight: 700,
+    });
     drawTextLine(
       ctx,
-      asString(row.label),
+      rowLabel,
       padX + 20,
       ry + rowH * 0.62,
-      { family: displayFamily, size: 24, weight: 700 },
+      { family: displayFamily, size: rowLabelSize, weight: 700 },
       theme.fg,
       "left",
     );
@@ -574,12 +590,16 @@ export function drawGroupedMetricChart({
   drawCardFrame(ctx, cardW, cardH, theme);
 
   if (title) {
+    const titleSize = fitFontSizeToWidth(ctx, title, cardW - padX * 2, 30, 16, {
+      family: displayFamily,
+      weight: 800,
+    });
     drawTextLine(
       ctx,
       title,
       padX,
       48,
-      { family: displayFamily, size: 30, weight: 800 },
+      { family: displayFamily, size: titleSize, weight: 800 },
       theme.fg,
       "left",
     );

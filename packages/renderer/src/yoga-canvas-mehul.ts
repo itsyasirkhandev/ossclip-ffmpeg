@@ -14,6 +14,7 @@ import {
   drawTextLine,
   drawTrafficLights,
   easeOutCubic,
+  fitFontSizeToWidth,
   measureLineWidth,
   resolveCanvasFonts,
   staggerAlpha,
@@ -450,21 +451,32 @@ export function drawRadialGauge({
   ctx.fillStyle = "#FFFFFF";
   ctx.fill();
 
+  const maxW = Math.max(200, width - 48);
+  const titleUpper = title.toUpperCase();
+  const titleSize = fitFontSizeToWidth(ctx, titleUpper, maxW, 26, 16, {
+    family: displayFamily,
+    weight: 800,
+  });
   drawTextLine(
     ctx,
-    title.toUpperCase(),
+    titleUpper,
     cx,
-    cy - r - 42,
-    { family: displayFamily, size: 26, weight: 800 },
+    cy - r - 38,
+    { family: displayFamily, size: titleSize, weight: 800 },
     theme.fg,
     "center",
   );
+  const centerText = unit ? unit : formattedVal;
+  const centerSize = fitFontSizeToWidth(ctx, centerText, Math.min(maxW, r * 1.65), 88, 30, {
+    family: displayFamily,
+    weight: 900,
+  });
   drawTextLine(
     ctx,
-    `${formattedVal}${unit ? ` ${unit}` : ""}`,
+    centerText,
     cx,
-    cy + 14,
-    { family: displayFamily, size: 104, weight: 900 },
+    cy + 8,
+    { family: displayFamily, size: centerSize, weight: 900 },
     theme.fg,
     "center",
   );
@@ -473,7 +485,7 @@ export function drawRadialGauge({
     minLabel,
     cx - r,
     cy + 44,
-    { family: monoFamily, size: 24, weight: 600 },
+    { family: monoFamily, size: 20, weight: 600 },
     theme.muted,
     "center",
   );
@@ -482,17 +494,21 @@ export function drawRadialGauge({
     maxLabel,
     cx + r,
     cy + 44,
-    { family: monoFamily, size: 24, weight: 600 },
+    { family: monoFamily, size: 20, weight: 600 },
     activeColor,
     "center",
   );
   if (subtitle) {
+    const subSize = fitFontSizeToWidth(ctx, subtitle, maxW, 24, 14, {
+      family: displayFamily,
+      weight: 600,
+    });
     drawTextLine(
       ctx,
       subtitle,
       cx,
       cy + 84,
-      { family: displayFamily, size: 26, weight: 600 },
+      { family: displayFamily, size: subSize, weight: 600 },
       theme.muted,
       "center",
     );
