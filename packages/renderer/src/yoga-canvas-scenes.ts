@@ -1,12 +1,11 @@
-import { type ChildProcess, spawn } from "node:child_process";
 import { mkdir, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { type Canvas, createCanvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
 import type { SceneComponentId, SceneCue, Theme } from "@clipyk/core/browser";
 import { fitScale, graphicSlotFor } from "@clipyk/scenes/geometry";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
+import { buildFfmpegRawPipeArgs, runFfmpegFramePipe } from "./ffmpeg-pipe-encoder";
 import { compensateEdits } from "./ffmpeg-scene-svg-utils";
-import { buildFfmpegRawPipeArgs, pumpFramesToStream } from "./isometric-diagram-render";
 import {
   drawBulletList,
   drawRuleCard,
@@ -89,6 +88,7 @@ export interface RenderSceneClipOptions {
   readonly fps?: number;
   readonly preset?: string;
   readonly crf?: number;
+  readonly threads?: number;
 }
 
 function isRenderableCue(cue: SceneCue): boolean {
@@ -277,41 +277,6 @@ export async function renderSceneGraphicCanvasPng(
   return canvas.toBuffer("image/png");
 }
 
-function attachFfmpegExitPromise(
-  child: ChildProcess,
-  ffmpegBin: string,
-  readStderr: () => string,
-): Promise<void> {
-  return new Promise<void>((resolveExit, rejectExit) => {
-    child.once("error", (err) => rejectExit(new Error(`${ffmpegBin} start error: ${err.message}`)));
-    child.once("close", (code) => {
-      if (code === 0) {
-        resolveExit();
-        return;
-      }
-      rejectExit(
-        new Error(`${ffmpegBin} failed (${code ?? "unknown"}):\n${readStderr().slice(-2000)}`),
-      );
-    });
-  });
-}
-
-interface ScenePipeState {
-  readonly ctx: SKRSContext2D;
-  readonly canvas: Canvas;
-  readonly metrics: CueLayoutMetrics;
-  readonly cue: SceneCue;
-  readonly theme: Theme;
-  readonly geo: ReturnType<typeof resolveSlotGeometry>;
-  readonly fps: number;
-  readonly animatedFrames: number;
-  readonly animSec: number;
-  readonly opaqueBackground: boolean;
-  readonly stdin: NodeJS.WritableStream;
-  readonly getWriteError: () => Error | undefined;
-  readonly image?: Image;
-}
-
 export function computeSceneFrameSchedule(
   durationSec: number,
   fps: number,
@@ -326,71 +291,6 @@ export function computeSceneFrameSchedule(
   // Pipe up through the first frame where progress reaches 1, then hold that exact frame via tpad.
   const animatedFrames = Math.min(totalFrames, Math.ceil(animSec * fps) + 1);
   return { totalFrames, animatedFrames, holdTailFrames: totalFrames - animatedFrames, animSec };
-}
-
-function pipeAllSceneFrames(state: ScenePipeState): Promise<void> {
-  const backdropCanvas = state.opaqueBackground
-    ? buildOpaqueBackdropCanvas(state.geo.slotW, state.geo.slotH, state.theme.bg)
-    : undefined;
-  return pumpFramesToStream(
-    state.stdin,
-    state.animatedFrames,
-    (frameIdx) => {
-      const progress = clamp01(frameIdx / state.fps / state.animSec);
-      drawCueToContext(
-        state.ctx,
-        state.metrics,
-        state.cue,
-        state.theme,
-        state.geo,
-        progress,
-        state.opaqueBackground,
-        state.image,
-        backdropCanvas,
-      );
-      return state.canvas.data();
-    },
-    state.getWriteError,
-  );
-}
-
-function openSceneEncoderProcess(
-  width: number,
-  height: number,
-  fps: number,
-  tmpPath: string,
-  holdTailFrames: number,
-  alpha: boolean,
-  opts?: RenderSceneClipOptions,
-) {
-  const bin = resolveFfmpegBin(opts?.ffmpegPath);
-  const args = buildFfmpegRawPipeArgs(
-    width,
-    height,
-    fps,
-    tmpPath,
-    opts?.preset ?? "ultrafast",
-    opts?.crf ?? 14,
-    holdTailFrames,
-    alpha,
-  );
-  const proc = spawn(bin, args, {
-    stdio: ["pipe", "ignore", "pipe"],
-    ...(opts?.workDir !== undefined ? { cwd: opts.workDir } : {}),
-  });
-  let stderr = "";
-  let pipeError: Error | undefined;
-  proc.stderr.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString();
-  });
-  proc.stdin.on("error", (err) => {
-    pipeError = err;
-  });
-  return {
-    proc,
-    done: attachFfmpegExitPromise(proc, bin, () => stderr),
-    getWriteError: () => pipeError,
-  };
 }
 
 export async function renderSceneGraphicClip(
@@ -422,38 +322,47 @@ export async function renderSceneGraphicClip(
   const alpha = !opaqueBackground;
   const schedule = computeSceneFrameSchedule(durationSec, fps);
   const metrics = measureCueLayout(measureCtx, cue, theme, geo, image);
+  const backdropCanvas = opaqueBackground
+    ? buildOpaqueBackdropCanvas(geo.slotW, geo.slotH, theme.bg)
+    : undefined;
   const tmpPath = `${resolvedOut}.tmp.${process.pid}.${alpha ? "mov" : "mp4"}`;
-  const encoder = openSceneEncoderProcess(
+  const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
+  const args = buildFfmpegRawPipeArgs(
     geo.slotW,
     geo.slotH,
     fps,
     tmpPath,
+    opts?.preset ?? "ultrafast",
+    opts?.crf ?? 14,
     schedule.holdTailFrames,
     alpha,
-    opts,
+    opts?.threads,
   );
 
   try {
-    await pipeAllSceneFrames({
-      ctx,
-      canvas,
-      metrics,
-      cue,
-      theme,
-      geo,
-      fps,
-      animatedFrames: schedule.animatedFrames,
-      animSec: schedule.animSec,
-      opaqueBackground,
-      stdin: encoder.proc.stdin,
-      getWriteError: encoder.getWriteError,
-      image,
+    await runFfmpegFramePipe({
+      ffmpegBin,
+      args,
+      totalFrames: schedule.animatedFrames,
+      cwd: opts?.workDir,
+      renderFrame: (frameIdx) => {
+        const progress = clamp01(frameIdx / fps / schedule.animSec);
+        drawCueToContext(
+          ctx,
+          metrics,
+          cue,
+          theme,
+          geo,
+          progress,
+          opaqueBackground,
+          image,
+          backdropCanvas,
+        );
+        return canvas.data();
+      },
     });
-    await encoder.done;
     await rename(tmpPath, resolvedOut);
   } catch (err) {
-    encoder.proc.kill("SIGTERM");
-    await encoder.done.catch(() => undefined);
     await unlink(tmpPath).catch(() => undefined);
     throw err;
   }

@@ -78,6 +78,56 @@ describe("webcodecs-encoder (in-process @napi-rs/webcodecs MP4)", () => {
     expect(header).toBe("ftyp");
   });
 
+  it("supports event-driven queue backpressure, realtime latencyMode, and synchronous render callbacks", async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-webcodecs-bp-test-"));
+    const outPath = path.join(tmpDir, "sync-bp.mp4");
+    try {
+      const canvas = createCanvas(160, 120);
+      const ctx = canvas.getContext("2d");
+
+      const encoder = createInProcessMp4Encoder({
+        width: 160,
+        height: 120,
+        fps: 30,
+        bitrate: 600_000,
+        maxQueueSize: 4,
+        latencyMode: "realtime",
+      });
+      for (let f = 0; f < 12; f++) {
+        await encoder.waitForQueue();
+        expect(encoder.encodeQueueSize).toBeLessThan(4);
+        ctx.fillStyle = `hsl(${f * 25}, 70%, 35%)`;
+        ctx.fillRect(0, 0, 160, 120);
+        encoder.encodeCanvas(canvas, f);
+      }
+      const mp4 = await encoder.finish();
+      expect(encoder.chunkCount).toBe(12);
+      expect(Buffer.from(mp4.subarray(4, 8)).toString("ascii")).toBe("ftyp");
+
+      const res = await encodeFramesWithWebCodecs(
+        {
+          width: 160,
+          height: 120,
+          fps: 30,
+          totalFrames: 10,
+          outputPath: outPath,
+          maxQueueSize: 4,
+          latencyMode: "quality",
+        },
+        (f) => {
+          ctx.fillStyle = f % 2 === 0 ? "#0F172A" : "#1E293B";
+          ctx.fillRect(0, 0, 160, 120);
+          return canvas;
+        },
+      );
+      expect(res.frames).toBe(10);
+      expect(res.chunks).toBe(10);
+      expect(res.bytes).toBeGreaterThan(1000);
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it("encodes raw Takumi RGBA frames directly to an MP4 file via encodeFramesWithWebCodecs", async () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-webcodecs-test-"));
     const outPath = path.join(tmpDir, "takumi-out.mp4");

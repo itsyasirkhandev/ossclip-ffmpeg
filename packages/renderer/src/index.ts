@@ -49,6 +49,16 @@ export {
   type RenderIsometricDiagramOptions,
 } from "./isometric-diagram-render";
 export {
+  encodeFramesWithFfmpeg,
+  pumpFramesToStream,
+  runFfmpegFramePipe,
+  type EncodeFramesFfmpegOptions,
+  type EncodeFramesFfmpegResult,
+  type FfmpegPipeRunOptions,
+  type RawPipeFrameInput,
+} from "./ffmpeg-pipe-encoder";
+export {
+  computeMotionFrameSchedule,
   drawMotionFrame,
   rasterizeMotionPng,
   renderMotionContactSheetPng,

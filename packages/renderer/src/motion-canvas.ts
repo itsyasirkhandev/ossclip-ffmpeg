@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
@@ -13,7 +12,7 @@ import {
   type Theme,
 } from "@clipyk/core";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
-import { buildFfmpegRawPipeArgs, pumpFramesToStream } from "./isometric-diagram-render";
+import { buildFfmpegRawPipeArgs, runFfmpegFramePipe } from "./ffmpeg-pipe-encoder";
 import { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";
 import { ensureCanvasFonts } from "./yoga-canvas-primitives";
 
@@ -420,10 +419,65 @@ export function renderMotionContactSheetPng(
   return sheet.toBuffer("image/png");
 }
 
+function intrinsicElementEndSec(el: MotionElement): number {
+  const from = el.props.from ?? 0;
+  if (el.kind === "text" && (el.props.stagger ?? 0) > 0 && el.text) {
+    const chars = Array.from(el.text).length;
+    const lstart = el.props.lstart ?? from;
+    return (
+      lstart +
+      Math.max(0, chars - 1) * (el.props.stagger ?? 0) +
+      Math.max(0.05, el.props.ldur ?? 0.5)
+    );
+  }
+  if (el.kind === "burst") return from + Math.max(0.05, el.props.life ?? 0.7);
+  if (el.kind === "rays") return el.props.to ?? from + 0.5;
+  return Math.max(from, el.props.to ?? 0);
+}
+
+function elementLastActiveSec(el: MotionElement, repeatShiftSec: number): number {
+  let maxSec = intrinsicElementEndSec(el) + repeatShiftSec;
+  for (const track of el.tracks) {
+    const lastKey = track.keys[track.keys.length - 1];
+    if (lastKey) maxSec = Math.max(maxSec, lastKey.time + repeatShiftSec);
+  }
+  const repeatExtra =
+    el.kind === "repeat" ? Math.max(0, Math.round(el.props.n ?? 1) - 1) * (el.props.dt ?? 0) : 0;
+  for (const child of el.children) {
+    maxSec = Math.max(maxSec, elementLastActiveSec(child, repeatShiftSec + repeatExtra));
+  }
+  return maxSec;
+}
+
+/**
+ * Compute how many leading frames of a `.motion` scene must be rendered before
+ * all animations settle, plus the number of identical tail frames FFmpeg can
+ * clone via `tpad=stop_mode=clone` with zero quality loss.
+ */
+export function computeMotionFrameSchedule(scene: MotionScene): {
+  totalFrames: number;
+  activeFrames: number;
+  holdTailFrames: number;
+} {
+  const totalFrames = Math.max(1, Math.ceil(scene.header.duration * scene.header.fps));
+  let maxActiveSec = 0;
+  for (const el of scene.elements) {
+    maxActiveSec = Math.max(maxActiveSec, elementLastActiveSec(el, 0));
+  }
+  // Render through one frame past maxActiveSec so disappearing burst/rays/to-windows settle cleanly.
+  const activeFrames = Math.min(totalFrames, Math.ceil(maxActiveSec * scene.header.fps) + 2);
+  return {
+    totalFrames,
+    activeFrames,
+    holdTailFrames: Math.max(0, totalFrames - activeFrames),
+  };
+}
+
 function buildFfmpegMotionArgs(
   scene: MotionScene,
   outPath: string,
   opts: RenderMotionOptions,
+  holdTailFrames: number,
   sfxWavPath?: string,
 ): string[] {
   const { width, height, fps } = scene.header;
@@ -444,12 +498,38 @@ function buildFfmpegMotionArgs(
       "pipe:0",
     ];
     if (sfxWavPath) args.push("-i", sfxWavPath);
-    args.push("-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le");
+    if (holdTailFrames > 0) {
+      args.push("-vf", `format=yuva444p10le,tpad=stop_mode=clone:stop=${holdTailFrames}`);
+    }
+    args.push(
+      "-c:v",
+      "prores_ks",
+      "-profile:v",
+      "4444",
+      "-pix_fmt",
+      "yuva444p10le",
+      "-qscale:v",
+      "9",
+      "-alpha_bits",
+      "8",
+      "-mbs_per_slice",
+      "8",
+      "-vendor",
+      "apl0",
+    );
     if (sfxWavPath) args.push("-c:a", "pcm_s16le", "-shortest");
     args.push(outPath);
     return args;
   }
-  const base = buildFfmpegRawPipeArgs(width, height, fps, outPath, opts.preset, opts.crf);
+  const base = buildFfmpegRawPipeArgs(
+    width,
+    height,
+    fps,
+    outPath,
+    opts.preset,
+    opts.crf,
+    holdTailFrames,
+  );
   if (!sfxWavPath) return base;
   const insertAt = base.indexOf("pipe:0") + 1;
   return [
@@ -465,24 +545,18 @@ function buildFfmpegMotionArgs(
   ];
 }
 
-function pumpFramesToPipe(
-  stdin: NodeJS.WritableStream,
+function captureMotionFrameBuffer(
   canvas: Canvas,
   ctx: SKRSContext2D,
-  scene: MotionScene,
-  theme: Theme,
-  totalFrames: number,
+  width: number,
+  height: number,
   useStraightAlpha: boolean,
-): Promise<void> {
-  const { width, height, fps } = scene.header;
-  return pumpFramesToStream(stdin, totalFrames, (frameIdx) => {
-    drawMotionFrame(ctx, scene, frameIdx / fps, theme);
-    if (useStraightAlpha) {
-      const data = ctx.getImageData(0, 0, width, height).data;
-      return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-    }
-    return canvas.data();
-  });
+): Buffer {
+  if (useStraightAlpha) {
+    const data = ctx.getImageData(0, 0, width, height).data;
+    return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return canvas.data();
 }
 
 export async function renderMotionVideo(
@@ -504,36 +578,28 @@ export async function renderMotionVideo(
   }
 
   const ffmpegBin = opts.ffmpegPath ?? resolveFfmpegBin();
-  const child = spawn(ffmpegBin, buildFfmpegMotionArgs(scene, absOut, opts, tempWavPath), {
-    stdio: ["pipe", "ignore", "pipe"],
-  });
-  let stderr = "";
-  child.stderr.on("data", (chunk: Buffer) => {
-    stderr += chunk.toString("utf8");
-  });
-
+  const schedule = computeMotionFrameSchedule(scene);
+  const args = buildFfmpegMotionArgs(scene, absOut, opts, schedule.holdTailFrames, tempWavPath);
   const canvas = createCanvas(scene.header.width, scene.header.height);
-  const totalFrames = Math.max(1, Math.ceil(scene.header.duration * scene.header.fps));
+  const ctx = canvas.getContext("2d");
+  const theme = opts.theme ?? defaultTheme;
   const useStraightAlpha = opts.alpha === true || scene.header.bg === "transparent";
+
   try {
-    await pumpFramesToPipe(
-      child.stdin,
-      canvas,
-      canvas.getContext("2d"),
-      scene,
-      opts.theme ?? defaultTheme,
-      totalFrames,
-      useStraightAlpha,
-    );
-    await new Promise<void>((resolveExit, rejectExit) => {
-      child.on("error", (err) => rejectExit(new Error(`${ffmpegBin} failed: ${err.message}`)));
-      child.on("close", (code) => {
-        if (code !== 0)
-          rejectExit(
-            new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${stderr.slice(-2000)}`),
-          );
-        else resolveExit();
-      });
+    await runFfmpegFramePipe({
+      ffmpegBin,
+      args,
+      totalFrames: schedule.activeFrames,
+      renderFrame: (frameIdx) => {
+        drawMotionFrame(ctx, scene, frameIdx / scene.header.fps, theme);
+        return captureMotionFrameBuffer(
+          canvas,
+          ctx,
+          scene.header.width,
+          scene.header.height,
+          useStraightAlpha,
+        );
+      },
     });
   } finally {
     if (tempWavPath) await unlink(tempWavPath).catch(() => undefined);

@@ -169,6 +169,7 @@ async function rasterizeIsometricSceneCue(
   cue: SceneCue,
   frame: { width: number; height: number },
   outDir: string,
+  threads: number,
   ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const slot = graphicSlotFor(cue, frame);
@@ -190,6 +191,7 @@ async function rasterizeIsometricSceneCue(
       workDir: outDir,
       preset: "ultrafast",
       crf: 14,
+      threads,
       ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}),
     });
   }
@@ -208,6 +210,7 @@ async function writeCueAsset(
   filePath: string,
   animated: boolean,
   outDir: string,
+  threads: number,
   screenshotDataUri?: string,
   ffmpegBin?: string,
 ): Promise<boolean> {
@@ -217,6 +220,7 @@ async function writeCueAsset(
       workDir: outDir,
       preset: "ultrafast",
       crf: 14,
+      threads,
       ...(ffmpegBin ? { ffmpegPath: ffmpegBin } : {}),
     });
     return true;
@@ -233,6 +237,7 @@ async function rasterizeYogaCanvasSceneCue(
   frame: { width: number; height: number },
   publicDir: string,
   outDir: string,
+  threads: number,
   ffmpegBin?: string,
 ): Promise<FfmpegSceneGraphicSpec | null> {
   const screenshotDataUri = await resolveCueImageDataUri(cue, publicDir);
@@ -256,6 +261,7 @@ async function rasterizeYogaCanvasSceneCue(
     filePath,
     animated,
     outDir,
+    threads,
     screenshotDataUri,
     ffmpegBin,
   );
@@ -289,7 +295,9 @@ export async function rasterizeSceneGraphics(
   const outDir = join(publicDir, "scenes");
   await mkdir(outDir, { recursive: true });
 
-  const concurrency = Math.max(1, Math.min(4, Math.floor(cpus().length / 2), graphicCues.length));
+  const cpuCount = Math.max(1, cpus().length);
+  const concurrency = Math.max(1, Math.min(4, cpuCount, graphicCues.length));
+  const threadsPerCue = Math.max(1, Math.floor(cpuCount / concurrency));
   const results: Array<FfmpegSceneGraphicSpec | null> = Array.from(
     { length: graphicCues.length },
     () => null,
@@ -301,8 +309,16 @@ export async function rasterizeSceneGraphics(
       const cue = graphicCues[idx]!;
       results[idx] =
         cue.component === "IsometricDiagram"
-          ? await rasterizeIsometricSceneCue(cue, frame, outDir, ffmpegBin)
-          : await rasterizeYogaCanvasSceneCue(cue, theme, frame, publicDir, outDir, ffmpegBin);
+          ? await rasterizeIsometricSceneCue(cue, frame, outDir, threadsPerCue, ffmpegBin)
+          : await rasterizeYogaCanvasSceneCue(
+              cue,
+              theme,
+              frame,
+              publicDir,
+              outDir,
+              threadsPerCue,
+              ffmpegBin,
+            );
     }
   }
   await Promise.all(Array.from({ length: concurrency }, () => runWorker()));

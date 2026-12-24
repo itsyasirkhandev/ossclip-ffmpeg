@@ -15,6 +15,8 @@ export interface ParallelWorkerPayload {
   segmentPath: string;
   preset: string;
   crf: number;
+  /** Recommended per-worker FFmpeg `-threads` budget to prevent CPU oversubscription. */
+  threads: number;
   sceneData: unknown;
 }
 
@@ -138,8 +140,9 @@ export async function renderParallelVideo(
   const t0 = Date.now();
   const cpuCount = Math.max(1, os.cpus().length);
   const ranges = partitionFrameRanges(opts.totalFrames, opts.workers ?? Math.min(cpuCount, 8));
+  const threadsPerWorker = Math.max(1, Math.floor(cpuCount / ranges.length));
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-parallel-"));
-  const preset = opts.preset ?? "medium";
+  const preset = opts.preset ?? "veryfast";
   const crf = opts.crf ?? 18;
   const bin = resolveFfmpegBin(opts.ffmpegPath);
 
@@ -163,6 +166,7 @@ export async function renderParallelVideo(
           segmentPath: segmentPaths[workerIndex]!,
           preset,
           crf,
+          threads: threadsPerWorker,
           sceneData: opts.sceneData ?? null,
         };
         fs.writeFileSync(payloadPath, JSON.stringify(payload), "utf8");
