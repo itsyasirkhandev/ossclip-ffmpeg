@@ -481,12 +481,17 @@ export function drawFeatureMatrix({
   columns.forEach((col, ci) => {
     const cx = padX + labelW + ci * colW + colW / 2;
     const isHi = asBoolean(col.highlighted, false);
+    const colName = asString(col.name);
+    const colFontSize = fitFontSizeToWidth(ctx, colName, Math.max(60, colW - 20), 22, 13, {
+      family: displayFamily,
+      weight: 800,
+    });
     drawTextLine(
       ctx,
-      asString(col.name),
+      colName,
       cx,
       topY + 36,
-      { family: displayFamily, size: 24, weight: 800 },
+      { family: displayFamily, size: colFontSize, weight: 800 },
       isHi ? theme.accent : theme.fg,
       "center",
     );
