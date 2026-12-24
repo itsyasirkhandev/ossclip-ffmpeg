@@ -341,7 +341,8 @@ export class GeminiProvider implements LlmProvider {
 
   private thinkingLevelFor(model: string): string | undefined {
     if (!isHydrogenModel(model)) return undefined;
-    return (this.opts.effort ?? "low").toUpperCase();
+    const level = this.opts.effort === "xhigh" ? "high" : (this.opts.effort ?? "low");
+    return level.toUpperCase();
   }
 
   private async callModel<T>(

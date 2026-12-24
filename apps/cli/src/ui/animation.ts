@@ -253,8 +253,10 @@ export interface ProductionCompleteSummary {
 }
 
 const PROVIDER_LABELS: Record<string, string> = {
-  gemini: "Gemini 4 Hydrogen API",
-  antigravity: "Google Antigravity (Gemini 4 Hydrogen)",
+  gemini: "Gemini API",
+  antigravity: "Google Antigravity",
+  "claude-cli": "Claude Code CLI",
+  "codex-cli": "OpenAI Codex CLI",
 };
 
 function formatProviderLabel(llmProvider?: string): string {

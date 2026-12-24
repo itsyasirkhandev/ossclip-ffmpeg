@@ -27,6 +27,23 @@ What it does:
 
 ---
 
+## 1.5 Launch Full Coding-CLI Agent Mode (`--agent`)
+
+When running `clipyk` from your own terminal, you can hand the **entire** editorial, custom AI graphics, `--no-llm` render, and post-render audit workflow to your installed coding CLI (`agy`, `claude`, `codex`, or `gemini`) so it uses your active subscription's latest model with zero hardcoded model slugs:
+
+```sh
+ve produce input.mp4 --produce --intent "Explain our new architecture" --agent auto
+# Or target a specific coding CLI:
+ve produce input.mp4 --produce --agent antigravity
+ve produce input.mp4 --produce --agent claude-code
+ve produce input.mp4 --produce --agent codex
+ve produce input.mp4 --produce --agent gemini-cli
+# Stage BRIEF.json + PROMPT.md and print the command without spawning:
+ve produce input.mp4 --produce --agent auto --agent-prompt-only
+```
+
+---
+
 ## 2. Agent-as-the-LLM (`--no-llm` Deterministic Pipeline)
 
 Never pass `--produce`, `--choreograph-captions` (alone), or `--screen-taste` without `--no-llm` when no external LLM key/CLI is configured. Instead, run deterministic CLI steps and supply agent-authored JSON files:

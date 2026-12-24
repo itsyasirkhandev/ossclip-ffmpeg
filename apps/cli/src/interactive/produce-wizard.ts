@@ -1,14 +1,18 @@
 import { basename, dirname, extname, resolve } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import {
-  GEMINI_FLASH_LITE_MODEL,
-  GEMINI_HYDROGEN_MODEL,
+  CLI_DEFAULT_MODEL,
   ResolutionChoiceSchema,
+  discoverProviderModels,
   loadConfig,
   loadLutLibrary,
   saveConfigPatch,
+  type AgentCliName,
+  type LlmEffort,
+  type ProviderName,
   type ResolutionChoice,
 } from "@clipyk/core";
+import { agentCliCatalog, detectInstalledAgentClis } from "../agent-runner";
 import { hasAudioStream, probeVideoDimensions } from "../media";
 import { artifactPath } from "../paths";
 import { defaultOutPath } from "../produce";
@@ -302,6 +306,127 @@ async function promptRedactionFollowups(extras: ProduceExtras): Promise<void> {
   }
 }
 
+async function promptAgentExtra(): Promise<AgentCliName> {
+  const installedIds = new Set(detectInstalledAgentClis().map((c) => c.id));
+  const catalog = agentCliCatalog();
+  return unwrap<AgentCliName>(
+    await select({
+      message: "Coding CLI for full workflow",
+      initialValue: "auto",
+      options: [
+        {
+          value: "auto" as const,
+          label: "auto",
+          hint:
+            installedIds.size > 0
+              ? `detected: ${[...installedIds].join(", ")}`
+              : "auto-detect installed coding CLI on PATH",
+        },
+        ...catalog.map((cli) => ({
+          value: cli.id,
+          label: cli.label,
+          hint: installedIds.has(cli.id)
+            ? "installed · uses your active subscription & latest model"
+            : `not on PATH (${cli.installHint})`,
+        })),
+      ],
+    }),
+  );
+}
+
+async function promptEffortLevel(levels: readonly LlmEffort[]): Promise<LlmEffort | undefined> {
+  const effortChoice = unwrap<LlmEffort | "default">(
+    await select({
+      message: "Reasoning effort",
+      initialValue: "default",
+      options: [
+        { value: "default" as const, label: "default", hint: "let the provider decide" },
+        ...levels.map((level) => ({ value: level, label: level })),
+      ],
+    }),
+  );
+  return effortChoice === "default" ? undefined : effortChoice;
+}
+
+async function promptCustomModelSlug(): Promise<string> {
+  return unwrap<string>(
+    await text({
+      message: "Model ID or alias",
+      placeholder: "e.g. gemini-4-neon, opus, gpt-6.2-sol",
+      validate: (v) => (v?.trim() ? undefined : "a model ID is required"),
+    }),
+  ).trim();
+}
+
+function buildModelSelectOptions(catalog: Awaited<ReturnType<typeof discoverProviderModels>>) {
+  const options = catalog.models.map((m) => ({ value: m.id, label: m.label, hint: m.hint }));
+  if (catalog.defaultOption.id === CLI_DEFAULT_MODEL) {
+    options.unshift({
+      value: CLI_DEFAULT_MODEL,
+      label: catalog.defaultOption.label,
+      hint: catalog.defaultOption.hint,
+    });
+  }
+  options.push({
+    value: CUSTOM_MODEL,
+    label: "Custom model slug…",
+    hint: "type any newer model ID supported by your subscription or API",
+  });
+  return options;
+}
+
+async function promptLlmModelAndEffort(
+  provider: ProviderName,
+  extras: ProduceExtras,
+): Promise<void> {
+  if (provider === "mock") return;
+  const catalog = await discoverProviderModels(provider);
+  const planLabel = catalog.detectedPlan ? ` (${catalog.detectedPlan})` : "";
+  const chosen = unwrap<string>(
+    await select({
+      message: `Model for ${provider}${planLabel}`,
+      initialValue: catalog.defaultOption.id,
+      options: buildModelSelectOptions(catalog),
+    }),
+  );
+  const selectedModel = chosen === CUSTOM_MODEL ? await promptCustomModelSlug() : chosen;
+  if (selectedModel !== CLI_DEFAULT_MODEL) extras.llmModel = selectedModel;
+  const matched = [catalog.defaultOption, ...catalog.models].find((m) => m.id === selectedModel);
+  if (matched?.effortLevels?.length) {
+    extras.llmEffort = await promptEffortLevel(matched.effortLevels);
+  }
+}
+
+async function promptLlmExtra(extras: ProduceExtras): Promise<void> {
+  const provider = unwrap<ProviderName>(
+    await select({
+      message: "LLM provider",
+      options: [
+        {
+          value: "antigravity" as const,
+          label: "antigravity",
+          hint: "your logged-in Google Antigravity (agy), no API charges",
+        },
+        {
+          value: "claude-cli" as const,
+          label: "claude-cli",
+          hint: "your logged-in Claude Code (Pro/Max/Ultra), no API charges",
+        },
+        {
+          value: "codex-cli" as const,
+          label: "codex-cli",
+          hint: "your logged-in OpenAI Codex CLI (ChatGPT subscription), no API charges",
+        },
+        { value: "claude" as const, label: "claude", hint: "needs ANTHROPIC_API_KEY" },
+        { value: "gemini" as const, label: "gemini", hint: "needs GEMINI_API_KEY" },
+        { value: "mock" as const, label: "mock", hint: "no LLM at all" },
+      ],
+    }),
+  );
+  extras.llm = provider;
+  await promptLlmModelAndEffort(provider, extras);
+}
+
 async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras): Promise<void> {
   if (chosen.has("screenTaste")) {
     extras.instructions = await promptTrimmedOptional(
@@ -322,52 +447,8 @@ async function promptSfxAndLlmExtras(chosen: Set<string>, extras: ProduceExtras)
       }),
     ) as ProduceExtras["sfx"];
   }
-  if (chosen.has("llm")) {
-    extras.llm = unwrap(
-      await select({
-        message: "LLM provider",
-        options: [
-          {
-            value: "antigravity",
-            label: "antigravity",
-            hint: "your logged-in Google Antigravity (agy), no API charges",
-          },
-          {
-            value: "claude-cli",
-            label: "claude-cli",
-            hint: "your logged-in Claude Code, no API charges",
-          },
-          { value: "claude", label: "claude", hint: "needs ANTHROPIC_API_KEY" },
-          { value: "gemini", label: "gemini", hint: "needs GEMINI_API_KEY" },
-          { value: "mock", label: "mock", hint: "no LLM at all" },
-        ],
-      }),
-    ) as ProduceExtras["llm"];
-    if (extras.llm === "gemini") {
-      const geminiModel = unwrap<string>(
-        await select({
-          message: "Gemini model",
-          initialValue: GEMINI_HYDROGEN_MODEL,
-          options: [
-            {
-              value: GEMINI_HYDROGEN_MODEL,
-              label: "Gemini 4 Hydrogen (low reasoning)",
-              hint: "default · 5 RPM / 250K TPM / 20 RPD · fallback to 3.5 Flash Lite",
-            },
-            {
-              value: GEMINI_FLASH_LITE_MODEL,
-              label: "Gemini 3.5 Flash Lite",
-              hint: "15 RPM / 250K TPM / 500 RPD",
-            },
-          ],
-        }),
-      );
-      extras.llmModel = geminiModel;
-      if (geminiModel === GEMINI_HYDROGEN_MODEL) {
-        extras.llmEffort = "low";
-      }
-    }
-  }
+  if (chosen.has("agent")) extras.agent = await promptAgentExtra();
+  if (chosen.has("llm")) await promptLlmExtra(extras);
 }
 
 async function promptCoverExtras(outPath: string, extras: ProduceExtras): Promise<void> {

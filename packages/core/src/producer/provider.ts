@@ -1,4 +1,4 @@
-import type { z } from "zod/v4";
+import { z } from "zod/v4";
 import type { LlmUsage } from "./usage";
 
 /**
@@ -66,4 +66,29 @@ export abstract class DelegatingLlmProvider implements LlmProvider {
   abstract complete<T>(req: LlmCompleteRequest<T>): Promise<T>;
 }
 
-export type ProviderName = "claude" | "claude-cli" | "gemini" | "antigravity" | "mock";
+export const PROVIDER_NAMES = [
+  "antigravity",
+  "claude",
+  "claude-cli",
+  "codex-cli",
+  "gemini",
+  "mock",
+] as const;
+
+export const ProviderNameSchema = z.enum(PROVIDER_NAMES);
+export type ProviderName = z.infer<typeof ProviderNameSchema>;
+
+export const LLM_EFFORT_LEVELS = ["low", "medium", "high", "xhigh"] as const;
+export const LlmEffortSchema = z.enum(LLM_EFFORT_LEVELS);
+export type LlmEffort = z.infer<typeof LlmEffortSchema>;
+
+export const AGENT_CLI_NAMES = [
+  "auto",
+  "antigravity",
+  "claude-code",
+  "codex",
+  "gemini-cli",
+] as const;
+
+export const AgentCliNameSchema = z.enum(AGENT_CLI_NAMES);
+export type AgentCliName = z.infer<typeof AgentCliNameSchema>;

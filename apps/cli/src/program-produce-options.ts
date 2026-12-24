@@ -2,7 +2,10 @@ import { resolve } from "node:path";
 import { Command, InvalidArgumentError, Option } from "commander";
 import { z } from "zod/v4";
 import {
+  AgentCliNameSchema,
   AudioEnhancePresetSchema,
+  LlmEffortSchema,
+  ProviderNameSchema,
   CAPTION_THEME_IDS,
   COVER_STYLE_IDS,
   CaptionThemeIdSchema,
@@ -219,16 +222,17 @@ export function registerProduceOptions(cmd: Command): Command {
       // 2026-08-07); the drift test in llm-help.test.ts pins the agreement.
       // Order changed 2026-08: subscription CLIs beat ambient env keys
       // (FINDINGS §132, antigravity provider).
-      "antigravity | claude | claude-cli | gemini | mock. Default: antigravity if the agy " +
+      "antigravity | claude | claude-cli | codex-cli | gemini | mock. Default: antigravity if the agy " +
         "CLI is installed (your logged-in Google Antigravity, no API charges), else " +
-        "claude-cli if the claude CLI is installed (your logged-in Claude Code — Pro/Max " +
-        "subscription, no API charges), else gemini if GEMINI_API_KEY is set, else claude " +
+        "claude-cli if the claude CLI is installed (your logged-in Claude Code — Pro/Max/Ultra " +
+        "subscription, no API charges), else codex-cli if the codex CLI is installed (your logged-in " +
+        "OpenAI Codex CLI, no API charges), else gemini if GEMINI_API_KEY is set, else claude " +
         "if ANTHROPIC_API_KEY is set, else claude-cli",
     )
     .option("--llm-model <id>", "override the provider's default model")
     .option(
       "--llm-effort <level>",
-      "reasoning effort for antigravity or gemini hydrogen (low|medium|high)",
+      "reasoning effort for antigravity, codex-cli, or gemini (low|medium|high|xhigh)",
     )
     .option(
       "--llm-fast-model <id>",
@@ -242,6 +246,14 @@ export function registerProduceOptions(cmd: Command): Command {
     .option(
       "--no-llm",
       "disable all internal LLM calls (repair, producer, logo finder, scene-caption reconciliation)",
+    )
+    .option(
+      "--agent [tool]",
+      "run the full editorial, AI graphics, and --no-llm render workflow in your coding CLI (auto | antigravity | claude-code | codex | gemini-cli)",
+    )
+    .option(
+      "--agent-prompt-only",
+      "with --agent, stage BRIEF.json and PROMPT.md and print the launch command without spawning the coding CLI",
     )
     .option(
       "--screen-plan <path>",
@@ -564,11 +576,14 @@ function resolveAspectFlag(raw: unknown): "16:9" | "original" | "9:16" {
 function parseValidatedProduceEnums(opts: Record<string, any>) {
   return {
     cleanup: CleanupLevelSchema.parse(opts.cleanup),
-    provider:
-      typeof opts.llm === "string"
-        ? z.enum(["antigravity", "claude", "claude-cli", "gemini", "mock"]).parse(opts.llm)
-        : undefined,
-    llmEffort: opts.llmEffort ? z.enum(["low", "medium", "high"]).parse(opts.llmEffort) : undefined,
+    provider: typeof opts.llm === "string" ? ProviderNameSchema.parse(opts.llm) : undefined,
+    agent:
+      opts.agent === true
+        ? ("auto" as const)
+        : typeof opts.agent === "string"
+          ? AgentCliNameSchema.parse(opts.agent)
+          : undefined,
+    llmEffort: opts.llmEffort ? LlmEffortSchema.parse(opts.llmEffort) : undefined,
     forceComponent: opts.forceComponent
       ? SceneComponentIdSchema.parse(opts.forceComponent)
       : undefined,
@@ -620,6 +635,8 @@ export function parseProduceCommandOpts(
     libraryDir: opts.libraryDir !== undefined ? resolve(expandHome(opts.libraryDir)) : undefined,
     audioEnhance: opts.audioEnhance,
     provider: enums.provider,
+    agent: enums.agent,
+    agentPromptOnly: opts.agentPromptOnly === true ? true : undefined,
     llmModel: opts.llmModel,
     llmFastModel: opts.llmFastModel,
     llmEffort: enums.llmEffort,

@@ -1,4 +1,5 @@
 import type {
+  AgentCliName,
   AudioEnhancePreset,
   CaptionThemeId,
   CoverStyleId,
@@ -95,6 +96,8 @@ export interface ProduceExtras {
   /** core's ProviderName, not an inline union — a provider added there must
    * not be silently unofferable here (the pre-§132 union had already
    * drifted: it never listed "antigravity"). */
+  /** Coding-CLI full agent workflow (`--agent <tool>`). */
+  agent?: AgentCliName;
   llm?: ProviderName;
   llmModel?: string;
   llmEffort?: LlmEffort;
@@ -194,6 +197,7 @@ function appendRedactionAndOutputFlags(argv: string[], e: ProduceExtras): void {
   pushVal(argv, "--audience", e.audience);
   pushVal(argv, "--portrait", e.portrait);
   pushVal(argv, "--thumbnail-brief", e.thumbnailBrief);
+  pushVal(argv, "--agent", e.agent);
   pushVal(argv, "--llm", e.llm);
   pushVal(argv, "--llm-model", e.llmModel);
   pushVal(argv, "--llm-effort", e.llmEffort);
