@@ -53,7 +53,7 @@ Choose the lightest integration path that fits the topic and visual complexity:
 
 ### 2. Establish Visual Grammar
 
-Read the sibling [`developer-video-graphics` skill](../developer-video-graphics/SKILL.md) first for the full visual taste, obsidian-and-cobalt color system, state-driven dimming, benchmark morph, isometric 2.5D architecture, and anti-slop rules.
+Read the sibling [`developer-video-graphics` skill](../developer-video-graphics/SKILL.md) first for the full visual taste, obsidian-and-cobalt color system, state-driven dimming, speaker safe zones, typography, motion restraint, and anti-slop rules.
 
 - **Canvas & surface**: Deep dark background (`#090B10` to `#111622`) or an animated `drawMeshGradient` backdrop with subtle radial vignette or 1px grid lines (`rgba(255,255,255,0.04)`), reserving bright saturated accents for the active subject.
 - **Hierarchy**: One muted uppercase eyebrow/kicker, one crisp hero title, and tabular-aligned numbers so count-ups never jitter horizontally.
