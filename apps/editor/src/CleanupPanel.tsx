@@ -2,11 +2,7 @@ import React from "react";
 import { ModalShell } from "./ModalShell";
 import type { Segment } from "@clipyk/core/browser";
 import type { useEdits } from "./useEdits";
-import {
-  REMOVAL_REASON_COLOR,
-  REMOVAL_REASON_LABEL,
-  cleanupReasonSummaries,
-} from "./cleanup";
+import { REMOVAL_REASON_COLOR, REMOVAL_REASON_LABEL, cleanupReasonSummaries } from "./cleanup";
 
 export interface CleanupPanelProps {
   cutlist: readonly Segment[];
@@ -42,8 +38,8 @@ const CleanupReasonsSection: React.FC<{
               style={{ ...swatch, background: REMOVAL_REASON_COLOR[s.reason] }}
             />
             <span style={{ ...rowLabel, ...(enabled ? {} : { color: "var(--text-muted)" }) }}>
-              {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"}{" "}
-              · {s.seconds.toFixed(1)}s
+              {REMOVAL_REASON_LABEL[s.reason]}: {s.count} removal{s.count === 1 ? "" : "s"} ·{" "}
+              {s.seconds.toFixed(1)}s
             </span>
             {enabled ? null : (
               <span data-testid={`cleanup-declined-${s.reason}`} style={declinedNote}>
@@ -65,8 +61,8 @@ const CleanupDismissedSection: React.FC<{
   return (
     <div style={{ marginTop: 16 }}>
       <div style={{ ...subtitleRest, marginBottom: 6 }}>
-        Dismissed markers treat the material as ordinary footage. Restore one to bring
-        the proposal and its marker back.
+        Dismissed markers treat the material as ordinary footage. Restore one to bring the proposal
+        and its marker back.
       </div>
       {dismissed.map((d) => (
         <div
@@ -102,10 +98,10 @@ export const CleanupPanel: React.FC<CleanupPanelProps> = ({ cutlist, edits, onCl
       title="Cleanup"
       subtitle={
         <>
-          What produce removed, by reason. Untick a category to keep it. The preview plays
-          your choice immediately and the next render applies it. Click a marker above the
-          timeline to keep an individual removal, or right-click it to mark the
-          classification wrong (&quot;not a retake&quot;).
+          What produce removed, by reason. Untick a category to keep it. The preview plays your
+          choice immediately and the next render applies it. Click a marker above the timeline to
+          keep an individual removal, or right-click it to mark the classification wrong (&quot;not
+          a retake&quot;).
         </>
       }
       testId="cleanup-modal"

@@ -91,7 +91,11 @@ function rectContainsPoint(r: DOMRect, x: number, y: number): boolean {
   return r.width > 0 && r.height > 0 && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
 
-export function findRedactionAt(stage: HTMLElement, clientX: number, clientY: number): string | null {
+export function findRedactionAt(
+  stage: HTMLElement,
+  clientX: number,
+  clientY: number,
+): string | null {
   if (clientY >= stage.getBoundingClientRect().bottom - PLAYER_CONTROLS_STRIP_PX) return null;
   const nodes = stage.querySelectorAll<HTMLElement>("[data-redaction-id]");
   for (let i = nodes.length - 1; i >= 0; i--) {
@@ -103,25 +107,32 @@ export function findRedactionAt(stage: HTMLElement, clientX: number, clientY: nu
   return null;
 }
 
+const BOX_HANDLE_DELTAS: Readonly<Record<BoxHandle, readonly [number, number, number, number]>> = {
+  move: [1, 1, 0, 0],
+  nw: [1, 1, -1, -1],
+  n: [0, 1, 0, -1],
+  ne: [0, 1, 1, -1],
+  e: [0, 0, 1, 0],
+  se: [0, 0, 1, 1],
+  s: [0, 0, 0, 1],
+  sw: [1, 0, -1, 1],
+  w: [1, 0, -1, 0],
+};
+
 /** One resize/move step, in frame fractions. */
-export function applyBoxHandle(start: GraphicRect, handle: BoxHandle, fdx: number, fdy: number): GraphicRect {
-  const r = { ...start };
-  if (handle === "move") {
-    r.x += fdx;
-    r.y += fdy;
-    return r;
-  }
-  if (handle.includes("w")) {
-    r.x += fdx;
-    r.w -= fdx;
-  }
-  if (handle.includes("e")) r.w += fdx;
-  if (handle.includes("n")) {
-    r.y += fdy;
-    r.h -= fdy;
-  }
-  if (handle.includes("s")) r.h += fdy;
-  return r;
+export function applyBoxHandle(
+  start: GraphicRect,
+  handle: BoxHandle,
+  fdx: number,
+  fdy: number,
+): GraphicRect {
+  const [mx, my, mw, mh] = BOX_HANDLE_DELTAS[handle];
+  return {
+    x: start.x + mx * fdx,
+    y: start.y + my * fdy,
+    w: start.w + mw * fdx,
+    h: start.h + mh * fdy,
+  };
 }
 
 /**
@@ -278,7 +289,6 @@ export const moveEdgeBase: React.CSSProperties = {
   zIndex: 5,
 };
 
-
 export const EMPTY_REDACTIONS: Redaction[] = [];
 export const IDENTITY_FROM_LIVE = (sec: number): number => sec;
 export const ALWAYS_TRUE = (): boolean => true;
@@ -362,4 +372,3 @@ export type CaptionEditState = {
 };
 
 export type CanvasBoxFn = () => { left: number; top: number; w: number; h: number } | null;
-

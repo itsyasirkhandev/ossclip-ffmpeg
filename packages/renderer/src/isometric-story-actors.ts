@@ -81,21 +81,50 @@ function drawIsoBox(
   const x1 = x0 + dx;
   const y1 = y0 + dy;
   const z1 = z0 + dz;
-  const faces: readonly { readonly pts: readonly (readonly [number, number, number])[]; readonly fill: string }[] = [
-    { pts: [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], fill: leftCol },
-    { pts: [[x1, y0, z1], [x1, y1, z1], [x1, y1, z0], [x1, y0, z0]], fill: rightCol },
-    { pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], fill: topCol },
+  const faces: readonly {
+    readonly pts: readonly (readonly [number, number, number])[];
+    readonly fill: string;
+  }[] = [
+    {
+      pts: [
+        [x0, y1, z1],
+        [x1, y1, z1],
+        [x1, y1, z0],
+        [x0, y1, z0],
+      ],
+      fill: leftCol,
+    },
+    {
+      pts: [
+        [x1, y0, z1],
+        [x1, y1, z1],
+        [x1, y1, z0],
+        [x1, y0, z0],
+      ],
+      fill: rightCol,
+    },
+    {
+      pts: [
+        [x0, y0, z1],
+        [x1, y0, z1],
+        [x1, y1, z1],
+        [x0, y1, z1],
+      ],
+      fill: topCol,
+    },
   ];
   for (const face of faces) {
-    drawPolygonPath(ctx, face.pts.map(([x, y, z]) => iso(x, y, z, ox, oy)), face.fill, strokeCol, lineWidth);
+    drawPolygonPath(
+      ctx,
+      face.pts.map(([x, y, z]) => iso(x, y, z, ox, oy)),
+      face.fill,
+      strokeCol,
+      lineWidth,
+    );
   }
 }
 
-export function drawPhoneHandsetArc(
-  ctx: SKRSContext2D,
-  offsetY: number,
-  radius: number,
-): void {
+export function drawPhoneHandsetArc(ctx: SKRSContext2D, offsetY: number, radius: number): void {
   ctx.save();
   ctx.rotate(-Math.PI / 4);
   ctx.strokeStyle = "#ffffff";
@@ -178,8 +207,16 @@ function resolveServerPalette(accent: IsometricAccent, active: number): ServerPa
   const isRed = accent === "red" || accent === "coral";
   const amount = active > 0.01 ? active : 0;
   const targets: readonly [RgbTuple, RgbTuple, RgbTuple] = isRed
-    ? [[60, 26, 38], [44, 18, 28], [31, 13, 20]]
-    : [[28, 43, 74], [21, 33, 58], [15, 24, 43]];
+    ? [
+        [60, 26, 38],
+        [44, 18, 28],
+        [31, 13, 20],
+      ]
+    : [
+        [28, 43, 74],
+        [21, 33, 58],
+        [15, 24, 43],
+      ];
 
   return {
     topCol: mixRgb([34, 38, 50], targets[0], amount),
@@ -406,12 +443,7 @@ export function drawStoryCaller(ctx: SKRSContext2D, cx: number, cy: number, t: n
   ctx.restore();
 }
 
-function drawPaperSheetLines(
-  ctx: SKRSContext2D,
-  w: number,
-  d: number,
-  zText: number,
-): void {
+function drawPaperSheetLines(ctx: SKRSContext2D, w: number, d: number, zText: number): void {
   ctx.strokeStyle = "rgba(51, 65, 85, 0.55)";
   ctx.lineWidth = 1.4;
   for (let line = 0; line < 5; line += 1) {
@@ -473,7 +505,12 @@ export function drawStoryPaperStack(
   ctx.restore();
 }
 
-export function drawStoryDatabase(ctx: SKRSContext2D, cx: number, cy: number, active: number): void {
+export function drawStoryDatabase(
+  ctx: SKRSContext2D,
+  cx: number,
+  cy: number,
+  active: number,
+): void {
   ctx.save();
   ctx.translate(cx, cy);
 

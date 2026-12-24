@@ -27,10 +27,7 @@ export const DEFAULT_CAPTION_ANCHOR = 0.76;
 const MIN_HOOK_BAND_H = 0.14;
 
 /** The size a line renders at: an explicit prop wins outright, else the frame default. */
-export function resolveCaptionFontSize(
-  fontSizePx: number | undefined,
-  frame: FrameSize,
-): number {
+export function resolveCaptionFontSize(fontSizePx: number | undefined, frame: FrameSize): number {
   return fontSizePx ?? captionFontSizeFor(frame);
 }
 
@@ -43,16 +40,12 @@ export function captionTypography(theme: Theme | undefined): {
   color: string;
 } {
   return {
-    fontFamily:
-      theme?.fontDisplay ?? "'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif",
+    fontFamily: theme?.fontDisplay ?? "'Inter', 'Helvetica Neue', 'Arial Black', Arial, sans-serif",
     color: theme?.fg ?? "white",
   };
 }
 
-export function captionFontFamilyFor(
-  direction: "rtl" | "ltr",
-  baseFontFamily: string,
-): string {
+export function captionFontFamilyFor(direction: "rtl" | "ltr", baseFontFamily: string): string {
   return direction === "rtl" ? `'${NASTALIQ_FONT_NAME}', ${baseFontFamily}` : baseFontFamily;
 }
 
@@ -105,9 +98,7 @@ export function resolveChoreographedAnchor(
     if (upper) return clampAnchor((upper.start + upper.end) / 2);
   }
 
-  const lower = bands.find(
-    (b) => b.start >= head.end - 1e-4 && b.end - b.start >= MIN_HOOK_BAND_H,
-  );
+  const lower = bands.find((b) => b.start >= head.end - 1e-4 && b.end - b.start >= MIN_HOOK_BAND_H);
   return lower ? clampAnchor((lower.start + lower.end) / 2) : null;
 }
 
@@ -197,7 +188,10 @@ export interface CaptionGeometryOpts {
   watermark?: boolean;
 }
 
-function captionBlockExtent(line: CaptionLine, opts: CaptionGeometryOpts): { top: number; bottom: number } {
+function captionBlockExtent(
+  line: CaptionLine,
+  opts: CaptionGeometryOpts,
+): { top: number; bottom: number } {
   const { frame } = opts;
   const { anchor, scale } = captionAnchorForLine(
     opts.cues ?? [],

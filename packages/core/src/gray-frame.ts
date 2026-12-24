@@ -15,14 +15,22 @@ export interface ExtractGrayFrameOptions {
  */
 export async function extractGrayFrame(opts: ExtractGrayFrameOptions): Promise<Uint8Array> {
   await run(opts.ffmpegPath, [
-    "-v", "error",
-    "-ss", opts.timeSec.toFixed(3),
-    "-i", opts.videoPath,
-    "-frames:v", "1",
-    "-vf", opts.vf,
-    "-pix_fmt", "gray",
-    "-f", "rawvideo",
-    "-y", opts.framePath,
+    "-v",
+    "error",
+    "-ss",
+    opts.timeSec.toFixed(3),
+    "-i",
+    opts.videoPath,
+    "-frames:v",
+    "1",
+    "-vf",
+    opts.vf,
+    "-pix_fmt",
+    "gray",
+    "-f",
+    "rawvideo",
+    "-y",
+    opts.framePath,
   ]);
   const pixels = new Uint8Array(await readFile(opts.framePath));
   await unlink(opts.framePath).catch(() => {});

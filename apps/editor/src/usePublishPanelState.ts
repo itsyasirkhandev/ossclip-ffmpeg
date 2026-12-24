@@ -93,9 +93,7 @@ function buildPublishPayload(args: {
   return body;
 }
 
-function pollPublishProgress(
-  setProgress: (p: PublishProgressInfo | null) => void,
-): () => void {
+function pollPublishProgress(setProgress: (p: PublishProgressInfo | null) => void): () => void {
   let active = true;
   const tick = (): void => {
     void fetchJsonResponse<{ progress?: PublishProgressInfo | null }>("/api/publish/progress")
@@ -120,18 +118,31 @@ function derivePublishView(
   sent: PublishReceiptInfo | null,
 ) {
   const integrations = info?.integrations ?? [];
-  const pickedIds = Object.entries(selected).filter(([, on]) => on).map(([id]) => id);
+  const pickedIds = Object.entries(selected)
+    .filter(([, on]) => on)
+    .map(([id]) => id);
   const capById: Record<string, number | null> = Object.fromEntries(
     integrations.map((i) => [i.id, i.durationCapSec ?? null]),
   );
   const groups = groupByNetwork(
     integrations.map((i) => ({ ...i, caption: captions[i.id] ?? i.caption })),
   );
-  const youtubePicked = integrations.some((i) => i.provider === "youtube" && selected[i.id] === true);
+  const youtubePicked = integrations.some(
+    (i) => i.provider === "youtube" && selected[i.id] === true,
+  );
   const schedule = scheduleIso(scheduleLocal);
   const scheduleInvalid = scheduleLocal.trim().length > 0 && schedule === null;
   const receipt = sent ?? info?.receipt ?? null;
-  return { pickedIds, capById, groups, youtubePicked, schedule, scheduleInvalid, hasReceipt: receipt !== null, receipt };
+  return {
+    pickedIds,
+    capById,
+    groups,
+    youtubePicked,
+    schedule,
+    scheduleInvalid,
+    hasReceipt: receipt !== null,
+    receipt,
+  };
 }
 
 function usePublishFormFields() {
@@ -143,8 +154,19 @@ function usePublishFormFields() {
   const [youtubePrivacy, setYoutubePrivacy] = useState<PanelYoutubePrivacy>("private");
   const scheduleRef = useRef<HTMLInputElement>(null);
   return {
-    info, setInfo, loadError, setLoadError, selected, setSelected, captions, setCaptions,
-    scheduleLocal, setScheduleLocal, youtubePrivacy, setYoutubePrivacy, scheduleRef,
+    info,
+    setInfo,
+    loadError,
+    setLoadError,
+    selected,
+    setSelected,
+    captions,
+    setCaptions,
+    scheduleLocal,
+    setScheduleLocal,
+    youtubePrivacy,
+    setYoutubePrivacy,
+    scheduleRef,
   };
 }
 
@@ -158,8 +180,20 @@ function usePublishSendState() {
   const [genUsage, setGenUsage] = useState<string | null>(null);
   useEffect(() => (busy ? pollPublishProgress(setProgress) : undefined), [busy]);
   return {
-    busy, setBusy, progress, setProgress, sendError, setSendError, sent, setSent,
-    genBusy, setGenBusy, genError, setGenError, genUsage, setGenUsage,
+    busy,
+    setBusy,
+    progress,
+    setProgress,
+    sendError,
+    setSendError,
+    sent,
+    setSent,
+    genBusy,
+    setGenBusy,
+    genError,
+    setGenError,
+    genUsage,
+    setGenUsage,
   };
 }
 
@@ -171,8 +205,18 @@ function usePublishRegenState() {
   const [batchInstruction, setBatchInstruction] = useState("");
   const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
   return {
-    regenInstruction, setRegenInstruction, regenBusy, setRegenBusy, regenResult, setRegenResult,
-    notesOpen, setNotesOpen, batchInstruction, setBatchInstruction, batchProgress, setBatchProgress,
+    regenInstruction,
+    setRegenInstruction,
+    regenBusy,
+    setRegenBusy,
+    regenResult,
+    setRegenResult,
+    notesOpen,
+    setNotesOpen,
+    batchInstruction,
+    setBatchInstruction,
+    batchProgress,
+    setBatchProgress,
   };
 }
 
@@ -218,7 +262,11 @@ async function runRegenerateBatch(args: {
         chain.then(async () => {
           const ids = group.channels.map((c) => c.id);
           const perNetwork = (args.regenInstruction[group.network] ?? "").trim();
-          args.setBatchProgress({ network: group.network, index: i + 1, total: args.targets.length });
+          args.setBatchProgress({
+            network: group.network,
+            index: i + 1,
+            total: args.targets.length,
+          });
           args.setRegenBusy(group.network);
           await runRegenerateOne(
             group.network,
@@ -298,11 +346,18 @@ export function usePublishPanelState() {
   const send = usePublishSendState();
   const regen = usePublishRegenState();
   const load = useCallback(
-    (signal?: AbortSignal) => loadPublishState(signal, form.setInfo, form.setCaptions, form.setLoadError),
+    (signal?: AbortSignal) =>
+      loadPublishState(signal, form.setInfo, form.setCaptions, form.setLoadError),
     [form.setInfo, form.setCaptions, form.setLoadError],
   );
   useEffect(() => runAbortableEffect(load), [load]);
-  const derived = derivePublishView(form.info, form.selected, form.captions, form.scheduleLocal, send.sent);
+  const derived = derivePublishView(
+    form.info,
+    form.selected,
+    form.captions,
+    form.scheduleLocal,
+    send.sent,
+  );
 
   const onPublish = (): Promise<void> =>
     executePublish(
@@ -317,12 +372,24 @@ export function usePublishPanelState() {
       send,
     );
 
-  const onRegenerate = async (network: string, ids: string[], currentCaption: string): Promise<void> => {
+  const onRegenerate = async (
+    network: string,
+    ids: string[],
+    currentCaption: string,
+  ): Promise<void> => {
     const instruction = (regen.regenInstruction[network] ?? "").trim();
     if (instruction.length === 0) return;
     regen.setRegenBusy(network);
     try {
-      await runRegenerateOne(network, ids, currentCaption, instruction, form.setCaptions, regen.setRegenResult, regen.setNotesOpen);
+      await runRegenerateOne(
+        network,
+        ids,
+        currentCaption,
+        instruction,
+        form.setCaptions,
+        regen.setRegenResult,
+        regen.setNotesOpen,
+      );
     } finally {
       regen.setRegenBusy(null);
     }
@@ -330,19 +397,33 @@ export function usePublishPanelState() {
 
   const onRegenerateAll = async (): Promise<void> => {
     const shared = regen.batchInstruction.trim();
-    const targets = derived.groups.filter((g) => g.channels.some((c) => form.selected[c.id] === true));
+    const targets = derived.groups.filter((g) =>
+      g.channels.some((c) => form.selected[c.id] === true),
+    );
     if (shared.length === 0 || targets.length === 0) return;
     await runRegenerateBatch({
-      shared, targets, regenInstruction: regen.regenInstruction, captions: form.captions,
-      setBatchProgress: regen.setBatchProgress, setRegenBusy: regen.setRegenBusy,
-      setCaptions: form.setCaptions, setRegenResult: regen.setRegenResult, setNotesOpen: regen.setNotesOpen,
+      shared,
+      targets,
+      regenInstruction: regen.regenInstruction,
+      captions: form.captions,
+      setBatchProgress: regen.setBatchProgress,
+      setRegenBusy: regen.setRegenBusy,
+      setCaptions: form.setCaptions,
+      setRegenResult: regen.setRegenResult,
+      setNotesOpen: regen.setNotesOpen,
     });
   };
 
   const onGeneratePack = (): Promise<void> => executeGeneratePack(send, load);
 
-  return { ...form, ...send, ...regen, ...derived, onPublish, onRegenerate, onRegenerateAll, onGeneratePack };
+  return {
+    ...form,
+    ...send,
+    ...regen,
+    ...derived,
+    onPublish,
+    onRegenerate,
+    onRegenerateAll,
+    onGeneratePack,
+  };
 }
-
-
-

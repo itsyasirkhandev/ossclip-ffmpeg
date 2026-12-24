@@ -358,7 +358,9 @@ export function extractImageBytes(response: unknown): Uint8Array {
   const candidates = (response as { candidates?: unknown })?.candidates;
   if (Array.isArray(candidates)) {
     for (const candidate of candidates) {
-      const data = findInlineDataInParts((candidate as { content?: { parts?: unknown } })?.content?.parts);
+      const data = findInlineDataInParts(
+        (candidate as { content?: { parts?: unknown } })?.content?.parts,
+      );
       if (data !== null) return new Uint8Array(Buffer.from(data, "base64"));
     }
   }

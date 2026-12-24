@@ -47,7 +47,9 @@ export async function applyScreenPlanAndChapters(args: {
     );
   }
   if (args.chaptersPath) {
-    const chaptersDoc = ChaptersFileSchema.parse(JSON.parse(await readFile(args.chaptersPath, "utf8")));
+    const chaptersDoc = ChaptersFileSchema.parse(
+      JSON.parse(await readFile(args.chaptersPath, "utf8")),
+    );
     const validation = validateYouTubeChapters(chaptersDoc.chapters);
     for (const w of validation.warnings) console.log(`  ⚠ chapters: ${w}`);
     const chaptersOut = `${args.outPath.replace(/\.[^.]+$/, "")}.chapters.txt`;

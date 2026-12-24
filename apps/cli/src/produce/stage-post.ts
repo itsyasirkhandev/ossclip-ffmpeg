@@ -52,7 +52,6 @@ import { readApprovedYoutubePack, thumbnailStep } from "./thumbnail-step";
 import type { MediaTools, ProduceOptions, ProduceResult } from "./types";
 import { resolveCoverStyle } from "./flag-resolvers";
 
-
 export interface CoverRenderStageArgs {
   opts: ProduceOptions;
   cfg: ReturnType<typeof loadConfig>;
@@ -137,12 +136,29 @@ async function extractAndRenderPickedCover(
   const scale = `scale=${frame.width}:${frame.height}:force_original_aspect_ratio=increase,crop=${frame.width}:${frame.height}`;
   const vf = cropVf ? `${cropVf},${scale}` : scale;
   await run(cfg.ffmpegPath, [
-    "-v", "error", "-ss", pick.timeSec.toFixed(3), "-i", input, "-frames:v", "1", "-vf", vf, "-y", join(work, frameName),
+    "-v",
+    "error",
+    "-ss",
+    pick.timeSec.toFixed(3),
+    "-i",
+    input,
+    "-frames:v",
+    "1",
+    "-vf",
+    vf,
+    "-y",
+    join(work, frameName),
   ]);
   const coverPath = resolve(
     opts.coverPath !== undefined ? expandHome(opts.coverPath) : artifactPath(outPath, ".cover.jpg"),
   );
-  const bannerText = resolveCoverBannerForPick(cover, pick, heldCover, args.sourceTextRegions, frame);
+  const bannerText = resolveCoverBannerForPick(
+    cover,
+    pick,
+    heldCover,
+    args.sourceTextRegions,
+    frame,
+  );
   const coverStyle = resolveCoverStyle(opts.coverStyle, cfg.coverStyle);
   const coverRender = buildCoverRender({
     frameFileName: frameName,
@@ -157,7 +173,18 @@ async function extractAndRenderPickedCover(
   });
   await renderCover(coverRender.props, coverRender.opts);
   console.log(`✓ cover → ${coverPath}`);
-  await writeCoverProvenanceSafe(work, bannerText, heldCover.textSource, pick, frameName, input, cropVf, frame, coverPath, coverStyle);
+  await writeCoverProvenanceSafe(
+    work,
+    bannerText,
+    heldCover.textSource,
+    pick,
+    frameName,
+    input,
+    cropVf,
+    frame,
+    coverPath,
+    coverStyle,
+  );
 }
 
 async function resolveCoverPlan(args: CoverRenderStageArgs & { forceCover?: boolean }) {
@@ -207,12 +234,17 @@ function resolveCoverBannerForPick(
     );
     return "";
   }
-  const sourceTitled = regionsDuring(sourceTextRegions, pick.timeSec - 0.5, pick.timeSec + 0.5).length > 0;
+  const sourceTitled =
+    regionsDuring(sourceTextRegions, pick.timeSec - 0.5, pick.timeSec + 0.5).length > 0;
   console.log(
     `▸ cover from ${pick.timeSec.toFixed(1)}s (${pick.hasFace ? "face" : "no face"}, ` +
       `sharpness ${pick.sharpness.toFixed(0)})…`,
   );
-  const banner = coverBannerText({ text: heldCover.text, textSource: heldCover.textSource, sourceTitled });
+  const banner = coverBannerText({
+    text: heldCover.text,
+    textSource: heldCover.textSource,
+    sourceTitled,
+  });
   if (banner.note) console.log(banner.note);
   if (banner.text !== "" && pick.face) {
     const band = coverTextRect(pick.face, frame);
@@ -225,10 +257,23 @@ function resolveCoverBannerForPick(
 }
 
 async function resolveYoutubePack(args: PostRenderStageArgs): Promise<YoutubePack | undefined> {
-  const { work, provider, providerName, llmEffort, opts, audience, transcript, map, beatSheet, phases } = args;
+  const {
+    work,
+    provider,
+    providerName,
+    llmEffort,
+    opts,
+    audience,
+    transcript,
+    map,
+    beatSheet,
+    phases,
+  } = args;
   const approved = await readApprovedYoutubePack(work);
   if (approved) {
-    console.log(`▸ youtube: metadata from your edited pack (delete ${YOUTUBE_APPROVED_BASENAME} to regenerate)`);
+    console.log(
+      `▸ youtube: metadata from your edited pack (delete ${YOUTUBE_APPROVED_BASENAME} to regenerate)`,
+    );
     return approved;
   }
   if (!provider) {
@@ -268,7 +313,10 @@ async function resolveYoutubePack(args: PostRenderStageArgs): Promise<YoutubePac
       }),
     );
     const writer = actualProvider(provider.usage, "youtube_pack", providerName);
-    await writeFile(join(work, `youtube-${packKeyFor(writer)}.json`), JSON.stringify(pack, null, 2));
+    await writeFile(
+      join(work, `youtube-${packKeyFor(writer)}.json`),
+      JSON.stringify(pack, null, 2),
+    );
     return pack;
   } catch (err) {
     console.log(
@@ -330,7 +378,9 @@ async function runYoutubeAndThumbnailOutputs(
     audience: args.audience,
     brief: args.thumbnailBrief,
     titleAngle: packTitle,
-    transcriptWords: args.transcript.words.filter((w) => args.map.mapWord(w) !== null).map((w) => w.text),
+    transcriptWords: args.transcript.words
+      .filter((w) => args.map.mapWord(w) !== null)
+      .map((w) => w.text),
     time: (fn) => args.phases.time("llm", fn),
   });
   await maybeRunThumbnailRetry(thumbnail, args.interactive, args.geminiKey, thumbnailModel);
@@ -350,7 +400,8 @@ export async function runPostRenderStage(args: PostRenderStageArgs): Promise<Pro
     const renderMs = phases.timings().render;
     printProductionCompleteBanner({
       outPath,
-      coverPath: opts.cover === true ? opts.coverPath ?? artifactPath(outPath, ".cover.jpg") : undefined,
+      coverPath:
+        opts.cover === true ? (opts.coverPath ?? artifactPath(outPath, ".cover.jpg")) : undefined,
       youtubePath: youtubeMdPath,
       thumbnailPath,
       sourceDurationSec: sourceDuration,

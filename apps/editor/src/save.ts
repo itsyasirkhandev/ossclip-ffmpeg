@@ -48,7 +48,7 @@ export function onSaveEffect(args: {
     args.onBlocked();
     return;
   }
-  void args.save().catch((err) =>
-    args.onSaveError(err instanceof Error ? err.message : String(err)),
-  );
+  void args
+    .save()
+    .catch((err) => args.onSaveError(err instanceof Error ? err.message : String(err)));
 }

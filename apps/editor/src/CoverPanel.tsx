@@ -101,7 +101,17 @@ const CoverFrameSection: React.FC<{
   onAtRawChange: (v: string) => void;
   onUsePlayhead: () => void;
   onToggleFrom: (next: CoverFrom) => void;
-}> = ({ atRaw, from, busy, clockNote, at, sourceOption, onAtRawChange, onUsePlayhead, onToggleFrom }) => (
+}> = ({
+  atRaw,
+  from,
+  busy,
+  clockNote,
+  at,
+  sourceOption,
+  onAtRawChange,
+  onUsePlayhead,
+  onToggleFrom,
+}) => (
   <div style={{ marginTop: 16 }}>
     <label htmlFor="cover-at-input" style={labelStyle}>
       Frame
@@ -270,7 +280,11 @@ async function runCoverApply(
   },
 ): Promise<void> {
   await runCoverMutation<{
-    ok?: boolean; provenance?: CoverProvenanceView; notes?: string[]; imageUrl?: string | null; error?: string;
+    ok?: boolean;
+    provenance?: CoverProvenanceView;
+    notes?: string[];
+    imageUrl?: string | null;
+    error?: string;
   }>("/api/cover/regenerate", body, "regenerate", setters, (resBody) => {
     setters.setImageUrl(resBody.imageUrl ?? null);
     setters.setPreviewUrl(null);
@@ -292,7 +306,10 @@ async function runCoverPreview(
   },
 ): Promise<void> {
   await runCoverMutation<{
-    ok?: boolean; notes?: string[]; previewImageUrl?: string; error?: string;
+    ok?: boolean;
+    notes?: string[];
+    previewImageUrl?: string;
+    error?: string;
   }>("/api/cover/preview", body, "preview", setters, (resBody) => {
     setters.setPreviewUrl(resBody.previewImageUrl ?? null);
   });
@@ -306,8 +323,18 @@ function useCoverActionState() {
   const [clockNote, setClockNote] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   return {
-    imageUrl, setImageUrl, busy, setBusy, applyError, setApplyError,
-    notes, setNotes, clockNote, setClockNote, previewUrl, setPreviewUrl,
+    imageUrl,
+    setImageUrl,
+    busy,
+    setBusy,
+    applyError,
+    setApplyError,
+    notes,
+    setNotes,
+    clockNote,
+    setClockNote,
+    previewUrl,
+    setPreviewUrl,
   };
 }
 
@@ -320,8 +347,18 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
   const [from, setFrom] = useState<CoverFrom>("final");
   const cutlistRef = useRef<Segment[]>([]);
   const {
-    imageUrl, setImageUrl, busy, setBusy, applyError, setApplyError,
-    notes, setNotes, clockNote, setClockNote, previewUrl, setPreviewUrl,
+    imageUrl,
+    setImageUrl,
+    busy,
+    setBusy,
+    applyError,
+    setApplyError,
+    notes,
+    setNotes,
+    clockNote,
+    setClockNote,
+    previewUrl,
+    setPreviewUrl,
   } = useCoverActionState();
 
   useEffect(() => {
@@ -358,7 +395,15 @@ function useCoverPanelState(playheadSec: () => PlayheadReading) {
 
   const onApply = (): Promise<void> =>
     at.ok
-      ? runCoverApply(requestBody(), { setBusy, setApplyError, setNotes, setImageUrl, setPreviewUrl, setInfo, setText })
+      ? runCoverApply(requestBody(), {
+          setBusy,
+          setApplyError,
+          setNotes,
+          setImageUrl,
+          setPreviewUrl,
+          setInfo,
+          setText,
+        })
       : Promise.resolve();
 
   const onPreview = (): Promise<void> =>
@@ -436,7 +481,9 @@ const CoverPanelFooter: React.FC<{
   return (
     <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
       <div style={footNote}>
-        {outPath ? `Writes ${outPath}. The video itself is untouched.` : "The video itself is untouched."}
+        {outPath
+          ? `Writes ${outPath}. The video itself is untouched.`
+          : "The video itself is untouched."}
       </div>
       <div style={{ display: "flex", gap: 8 }}>
         <button data-testid="cover-cancel-btn" style={ghostBtn} onClick={onClose}>
@@ -510,4 +557,3 @@ export const CoverPanel: React.FC<CoverPanelProps> = ({ onClose, playheadSec }) 
     </ModalShell>
   );
 };
-

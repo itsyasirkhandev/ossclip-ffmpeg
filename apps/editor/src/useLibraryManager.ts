@@ -1,10 +1,6 @@
 import type React from "react";
 import { useMemo, useState } from "react";
-import {
-  addLibraryOverlay,
-  deleteLibraryOverlay,
-  updateLibraryOverlay,
-} from "./overlayTrayApi";
+import { addLibraryOverlay, deleteLibraryOverlay, updateLibraryOverlay } from "./overlayTrayApi";
 import { filterLibrary, parseAliases, type LibraryEntryMeta } from "./overlayTrayModel";
 import { useMountedRef } from "./useNativeDialog";
 import {
@@ -81,7 +77,15 @@ function useManagerMutations(args: {
   bumpImageVersion: () => void;
   onItemUpdated?: (entryId: string) => void;
 }) {
-  const { setEntries, setError, setEditing, setConfirmDeleteId, setTab, bumpImageVersion, onItemUpdated } = args;
+  const {
+    setEntries,
+    setError,
+    setEditing,
+    setConfirmDeleteId,
+    setTab,
+    bumpImageVersion,
+    onItemUpdated,
+  } = args;
   const [busy, setBusy] = useState(false);
   const mounted = useMountedRef();
 
@@ -173,7 +177,10 @@ function useManagerMutations(args: {
   return { busy, commitEdit, commitDelete, commitCreate };
 }
 
-export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entryId: string) => void) {
+export function useLibraryManager(
+  previewDelayMs: number,
+  onItemUpdated?: (entryId: string) => void,
+) {
   const [tab, setTab] = useState<LibraryManagerTab>("browse");
   const [query, setQuery] = useState("");
   const [kindFilter, setKindFilter] = useState<LibraryKindFilter>("all");
@@ -186,7 +193,15 @@ export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entry
   const { library: entries, setLibrary: setEntries } = useOverlayLibraryData(setError);
   const form = useOverlayTrayFormState(undefined);
   const derived = useOverlayTrayDerived(form, entries, query, previewDelayMs);
-  const mut = useManagerMutations({ setEntries, setError, setEditing, setConfirmDeleteId, setTab, bumpImageVersion, onItemUpdated });
+  const mut = useManagerMutations({
+    setEntries,
+    setError,
+    setEditing,
+    setConfirmDeleteId,
+    setTab,
+    bumpImageVersion,
+    onItemUpdated,
+  });
   const handlers = createOverlaySourceHandlers(form, setError);
 
   const filtered = useMemo(() => {
@@ -202,17 +217,36 @@ export function useLibraryManager(previewDelayMs: number, onItemUpdated?: (entry
 
   const saveNewItem = () => {
     if (mut.busy || derived.preview.status !== "ok") return;
-    const source = { data: derived.preview.preview.data, mimeType: derived.preview.preview.mimeType };
+    const source = {
+      data: derived.preview.preview.data,
+      mimeType: derived.preview.preview.mimeType,
+    };
     mut.commitCreate(form.name, form.aliases, form.kind, source, form.reset);
   };
 
   return {
-    tab, setTab, query, setQuery, kindFilter, setKindFilter,
-    entries, filtered, editing, setEditing, confirmDeleteId, setConfirmDeleteId,
-    busy: mut.busy, error, imageVersion,
+    tab,
+    setTab,
+    query,
+    setQuery,
+    kindFilter,
+    setKindFilter,
+    entries,
+    filtered,
+    editing,
+    setEditing,
+    confirmDeleteId,
+    setConfirmDeleteId,
+    busy: mut.busy,
+    error,
+    imageVersion,
     startEdit,
-    saveEdit: () => { if (editing && !mut.busy) mut.commitEdit(editing); },
-    confirmDelete: (id: string) => { if (!mut.busy) mut.commitDelete(id, editing?.id ?? null); },
+    saveEdit: () => {
+      if (editing && !mut.busy) mut.commitEdit(editing);
+    },
+    confirmDelete: (id: string) => {
+      if (!mut.busy) mut.commitDelete(id, editing?.id ?? null);
+    },
     saveNewItem,
     add: buildAddModel(form, derived, handlers),
   };

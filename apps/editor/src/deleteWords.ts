@@ -85,9 +85,7 @@ function resolveDefaultTarget(
   preferred: DeleteWordsTarget | undefined,
   targets: readonly DeleteWordsTarget[],
 ): { defaultTarget?: DeleteWordsTarget } {
-  return preferred !== undefined && targets.includes(preferred)
-    ? { defaultTarget: preferred }
-    : {};
+  return preferred !== undefined && targets.includes(preferred) ? { defaultTarget: preferred } : {};
 }
 
 function planFromRuns(

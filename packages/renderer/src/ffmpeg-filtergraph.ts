@@ -67,6 +67,7 @@ interface SharedFinalizeParams {
   assFontsDir?: string | null;
   stageLayout?: FfmpegStageLayoutSpec;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
@@ -298,6 +299,7 @@ function finalizeWithPostStage(
     assPath: params.assPath,
     assFontsDir: params.assFontsDir,
     sceneGraphics: validSceneGraphics,
+    behindSpeakerMatte: params.behindSpeakerMatte,
     overlays: validOverlays,
     watermark: params.watermark,
     coverInVideo: params.coverInVideo,
@@ -528,6 +530,7 @@ export function buildFfmpegFilterGraph(params: {
   colorGradeLutPath?: string | null;
   stageLayout?: FfmpegStageLayoutSpec;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;

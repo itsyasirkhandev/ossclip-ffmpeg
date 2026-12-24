@@ -9,7 +9,10 @@ import { previousGraphicEndSec } from "./graphicEditorModel";
 import type { PlayerProductionProps } from "./appTypes";
 import type { AppState, LiveProduction } from "./useAppController";
 
-type RenderPreviewFn = (args: { cue: SceneCue; playerRef: React.RefObject<PlayerRef> }) => React.ReactNode;
+type RenderPreviewFn = (args: {
+  cue: SceneCue;
+  playerRef: React.RefObject<PlayerRef>;
+}) => React.ReactNode;
 
 const GraphicPreviewPlayer: React.FC<{
   cue: SceneCue;
@@ -81,7 +84,13 @@ const AddGraphicModalView: React.FC<{
       }
       onAdd={(component, save) => {
         const scenePatch = save.timing !== undefined ? { timing: save.timing } : undefined;
-        const id = s.edits.addAddedScene({ component, props: save.props, ...check.span, baseIds, scenePatch });
+        const id = s.edits.addAddedScene({
+          component,
+          props: save.props,
+          ...check.span,
+          baseIds,
+          scenePatch,
+        });
         s.selectScene({ sceneId: id, elementId: null });
         close(true);
       }}
@@ -130,7 +139,10 @@ const EditGraphicModalView: React.FC<{
   );
 };
 
-export const AppGraphicEditorHost: React.FC<{ s: AppState; live: LiveProduction }> = ({ s, live }) => {
+export const AppGraphicEditorHost: React.FC<{ s: AppState; live: LiveProduction }> = ({
+  s,
+  live,
+}) => {
   const { graphicModal, liveRetimed, graphicEditInput } = s;
   if (graphicModal === null || liveRetimed === null) return null;
   const previewBase = s.playerProps ?? live;

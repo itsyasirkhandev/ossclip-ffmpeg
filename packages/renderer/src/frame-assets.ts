@@ -76,7 +76,10 @@ function n(v: number): string {
 }
 
 function hex2(c: { r: number; g: number; b: number }): string {
-  const p = (v: number) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0");
+  const p = (v: number) =>
+    Math.max(0, Math.min(255, Math.round(v)))
+      .toString(16)
+      .padStart(2, "0");
   return `0x${p(c.r)}${p(c.g)}${p(c.b)}`;
 }
 
@@ -115,7 +118,13 @@ function resolveEffectiveRequest(req: FrameAssetRequest, publicDir: string): Fra
  * separator before quotes ever protect it, so no colon may appear in here —
  * which is also why there is no variable binding and `abs(X-…)` repeats.
  */
-function sdRoundedRect(cx: number, cy: number, halfW: number, halfH: number, radius: number): string {
+function sdRoundedRect(
+  cx: number,
+  cy: number,
+  halfW: number,
+  halfH: number,
+  radius: number,
+): string {
   const qx = `(abs(X-${n(cx)})-${n(halfW - radius)})`;
   const qy = `(abs(Y-${n(cy)})-${n(halfH - radius)})`;
   return `hypot(max(${qx},0),max(${qy},0))+min(max(${qx},${qy}),0)-${n(radius)}`;
@@ -128,7 +137,13 @@ function fillExpr(sd: string): string {
 
 /** Rounded rect covering the whole mask canvas (which IS the content box). */
 function maskArgs(g: FrameGeometry): string {
-  const sd = sdRoundedRect(g.content.width / 2, g.content.height / 2, g.content.width / 2, g.content.height / 2, g.radius);
+  const sd = sdRoundedRect(
+    g.content.width / 2,
+    g.content.height / 2,
+    g.content.width / 2,
+    g.content.height / 2,
+    g.radius,
+  );
   return `255*${fillExpr(sd)}`;
 }
 
@@ -205,7 +220,11 @@ function colorSource(hex: string, w: number, h: number): string {
   return `color=c=${hex}:s=${w}x${h},format=rgba`;
 }
 
-function writePngCommand(out: string, input: string, extraFilter?: string): { out: string; args: string[] } {
+function writePngCommand(
+  out: string,
+  input: string,
+  extraFilter?: string,
+): { out: string; args: string[] } {
   const chain = extraFilter ? `${input},${extraFilter}` : input;
   return { out, args: ["-v", "error", "-y", "-f", "lavfi", "-i", chain, "-frames:v", "1", out] };
 }
@@ -244,11 +263,15 @@ function buildImageBackgroundCommand(
   return {
     out: bgOut,
     args: [
-      "-v", "error", "-y",
-      "-i", isAbsolute(file) ? file : join(publicDir, file),
+      "-v",
+      "error",
+      "-y",
+      "-i",
+      isAbsolute(file) ? file : join(publicDir, file),
       "-vf",
       `scale=${g.width}:${g.height}:force_original_aspect_ratio=increase:flags=lanczos,crop=${g.width}:${g.height}`,
-      "-frames:v", "1",
+      "-frames:v",
+      "1",
       bgOut,
     ],
   };
@@ -282,14 +305,22 @@ function buildBackgroundCommand(
   }
 }
 
-function buildMaskCommand(g: FrameAssetRequest["geometry"], out: string): { out: string; args: string[] } {
+function buildMaskCommand(
+  g: FrameAssetRequest["geometry"],
+  out: string,
+): { out: string; args: string[] } {
   return {
     out,
     args: [
-      "-v", "error", "-y",
-      "-f", "lavfi",
-      "-i", `color=c=black:s=${g.content.width}x${g.content.height},format=gray,geq=lum='${maskArgs(g)}'`,
-      "-frames:v", "1",
+      "-v",
+      "error",
+      "-y",
+      "-f",
+      "lavfi",
+      "-i",
+      `color=c=black:s=${g.content.width}x${g.content.height},format=gray,geq=lum='${maskArgs(g)}'`,
+      "-frames:v",
+      "1",
       out,
     ],
   };
@@ -384,7 +415,10 @@ export async function ensureFrameAssets(
       child.on("error", rejectPromise);
       child.on("close", (code) => {
         if (code === 0) resolvePromise();
-        else rejectPromise(new Error(`frame asset failed (exit ${code}):\n${cmd.args.join(" ")}\n${err}`));
+        else
+          rejectPromise(
+            new Error(`frame asset failed (exit ${code}):\n${cmd.args.join(" ")}\n${err}`),
+          );
       });
     });
   }

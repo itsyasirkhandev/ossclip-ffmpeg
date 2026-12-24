@@ -38,7 +38,11 @@ function readPcmSamples(buf: Buffer, body: number, size: number): Int16Array {
 
 /** The pure half: a RIFF/WAVE buffer → its samples. */
 export function parseWav16Mono(buf: Buffer): Wav16Mono {
-  if (buf.length < 12 || buf.toString("ascii", 0, 4) !== "RIFF" || buf.toString("ascii", 8, 12) !== "WAVE") {
+  if (
+    buf.length < 12 ||
+    buf.toString("ascii", 0, 4) !== "RIFF" ||
+    buf.toString("ascii", 8, 12) !== "WAVE"
+  ) {
     throw new Error("not a RIFF/WAVE file");
   }
   let sampleRate: number | null = null;

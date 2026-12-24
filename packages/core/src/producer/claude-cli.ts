@@ -59,8 +59,6 @@ export class ClaudeCliProvider implements LlmProvider {
     private bin: string = process.env.CLIPYK_CLAUDE_BIN ?? "claude",
   ) {}
 
-
-
   private recordAttemptUsage(
     prompt: string,
     stdout: string,
@@ -203,7 +201,8 @@ function unwrapCliEnvelope(stdout: string): string {
   try {
     const envelope = JSON.parse(trimmed) as { result?: unknown; is_error?: boolean };
     if (envelope && typeof envelope.result === "string") {
-      if (envelope.is_error) throw new Error(`claude CLI errored: ${envelope.result.slice(0, 300)}`);
+      if (envelope.is_error)
+        throw new Error(`claude CLI errored: ${envelope.result.slice(0, 300)}`);
       return envelope.result;
     }
   } catch (err) {
@@ -216,6 +215,7 @@ export function extractJsonObject(text: string): string {
   const unfenced = text.replace(/```(?:json)?/g, "");
   const start = unfenced.indexOf("{");
   const end = unfenced.lastIndexOf("}");
-  if (start === -1 || end <= start) throw new Error(`no JSON object in reply: ${text.slice(0, 200)}`);
+  if (start === -1 || end <= start)
+    throw new Error(`no JSON object in reply: ${text.slice(0, 200)}`);
   return unfenced.slice(start, end + 1);
 }

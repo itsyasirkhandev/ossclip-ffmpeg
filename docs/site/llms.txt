@@ -149,3 +149,8 @@ Encoding note: On CPU-only machines, piping `@napi-rs/canvas` frames to FFmpeg `
 ## Contributing to the monorepo
 
 Only if modifying clipyk itself: requires Bun `>= 1.5`. Run `bun run test`, `bun run typecheck`, `bun run lint`, `bun run check:sync`, and `bun run format:check` before opening a PR. See `AGENTS.md` for the full change-impact and sync matrix.
+
+## Creator Shorts Layouts & Components
+- Layouts (11): full-bleed, video-top, pip-bubble, graphic-only, blurred-behind, lower-third, split-left, split-right, graphic-top (full-bleed top 56% graphic + bottom 44% speaker + seam captions), speaker-card (dark canvas + top graphic + rounded bottom speaker card), behind-speaker (local RVM ONNX person cutout over full-screen graphics).
+- Components (26): includes SocialPostCard, BrowserDocCard, RadialGauge, PodiumCompare, IdeWalkthrough, LinkedVideoCard, KineticHeadline, FeatureMatrix, and grouped multi-series MetricChart.
+- Always run `clipyk schema all --json` to read exact prop schemas; CLI `--accent` / `--accent2` override cached `overrides.json`.

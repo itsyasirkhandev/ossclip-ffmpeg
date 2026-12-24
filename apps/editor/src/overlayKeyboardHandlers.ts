@@ -56,16 +56,23 @@ function yieldFocus(): void {
 
 function isProseFocused(): boolean {
   const active = document.activeElement;
-  return active instanceof HTMLTextAreaElement || (active instanceof HTMLElement && active.isContentEditable);
+  return (
+    active instanceof HTMLTextAreaElement ||
+    (active instanceof HTMLElement && active.isContentEditable)
+  );
 }
 
 function commitSplitAt(ctx: KeyDownCtx, t: number): void {
-  const target = ctx.cues.find((c) => t >= c.startSec + SPLIT_MIN_PIECE_SEC && t <= c.endSec - SPLIT_MIN_PIECE_SEC);
+  const target = ctx.cues.find(
+    (c) => t >= c.startSec + SPLIT_MIN_PIECE_SEC && t <= c.endSec - SPLIT_MIN_PIECE_SEC,
+  );
   if (!target) return;
   const src = ctx.toSourceSec === null ? undefined : Math.round(ctx.toSourceSec(t) * 1000) / 1000;
   const at = ctx.hasOldClockPreimage(t) ? Math.round(ctx.fromLive(t) * 1000) / 1000 : undefined;
   if (at === undefined && src === undefined) {
-    ctx.onClockRefused("Can't split here: this moment isn't anchorable yet. Render once and try again.");
+    ctx.onClockRefused(
+      "Can't split here: this moment isn't anchorable yet. Render once and try again.",
+    );
     return;
   }
   ctx.edits.addSplit({ at, src, targetId: target.id });
@@ -90,7 +97,9 @@ function handleModArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   const target = ctx.cues[(idx === -1 ? 0 : idx) + (e.key === "ArrowRight" ? 1 : -1)];
   if (!target) return;
   player.seekTo(Math.round(target.startSec * ctx.settings.fps));
-  ctx.select(ctx.lookMode ? pieceSelection(target, ctx.cueClock) : { sceneId: target.id, elementId: null });
+  ctx.select(
+    ctx.lookMode ? pieceSelection(target, ctx.cueClock) : { sceneId: target.id, elementId: null },
+  );
 }
 
 function handleModifierShortcut(ctx: KeyDownCtx, e: KeyboardEvent): boolean {
@@ -125,7 +134,11 @@ function handleModifierShortcut(ctx: KeyDownCtx, e: KeyboardEvent): boolean {
 function handleSpaceKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   if (isTextEntry()) return;
   const active = document.activeElement;
-  if (active instanceof HTMLElement && active.tagName === "BUTTON" && ctx.stageRef.current?.contains(active)) {
+  if (
+    active instanceof HTMLElement &&
+    active.tagName === "BUTTON" &&
+    ctx.stageRef.current?.contains(active)
+  ) {
     return;
   }
   yieldFocus();
@@ -196,7 +209,8 @@ function handlePlainArrowKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
   if (isTypingContext()) return;
   e.preventDefault();
   const player = ctx.playerRef.current;
-  if (player) player.seekTo(Math.max(0, player.getCurrentFrame() + (e.key === "ArrowRight" ? 1 : -1)));
+  if (player)
+    player.seekTo(Math.max(0, player.getCurrentFrame() + (e.key === "ArrowRight" ? 1 : -1)));
 }
 
 function handleTransportKey(ctx: KeyDownCtx, e: KeyboardEvent): void {
@@ -248,4 +262,3 @@ export function setupOverlayKeyDown(ctx: KeyDownCtx): () => void {
   window.addEventListener("keydown", onKeyDown);
   return () => window.removeEventListener("keydown", onKeyDown);
 }
-

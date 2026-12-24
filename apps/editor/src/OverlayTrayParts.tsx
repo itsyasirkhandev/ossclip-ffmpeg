@@ -86,7 +86,13 @@ export const OverlayTrayNewForm: React.FC<{
   onAdd,
 }) => (
   <div data-testid={`${testIdPrefix}-new`} style={newForm}>
-    <TrayTextField label="Name" testId={`${testIdPrefix}-name`} value={name} onChange={onNameChange} onEnter={onAdd} />
+    <TrayTextField
+      label="Name"
+      testId={`${testIdPrefix}-name`}
+      value={name}
+      onChange={onNameChange}
+      onEnter={onAdd}
+    />
     <TrayTextField
       label="Aliases (comma-separated, optional)"
       testId={`${testIdPrefix}-aliases`}
@@ -179,7 +185,11 @@ export const OverlayTrayPasteDrop: React.FC<{
           if (file) onDropFile(file);
         }}
       >
-        <div>{droppedFileName ? `dropped: ${droppedFileName}` : "drop an image here (png, jpg, webp, svg, gif)"}</div>
+        <div>
+          {droppedFileName
+            ? `dropped: ${droppedFileName}`
+            : "drop an image here (png, jpg, webp, svg, gif)"}
+        </div>
         {showFilePicker ? (
           <>
             <button
@@ -216,7 +226,12 @@ const textInput: React.CSSProperties = {
   fontSize: 13,
 };
 const muted: React.CSSProperties = { fontSize: 12, color: "var(--text-muted)", padding: "8px 0" };
-const labelStyle: React.CSSProperties = { display: "block", fontSize: 12, color: "#C5C5D2", marginBottom: 6 };
+const labelStyle: React.CSSProperties = {
+  display: "block",
+  fontSize: 12,
+  color: "#C5C5D2",
+  marginBottom: 6,
+};
 const hint: React.CSSProperties = { fontSize: 11, color: "#F0B429", marginTop: 4 };
 const dropZone: React.CSSProperties = {
   marginTop: 8,
@@ -262,10 +277,27 @@ const checker: React.CSSProperties = {
   backgroundSize: "16px 16px",
   backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
 };
-const previewImg: React.CSSProperties = { maxWidth: "100%", maxHeight: 140, width: "auto", height: "auto", objectFit: "contain" };
+const previewImg: React.CSSProperties = {
+  maxWidth: "100%",
+  maxHeight: 140,
+  width: "auto",
+  height: "auto",
+  objectFit: "contain",
+};
 const previewCaptionStyle: React.CSSProperties = { fontSize: 11, color: "#A5A5B6" };
-const newForm: React.CSSProperties = { marginTop: 12, display: "flex", flexDirection: "column", gap: 8 };
-const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#A5A5B6" };
+const newForm: React.CSSProperties = {
+  marginTop: 12,
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+};
+const fieldLabel: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  fontSize: 11,
+  color: "#A5A5B6",
+};
 const addButton: React.CSSProperties = {
   marginTop: 4,
   background: "#00E5A3",

@@ -44,7 +44,10 @@ function mergeElementPatches(
   return next;
 }
 
-function pickDefined<T extends Record<string, unknown>>(obj: T, keys: readonly (keyof T)[]): Partial<T> {
+function pickDefined<T extends Record<string, unknown>>(
+  obj: T,
+  keys: readonly (keyof T)[],
+): Partial<T> {
   const out: Partial<T> = {};
   for (const key of keys) {
     if (obj[key] !== undefined) out[key] = obj[key];
@@ -68,7 +71,8 @@ function mergeSingleScenePatch(
   patch: FeedbackRevisionPlan["scenePatches"][number],
 ): OverrideDoc["scenes"][string] {
   const patchProps = entriesToPropsRecord(patch.propsEntries);
-  const props = Object.keys(patchProps).length > 0 ? { ...existing.props, ...patchProps } : existing.props;
+  const props =
+    Object.keys(patchProps).length > 0 ? { ...existing.props, ...patchProps } : existing.props;
   const elements = mergeElementPatches(existing.elements, patch.elementPatches);
   const validTiming = patch.timing !== undefined && patch.timing.srcEnd > patch.timing.srcStart;
   const next: OverrideDoc["scenes"][string] = {
@@ -91,7 +95,10 @@ function mergeScenePatches(
 ): OverrideDoc["scenes"] {
   const nextScenes: OverrideDoc["scenes"] = { ...scenes };
   for (const patch of patches) {
-    const existing: OverrideDoc["scenes"][string] = nextScenes[patch.sceneId] ?? { props: {}, elements: {} };
+    const existing: OverrideDoc["scenes"][string] = nextScenes[patch.sceneId] ?? {
+      props: {},
+      elements: {},
+    };
     nextScenes[patch.sceneId] = mergeSingleScenePatch(existing, patch);
   }
   return nextScenes;
@@ -259,15 +266,24 @@ function applyCutsChanges(
   const kept = existing.filter((_, idx) => !removeSet.has(idx));
   const map = spans && spans.length > 0 ? mapFromKeptSpans(spans) : null;
   const added = toAdd
-    .filter((c) => c.endSec > c.startSec || (c.srcEnd !== undefined && c.srcStart !== undefined && c.srcEnd > c.srcStart))
+    .filter(
+      (c) =>
+        c.endSec > c.startSec ||
+        (c.srcEnd !== undefined && c.srcStart !== undefined && c.srcEnd > c.srcStart),
+    )
     .map((c) => {
       if (c.srcStart !== undefined && c.srcEnd !== undefined && c.srcEnd > c.srcStart) {
-        return { startSec: c.startSec, endSec: c.endSec, src: { startSec: c.srcStart, endSec: c.srcEnd } };
+        return {
+          startSec: c.startSec,
+          endSec: c.endSec,
+          src: { startSec: c.srcStart, endSec: c.srcEnd },
+        };
       }
       if (map !== null) {
         const s0 = map.toSource(c.startSec);
         const s1 = map.toSource(c.endSec);
-        if (s1 > s0) return { startSec: c.startSec, endSec: c.endSec, src: { startSec: s0, endSec: s1 } };
+        if (s1 > s0)
+          return { startSec: c.startSec, endSec: c.endSec, src: { startSec: s0, endSec: s1 } };
       }
       return { startSec: c.startSec, endSec: c.endSec };
     });
@@ -365,7 +381,9 @@ function applyOverlayChanges(
     edits,
     added,
     entries: existing?.entries ?? [],
-    ...(existing?.skippedSuggestions !== undefined ? { skippedSuggestions: existing.skippedSuggestions } : {}),
+    ...(existing?.skippedSuggestions !== undefined
+      ? { skippedSuggestions: existing.skippedSuggestions }
+      : {}),
   };
 }
 
@@ -438,7 +456,10 @@ function setIfDefined(target: Record<string, unknown>, key: string, value: unkno
   if (value !== undefined) target[key] = value;
 }
 
-function applyVisibilityFlags(candidate: Record<string, unknown>, plan: FeedbackRevisionPlan): void {
+function applyVisibilityFlags(
+  candidate: Record<string, unknown>,
+  plan: FeedbackRevisionPlan,
+): void {
   if (plan.captionsHidden === true) candidate.captionsHidden = true;
   else if (plan.captionsHidden === false) delete candidate.captionsHidden;
   if (plan.graphicsHidden === true) candidate.graphicsHidden = true;
@@ -472,17 +493,42 @@ export function applyFeedbackRevisionPlan(
   };
   setIfDefined(candidate, "captionTheme", plan.captionTheme);
   setIfDefined(candidate, "colorGrade", resolveColorGradePatch(doc.colorGrade, plan.colorGrade));
-  setIfDefined(candidate, "frameStyle", resolveFrameStylePatch(doc.frameStyle, plan.frameStylePatch));
+  setIfDefined(
+    candidate,
+    "frameStyle",
+    resolveFrameStylePatch(doc.frameStyle, plan.frameStylePatch),
+  );
   if (plan.themePatch !== undefined) candidate.theme = { ...doc.theme, ...plan.themePatch };
-  setIfDefined(candidate, "zoomRegions", applyZoomChanges(doc.zoomRegions, plan.zoomRegionsToAdd, plan.zoomRegionIdsToRemove, stamp));
-  if (plan.redactionsToAdd.length > 0) candidate.redactions = appendRedactions(doc.redactions, plan.redactionsToAdd, stamp);
-  setIfDefined(candidate, "hiddenRedactions", mergeHiddenIds(doc.hiddenRedactions, plan.hiddenRedactionsToAdd));
-  setIfDefined(candidate, "screenFocus", appendScreenFocus(doc.screenFocus, plan.screenFocusToAdd, stamp));
-  setIfDefined(candidate, "hiddenScreenFocus", mergeHiddenIds(doc.hiddenScreenFocus, plan.hiddenScreenFocusToAdd));
+  setIfDefined(
+    candidate,
+    "zoomRegions",
+    applyZoomChanges(doc.zoomRegions, plan.zoomRegionsToAdd, plan.zoomRegionIdsToRemove, stamp),
+  );
+  if (plan.redactionsToAdd.length > 0)
+    candidate.redactions = appendRedactions(doc.redactions, plan.redactionsToAdd, stamp);
+  setIfDefined(
+    candidate,
+    "hiddenRedactions",
+    mergeHiddenIds(doc.hiddenRedactions, plan.hiddenRedactionsToAdd),
+  );
+  setIfDefined(
+    candidate,
+    "screenFocus",
+    appendScreenFocus(doc.screenFocus, plan.screenFocusToAdd, stamp),
+  );
+  setIfDefined(
+    candidate,
+    "hiddenScreenFocus",
+    mergeHiddenIds(doc.hiddenScreenFocus, plan.hiddenScreenFocusToAdd),
+  );
   setIfDefined(candidate, "addedScenes", appendAddedScenes(doc, plan.addedScenesToAdd));
   setIfDefined(candidate, "takeLooks", mergeTakeLooks(doc.takeLooks, plan.takeLooksToAdd));
   setIfDefined(candidate, "sfx", applySfxChanges(doc.sfx, plan.sfxAdded, plan.sfxEdits, stamp));
-  setIfDefined(candidate, "overlays", applyOverlayChanges(doc.overlays, plan.overlayAdded, plan.overlayEdits, stamp));
+  setIfDefined(
+    candidate,
+    "overlays",
+    applyOverlayChanges(doc.overlays, plan.overlayAdded, plan.overlayEdits, stamp),
+  );
   applyVisibilityFlags(candidate, plan);
   return OverrideDocSchema.parse(candidate);
 }

@@ -38,7 +38,11 @@ interface DrawState {
   readonly repeatDt: number;
 }
 
-function propVal(s: DrawState, name: Parameters<typeof getElementProp>[1], fallback: number): number {
+function propVal(
+  s: DrawState,
+  name: Parameters<typeof getElementProp>[1],
+  fallback: number,
+): number {
   return getElementProp(s.el, name, fallback, s.timeSec, s.repeatIdx, s.repeatDt);
 }
 
@@ -57,7 +61,14 @@ function resolveColor(token: string | undefined, theme: Theme, fallback: string)
   return map[token] ?? token;
 }
 
-function roundedRectPath(ctx: SKRSContext2D, x: number, y: number, w: number, h: number, r: number): void {
+function roundedRectPath(
+  ctx: SKRSContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): void {
   const rad = Math.max(0, Math.min(r, Math.min(w, h) / 2));
   ctx.beginPath();
   ctx.moveTo(x + rad, y);
@@ -82,7 +93,13 @@ function alignStartX(align: MotionElement["align"], x: number, totalWidth: numbe
   return align === "right" ? x - totalWidth : x - totalWidth / 2;
 }
 
-function drawTextGlyphs(s: DrawState, chars: readonly string[], startX: number, y: number, tracking: number): void {
+function drawTextGlyphs(
+  s: DrawState,
+  chars: readonly string[],
+  startX: number,
+  y: number,
+  tracking: number,
+): void {
   const stagger = propVal(s, "stagger", 0);
   const rise = propVal(s, "rise", 0);
   const ldur = Math.max(0.05, propVal(s, "ldur", 0.5));
@@ -91,9 +108,13 @@ function drawTextGlyphs(s: DrawState, chars: readonly string[], startX: number, 
   let cursorX = startX;
   for (let i = 0; i < chars.length; i += 1) {
     const ch = chars[i] ?? "";
-    const eased = stagger > 0
-      ? applyMotionEase(s.el.lease, (s.timeSec - s.repeatIdx * s.repeatDt - (lstart + i * stagger)) / ldur)
-      : 1;
+    const eased =
+      stagger > 0
+        ? applyMotionEase(
+            s.el.lease,
+            (s.timeSec - s.repeatIdx * s.repeatDt - (lstart + i * stagger)) / ldur,
+          )
+        : 1;
     s.ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, eased));
     s.ctx.fillText(ch, cursorX, y + rise * (1 - eased));
     cursorX += s.ctx.measureText(ch).width + tracking;
@@ -194,6 +215,22 @@ function fillAndStroke(s: DrawState, defaultFill: string, defaultStroke: string)
   }
 }
 
+function traceArcPath(
+  s: DrawState,
+  defaultRadius: number,
+  startAngle: number,
+  endAngle: number,
+): void {
+  s.ctx.beginPath();
+  s.ctx.arc(
+    propVal(s, "x", 0),
+    propVal(s, "y", 0),
+    Math.max(0, propVal(s, "r", defaultRadius)),
+    startAngle,
+    endAngle,
+  );
+}
+
 const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => void>> = {
   text: drawTextElement,
   rect: (s) => {
@@ -201,12 +238,18 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
     const cy = propVal(s, "y", 0);
     const w = propVal(s, "w", 120);
     const h = propVal(s, "h", 120);
-    roundedRectPath(s.ctx, cx - w / 2, cy - h / 2, w * Math.max(0, propVal(s, "reveal", 1)), h, propVal(s, "radius", 0));
+    roundedRectPath(
+      s.ctx,
+      cx - w / 2,
+      cy - h / 2,
+      w * Math.max(0, propVal(s, "reveal", 1)),
+      h,
+      propVal(s, "radius", 0),
+    );
     fillAndStroke(s, s.theme.cardBg, s.theme.accent);
   },
   circle: (s) => {
-    s.ctx.beginPath();
-    s.ctx.arc(propVal(s, "x", 0), propVal(s, "y", 0), Math.max(0, propVal(s, "r", 50)), 0, Math.PI * 2);
+    traceArcPath(s, 50, 0, Math.PI * 2);
     fillAndStroke(s, s.theme.accent, s.theme.fg);
   },
   ring: (s) => {
@@ -214,8 +257,7 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
     s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.accent);
     s.ctx.lineWidth = propVal(s, "width", 8);
     s.ctx.lineCap = "round";
-    s.ctx.beginPath();
-    s.ctx.arc(propVal(s, "x", 0), propVal(s, "y", 0), Math.max(0, propVal(s, "r", 60)), startRad, startRad + (propVal(s, "sweep", 360) * Math.PI) / 180);
+    traceArcPath(s, 60, startRad, startRad + (propVal(s, "sweep", 360) * Math.PI) / 180);
     s.ctx.stroke();
   },
   line: (s) => {
@@ -227,7 +269,10 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
     s.ctx.lineCap = "round";
     s.ctx.beginPath();
     s.ctx.moveTo(x1, y1);
-    s.ctx.lineTo(x1 + (propVal(s, "x2", x1 + 100) - x1) * draw, y1 + (propVal(s, "y2", y1) - y1) * draw);
+    s.ctx.lineTo(
+      x1 + (propVal(s, "x2", x1 + 100) - x1) * draw,
+      y1 + (propVal(s, "y2", y1) - y1) * draw,
+    );
     s.ctx.stroke();
   },
   group: (s) => {
@@ -314,7 +359,11 @@ export function drawMotionFrame(
   }
 }
 
-export function rasterizeMotionPng(scene: MotionScene, timeSec: number, theme: Theme = defaultTheme): Buffer {
+export function rasterizeMotionPng(
+  scene: MotionScene,
+  timeSec: number,
+  theme: Theme = defaultTheme,
+): Buffer {
   ensureCanvasFonts();
   const canvas = createCanvas(scene.header.width, scene.header.height);
   drawMotionFrame(canvas.getContext("2d"), scene, timeSec, theme);
@@ -335,7 +384,10 @@ export function renderMotionContactSheetPng(
   const thumbH = Math.max(120, Math.round((thumbW * scene.header.height) / scene.header.width));
   const pad = 12;
 
-  const sheet = createCanvas(columns * thumbW + (columns + 1) * pad, rows * thumbH + (rows + 1) * pad);
+  const sheet = createCanvas(
+    columns * thumbW + (columns + 1) * pad,
+    rows * thumbH + (rows + 1) * pad,
+  );
   const sctx = sheet.getContext("2d");
   sctx.fillStyle = "#111318";
   sctx.fillRect(0, 0, sheet.width, sheet.height);
@@ -369,7 +421,21 @@ function buildFfmpegMotionArgs(
 ): string[] {
   const { width, height, fps } = scene.header;
   if (opts.alpha) {
-    const args = ["-y", "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "rgba", "-s", `${width}x${height}`, "-r", String(fps), "-i", "pipe:0"];
+    const args = [
+      "-y",
+      "-f",
+      "rawvideo",
+      "-vcodec",
+      "rawvideo",
+      "-pix_fmt",
+      "rgba",
+      "-s",
+      `${width}x${height}`,
+      "-r",
+      String(fps),
+      "-i",
+      "pipe:0",
+    ];
     if (sfxWavPath) args.push("-i", sfxWavPath);
     args.push("-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le");
     if (sfxWavPath) args.push("-c:a", "pcm_s16le", "-shortest");
@@ -379,7 +445,17 @@ function buildFfmpegMotionArgs(
   const base = buildFfmpegRawPipeArgs(width, height, fps, outPath, opts.preset, opts.crf);
   if (!sfxWavPath) return base;
   const insertAt = base.indexOf("pipe:0") + 1;
-  return [...base.slice(0, insertAt), "-i", sfxWavPath, "-c:a", "aac", "-b:a", "192k", "-shortest", ...base.slice(insertAt)];
+  return [
+    ...base.slice(0, insertAt),
+    "-i",
+    sfxWavPath,
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-shortest",
+    ...base.slice(insertAt),
+  ];
 }
 
 async function pumpFramesToPipe(
@@ -414,7 +490,10 @@ export async function renderMotionVideo(
   const hasSfx = (opts.includeSfx ?? true) && scene.sfx.length > 0;
   const tempWavPath = hasSfx ? join(dirname(absOut), `.motion-sfx-${Date.now()}.wav`) : undefined;
   if (tempWavPath) {
-    await writeFile(tempWavPath, encodeMonoWav16(synthesizeMotionSfx(scene.sfx, scene.header.duration)));
+    await writeFile(
+      tempWavPath,
+      encodeMonoWav16(synthesizeMotionSfx(scene.sfx, scene.header.duration)),
+    );
   }
 
   const ffmpegBin = opts.ffmpegPath ?? resolveFfmpegBin();
@@ -429,11 +508,21 @@ export async function renderMotionVideo(
   const canvas = createCanvas(scene.header.width, scene.header.height);
   const totalFrames = Math.max(1, Math.ceil(scene.header.duration * scene.header.fps));
   try {
-    await pumpFramesToPipe(child.stdin, canvas.getContext("2d"), scene, opts.theme ?? defaultTheme, totalFrames, 0);
+    await pumpFramesToPipe(
+      child.stdin,
+      canvas.getContext("2d"),
+      scene,
+      opts.theme ?? defaultTheme,
+      totalFrames,
+      0,
+    );
     await new Promise<void>((resolveExit, rejectExit) => {
       child.on("error", (err) => rejectExit(new Error(`${ffmpegBin} failed: ${err.message}`)));
       child.on("close", (code) => {
-        if (code !== 0) rejectExit(new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${stderr.slice(-2000)}`));
+        if (code !== 0)
+          rejectExit(
+            new Error(`${ffmpegBin} exited with code ${code ?? "null"}:\n${stderr.slice(-2000)}`),
+          );
         else resolveExit();
       });
     });

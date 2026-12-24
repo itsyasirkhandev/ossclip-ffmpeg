@@ -136,7 +136,13 @@ function RenderHudView(props: RenderHudViewProps) {
   const m = computeRenderMetrics(props);
   const maxWidth = Math.min(76, Math.max(24, (process.stdout.columns || 80) - 2));
   return (
-    <Box width={maxWidth} flexDirection="column" borderStyle="round" borderColor={TUI_COLORS.accent} paddingX={2}>
+    <Box
+      width={maxWidth}
+      flexDirection="column"
+      borderStyle="round"
+      borderColor={TUI_COLORS.accent}
+      paddingX={2}
+    >
       <Box justifyContent="space-between" flexWrap="wrap">
         <Text bold color={TUI_COLORS.accent}>
           FFMPEG RENDER ENGINE
@@ -149,25 +155,39 @@ function RenderHudView(props: RenderHudViewProps) {
       </Box>
       <Box flexWrap="wrap">
         <Text color={TUI_COLORS.highlight}>{m.reel} </Text>
-        <Text bold color={TUI_COLORS.accent}>{m.currentTimecode}</Text>
+        <Text bold color={TUI_COLORS.accent}>
+          {m.currentTimecode}
+        </Text>
         <Text color={TUI_COLORS.muted}> / {m.totalTimecode}</Text>
       </Box>
       <Box flexWrap="wrap">
-        <Text bold color={TUI_COLORS.text}>V1: </Text>
+        <Text bold color={TUI_COLORS.text}>
+          V1:{" "}
+        </Text>
         <Text color={TUI_COLORS.accent}>{"█".repeat(m.bar.filled)}</Text>
         <Text color={TUI_COLORS.muted}>{"░".repeat(m.bar.empty)}</Text>
-        <Text bold color={TUI_COLORS.highlight}> {m.pct}%</Text>
-        <Text color={TUI_COLORS.muted}> │ Frame {m.renderedFrames}/{m.totalFrames}</Text>
+        <Text bold color={TUI_COLORS.highlight}>
+          {" "}
+          {m.pct}%
+        </Text>
+        <Text color={TUI_COLORS.muted}>
+          {" "}
+          │ Frame {m.renderedFrames}/{m.totalFrames}
+        </Text>
       </Box>
       <Box flexWrap="wrap">
-        <Text bold color={TUI_COLORS.text}>A1: </Text>
+        <Text bold color={TUI_COLORS.text}>
+          A1:{" "}
+        </Text>
         <Text color={TUI_COLORS.highlight}>[{m.wave}]</Text>
         <Text color={TUI_COLORS.muted}> │ {m.renderFps}fps │ ETA </Text>
         <Text color={TUI_COLORS.highlight}>{m.etaSec}</Text>
       </Box>
       <Box>
         <Text color={TUI_COLORS.muted}>Scene: </Text>
-        <Text color={TUI_COLORS.secondary} wrap="truncate-end">{m.sceneLabel}</Text>
+        <Text color={TUI_COLORS.secondary} wrap="truncate-end">
+          {m.sceneLabel}
+        </Text>
       </Box>
     </Box>
   );
@@ -189,10 +209,14 @@ function mountInkView<P>(renderEl: (props: P) => ReactElement, initialProps: P):
   };
 }
 
-export function mountStageMonitor(initialProps: StageMonitorViewProps): InkMountHandle<StageMonitorViewProps> {
+export function mountStageMonitor(
+  initialProps: StageMonitorViewProps,
+): InkMountHandle<StageMonitorViewProps> {
   return mountInkView((props) => <StageMonitorView {...props} />, initialProps);
 }
 
-export function mountRenderHud(initialProps: RenderHudViewProps): InkMountHandle<RenderHudViewProps> {
+export function mountRenderHud(
+  initialProps: RenderHudViewProps,
+): InkMountHandle<RenderHudViewProps> {
   return mountInkView((props) => <RenderHudView {...props} />, initialProps);
 }

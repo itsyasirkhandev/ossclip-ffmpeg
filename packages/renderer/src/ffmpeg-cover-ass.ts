@@ -1,11 +1,7 @@
 import { defaultTheme } from "@clipyk/core";
 import type { CoverCompProps } from "./CoverComposition";
 import { coverBannerMetrics, coverPillMetrics } from "./cover-metrics";
-import {
-  cssColorToAss,
-  escapeAssText,
-  roundedRectAssPath,
-} from "./ffmpeg-subtitles-themes";
+import { cssColorToAss, escapeAssText, roundedRectAssPath } from "./ffmpeg-subtitles-themes";
 
 function formatCoverHeadline(words: readonly string[]): string {
   if (words.length <= 4) {
@@ -91,7 +87,9 @@ function generatePillCoverAss(props: CoverCompProps, width: number, height: numb
   const pillY = top ? posY + Math.round(topFontSize * 0.52 + gap / 2) : posY;
 
   const pillUpper = pill.toUpperCase();
-  const pillW = Math.round(Math.max(pillFontSize * 2.2, pillUpper.length * pillFontSize * 0.62) + pillFontSize * 1.12);
+  const pillW = Math.round(
+    Math.max(pillFontSize * 2.2, pillUpper.length * pillFontSize * 0.62) + pillFontSize * 1.12,
+  );
   const pillH = Math.round(pillFontSize * 1.44);
   const pillLeft = Math.round(posX - pillW / 2);
   const pillTop = Math.round(pillY - pillH / 2);
@@ -99,10 +97,21 @@ function generatePillCoverAss(props: CoverCompProps, width: number, height: numb
 
   const theme = props.theme ?? defaultTheme;
   const fontName = resolveCoverFont(theme, "Inter");
-  const byline = coverBylineFragments(props.byline, fontName, theme.fg, width, height, posX, pillY, rect.h);
+  const byline = coverBylineFragments(
+    props.byline,
+    fontName,
+    theme.fg,
+    width,
+    height,
+    posX,
+    pillY,
+    rect.h,
+  );
 
   const primaryEvents = [
-    top ? `Dialogue: 1,0:00:00.00,0:00:05.00,PillTop,,0,0,0,,{\\pos(${posX},${topY})}${escapeAssText(top)}` : "",
+    top
+      ? `Dialogue: 1,0:00:00.00,0:00:05.00,PillTop,,0,0,0,,{\\pos(${posX},${topY})}${escapeAssText(top)}`
+      : "",
     `Dialogue: 0,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\an7\\pos(${pillLeft},${pillTop})\\p1\\1c&H1A23EF&\\bord0\\shad6\\4c&H66000000&}${pillPath}{\\p0}`,
     `Dialogue: 1,0:00:00.00,0:00:05.00,PillText,,0,0,0,,{\\pos(${posX},${pillY})}${escapeAssText(pillUpper)}`,
   ].filter(Boolean);
@@ -135,7 +144,16 @@ export function generateCoverAss(props: CoverCompProps): string {
   const textAss = cssColorToAss(theme.bg, "&H000E0B0B&");
   const boxAss = cssColorToAss(theme.fg, "&H00FFFFFF&");
   const outline = Math.round(fontSize * 0.35);
-  const byline = coverBylineFragments(props.byline, fontName, theme.fg, width, height, posX, posY, rect.h);
+  const byline = coverBylineFragments(
+    props.byline,
+    fontName,
+    theme.fg,
+    width,
+    height,
+    posX,
+    posY,
+    rect.h,
+  );
 
   return buildCoverAssScript({
     width,

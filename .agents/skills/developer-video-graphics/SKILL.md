@@ -124,9 +124,22 @@ Before delivering any rendered video, extract 4 to 8 keyframes across all scenes
 - Isometric blocks look solid and opaque with crisp 3-face shading (not dark wireframes or glowing translucent glass); diagonal runways rise bottom-left to upper-right away from the PiP zone.
 - Brand icons are crisp square marks with explicit light fills injected where needed; winning numerals sit in open space; zero em dashes, zero purple-neon gradients, and zero decorative badges.
 
+
+## Copy Anti-Slop Rules
+
+- **Ground every word in the take:** Quote the speaker's exact phrases, numbers, and product names. Never invent slogans, subtitles, or abstract filler (e.g., *"bringing rigor"*, *"unlocking potential"*, *"the mission"*).
+- **Omit empty taglines:** Leave `TitleCard.sub` and card kickers blank when they do not add a concrete fact.
+- **Resolve grounding warnings:** If `clipyk produce` prints `⚠ grounding:` warnings, rewrite the card copy using the speaker's actual wording before final delivery.
+
 ## Gotchas
 
 - Always reset `ctx.lineWidth = 1` after drawing thick arc gauges or bold strokes so subsequent hairlines never inherit thick stroke widths.
 - Stream raw RGBA frames (`Buffer.from(ctx.getImageData(0, 0, w, h).data.buffer)`) to `ffmpeg` with `stdin.write()` + `once(stdin, "drain")` backpressure instead of holding all frames in RAM.
 - Keep `width` and `height` even integers for `libx264` `yuv420p` compatibility, and add `-movflags +faststart` for instant web/social playback.
 - Reserve generous right margin (~22% of plot width) past the maximum bar length so oversized bold winner numerals never overlap the canvas edge or PiP dead zone.
+
+
+## High-Retention Shorts Layouts & Components
+- Prefer **`graphic-top`** (top 56% full-bleed graphic, bottom 44% speaker, seam captions) or **`speaker-card`** (top graphic + centered rounded bottom speaker card) for vertical `9:16` Shorts so YouTube/Reels bottom UI never covers graphics.
+- Use **`behind-speaker`** for hero moments (`IdeWalkthrough`, `KineticHeadline`, `PodiumCompare`, `RadialGauge`) — `clipyk` runs local cached RVM person matting automatically when `~/.clipyk/models/rvm_mobilenetv3_fp32.onnx` is present.
+- Available developer proof components: `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, and grouped multi-series `MetricChart` (`chartType: "grouped-bar"`).

@@ -30,6 +30,7 @@ import {
   type FfmpegSfxSpec,
   type FfmpegStageLayoutSpec,
 } from "./ffmpeg-filtergraph";
+import { ensureBehindSpeakerMatte } from "./ffmpeg-matte";
 import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
@@ -342,6 +343,32 @@ function nonEmptyOrUndefined<T>(items: T[]): T[] | undefined {
   return items.length > 0 ? items : undefined;
 }
 
+async function prepareStageAndMatte(
+  props: ProductionCompProps,
+  publicDir: string,
+  dims: ReturnType<typeof resolveRenderDimensions>,
+  inputVideo: string,
+  frame: FrameGraphSpec | undefined,
+) {
+  const stageW = frame ? frame.geometry.content.width : dims.width;
+  const stageH = frame ? frame.geometry.content.height : dims.height;
+  const [stageLayout, behindSpeakerMatte] = await Promise.all([
+    prepareStageLayoutSpec(props, publicDir, stageW, stageH),
+    ensureBehindSpeakerMatte({
+      sourcePath: inputVideo,
+      spans: dims.spans.map((s) => ({ start: s.srcIn, end: s.srcOut })),
+      cues: props.sceneCues ?? [],
+      publicDir,
+      fps: dims.fps,
+      width: stageW,
+      height: stageH,
+      face: props.face ?? undefined,
+      ffmpegBin: dims.ffmpegBin,
+    }),
+  ]);
+  return { stageLayout, behindSpeakerMatte };
+}
+
 async function prepareRenderInputs(
   props: ProductionCompProps,
   opts: RenderJobOptions,
@@ -390,9 +417,13 @@ async function prepareRenderInputs(
       : Promise.resolve(undefined),
   ]);
 
-  const stageW = frame ? frame.geometry.content.width : width;
-  const stageH = frame ? frame.geometry.content.height : height;
-  const stageLayout = await prepareStageLayoutSpec(props, opts.publicDir, stageW, stageH);
+  const { stageLayout, behindSpeakerMatte } = await prepareStageAndMatte(
+    props,
+    opts.publicDir,
+    dims,
+    inputVideo,
+    frame,
+  );
 
   return {
     assRes,
@@ -403,6 +434,7 @@ async function prepareRenderInputs(
     colorGradeLutPath,
     watermark,
     stageLayout,
+    behindSpeakerMatte,
     redactions: props.redactions ? redactionsPropsFor(props.redactions) : undefined,
     sfxSpecs: nonEmptyOrUndefined(resolveFfmpegSfxSpecs(props, opts.publicDir)),
     coverInVideo: resolveCoverInVideoSpec(props.coverInVideo, opts.publicDir, fps) ?? undefined,
@@ -446,6 +478,7 @@ export async function renderProductionFfmpeg(
     colorGradeLutPath: prepared.colorGradeLutPath,
     stageLayout: prepared.stageLayout,
     sceneGraphics: prepared.sceneGraphics,
+    behindSpeakerMatte: prepared.behindSpeakerMatte,
     zoomRegions: props.zoomRegions,
     edlZoom: {
       spans: props.spans,

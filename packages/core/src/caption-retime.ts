@@ -291,15 +291,43 @@ export function retimeWords(
   const unheard = keptIdx.filter((i) => !matchOf.has(i));
   const { times, kept } = collectRetimedStamps(words, keptIdx, aligned.words, map);
 
-  const { hidden, restored, unsettled } = resolveDoubtfulWords(words, doubtful, map, decoded, matchOf, taken, times);
+  const { hidden, restored, unsettled } = resolveDoubtfulWords(
+    words,
+    doubtful,
+    map,
+    decoded,
+    matchOf,
+    taken,
+    times,
+  );
   const added =
     removals === undefined
       ? []
-      : reconcileAdditions(words, keptIdx, doubtful, matchOf, hidden, taken, map, decoded, opts.neverAdd);
+      : reconcileAdditions(
+          words,
+          keptIdx,
+          doubtful,
+          matchOf,
+          hidden,
+          taken,
+          map,
+          decoded,
+          opts.neverAdd,
+        );
   const hiddenSet = new Set(hidden);
   const spread =
     removals !== undefined && opts.silences !== undefined
-      ? spreadCaptionedWords(words, keptIdx, doubtful, matchOf, hiddenSet, times, added, map, opts.silences)
+      ? spreadCaptionedWords(
+          words,
+          keptIdx,
+          doubtful,
+          matchOf,
+          hiddenSet,
+          times,
+          added,
+          map,
+          opts.silences,
+        )
       : 0;
 
   return {
@@ -317,6 +345,8 @@ export function retimeWords(
 }
 
 /** The display-time lookup `buildCaptionLines` takes, from a file's times. */
-export function displayTimesOf(times: readonly CaptionTime[]): Map<number, { start: number; end: number }> {
+export function displayTimesOf(
+  times: readonly CaptionTime[],
+): Map<number, { start: number; end: number }> {
   return new Map(times.map((t) => [t.i, { start: t.start, end: t.end }]));
 }

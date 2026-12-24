@@ -185,7 +185,13 @@ export function drawHudChipYoga(
       ctx.stroke();
       ctx.shadowBlur = 0;
 
-      drawHudChipIcon(ctx, chip.icon, chip.x + il.left + il.width / 2, chip.y + il.top + il.height / 2, fg);
+      drawHudChipIcon(
+        ctx,
+        chip.icon,
+        chip.x + il.left + il.width / 2,
+        chip.y + il.top + il.height / 2,
+        fg,
+      );
 
       ctx.font = labelFont;
       ctx.fillStyle = fg;

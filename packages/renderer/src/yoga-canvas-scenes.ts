@@ -28,6 +28,14 @@ import {
   drawScreenshotFrame,
   drawTerminalMock,
 } from "./yoga-canvas-diagrams";
+import { drawBrowserDocCard, drawRadialGauge, drawSocialPostCard } from "./yoga-canvas-mehul";
+import { drawPodiumCompare } from "./yoga-canvas-mehul-charts";
+import {
+  drawFeatureMatrix,
+  drawIdeWalkthrough,
+  drawKineticHeadline,
+  drawLinkedVideoCard,
+} from "./yoga-canvas-mehul-extra";
 import {
   drawCodeCard,
   drawTechBadge,
@@ -66,6 +74,14 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, CanvasComponentRend
   SplitCompare: drawSplitCompare,
   AnnotationSpotlight: drawAnnotationSpotlight,
   MetricChart: drawMetricChart,
+  SocialPostCard: drawSocialPostCard,
+  BrowserDocCard: drawBrowserDocCard,
+  RadialGauge: drawRadialGauge,
+  PodiumCompare: drawPodiumCompare,
+  IdeWalkthrough: drawIdeWalkthrough,
+  LinkedVideoCard: drawLinkedVideoCard,
+  KineticHeadline: drawKineticHeadline,
+  FeatureMatrix: drawFeatureMatrix,
 };
 
 export interface RenderSceneClipOptions {
@@ -91,7 +107,7 @@ export function isAnimatedSceneCue(cue: SceneCue): boolean {
 }
 
 export function isAnimatedGraphicOnlyCue(cue: SceneCue): boolean {
-  return cue.layout === "graphic-only" && isAnimatedSceneCue(cue);
+  return (cue.layout === "graphic-only" || cue.layout === "graphic-top") && isAnimatedSceneCue(cue);
 }
 
 function snapSlotDim(raw: number, even: boolean): number {
@@ -135,7 +151,13 @@ async function prepareSceneRenderContext(
   const canvas = createCanvas(geo.slotW, geo.slotH);
   const ctx = canvas.getContext("2d");
   const measureCtx = createMeasureContext();
-  const image = await loadOptionalImage(screenshotDataUri);
+  const propImg =
+    typeof cue.props?.thumbnailSrc === "string"
+      ? cue.props.thumbnailSrc
+      : typeof cue.props?.avatarSrc === "string"
+        ? cue.props.avatarSrc
+        : undefined;
+  const image = await loadOptionalImage(screenshotDataUri ?? propImg);
   return { geo, canvas, ctx, measureCtx, image };
 }
 
@@ -188,12 +210,30 @@ function drawCueToContext(
   if (opaqueBackground) {
     ctx.fillStyle = theme.bg;
     ctx.fillRect(0, 0, geo.slotW, geo.slotH);
+    const spot = ctx.createRadialGradient(
+      geo.slotW * 0.5,
+      geo.slotH * 0.38,
+      geo.slotW * 0.06,
+      geo.slotW * 0.5,
+      geo.slotH * 0.45,
+      Math.max(geo.slotW, geo.slotH) * 0.72,
+    );
+    spot.addColorStop(0, "rgba(26, 34, 52, 0.42)");
+    spot.addColorStop(1, "rgba(10, 13, 20, 0)");
+    ctx.fillStyle = spot;
+    ctx.fillRect(0, 0, geo.slotW, geo.slotH);
   }
 
   ctx.save();
-  ctx.translate(geo.slotW / 2, geo.slotH / 2);
-  ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
-  ctx.translate(-geo.layoutW / 2, -metrics.fullHeight / 2);
+  if (cue.layout === "behind-speaker") {
+    ctx.translate(geo.slotW / 2, 12);
+    ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
+    ctx.translate(-geo.layoutW / 2, 0);
+  } else {
+    ctx.translate(geo.slotW / 2, geo.slotH / 2);
+    ctx.scale(metrics.effectiveScale, metrics.effectiveScale);
+    ctx.translate(-geo.layoutW / 2, -metrics.fullHeight / 2);
+  }
   renderer({
     ctx,
     props,
@@ -367,7 +407,7 @@ export async function renderSceneGraphicClip(
     screenshotDataUri,
   );
 
-  const opaqueBackground = cue.layout === "graphic-only";
+  const opaqueBackground = cue.layout === "graphic-only" || cue.layout === "graphic-top";
   const alpha = !opaqueBackground;
   const schedule = computeSceneFrameSchedule(durationSec, fps);
   const metrics = measureCueLayout(measureCtx, cue, theme, geo, image);

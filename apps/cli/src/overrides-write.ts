@@ -39,15 +39,16 @@ export interface OverridesWriteReasons {
 }
 
 /** What each non-cut reason did, in the order the gate lists them. */
-const REASON_PHRASES: ReadonlyArray<[Exclude<keyof OverridesWriteReasons, "cutChanged">, string]> = [
-  ["captionKeysReanchored", "caption edits re-anchored to source-time caption keys"],
-  ["hidesPruned", "caption hides the cut already removed retired"],
-  ["sceneKeysRemapped", "scene edits re-keyed to their anchors' new ids"],
-  ["splitSrcResolved", "split source anchors recorded"],
-  ["splitHalvesChanged", "take halves re-keyed to their splits"],
-  ["takeLooksMigrated", "take looks moved onto source time"],
-  ["splitsReconciled", "split anchors reconciled to where they cut"],
-];
+const REASON_PHRASES: ReadonlyArray<[Exclude<keyof OverridesWriteReasons, "cutChanged">, string]> =
+  [
+    ["captionKeysReanchored", "caption edits re-anchored to source-time caption keys"],
+    ["hidesPruned", "caption hides the cut already removed retired"],
+    ["sceneKeysRemapped", "scene edits re-keyed to their anchors' new ids"],
+    ["splitSrcResolved", "split source anchors recorded"],
+    ["splitHalvesChanged", "take halves re-keyed to their splits"],
+    ["takeLooksMigrated", "take looks moved onto source time"],
+    ["splitsReconciled", "split anchors reconciled to where they cut"],
+  ];
 
 /**
  * What the run says about that write. Pure, and names every reason the gate fired on.

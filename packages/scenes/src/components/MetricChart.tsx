@@ -47,7 +47,9 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
   const padX = 24;
   const barGap = 16;
   const barW =
-    data.length > 0 ? Math.max(18, (chartW - padX * 2 - barGap * (data.length - 1)) / data.length) : 40;
+    data.length > 0
+      ? Math.max(18, (chartW - padX * 2 - barGap * (data.length - 1)) / data.length)
+      : 40;
 
   const pointCoord = (pos: number, value: number) => ({
     x:
@@ -83,7 +85,9 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
 
   return (
     <div style={cardBoxStyle}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}>
+      <div
+        style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16 }}
+      >
         <div
           data-edit-id="title"
           style={{
@@ -117,7 +121,10 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
         </div>
       </div>
 
-      <svg viewBox={`0 0 ${chartW} ${chartH}`} style={{ width: "100%", height: "auto", overflow: "visible" }}>
+      <svg
+        viewBox={`0 0 ${chartW} ${chartH}`}
+        style={{ width: "100%", height: "auto", overflow: "visible" }}
+      >
         {props.chartType === "line" ? (
           <>
             <polyline
@@ -130,7 +137,14 @@ export const MetricChart: React.FC<FittedSceneProps<z.infer<typeof MetricChartPr
             />
             {lineCoords.map((c) => (
               <g key={c.key}>
-                <circle cx={c.x} cy={c.y} r="7" fill={theme.accent} stroke={theme.cardBg} strokeWidth="3" />
+                <circle
+                  cx={c.x}
+                  cy={c.y}
+                  r="7"
+                  fill={theme.accent}
+                  stroke={theme.cardBg}
+                  strokeWidth="3"
+                />
                 <ChartAxisLabel x={c.x} y={chartH - 4} text={c.label} theme={theme} />
               </g>
             ))}

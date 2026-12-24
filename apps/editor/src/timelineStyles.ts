@@ -435,7 +435,10 @@ export const suggestionChip: React.CSSProperties = {
   whiteSpace: "nowrap",
   zIndex: 1,
 };
-export const suggestionLabel: React.CSSProperties = { overflow: "hidden", textOverflow: "ellipsis" };
+export const suggestionLabel: React.CSSProperties = {
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+};
 export const overlayThumb: React.CSSProperties = {
   height: "100%",
   maxWidth: 40,

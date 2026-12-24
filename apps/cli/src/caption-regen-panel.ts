@@ -38,7 +38,9 @@ export interface CaptionRegenProviderInputs {
   hasBin: (bin: string) => boolean;
 }
 
-export function captionRegenProvider(inputs: CaptionRegenProviderInputs): CaptionRegenProviderState {
+export function captionRegenProvider(
+  inputs: CaptionRegenProviderInputs,
+): CaptionRegenProviderState {
   // The log's shape is user-editable JSON: pick out the two arrays
   // providerOfLog reads and let anything else read as an empty log.
   const log = (inputs.usageLog ?? {}) as { runs?: unknown; records?: unknown };
@@ -48,9 +50,7 @@ export function captionRegenProvider(inputs: CaptionRegenProviderInputs): Captio
   });
   const fromLog = ProviderNameSchema.safeParse(recorded);
   if (fromLog.success) return { status: "ready", provider: fromLog.data };
-  const fromPin = ProviderNameSchema.safeParse(
-    lastFlagValue(inputs.commandArgs ?? [], ["--llm"]),
-  );
+  const fromPin = ProviderNameSchema.safeParse(lastFlagValue(inputs.commandArgs ?? [], ["--llm"]));
   if (fromPin.success) return { status: "ready", provider: fromPin.data };
   // defaultProviderName answers "claude-cli" even with nothing installed —
   // deliberate on the CLI, where the spawn failure carries install guidance.

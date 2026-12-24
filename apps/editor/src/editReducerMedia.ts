@@ -7,7 +7,6 @@ import type {
 } from "@clipyk/core/browser";
 import type { CommitFn, EditAction, EditHandlerMap, EditState } from "./useEditsTypes.js";
 
-
 type OverlaySlot = NonNullable<OverrideDoc["overlays"]>;
 
 const sfxSlot = (
@@ -197,7 +196,8 @@ export const mediaEditHandlers: EditHandlerMap<
   | "addZoomRegion"
   | "patchZoomRegion"
   | "deleteZoomRegion"
-  | "setZoomRegions"> = {
+  | "setZoomRegions"
+> = {
   patchSfx: (state, action, commit) => {
     const slot = sfxSlot(state.doc);
     const prev = slot.edits[action.key];
@@ -302,7 +302,10 @@ export const mediaEditHandlers: EditHandlerMap<
     if (addedIdx !== -1) {
       if (unchanged(slot.added[addedIdx]!)) return state;
       return commit(
-        withOverlays(state.doc, { ...slot, added: replaceAddedOverlay(slot.added, addedIdx, sent) }),
+        withOverlays(state.doc, {
+          ...slot,
+          added: replaceAddedOverlay(slot.added, addedIdx, sent),
+        }),
         coalesce,
       );
     }
@@ -368,7 +371,9 @@ export const mediaEditHandlers: EditHandlerMap<
             entryId: action.entry.id,
             word: action.word,
             source: action.source ?? "user",
-            ...(action.fromSuggestion !== undefined ? { fromSuggestion: action.fromSuggestion } : {}),
+            ...(action.fromSuggestion !== undefined
+              ? { fromSuggestion: action.fromSuggestion }
+              : {}),
           },
         ],
         entries: upsertEntries(slot.entries, [action.entry]),
@@ -380,7 +385,9 @@ export const mediaEditHandlers: EditHandlerMap<
     const slot = overlaySlot(state.doc);
     const skipped = slot.skippedSuggestions ?? [];
     if (skipped.includes(action.id)) return state;
-    return commit(withOverlays(state.doc, { ...slot, skippedSuggestions: [...skipped, action.id] }));
+    return commit(
+      withOverlays(state.doc, { ...slot, skippedSuggestions: [...skipped, action.id] }),
+    );
   },
 
   unskipSuggestion: (state, action, commit) => {

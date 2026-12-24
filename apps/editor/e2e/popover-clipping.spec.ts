@@ -91,7 +91,7 @@ test("flagging near the top of the stage keeps FeedbackNotePopover below and ins
   const stage = (await dragLayer.boundingBox())!;
   await page.mouse.move(stage.x + stage.width * 0.2, stage.y + stage.height * 0.38);
   await page.mouse.down();
-  await page.mouse.move(stage.x + stage.width * 0.6, stage.y + stage.height * 0.50, { steps: 5 });
+  await page.mouse.move(stage.x + stage.width * 0.6, stage.y + stage.height * 0.5, { steps: 5 });
   await page.mouse.up();
 
   const form = page.getByTestId("feedback-note-form");

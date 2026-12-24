@@ -1,8 +1,4 @@
-import {
-  captionAnchorOf,
-  type CaptionRangeEdit,
-  type CaptionWord,
-} from "@clipyk/core/browser";
+import { captionAnchorOf, type CaptionRangeEdit, type CaptionWord } from "@clipyk/core/browser";
 
 /**
  * "Apply to all" and "Delete all" candidate search for the transcript
@@ -95,7 +91,7 @@ export function findOccurrences(
   const selectionAnchor = count === 1 ? captionAnchorOf(selection[0]!.word) : null;
 
   const out: Occurrence[] = [];
-  for (let i = 0; i + count <= words.length; ) {
+  for (let i = 0; i + count <= words.length;) {
     // Overlaps the selection — skip past it wholesale rather than word by
     // word; every start inside [selLo - count + 1, selHi] overlaps.
     if (i > selLo - count && i <= selHi) {

@@ -63,7 +63,9 @@ export function extractAudioEnhanceFlag(args: readonly string[]): AudioEnhancePr
   return undefined;
 }
 
-async function readProductionAudioEnhance(workdir: string): Promise<AudioEnhancePreset | undefined> {
+async function readProductionAudioEnhance(
+  workdir: string,
+): Promise<AudioEnhancePreset | undefined> {
   const prodPath = join(workdir, "production.json");
   if (!existsSync(prodPath)) return undefined;
   try {
@@ -84,7 +86,8 @@ export async function resolveFastExportAudioEnhance(
   if (flagPreset !== undefined) return flagPreset;
   const prodPreset = await readProductionAudioEnhance(workdir);
   if (prodPreset !== undefined) return prodPreset;
-  const cfgValue = configAudioEnhance !== undefined ? configAudioEnhance : loadConfig().audioEnhance;
+  const cfgValue =
+    configAudioEnhance !== undefined ? configAudioEnhance : loadConfig().audioEnhance;
   return resolveAudioEnhance(undefined, cfgValue).enhance;
 }
 
@@ -142,7 +145,10 @@ export async function needsCutsReplan(
     return { needed: !inSync && recorded.cutsHash !== cutsHash, cutsHash, propsHash };
   }
 
-  if (!hasCutsOrCleanupOverrides(overrideDoc) || propsNewerThanOverrides(propsPath, overridesPath)) {
+  if (
+    !hasCutsOrCleanupOverrides(overrideDoc) ||
+    propsNewerThanOverrides(propsPath, overridesPath)
+  ) {
     await writeCutsSyncRecord(workdir, { cutsHash, propsHash }).catch(() => undefined);
     return { needed: false, cutsHash, propsHash };
   }
@@ -168,7 +174,10 @@ async function runProduceNoRender(workdir: string, cmd: RecordedCommand): Promis
     child.on("error", (err) => rejectPromise(err));
     child.on("exit", (code) => {
       if (code === 0) resolvePromise();
-      else rejectPromise(new Error(`produce --no-render exited with code ${code ?? 1}: ${stderrTail.trim()}`));
+      else
+        rejectPromise(
+          new Error(`produce --no-render exited with code ${code ?? 1}: ${stderrTail.trim()}`),
+        );
     });
   });
 }

@@ -23,8 +23,7 @@ export function timeAtX(
 /** Timeline zoom bounds (R14 §53). 1 = the whole clip fits the viewport. */
 const TIMELINE_ZOOM_MAX = 16;
 
-export const clampZoom = (z: number): number =>
-  Math.min(TIMELINE_ZOOM_MAX, Math.max(1, z));
+export const clampZoom = (z: number): number => Math.min(TIMELINE_ZOOM_MAX, Math.max(1, z));
 
 /**
  * The scrollLeft that keeps the content under `anchorX` stationary through a
@@ -56,8 +55,7 @@ export function zoomedScrollLeft(
  * them would pin every scene exactly where it already is — no drag could
  * ever move.
  */
-const stored = (cues: readonly SceneCue[]): SceneCue[] =>
-  cues.filter((c) => c.kind !== "plain");
+const stored = (cues: readonly SceneCue[]): SceneCue[] => cues.filter((c) => c.kind !== "plain");
 
 /**
  * Shift a cue in time WITHOUT changing its duration (PLAN Task 6) — the
@@ -137,7 +135,10 @@ export function clampTiming(
   const hi = next ? next.startSec - GAP : duration;
   let s = Math.min(Math.max(startSec, lo), Math.max(lo, hi - MIN_SCENE_SEC));
   let e = Math.max(Math.min(endSec, hi), s + MIN_SCENE_SEC);
-  if (e > hi) { e = hi; s = Math.max(lo, e - MIN_SCENE_SEC); }
+  if (e > hi) {
+    e = hi;
+    s = Math.max(lo, e - MIN_SCENE_SEC);
+  }
   return { startSec: s, endSec: e };
 }
 

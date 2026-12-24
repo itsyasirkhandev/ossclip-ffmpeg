@@ -11,10 +11,7 @@ import { dirname } from "node:path";
  * Failure here is not an error: a headless box or WSL without a browser is
  * a normal place to run `clipyk edit` — print the URL and move on.
  */
-function openCommand(
-  target: string,
-  platform: NodeJS.Platform,
-): { bin: string; args: string[] } {
+function openCommand(target: string, platform: NodeJS.Platform): { bin: string; args: string[] } {
   if (platform === "darwin") return { bin: "open", args: [target] };
   if (platform === "win32") {
     // `start` is a cmd built-in, not an executable; the empty string is
@@ -61,10 +58,7 @@ export function openInViewer(path: string, platform: NodeJS.Platform = process.p
  * - else: no cross-file-manager "select" verb exists on Linux, so open the
  *   CONTAINING directory via xdg-open — the file is at least on screen.
  */
-function revealCommand(
-  file: string,
-  platform: NodeJS.Platform,
-): { bin: string; args: string[] } {
+function revealCommand(file: string, platform: NodeJS.Platform): { bin: string; args: string[] } {
   if (platform === "darwin") return { bin: "open", args: ["-R", file] };
   if (platform === "win32") {
     const winFile = file.replace(/\//g, "\\");

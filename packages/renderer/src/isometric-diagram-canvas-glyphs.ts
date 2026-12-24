@@ -275,11 +275,7 @@ function drawTokenGlyph(ctx: SKRSContext2D, center: Point2D, palette: AccentPale
   ctx.stroke();
 }
 
-function drawOrchestratorGlyph(
-  ctx: SKRSContext2D,
-  center: Point2D,
-  palette: AccentPalette,
-): void {
+function drawOrchestratorGlyph(ctx: SKRSContext2D, center: Point2D, palette: AccentPalette): void {
   const { x: cx, y: cy } = center;
   const hubY = cy - 14;
   for (const p of computeOrchestratorSpokes(cx, hubY)) {
@@ -451,13 +447,7 @@ export function drawNodeGlyph(
   customPathCache?: ReadonlyMap<string, readonly Path2D[]>,
 ): void {
   if (node.customIcon) {
-    drawCustomIconGlyph(
-      ctx,
-      topCenter,
-      palette,
-      node.customIcon,
-      customPathCache?.get(node.id),
-    );
+    drawCustomIconGlyph(ctx, topCenter, palette, node.customIcon, customPathCache?.get(node.id));
     return;
   }
   CANVAS_GLYPHS[node.kind](ctx, topCenter, palette, cam);

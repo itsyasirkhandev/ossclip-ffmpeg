@@ -45,7 +45,10 @@ export interface GraphicEditorCommonProps {
   /** End time of the previous visible graphic, used as a floor for When-row pins. */
   prevGraphicEndSec: number | null;
   /** Optional live preview player renderer. */
-  renderPreview?: (args: { cue: SceneCue; playerRef: React.RefObject<PlayerRef> }) => React.ReactNode;
+  renderPreview?: (args: {
+    cue: SceneCue;
+    playerRef: React.RefObject<PlayerRef>;
+  }) => React.ReactNode;
   onClose: () => void;
 }
 
@@ -109,7 +112,10 @@ const GraphicEditorFooter: React.FC<{
           <span
             data-testid="graphic-editor-footer"
             id={footId}
-            style={{ ...mutedText, ...(footerNote.bad ? { color: GRAPHIC_EDITOR_TOKENS.danger } : {}) }}
+            style={{
+              ...mutedText,
+              ...(footerNote.bad ? { color: GRAPHIC_EDITOR_TOKENS.danger } : {}),
+            }}
           >
             {footerNote.text}
           </span>
@@ -147,7 +153,14 @@ const GraphicEditorTitle: React.FC<{
   headerRange: string | null;
   wordCount: number;
 }> = ({ mode, headerRange, wordCount }) => (
-  <span style={{ display: "inline-flex", alignItems: "baseline", flexWrap: "wrap", padding: "14px 22px 10px" }}>
+  <span
+    style={{
+      display: "inline-flex",
+      alignItems: "baseline",
+      flexWrap: "wrap",
+      padding: "14px 22px 10px",
+    }}
+  >
     <span>{mode === "edit" ? "Edit graphic" : "Add graphic"}</span>
     {headerRange !== null ? (
       <span style={headerMeta}>
@@ -267,7 +280,11 @@ const GraphicEditorBody: React.FC<{
   return (
     <div style={modalProps.mode === "edit" ? bodyEdit : bodyAdd}>
       {modalProps.mode === "add" ? (
-        <GraphicEditorTypeList headingId={`${baseId}-types`} selected={selectedType} onSelect={ctrl.chooseType} />
+        <GraphicEditorTypeList
+          headingId={`${baseId}-types`}
+          selected={selectedType}
+          onSelect={ctrl.chooseType}
+        />
       ) : null}
       <GraphicEditorPreview
         component={selectedType}
@@ -305,8 +322,15 @@ function computeHeaderMeta(
   p: GraphicEditorModalProps,
   cueWindow: { startSec: number; endSec: number } | null,
   windowWordCount: number,
-): { headerRange: string | null; wordCount: number; refusal: string | null; selectionText?: string; notes: readonly string[] } {
-  const headerRange = cueWindow === null ? null : `${clockText(cueWindow.startSec)}–${clockText(cueWindow.endSec)}`;
+): {
+  headerRange: string | null;
+  wordCount: number;
+  refusal: string | null;
+  selectionText?: string;
+  notes: readonly string[];
+} {
+  const headerRange =
+    cueWindow === null ? null : `${clockText(cueWindow.startSec)}–${clockText(cueWindow.endSec)}`;
   if (p.mode === "add") {
     return {
       headerRange,
@@ -326,7 +350,13 @@ export const GraphicEditorModal: React.FC<GraphicEditorModalProps> = (p) => {
 
   const handleContainerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     e.stopPropagation();
-    const canSubmit = e.key === "Enter" && !e.nativeEvent.isComposing && e.keyCode !== 229 && e.target instanceof HTMLInputElement && ctrl.derived.blocker === null && meta.refusal === null;
+    const canSubmit =
+      e.key === "Enter" &&
+      !e.nativeEvent.isComposing &&
+      e.keyCode !== 229 &&
+      e.target instanceof HTMLInputElement &&
+      ctrl.derived.blocker === null &&
+      meta.refusal === null;
     if (canSubmit) {
       e.preventDefault();
       ctrl.handlePrimary();
@@ -341,7 +371,13 @@ export const GraphicEditorModal: React.FC<GraphicEditorModalProps> = (p) => {
       layout="flex"
       dismissable={!ctrl.pickingStart}
       panelStyle={modalPanelStyle}
-      title={<GraphicEditorTitle mode={p.mode} headerRange={meta.headerRange} wordCount={meta.wordCount} />}
+      title={
+        <GraphicEditorTitle
+          mode={p.mode}
+          headerRange={meta.headerRange}
+          wordCount={meta.wordCount}
+        />
+      }
       footer={
         <GraphicEditorFooter
           mode={p.mode}

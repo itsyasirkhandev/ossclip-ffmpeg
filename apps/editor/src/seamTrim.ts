@@ -48,7 +48,11 @@ function planStartSeamTrim(a: SeamTrimInput, cutLen: number): SeamTrimResult {
     return {
       deltaSec: d,
       mode: "cut",
-      plan: { kind: "resize", index: a.index, src: { startSec: round3(anchor + d), endSec: src.endSec } },
+      plan: {
+        kind: "resize",
+        index: a.index,
+        src: { startSec: round3(anchor + d), endSec: src.endSec },
+      },
     };
   }
   const d = Math.min(a.deltaSec, cutLen);
@@ -76,7 +80,11 @@ function planEndSeamTrim(a: SeamTrimInput, cutLen: number): SeamTrimResult {
     return {
       deltaSec: d,
       mode: "cut",
-      plan: { kind: "resize", index: a.index, src: { startSec: src.startSec, endSec: round3(anchor + d) } },
+      plan: {
+        kind: "resize",
+        index: a.index,
+        src: { startSec: src.startSec, endSec: round3(anchor + d) },
+      },
     };
   }
   const d = Math.max(a.deltaSec, -cutLen);

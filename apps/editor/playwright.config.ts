@@ -54,18 +54,26 @@ const homeMarker = join(HOME_DIR, ".fixture-ready");
 if (!existsSync(homeMarker)) {
   rmSync(HOME_DIR, { recursive: true, force: true });
   mkdirSync(join(HOME_DIR, ".clipyk"), { recursive: true });
-  cpSync(fileURLToPath(new URL("./e2e/fixtures/library", import.meta.url)), join(HOME_DIR, ".clipyk", "library"), {
-    recursive: true,
-  });
+  cpSync(
+    fileURLToPath(new URL("./e2e/fixtures/library", import.meta.url)),
+    join(HOME_DIR, ".clipyk", "library"),
+    {
+      recursive: true,
+    },
+  );
   mkdirSync(join(HOME_DIR, "assets"), { recursive: true });
-  cpSync(fileURLToPath(new URL("./e2e/fixtures/clean-edit.png", import.meta.url)), join(HOME_DIR, "assets", "clean-edit.png"));
+  cpSync(
+    fileURLToPath(new URL("./e2e/fixtures/clean-edit.png", import.meta.url)),
+    join(HOME_DIR, "assets", "clean-edit.png"),
+  );
   writeFileSync(homeMarker, "");
 }
 process.env.CLIPYK_E2E_HOME = HOME_DIR;
 
 const EDIT_PORT = Number(process.env.E2E_EDIT_PORT ?? 5174);
 const VITE_PORT = Number(process.env.E2E_VITE_PORT ?? 5173);
-const vitePortOverridden = process.env.E2E_VITE_PORT !== undefined || process.env.E2E_EDIT_PORT !== undefined;
+const vitePortOverridden =
+  process.env.E2E_VITE_PORT !== undefined || process.env.E2E_EDIT_PORT !== undefined;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -127,7 +135,11 @@ export default defineConfig({
       // at the 12-entry cap, evicts a project they actually produced
       // (2026-09-29). `recentDir` cannot help here — this is the CLI, not a
       // test harness — so the env seam on recentsPath is the only lever.
-      env: { HOME: HOME_DIR, USERPROFILE: HOME_DIR, CLIPYK_RECENTS_DIR: join(tmpdir(), "clipyk-e2e-recents") },
+      env: {
+        HOME: HOME_DIR,
+        USERPROFILE: HOME_DIR,
+        CLIPYK_RECENTS_DIR: join(tmpdir(), "clipyk-e2e-recents"),
+      },
       port: EDIT_PORT,
       // Deliberately NOT reused: this server's whole identity is the fresh
       // per-run WORKDIR above. Reusing a server left running from a prior
@@ -135,6 +147,10 @@ export default defineConfig({
       // (possibly already-mutated) directory instead of this one's.
       reuseExistingServer: false,
     },
-    { command: "bun --filter @clipyk/editor dev", port: VITE_PORT, reuseExistingServer: !vitePortOverridden },
+    {
+      command: "bun --filter @clipyk/editor dev",
+      port: VITE_PORT,
+      reuseExistingServer: !vitePortOverridden,
+    },
   ],
 });

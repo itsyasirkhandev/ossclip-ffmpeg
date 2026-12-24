@@ -1,5 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
+import {
+  computePopoverPosition,
+  MANUAL_POPOVER_ATTR,
+  topLayerPopoverStyle,
+  usePopoverMeasure,
+} from "./popoverPosition";
 
 /**
  * A minimal right-click menu (cut-review rework, 2026-08-26) — the editor's
@@ -31,13 +36,21 @@ function nextMenuIndex(key: string, current: number, count: number): number | nu
   return null;
 }
 
-function handleMenuArrowNavigation(e: React.KeyboardEvent<HTMLDivElement>, menuEl: HTMLDivElement | null): void {
+function handleMenuArrowNavigation(
+  e: React.KeyboardEvent<HTMLDivElement>,
+  menuEl: HTMLDivElement | null,
+): void {
   const buttons = menuEl
     ? Array.from(menuEl.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)'))
     : [];
-  const next = buttons.length > 0
-    ? nextMenuIndex(e.key, buttons.indexOf(document.activeElement as HTMLButtonElement), buttons.length)
-    : null;
+  const next =
+    buttons.length > 0
+      ? nextMenuIndex(
+          e.key,
+          buttons.indexOf(document.activeElement as HTMLButtonElement),
+          buttons.length,
+        )
+      : null;
   if (next === null) return;
   e.preventDefault();
   buttons[next]?.focus();
@@ -47,7 +60,9 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({ x, y, items, onClose }
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const first = menuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)');
+    const first = menuRef.current?.querySelector<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)',
+    );
     first?.focus();
   }, []);
 

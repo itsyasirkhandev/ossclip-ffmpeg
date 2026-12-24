@@ -122,13 +122,7 @@ export const CodeCard: React.FC<FittedSceneProps<z.infer<typeof CodeCardProps>>>
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         {keyedLines.map(({ item: line, key, pos }) => (
-          <CodeLineRow
-            key={key}
-            line={line}
-            index={pos}
-            theme={theme}
-            edits={edits}
-          />
+          <CodeLineRow key={key} line={line} index={pos} theme={theme} edits={edits} />
         ))}
       </div>
     </div>

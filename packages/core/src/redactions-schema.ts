@@ -60,9 +60,7 @@ export function mergeRedactions(
   const hidden = hiddenIds.length > 0 ? new Set(hiddenIds) : null;
   const overriddenIds =
     manualRedactions.length > 0 ? new Set(manualRedactions.map((r) => r.id)) : null;
-  const visibleAuto = autoRedactions.filter(
-    (r) => !hidden?.has(r.id) && !overriddenIds?.has(r.id),
-  );
+  const visibleAuto = autoRedactions.filter((r) => !hidden?.has(r.id) && !overriddenIds?.has(r.id));
   const visibleManual = hidden
     ? manualRedactions.filter((r) => !hidden.has(r.id))
     : [...manualRedactions];

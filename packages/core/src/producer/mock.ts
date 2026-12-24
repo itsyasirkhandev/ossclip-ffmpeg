@@ -2,11 +2,25 @@ import type { z } from "zod/v4";
 import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
 
-const MOCK_KINDS = ["TitleCard", "none", "StatCard", "none", "FlowDiagram", "none", "RuleCard"] as const;
+const MOCK_KINDS = [
+  "TitleCard",
+  "none",
+  "StatCard",
+  "none",
+  "FlowDiagram",
+  "none",
+  "RuleCard",
+] as const;
 
-function computeMockWindow(user: string, wordCount: number, clip: boolean): { start: number; end: number } {
+function computeMockWindow(
+  user: string,
+  wordCount: number,
+  clip: boolean,
+): { start: number; end: number } {
   if (!clip) return { start: 0, end: wordCount - 1 };
-  const targetSec = Number.parseFloat(/Target clip length: ~(\d+(?:\.\d+)?)s/.exec(user)?.[1] ?? "60");
+  const targetSec = Number.parseFloat(
+    /Target clip length: ~(\d+(?:\.\d+)?)s/.exec(user)?.[1] ?? "60",
+  );
   const start = Math.min(Math.floor(wordCount * 0.4), Math.max(0, wordCount - 2));
   const end = Math.min(wordCount - 1, start + Math.max(3, Math.round(targetSec * 2.8)));
   return { start, end };
@@ -53,8 +67,10 @@ export class MockProvider implements LlmProvider {
     if (req.schemaName === "transcript_repair") return req.schema.parse({ repairs: [] });
     if (req.schemaName === "sfx_plan") return this.sfxPlan(req.user, req.schema);
     if (req.schemaName === "logo_flags") return req.schema.parse({ names: [] });
-    if (req.schemaName === "caption_choreography") return this.captionChoreography(req.user, req.schema);
-    if (req.schemaName === "FeedbackRevisionPlan") return this.feedbackRevisionPlan(req.user, req.schema);
+    if (req.schemaName === "caption_choreography")
+      return this.captionChoreography(req.user, req.schema);
+    if (req.schemaName === "FeedbackRevisionPlan")
+      return this.feedbackRevisionPlan(req.user, req.schema);
     return this.sceneProps(req.user, req.schema, req.schemaName);
   }
 
@@ -66,7 +82,13 @@ export class MockProvider implements LlmProvider {
       hook: "MOCK HOOK",
       moments,
       ...(clip
-        ? { highlight: { startWord: winStart, endWord: winEnd, reason: "mock: fixed 40%-in window" } }
+        ? {
+            highlight: {
+              startWord: winStart,
+              endWord: winEnd,
+              reason: "mock: fixed 40%-in window",
+            },
+          }
         : {}),
     };
     return schema.parse(sheet);
@@ -94,7 +116,11 @@ export class MockProvider implements LlmProvider {
     if (n === 0) {
       return schema.parse({ phrases: [], emphasis: [] });
     }
-    const phrases: Array<{ startWord: number; endWord: number; role?: "hook" | "body" | "impact" }> = [];
+    const phrases: Array<{
+      startWord: number;
+      endWord: number;
+      role?: "hook" | "body" | "impact";
+    }> = [];
     const chunkSize = 4;
     for (let start = 0; start < n; start += chunkSize) {
       const end = Math.min(n - 1, start + chunkSize - 1);
@@ -110,19 +136,46 @@ export class MockProvider implements LlmProvider {
 
   private sceneProps<T>(_user: string, schema: z.ZodType<T>, schemaName: string): T {
     const canned: Record<string, unknown> = {
-      TitleCard_props: { eyebrow: "MOCK", title: "THE RAW TAKE", emphasis: "861%", sub: "becomes a clean edit" },
-      StatCard_props: { label: "FILLERS REMOVED", value: "+100%", caption: "MORE SIGNAL. LESS UM.", inverted: true },
-      RuleCard_props: { kicker: "PRODUCER RULE", text: "SHOW, THEN TELL", struck: "NOT: WALLS OF TEXT" },
-      StrikethroughReveal_props: { lines: [{ text: "MORE WORDS", struck: true }, { text: "MORE SIGNAL", struck: false }] },
+      TitleCard_props: {
+        eyebrow: "MOCK",
+        title: "THE RAW TAKE",
+        emphasis: "861%",
+        sub: "becomes a clean edit",
+      },
+      StatCard_props: {
+        label: "FILLERS REMOVED",
+        value: "+100%",
+        caption: "MORE SIGNAL. LESS UM.",
+        inverted: true,
+      },
+      RuleCard_props: {
+        kicker: "PRODUCER RULE",
+        text: "SHOW, THEN TELL",
+        struck: "NOT: WALLS OF TEXT",
+      },
+      StrikethroughReveal_props: {
+        lines: [
+          { text: "MORE WORDS", struck: true },
+          { text: "MORE SIGNAL", struck: false },
+        ],
+      },
       FlowDiagram_props: { nodes: ["RAW TAKE", "CUT", "PRODUCED"], emphasizeLast: true },
       TerminalMock_props: {
         windows: [
-          { title: "clipyk-01", lines: ["$ clipyk produce raw.mp4", "▸ transcribing…", "▸ cutting…"] },
+          {
+            title: "clipyk-01",
+            lines: ["$ clipyk produce raw.mp4", "▸ transcribing…", "▸ cutting…"],
+          },
           { title: "clipyk-02", lines: ["▸ rendering…", "✓ done"] },
         ],
         fanOut: "OUTPUT ×1",
       },
-      ChatMock_props: { messages: [{ from: "user", text: "can it cut my ums?" }, { from: "agent", text: "already did." }] },
+      ChatMock_props: {
+        messages: [
+          { from: "user", text: "can it cut my ums?" },
+          { from: "agent", text: "already did." },
+        ],
+      },
       ScreenshotFrame_props: { label: "REVIEW STATUS: TODAY", kenBurns: true },
     };
     const props = canned[schemaName];

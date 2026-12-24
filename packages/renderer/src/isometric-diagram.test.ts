@@ -464,7 +464,10 @@ describe("isometric diagram PNG rasterization", () => {
   });
 
   it("renders Yoga-laid-out 3D isometric story diagrams from fixtures/call-router-diagram.json", async () => {
-    const raw = await readFile(join(import.meta.dirname, "../../../fixtures/call-router-diagram.json"), "utf8");
+    const raw = await readFile(
+      join(import.meta.dirname, "../../../fixtures/call-router-diagram.json"),
+      "utf8",
+    );
     const spec = IsometricDiagramSchema.parse(JSON.parse(raw));
     expect(spec.story?.confidenceMeter?.thresholdPct).toBe(90);
 

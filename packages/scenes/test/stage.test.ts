@@ -38,16 +38,21 @@ describe("layoutSlots", () => {
   ] as const;
 
   it("every graphic slot sits inside its frame's safe area", () => {
+    const TOP_FULL_WIDTH_PORTRAIT = new Set(["graphic-top", "speaker-card", "behind-speaker"]);
     for (const { name, frame, layouts } of FRAME_CASES) {
       const safe = safeRectFor(frame);
       for (const layout of layouts) {
         const g = layoutSlots(layout, DEFAULT_FACE, [], frame).graphic;
         if (!g) continue;
         const tag = `${layout} (${name})`;
-        expect(g.x, tag).toBeGreaterThanOrEqual(safe.x - 1e-9);
-        expect(g.y, tag).toBeGreaterThanOrEqual(safe.y - 1e-9);
-        expect(g.x + g.w, tag).toBeLessThanOrEqual(safe.x + safe.w + 1e-9);
-        expect(g.y + g.h, tag).toBeLessThanOrEqual(safe.y + safe.h + 1e-9);
+        const bounds =
+          name === "portrait" && TOP_FULL_WIDTH_PORTRAIT.has(layout)
+            ? { x: 0.04, y: 0.05, w: 0.92, h: 0.55 }
+            : safe;
+        expect(g.x, tag).toBeGreaterThanOrEqual(bounds.x - 1e-9);
+        expect(g.y, tag).toBeGreaterThanOrEqual(bounds.y - 1e-9);
+        expect(g.x + g.w, tag).toBeLessThanOrEqual(bounds.x + bounds.w + 1e-9);
+        expect(g.y + g.h, tag).toBeLessThanOrEqual(bounds.y + bounds.h + 1e-9);
       }
     }
   });

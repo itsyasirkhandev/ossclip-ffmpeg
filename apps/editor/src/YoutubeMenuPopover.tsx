@@ -1,6 +1,11 @@
 import React, { useRef } from "react";
 import { menuBackdrop, menuItem, menuPopover } from "./appStyles";
-import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
+import {
+  computePopoverPosition,
+  MANUAL_POPOVER_ATTR,
+  topLayerPopoverStyle,
+  usePopoverMeasure,
+} from "./popoverPosition";
 
 export const YoutubeMenuPopover: React.FC<{
   anchorRef: React.RefObject<HTMLButtonElement | null>;
@@ -71,4 +76,3 @@ export const YoutubeMenuPopover: React.FC<{
     </>
   );
 };
-

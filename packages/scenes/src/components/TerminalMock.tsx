@@ -70,17 +70,19 @@ export const TerminalMock: React.FC<{
         padding: "0 30px",
       }}
     >
-      {withStableKeys(props.windows, (w) => `${w.title}-${w.lines.join("|")}`).map(({ key: winKey, item: w, index: i }) => (
-        <Window
-          key={winKey}
-          title={w.title}
-          lines={w.lines}
-          delay={i * 6}
-          theme={theme}
-          editId={`window-${i}`}
-          edits={edits}
-        />
-      ))}
+      {withStableKeys(props.windows, (w) => `${w.title}-${w.lines.join("|")}`).map(
+        ({ key: winKey, item: w, index: i }) => (
+          <Window
+            key={winKey}
+            title={w.title}
+            lines={w.lines}
+            delay={i * 6}
+            theme={theme}
+            editId={`window-${i}`}
+            edits={edits}
+          />
+        ),
+      )}
       {props.fanOut ? (
         <div
           // The last un-transformable element on any component (R17 §85

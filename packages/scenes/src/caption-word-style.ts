@@ -146,7 +146,14 @@ export function buildThemedWordStyle(args: {
     ...emphasisCss(wordEmph, scaledFontPx, direction),
     transform: wordTransformCss(unspoken, pop, themeSpec.popScaleAmp, pill, fadeProgress),
     opacity: wordOpacity(unspoken, inWindow, themeSpec.inactiveOpacity, fadeProgress),
-    color: wordColor(pill, inWindow, activeColor, textColor, themeSpec.colorActiveWords, isEmphasized),
+    color: wordColor(
+      pill,
+      inWindow,
+      activeColor,
+      textColor,
+      themeSpec.colorActiveWords,
+      isEmphasized,
+    ),
     ...effects,
     ...(pill ? pillCss(pill) : {}),
   };

@@ -45,7 +45,10 @@ export function pageToFrac(
 }
 
 /** Frame fractions back to page px, for drawing the box during a drag. */
-export function fracToPage(r: OverlayRect, canvas: CanvasBox): { left: number; top: number; width: number; height: number } {
+export function fracToPage(
+  r: OverlayRect,
+  canvas: CanvasBox,
+): { left: number; top: number; width: number; height: number } {
   return {
     left: canvas.left + r.x * canvas.w,
     top: canvas.top + r.y * canvas.h,

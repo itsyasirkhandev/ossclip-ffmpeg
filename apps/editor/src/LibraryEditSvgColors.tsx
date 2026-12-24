@@ -1,7 +1,10 @@
 import React from "react";
 import type { EditDraft } from "./useLibraryManager";
 
-import { SVG_BG_SWATCHES as BG_PRESETS, SVG_TINT_SWATCHES as TINT_PRESETS } from "./overlayTrayStyles";
+import {
+  SVG_BG_SWATCHES as BG_PRESETS,
+  SVG_TINT_SWATCHES as TINT_PRESETS,
+} from "./overlayTrayStyles";
 
 export const LibraryEditSvgColors: React.FC<{
   draft: EditDraft;
@@ -42,8 +45,12 @@ export const LibraryEditSvgColors: React.FC<{
             style={{
               ...swatchBtn,
               background: s.hex,
-              outline: typeof draft.bg === "string" && draft.bg.toUpperCase() === s.hex ? "2px solid #00E5A3" : "1px solid #3A3A48",
-              outlineOffset: typeof draft.bg === "string" && draft.bg.toUpperCase() === s.hex ? 1 : 0,
+              outline:
+                typeof draft.bg === "string" && draft.bg.toUpperCase() === s.hex
+                  ? "2px solid #00E5A3"
+                  : "1px solid #3A3A48",
+              outlineOffset:
+                typeof draft.bg === "string" && draft.bg.toUpperCase() === s.hex ? 1 : 0,
             }}
           />
         ))}
@@ -79,7 +86,8 @@ export const LibraryEditSvgColors: React.FC<{
             style={{
               ...swatchBtn,
               background: s.hex,
-              outline: draft.tint?.toUpperCase() === s.hex ? "2px solid #00E5A3" : "1px solid #3A3A48",
+              outline:
+                draft.tint?.toUpperCase() === s.hex ? "2px solid #00E5A3" : "1px solid #3A3A48",
               outlineOffset: draft.tint?.toUpperCase() === s.hex ? 1 : 0,
             }}
           />
@@ -97,10 +105,47 @@ export const LibraryEditSvgColors: React.FC<{
   );
 };
 
-const wrapStyle: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 6, paddingTop: 2 };
-const rowStyle: React.CSSProperties = { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 5 };
+const wrapStyle: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+  paddingTop: 2,
+};
+const rowStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  gap: 5,
+};
 const labelStyle: React.CSSProperties = { fontSize: 11, color: "#9A9AB0", minWidth: 92 };
-const chipBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid #2C2C38", borderRadius: 4, color: "#A5A5B6", fontSize: 10, padding: "2px 6px", cursor: "pointer" };
-const chipActive: React.CSSProperties = { ...chipBtn, border: "1px solid #00E5A3", color: "#EDEDF2" };
-const swatchBtn: React.CSSProperties = { width: 16, height: 16, borderRadius: 999, border: "none", padding: 0, cursor: "pointer" };
-const colorInput: React.CSSProperties = { width: 20, height: 18, padding: 0, border: "1px solid #3A3A48", borderRadius: 4, background: "transparent", cursor: "pointer" };
+const chipBtn: React.CSSProperties = {
+  background: "#1A1A24",
+  border: "1px solid #2C2C38",
+  borderRadius: 4,
+  color: "#A5A5B6",
+  fontSize: 10,
+  padding: "2px 6px",
+  cursor: "pointer",
+};
+const chipActive: React.CSSProperties = {
+  ...chipBtn,
+  border: "1px solid #00E5A3",
+  color: "#EDEDF2",
+};
+const swatchBtn: React.CSSProperties = {
+  width: 16,
+  height: 16,
+  borderRadius: 999,
+  border: "none",
+  padding: 0,
+  cursor: "pointer",
+};
+const colorInput: React.CSSProperties = {
+  width: 20,
+  height: 18,
+  padding: 0,
+  border: "1px solid #3A3A48",
+  borderRadius: 4,
+  background: "transparent",
+  cursor: "pointer",
+};

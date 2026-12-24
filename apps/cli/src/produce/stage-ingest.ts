@@ -312,7 +312,15 @@ function resolveRunConfig(opts: ProduceOptions, cfg: ReturnType<typeof loadConfi
   if (llmEffortWarning) console.log(llmEffortWarning);
   const { theme: configBaseTheme, warning: themeWarning } = configuredBaseTheme(cfg.theme);
   if (themeWarning) console.log(themeWarning);
-  return { dictionary, llmEffort, configBaseTheme };
+  const effectiveBaseTheme =
+    opts.accent || opts.accent2
+      ? {
+          ...configBaseTheme,
+          ...(opts.accent ? { accent: opts.accent } : {}),
+          ...(opts.accent2 ? { accent2: opts.accent2 } : {}),
+        }
+      : configBaseTheme;
+  return { dictionary, llmEffort, configBaseTheme: effectiveBaseTheme };
 }
 
 async function computeInputHash(

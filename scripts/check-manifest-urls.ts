@@ -103,11 +103,12 @@ function reportDeadTargets(dead: readonly ProbeResult[], total: number): void {
 async function main(): Promise<void> {
   const list = targets();
   console.log(`▸ probing ${list.length} pinned URLs from the setup manifest\n`);
-  const results = await Promise.all(
-    list.map(async (t) => ({ ...t, ...(await probe(t.url)) })),
-  );
+  const results = await Promise.all(list.map(async (t) => ({ ...t, ...(await probe(t.url)) })));
   logProbeResults(results);
-  reportDeadTargets(results.filter((r) => !r.ok), results.length);
+  reportDeadTargets(
+    results.filter((r) => !r.ok),
+    results.length,
+  );
 }
 
 main().catch((err) => {

@@ -22,7 +22,13 @@ interface LevelPolicy {
 const POLICIES: Record<Exclude<CleanupLevel, "exact">, LevelPolicy> = {
   light: { pauseMin: 1.2, tightenTo: 0.3, removeFillers: false, leadKeep: 0.35, tailKeep: 0.45 },
   standard: { pauseMin: 0.7, tightenTo: 0.22, removeFillers: true, leadKeep: 0.25, tailKeep: 0.35 },
-  aggressive: { pauseMin: 0.5, tightenTo: 0.18, removeFillers: true, leadKeep: 0.12, tailKeep: 0.15 },
+  aggressive: {
+    pauseMin: 0.5,
+    tightenTo: 0.18,
+    removeFillers: true,
+    leadKeep: 0.12,
+    tailKeep: 0.15,
+  },
   tight: { pauseMin: 0.3, tightenTo: 0.18, removeFillers: true, leadKeep: 0.12, tailKeep: 0.15 },
 };
 
@@ -153,7 +159,13 @@ function removalForPause(
   const start = pause.start + pads.padInSec;
   const end = pause.end - pads.padOutSec;
   if (end - start < MIN_REMOVAL) return null;
-  return { start, end, reason: pauseDur > 1.0 ? "silence" : "pause", confidence: 0.9, source: "acoustic" };
+  return {
+    start,
+    end,
+    reason: pauseDur > 1.0 ? "silence" : "pause",
+    confidence: 0.9,
+    source: "acoustic",
+  };
 }
 
 function collectFillerRemovals(
@@ -244,7 +256,13 @@ function partitionFromRemovals(final: readonly Removal[], duration: number): Seg
   let cursor = 0;
   for (const r of final) {
     if (r.start > cursor) segments.push({ srcIn: cursor, srcOut: r.start, kind: "keep" });
-    segments.push({ srcIn: r.start, srcOut: r.end, kind: "remove", reason: r.reason, confidence: r.confidence });
+    segments.push({
+      srcIn: r.start,
+      srcOut: r.end,
+      kind: "remove",
+      reason: r.reason,
+      confidence: r.confidence,
+    });
     cursor = r.end;
   }
   if (cursor < duration) segments.push({ srcIn: cursor, srcOut: duration, kind: "keep" });
@@ -303,7 +321,9 @@ export function buildCutlist({
     mergeRemovals(removals, protectedWords, policy.pauseMin),
     duration,
   );
-  const kept = segments.filter((s) => s.kind === "keep").reduce((acc, s) => acc + (s.srcOut - s.srcIn), 0);
+  const kept = segments
+    .filter((s) => s.kind === "keep")
+    .reduce((acc, s) => acc + (s.srcOut - s.srcIn), 0);
   return kept < Math.min(0.5, duration * 0.05) ? keepAll : segments;
 }
 
@@ -448,7 +468,9 @@ export function applyCleanupChoices(
       prev.srcOut = next.srcOut;
       continue;
     }
-    out.push(next.kind === "keep" ? { srcIn: next.srcIn, srcOut: next.srcOut, kind: "keep" } : next);
+    out.push(
+      next.kind === "keep" ? { srcIn: next.srcIn, srcOut: next.srcOut, kind: "keep" } : next,
+    );
   }
   return out;
 }

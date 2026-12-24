@@ -115,12 +115,7 @@ function fftButterflyBlock(
   }
 }
 
-function fftButterflyPass(
-  re: Float64Array,
-  im: Float64Array,
-  len: number,
-  sign: number,
-): void {
+function fftButterflyPass(re: Float64Array, im: Float64Array, len: number, sign: number): void {
   const n = re.length;
   const half = len >> 1;
   const angle = (sign * 2 * Math.PI) / len;
@@ -214,10 +209,7 @@ function whitenCrossSpectrum(
 }
 
 /** Compute PHAT-whitened cross-power spectrum G[k] = X_ref[k] * conj(X_target[k]). */
-function computeGccPhatSpectrum(
-  ref: ComplexBuffer,
-  tgt: ComplexBuffer,
-): ComplexBuffer | null {
+function computeGccPhatSpectrum(ref: ComplexBuffer, tgt: ComplexBuffer): ComplexBuffer | null {
   const n = ref.re.length;
   const crossRe = new Float64Array(n);
   const crossIm = new Float64Array(n);
@@ -356,7 +348,13 @@ export function estimateAudioOffsetMs(
 
   radix2Fft(cross.re, cross.im, true);
 
-  const maxLag = resolveMaxLag(n, refSamples.length, targetSamples.length, sampleRate, maxOffsetSec);
+  const maxLag = resolveMaxLag(
+    n,
+    refSamples.length,
+    targetSamples.length,
+    sampleRate,
+    maxOffsetSec,
+  );
   const { bestLag, bestVal, refinedLag } = findPeakLag(cross.re, n, maxLag);
   const confidence = computePeakConfidence(cross.re, n, maxLag, bestLag, bestVal, sampleRate);
 
@@ -374,14 +372,21 @@ function extractMonoF32Pcm(
 ): Promise<Float32Array> {
   return new Promise((resolve, reject) => {
     const args = [
-      "-v", "error",
-      "-i", inputPath,
-      "-t", String(maxDurationSec),
+      "-v",
+      "error",
+      "-i",
+      inputPath,
+      "-t",
+      String(maxDurationSec),
       "-vn",
-      "-ac", "1",
-      "-ar", String(sampleRate),
-      "-f", "f32le",
-      "-acodec", "pcm_f32le",
+      "-ac",
+      "1",
+      "-ar",
+      String(sampleRate),
+      "-f",
+      "f32le",
+      "-acodec",
+      "pcm_f32le",
       "pipe:1",
     ];
     const child = spawn(ffmpegPath, args, { stdio: ["ignore", "pipe", "pipe"] });
@@ -399,7 +404,11 @@ function extractMonoF32Pcm(
     });
     child.on("close", (code) => {
       if (code !== 0) {
-        reject(new Error(`${ffmpegPath} ${args.join(" ")} failed (exit ${code}):\n${stderr.slice(-2000)}`));
+        reject(
+          new Error(
+            `${ffmpegPath} ${args.join(" ")} failed (exit ${code}):\n${stderr.slice(-2000)}`,
+          ),
+        );
         return;
       }
       const combined = Buffer.concat(chunks);
@@ -413,10 +422,7 @@ function extractMonoF32Pcm(
   });
 }
 
-function buildSyncMuxArgs(
-  opts: SyncVideoWithAudioOptions,
-  offsetMs: number,
-): string[] {
+function buildSyncMuxArgs(opts: SyncVideoWithAudioOptions, offsetMs: number): string[] {
   const outExt = extname(opts.outPath).toLowerCase();
   const faststart = FASTSTART_EXTS.has(outExt);
   const audioFilters: string[] = [];
@@ -429,22 +435,28 @@ function buildSyncMuxArgs(
   }
 
   const trimArgs =
-    offsetMs < -MIN_EFFECTIVE_OFFSET_MS
-      ? ["-ss", (Math.abs(offsetMs) / 1000).toFixed(3)]
-      : [];
+    offsetMs < -MIN_EFFECTIVE_OFFSET_MS ? ["-ss", (Math.abs(offsetMs) / 1000).toFixed(3)] : [];
 
   return [
     "-y",
-    "-i", opts.videoPath,
+    "-i",
+    opts.videoPath,
     ...trimArgs,
-    "-i", opts.audioPath,
-    "-map", "0:v:0",
-    "-map", "1:a:0",
-    "-c:v", "copy",
+    "-i",
+    opts.audioPath,
+    "-map",
+    "0:v:0",
+    "-map",
+    "1:a:0",
+    "-c:v",
+    "copy",
     ...(audioFilters.length > 0 ? ["-af", audioFilters.join(",")] : []),
-    "-c:a", "aac",
-    "-b:a", "192k",
-    "-avoid_negative_ts", "make_zero",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-avoid_negative_ts",
+    "make_zero",
     ...(faststart ? ["-movflags", "+faststart"] : []),
     "-shortest",
     opts.outPath,

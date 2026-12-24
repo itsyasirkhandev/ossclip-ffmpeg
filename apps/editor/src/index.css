@@ -47,14 +47,15 @@
   --z-toast: 60;
   --z-context: 80;
 
-  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI",
-    Roboto, sans-serif;
+  --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
   /* Inter has no Arabic coverage, so Arabic/Urdu transcripts declare an explicit fallback stack. */
-  --font-sans-arabic: "Inter Variable", "Inter", system-ui,
-    "Noto Nastaliq Urdu", "Geeza Pro", "Noto Naskh Arabic", sans-serif;
-  --font-mono-arabic: "Inter Variable", "Inter", system-ui, "Noto Nastaliq Urdu",
-    "Geeza Pro", "Noto Naskh Arabic", sans-serif;
+  --font-sans-arabic:
+    "Inter Variable", "Inter", system-ui, "Noto Nastaliq Urdu", "Geeza Pro", "Noto Naskh Arabic",
+    sans-serif;
+  --font-mono-arabic:
+    "Inter Variable", "Inter", system-ui, "Noto Nastaliq Urdu", "Geeza Pro", "Noto Naskh Arabic",
+    sans-serif;
 }
 
 body {
@@ -293,7 +294,9 @@ textarea {
   background: var(--bg-input);
   border: 1px solid var(--border-input);
   box-sizing: border-box;
-  transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
+  transition:
+    background-color 150ms var(--ease-out),
+    border-color 150ms var(--ease-out);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -316,7 +319,9 @@ textarea {
   border-radius: 50%;
   background: var(--text-muted);
   box-sizing: border-box;
-  transition: transform 160ms var(--ease-out), background-color 160ms var(--ease-out);
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 160ms var(--ease-out);
 }
 
 .clipyk-switch input:checked + .clipyk-switch-track .clipyk-switch-thumb {
@@ -383,7 +388,6 @@ textarea {
   font-family: var(--font-sans);
   color: var(--text-primary);
 }
-
 
 .clipyk-modal-panel-flex[open] {
   display: flex;

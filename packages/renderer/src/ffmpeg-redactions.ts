@@ -10,10 +10,19 @@ function formatPositiveNormSize(n: number): string {
 
 function isValidRenderRedaction(r: ResolvedRedaction): boolean {
   const nums = [r.outStart, r.outEnd, r.rect.x, r.rect.y, r.rect.w, r.rect.h];
-  return nums.every(Number.isFinite) && r.outStart >= 0 && r.outEnd > r.outStart && r.rect.w > 0 && r.rect.h > 0;
+  return (
+    nums.every(Number.isFinite) &&
+    r.outStart >= 0 &&
+    r.outEnd > r.outStart &&
+    r.rect.w > 0 &&
+    r.rect.h > 0
+  );
 }
 
-function isValidSize(size?: { width: number; height: number }): size is { width: number; height: number } {
+function isValidSize(size?: {
+  width: number;
+  height: number;
+}): size is { width: number; height: number } {
   return Boolean(
     size &&
     Number.isFinite(size.width) &&
@@ -34,8 +43,12 @@ function appendStyledRedactionStream(
   const outputs = new Map<number, string>();
   if (indices.length === 0) return outputs;
   const fullLabel = indices.length === 1 ? `[${prefix}_s0]` : `[${prefix}_full]`;
-  const upscaleW = isValidSize(sourceSize) ? String(Math.max(2, Math.round(sourceSize.width / 2) * 2)) : "'iw*12'";
-  const upscaleH = isValidSize(sourceSize) ? String(Math.max(2, Math.round(sourceSize.height / 2) * 2)) : "'ih*12'";
+  const upscaleW = isValidSize(sourceSize)
+    ? String(Math.max(2, Math.round(sourceSize.width / 2) * 2))
+    : "'iw*12'";
+  const upscaleH = isValidSize(sourceSize)
+    ? String(Math.max(2, Math.round(sourceSize.height / 2) * 2))
+    : "'ih*12'";
   filterParts.push(
     `[${prefix}_in]scale=w='max(2,round(iw/12))':h='max(2,round(ih/12))':flags=area${downscaleExtra},scale=w=${upscaleW}:h=${upscaleH}:flags=${upscaleFlags}${fullLabel}`,
   );
@@ -114,8 +127,22 @@ export function appendRedactionFilters(
     curLabel = "[vredmain]";
   }
 
-  const blurOutputs = appendStyledRedactionStream(filterParts, "vredb", ",gblur=sigma=2", "bicubic", blurIndices, sourceSize);
-  const pixOutputs = appendStyledRedactionStream(filterParts, "vredp", "", "neighbor", pixIndices, sourceSize);
+  const blurOutputs = appendStyledRedactionStream(
+    filterParts,
+    "vredb",
+    ",gblur=sigma=2",
+    "bicubic",
+    blurIndices,
+    sourceSize,
+  );
+  const pixOutputs = appendStyledRedactionStream(
+    filterParts,
+    "vredp",
+    "",
+    "neighbor",
+    pixIndices,
+    sourceSize,
+  );
 
   for (let i = 0; i < valid.length; i++) {
     curLabel = appendSingleRedaction(filterParts, curLabel, valid[i]!, i, blurOutputs, pixOutputs);

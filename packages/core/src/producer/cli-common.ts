@@ -4,7 +4,8 @@ import { CLIPYK_PROMPT_MARKER } from "./llm-sessions";
 export type CliFailureClass = "auth" | "model" | "timeout" | "schema" | "unknown";
 
 const TIMEOUT_PATTERN = /timed? ?out|ETIMEDOUT|SIGTERM|SIGKILL/i;
-const SCHEMA_PATTERN = /no JSON object in reply|is not valid JSON|Unexpected (token|end of)|"code":\s*"/i;
+const SCHEMA_PATTERN =
+  /no JSON object in reply|is not valid JSON|Unexpected (token|end of)|"code":\s*"/i;
 
 export function parseJsonEnvelope(stdout: string): Record<string, unknown> | undefined {
   try {

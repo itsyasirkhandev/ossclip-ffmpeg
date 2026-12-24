@@ -98,7 +98,10 @@ export interface FeedbackProductionContext {
   };
 }
 
-function collectFeedbackMedia(workdir: string, comments: readonly FeedbackComment[]): LlmMediaInput[] {
+function collectFeedbackMedia(
+  workdir: string,
+  comments: readonly FeedbackComment[],
+): LlmMediaInput[] {
   const media: LlmMediaInput[] = [];
   for (const comment of comments) {
     if (!comment.snapshotPath) continue;
@@ -135,7 +138,8 @@ function collectNearbyCaptionWords(
   const seen = new Set<string>();
   for (const w of allWords) {
     if (!isWindowNearComments(w.start, w.end, comments, 8)) continue;
-    const srcStart = typeof w.srcStart === "number" && Number.isFinite(w.srcStart) ? w.srcStart : w.start;
+    const srcStart =
+      typeof w.srcStart === "number" && Number.isFinite(w.srcStart) ? w.srcStart : w.start;
     const key = captionKeyFor(srcStart);
     if (seen.has(key)) continue;
     seen.add(key);
@@ -289,7 +293,7 @@ function resolveOverlayTarget(
   const placement = placements.find((o) => o.id === id) ?? null;
   if (!placement) return null;
   const entryId = (placement as { entryId?: string }).entryId;
-  const entry = entryId ? entries.find((e) => e.id === entryId) ?? null : null;
+  const entry = entryId ? (entries.find((e) => e.id === entryId) ?? null) : null;
   return { placement, ...(entry ? { entry } : {}) };
 }
 
@@ -329,11 +333,23 @@ function collectTargetedElements(
 ) {
   const sources = {
     cues: renderProps.sceneCues ?? [],
-    zooms: (overrideDoc.zoomRegions ?? renderProps.zoomRegions ?? []) as readonly Record<string, unknown>[],
-    redactions: [...(renderProps.redactions ?? []), ...overrideDoc.redactions] as readonly Record<string, unknown>[],
+    zooms: (overrideDoc.zoomRegions ?? renderProps.zoomRegions ?? []) as readonly Record<
+      string,
+      unknown
+    >[],
+    redactions: [...(renderProps.redactions ?? []), ...overrideDoc.redactions] as readonly Record<
+      string,
+      unknown
+    >[],
     sfxPlacements: (production?.sfx?.placements ?? []) as readonly Record<string, unknown>[],
-    overlayPlacements: (production?.overlays?.placements ?? []) as readonly Record<string, unknown>[],
-    overlayEntries: [...(production?.overlays?.entries ?? []), ...(overrideDoc.overlays?.entries ?? [])],
+    overlayPlacements: (production?.overlays?.placements ?? []) as readonly Record<
+      string,
+      unknown
+    >[],
+    overlayEntries: [
+      ...(production?.overlays?.entries ?? []),
+      ...(overrideDoc.overlays?.entries ?? []),
+    ],
   };
 
   return comments
@@ -349,7 +365,10 @@ function collectTargetedElements(
     });
 }
 
-function buildGlobalProductionState(renderProps: FeedbackRenderPropsContext, overrideDoc: OverrideDoc) {
+function buildGlobalProductionState(
+  renderProps: FeedbackRenderPropsContext,
+  overrideDoc: OverrideDoc,
+) {
   return {
     captionTheme: overrideDoc.captionTheme ?? renderProps.captionTheme,
     captionsHidden: overrideDoc.captionsHidden ?? renderProps.captionsHidden ?? false,
@@ -361,7 +380,10 @@ function buildGlobalProductionState(renderProps: FeedbackRenderPropsContext, ove
 }
 
 function buildTrackAssetsContext(overrideDoc: OverrideDoc, production?: FeedbackProductionContext) {
-  const entries = [...(production?.overlays?.entries ?? []), ...(overrideDoc.overlays?.entries ?? [])];
+  const entries = [
+    ...(production?.overlays?.entries ?? []),
+    ...(overrideDoc.overlays?.entries ?? []),
+  ];
   const sfxSounds = loadSfxLibrary().sounds;
   return {
     sfx: {

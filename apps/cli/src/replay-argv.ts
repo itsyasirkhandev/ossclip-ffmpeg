@@ -80,20 +80,34 @@ export interface RecordedProducePins {
   choreographCaptions?: boolean;
 }
 
-function pushValuePin(args: string[], flag: string, value: string | undefined, requireNonEmpty = false): void {
+function pushValuePin(
+  args: string[],
+  flag: string,
+  value: string | undefined,
+  requireNonEmpty = false,
+): void {
   if (value === undefined) return;
   if (requireNonEmpty && value.length === 0) return;
   if (!args.includes(flag)) args.push(flag, value);
 }
 
-function pushBoolPairPin(args: string[], onFlag: string, offFlag: string, value: boolean | undefined): void {
+function pushBoolPairPin(
+  args: string[],
+  onFlag: string,
+  offFlag: string,
+  value: boolean | undefined,
+): void {
   if (value === undefined) return;
   if (!args.includes(onFlag) && !args.includes(offFlag)) {
     args.push(value ? onFlag : offFlag);
   }
 }
 
-function pushSfxPins(args: string[], sfx: boolean | undefined, sfxLevel: SfxLevel | undefined): void {
+function pushSfxPins(
+  args: string[],
+  sfx: boolean | undefined,
+  sfxLevel: SfxLevel | undefined,
+): void {
   if (sfx !== true) return;
   if (!args.includes("--sfx") && !args.includes("--sfx-level")) args.push("--sfx");
   pushValuePin(args, "--sfx-level", sfxLevel);
@@ -137,7 +151,8 @@ export function recordedProduceArgs(pins: RecordedProducePins): string[] {
   pushBoolPairPin(args, "--cover-in-video", "--no-cover-in-video", pins.coverInVideo);
   pushBoolPairPin(args, "--captions", "--no-captions", pins.captions);
   pushJumpAndTrackingPins(args, pins.jumpCuts, pins.subjectTracking);
-  const dictJoined = pins.dictionary && pins.dictionary.length > 0 ? pins.dictionary.join(", ") : undefined;
+  const dictJoined =
+    pins.dictionary && pins.dictionary.length > 0 ? pins.dictionary.join(", ") : undefined;
   pushValuePin(args, "--dictionary", dictJoined);
   pushBoolPairPin(args, "--youtube", "--no-youtube", pins.youtube);
   pushValuePin(args, "--portrait", pins.portrait);
@@ -148,6 +163,11 @@ export function recordedProduceArgs(pins: RecordedProducePins): string[] {
   pushValuePin(args, "--audio-enhance", enhance);
   const themePin = pins.captionTheme !== "default" ? pins.captionTheme : undefined;
   pushValuePin(args, "--caption-theme", themePin);
-  pushBoolPairPin(args, "--choreograph-captions", "--no-choreograph-captions", pins.choreographCaptions);
+  pushBoolPairPin(
+    args,
+    "--choreograph-captions",
+    "--no-choreograph-captions",
+    pins.choreographCaptions,
+  );
   return args;
 }

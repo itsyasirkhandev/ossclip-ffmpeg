@@ -38,7 +38,9 @@ export function run(
     child.on("error", (err) => reject(new Error(`${bin} failed to start: ${err.message}`)));
     child.on("close", (code) => {
       if (code !== 0 && !opts.allowNonZero) {
-        reject(new Error(`${bin} ${args.join(" ")} failed (exit ${code}):\n${stderr.slice(-2000)}`));
+        reject(
+          new Error(`${bin} ${args.join(" ")} failed (exit ${code}):\n${stderr.slice(-2000)}`),
+        );
       } else {
         resolve({ stdout, stderr });
       }

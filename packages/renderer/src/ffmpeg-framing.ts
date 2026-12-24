@@ -49,7 +49,11 @@ function collectSpanFramingIntervals(
     for (const seg of framingTimeline) {
       const oStart = Math.max(seg.startSec, sp.srcIn);
       const oEnd = Math.min(seg.endSec, sp.srcOut);
-      const iv = toFramingInterval(outIn + (oStart - sp.srcIn), outIn + (oEnd - sp.srcIn), seg.window);
+      const iv = toFramingInterval(
+        outIn + (oStart - sp.srcIn),
+        outIn + (oEnd - sp.srcIn),
+        seg.window,
+      );
       if (iv) intervals.push(iv);
     }
   }

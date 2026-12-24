@@ -6,7 +6,12 @@ import { REMOTE_UPLOAD_MAX_BYTES, type IngestTools } from "../ingest";
 import { fetchTextWithTimeout } from "../publish/http";
 import { TranscriptSchema, type Transcript, type Word } from "../schema";
 import { mergeChunkTranscripts, splitAudioIntoOpusChunks } from "./groq-chunking";
-import { NOISE_TOKEN, normalizeWords, type TranscribeProvider, type TranscribeRequest } from "./provider";
+import {
+  NOISE_TOKEN,
+  normalizeWords,
+  type TranscribeProvider,
+  type TranscribeRequest,
+} from "./provider";
 
 export function openaiTranscriptionsUrl(baseUrl: string): string {
   const trimmed = baseUrl.replace(/\/+$/, "");
@@ -28,7 +33,9 @@ export class RemoteTranscribeHttpError extends Error {
     bodySnippet: string,
   ) {
     const hint = STATUS_HINTS[status] ?? "";
-    super(`remote transcription POST ${url} failed: ${status}${hint}${bodySnippet ? `\n${bodySnippet}` : ""}`);
+    super(
+      `remote transcription POST ${url} failed: ${status}${hint}${bodySnippet ? `\n${bodySnippet}` : ""}`,
+    );
     this.name = "RemoteTranscribeHttpError";
   }
 }
@@ -102,7 +109,10 @@ function extractTimedWords(rawWords: readonly z.infer<typeof RemoteWordSchema>[]
   return words;
 }
 
-function resolveTranscriptLanguage(req: TranscribeRequest, serverLanguage?: string): string | undefined {
+function resolveTranscriptLanguage(
+  req: TranscribeRequest,
+  serverLanguage?: string,
+): string | undefined {
   if (req.language !== undefined && req.language !== "auto") return req.language;
   return serverLanguage?.toLowerCase();
 }
@@ -134,7 +144,11 @@ async function postSingleFile(params: {
     unreachableLabel: `remote transcription unreachable at ${params.url}`,
   });
   if (!res.ok) {
-    throw new RemoteTranscribeHttpError(params.url, res.status, res.text.slice(0, BODY_SNIPPET_CHARS));
+    throw new RemoteTranscribeHttpError(
+      params.url,
+      res.status,
+      res.text.slice(0, BODY_SNIPPET_CHARS),
+    );
   }
   const parsed = parseVerboseJson(res.text, params.url);
   if (!parsed.words || (!params.allowEmptyWords && parsed.words.length === 0)) {
@@ -163,7 +177,9 @@ async function transcribeChunkedAudio(params: {
       audioPath: params.audioPath,
       outDir: tmpDir,
       ...(params.tools !== undefined ? { tools: params.tools } : {}),
-      ...(params.chunkDurationSec !== undefined ? { chunkDurationSec: params.chunkDurationSec } : {}),
+      ...(params.chunkDurationSec !== undefined
+        ? { chunkDurationSec: params.chunkDurationSec }
+        : {}),
     });
     const parts: Array<{ startSec: number; transcript: Transcript }> = [];
     for (const chunk of chunks) {

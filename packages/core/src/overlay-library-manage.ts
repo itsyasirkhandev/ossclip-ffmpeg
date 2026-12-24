@@ -59,7 +59,11 @@ export async function updateLibraryEntry(
   const idx = nextEntries.findIndex((e) => (e as { id?: unknown } | null)?.id === id);
   if (idx === -1) nextEntries.push(updated);
   else nextEntries[idx] = updated;
-  await writeAtomic(indexPath, `${JSON.stringify({ ...index, entries: nextEntries }, null, 2)}\n`, dir);
+  await writeAtomic(
+    indexPath,
+    `${JSON.stringify({ ...index, entries: nextEntries }, null, 2)}\n`,
+    dir,
+  );
   return { ...updated, absPath: existing.absPath, format: existing.format };
 }
 
@@ -73,7 +77,11 @@ export async function removeLibraryEntry(
   const index = await readOrInitLibraryIndex(indexPath);
   const nextEntries = index.entries.filter((e) => (e as { id?: unknown } | null)?.id !== id);
   if (nextEntries.length !== index.entries.length) {
-    await writeAtomic(indexPath, `${JSON.stringify({ ...index, entries: nextEntries }, null, 2)}\n`, dir);
+    await writeAtomic(
+      indexPath,
+      `${JSON.stringify({ ...index, entries: nextEntries }, null, 2)}\n`,
+      dir,
+    );
   }
   if (insideDir(dir, existing.file)) {
     await unlink(existing.absPath).catch((e: NodeJS.ErrnoException) => {

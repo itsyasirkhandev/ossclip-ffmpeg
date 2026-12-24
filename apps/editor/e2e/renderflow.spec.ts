@@ -63,9 +63,7 @@ test.afterAll(async () => {
   await rm(FAKE_RENDER, { force: true });
 });
 
-test("a running render survives a refresh, and can be cancelled (R16 §60)", async ({
-  page,
-}) => {
+test("a running render survives a refresh, and can be cancelled (R16 §60)", async ({ page }) => {
   await page.goto("/");
   await page.waitForSelector('[data-testid^="timeline-block-"]');
   await page.getByTestId("render-button").click();

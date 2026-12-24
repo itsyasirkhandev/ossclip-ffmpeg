@@ -40,9 +40,27 @@ export async function buildDirectorProxyVideo(
   const cfg = { ...DEFAULT_PROXY_OPTS, ...opts };
   const vf = `scale='min(${cfg.maxWidth},iw)':-2:flags=fast_bilinear,fps=${cfg.fps}`;
   const args = [
-    "-y", "-i", inputPath, "-vf", vf,
-    "-c:v", "libx264", "-preset", "ultrafast", "-crf", String(cfg.crf), "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", cfg.audioBitrate, "-ac", "1", "-movflags", "+faststart",
+    "-y",
+    "-i",
+    inputPath,
+    "-vf",
+    vf,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "ultrafast",
+    "-crf",
+    String(cfg.crf),
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    cfg.audioBitrate,
+    "-ac",
+    "1",
+    "-movflags",
+    "+faststart",
     outPath,
   ];
   try {

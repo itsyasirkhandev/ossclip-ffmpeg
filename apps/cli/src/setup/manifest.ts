@@ -47,12 +47,10 @@ export interface BinaryAsset {
  * forfeit the checksum guarantee this whole file exists for, since the asset
  * behind it changes daily.
  */
-const BTBN =
-  "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10";
+const BTBN = "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-07-31-14-10";
 const FFMPEG_VER = "n8.1.2-34-g9b6c8969e0";
 
-const WHISPER =
-  "https://github.com/ggml-org/whisper.cpp/releases/download/v1.9.1";
+const WHISPER = "https://github.com/ggml-org/whisper.cpp/releases/download/v1.9.1";
 const WHISPER_VER = "v1.9.1";
 
 /**
@@ -61,8 +59,7 @@ const WHISPER_VER = "v1.9.1";
  * to it.
  */
 export function ffmpegAsset(platform: NodeJS.Platform, arch: string): BinaryAsset | null {
-  const bins =
-    platform === "win32" ? ["ffmpeg.exe", "ffprobe.exe"] : ["ffmpeg", "ffprobe"];
+  const bins = platform === "win32" ? ["ffmpeg.exe", "ffprobe.exe"] : ["ffmpeg", "ffprobe"];
   const common = { bins, license: "GPL" as const, version: FFMPEG_VER };
   if (platform === "win32" && arch === "x64") {
     return {

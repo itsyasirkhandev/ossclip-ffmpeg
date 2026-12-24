@@ -3,8 +3,17 @@ import { onImeSafeEnter } from "./editorApi";
 import { ModalShell } from "./ModalShell";
 import { LibraryEditSvgColors } from "./LibraryEditSvgColors";
 import { OverlayTrayIconify } from "./OverlayTrayIconify";
-import { overlayModalPanelStyle as panelStyle, overlayTabBtnActiveStyle as tabBtnActive, overlayTabBtnStyle as tabBtn, overlayTabsRowStyle as tabsRow } from "./overlayTrayStyles";
-import { OverlayTrayNewForm, OverlayTrayPasteDrop, OverlayTrayPreviewBox } from "./OverlayTrayParts";
+import {
+  overlayModalPanelStyle as panelStyle,
+  overlayTabBtnActiveStyle as tabBtnActive,
+  overlayTabBtnStyle as tabBtn,
+  overlayTabsRowStyle as tabsRow,
+} from "./overlayTrayStyles";
+import {
+  OverlayTrayNewForm,
+  OverlayTrayPasteDrop,
+  OverlayTrayPreviewBox,
+} from "./OverlayTrayParts";
 import { libraryFileUrl, type LibraryEntryMeta } from "./overlayTrayModel";
 import {
   useLibraryManager,
@@ -143,10 +152,22 @@ const EditEntryForm: React.FC<{
     </label>
     <LibraryEditSvgColors draft={draft} onChange={onChange} />
     <div style={actionRow}>
-      <button type="button" data-testid="library-edit-cancel" style={secondaryBtn} disabled={busy} onClick={onCancel}>
+      <button
+        type="button"
+        data-testid="library-edit-cancel"
+        style={secondaryBtn}
+        disabled={busy}
+        onClick={onCancel}
+      >
         Cancel
       </button>
-      <button type="button" data-testid="library-edit-save" style={primaryBtn} disabled={busy} onClick={onSave}>
+      <button
+        type="button"
+        data-testid="library-edit-save"
+        style={primaryBtn}
+        disabled={busy}
+        onClick={onSave}
+      >
         {busy ? "Saving…" : "Save changes"}
       </button>
     </div>
@@ -162,10 +183,26 @@ const LibraryEntryRow: React.FC<{
   onRequestDelete: () => void;
   onCancelDelete: () => void;
   onConfirmDelete: () => void;
-}> = ({ entry, imageVersion, confirmingDelete, busy, onEdit, onRequestDelete, onCancelDelete, onConfirmDelete }) => (
+}> = ({
+  entry,
+  imageVersion,
+  confirmingDelete,
+  busy,
+  onEdit,
+  onRequestDelete,
+  onCancelDelete,
+  onConfirmDelete,
+}) => (
   <div data-testid={`library-row-${entry.id}`} style={entryRow}>
     <div style={thumbWrap}>
-      <img src={`${libraryFileUrl(entry.id)}&v=${imageVersion}`} alt="" width={40} height={40} draggable={false} style={rowImg} />
+      <img
+        src={`${libraryFileUrl(entry.id)}&v=${imageVersion}`}
+        alt=""
+        width={40}
+        height={40}
+        draggable={false}
+        style={rowImg}
+      />
     </div>
     <div style={entryMeta}>
       <div style={entryTitleRow}>
@@ -230,7 +267,16 @@ const LibraryEntriesList: React.FC<{
   onStartEdit: (e: LibraryEntryMeta) => void;
   onSetConfirmDeleteId: (id: string | null) => void;
   onConfirmDelete: (id: string) => void;
-}> = ({ entries, filtered, imageVersion, confirmDeleteId, busy, onStartEdit, onSetConfirmDeleteId, onConfirmDelete }) => (
+}> = ({
+  entries,
+  filtered,
+  imageVersion,
+  confirmDeleteId,
+  busy,
+  onStartEdit,
+  onSetConfirmDeleteId,
+  onConfirmDelete,
+}) => (
   <div data-testid="library-manager-list" style={listBox}>
     {entries === null ? (
       <div style={muted}>Loading…</div>
@@ -275,9 +321,21 @@ const BrowseLibraryView: React.FC<{
   onSaveEdit: () => void;
   onConfirmDelete: (id: string) => void;
 }> = ({
-  query, onQueryChange, kindFilter, onKindFilterChange, entries, filtered, imageVersion,
-  editing, onEditingChange, confirmDeleteId, onSetConfirmDeleteId,
-  busy, onStartEdit, onSaveEdit, onConfirmDelete,
+  query,
+  onQueryChange,
+  kindFilter,
+  onKindFilterChange,
+  entries,
+  filtered,
+  imageVersion,
+  editing,
+  onEditingChange,
+  confirmDeleteId,
+  onSetConfirmDeleteId,
+  busy,
+  onStartEdit,
+  onSaveEdit,
+  onConfirmDelete,
 }) => (
   <div>
     <div style={filterBar}>
@@ -334,7 +392,11 @@ const BrowseLibraryView: React.FC<{
   </div>
 );
 
-export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClose, previewDelayMs = 300, onItemUpdated }) => {
+export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({
+  onClose,
+  previewDelayMs = 300,
+  onItemUpdated,
+}) => {
   const m = useLibraryManager(previewDelayMs, onItemUpdated);
   return (
     <ModalShell
@@ -420,31 +482,172 @@ export const LibraryManagerModal: React.FC<LibraryManagerModalProps> = ({ onClos
   );
 };
 
-const filterBar: React.CSSProperties = { display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 12 };
+const filterBar: React.CSSProperties = {
+  display: "flex",
+  gap: 8,
+  alignItems: "center",
+  flexWrap: "wrap",
+  marginTop: 12,
+};
 const filterPills: React.CSSProperties = { display: "flex", gap: 4 };
-const pillBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 5, color: "#A5A5B6", fontSize: 11, padding: "5px 8px", cursor: "pointer" };
-const pillBtnActive: React.CSSProperties = { ...pillBtn, border: "1px solid #00E5A3", color: "#EDEDF2" };
-const listBox: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 8, marginTop: 12, maxHeight: 360, overflowY: "auto", overscrollBehavior: "contain" };
-const entryRow: React.CSSProperties = { display: "flex", alignItems: "center", gap: 10, background: "#16161F", border: "1px solid var(--border-input)", borderRadius: 6, padding: "8px 10px" };
-const thumbWrap: React.CSSProperties = { width: 44, height: 44, borderRadius: 4, background: "#1A1A24", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 };
+const pillBtn: React.CSSProperties = {
+  background: "#1A1A24",
+  border: "1px solid var(--border-input)",
+  borderRadius: 5,
+  color: "#A5A5B6",
+  fontSize: 11,
+  padding: "5px 8px",
+  cursor: "pointer",
+};
+const pillBtnActive: React.CSSProperties = {
+  ...pillBtn,
+  border: "1px solid #00E5A3",
+  color: "#EDEDF2",
+};
+const listBox: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+  marginTop: 12,
+  maxHeight: 360,
+  overflowY: "auto",
+  overscrollBehavior: "contain",
+};
+const entryRow: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 10,
+  background: "#16161F",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  padding: "8px 10px",
+};
+const thumbWrap: React.CSSProperties = {
+  width: 44,
+  height: 44,
+  borderRadius: 4,
+  background: "#1A1A24",
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  flexShrink: 0,
+};
 const rowImg: React.CSSProperties = { width: 40, height: 40, objectFit: "contain" };
 const entryMeta: React.CSSProperties = { flex: 1, minWidth: 0 };
-const entryTitleRow: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" };
+const entryTitleRow: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  flexWrap: "wrap",
+};
 const entryTitle: React.CSSProperties = { fontSize: 13, fontWeight: 600, color: "#EDEDF2" };
-const kindBadge: React.CSSProperties = { fontSize: 10, padding: "1px 6px", borderRadius: 4, background: "#232333", color: "#00E5A3", textTransform: "uppercase" };
-const formatBadge: React.CSSProperties = { fontSize: 10, padding: "1px 5px", borderRadius: 4, background: "#1E1E2A", color: "#8B8B9E", textTransform: "uppercase" };
-const aliasText: React.CSSProperties = { fontSize: 11, color: "#8B8B9E", marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" };
+const kindBadge: React.CSSProperties = {
+  fontSize: 10,
+  padding: "1px 6px",
+  borderRadius: 4,
+  background: "#232333",
+  color: "#00E5A3",
+  textTransform: "uppercase",
+};
+const formatBadge: React.CSSProperties = {
+  fontSize: 10,
+  padding: "1px 5px",
+  borderRadius: 4,
+  background: "#1E1E2A",
+  color: "#8B8B9E",
+  textTransform: "uppercase",
+};
+const aliasText: React.CSSProperties = {
+  fontSize: 11,
+  color: "#8B8B9E",
+  marginTop: 2,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
+  whiteSpace: "nowrap",
+};
 const rowActions: React.CSSProperties = { display: "flex", gap: 6, flexShrink: 0 };
-const editBox: React.CSSProperties = { marginTop: 12, padding: 12, background: "#16161F", border: "1px solid #3A3A48", borderRadius: 6, display: "flex", flexDirection: "column", gap: 8 };
-const editHeader: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center" };
+const editBox: React.CSSProperties = {
+  marginTop: 12,
+  padding: 12,
+  background: "#16161F",
+  border: "1px solid #3A3A48",
+  borderRadius: 6,
+  display: "flex",
+  flexDirection: "column",
+  gap: 8,
+};
+const editHeader: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "space-between",
+  alignItems: "center",
+};
 const inlineFields: React.CSSProperties = { display: "flex", gap: 8 };
-const checkboxLabel: React.CSSProperties = { display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#C5C5D2", cursor: "pointer" };
-const actionRow: React.CSSProperties = { display: "flex", justifyContent: "flex-end", gap: 6, marginTop: 4 };
-const textInput: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, padding: "7px 10px", color: "#EDEDF2", fontSize: 13 };
-const fieldLabel: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 4, fontSize: 11, color: "#A5A5B6" };
-const primaryBtn: React.CSSProperties = { background: "#00E5A3", color: "var(--bg-app)", border: "none", borderRadius: 6, padding: "7px 12px", fontSize: 12, fontWeight: 600, cursor: "pointer" };
-const secondaryBtn: React.CSSProperties = { background: "#1A1A24", border: "1px solid var(--border-input)", borderRadius: 6, color: "#C5C5D2", fontSize: 12, padding: "5px 10px", cursor: "pointer" };
-const dangerBtn: React.CSSProperties = { background: "#FF5C5C", border: "none", borderRadius: 6, color: "var(--bg-app)", fontSize: 12, fontWeight: 600, padding: "5px 10px", cursor: "pointer" };
-const dangerGhostBtn: React.CSSProperties = { background: "transparent", border: "1px solid #4A2830", borderRadius: 6, color: "#FF6B6B", fontSize: 12, padding: "5px 10px", cursor: "pointer" };
+const checkboxLabel: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: 6,
+  fontSize: 12,
+  color: "#C5C5D2",
+  cursor: "pointer",
+};
+const actionRow: React.CSSProperties = {
+  display: "flex",
+  justifyContent: "flex-end",
+  gap: 6,
+  marginTop: 4,
+};
+const textInput: React.CSSProperties = {
+  background: "#1A1A24",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  padding: "7px 10px",
+  color: "#EDEDF2",
+  fontSize: 13,
+};
+const fieldLabel: React.CSSProperties = {
+  display: "flex",
+  flexDirection: "column",
+  gap: 4,
+  fontSize: 11,
+  color: "#A5A5B6",
+};
+const primaryBtn: React.CSSProperties = {
+  background: "#00E5A3",
+  color: "var(--bg-app)",
+  border: "none",
+  borderRadius: 6,
+  padding: "7px 12px",
+  fontSize: 12,
+  fontWeight: 600,
+  cursor: "pointer",
+};
+const secondaryBtn: React.CSSProperties = {
+  background: "#1A1A24",
+  border: "1px solid var(--border-input)",
+  borderRadius: 6,
+  color: "#C5C5D2",
+  fontSize: 12,
+  padding: "5px 10px",
+  cursor: "pointer",
+};
+const dangerBtn: React.CSSProperties = {
+  background: "#FF5C5C",
+  border: "none",
+  borderRadius: 6,
+  color: "var(--bg-app)",
+  fontSize: 12,
+  fontWeight: 600,
+  padding: "5px 10px",
+  cursor: "pointer",
+};
+const dangerGhostBtn: React.CSSProperties = {
+  background: "transparent",
+  border: "1px solid #4A2830",
+  borderRadius: 6,
+  color: "#FF6B6B",
+  fontSize: 12,
+  padding: "5px 10px",
+  cursor: "pointer",
+};
 const muted: React.CSSProperties = { fontSize: 12, color: "#8B8B9E", padding: "10px 0" };
 const errorStyle: React.CSSProperties = { marginTop: 10, fontSize: 12, color: "#FF6B6B" };

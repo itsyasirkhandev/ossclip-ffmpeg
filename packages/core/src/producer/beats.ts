@@ -23,7 +23,8 @@ export function producerSystem(aspect?: "9:16" | "16:9", hasVideo = false): stri
     aspect === "16:9"
       ? "a landscape video (YouTube)"
       : "a short-form vertical video (Reels/Shorts/TikTok)";
-  return `You are the producer for ${shape}. You receive a word-indexed transcript of a talking-head take that has already been cut. Your job is EDITORIAL: segment the take into moments, pick which moments deserve a graphic scene, and write the on-screen copy.
+  return (
+    `You are the producer for ${shape}. You receive a word-indexed transcript of a talking-head take that has already been cut. Your job is EDITORIAL: segment the take into moments, pick which moments deserve a graphic scene, and write the on-screen copy.
 
 Virality grammar — follow these as hard policies:
 - The first moment is the hook: the strongest claim or number anywhere in the take, on screen within 2 seconds.
@@ -46,7 +47,8 @@ Virality grammar — follow these as hard policies:
         `- Set transition (fade|slide|wipe) and textAnimation (typewriter|pop-words) on moments where visual pacing benefits.\n` +
         `- Avoid occluding important on-screen UI or slides when picking layout.\n` +
         `- If any sensitive keys, emails, or private info appear in the video frames, emit visualRedactions with normalized (x, y, w, h) boxes.`
-      : "");
+      : "")
+  );
 }
 
 /**
@@ -170,11 +172,28 @@ export const SEC_PER_GRAPHIC = 9;
  * is free, deterministic, and better than any runtime heuristic.
  */
 const ORDINAL_WORDS = [
-  "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
 ];
 const ORDINAL_ADJECTIVES = [
-  "first", "second", "third", "fourth", "fifth",
-  "sixth", "seventh", "eighth", "ninth", "tenth",
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
 ];
 
 /**
@@ -194,9 +213,7 @@ function parseFollowingOrdinal(next: string | undefined): number | null {
 }
 
 export function countEnumeratedBeats(transcript: Transcript): number {
-  const words = transcript.words.map((w) =>
-    w.text.toLowerCase().replace(/[^a-z0-9]/g, ""),
-  );
+  const words = transcript.words.map((w) => w.text.toLowerCase().replace(/[^a-z0-9]/g, ""));
   const seen = new Set<number>();
   for (let i = 0; i < words.length; i++) {
     const w = words[i]!;
@@ -220,10 +237,7 @@ export function countEnumeratedBeats(transcript: Transcript): number {
  * density is a floor rather than a loser.
  */
 export function graphicsTarget(runtimeSec: number, enumerated: number): number {
-  const byRuntime = Math.max(
-    SHORT_TAKE_MIN_GRAPHICS,
-    Math.round(runtimeSec / SEC_PER_GRAPHIC),
-  );
+  const byRuntime = Math.max(SHORT_TAKE_MIN_GRAPHICS, Math.round(runtimeSec / SEC_PER_GRAPHIC));
   const byStructure = enumerated > 0 ? enumerated + 2 : 0;
   // Never more than the moment schema can carry once alternation is counted.
   return Math.min(Math.max(byRuntime, byStructure), 12);
@@ -305,7 +319,10 @@ function resolveMomentOverlap(
     issues.push({ moment: index, issue: "fully overlaps previous moment" });
     return false;
   }
-  issues.push({ moment: index, issue: `overlapped previous; startWord ${m.startWord} → ${shifted}` });
+  issues.push({
+    moment: index,
+    issue: `overlapped previous; startWord ${m.startWord} → ${shifted}`,
+  });
   m.startWord = shifted;
   return true;
 }
@@ -320,7 +337,10 @@ function sanitizeSingleMoment(
 ): Moment | null {
   const m = { ...raw };
   if (m.startWord > maxIndex) {
-    issues.push({ moment: index, issue: `startWord ${m.startWord} beyond transcript (${maxIndex})` });
+    issues.push({
+      moment: index,
+      issue: `startWord ${m.startWord} beyond transcript (${maxIndex})`,
+    });
     return null;
   }
   m.endWord = Math.min(m.endWord, maxIndex);
@@ -344,7 +364,14 @@ function sanitizeBeatMoments(
 ): Moment[] {
   const moments: Moment[] = [];
   for (let i = 0; i < rawMoments.length; i++) {
-    const clean = sanitizeSingleMoment(rawMoments[i]!, i, maxIndex, moments[moments.length - 1], issues, cut);
+    const clean = sanitizeSingleMoment(
+      rawMoments[i]!,
+      i,
+      maxIndex,
+      moments[moments.length - 1],
+      issues,
+      cut,
+    );
     if (clean) moments.push(clean);
   }
   return moments;
@@ -354,7 +381,12 @@ function graphicMomentIndices(moments: readonly Moment[]): number[] {
   return moments.flatMap((m, i) => (m.sceneKind !== "none" ? [i] : []));
 }
 
-function demoteMoment(moments: Moment[], issues: BeatsValidationIssue[], index: number, why: string): void {
+function demoteMoment(
+  moments: Moment[],
+  issues: BeatsValidationIssue[],
+  index: number,
+  why: string,
+): void {
   issues.push({ moment: index, issue: `demoted ${moments[index]!.sceneKind} to "none" (${why})` });
   moments[index] = { ...moments[index]!, sceneKind: "none" };
 }
@@ -372,7 +404,8 @@ function pickDemotionCandidate(
     const prev = moments[graphics[pos - 1]!]!;
     const next = moments[graphics[pos + 1]!]!;
     const openedGap = momentMidpoint(next, transcript) - momentMidpoint(prev, transcript);
-    const sameKind = prev.sceneKind === moments[i]!.sceneKind || next.sceneKind === moments[i]!.sceneKind;
+    const sameKind =
+      prev.sceneKind === moments[i]!.sceneKind || next.sceneKind === moments[i]!.sceneKind;
     const cost = openedGap - (sameKind ? 1e6 : 0);
     if (cost < pickCost) {
       pickCost = cost;
@@ -406,7 +439,12 @@ function enforceCoverageBudget(
       break;
     }
     if (graphics.length <= 2) break;
-    demoteMoment(moments, issues, pickDemotionCandidate(graphics, moments, transcript), `coverage ${pct}%`);
+    demoteMoment(
+      moments,
+      issues,
+      pickDemotionCandidate(graphics, moments, transcript),
+      `coverage ${pct}%`,
+    );
   }
 }
 
@@ -496,7 +534,16 @@ export async function generateBeatSheet(
 }> {
   const user =
     (speaker ? `The speaker: ${speaker}\n\n` : "") +
-    buildBeatsUserPrompt(transcript, duration, intent, framingBrief, clip, aspect, cut, directorContext);
+    buildBeatsUserPrompt(
+      transcript,
+      duration,
+      intent,
+      framingBrief,
+      clip,
+      aspect,
+      cut,
+      directorContext,
+    );
   const asked = graphicsTarget(
     clip?.targetSec ?? duration,
     countEnumeratedBeats(keptTranscript(transcript, cut)),

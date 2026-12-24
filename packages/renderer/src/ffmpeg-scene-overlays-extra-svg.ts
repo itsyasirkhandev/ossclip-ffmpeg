@@ -118,13 +118,18 @@ export function renderCodeCard({ props, theme, width, edits }: RenderContext): R
 }
 
 export function renderKeyShortcut({ props, theme, width, edits }: RenderContext): RenderedBlock {
-  const keys = Array.isArray(props.keys) ? props.keys.map((k) => asString(k).trim()).filter(Boolean) : [];
+  const keys = Array.isArray(props.keys)
+    ? props.keys.map((k) => asString(k).trim()).filter(Boolean)
+    : [];
   const label = asString(props.label).trim();
   const subtitle = asString(props.subtitle).trim();
 
   const keyWidths = keys.map((k) => Math.max(64, estimateTextWidth(k, 32, 0.62) + 36));
   const keysTotalW = keyWidths.reduce((s, w) => s + w, 0) + Math.max(0, keys.length - 1) * 30;
-  const textW = Math.max(estimateTextWidth(label, 38, 0.6), subtitle ? estimateTextWidth(subtitle, 22, 0.58) : 0);
+  const textW = Math.max(
+    estimateTextWidth(label, 38, 0.6),
+    subtitle ? estimateTextWidth(subtitle, 22, 0.58) : 0,
+  );
   const boxW = Math.min(width, 68 + keysTotalW + 24 + textW + 24);
   const boxX = Math.max(0, (width - boxW) / 2);
   const boxH = subtitle ? 124 : 112;
@@ -270,8 +275,12 @@ export function renderSplitCompare({ props, theme, width, edits }: RenderContext
   const title = asString(props.title).trim();
   const leftTitle = asString(props.leftTitle).trim();
   const rightTitle = asString(props.rightTitle).trim();
-  const leftItems = Array.isArray(props.leftItems) ? props.leftItems.map((s) => asString(s).trim()).filter(Boolean) : [];
-  const rightItems = Array.isArray(props.rightItems) ? props.rightItems.map((s) => asString(s).trim()).filter(Boolean) : [];
+  const leftItems = Array.isArray(props.leftItems)
+    ? props.leftItems.map((s) => asString(s).trim()).filter(Boolean)
+    : [];
+  const rightItems = Array.isArray(props.rightItems)
+    ? props.rightItems.map((s) => asString(s).trim()).filter(Boolean)
+    : [];
 
   const cardW = Math.max(360, width);
   const padX = 32;
@@ -341,7 +350,13 @@ export function renderSplitCompare({ props, theme, width, edits }: RenderContext
   return { body: parts.join(""), height: totalH };
 }
 
-export function renderAnnotationSpotlight({ props, theme, width, height, edits }: RenderContext): RenderedBlock {
+export function renderAnnotationSpotlight({
+  props,
+  theme,
+  width,
+  height,
+  edits,
+}: RenderContext): RenderedBlock {
   const variant = asString(props.variant) || "box";
   const label = asString(props.label).trim();
   const accent = asString(props.color).trim() || theme.accent;
@@ -365,9 +380,13 @@ export function renderAnnotationSpotlight({ props, theme, width, height, edits }
     );
   }
   if (variant === "underline") {
-    parts.push(`<line x1="${fmt(rx)}" y1="${fmt(ry + rh)}" x2="${fmt(rx + rw)}" y2="${fmt(ry + rh)}" stroke="${escapeXml(accent)}" stroke-width="8" stroke-linecap="round"/>`);
+    parts.push(
+      `<line x1="${fmt(rx)}" y1="${fmt(ry + rh)}" x2="${fmt(rx + rw)}" y2="${fmt(ry + rh)}" stroke="${escapeXml(accent)}" stroke-width="8" stroke-linecap="round"/>`,
+    );
   } else if (variant === "arrow") {
-    parts.push(`<path d="M ${fmt(Math.max(24, rx - 90))} ${fmt(Math.max(24, ry - 60))} Q ${fmt(rx - 20)} ${fmt(ry - 8)}, ${fmt(rx + 10)} ${fmt(ry + 10)}" fill="none" stroke="${escapeXml(accent)}" stroke-width="7" stroke-linecap="round"/>`);
+    parts.push(
+      `<path d="M ${fmt(Math.max(24, rx - 90))} ${fmt(Math.max(24, ry - 60))} Q ${fmt(rx - 20)} ${fmt(ry - 8)}, ${fmt(rx + 10)} ${fmt(ry + 10)}" fill="none" stroke="${escapeXml(accent)}" stroke-width="7" stroke-linecap="round"/>`,
+    );
   } else {
     parts.push(
       wrapWithEdit(
@@ -406,7 +425,9 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
   const titleUpper = asString(props.title).trim().toUpperCase();
   const chartType = asString(props.chartType) === "line" ? "line" : "bar";
   const target = typeof props.counterTarget === "number" ? props.counterTarget : 0;
-  const formattedTarget = (Math.round(target * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const formattedTarget = (Math.round(target * 100) / 100).toLocaleString("en-US", {
+    maximumFractionDigits: 2,
+  });
   const counterText = `${asString(props.counterPrefix)}${formattedTarget}${asString(props.counterSuffix)}`;
   const rawData = Array.isArray(props.data) ? props.data : [];
   const items = rawData.map((d) => {
@@ -427,7 +448,10 @@ export function renderMetricChart({ props, theme, width, edits }: RenderContext)
   const counterW = showCounter ? estimateTextWidth(counterText, counterFont, 0.66) : 0;
   const titleMaxW = Math.max(80, chartW - (showCounter ? counterW + 18 : 0));
   const titleRawW = estimateTextWidth(titleUpper, 26, 0.66);
-  const titleFont = Math.min(26, Math.max(15, Math.floor((26 * titleMaxW) / Math.max(1, titleRawW))));
+  const titleFont = Math.min(
+    26,
+    Math.max(15, Math.floor((26 * titleMaxW) / Math.max(1, titleRawW))),
+  );
 
   const parts: string[] = [
     `<rect x="0" y="0" width="${fmt(cardW)}" height="${fmt(cardH)}" rx="${fmt(theme.radiusPx)}" ry="${fmt(theme.radiusPx)}" fill="${escapeXml(theme.cardBg)}" stroke="${escapeXml(theme.cardBorder)}" stroke-width="2"/>`,

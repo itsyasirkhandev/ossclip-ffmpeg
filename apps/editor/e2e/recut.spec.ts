@@ -74,8 +74,7 @@ const fixtureWords = async (): Promise<Array<{ text: string; start: number }>> =
   );
 };
 
-const readDoc = async () =>
-  JSON.parse(await readFile(join(WORKDIR, "overrides.json"), "utf8"));
+const readDoc = async () => JSON.parse(await readFile(join(WORKDIR, "overrides.json"), "utf8"));
 
 test("a retype after a cut is keyed by SOURCE time, not output time (§137)", async ({ page }) => {
   const words = await fixtureWords();

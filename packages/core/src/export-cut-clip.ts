@@ -131,7 +131,11 @@ export function cutClipWords(
       const startR = round3(start);
       // Re-floored after rounding: the clamp above can sit a rounding step
       // under the minimum once both ends are rounded independently.
-      out.push({ text: w.text, start: startR, end: Math.max(round3(end), round3(startR + MIN_WORD_SEC)) });
+      out.push({
+        text: w.text,
+        start: startR,
+        end: Math.max(round3(end), round3(startR + MIN_WORD_SEC)),
+      });
       prevStart = start;
     }
   }
@@ -211,15 +215,32 @@ export function cutClipArgs(p: {
     : filterScriptArgs(p.scriptStyle ?? "file-option", "complex", p.filterScriptPath);
   const args = [
     "-hide_banner",
-    "-i", p.input,
+    "-i",
+    p.input,
     ...graph,
-    "-map", "[v]",
+    "-map",
+    "[v]",
     ...(p.hasAudio ? ["-map", "[a]"] : []),
-    "-r", String(p.fps),
-    "-c:v", "libx264", "-preset", "fast", "-crf", "16", "-pix_fmt", "yuv420p",
-    "-c:a", "aac", "-b:a", "192k", "-ar", "48000",
-    "-movflags", "+faststart",
-    "-y", p.outPath,
+    "-r",
+    String(p.fps),
+    "-c:v",
+    "libx264",
+    "-preset",
+    "fast",
+    "-crf",
+    "16",
+    "-pix_fmt",
+    "yuv420p",
+    "-c:a",
+    "aac",
+    "-b:a",
+    "192k",
+    "-ar",
+    "48000",
+    "-movflags",
+    "+faststart",
+    "-y",
+    p.outPath,
   ];
   return inline ? { args } : { args, script: { path: p.filterScriptPath, text: p.filter } };
 }

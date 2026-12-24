@@ -89,10 +89,7 @@ function emptyRetimeOutcome(line: string): CaptionRetimeOutcome {
   };
 }
 
-function formatRetimeSummary(
-  result: ReturnType<typeof retimeWords>,
-  cachedLine: string,
-): string {
+function formatRetimeSummary(result: ReturnType<typeof retimeWords>, cachedLine: string): string {
   const parts: string[] = [];
   if (result.kept > 0) parts.push(`, ${result.kept} kept their transcript time`);
   if (result.restored > 0) parts.push(`, ${result.restored} restored at a cut edge`);

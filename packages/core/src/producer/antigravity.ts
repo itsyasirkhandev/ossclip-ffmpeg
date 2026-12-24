@@ -79,14 +79,14 @@ function resolveAgyInputTokens(
   total: number | undefined,
 ): number | undefined {
   if (input === undefined) return undefined;
-  const cacheInclusive = total !== undefined && input + (output ?? 0) + thinking + cacheRead > total;
+  const cacheInclusive =
+    total !== undefined && input + (output ?? 0) + thinking + cacheRead > total;
   return cacheInclusive ? input : input + cacheRead;
 }
 
-function parseAgyUsage(usage: Record<string, unknown>): Pick<
-  AgyEnvelope,
-  "inputTokens" | "outputTokens" | "cachedInputTokens"
-> {
+function parseAgyUsage(
+  usage: Record<string, unknown>,
+): Pick<AgyEnvelope, "inputTokens" | "outputTokens" | "cachedInputTokens"> {
   const input = readEnvelopeNumber(usage.input_tokens);
   const output = readEnvelopeNumber(usage.output_tokens);
   const thinking = readEnvelopeNumber(usage.thinking_tokens) ?? 0;
@@ -201,7 +201,12 @@ function parseAgyOutput<T>(envelope: AgyEnvelope, stdout: string, schema: z.ZodT
 
 function retryFromError<T>(err: unknown, started: number): AttemptOutcome<T> {
   const error = errorMessage(err);
-  return { kind: "retry", error, elapsed: Date.now() - started, stop: shouldStopRetryingAgy(error) };
+  return {
+    kind: "retry",
+    error,
+    elapsed: Date.now() - started,
+    stop: shouldStopRetryingAgy(error),
+  };
 }
 
 type AttemptOutcome<T> =

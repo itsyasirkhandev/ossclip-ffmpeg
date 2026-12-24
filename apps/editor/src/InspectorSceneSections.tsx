@@ -32,12 +32,40 @@ const SceneGraphicBoxSection: React.FC<{
         Frame fractions, or drag the handles on the stage.
       </div>
       <div style={pairGrid}>
-        <NumberField id="box-x" value={eff.x} min={0} max={1} dragStep={0.002} onCommit={boxPatch("x")} />
-        <NumberField id="box-y" value={eff.y} min={0} max={1} dragStep={0.002} onCommit={boxPatch("y")} />
+        <NumberField
+          id="box-x"
+          value={eff.x}
+          min={0}
+          max={1}
+          dragStep={0.002}
+          onCommit={boxPatch("x")}
+        />
+        <NumberField
+          id="box-y"
+          value={eff.y}
+          min={0}
+          max={1}
+          dragStep={0.002}
+          onCommit={boxPatch("y")}
+        />
       </div>
       <div style={pairGrid}>
-        <NumberField id="box-w" value={eff.w} min={0.08} max={1} dragStep={0.002} onCommit={boxPatch("w")} />
-        <NumberField id="box-h" value={eff.h} min={0.05} max={1} dragStep={0.002} onCommit={boxPatch("h")} />
+        <NumberField
+          id="box-w"
+          value={eff.w}
+          min={0.08}
+          max={1}
+          dragStep={0.002}
+          onCommit={boxPatch("w")}
+        />
+        <NumberField
+          id="box-h"
+          value={eff.h}
+          min={0.05}
+          max={1}
+          dragStep={0.002}
+          onCommit={boxPatch("h")}
+        />
       </div>
       {edits.doc.scenes[selection.sceneId]?.graphicRect ? (
         <button
@@ -64,7 +92,8 @@ const SceneCaptionsSection: React.FC<{
   const effY = cue.captionY ?? autoAnchor;
   const effScale = cue.captionScale ?? 1;
   const sceneDoc = writers.captionOverrideDoc;
-  const hasCaptionOverride = sceneDoc?.captionY !== undefined || sceneDoc?.captionScale !== undefined;
+  const hasCaptionOverride =
+    sceneDoc?.captionY !== undefined || sceneDoc?.captionScale !== undefined;
   return (
     <div style={section}>
       <span style={label}>Captions</span>
@@ -145,7 +174,9 @@ const SceneGraphicAndCaptionsSection: React.FC<{
   writers: SceneLookWriters;
 }> = ({ selection, cue, edits, frame, captionsHiddenByFlag, isPlain, writers }) => (
   <>
-    {!isPlain ? <SceneGraphicBoxSection selection={selection} cue={cue} edits={edits} frame={frame} /> : null}
+    {!isPlain ? (
+      <SceneGraphicBoxSection selection={selection} cue={cue} edits={edits} frame={frame} />
+    ) : null}
     {captionsHiddenByFlag !== true && edits.doc.captionsHidden !== true ? (
       <SceneCaptionsSection cue={cue} frame={frame} writers={writers} />
     ) : null}
@@ -199,7 +230,14 @@ const SceneVideoFramingSection: React.FC<{
         commitScale={commitScale}
       />
       <label
-        style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 12, color: "#9A9AA3", cursor: "pointer" }}
+        style={{
+          display: "flex",
+          gap: 8,
+          alignItems: "center",
+          fontSize: 12,
+          color: "#9A9AA3",
+          cursor: "pointer",
+        }}
       >
         <input
           type="checkbox"
@@ -258,8 +296,7 @@ const SceneAudioSection: React.FC<{
       <span style={label}>
         volume{"  "}
         <span style={{ color: "#EDEDF2" }}>
-          {Math.round(volume * 100)}%
-          {volume === 0 ? " · muted" : ""}
+          {Math.round(volume * 100)}%{volume === 0 ? " · muted" : ""}
         </span>
       </span>
     </div>
@@ -276,8 +313,8 @@ const SceneAudioSection: React.FC<{
       }
     />
     <div style={{ fontSize: 12, color: "#9A9AA3" }}>
-      This window only, for a clip recorded quieter than the rest. Above 100% amplifies (preview
-      and render); very high boosts also raise the recording's noise floor.
+      This window only, for a clip recorded quieter than the rest. Above 100% amplifies (preview and
+      render); very high boosts also raise the recording's noise floor.
     </div>
   </div>
 );
@@ -308,7 +345,11 @@ const ScenePipBubbleSection: React.FC<{
           step={0.01}
           value={roundness}
           onChange={(e) =>
-            writers.writePip({ cornerRadius: Number(e.target.value) }, "cornerRadius", `pip:${sceneId}:cornerRadius`)
+            writers.writePip(
+              { cornerRadius: Number(e.target.value) },
+              "cornerRadius",
+              `pip:${sceneId}:cornerRadius`,
+            )
           }
         />
       </div>
@@ -362,9 +403,18 @@ export const SceneVideoAudioSection: React.FC<{
         onVideoPreview={onVideoPreview}
         writers={writers}
       />
-      <SceneAudioSection sceneId={selection.sceneId} volume={cue.video?.volume ?? 1} writers={writers} />
+      <SceneAudioSection
+        sceneId={selection.sceneId}
+        volume={cue.video?.volume ?? 1}
+        writers={writers}
+      />
       {cue.layout === "pip-bubble" ? (
-        <ScenePipBubbleSection sceneId={selection.sceneId} cue={cue} frame={frame} writers={writers} />
+        <ScenePipBubbleSection
+          sceneId={selection.sceneId}
+          cue={cue}
+          frame={frame}
+          writers={writers}
+        />
       ) : null}
       <SceneGraphicAndCaptionsSection
         selection={selection}

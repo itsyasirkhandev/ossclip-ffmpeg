@@ -34,7 +34,8 @@ import { colorGradeFilterId, stageFilterFor, type ColorGradeProps } from "./colo
  * render's public dir, which is where produce stages it (see the staging block
  * there for why it never lands at the public root).
  */
-const frameImage = (file: string): string => (/^(?:https?|blob|data):/.test(file) ? file : staticFile(file));
+const frameImage = (file: string): string =>
+  /^(?:https?|blob|data):/.test(file) ? file : staticFile(file);
 
 /**
  * The stage (PHASE1 §1): a solid backdrop that fades in when a scene demotes
@@ -256,7 +257,9 @@ const StageContent: React.FC<{
           {children}
         </StageMedia>
       </div>
-      <div style={{ position: "absolute", inset: 0, background: "black", opacity: computed.slot.dim }} />
+      <div
+        style={{ position: "absolute", inset: 0, background: "black", opacity: computed.slot.dim }}
+      />
     </div>
   </>
 );
@@ -317,9 +320,17 @@ function resolveStageGeometry(
   frameStyle: FrameStyle | undefined,
 ) {
   const chrome = frameStyle ? frameGeometry(frameStyle, outFrame, sourceSize) : undefined;
-  const stageBox = chrome ? { width: chrome.content.width, height: chrome.content.height } : outFrame;
+  const stageBox = chrome
+    ? { width: chrome.content.width, height: chrome.content.height }
+    : outFrame;
   const slot = videoSlotAt(cues, t, face ?? undefined, sourceTextRegions ?? [], stageBox);
-  return { chrome, stageBox, slot, wPx: slot.rect.w * stageBox.width, hPx: slot.rect.h * stageBox.height };
+  return {
+    chrome,
+    stageBox,
+    slot,
+    wPx: slot.rect.w * stageBox.width,
+    hPx: slot.rect.h * stageBox.height,
+  };
 }
 
 function buildStageMediaStyle(
@@ -355,14 +366,40 @@ function computeVideoStageState(args: {
   frameStyle?: FrameStyle;
   themeBg: string;
 }) {
-  const { cues, t, outFrame, face, zoomPlan, zoomRegions, sourceTextRegions, sourceSize, sourceFit, colorGrade, frameStyle, themeBg } = args;
+  const {
+    cues,
+    t,
+    outFrame,
+    face,
+    zoomPlan,
+    zoomRegions,
+    sourceTextRegions,
+    sourceSize,
+    sourceFit,
+    colorGrade,
+    frameStyle,
+    themeBg,
+  } = args;
   const { chrome, slot, wPx, hPx } = resolveStageGeometry(
-    cues, t, outFrame, face, sourceTextRegions, sourceSize, frameStyle,
+    cues,
+    t,
+    outFrame,
+    face,
+    sourceTextRegions,
+    sourceSize,
+    frameStyle,
   );
   const activeCue = activeCueAt(cues, t);
   const fitContain = Boolean(sourceFit === "contain" && sourceSize);
   const regionZoom = zoomRegionTransformAt(zoomRegions, t);
-  const contentTransform = resolveStageContentTransform(zoomPlan, regionZoom.scale, slot, activeCue?.video, fitContain, t);
+  const contentTransform = resolveStageContentTransform(
+    zoomPlan,
+    regionZoom.scale,
+    slot,
+    activeCue?.video,
+    fitContain,
+    t,
+  );
   const gradeId = colorGrade ? colorGradeFilterId(colorGrade) : null;
   const slotBg = fitContain && !chrome ? themeBg : undefined;
   return {
@@ -445,7 +482,13 @@ const FitBox: React.FC<{
   const box = sourceFitBox(source, slot);
   return (
     <div
-      style={{ position: "absolute", width: box.width, height: box.height, left: box.left, top: box.top }}
+      style={{
+        position: "absolute",
+        width: box.width,
+        height: box.height,
+        left: box.left,
+        top: box.top,
+      }}
     >
       {children}
     </div>
@@ -482,7 +525,17 @@ const ContentCrop: React.FC<{
   posY: number;
   children: React.ReactNode;
 }> = ({ timeline, framing, spans, sourceSize, mode, tSec, slot, posX, posY, children }) => {
-  const box = activeCropBox(framing, timeline, spans ?? [], tSec, sourceSize, mode, slot, posX, posY);
+  const box = activeCropBox(
+    framing,
+    timeline,
+    spans ?? [],
+    tSec,
+    sourceSize,
+    mode,
+    slot,
+    posX,
+    posY,
+  );
   if (!box) return <div style={{ position: "absolute", inset: 0 }}>{children}</div>;
   return (
     <div

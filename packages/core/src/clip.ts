@@ -16,7 +16,6 @@ import type { ClipHighlight, Moment } from "./producer/beats";
  * transcript selection ran against (the repaired, PRE-slice transcript);
  * seconds are source time and remain meaningful after slicing. */
 
-
 /** §93e: a window shorter than half the ask is a selection failure, not a clip. */
 export const CLIP_MIN_FRACTION = 0.5;
 /** Author decision (plan 2026-08-03): sentence snapping within ±20% of target. */
@@ -50,12 +49,8 @@ export function keptSecondsBetween(
   return Math.max(0, raw - removed);
 }
 
-const durSec = (
-  t: Transcript,
-  start: number,
-  end: number,
-  cutlist?: readonly Segment[],
-): number => keptSecondsBetween(cutlist, t.words[start]!.start, t.words[end]!.end);
+const durSec = (t: Transcript, start: number, end: number, cutlist?: readonly Segment[]): number =>
+  keptSecondsBetween(cutlist, t.words[start]!.start, t.words[end]!.end);
 
 export interface ResolvedClip {
   window: ClipWindow;
@@ -359,7 +354,13 @@ export function boundCutlistToWindow(
     pushMergedSegment(out, { ...s, srcIn, srcOut });
   }
   if (winOut < duration) {
-    pushMergedSegment(out, { srcIn: winOut, srcOut: duration, kind: "remove", reason: "clip", confidence: 1 });
+    pushMergedSegment(out, {
+      srcIn: winOut,
+      srcOut: duration,
+      kind: "remove",
+      reason: "clip",
+      confidence: 1,
+    });
   }
   return out;
 }

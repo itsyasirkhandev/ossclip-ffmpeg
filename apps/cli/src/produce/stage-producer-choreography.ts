@@ -144,7 +144,10 @@ export async function resolveCaptionChoreographyStep(args: {
     args.providerName,
     ...(args.llmFallbackName ? [args.llmFallbackName] : []),
   ].map((p) =>
-    join(args.work, `caption-choreography-${captionChoreographyCacheKey({ ...keyParts, providerName: p })}.json`),
+    join(
+      args.work,
+      `caption-choreography-${captionChoreographyCacheKey({ ...keyParts, providerName: p })}.json`,
+    ),
   );
 
   const cached = await readCachedChoreography(candidates);

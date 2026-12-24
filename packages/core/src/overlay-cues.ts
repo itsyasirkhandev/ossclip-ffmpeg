@@ -53,7 +53,13 @@ export interface OverlayIssue {
    * emitted — and the rest are drops (the `SfxValidationIssue` "scene gone"
    * distinction). A plain union: computed and printed, never read back.
    */
-  reason: "unknown entry" | "cut word" | "moved forward" | "outside transcript" | "missing file" | "unknown sound";
+  reason:
+    | "unknown entry"
+    | "cut word"
+    | "moved forward"
+    | "outside transcript"
+    | "missing file"
+    | "unknown sound";
   issue: string;
 }
 
@@ -144,11 +150,14 @@ function appendOverlaySoundCue(
   p: OverlayPlacement,
   entry: OverlayEntrySnapshot,
   atSec: number,
-  soundFile: ((soundId: string) => { soundFile: string; gain: number; durationSec?: number } | undefined) | undefined,
+  soundFile:
+    | ((soundId: string) => { soundFile: string; gain: number; durationSec?: number } | undefined)
+    | undefined,
   soundCues: SfxCue[],
   issues: OverlayIssue[],
 ): void {
-  const soundId = p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
+  const soundId =
+    p.sound !== undefined ? p.sound : entry.sound !== undefined ? entry.sound : DEFAULT_SOUND;
   if (soundId === null || !soundFile) return;
   const sound = soundFile(soundId);
   if (!sound) {
@@ -175,7 +184,9 @@ export function resolveOverlayCues(
   outputDurationSec: number,
   opts: {
     exists?: (stagedRel: string) => boolean;
-    soundFile?: (soundId: string) => { soundFile: string; gain: number; durationSec?: number } | undefined;
+    soundFile?: (
+      soundId: string,
+    ) => { soundFile: string; gain: number; durationSec?: number } | undefined;
   } = {},
 ): { cues: OverlayCue[]; soundCues: SfxCue[]; issues: OverlayIssue[] } {
   const exists = opts.exists ?? (() => true);
@@ -188,18 +199,29 @@ export function resolveOverlayCues(
   for (const p of resolved.placements) {
     const entry = byId.get(p.entryId);
     if (!entry) {
-      issues.push({ placement: p.id, reason: "unknown entry", issue: `"${p.entryId}" is not in this project's library snapshot` });
+      issues.push({
+        placement: p.id,
+        reason: "unknown entry",
+        issue: `"${p.entryId}" is not in this project's library snapshot`,
+      });
       continue;
     }
     const file = overlayStagedFile(entry);
     if (!exists(file)) {
-      issues.push({ placement: p.id, reason: "missing file", issue: `"${entry.name}" points at ${file}, which is gone` });
+      issues.push({
+        placement: p.id,
+        reason: "missing file",
+        issue: `"${entry.name}" points at ${file}, which is gone`,
+      });
       continue;
     }
     const at = resolveOverlayTiming(p, entry, resolved.entries, words, map, kept, issues);
     if (!at) continue;
     const look = p.look ?? entry.look ?? "overlay";
-    const durationSec = Math.min(MAX_DURATION_SEC, Math.max(MIN_DURATION_SEC, p.durationSec ?? DEFAULT_DURATION_SEC[look]));
+    const durationSec = Math.min(
+      MAX_DURATION_SEC,
+      Math.max(MIN_DURATION_SEC, p.durationSec ?? DEFAULT_DURATION_SEC[look]),
+    );
     cues.push({
       id: p.id,
       file,

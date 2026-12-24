@@ -22,7 +22,7 @@ Concrete, scoped, mostly logged as findings already:
 - Watch the graphics count on real footage. The scene-count work shipped
   (**R25 §118**: an explicit target in the prompt, structure read from the
   take's own enumeration, under-delivery reported in `report.txt`) — what
-  remains is evidence: a render that under-delivers *despite* the stated
+  remains is evidence: a render that under-delivers _despite_ the stated
   target is the trigger for a validate-and-retry pass.
 - The exit's Backdrop Root over the scrim: `ExitFade` at `opacity < 1` empties
   the scrim's backdrop-filter, so the frost snaps to flat tint on the exit's
@@ -41,7 +41,7 @@ Concrete, scoped, mostly logged as findings already:
 
 ## Later — needs a design issue first
 
-- **Semantic retake removal (reworded takes)** — the *spoken-marker* half
+- **Semantic retake removal (reworded takes)** — the _spoken-marker_ half
   shipped in R27 §122 (`--blooper-marker`), and consecutive near-identical
   sentences collapse automatically alongside it. Only a genuinely reworded
   retake (different words, same idea) remains semantic.
@@ -69,7 +69,7 @@ issue — for the target user, Docker Desktop is a taller cliff than
 `clipyk setup`.
 
 **Freeform TSX** stays out too: seven systems are keyed to the closed
-component enum (`SceneComponentIdSchema`) — four of which fail *silently* on an
+component enum (`SceneComponentIdSchema`) — four of which fail _silently_ on an
 unknown component, including the grounding check that stops invented copy
 reaching a frame. The registry grows instead, when a real render demands it,
 the way `BulletList` and the 3D `IsometricDiagram` did.

@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 
 function collectEnvCandidates(cwd: string): string[] {
   const upward: string[] = [];
-  for (let dir = resolve(cwd); ; ) {
+  for (let dir = resolve(cwd); ;) {
     upward.push(join(dir, ".env"));
     const parent = dirname(dir);
     if (parent === dir) break;
@@ -21,9 +21,15 @@ function parseEnvLine(raw: string): [string, string] | null {
   if (!line || line.startsWith("#")) return null;
   const eq = line.indexOf("=");
   if (eq === -1) return null;
-  const key = line.slice(0, eq).replace(/^export\s+/, "").trim();
+  const key = line
+    .slice(0, eq)
+    .replace(/^export\s+/, "")
+    .trim();
   if (!key) return null;
-  const value = line.slice(eq + 1).trim().replace(/^(['"])(.*)\1$/, "$2");
+  const value = line
+    .slice(eq + 1)
+    .trim()
+    .replace(/^(['"])(.*)\1$/, "$2");
   return [key, value];
 }
 

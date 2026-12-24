@@ -9,3 +9,8 @@ Start with [`AGENTS.md`](./AGENTS.md) — it holds the repo commands, the `ve` A
   npm install -g clipyk && clipyk setup && clipyk doctor && clipyk skills -y
   ```
 - **Modifying clipyk itself:** Requires Bun `>= 1.5`. Follow the commands and sync matrix in [`AGENTS.md`](./AGENTS.md). External scripts install `@clipyk-cli/*`; the monorepo workspace uses `@clipyk/*`.
+
+## Creator Shorts Parity (11 Layouts, 26 Components)
+
+- New layouts: `graphic-top`, `speaker-card`, `behind-speaker` (cached local RVM ONNX matte via `packages/renderer/src/ffmpeg-matte.ts` + `packages/core/assets/rvm_matte.py`).
+- New components (`packages/renderer/src/yoga-canvas-mehul.ts` + `packages/scenes/src/components/MehulCards.tsx`): `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, plus grouped multi-series `MetricChart`.

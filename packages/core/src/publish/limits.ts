@@ -39,7 +39,10 @@ export interface DurationViolation {
  * violating channels, publish the rest — the platform hard-fails an over-cap
  * upload anyway, so there is no `--force` for duration.
  */
-export function checkDurationCaps(targets: PublishTarget[], durationSec: number): DurationViolation[] {
+export function checkDurationCaps(
+  targets: PublishTarget[],
+  durationSec: number,
+): DurationViolation[] {
   const violations: DurationViolation[] = [];
   for (const target of targets) {
     const capSec = PLATFORM_DURATION_CAPS_SEC[target.provider];

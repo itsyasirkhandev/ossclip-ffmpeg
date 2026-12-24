@@ -9,13 +9,13 @@ Source: https://kenney.nl/assets/interface-sounds (zip:
 `kenney_interface-sounds.zip`, downloaded 2026-08-29). License: Creative
 Commons CC0. Transcoded to mono mp3 128k with ffmpeg.
 
-| file | original |
-|---|---|
-| ding.mp3 | Audio/confirmation_001.ogg |
-| pop.mp3 | Audio/drop_002.ogg |
-| click.mp3 | Audio/click_002.ogg |
-| error-buzz.mp3 | Audio/error_004.ogg |
-| scratch.mp3 | Audio/scratch_003.ogg |
+| file           | original                   |
+| -------------- | -------------------------- |
+| ding.mp3       | Audio/confirmation_001.ogg |
+| pop.mp3        | Audio/drop_002.ogg         |
+| click.mp3      | Audio/click_002.ogg        |
+| error-buzz.mp3 | Audio/error_004.ogg        |
+| scratch.mp3    | Audio/scratch_003.ogg      |
 
 ## Synthesized in-repo — CC0
 

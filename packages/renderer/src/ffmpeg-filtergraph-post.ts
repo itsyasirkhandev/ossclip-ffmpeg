@@ -387,6 +387,58 @@ function appendWatermarkAndCoverFilters(params: {
   return { videoOutLabel: curLabel, watermarkInput, coverInput };
 }
 
+function appendBehindSpeakerStage(opts: {
+  filterParts: string[];
+  curLabel: string;
+  nextIdx: number;
+  fps: number;
+  width: number;
+  height: number;
+  behindGraphics: readonly FfmpegSceneGraphicSpec[];
+  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
+}): {
+  curLabel: string;
+  nextIdx: number;
+  inputs: Array<{ filePath: string; loop: boolean }>;
+} {
+  const { filterParts, curLabel, fps, width, height, behindGraphics, behindSpeakerMatte } = opts;
+  let { nextIdx } = opts;
+  if (behindGraphics.length === 0) return { curLabel, nextIdx, inputs: [] };
+  if (!behindSpeakerMatte) {
+    const bgSg = appendSceneGraphicFilters(filterParts, curLabel, nextIdx, fps, behindGraphics);
+    return {
+      curLabel: bgSg.videoOutLabel,
+      nextIdx: nextIdx + bgSg.sceneGraphicInputs.length,
+      inputs: bgSg.sceneGraphicInputs,
+    };
+  }
+  const enableExpr = behindSpeakerMatte.windows
+    .map(([s, e]) => `between(t,${s.toFixed(3)},${e.toFixed(3)})`)
+    .join("+");
+  filterParts.push(`${curLabel}split=2[v_bbase][v_bspk]`);
+  filterParts.push(
+    `[v_bbase]drawbox=x=0:y=0:w=iw:h=ih:color=0x0a0d14@1:t=fill:enable='${enableExpr}'[v_bdark]`,
+  );
+  const bgSg = appendSceneGraphicFilters(filterParts, "[v_bdark]", nextIdx, fps, behindGraphics);
+  const inputs = [...bgSg.sceneGraphicInputs];
+  nextIdx += inputs.length;
+
+  const matteIdx = nextIdx;
+  inputs.push({ filePath: behindSpeakerMatte.mattePath, loop: false });
+  nextIdx += 1;
+
+  filterParts.push(
+    `[${matteIdx}:v]scale=${width}:${height}:flags=bicubic,format=gray,lut=y='clip((val-16)*255/219,0,255)'[v_bmatte]`,
+  );
+  filterParts.push(`[v_bspk]format=yuva420p[v_bspka]`);
+  const fgY = height > width ? Math.round(height * 0.22) : Math.round(height * 0.14);
+  filterParts.push(`[v_bspka][v_bmatte]alphamerge[v_bfg]`);
+  filterParts.push(
+    `${bgSg.videoOutLabel}[v_bfg]overlay=0:${fgY}:enable='${enableExpr}':eof_action=pass[v_bmerged]`,
+  );
+  return { curLabel: "[v_bmerged]", nextIdx, inputs };
+}
+
 export function appendPostStagePipeline(params: {
   filterParts: string[];
   stageOutLabel: string;
@@ -397,6 +449,7 @@ export function appendPostStagePipeline(params: {
   assPath?: string | null;
   assFontsDir?: string | null;
   sceneGraphics?: readonly FfmpegSceneGraphicSpec[];
+  behindSpeakerMatte?: { mattePath: string; windows: readonly [number, number][] } | null;
   overlays?: readonly FfmpegOverlaySpec[];
   watermark?: FfmpegWatermarkSpec;
   coverInVideo?: FfmpegCoverSpec;
@@ -420,15 +473,30 @@ export function appendPostStagePipeline(params: {
   );
   let nextIdx = params.firstInputIndex;
 
-  const sg = appendSceneGraphicFilters(
-    params.filterParts,
+  const allGraphics = params.sceneGraphics ?? [];
+  const behindGraphics = allGraphics.filter((g) => g.layer === "behind");
+  const frontGraphics = allGraphics.filter((g) => g.layer !== "behind");
+  const combinedSceneGraphicInputs: Array<{ filePath: string; loop: boolean }> = [];
+
+  const behindRes = appendBehindSpeakerStage({
+    filterParts: params.filterParts,
     curLabel,
     nextIdx,
     fps,
-    params.sceneGraphics,
-  );
-  curLabel = sg.videoOutLabel;
-  nextIdx += sg.sceneGraphicInputs.length;
+    width: params.width,
+    height: params.height,
+    behindGraphics,
+    behindSpeakerMatte: params.behindSpeakerMatte,
+  });
+  curLabel = behindRes.curLabel;
+  nextIdx = behindRes.nextIdx;
+  combinedSceneGraphicInputs.push(...behindRes.inputs);
+
+  const fgSg = appendSceneGraphicFilters(params.filterParts, curLabel, nextIdx, fps, frontGraphics);
+  combinedSceneGraphicInputs.push(...fgSg.sceneGraphicInputs);
+  curLabel = fgSg.videoOutLabel;
+  nextIdx += fgSg.sceneGraphicInputs.length;
+  const sg = { videoOutLabel: curLabel, sceneGraphicInputs: combinedSceneGraphicInputs };
 
   const validOverlays = (params.overlays ?? []).filter(isValidFfmpegOverlay);
   const hasTail = Boolean(params.watermark || params.coverInVideo);

@@ -86,7 +86,10 @@ export type FinderWord = { readonly text: string };
  * checked, and it is refused.
  */
 export function normalizeDomain(raw: string): string | undefined {
-  let host = raw.trim().toLowerCase().replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
+  let host = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
   host = host.split(/[/?#]/, 1)[0]!.replace(/\.$/, "");
   if (host === "" || /[:@[\]]/.test(host)) return undefined;
   const labels = host.split(".");
@@ -134,15 +137,20 @@ function validateSingleFlag(
   const span = mentionSpan(tokens, words, f.word, kept);
   if (!span) return { drop: { name, reason: "wrong-word" } };
   const key = tokens.join(" ");
-  const spanCovered = Array.from({ length: span[1] - span[0] + 1 }, (_, d) => span[0] + d).some((i) =>
-    covered.words.has(i),
+  const spanCovered = Array.from({ length: span[1] - span[0] + 1 }, (_, d) => span[0] + d).some(
+    (i) => covered.words.has(i),
   );
   if (spanCovered || coveredNames.has(key)) return { drop: { name, reason: "in-library" } };
   const domain = f.domain === undefined ? undefined : normalizeDomain(f.domain);
-  return { flag: { id: suggestionIdFor(name), name, word: f.word, ...(domain ? { domain } : {}), key } };
+  return {
+    flag: { id: suggestionIdFor(name), name, word: f.word, ...(domain ? { domain } : {}), key },
+  };
 }
 
-function dedupeAndCapFlags(passed: (LogoFlag & { key: string })[]): { flags: LogoFlag[]; dropped: LogoFlagDrop[] } {
+function dedupeAndCapFlags(passed: (LogoFlag & { key: string })[]): {
+  flags: LogoFlag[];
+  dropped: LogoFlagDrop[];
+} {
   passed.sort((a, b) => a.word - b.word);
   const seenKeys = new Set<string>();
   const seenIds = new Set<string>();

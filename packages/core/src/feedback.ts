@@ -194,7 +194,9 @@ export async function renderAnnotatedFrame(
   outPngPath: string,
 ): Promise<string> {
   if (!Number.isFinite(timestampSec) || timestampSec < 0) {
-    throw new Error(`timestampSec must be a non-negative finite number, got ${String(timestampSec)}`);
+    throw new Error(
+      `timestampSec must be a non-negative finite number, got ${String(timestampSec)}`,
+    );
   }
 
   const validBox = FeedbackBoxSchema.parse(box);

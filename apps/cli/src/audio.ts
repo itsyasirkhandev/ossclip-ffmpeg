@@ -38,9 +38,7 @@ export async function runAudioCommand(
   if (!existsSync(resolvedInput)) throw new Error(`no such file: ${resolvedInput}`);
 
   const preset: AudioEnhancePreset = AudioEnhancePresetSchema.parse(opts.preset ?? "studio");
-  const outPath = opts.out
-    ? resolve(expandHome(opts.out))
-    : defaultMasteredPath(resolvedInput);
+  const outPath = opts.out ? resolve(expandHome(opts.out)) : defaultMasteredPath(resolvedInput);
   ensureParentDir(outPath);
 
   const cfg = loadConfig();
@@ -60,11 +58,7 @@ export async function runAudioCommand(
   if (opts.json === true) {
     console.log(JSON.stringify(result, null, 2));
   } else {
-    console.log(
-      `✔ audio mastered:\n` +
-        `  preset: ${result.preset}\n` +
-        `  output: ${result.outPath}\n`,
-    );
+    console.log(`✔ audio mastered:\n  preset: ${result.preset}\n  output: ${result.outPath}\n`);
   }
 
   return result;

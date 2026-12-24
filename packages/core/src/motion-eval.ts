@@ -101,7 +101,7 @@ export function evaluateTrack(track: MotionTrack, timeSec: number, delayOffset =
 
 /** Deterministic Mulberry32 PRNG shared by particles, rays, and procedural SFX. */
 export function createSeededRandom(seed: number): () => number {
-  let state = (Math.floor(seed) | 0) || 1337;
+  let state = Math.floor(seed) | 0 || 1337;
   return () => {
     state = (state + 0x6d2b79f5) | 0;
     let t = Math.imul(state ^ (state >>> 15), 1 | state);

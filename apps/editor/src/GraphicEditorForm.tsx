@@ -115,9 +115,21 @@ const ScalarField: React.FC<{
       </h2>
       <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
         {field.kind === "text" ? (
-          <TextFieldInput id={id} testid={testid} max={field.max} value={value} onChange={onChange} />
+          <TextFieldInput
+            id={id}
+            testid={testid}
+            max={field.max}
+            value={value}
+            onChange={onChange}
+          />
         ) : field.kind === "choice" ? (
-          <ChoiceFieldInput id={id} testid={testid} options={field.options} value={value} onChange={onChange} />
+          <ChoiceFieldInput
+            id={id}
+            testid={testid}
+            options={field.options}
+            value={value}
+            onChange={onChange}
+          />
         ) : (
           <NumberFieldInput
             id={id}
@@ -199,7 +211,12 @@ const ListItemRow: React.FC<ListItemRowProps> = ({
         <span style={rowNum}>{index + 1}</span>
         <span style={{ display: "flex", gap: 6, minWidth: 0 }}>
           {field.kind === "messages" ? (
-            <SenderSelect index={index} options={field.from} entry={entry} onChange={onSenderChange} />
+            <SenderSelect
+              index={index}
+              options={field.from}
+              entry={entry}
+              onChange={onSenderChange}
+            />
           ) : null}
           <input
             data-testid={`graphic-editor-item-${index}`}
@@ -225,7 +242,11 @@ const ListItemRow: React.FC<ListItemRowProps> = ({
         </button>
       </div>
       {empty ? (
-        <div id={`graphic-editor-need-${index}`} data-testid={`graphic-editor-need-${index}`} style={needText}>
+        <div
+          id={`graphic-editor-need-${index}`}
+          data-testid={`graphic-editor-need-${index}`}
+          style={needText}
+        >
           Needs text
         </div>
       ) : null}
@@ -249,8 +270,12 @@ const ListFieldSection: React.FC<{
   onAddRow: () => void;
 }> = ({ field, list, itemIds, onEntryChange, onDeleteRow, onAddRow }) => {
   const listLabel = field.kind === "messages" ? "Messages" : field.label;
-  const listNoun = field.kind === "messages" ? "message" : listLabel.toLowerCase().replace(/s$/, "");
-  const rows = list.map((entry, idx) => ({ rowKey: itemIds[idx] ?? (-1 - idx), entry, idx }));
+  const listNoun =
+    field.kind === "messages" ? "message" : listLabel.toLowerCase().replace(/s$/, "");
+  const rows = list.map((entry, idx) => {
+    const fallbackKey = -(idx + 1);
+    return { rowKey: itemIds[idx] ?? fallbackKey, entry, idx };
+  });
 
   return (
     <>
@@ -275,7 +300,12 @@ const ListFieldSection: React.FC<{
         />
       ))}
       {list.length < field.max ? (
-        <button type="button" data-testid="graphic-editor-add-item" style={addItemBtn} onClick={onAddRow}>
+        <button
+          type="button"
+          data-testid="graphic-editor-add-item"
+          style={addItemBtn}
+          onClick={onAddRow}
+        >
           <GraphicEditorIcon paths={GRAPHIC_EDITOR_ICONS.plus} /> Add {listNoun}
         </button>
       ) : (
@@ -309,7 +339,8 @@ export const GraphicEditorForm: React.FC<GraphicEditorFormProps> = ({
   onAddRow,
 }) => {
   const scalarFields = fields.filter(
-    (f): f is Exclude<AddFormField, { kind: "list" | "messages" }> => f.kind !== "list" && f.kind !== "messages",
+    (f): f is Exclude<AddFormField, { kind: "list" | "messages" }> =>
+      f.kind !== "list" && f.kind !== "messages",
   );
   const rawList = listField === null ? [] : props[listField.key];
   const list = Array.isArray(rawList) ? rawList : [];

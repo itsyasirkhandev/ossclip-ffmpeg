@@ -2,8 +2,8 @@ import { ThemeSchema, type SceneCue, type Theme } from "./scene-schema";
 import { SceneOverrideSchema, type ElementTransform } from "./overrides-scene-schema";
 import type { OverrideDoc } from "./overrides-doc-schema";
 
-export function resolveTheme(base: Theme, doc: OverrideDoc): Theme {
-  return ThemeSchema.parse({ ...base, ...doc.theme });
+export function resolveTheme(base: Theme, doc: OverrideDoc, cliOverrides?: Partial<Theme>): Theme {
+  return ThemeSchema.parse({ ...base, ...doc.theme, ...cliOverrides });
 }
 
 export function setElementTransform(

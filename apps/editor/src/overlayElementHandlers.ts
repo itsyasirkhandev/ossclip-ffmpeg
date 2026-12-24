@@ -1,5 +1,11 @@
 import type React from "react";
-import { round1, type ElResizeState, type ElementDragState, type OverlayProps, type Selection } from "./overlayTypes";
+import {
+  round1,
+  type ElResizeState,
+  type ElementDragState,
+  type OverlayProps,
+  type Selection,
+} from "./overlayTypes";
 
 export interface ElementDragInitCtx {
   dragRef: React.MutableRefObject<ElementDragState | null>;
@@ -46,7 +52,10 @@ export function moveElementResize(ctx: ElementDragListenersCtx, e: MouseEvent): 
   const elResize = ctx.elResizeRef.current;
   if (!elResize) return false;
   const d = Math.hypot(e.clientX - elResize.cx, e.clientY - elResize.cy);
-  elResize.factor = Math.min(4 / elResize.prior, Math.max(0.05 / elResize.prior, d / elResize.startDist));
+  elResize.factor = Math.min(
+    4 / elResize.prior,
+    Math.max(0.05 / elResize.prior, d / elResize.startDist),
+  );
   if (ctx.onElementPreview) {
     if (!ctx.elementRafRef.current) {
       ctx.elementRafRef.current = requestAnimationFrame(() => {
@@ -118,6 +127,7 @@ function commitElementDragPatch(
   drag: { dx: number; dy: number },
   scale: number,
 ): void {
+  if (drag.dx === 0 && drag.dy === 0) return;
   const prior = ctx.edits.doc.scenes[sel.sceneId]?.elements[sel.elementId];
   ctx.edits.patchElement(sel.sceneId, sel.elementId, {
     dx: round1((prior?.dx ?? 0) + drag.dx * scale),
@@ -125,16 +135,22 @@ function commitElementDragPatch(
   });
 }
 
-export function finishElementDragUp(ctx: ElementDragListenersCtx, pageToComposition: () => number): void {
+function resetElementDragPreview(ctx: ElementDragListenersCtx): void {
+  ctx.setDragOffset({ dx: 0, dy: 0 });
+  if (ctx.onElementPreview) ctx.onElementPreview(null);
+}
+
+export function finishElementDragUp(
+  ctx: ElementDragListenersCtx,
+  pageToComposition: () => number,
+): void {
   const drag = ctx.dragRef.current;
   const sel = ctx.selectionRef.current;
   ctx.dragRef.current = null;
   cancelRafSlot(ctx.elementRafRef);
   ctx.setElDragging(false);
-  if (!drag || !sel?.elementId) return;
-  if (drag.dx !== 0 || drag.dy !== 0) {
-    commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId: sel.elementId }, drag, pageToComposition());
-  }
-  ctx.setDragOffset({ dx: 0, dy: 0 });
-  ctx.onElementPreview?.(null);
+  const elementId = sel?.elementId;
+  if (!drag || !elementId) return;
+  commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId }, drag, pageToComposition());
+  resetElementDragPreview(ctx);
 }

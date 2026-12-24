@@ -39,7 +39,9 @@ import {
  */
 export function priorOverlayPlan(work: string): ProductionOverlays | undefined {
   try {
-    const raw = JSON.parse(readFileSync(join(work, "production.json"), "utf8")) as { overlays?: unknown };
+    const raw = JSON.parse(readFileSync(join(work, "production.json"), "utf8")) as {
+      overlays?: unknown;
+    };
     if (raw.overlays === undefined) return undefined;
     const parsed = ProductionOverlaysSchema.safeParse(raw.overlays);
     return parsed.success ? parsed.data : undefined;
@@ -198,9 +200,12 @@ export function formatOverlayAccounting(
   const entryOf = new Map(applied.placements.map((p) => [p.id, p.entryId]));
   const names = [...new Set(cues.map((c) => nameOf.get(entryOf.get(c.id) ?? "") ?? c.id))];
   const skipped =
-    matchDrops + issues.filter((i) => i.reason !== "moved forward" && i.reason !== "unknown sound").length;
+    matchDrops +
+    issues.filter((i) => i.reason !== "moved forward" && i.reason !== "unknown sound").length;
   return (
-    `overlays: ${cues.length} placed` + (names.length > 0 ? ` (${names.join(", ")})` : "") + `, ${skipped} skipped`
+    `overlays: ${cues.length} placed` +
+    (names.length > 0 ? ` (${names.join(", ")})` : "") +
+    `, ${skipped} skipped`
   );
 }
 
@@ -216,7 +221,10 @@ export function formatOverlayAccounting(
  * the point, "kimi.ai answered 503", and a name is what the author reads on
  * the chip). It is dropped when every name has a logo.
  */
-export function formatLogoFinderLine(result: { skipped?: string; suggestions?: readonly LogoSuggestion[] }): string {
+export function formatLogoFinderLine(result: {
+  skipped?: string;
+  suggestions?: readonly LogoSuggestion[];
+}): string {
   if (result.skipped !== undefined) return `logo finder: skipped (${result.skipped})`;
   const all = result.suggestions ?? [];
   if (all.length === 0) return "logo finder: no new names";
@@ -225,7 +233,9 @@ export function formatLogoFinderLine(result: { skipped?: string; suggestions?: r
     `logo finder: ${all.length} name${all.length === 1 ? "" : "s"} (${all.map((s) => s.name).join(", ")}) — ` +
     `${all.length - without.length} with logos`;
   if (without.length === 0) return head;
-  const why = without.map((s) => (s.note !== undefined ? `${s.name} — ${s.note}` : s.name)).join("; ");
+  const why = without
+    .map((s) => (s.note !== undefined ? `${s.name} — ${s.note}` : s.name))
+    .join("; ");
   return `${head}, ${without.length} without (${why})`;
 }
 

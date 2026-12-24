@@ -13,7 +13,11 @@ import {
   type PublishReceiptInfo,
 } from "./publishPanelUtils";
 import { PublishYoutubePrivacyField, PublishRegenSection } from "./publishPanelParts";
-import { usePublishPanelState, type NetworkGroup, type RegenResultEntry } from "./usePublishPanelState";
+import {
+  usePublishPanelState,
+  type NetworkGroup,
+  type RegenResultEntry,
+} from "./usePublishPanelState";
 import {
   subtitle,
   chipStyle,
@@ -73,23 +77,43 @@ interface PublishNetworkCommonProps {
   onToggleNotes: () => void;
 }
 
-const PublishNetworkBody: React.FC<PublishNetworkCommonProps & {
-  group: NetworkGroup;
-  ids: string[];
-  pickedCount: number;
-  text: string;
+const PublishMixedNotice: React.FC<{ network: string; mixed: boolean }> = ({ network, mixed }) =>
+  mixed ? (
+    <div data-testid={`publish-mixed-${network}`} style={{ ...subtitle, marginBottom: 6 }}>
+      These channels had different captions. Editing here sets one for every channel you pick in
+      this group.
+    </div>
+  ) : null;
+
+const PublishCaptionCounter: React.FC<{
+  network: string;
+  length: number;
   cap: number;
-}> = (props) => {
+  pickedCount: number;
+}> = ({ network, length, cap, pickedCount }) => {
+  const overCapStyle = length > cap ? { color: "#FF5C5C" } : {};
+  const suffix = pickedCount > 1 ? ` · posts to ${pickedCount} channels` : "";
+  return (
+    <div data-testid={`publish-count-${network}`} style={{ ...counterText, ...overCapStyle }}>
+      {length} / {cap}
+      {suffix}
+    </div>
+  );
+};
+
+const PublishNetworkBody: React.FC<
+  PublishNetworkCommonProps & {
+    group: NetworkGroup;
+    ids: string[];
+    pickedCount: number;
+    text: string;
+    cap: number;
+  }
+> = (props) => {
   const { group, ids, pickedCount, text, cap } = props;
-  const overCapStyle = text.length > cap ? { color: "#FF5C5C" } : {};
   return (
     <>
-      {group.mixed ? (
-        <div data-testid={`publish-mixed-${group.network}`} style={{ ...subtitle, marginBottom: 6 }}>
-          These channels had different captions. Editing here sets one for every channel you pick in
-          this group.
-        </div>
-      ) : null}
+      <PublishMixedNotice network={group.network} mixed={group.mixed} />
       <textarea
         data-testid={`publish-caption-${group.network}`}
         aria-label={`${group.network} caption`}
@@ -98,10 +122,12 @@ const PublishNetworkBody: React.FC<PublishNetworkCommonProps & {
         onChange={(e) => props.onCaptionChange(ids, e.target.value)}
         style={captionArea}
       />
-      <div data-testid={`publish-count-${group.network}`} style={{ ...counterText, ...overCapStyle }}>
-        {text.length} / {cap}
-        {pickedCount > 1 ? ` · posts to ${pickedCount} channels` : ""}
-      </div>
+      <PublishCaptionCounter
+        network={group.network}
+        length={text.length}
+        cap={cap}
+        pickedCount={pickedCount}
+      />
       {group.network === "youtube" ? (
         <PublishYoutubePrivacyField
           youtubePrivacy={props.youtubePrivacy}
@@ -124,14 +150,16 @@ const PublishNetworkBody: React.FC<PublishNetworkCommonProps & {
   );
 };
 
-const PublishNetworkCard: React.FC<PublishNetworkCommonProps & {
-  group: NetworkGroup;
-  durationSec: number | null | undefined;
-  capById: Record<string, number | null>;
-  selected: Record<string, boolean>;
-  captions: Record<string, string>;
-  onToggleChannel: (id: string, next: boolean) => void;
-}> = (props) => {
+const PublishNetworkCard: React.FC<
+  PublishNetworkCommonProps & {
+    group: NetworkGroup;
+    durationSec: number | null | undefined;
+    capById: Record<string, number | null>;
+    selected: Record<string, boolean>;
+    captions: Record<string, string>;
+    onToggleChannel: (id: string, next: boolean) => void;
+  }
+> = (props) => {
   const { group, durationSec, capById, selected, captions, onToggleChannel } = props;
   const ids = group.channels.map((c) => c.id);
   const pickedInGroup = ids.filter((id) => selected[id] === true);
@@ -218,7 +246,9 @@ const PublishBatchRegenBar: React.FC<{ s: ReturnType<typeof usePublishPanelState
   );
 };
 
-const PublishScheduleSection: React.FC<{ s: ReturnType<typeof usePublishPanelState> }> = ({ s }) => (
+const PublishScheduleSection: React.FC<{ s: ReturnType<typeof usePublishPanelState> }> = ({
+  s,
+}) => (
   <div style={{ marginTop: 16 }}>
     <label htmlFor="publish-schedule" style={labelStyle}>
       When
@@ -326,7 +356,10 @@ const PublishFormBody: React.FC<{ s: ReturnType<typeof usePublishPanelState> }> 
           isNotesOpen={s.notesOpen[group.network] === true}
           onToggleChannel={(id, next) => s.setSelected((prev) => ({ ...prev, [id]: next }))}
           onCaptionChange={(ids, value) =>
-            s.setCaptions((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, value])) }))
+            s.setCaptions((prev) => ({
+              ...prev,
+              ...Object.fromEntries(ids.map((id) => [id, value])),
+            }))
           }
           onYoutubePrivacy={s.setYoutubePrivacy}
           onInstructionChange={(v) =>
@@ -436,8 +469,8 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
         canPublish ? (
           <div className="clipyk-modal-footer-between" style={{ gap: 12 }}>
             <div style={footNote}>
-              Sends through your Postiz instance on your connected accounts. Nothing goes anywhere until
-              you press the button.
+              Sends through your Postiz instance on your connected accounts. Nothing goes anywhere
+              until you press the button.
             </div>
             <button
               data-testid="publish-send"
@@ -449,7 +482,9 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
                   return;
                 }
                 if (s.scheduleInvalid) {
-                  s.setSendError("Enter a valid schedule date and time, or clear it to publish now.");
+                  s.setSendError(
+                    "Enter a valid schedule date and time, or clear it to publish now.",
+                  );
                   return;
                 }
                 void s.onPublish();
@@ -465,4 +500,3 @@ export const PublishPanel: React.FC<PublishPanelProps> = ({ onClose }) => {
     </ModalShell>
   );
 };
-

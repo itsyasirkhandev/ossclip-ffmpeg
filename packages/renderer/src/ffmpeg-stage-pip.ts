@@ -45,7 +45,10 @@ export function resolvePipGeometry(
 ): PipGeometry {
   const stageW = toEvenDim(stageWidth);
   const stageH = toEvenDim(stageHeight);
-  const v = layoutSlots("pip-bubble", face, [], { width: stageW, height: stageH }).video;
+  const v = layoutSlots(cue.layout === "speaker-card" ? "speaker-card" : "pip-bubble", face, [], {
+    width: stageW,
+    height: stageH,
+  }).video;
   const pip = cue.pip;
   const rectX = resolveClampedProp(pip?.x, v.rect.x, 0, 1 - v.rect.w);
   const rectY = resolveClampedProp(pip?.y, v.rect.y, 0, 1 - v.rect.h);
@@ -96,7 +99,8 @@ function collectPendingPipMasks(
   const masks = new Map<string, string>();
   const jobs: { outPath: string; pip: PipGeometry }[] = [];
   for (const cue of cues) {
-    if (cue.layout !== "pip-bubble" || !isActiveCueWindow(cue)) continue;
+    if ((cue.layout !== "pip-bubble" && cue.layout !== "speaker-card") || !isActiveCueWindow(cue))
+      continue;
     const pip = resolvePipGeometry(cue, stageSize.width, stageSize.height, DEFAULT_FACE);
     if (pip.radiusPx <= 0 || masks.has(pip.maskKey)) continue;
     const outPath = join(publicDir, FRAME_ASSET_DIR, `pip-mask-${pip.maskKey}.png`);

@@ -72,7 +72,7 @@ export function registerVeCommands(program: Command): void {
     .description("print machine-readable JSON schemas and component limits for agent authoring")
     .argument(
       "[topic]",
-      "schema topic: scenes | caption-choreography | sfx-plan | screen-plan",
+      "schema topic: scenes | caption-choreography | caption-themes | theme | sfx-plan | screen-plan | cuts | chapters | transcribe | all",
       "scenes",
     )
     .option("--json", "output raw JSON schema document", false)

@@ -18,10 +18,7 @@ import { editHint } from "./interactive/edit-hint";
 import { isInteractive } from "./interactive/tty";
 import { overridesWriteLine, writeOverrideDoc } from "./overrides-write";
 import { formatPhaseLine } from "./phase-timing";
-import {
-  captionChoreographyCacheKey,
-  priorCaptionChoreography,
-} from "./produce/cache-keys";
+import { captionChoreographyCacheKey, priorCaptionChoreography } from "./produce/cache-keys";
 import { dictionaryFlag, jumpCutsFlag, reviewFlag } from "./produce/editorial-resolvers";
 import {
   compileRedactPattern,
@@ -40,10 +37,22 @@ import {
   planScreenshotSrcCopy,
   sideImageDestRel,
 } from "./produce/fs-helpers";
-import { renderCancellation, renderSignalAction, renderSignalPhaseOf } from "./produce/render-signals";
+import {
+  renderCancellation,
+  renderSignalAction,
+  renderSignalPhaseOf,
+} from "./produce/render-signals";
 import { runAnalyzeStage } from "./produce/stage-analyze";
-import { applyPass2SplitsAndTakeLooks, pass1SplitPoints, runCaptionsRetimeAndCutCheck } from "./produce/stage-captions-check";
-import { loadOverridesAndApplyCuts, measureFaceAndRouteText, validateSceneCopyAndAssets } from "./produce/stage-edit-scenes";
+import {
+  applyPass2SplitsAndTakeLooks,
+  pass1SplitPoints,
+  runCaptionsRetimeAndCutCheck,
+} from "./produce/stage-captions-check";
+import {
+  loadOverridesAndApplyCuts,
+  measureFaceAndRouteText,
+  validateSceneCopyAndAssets,
+} from "./produce/stage-edit-scenes";
 import { runIngestStage } from "./produce/stage-ingest";
 import { runOverlaysAndSfxStage } from "./produce/stage-overlays";
 import { runPostRenderStage } from "./produce/stage-post";
@@ -58,14 +67,26 @@ import type { JumpCutsMode, ProduceOptions, ProduceResult } from "./produce/type
 
 export {
   captionChoreographyCacheKey,
-  compileRedactPattern, defaultOutPath, dictionaryFlag,
-  isRemoteScreenshotSrc, isSafeScreenshotSrc, jumpCutsFlag,
+  compileRedactPattern,
+  defaultOutPath,
+  dictionaryFlag,
+  isRemoteScreenshotSrc,
+  isSafeScreenshotSrc,
+  jumpCutsFlag,
   planScreenshotSrcCopy,
-  priorCaptionChoreography, redactStyleFlag,
-  renderCancellation, renderSignalAction, renderSignalPhaseOf, resolveChoreographCaptions,
-  resolveProductionCaptionTheme, reviewFlag, sfxFlag, sideImageDestRel,
+  priorCaptionChoreography,
+  redactStyleFlag,
+  renderCancellation,
+  renderSignalAction,
+  renderSignalPhaseOf,
+  resolveChoreographCaptions,
+  resolveProductionCaptionTheme,
+  reviewFlag,
+  sfxFlag,
+  sideImageDestRel,
   type JumpCutsMode,
-  type ProduceOptions, type ProduceResult
+  type ProduceOptions,
+  type ProduceResult,
 };
 
 function logAll(lines: readonly string[]): void {
@@ -107,7 +128,9 @@ function finishNoRenderResult(
   if (opts.review === true) {
     console.log("▸ review: opening the editor — render once from its Render button");
   } else {
-    console.log(`▸ skipping render (--no-render). Props at ${join(ingest.work, "render-props.json")}`);
+    console.log(
+      `▸ skipping render (--no-render). Props at ${join(ingest.work, "render-props.json")}`,
+    );
     console.log(editHint(ingest.work));
   }
   return {
@@ -131,10 +154,14 @@ function logSceneEditSummary(args: {
   graphicCues: Array<{ component?: string; id: string; startSec: number }>;
 }): void {
   if (args.hiddenIds.length > 0) {
-    console.log(`▸ ${args.hiddenIds.length} scene(s) hidden by the edit layer: ${args.hiddenIds.join(", ")}`);
+    console.log(
+      `▸ ${args.hiddenIds.length} scene(s) hidden by the edit layer: ${args.hiddenIds.join(", ")}`,
+    );
   }
   for (const id of args.adjusted) {
-    console.log(`  ⚠ pinned timing for ${id} overlapped a re-planned neighbour — clamped back in bounds`);
+    console.log(
+      `  ⚠ pinned timing for ${id} overlapped a re-planned neighbour — clamped back in bounds`,
+    );
   }
   if (args.splitsCount > 0) console.log(`▸ ${args.splitsCount} scene split(s) from the edit layer`);
   if (args.hiddenHalves.length > 0) {
@@ -157,9 +184,23 @@ function logSceneEditSummary(args: {
   }
 }
 
+function buildCliThemePatch(
+  opts: ProduceOptions,
+): { accent?: string; accent2?: string } | undefined {
+  if (!opts.accent && !opts.accent2) return undefined;
+  const patch: { accent?: string; accent2?: string } = {};
+  if (opts.accent) patch.accent = opts.accent;
+  if (opts.accent2) patch.accent2 = opts.accent2;
+  return patch;
+}
+
 export async function produce(inputArg: string, opts: ProduceOptions): Promise<ProduceResult> {
   const ingest = await runIngestStage(inputArg, opts);
-  const { transcript: initialTranscript, requestedKey, backend } = await runTranscribeStage({
+  const {
+    transcript: initialTranscript,
+    requestedKey,
+    backend,
+  } = await runTranscribeStage({
     opts,
     cfg: ingest.cfg,
     tools: ingest.tools,
@@ -226,8 +267,16 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     initialOverrideDoc: produced.initialOverrideDoc,
   });
   let { overrideDoc } = cutState;
-  const { overridesPath, cutlistProposed, cleanupVetoed, cleanupDismissed, cutResult, splitSrcResolved, cutlist, map } =
-    cutState;
+  const {
+    overridesPath,
+    cutlistProposed,
+    cleanupVetoed,
+    cleanupDismissed,
+    cutResult,
+    splitSrcResolved,
+    cutlist,
+    map,
+  } = cutState;
 
   const hidePrune = pruneHidesInsideCuts(overrideDoc, cutlist);
   overrideDoc = hidePrune.doc;
@@ -272,7 +321,8 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     hidden: hiddenIds,
     landedHost: pass1LandedHost,
   } = splitThenDropHidden(editedCues, overrideDoc, pass1SplitPoints(overrideDoc.splits, map));
-  const theme = resolveTheme(ingest.configBaseTheme, overrideDoc);
+  const cliThemePatch = buildCliThemePatch(opts);
+  const theme = resolveTheme(ingest.configBaseTheme, overrideDoc, cliThemePatch);
   const { cues: reclamped, adjusted } = reclampPinnedTiming(visibleCues);
 
   const filled = fillAndCarvePlainTakes(reclamped, cleanupVetoed, cleanupDismissed, map);
@@ -286,7 +336,14 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     map,
   });
   overrideDoc = pass2.overrideDoc;
-  const { sceneCues, hiddenHalves, rawOrphans, splitHalvesChanged, splitsReconciled, takeLooksMigrated } = pass2;
+  const {
+    sceneCues,
+    hiddenHalves,
+    rawOrphans,
+    splitHalvesChanged,
+    splitsReconciled,
+    takeLooksMigrated,
+  } = pass2;
   const hiddenIdSet = new Set(hiddenIds);
   const orphans = rawOrphans.filter((id) => !hiddenIdSet.has(id));
   const graphicCues = sceneCues.filter((c) => c.kind !== "plain");
@@ -340,7 +397,9 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   const captionKeysReanchored = captionWork.reanchored;
   logAll(captionWork.log);
   const captionThemeRes = resolveProductionCaptionTheme({
-    override: overrideDoc.captionTheme, flag: opts.captionTheme, config: ingest.cfg.captionTheme,
+    override: overrideDoc.captionTheme,
+    flag: opts.captionTheme,
+    config: ingest.cfg.captionTheme,
   });
   logCaptionThemeResolution(captionThemeRes);
   const watermark = resolveWatermark(opts.watermark, ingest.cfg.watermark);
@@ -476,14 +535,28 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
 
   if (
-    cutResult.changed || captionKeysReanchored || hidesPruned || sceneKeysRemapped ||
-    splitSrcResolved || splitHalvesChanged || takeLooksMigrated || splitsReconciled
+    cutResult.changed ||
+    captionKeysReanchored ||
+    hidesPruned ||
+    sceneKeysRemapped ||
+    splitSrcResolved ||
+    splitHalvesChanged ||
+    takeLooksMigrated ||
+    splitsReconciled
   ) {
     await writeOverrideDoc(overridesPath, overrideDoc, { refreshBackup: cutResult.changed });
-    console.log(overridesWriteLine({
-      cutChanged: cutResult.changed, captionKeysReanchored, hidesPruned, sceneKeysRemapped,
-      splitSrcResolved, splitHalvesChanged, takeLooksMigrated, splitsReconciled,
-    }));
+    console.log(
+      overridesWriteLine({
+        cutChanged: cutResult.changed,
+        captionKeysReanchored,
+        hidesPruned,
+        sceneKeysRemapped,
+        splitSrcResolved,
+        splitHalvesChanged,
+        takeLooksMigrated,
+        splitsReconciled,
+      }),
+    );
   }
 
   const meta = await recordCommandAndResolveMeta({
@@ -507,7 +580,12 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
   });
 
   if (!opts.render) {
-    return finishNoRenderResult(opts, ingest, produced.scenes.length, analyzed.provider ? analyzed.providerName : undefined);
+    return finishNoRenderResult(
+      opts,
+      ingest,
+      produced.scenes.length,
+      analyzed.provider ? analyzed.providerName : undefined,
+    );
   }
 
   const interactive = isInteractive();

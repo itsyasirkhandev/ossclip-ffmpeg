@@ -8,8 +8,7 @@ export class TieredProvider extends DelegatingLlmProvider {
     private readonly mechanical: LlmProvider,
   ) {
     super();
-    this.name =
-      editorial === mechanical ? editorial.name : `${editorial.name}+${mechanical.name}`;
+    this.name = editorial === mechanical ? editorial.name : `${editorial.name}+${mechanical.name}`;
   }
 
   async complete<T>(req: LlmCompleteRequest<T>): Promise<T> {

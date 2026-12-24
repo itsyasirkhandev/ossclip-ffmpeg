@@ -41,7 +41,10 @@ export function peaksForWindow(
     // Ceil on both edges keeps adjacent buckets disjoint (a sample belongs
     // to exactly one bucket) while covering every sample in the window.
     const i0 = Math.max(0, Math.ceil((fromSec + (spanSec * b) / n) * sampleRate));
-    const i1 = Math.min(channel.length, Math.ceil((fromSec + (spanSec * (b + 1)) / n) * sampleRate));
+    const i1 = Math.min(
+      channel.length,
+      Math.ceil((fromSec + (spanSec * (b + 1)) / n) * sampleRate),
+    );
     let peak = 0;
     for (let i = i0; i < i1; i++) {
       const v = Math.abs(channel[i]!);

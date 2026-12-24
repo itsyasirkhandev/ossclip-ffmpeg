@@ -46,7 +46,11 @@ function resolveRemoteModel(cfg: Pick<ClipykConfig, "whisperRemoteModel">): stri
     : DEFAULT_REMOTE_WHISPER_MODEL;
 }
 
-function resolveGroqFlagBackend(model: string, groqKey: string, whisperKey: string): WhisperBackendResult {
+function resolveGroqFlagBackend(
+  model: string,
+  groqKey: string,
+  whisperKey: string,
+): WhisperBackendResult {
   const apiKey = groqKey || whisperKey;
   if (apiKey.length === 0) {
     return {

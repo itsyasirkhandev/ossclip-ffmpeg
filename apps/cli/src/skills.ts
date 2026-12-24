@@ -331,7 +331,7 @@ async function pickAgentsInteractive(): Promise<string[] | null> {
     cancel("Cancelled — no skill files were written.");
     return null;
   }
-  return picked as string[];
+  return picked;
 }
 
 export async function runSkillsCommand(opts: SkillsCommandOptions = {}): Promise<void> {
@@ -344,7 +344,7 @@ export async function runSkillsCommand(opts: SkillsCommandOptions = {}): Promise
     return;
   }
 
-  const interactive = !opts.yes && Boolean(process.stdin.isTTY && process.stdout.isTTY);
+  const interactive = !opts.yes && process.stdin.isTTY && process.stdout.isTTY;
   const selectedAgents = opts.agent?.length
     ? opts.agent
     : interactive

@@ -1,5 +1,10 @@
 import React, { useRef, useState } from "react";
-import { computePopoverPosition, MANUAL_POPOVER_ATTR, topLayerPopoverStyle, usePopoverMeasure } from "./popoverPosition";
+import {
+  computePopoverPosition,
+  MANUAL_POPOVER_ATTR,
+  topLayerPopoverStyle,
+  usePopoverMeasure,
+} from "./popoverPosition";
 import {
   chunkIdForTimestamp,
   createFeedbackCommentApi,
@@ -98,14 +103,16 @@ const srOnlyAlertStyle: React.CSSProperties = {
   pointerEvents: "none",
 };
 
-
-
 function resolveEndTimestamp(timestampSec: number, durationText: string): number | undefined {
   const parsed = Number.parseFloat(durationText);
   return Number.isFinite(parsed) && parsed > 0 ? timestampSec + parsed : undefined;
 }
 
-async function saveFeedbackDraft(draft: PendingFeedbackDraft, note: string, durationSec: string): Promise<FeedbackComment> {
+async function saveFeedbackDraft(
+  draft: PendingFeedbackDraft,
+  note: string,
+  durationSec: string,
+): Promise<FeedbackComment> {
   const endTimestampSec = resolveEndTimestamp(draft.timestampSec, durationSec);
   return createFeedbackCommentApi({
     chunkId: chunkIdForTimestamp(draft.timestampSec),
@@ -132,25 +139,61 @@ export const FlagHintBanner: React.FC<{
         data-testid="feedback-flag-selected-btn"
         className="clipyk-btn clipyk-btn-sm"
         onClick={onFlagSelected}
-        style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}
+        style={{
+          width: "auto",
+          minHeight: 24,
+          padding: "0 8px",
+          whiteSpace: "nowrap",
+          flexShrink: 0,
+          cursor: "pointer",
+          borderColor: "var(--accent-brand)",
+          color: "var(--accent-brand)",
+        }}
       >
         Flag {targetLabel}
       </button>
     ) : (
-      <button type="button" data-testid="feedback-flag-frame-btn" className="clipyk-btn" onClick={onFlagCurrentFrame} style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer", borderColor: "var(--accent-brand)", color: "var(--accent-brand)" }}>Flag current frame</button>
+      <button
+        type="button"
+        data-testid="feedback-flag-frame-btn"
+        className="clipyk-btn"
+        onClick={onFlagCurrentFrame}
+        style={{
+          width: "auto",
+          minHeight: 24,
+          padding: "0 8px",
+          whiteSpace: "nowrap",
+          flexShrink: 0,
+          cursor: "pointer",
+          borderColor: "var(--accent-brand)",
+          color: "var(--accent-brand)",
+        }}
+      >
+        Flag current frame
+      </button>
     )}
     <button
       type="button"
       className="clipyk-btn clipyk-btn-sm"
       onClick={onExitMode}
-      style={{ width: "auto", minHeight: 24, padding: "0 8px", whiteSpace: "nowrap", flexShrink: 0, cursor: "pointer" }}
+      style={{
+        width: "auto",
+        minHeight: 24,
+        padding: "0 8px",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+        cursor: "pointer",
+      }}
     >
       Cancel
     </button>
   </div>
 );
 
-const FeedbackTargetChip: React.FC<{ target?: FeedbackTarget; onClear: () => void }> = ({ target, onClear }) => {
+const FeedbackTargetChip: React.FC<{ target?: FeedbackTarget; onClear: () => void }> = ({
+  target,
+  onClear,
+}) => {
   if (!target) return null;
   return (
     <div data-testid="feedback-target-pill" style={targetPillStyle}>
@@ -179,14 +222,31 @@ const FeedbackTargetChip: React.FC<{ target?: FeedbackTarget; onClear: () => voi
   );
 };
 
-const FeedbackNoteHeader: React.FC<{ timestampSec: number; frame: number; onCancel: () => void }> = ({ timestampSec, frame, onCancel }) => (
+const FeedbackNoteHeader: React.FC<{
+  timestampSec: number;
+  frame: number;
+  onCancel: () => void;
+}> = ({ timestampSec, frame, onCancel }) => (
   <div style={badgeRowStyle}>
-    <span>{formatFeedbackTime(timestampSec)} · f{frame}</span>
+    <span>
+      {formatFeedbackTime(timestampSec)} · f{frame}
+    </span>
     <button
       type="button"
       aria-label="Cancel flag"
       onClick={onCancel}
-      style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 13, minWidth: 24, minHeight: 24, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+      style={{
+        background: "none",
+        border: "none",
+        color: "var(--text-muted)",
+        cursor: "pointer",
+        fontSize: 13,
+        minWidth: 24,
+        minHeight: 24,
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
     >
       ×
     </button>
@@ -238,7 +298,17 @@ function useFeedbackNoteForm(
     }
   };
 
-  return { note, noteInvalid, durationSec, setDurationSec, saving, error, noteRef, onNoteChange, submit };
+  return {
+    note,
+    noteInvalid,
+    durationSec,
+    setDurationSec,
+    saving,
+    error,
+    noteRef,
+    onNoteChange,
+    submit,
+  };
 }
 
 export const FeedbackNotePopover: React.FC<{
@@ -251,7 +321,9 @@ export const FeedbackNotePopover: React.FC<{
 }> = ({ draft, stageRef, onCancel, onExitMode, onClearTarget, onCreated }) => {
   const form = useFeedbackNoteForm(draft, onCancel, onExitMode, onCreated);
   const popoverRef = useRef<HTMLFormElement>(null);
-  const notePlaceholder = draft.target ? `e.g. update ${draft.target.label}` : "e.g. zoom closer on this diagram";
+  const notePlaceholder = draft.target
+    ? `e.g. update ${draft.target.label}`
+    : "e.g. zoom closer on this diagram";
   const pos = usePopoverMeasure(
     popoverRef,
     {
@@ -297,10 +369,16 @@ export const FeedbackNotePopover: React.FC<{
         }
       }}
     >
-      <FeedbackNoteHeader timestampSec={draft.timestampSec} frame={draft.frame} onCancel={onCancel} />
+      <FeedbackNoteHeader
+        timestampSec={draft.timestampSec}
+        frame={draft.frame}
+        onCancel={onCancel}
+      />
       <FeedbackTargetChip target={draft.target} onClear={onClearTarget} />
       <label style={{ display: "block", marginBottom: 6 }}>
-        <span style={{ display: "block", marginBottom: 3, color: "var(--text-muted)" }}>Fix note for AI agent</span>
+        <span style={{ display: "block", marginBottom: 3, color: "var(--text-muted)" }}>
+          Fix note for AI agent
+        </span>
         <textarea
           ref={form.noteRef}
           data-testid="feedback-note-input"
@@ -323,11 +401,29 @@ export const FeedbackNotePopover: React.FC<{
           style={{ ...inputStyle, width: 70 }}
         />
       </label>
-      <div role="alert" style={form.error ? { color: "var(--accent-danger)", marginBottom: 6, fontSize: 11 } : srOnlyAlertStyle}>
+      <div
+        role="alert"
+        style={
+          form.error
+            ? { color: "var(--accent-danger)", marginBottom: 6, fontSize: 11 }
+            : srOnlyAlertStyle
+        }
+      >
         {form.error ?? ""}
       </div>
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <button type="button" className="clipyk-btn clipyk-btn-sm" onClick={onExitMode} style={{ cursor: "pointer", width: "auto", height: 26, padding: "0 10px", whiteSpace: "nowrap" }}>
+        <button
+          type="button"
+          className="clipyk-btn clipyk-btn-sm"
+          onClick={onExitMode}
+          style={{
+            cursor: "pointer",
+            width: "auto",
+            height: 26,
+            padding: "0 10px",
+            whiteSpace: "nowrap",
+          }}
+        >
           Cancel
         </button>
         <button

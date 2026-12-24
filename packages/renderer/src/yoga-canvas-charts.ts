@@ -1,3 +1,4 @@
+import { drawGroupedMetricChart } from "./yoga-canvas-mehul-charts";
 import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import type { Theme } from "@clipyk/core/browser";
 import Yoga from "yoga-layout";
@@ -77,19 +78,43 @@ function drawShortcutKeys(
     if (item.kind === "plus") {
       drawTextLine(ctx, "+", r.left + r.width / 2, r.top + 42, plusFont, theme.muted, "center");
     } else {
-      drawRoundedRect(ctx, r.left, r.top, r.width, r.height, 14, "rgba(255,255,255,0.08)", theme.accent, 2);
-      drawTextLine(ctx, item.text, r.left + r.width / 2, r.top + 43, keyFont, theme.accent, "center");
+      drawRoundedRect(
+        ctx,
+        r.left,
+        r.top,
+        r.width,
+        r.height,
+        14,
+        "rgba(255,255,255,0.08)",
+        theme.accent,
+        2,
+      );
+      drawTextLine(
+        ctx,
+        item.text,
+        r.left + r.width / 2,
+        r.top + 43,
+        keyFont,
+        theme.accent,
+        "center",
+      );
     }
   }
 }
 
 function readKeyShortcutProps(props: Readonly<Record<string, unknown>>) {
-  const keys = Array.isArray(props.keys) ? props.keys.map((k) => asString(k).trim()).filter(Boolean) : [];
+  const keys = Array.isArray(props.keys)
+    ? props.keys.map((k) => asString(k).trim()).filter(Boolean)
+    : [];
   return { keys, label: asString(props.label).trim(), subtitle: asString(props.subtitle).trim() };
 }
 
 export function drawKeyShortcut({
-  ctx, props, theme, width, edits,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const { keys, label, subtitle } = readKeyShortcutProps(props);
@@ -118,18 +143,65 @@ export function drawKeyShortcut({
 
     const textCol = createCenteredTextColumn(4);
     cardNode.insertChild(textCol, 1);
-    const labelMeasured = appendMeasuredText(textCol, ctx, label, labelFont, 1.1, undefined, !isHidden(edits, "label"));
-    const subMeasured = appendMeasuredText(textCol, ctx, subtitle, subFont, 1.15, undefined, !isHidden(edits, "subtitle"));
+    const labelMeasured = appendMeasuredText(
+      textCol,
+      ctx,
+      label,
+      labelFont,
+      1.1,
+      undefined,
+      !isHidden(edits, "label"),
+    );
+    const subMeasured = appendMeasuredText(
+      textCol,
+      ctx,
+      subtitle,
+      subFont,
+      1.15,
+      undefined,
+      !isHidden(edits, "subtitle"),
+    );
 
     root.calculateLayout(width, undefined, Direction.LTR);
     const cr = getYogaRect(cardNode);
-    drawRoundedRect(ctx, cr.left, cr.top, cr.width, cr.height, theme.radiusPx, theme.cardBg, theme.cardBorder, 2);
-    drawShortcutKeys(ctx, keyItems, getYogaRect(keysRow, cr.left, cr.top), keyFont, plusFont, theme);
+    drawRoundedRect(
+      ctx,
+      cr.left,
+      cr.top,
+      cr.width,
+      cr.height,
+      theme.radiusPx,
+      theme.cardBg,
+      theme.cardBorder,
+      2,
+    );
+    drawShortcutKeys(
+      ctx,
+      keyItems,
+      getYogaRect(keysRow, cr.left, cr.top),
+      keyFont,
+      plusFont,
+      theme,
+    );
 
     const colRect = getYogaRect(textCol, cr.left, cr.top);
     drawMeasuredTextGroup(ctx, edits, colRect.left, colRect.top, [
-      { measured: labelMeasured, editId: "label", font: labelFont, lineHeight: 1.1, fill: theme.fg, align: "left" },
-      { measured: subMeasured, editId: "subtitle", font: subFont, lineHeight: 1.15, fill: theme.muted, align: "left" },
+      {
+        measured: labelMeasured,
+        editId: "label",
+        font: labelFont,
+        lineHeight: 1.1,
+        fill: theme.fg,
+        align: "left",
+      },
+      {
+        measured: subMeasured,
+        editId: "subtitle",
+        font: subFont,
+        lineHeight: 1.15,
+        fill: theme.muted,
+        align: "left",
+      },
     ]);
   });
 }
@@ -161,7 +233,15 @@ function drawSplitColumn(
   drawRoundedRect(ctx, cr.left, cr.top, cr.width, cr.height, 12, col.bg, col.border, 1.5);
   if (!isHidden(edits, col.editId)) {
     withEditTransform(ctx, edits, col.editId, cr.left + cr.width / 2, cr.top + 30, () => {
-      drawTextLine(ctx, col.heading.toUpperCase(), cr.left + 20, cr.top + 38, colTitleFont, col.accent, "left");
+      drawTextLine(
+        ctx,
+        col.heading.toUpperCase(),
+        cr.left + 20,
+        cr.top + 38,
+        colTitleFont,
+        col.accent,
+        "left",
+      );
     });
   }
   col.items.forEach((item, idx) => {
@@ -177,14 +257,23 @@ function drawSplitColumn(
 }
 
 export function drawSplitCompare({
-  ctx, props, theme, width, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title).trim();
   const leftTitle = asString(props.leftTitle).trim();
   const rightTitle = asString(props.rightTitle).trim();
-  const leftItems = asArray(props.leftItems).map((s) => asString(s).trim()).filter(Boolean);
-  const rightItems = asArray(props.rightItems).map((s) => asString(s).trim()).filter(Boolean);
+  const leftItems = asArray(props.leftItems)
+    .map((s) => asString(s).trim())
+    .filter(Boolean);
+  const rightItems = asArray(props.rightItems)
+    .map((s) => asString(s).trim())
+    .filter(Boolean);
 
   const cardW = Math.max(360, width);
   const padX = 32;
@@ -198,7 +287,15 @@ export function drawSplitCompare({
   return withYogaTree((root) => {
     configureColumnCard(root, cardW, padX, 28, 18);
 
-    const titleMeasured = appendMeasuredText(root, ctx, title, titleFont, 1.1, cardW - padX * 2, !isHidden(edits, "title"));
+    const titleMeasured = appendMeasuredText(
+      root,
+      ctx,
+      title,
+      titleFont,
+      1.1,
+      cardW - padX * 2,
+      !isHidden(edits, "title"),
+    );
     if (titleMeasured) titleMeasured.node.setAlignSelf(Align.Center);
 
     const rowNode = Yoga.Node.create();
@@ -220,15 +317,54 @@ export function drawSplitCompare({
     root.calculateLayout(cardW, undefined, Direction.LTR);
     const totalH = root.getComputedHeight();
     drawCardFrame(ctx, cardW, totalH, theme);
-    drawMeasuredTextNode(ctx, { measured: titleMeasured, edits, editId: "title", offsetX: 0, offsetY: 0, font: titleFont, lineHeight: 1.1, fill: theme.fg, align: "center" });
+    drawMeasuredTextNode(ctx, {
+      measured: titleMeasured,
+      edits,
+      editId: "title",
+      offsetX: 0,
+      offsetY: 0,
+      font: titleFont,
+      lineHeight: 1.1,
+      fill: theme.fg,
+      align: "center",
+    });
 
     const rowRect = getYogaRect(rowNode);
     const cols: readonly SplitColumnSpec[] = [
-      { node: leftCol, heading: leftTitle, editId: "leftTitle", items: leftItems, glyph: "✗", accent: theme.danger, bg: "rgba(255, 92, 92, 0.08)", border: "rgba(255, 92, 92, 0.45)" },
-      { node: rightCol, heading: rightTitle, editId: "rightTitle", items: rightItems, glyph: "✓", accent: theme.success, bg: "rgba(95, 191, 119, 0.08)", border: "rgba(95, 191, 119, 0.45)" },
+      {
+        node: leftCol,
+        heading: leftTitle,
+        editId: "leftTitle",
+        items: leftItems,
+        glyph: "✗",
+        accent: theme.danger,
+        bg: "rgba(255, 92, 92, 0.08)",
+        border: "rgba(255, 92, 92, 0.45)",
+      },
+      {
+        node: rightCol,
+        heading: rightTitle,
+        editId: "rightTitle",
+        items: rightItems,
+        glyph: "✓",
+        accent: theme.success,
+        bg: "rgba(95, 191, 119, 0.08)",
+        border: "rgba(95, 191, 119, 0.45)",
+      },
     ];
     for (const col of cols) {
-      drawSplitColumn(ctx, edits, theme, rowRect, col, rows, progress, colTitleFont, itemFont, glyphFont);
+      drawSplitColumn(
+        ctx,
+        edits,
+        theme,
+        rowRect,
+        col,
+        rows,
+        progress,
+        colTitleFont,
+        itemFont,
+        glyphFont,
+      );
     }
     return totalH;
   });
@@ -258,7 +394,16 @@ function drawSpotlightDimMask(
 
 function drawSpotlightShape(
   ctx: SKRSContext2D,
-  opts: { variant: string; rx: number; ry: number; rw: number; rh: number; accent: string; reveal: number; edits: ElementEdits },
+  opts: {
+    variant: string;
+    rx: number;
+    ry: number;
+    rw: number;
+    rh: number;
+    accent: string;
+    reveal: number;
+    edits: ElementEdits;
+  },
 ): void {
   ctx.strokeStyle = opts.accent;
   ctx.lineCap = "round";
@@ -306,7 +451,13 @@ function drawSpotlightLabel(
 }
 
 export function drawAnnotationSpotlight({
-  ctx, props, theme, width, height, edits, progress,
+  ctx,
+  props,
+  theme,
+  width,
+  height,
+  edits,
+  progress,
 }: YogaCanvasRenderContext): number {
   const { displayFamily } = resolveCanvasFonts(theme);
   const variant = asString(props.variant) || "box";
@@ -349,12 +500,13 @@ function drawLineSeries(
   theme: Theme,
   axisFont: CanvasFontSpec,
 ): void {
-  const denom = Math.max(1, items.length - 1);
-  const pts = items.map((d, i) => ({
-    x: items.length === 1 ? chartRect.left + chartRect.width / 2 : chartRect.left + (i / denom) * chartRect.width,
-    y: chartRect.top + chartRect.height - (d.value / maxVal) * chartRect.height * eased,
-    label: d.label,
-  }));
+  const stepX = items.length > 1 ? chartRect.width / (items.length - 1) : 0;
+  const pts = items.map((d, i) => {
+    const x =
+      items.length === 1 ? chartRect.left + chartRect.width * 0.5 : chartRect.left + i * stepX;
+    const h = (d.value / maxVal) * chartRect.height * eased;
+    return { x, y: chartRect.top + chartRect.height - h, label: d.label };
+  });
   ctx.save();
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 5;
@@ -391,7 +543,15 @@ function drawBarSeries(
   items.forEach((d, i) => {
     const bx = chartRect.left + i * (barW + gap);
     const bh = Math.max(4, (d.value / maxVal) * chartRect.height * eased);
-    drawRoundedRect(ctx, bx, chartRect.top + chartRect.height - bh, barW, bh, 8, i === items.length - 1 ? theme.accent : "rgba(255,255,255,0.22)");
+    drawRoundedRect(
+      ctx,
+      bx,
+      chartRect.top + chartRect.height - bh,
+      barW,
+      bh,
+      8,
+      i === items.length - 1 ? theme.accent : "rgba(255,255,255,0.22)",
+    );
     drawTextLine(ctx, d.label, bx + barW / 2, labelBaselineY, axisFont, theme.muted, "center");
   });
 }
@@ -420,21 +580,35 @@ function parseMetricChartData(props: Readonly<Record<string, unknown>>, progress
   } as const;
 }
 
-export function drawMetricChart({
-  ctx, props, theme, width, edits, progress,
-}: YogaCanvasRenderContext): number {
+export function drawMetricChart(rc: YogaCanvasRenderContext): number {
+  const { ctx, props, theme, width, edits, progress } = rc;
+  if (
+    asString(props.chartType) === "grouped-bar" ||
+    (Array.isArray(props.series) && props.series.length > 0)
+  ) {
+    return drawGroupedMetricChart(rc);
+  }
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
-  const { titleUpper, chartType, eased, counterText, items, maxVal } = parseMetricChartData(props, progress);
+  const { titleUpper, chartType, eased, counterText, items, maxVal } = parseMetricChartData(
+    props,
+    progress,
+  );
 
   const cardW = Math.max(360, width);
   const cardH = 320;
   const padX = 32;
   const showCounter = !isHidden(edits, "counterTarget");
   const counterFont: CanvasFontSpec = { family: displayFamily, size: 42, weight: 900 };
-  const titleMaxW = Math.max(80, cardW - padX * 2 - (showCounter ? measureLineWidth(ctx, counterText, counterFont) + 18 : 0));
+  const titleMaxW = Math.max(
+    80,
+    cardW - padX * 2 - (showCounter ? measureLineWidth(ctx, counterText, counterFont) + 18 : 0),
+  );
   const titleFont: CanvasFontSpec = {
     family: displayFamily,
-    size: fitFontSizeToWidth(ctx, titleUpper, titleMaxW, 26, 15, { family: displayFamily, weight: 800 }),
+    size: fitFontSizeToWidth(ctx, titleUpper, titleMaxW, 26, 15, {
+      family: displayFamily,
+      weight: 800,
+    }),
     weight: 800,
   };
   const axisFont: CanvasFontSpec = { family: monoFamily, size: 16, weight: 700 };
@@ -451,8 +625,24 @@ export function drawMetricChart({
     const headerNode = createSpaceBetweenRow(52);
     root.insertChild(headerNode, 0);
 
-    const titleMeasured = appendMeasuredText(headerNode, ctx, titleUpper, titleFont, 1.1, titleMaxW, !isHidden(edits, "title"));
-    const counterMeasured = appendMeasuredText(headerNode, ctx, counterText, counterFont, 1.1, undefined, showCounter);
+    const titleMeasured = appendMeasuredText(
+      headerNode,
+      ctx,
+      titleUpper,
+      titleFont,
+      1.1,
+      titleMaxW,
+      !isHidden(edits, "title"),
+    );
+    const counterMeasured = appendMeasuredText(
+      headerNode,
+      ctx,
+      counterText,
+      counterFont,
+      1.1,
+      undefined,
+      showCounter,
+    );
 
     const chartAreaNode = Yoga.Node.create();
     chartAreaNode.setHeight(160);
@@ -467,8 +657,22 @@ export function drawMetricChart({
 
     const hr = getYogaRect(headerNode);
     drawMeasuredTextGroup(ctx, edits, hr.left, hr.top, [
-      { measured: titleMeasured, editId: "title", font: titleFont, lineHeight: 1.1, fill: theme.muted, align: "left" },
-      { measured: counterMeasured, editId: "counterTarget", font: counterFont, lineHeight: 1.1, fill: theme.accent, align: "right" },
+      {
+        measured: titleMeasured,
+        editId: "title",
+        font: titleFont,
+        lineHeight: 1.1,
+        fill: theme.muted,
+        align: "left",
+      },
+      {
+        measured: counterMeasured,
+        editId: "counterTarget",
+        font: counterFont,
+        lineHeight: 1.1,
+        fill: theme.accent,
+        align: "right",
+      },
     ]);
 
     if (items.length === 0) return cardH;

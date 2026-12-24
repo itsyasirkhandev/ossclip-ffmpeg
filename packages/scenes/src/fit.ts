@@ -225,7 +225,21 @@ const HEIGHT_ESTIMATORS: Record<SceneComponentId, HeightEstimator> = {
   },
   AnnotationSpotlight: (_props, _widthPx, heightPx) =>
     Number.isFinite(heightPx) ? heightPx * 0.9 : 480,
-  MetricChart: () => 340,
+  MetricChart: (props) =>
+    str(props.chartType) === "grouped-bar" || arr(props.series).length > 0 ? 440 : 340,
+  SocialPostCard: (props, widthPx) =>
+    160 + textHeight(str(props.body).length, 32, Math.max(200, widthPx - 120), 1.38, 0.54) + 80,
+  BrowserDocCard: (props, widthPx) =>
+    200 + textHeight(str(props.body).length, 28, Math.max(200, widthPx - 108), 1.5, 0.54) + 60,
+  RadialGauge: (props, widthPx) =>
+    str(props.style) === "ring" ? Math.min(480, widthPx * 0.62) : Math.min(440, widthPx * 0.56),
+  PodiumCompare: (_props, _w, h) => Math.min(540, Math.max(380, h * 0.72)),
+  IdeWalkthrough: (props) =>
+    140 + Math.max(1, arr(props.lines).length) * 40 + (str(props.calloutTitle) ? 40 : 0),
+  LinkedVideoCard: (props, widthPx) =>
+    Math.round(widthPx * 0.44) + arr(props.chapters).length * 54 + 190,
+  KineticHeadline: (props) => 160 + Math.max(1, arr(props.lines).length) * 190,
+  FeatureMatrix: (props) => 150 + Math.max(2, arr(props.rows).length) * 66,
 };
 
 export function estimateHeightPx(
@@ -312,6 +326,14 @@ const MIN_WIDTH_ESTIMATORS: Partial<
   SplitCompare: () => 560,
   AnnotationSpotlight: () => 300,
   MetricChart: () => 460,
+  SocialPostCard: () => 460,
+  BrowserDocCard: () => 460,
+  RadialGauge: () => 400,
+  PodiumCompare: () => 480,
+  IdeWalkthrough: () => 520,
+  LinkedVideoCard: () => 460,
+  KineticHeadline: () => 420,
+  FeatureMatrix: () => 480,
 };
 
 export function estimateMinWidthPx(

@@ -105,11 +105,7 @@ function phoneticKey(word: string): string {
 
 /** Phrase key — per-word keys joined, so word-count changes still compare. */
 function phraseKey(text: string): string {
-  return text
-    .split(/\s+/)
-    .map(phoneticKey)
-    .filter(Boolean)
-    .join("");
+  return text.split(/\s+/).map(phoneticKey).filter(Boolean).join("");
 }
 
 // Exported: blooper.ts reuses this directly for the marker fuzzy-match arm

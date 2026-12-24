@@ -22,7 +22,8 @@ export const overlayTabBtnStyle: React.CSSProperties = {
   fontWeight: 600,
   padding: "5px 10px",
   cursor: "pointer",
-  transition: "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
+  transition:
+    "background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out)",
 };
 
 export const overlayTabBtnActiveStyle: React.CSSProperties = {

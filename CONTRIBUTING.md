@@ -52,7 +52,7 @@ apps/editor        the direct-manipulation editor (`clipyk edit`)
 
 - One concern per PR. A bugfix and a refactor in one diff take three times as long to review.
 - Tests for behaviour, not for coverage. A test that would have caught the bug is worth more than five that restate the implementation.
-- Match the surrounding code — comment density included. Comments here explain *why*, especially where a simpler-looking approach was tried and failed.
+- Match the surrounding code — comment density included. Comments here explain _why_, especially where a simpler-looking approach was tried and failed.
 - Say what you verified and on what footage. "Works on my 40s portrait take, e2e green" is a real report.
 
 ## Scope
@@ -61,13 +61,13 @@ Things deliberately **not** in scope, so you don't build one and find out at rev
 
 ## Where docs live
 
-| directory / file | committed? | what belongs there |
-| --- | --- | --- |
-| `docs/cli-commands.md` | yes | complete CLI & `ve` deterministic agent command reference |
-| `docs/site/` | yes | the published single-page reference + the shipped images |
-| `docs/PHASE1-FINDINGS.md` | yes | defect log — the project's memory |
-| `docs/assets/` | **no** | screen-recording masters only (multi-MB, re-recorded whenever the UI moves) |
-| `docs/local/` | **no** | working drafts: launch copy, post scripts, evaluation notes, anything half-thought |
+| directory / file          | committed? | what belongs there                                                                 |
+| ------------------------- | ---------- | ---------------------------------------------------------------------------------- |
+| `docs/cli-commands.md`    | yes        | complete CLI & `ve` deterministic agent command reference                          |
+| `docs/site/`              | yes        | the published single-page reference + the shipped images                           |
+| `docs/PHASE1-FINDINGS.md` | yes        | defect log — the project's memory                                                  |
+| `docs/assets/`            | **no**     | screen-recording masters only (multi-MB, re-recorded whenever the UI moves)        |
+| `docs/local/`             | **no**     | working drafts: launch copy, post scripts, evaluation notes, anything half-thought |
 
 `docs/local/` is ignored as a whole directory, so a new draft needs no new `.gitignore` rule.
 

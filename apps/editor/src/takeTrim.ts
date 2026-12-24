@@ -98,7 +98,9 @@ export function planTakeTrim(a: TakeTrimInput): TakeTrimResult {
 
   const want = clampTakeEdge(edge, take, edgeSrc, a.wantSec, cut);
   const shown =
-    edge === "end" ? { startSec: take.startSec, endSec: want } : { startSec: want, endSec: take.endSec };
+    edge === "end"
+      ? { startSec: take.startSec, endSec: want }
+      : { startSec: want, endSec: take.endSec };
   if (Math.abs(want - edgeOut) < 0.005) return { ...shown, plan: null };
 
   const newSrc = round3(srcAt(want));
@@ -110,6 +112,9 @@ export function planTakeTrim(a: TakeTrimInput): TakeTrimResult {
       ? { startSec: newSrc, endSec: round3(edgeSrc) }
       : { startSec: round3(edgeSrc), endSec: newSrc };
   if (!(src.endSec > src.startSec)) return { ...shown, plan: null };
-  const out = edge === "end" ? { startSec: want, endSec: take.endSec } : { startSec: take.startSec, endSec: want };
+  const out =
+    edge === "end"
+      ? { startSec: want, endSec: take.endSec }
+      : { startSec: take.startSec, endSec: want };
   return { ...shown, plan: { kind: "add", ...out, src } };
 }

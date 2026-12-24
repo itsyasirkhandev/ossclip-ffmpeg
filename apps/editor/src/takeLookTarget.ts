@@ -1,4 +1,10 @@
-import { isLookPieceKey, pieceSourceRanges, type SceneCue, type SrcRange, type TimeMap } from "@clipyk/core/browser";
+import {
+  isLookPieceKey,
+  pieceSourceRanges,
+  type SceneCue,
+  type SrcRange,
+  type TimeMap,
+} from "@clipyk/core/browser";
 import type { Selection, VideoPreview } from "./overlayTypes";
 
 const toMs = (sec: number): number => Math.round(sec * 1000);
@@ -74,7 +80,10 @@ export function pieceSelection(cue: SceneCue, clock: TimeMap | null): Selection 
 
 const sameExtent = (a: SrcRange | undefined, b: SrcRange | undefined): boolean =>
   a === b ||
-  (a !== undefined && b !== undefined && toMs(a.srcIn) === toMs(b.srcIn) && toMs(a.srcOut) === toMs(b.srcOut));
+  (a !== undefined &&
+    b !== undefined &&
+    toMs(a.srcIn) === toMs(b.srcIn) &&
+    toMs(a.srcOut) === toMs(b.srcOut));
 
 /** Re-point a look-mode selection after cues or clock changed, or clear it if gone. */
 export function revalidateSelection(
@@ -175,7 +184,11 @@ export function withVideoPreview(
   if (preview === null) return [...list];
   const target =
     preview.pieceExtent !== undefined
-      ? selectedPiece(list, { sceneId: preview.sceneId, elementId: null, pieceExtent: preview.pieceExtent }, map)
+      ? selectedPiece(
+          list,
+          { sceneId: preview.sceneId, elementId: null, pieceExtent: preview.pieceExtent },
+          map,
+        )
       : undefined;
   return list.map((c) =>
     (preview.pieceExtent !== undefined ? c === target : c.id === preview.sceneId)

@@ -10,7 +10,7 @@ import {
 } from "./schema-cmd";
 
 describe("schema-cmd", () => {
-  it("builds scenes schema doc with all 16 scene components and valid layouts", () => {
+  it("builds scenes schema doc with all 26 scene components and valid layouts", () => {
     const doc = buildScenesSchemaDoc();
     const expectedComponents = SceneComponentIdSchema.options;
     const validLayouts = new Set<string>(LayoutSchema.options);
@@ -18,7 +18,7 @@ describe("schema-cmd", () => {
     expect(doc.topic).toBe("scenes");
     expect(doc.layouts).toEqual(LayoutSchema.options);
     expect(Object.keys(doc.components).toSorted()).toEqual([...expectedComponents].toSorted());
-    expect(Object.keys(doc.components)).toHaveLength(18);
+    expect(Object.keys(doc.components)).toHaveLength(26);
 
     for (const id of expectedComponents) {
       const comp = doc.components[id];
@@ -113,7 +113,7 @@ describe("schema-cmd", () => {
 
   it("throws on unsupported schema topics", () => {
     expect(() => runSchemaCommand("unknown")).toThrow(
-      /Supported topics: scenes, caption-choreography, sfx-plan, screen-plan/,
+      /Supported topics: scenes, caption-choreography, caption-themes, theme, sfx-plan, screen-plan/,
     );
   });
 });

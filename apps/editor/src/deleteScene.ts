@@ -41,7 +41,10 @@ export interface DeletePlan {
  * recoverable one — one Inspector click brings the block back, whereas a cut
  * window is only visibly struck through until the next produce.
  */
-export function deletePlanFor(cue: SceneCue | undefined | null, doc: OverrideDoc): DeletePlan | null {
+export function deletePlanFor(
+  cue: SceneCue | undefined | null,
+  doc: OverrideDoc,
+): DeletePlan | null {
   if (!cue) return null;
   const targets: DeleteTarget[] = [];
   // A plain take has no graphic to drop, and an already-hidden scene is

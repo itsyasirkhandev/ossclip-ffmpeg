@@ -105,7 +105,10 @@ function groupMembers(g: RetakeGroup): RetakeInstance[] {
   );
 }
 
-function hasClaimedOverlap(members: readonly RetakeInstance[], claimed: ReadonlySet<number>): boolean {
+function hasClaimedOverlap(
+  members: readonly RetakeInstance[],
+  claimed: ReadonlySet<number>,
+): boolean {
   for (const m of members) {
     for (let w = m.startWord; w <= m.endWord; w++) {
       if (claimed.has(w)) return true;
@@ -135,7 +138,11 @@ function appendSentencePassGroups(
   }
 }
 
-function isExactPrefixRestart(a: SentenceInstance, b: SentenceInstance, silences: readonly Span[]): boolean {
+function isExactPrefixRestart(
+  a: SentenceInstance,
+  b: SentenceInstance,
+  silences: readonly Span[],
+): boolean {
   if (a.hallucinated || b.hallucinated) return false;
   if (a.tokens.length < RETAKE_MIN_TOKENS || a.tokens.length >= b.tokens.length) return false;
   if (!a.tokens.every((tok, j) => tokensEqual(tok, b.tokens[j]!))) return false;
@@ -205,11 +212,19 @@ function seedAnchorInChain(state: ChainState): void {
   if (state.chain.length === 0) state.chain.push(state.anchor!);
 }
 
-function stepChain(state: ChainState, inst: Instance, groups: RetakeGroup[], survivorBar?: number): void {
+function stepChain(
+  state: ChainState,
+  inst: Instance,
+  groups: RetakeGroup[],
+  survivorBar?: number,
+): void {
   if (inst.tokens.length === 0) return;
   const matched = state.anchor !== null && matchScore(state.anchor, inst) !== null;
   if (inst.hallucinated) {
-    if (matched) { seedAnchorInChain(state); state.hallucinated.push(inst); }
+    if (matched) {
+      seedAnchorInChain(state);
+      state.hallucinated.push(inst);
+    }
     return;
   }
   if (matched) {
@@ -260,11 +275,15 @@ export function formatRetakeGroup(transcript: Transcript, group: RetakeGroup): s
     group.kept === null
       ? [
           "no cut: the last complete attempt's own dead-air fraction failed the survivor bar — reporting every attempt instead of guessing which one is real",
-          ...group.undecided.map((u) => `  attempt (${Math.round(u.silenceFrac * 100)}% silence): "${said(u)}"`),
+          ...group.undecided.map(
+            (u) => `  attempt (${Math.round(u.silenceFrac * 100)}% silence): "${said(u)}"`,
+          ),
         ]
       : formatDecidedLines(group, said);
   for (const h of group.hallucinated) {
-    lines.push(`  ignored as hallucination (${Math.round(h.silenceFrac * 100)}% silence): "${said(h)}"`);
+    lines.push(
+      `  ignored as hallucination (${Math.round(h.silenceFrac * 100)}% silence): "${said(h)}"`,
+    );
   }
   return lines.join("\n");
 }

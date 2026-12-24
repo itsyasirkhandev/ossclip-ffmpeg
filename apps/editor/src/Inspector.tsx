@@ -9,7 +9,15 @@ import { ProjectInspectorView } from "./InspectorProjectView";
 export type { InspectorProps, RunInfo };
 
 export const Inspector: React.FC<InspectorProps> = (props) => {
-  const { selectedRedaction = null, selectedZoomRegion = null, onCloseZoomRegion, sfxMarker = null, overlayMarker = null, selection, cue } = props;
+  const {
+    selectedRedaction = null,
+    selectedZoomRegion = null,
+    onCloseZoomRegion,
+    sfxMarker = null,
+    overlayMarker = null,
+    selection,
+    cue,
+  } = props;
   if (selectedZoomRegion) {
     return (
       <ZoomRegionInspectorView
@@ -30,7 +38,13 @@ export const Inspector: React.FC<InspectorProps> = (props) => {
     return <OverlayInspectorView overlayMarker={overlayMarker} props={props} />;
   }
   if (selection?.elementId && cue) {
-    return <ElementInspectorView selection={{ sceneId: selection.sceneId, elementId: selection.elementId }} cue={cue} props={props} />;
+    return (
+      <ElementInspectorView
+        selection={{ sceneId: selection.sceneId, elementId: selection.elementId }}
+        cue={cue}
+        props={props}
+      />
+    );
   }
   if (selection && cue) {
     return <SceneInspectorView selection={selection} cue={cue} props={props} />;

@@ -52,12 +52,12 @@ Present all core CLI wizard steps (split across 2 compact interactive prompt rou
    - `Vertical 9:16` — Shorts, Reels, TikTok **[default]**
    - `Landscape 16:9` — YouTube 1920x1080
    - `Original` — Keep source aspect ratio
-3. **Resolution** (`--resolution`):
-   - `1080p` — Full HD **[default]**
-   - `Auto (match source)` — Preserve source resolution up to 4K
-   - `2160p (4K)` — Ultra HD for YouTube
-   - `1440p (2K)` — QHD
-   - `720p` — HD (faster render)
+3. **Resolution** (`--resolution`, accepts `1080` or `1080p`):
+   - `1080` (`1080p`) — Full HD **[default]**
+   - `auto` — Preserve source resolution up to 4K
+   - `2160` (`2160p`) — Ultra HD for YouTube
+   - `1440` (`1440p`) — QHD
+   - `720` (`720p`) — HD (faster render)
 4. **Pacing & Cuts** (`--cleanup`):
    - `exact` — No cuts at all
    - `light` — Trim long pauses only (`>= 1.2s`)
@@ -76,7 +76,7 @@ Present all core CLI wizard steps (split across 2 compact interactive prompt rou
 Present **all 5 agent-applicable Extras categories** from `produce-wizard-options.ts` using multi-select interactive prompts (plus a quick *"None / keep defaults"* option in each group if needed), followed by **Launch Mode**:
 
 1. **Captions & Language**:
-   - Pick a caption theme (`--caption-theme`: `default`, `founder`, `punch`, `boxed`, `minimal`, `creator`)
+   - Pick a caption theme (`--caption-theme`: `default`, `founder`, `punch`, `boxed`, `minimal`, `creator`) and optional brand color (`--accent <hex|name>`, e.g. `--accent purple` or `--accent #A855F7`)
    - Choreograph captions into semantic phrases (`--caption-choreography`)
    - Turn burned-in captions off (`--no-captions`)
    - Translate speech into English captions (`--whisper-translate`)
@@ -117,7 +117,7 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
 - **Sound design (`--sfx-plan`)** → `subtle` | `normal` | `meme`
 - **Redaction (`--redact` / `--redact-pii`)** → style (`blur` | `pixelate` | `solid`) + optional comma-separated literal text (`--redact-text`)
 - **Cover image (`--cover`)** → layout style (`banner` | `pill`)
-- **Highlight clip (`--clip-window`)** → target duration in seconds (e.g. `60`)
+- **Highlight clip (`--clip-window`)** → transcript word-index range `startWord:endWord` (e.g. `0:195`)
 - **YouTube pack** → optional channel audience, portrait photo path, and thumbnail brief
 - **Text extras** → `--speaker`, `--dictionary` (comma-separated terms), `--blooper-marker` word, or `--whisper-language` (including Urdu → Roman Urdu transliteration if desired)
 
@@ -140,7 +140,8 @@ Mirror `produce-wizard.ts`'s follow-up prompts for any selected extra that needs
 3. **Agent editorial pass (you are the LLM)**:
    - **Transcript repair / transliteration**: Anchor edits to `<workdir>/transcript.asr.json` using timestamp-locked span edits (`applyTranscriptSpanEdits` from `@clipyk/core`) so downstream word timestamps never drift.
    - **Cuts**: Review `cutCandidates` and write `cuts.json` if any cuts should be vetoed or kept.
-   - **Captions / Graphics / SFX / Screen Plan / Chapters**: Inspect schemas first (`ve schema scenes|caption-choreography|sfx-plan|screen-plan --json`) and fetch real brand logos via `ve iconify` + `ve iconify-fetch`. Validate screen cues with `ve screen-audit <input> --screen-plan screen-plan.json --strict`.
+   - **Captions / Graphics / SFX / Screen Plan / Chapters**: Inspect schemas first (`ve schema all --json` or individual topics: `scenes`, `caption-choreography`, `caption-themes`, `theme`, `sfx-plan`, `screen-plan`, `cuts`, `chapters`, `transcribe`) and fetch real brand logos via `ve iconify` + `ve iconify-fetch` (bare filenames beside the input video auto-stage into `side-images/` for both `ScreenshotFrame.src` and `TechBadge.logoUrl`). Validate screen cues with `ve screen-audit <input> --screen-plan screen-plan.json --strict`.
+   - **Graphic copy anti-slop rule**: Mirror the speaker's exact words and numbers on every card. Omit optional `TitleCard.sub` taglines unless they state a concrete fact spoken in the take, avoid generic slogan verbs ("bringing", "unlock", "elevate", "mission"), and resolve every `⚠ grounding:` warning before delivering the final render.
 4. **Render & deliver**:
    ```sh
    ve produce <input>      --no-llm      --no-open-editor      --aspect <aspect>      --resolution <resolution>      --cleanup <cleanup>      -o <out.mp4>
@@ -178,3 +179,9 @@ Once the user approves `<out.mp4>` (and any `overrides.json` / resolved `feedbac
 4. Sync updated studio files back to the user's persistent `clipyk-studio/` folder (e.g. Google Drive) so future chats inherit the new style rules and assets automatically.
 
 See [`references/agent-workflow.md`](./references/agent-workflow.md) for full schema tables, audit commands, and sandbox setup notes (`bash ./scripts/agent-setup.sh` when working inside the `clipyk` repo).
+
+
+## High-Retention Shorts Layouts & Components
+- Prefer **`graphic-top`** (top 56% full-bleed graphic, bottom 44% speaker, seam captions) or **`speaker-card`** (top graphic + centered rounded bottom speaker card) for vertical `9:16` Shorts so YouTube/Reels bottom UI never covers graphics.
+- Use **`behind-speaker`** for hero moments (`IdeWalkthrough`, `KineticHeadline`, `PodiumCompare`, `RadialGauge`) — `clipyk` runs local cached RVM person matting automatically when `~/.clipyk/models/rvm_mobilenetv3_fp32.onnx` is present.
+- Available developer proof components: `SocialPostCard`, `BrowserDocCard`, `RadialGauge`, `PodiumCompare`, `IdeWalkthrough`, `LinkedVideoCard`, `KineticHeadline`, `FeatureMatrix`, and grouped multi-series `MetricChart` (`chartType: "grouped-bar"`).

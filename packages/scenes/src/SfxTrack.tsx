@@ -28,7 +28,10 @@ export const SfxTrack: React.FC<{ cues: readonly SfxCueProps[] }> = ({ cues }) =
   const { fps, durationInFrames } = useVideoConfig();
   return (
     <>
-      {withStableKeys(visibleSfxCues(cues, fps, durationInFrames), (cue) => `${cue.from}-${cue.soundFile}`).map(({ key: cueKey, item: cue }) => (
+      {withStableKeys(
+        visibleSfxCues(cues, fps, durationInFrames),
+        (cue) => `${cue.from}-${cue.soundFile}`,
+      ).map(({ key: cueKey, item: cue }) => (
         <Sequence
           // Index in the VISIBLE list plus the frame: two effects can share a
           // frame (different sounds, same beat), so neither alone is a stable
@@ -41,7 +44,11 @@ export const SfxTrack: React.FC<{ cues: readonly SfxCueProps[] }> = ({ cues }) =
             // An http(s) URL (or the editor's `/media/…`) passes through
             // untouched, everything else is a name in the render's public dir
             // — CoverInVideo's exact rule.
-            src={/^(?:https?|blob|data):/.test(cue.soundFile) ? cue.soundFile : staticFile(cue.soundFile)}
+            src={
+              /^(?:https?|blob|data):/.test(cue.soundFile)
+                ? cue.soundFile
+                : staticFile(cue.soundFile)
+            }
             volume={cue.gain}
           />
         </Sequence>

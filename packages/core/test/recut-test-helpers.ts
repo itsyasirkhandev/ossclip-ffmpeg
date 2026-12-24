@@ -3,7 +3,10 @@ import { TimeMap } from "../src/timemap";
 import { isSrcTiming, type SceneTiming } from "../src/overrides";
 import type { Segment } from "../src/schema";
 
-export function legacyTiming(timing: SceneTiming | undefined): { startSec: number; endSec: number } {
+export function legacyTiming(timing: SceneTiming | undefined): {
+  startSec: number;
+  endSec: number;
+} {
   if (!timing || isSrcTiming(timing)) {
     throw new Error(`expected a legacy timing, got ${JSON.stringify(timing)}`);
   }
@@ -20,7 +23,11 @@ export function cutOutputRange(map: TimeMap, cutStart: number, cutEnd: number): 
       continue;
     }
     if (overlapStart > sp.outIn) {
-      segments.push({ srcIn: sp.srcIn, srcOut: sp.srcIn + (overlapStart - sp.outIn), kind: "keep" });
+      segments.push({
+        srcIn: sp.srcIn,
+        srcOut: sp.srcIn + (overlapStart - sp.outIn),
+        kind: "keep",
+      });
     }
     if (overlapEnd < sp.outOut) {
       segments.push({ srcIn: sp.srcIn + (overlapEnd - sp.outIn), srcOut: sp.srcOut, kind: "keep" });

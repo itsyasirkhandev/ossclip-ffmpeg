@@ -38,7 +38,11 @@ export async function adoptAndCacheScenesResult(args: {
   );
   for (const issue of result.beatIssues) console.log(`  ⚠ moment ${issue.moment}: ${issue.issue}`);
   const beatIssues = result.beatIssues;
-  const graphicsLine = formatGraphicsAccounting(result.graphics.delivered, result.graphics.asked, transcript);
+  const graphicsLine = formatGraphicsAccounting(
+    result.graphics.delivered,
+    result.graphics.asked,
+    transcript,
+  );
   await writeFile(join(work, `scenes-${cacheKey}.json`), JSON.stringify(scenes, null, 2));
   await writeFile(
     join(work, `beatsheet-${cacheKey}.json`),
@@ -136,7 +140,7 @@ export async function recordUsageAndStamp(
     provider:
       providersSeen.length > 1
         ? providersSeen.join(" → ")
-        : providersSeen[0] ?? last.provider ?? providerName,
+        : (providersSeen[0] ?? last.provider ?? providerName),
     models: last.models,
     cached: last.cached,
     at: last.at,
@@ -144,13 +148,16 @@ export async function recordUsageAndStamp(
 }
 
 const STACK_COMPONENTS = new Set<string>(["BulletList", "ChatMock", "TerminalMock"]);
-const VARIETY_CYCLE: Array<Scene["layout"]> = ["lower-third", "split-right", "blurred-behind", "split-left"];
+const VARIETY_CYCLE: Array<Scene["layout"]> = [
+  "lower-third",
+  "split-right",
+  "blurred-behind",
+  "split-left",
+];
 
-function pickVariedLandscapeLayout(
-  sc: Scene,
-  prevLayout: Scene["layout"] | null,
-): Scene["layout"] {
-  const want = STACK_COMPONENTS.has(sc.component) && sc.layout === "lower-third" ? "split-right" : sc.layout;
+function pickVariedLandscapeLayout(sc: Scene, prevLayout: Scene["layout"] | null): Scene["layout"] {
+  const want =
+    STACK_COMPONENTS.has(sc.component) && sc.layout === "lower-third" ? "split-right" : sc.layout;
   if (want !== prevLayout) return want;
   const alternatives = VARIETY_CYCLE.filter(
     (l) => l !== prevLayout && !(STACK_COMPONENTS.has(sc.component) && l === "lower-third"),
@@ -164,7 +171,8 @@ export function applyLandscapeLayoutVariety(scenes: Scene[]): void {
     console.log(`  ▸ ${sc.id}: ${sc.layout} → ${landscapeLayout(sc.layout)} (landscape)`);
     sc.layout = landscapeLayout(sc.layout);
   }
-  if (remapped.length > 0) console.log(`▸ ${remapped.length} scene(s) re-laid out for the 16:9 frame`);
+  if (remapped.length > 0)
+    console.log(`▸ ${remapped.length} scene(s) re-laid out for the 16:9 frame`);
 
   let prevLayout: Scene["layout"] | null = null;
   let varied = 0;

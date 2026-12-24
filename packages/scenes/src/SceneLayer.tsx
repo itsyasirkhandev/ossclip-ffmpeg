@@ -22,6 +22,16 @@ import { KeyShortcut } from "./components/KeyShortcut";
 import { SplitCompare } from "./components/SplitCompare";
 import { AnnotationSpotlight } from "./components/AnnotationSpotlight";
 import { MetricChart } from "./components/MetricChart";
+import {
+  BrowserDocCard,
+  FeatureMatrix,
+  IdeWalkthrough,
+  KineticHeadline,
+  LinkedVideoCard,
+  PodiumCompare,
+  RadialGauge,
+  SocialPostCard,
+} from "./components/MehulCards";
 import { EnterGateContext, enterProgress } from "./anim";
 import { compensateEdits, type ElementEdits } from "./editable";
 import { easeOutQuad, entranceExitSec } from "./motion";
@@ -29,7 +39,14 @@ import { easeOutQuad, entranceExitSec } from "./motion";
 /* eslint-disable @typescript-eslint/no-explicit-any -- props are registry-validated upstream */
 const COMPONENTS: Record<
   NonNullable<SceneCue["component"]>,
-  React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits; textAnimation?: SceneCue["textAnimation"] }>
+  React.FC<{
+    props: any;
+    theme: Theme;
+    widthPx?: number;
+    heightPx?: number;
+    edits?: ElementEdits;
+    textAnimation?: SceneCue["textAnimation"];
+  }>
 > = {
   TitleCard,
   StatCard,
@@ -49,6 +66,14 @@ const COMPONENTS: Record<
   SplitCompare,
   AnnotationSpotlight,
   MetricChart,
+  SocialPostCard,
+  BrowserDocCard,
+  RadialGauge,
+  PodiumCompare,
+  IdeWalkthrough,
+  LinkedVideoCard,
+  KineticHeadline,
+  FeatureMatrix,
 };
 
 /**
@@ -106,14 +131,20 @@ const ExitFade: React.FC<{ durationInFrames: number; children: React.ReactNode }
   return <div style={wrapperStyle(easeOutQuad(p))}>{children}</div>;
 };
 
-const ENTRANCE_STYLES: Record<Exclude<EntrancePreset, "default" | "none">, (p: number) => React.CSSProperties> = {
+const ENTRANCE_STYLES: Record<
+  Exclude<EntrancePreset, "default" | "none">,
+  (p: number) => React.CSSProperties
+> = {
   pop: (p) => ({ opacity: p, transform: `scale(${0.88 + 0.12 * p})` }),
   "slide-up": (p) => ({ opacity: p, transform: `translateY(${(1 - p) * 28}px)` }),
   "slide-left": (p) => ({ opacity: p, transform: `translateX(${(1 - p) * 36}px)` }),
   fade: (p) => ({ opacity: p }),
 };
 
-const TRANSITION_STYLES: Record<Exclude<SceneTransition, "none">, (p: number) => React.CSSProperties> = {
+const TRANSITION_STYLES: Record<
+  Exclude<SceneTransition, "none">,
+  (p: number) => React.CSSProperties
+> = {
   fade: (p) => ({ opacity: p }),
   slide: (p) => ({ opacity: p, transform: `translateX(${(1 - p) * 48}px)` }),
   wipe: (p) => ({ clipPath: `inset(0 ${Math.round((1 - p) * 100)}% 0 0)` }),
@@ -128,7 +159,11 @@ const TransitionWrapper: React.FC<{ transition?: SceneTransition; children: Reac
   if (!transition || transition === "none") return <>{children}</>;
   const durFrames = Math.max(4, Math.round(fps * 0.28));
   const p = Math.min(1, Math.max(0, frame / durFrames));
-  return <div style={{ width: "100%", ...TRANSITION_STYLES[transition](easeOutQuad(p)) }}>{children}</div>;
+  return (
+    <div style={{ width: "100%", ...TRANSITION_STYLES[transition](easeOutQuad(p)) }}>
+      {children}
+    </div>
+  );
 };
 
 const EntranceWrapper: React.FC<{ preset?: EntrancePreset; children: React.ReactNode }> = ({
@@ -155,14 +190,22 @@ function resolveContainerEntrance(cue: Pick<SceneCue, "transition" | "entrance">
 
 const CueGraphic: React.FC<{
   cue: SceneCue;
-  Component: React.FC<{ props: any; theme: Theme; widthPx?: number; heightPx?: number; edits?: ElementEdits; textAnimation?: SceneCue["textAnimation"] }>;
+  Component: React.FC<{
+    props: any;
+    theme: Theme;
+    widthPx?: number;
+    heightPx?: number;
+    edits?: ElementEdits;
+    textAnimation?: SceneCue["textAnimation"];
+  }>;
   theme: Theme;
   widthPx: number;
   heightPx: number;
   scale: number;
 }> = ({ cue, Component, theme, widthPx, heightPx, scale }) => {
   const { gated, preset } = resolveContainerEntrance(cue);
-  const titleAnim = cue.component === "TitleCard" ? { textAnimation: cue.textAnimation } : undefined;
+  const titleAnim =
+    cue.component === "TitleCard" ? { textAnimation: cue.textAnimation } : undefined;
   return (
     <EnterGateContext.Provider value={gated}>
       <TransitionWrapper transition={cue.transition}>
@@ -256,7 +299,14 @@ export const SceneLayer: React.FC<{ cues: SceneCue[]; theme: Theme }> = ({ cues,
               }}
             >
               <ExitFade durationInFrames={durationInFrames}>
-                <div style={{ width: contentW / scale, flexShrink: 0, transform: `scale(${scale})`, position: "relative" }}>
+                <div
+                  style={{
+                    width: contentW / scale,
+                    flexShrink: 0,
+                    transform: `scale(${scale})`,
+                    position: "relative",
+                  }}
+                >
                   <CueGraphic
                     cue={cue}
                     Component={Component}
