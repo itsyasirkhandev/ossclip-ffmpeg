@@ -299,7 +299,7 @@ export async function renderSceneGraphicClip(
   frame: { width: number; height: number },
   outPath: string,
   screenshotDataUri?: string,
-  opts?: RenderSceneClipOptions,
+  opts: RenderSceneClipOptions = {},
 ): Promise<string> {
   if (!isRenderableCue(cue)) {
     throw new Error(
@@ -307,9 +307,9 @@ export async function renderSceneGraphicClip(
     );
   }
 
+  const { fps = 30, ffmpegPath, preset = "ultrafast", crf = 14, threads, workDir } = opts;
   const resolvedOut = resolve(outPath);
   await mkdir(dirname(resolvedOut), { recursive: true });
-  const fps = opts?.fps ?? 30;
   const durationSec = Math.max(0.2, cue.endSec - cue.startSec);
   const { geo, canvas, ctx, measureCtx, image } = await prepareSceneRenderContext(
     cue,
@@ -326,17 +326,17 @@ export async function renderSceneGraphicClip(
     ? buildOpaqueBackdropCanvas(geo.slotW, geo.slotH, theme.bg)
     : undefined;
   const tmpPath = `${resolvedOut}.tmp.${process.pid}.${alpha ? "mov" : "mp4"}`;
-  const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
+  const ffmpegBin = resolveFfmpegBin(ffmpegPath);
   const args = buildFfmpegRawPipeArgs(
     geo.slotW,
     geo.slotH,
     fps,
     tmpPath,
-    opts?.preset ?? "ultrafast",
-    opts?.crf ?? 14,
+    preset,
+    crf,
     schedule.holdTailFrames,
     alpha,
-    opts?.threads,
+    threads,
   );
 
   try {
@@ -344,7 +344,7 @@ export async function renderSceneGraphicClip(
       ffmpegBin,
       args,
       totalFrames: schedule.animatedFrames,
-      cwd: opts?.workDir,
+      cwd: workDir,
       renderFrame: (frameIdx) => {
         const progress = clamp01(frameIdx / fps / schedule.animSec);
         drawCueToContext(

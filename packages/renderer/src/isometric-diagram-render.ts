@@ -42,20 +42,21 @@ async function renderSinglePng(
 async function encodeRawFramesToMp4(
   spec: IsometricDiagram,
   outPath: string,
-  opts?: RenderIsometricDiagramOptions,
+  opts: RenderIsometricDiagramOptions = {},
 ): Promise<string> {
-  const ffmpegBin = resolveFfmpegBin(opts?.ffmpegPath);
+  const { ffmpegPath, preset = "veryfast", crf = 18, threads, workDir } = opts;
+  const ffmpegBin = resolveFfmpegBin(ffmpegPath);
   const tmpPath = `${outPath}.tmp.${process.pid}.mp4`;
   const args = buildFfmpegRawPipeArgs(
     spec.width,
     spec.height,
     spec.fps,
     tmpPath,
-    opts?.preset ?? "veryfast",
-    opts?.crf ?? 18,
+    preset,
+    crf,
     0,
     false,
-    opts?.threads,
+    threads,
   );
   const canvas = createCanvas(spec.width, spec.height);
   const ctx = canvas.getContext("2d");
@@ -67,7 +68,7 @@ async function encodeRawFramesToMp4(
       ffmpegBin,
       args,
       totalFrames,
-      cwd: opts?.workDir,
+      cwd: workDir,
       renderFrame: (frame) => {
         drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
         return canvas.data();
