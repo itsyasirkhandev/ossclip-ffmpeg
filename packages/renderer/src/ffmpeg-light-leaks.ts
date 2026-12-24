@@ -64,9 +64,100 @@ function buildFlareLobes(seed: number, hueShiftDeg: number): FlareLobe[] {
   }));
 }
 
+interface PreparedLobeTables {
+  readonly expX: Float64Array;
+  readonly expY: Float64Array;
+  readonly r: number;
+  readonly g: number;
+  readonly b: number;
+}
+
+function buildSeparableLobeTables(
+  lobes: readonly FlareLobe[],
+  width: number,
+  height: number,
+  drift: number,
+  env: number,
+): PreparedLobeTables[] {
+  const invW = 1 / width;
+  const invH = 1 / height;
+  return lobes.map((lobe) => {
+    const invTwoR2 = -1 / (2 * lobe.radius * lobe.radius);
+    const centerX = lobe.cx + drift;
+    const expX = new Float64Array(width);
+    for (let x = 0; x < width; x++) {
+      const dx = x * invW - centerX;
+      expX[x] = Math.exp(dx * dx * invTwoR2);
+    }
+    const expY = new Float64Array(height);
+    const weightEnv = lobe.weight * env;
+    for (let y = 0; y < height; y++) {
+      const dy = y * invH - lobe.cy;
+      expY[y] = Math.exp(dy * dy * invTwoR2) * weightEnv;
+    }
+    return { expX, expY, r: lobe.rgb[0], g: lobe.rgb[1], b: lobe.rgb[2] };
+  });
+}
+
+function fillLightLeakRow(
+  out: Uint8Array,
+  rowOffset: number,
+  width: number,
+  l0: PreparedLobeTables,
+  l1: PreparedLobeTables,
+  l2: PreparedLobeTables,
+  l3: PreparedLobeTables,
+  y: number,
+): void {
+  const wy0 = l0.expY[y]!;
+  const wy1 = l1.expY[y]!;
+  const wy2 = l2.expY[y]!;
+  const wy3 = l3.expY[y]!;
+
+  const r0 = l0.r * wy0;
+  const g0 = l0.g * wy0;
+  const b0 = l0.b * wy0;
+  const r1 = l1.r * wy1;
+  const g1 = l1.g * wy1;
+  const b1 = l1.b * wy1;
+  const r2 = l2.r * wy2;
+  const g2 = l2.g * wy2;
+  const b2 = l2.b * wy2;
+  const r3 = l3.r * wy3;
+  const g3 = l3.g * wy3;
+  const b3 = l3.b * wy3;
+
+  const x0 = l0.expX;
+  const x1 = l1.expX;
+  const x2 = l2.expX;
+  const x3 = l3.expX;
+
+  let idx = rowOffset;
+  for (let x = 0; x < width; x++) {
+    const fx0 = x0[x]!;
+    const fx1 = x1[x]!;
+    const fx2 = x2[x]!;
+    const fx3 = x3[x]!;
+
+    const rSum = r0 * fx0 + r1 * fx1 + r2 * fx2 + r3 * fx3;
+    const gSum = g0 * fx0 + g1 * fx1 + g2 * fx2 + g3 * fx3;
+    const bSum = b0 * fx0 + b1 * fx1 + b2 * fx2 + b3 * fx3;
+    const aSum = wy0 * fx0 + wy1 * fx1 + wy2 * fx2 + wy3 * fx3;
+
+    out[idx] = rSum >= 254.5 ? 255 : (rSum + 0.5) | 0;
+    out[idx + 1] = gSum >= 254.5 ? 255 : (gSum + 0.5) | 0;
+    out[idx + 2] = bSum >= 254.5 ? 255 : (bSum + 0.5) | 0;
+    out[idx + 3] = aSum >= 1 ? 255 : (aSum * 255 + 0.5) | 0;
+    idx += 4;
+  }
+}
+
 /**
  * Render a deterministic procedural warm light-leak overlay frame in straight RGBA32.
  * At progress 0 or 1, every pixel has alpha = 0 so transition boundaries stay seamless.
+ *
+ * Uses separable 1D Gaussian lookup tables (`exp(-(dx^2+dy^2)/2r^2) = expX[x] * expY[y]`)
+ * so `Math.exp` runs O(W + H) times instead of O(W * H) per lobe with identical output.
  */
 export function renderLightLeakFrameRgba(
   width: number,
@@ -80,32 +171,15 @@ export function renderLightLeakFrameRgba(
 
   const lobes = buildFlareLobes(opts.seed ?? 42, opts.hueShiftDeg ?? 0);
   const drift = (progress - 0.5) * 0.25;
+  const tables = buildSeparableLobeTables(lobes, width, height, drift, env);
+  const l0 = tables[0]!;
+  const l1 = tables[1]!;
+  const l2 = tables[2]!;
+  const l3 = tables[3]!;
+  const rowStride = width * 4;
 
   for (let y = 0; y < height; y++) {
-    const ny = y / height;
-    for (let x = 0; x < width; x++) {
-      const nx = x / width;
-      let rSum = 0;
-      let gSum = 0;
-      let bSum = 0;
-      let aSum = 0;
-      for (const lobe of lobes) {
-        const dx = nx - (lobe.cx + drift);
-        const dy = ny - lobe.cy;
-        const falloff = Math.exp(-(dx * dx + dy * dy) / (2 * lobe.radius * lobe.radius));
-        const contrib = falloff * lobe.weight * env;
-        rSum += lobe.rgb[0] * contrib;
-        gSum += lobe.rgb[1] * contrib;
-        bSum += lobe.rgb[2] * contrib;
-        aSum += contrib;
-      }
-      const alpha = Math.min(1, aSum);
-      const idx = (y * width + x) * 4;
-      out[idx] = Math.min(255, Math.round(rSum));
-      out[idx + 1] = Math.min(255, Math.round(gSum));
-      out[idx + 2] = Math.min(255, Math.round(bSum));
-      out[idx + 3] = Math.round(alpha * 255);
-    }
+    fillLightLeakRow(out, y * rowStride, width, l0, l1, l2, l3, y);
   }
   return out;
 }

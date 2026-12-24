@@ -1,4 +1,4 @@
-import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
+import { type Canvas, createCanvas, type ImageData, type SKRSContext2D } from "@napi-rs/canvas";
 import {
   measure,
   render,
@@ -50,6 +50,31 @@ type ResolvedTakumiEmoji =
   | "fluentFlat"
   | "from-font"
   | false;
+
+interface TakumiScratchLayer {
+  readonly canvas: Canvas;
+  readonly ctx: SKRSContext2D;
+  readonly imgData: ImageData;
+}
+
+const TAKUMI_LAYER_POOL = new Map<string, TakumiScratchLayer>();
+const MAX_TAKUMI_LAYER_POOL = 4;
+
+function getTakumiScratchLayer(width: number, height: number): TakumiScratchLayer {
+  const key = `${width}x${height}`;
+  const existing = TAKUMI_LAYER_POOL.get(key);
+  if (existing) return existing;
+  if (TAKUMI_LAYER_POOL.size >= MAX_TAKUMI_LAYER_POOL) {
+    const oldest = TAKUMI_LAYER_POOL.keys().next().value;
+    if (oldest !== undefined) TAKUMI_LAYER_POOL.delete(oldest);
+  }
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  const imgData = ctx.createImageData(width, height);
+  const layer: TakumiScratchLayer = { canvas, ctx, imgData };
+  TAKUMI_LAYER_POOL.set(key, layer);
+  return layer;
+}
 
 function resolveTakumiEmoji(emoji: TakumiEmojiOption | undefined): ResolvedTakumiEmoji {
   if (emoji === undefined || emoji === true) return "twemoji";
@@ -128,16 +153,14 @@ export async function drawTakumiToCanvas(
     emoji: opts.emoji,
   });
 
-  const layer = createCanvas(width, height);
-  const layerCtx = layer.getContext("2d");
-  const imgData = layerCtx.createImageData(width, height);
-  imgData.data.set(rgba);
-  layerCtx.putImageData(imgData, 0, 0);
+  const layer = getTakumiScratchLayer(width, height);
+  layer.imgData.data.set(rgba);
+  layer.ctx.putImageData(layer.imgData, 0, 0);
 
   ctx.save();
   if (opts.opacity !== undefined) {
     ctx.globalAlpha *= Math.max(0, Math.min(1, opts.opacity));
   }
-  ctx.drawImage(layer, opts.x ?? 0, opts.y ?? 0);
+  ctx.drawImage(layer.canvas, opts.x ?? 0, opts.y ?? 0);
   ctx.restore();
 }

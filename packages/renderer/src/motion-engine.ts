@@ -222,7 +222,8 @@ export function renderFrameWithMotionBlur(
   const samples = Math.max(1, Math.min(7, Math.round(opts.samples)));
   if (samples === 1) {
     renderAtTime(ctx, baseTimeSec);
-    return new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer);
+    const data = ctx.getImageData(0, 0, width, height).data;
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   }
 
   const shutterFraction = Math.max(0.05, Math.min(1, (opts.shutterAngleDeg ?? 180) / 360));
@@ -236,7 +237,8 @@ export function renderFrameWithMotionBlur(
     const frac = i / (samples - 1);
     const sampleTime = Math.max(0, baseTimeSec - halfSpan + frac * shutterSpanSec);
     renderAtTime(ctx, sampleTime);
-    subframes.push(new Uint8Array(ctx.getImageData(0, 0, width, height).data.buffer));
+    const data = ctx.getImageData(0, 0, width, height).data;
+    subframes.push(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
     weights.push(1 - Math.abs(frac - 0.5) * 0.5);
   }
 

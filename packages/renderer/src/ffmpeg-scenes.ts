@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
+import { cpus } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import { loadOverlayLibrary } from "@clipyk/core";
 import { IsometricDiagramSchema, type SceneCue, type Theme } from "@clipyk/core/browser";
@@ -288,12 +289,22 @@ export async function rasterizeSceneGraphics(
   const outDir = join(publicDir, "scenes");
   await mkdir(outDir, { recursive: true });
 
-  const results = await Promise.all(
-    graphicCues.map((cue) =>
-      cue.component === "IsometricDiagram"
-        ? rasterizeIsometricSceneCue(cue, frame, outDir, ffmpegBin)
-        : rasterizeYogaCanvasSceneCue(cue, theme, frame, publicDir, outDir, ffmpegBin),
-    ),
+  const concurrency = Math.max(1, Math.min(4, Math.floor(cpus().length / 2), graphicCues.length));
+  const results: Array<FfmpegSceneGraphicSpec | null> = Array.from(
+    { length: graphicCues.length },
+    () => null,
   );
+  let nextIdx = 0;
+  async function runWorker(): Promise<void> {
+    while (nextIdx < graphicCues.length) {
+      const idx = nextIdx++;
+      const cue = graphicCues[idx]!;
+      results[idx] =
+        cue.component === "IsometricDiagram"
+          ? await rasterizeIsometricSceneCue(cue, frame, outDir, ffmpegBin)
+          : await rasterizeYogaCanvasSceneCue(cue, theme, frame, publicDir, outDir, ffmpegBin);
+    }
+  }
+  await Promise.all(Array.from({ length: concurrency }, () => runWorker()));
   return results.filter((spec): spec is FfmpegSceneGraphicSpec => spec !== null);
 }
