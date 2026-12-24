@@ -6,6 +6,7 @@ import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
 import {
   runMotionCheck,
+  runMotionInspect,
   runMotionRender,
   runMotionSheet,
   runMotionSound,
@@ -21,6 +22,7 @@ import { runQaCommand } from "./qa";
 import { renderBeforeAfterComparisonPng } from "./qa-compare";
 import { runScreenAuditCommand } from "./screen-audit";
 import { runSyncCommand } from "./sync";
+import { runTtsCommand } from "./tts";
 import { registerStudioCommands } from "./studio-commands";
 import { runSkillsCommand } from "./skills";
 
@@ -153,6 +155,29 @@ export function registerVeCommands(program: Command): void {
         }
       }
       if (!result.ok) process.exitCode = 1;
+    });
+
+  motion
+    .command("inspect")
+    .description(
+      "inspect a .motion file for element lifecycles, ASCII Gantt, dead zones, collisions, and pacing",
+    )
+    .argument("<file>", "path to .motion file")
+    .option("--json", "print animation-map JSON to stdout", false)
+    .action(async (file: string, opts) => {
+      const report = await runMotionInspect(file);
+      if (opts.json) {
+        process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+        return;
+      }
+      console.log(report.asciiGantt);
+      if (report.flags.length === 0) {
+        console.log("✓ no inspection flags");
+      } else {
+        for (const f of report.flags) {
+          console.log(`[${f.severity}:${f.kind}] ${f.message}`);
+        }
+      }
     });
 
   motion
@@ -391,6 +416,30 @@ export function registerVeCommands(program: Command): void {
         console.error(err instanceof Error ? err.message : String(err));
         process.exitCode = 1;
       }
+    });
+
+  program
+    .command("tts")
+    .description(
+      "synthesize narration audio via local CLI (kokoro-tts/espeak-ng/say), OpenAI, ElevenLabs, or synthetic fallback",
+    )
+    .argument("<text>", "narration script text")
+    .option("-o, --out <path>", "output audio path", "narration.wav")
+    .option("--provider <provider>", "auto | local | openai | elevenlabs | synthetic", "auto")
+    .option("--voice <voice>", "voice name or ID")
+    .option("--model <model>", "optional provider model override")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (text: string, opts) => {
+      const provider = z
+        .enum(["auto", "local", "openai", "elevenlabs", "synthetic"])
+        .parse(opts.provider);
+      await runTtsCommand(text, {
+        out: opts.out,
+        provider,
+        voice: opts.voice,
+        model: opts.model,
+        json: opts.json === true,
+      });
     });
 
   registerStudioCommands(program);

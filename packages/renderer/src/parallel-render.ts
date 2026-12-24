@@ -27,6 +27,14 @@ export interface ParallelWorkerResult {
   elapsedMs: number;
 }
 
+export interface DistributedRenderPlan {
+  readonly totalFrames: number;
+  readonly width: number;
+  readonly height: number;
+  readonly fps: number;
+  readonly chunks: readonly ParallelWorkerPayload[];
+}
+
 export interface ParallelRenderOptions {
   workerScriptPath: string;
   totalFrames: number;
@@ -41,6 +49,11 @@ export interface ParallelRenderOptions {
   ffmpegPath?: string;
   sceneData?: unknown;
   postProcess?: PostProcessOptions;
+  /**
+   * Optional custom chunk dispatcher (e.g. AWS Lambda, GCP Cloud Run, GitHub Actions,
+   * or remote HTTP worker pool). When omitted, executes isolated local Bun worker processes.
+   */
+  dispatchChunk?: (payload: ParallelWorkerPayload) => Promise<ParallelWorkerResult>;
   onWorkerDone?: (result: ParallelWorkerResult) => void;
 }
 
@@ -68,6 +81,49 @@ export function partitionFrameRanges(
     cursor += count;
   }
   return ranges;
+}
+
+/**
+ * Build a portable JSON-serializable chunked render plan suitable for local workers,
+ * AWS Lambda Step Functions, GCP Cloud Run Workflows, or CI matrix jobs.
+ */
+export function createDistributedRenderPlan(opts: {
+  readonly totalFrames: number;
+  readonly width: number;
+  readonly height: number;
+  readonly fps: number;
+  readonly chunks: number;
+  readonly segmentDir: string;
+  readonly preset?: string;
+  readonly crf?: number;
+  readonly threadsPerChunk?: number;
+  readonly sceneData?: unknown;
+}): DistributedRenderPlan {
+  const ranges = partitionFrameRanges(opts.totalFrames, opts.chunks);
+  const preset = opts.preset ?? "veryfast";
+  const crf = opts.crf ?? 18;
+  const threads = Math.max(1, opts.threadsPerChunk ?? 1);
+  const chunks: ParallelWorkerPayload[] = ranges.map((range, workerIndex) => ({
+    workerIndex,
+    startFrame: range.startFrame,
+    endFrame: range.endFrame,
+    totalFrames: opts.totalFrames,
+    width: opts.width,
+    height: opts.height,
+    fps: opts.fps,
+    segmentPath: path.join(opts.segmentDir, `seg_${String(workerIndex).padStart(3, "0")}.mp4`),
+    preset,
+    crf,
+    threads,
+    sceneData: opts.sceneData ?? null,
+  }));
+  return {
+    totalFrames: opts.totalFrames,
+    width: opts.width,
+    height: opts.height,
+    fps: opts.fps,
+    chunks,
+  };
 }
 
 /** Helper used inside worker scripts to parse CLI `--payload` / `--result` paths. */
@@ -133,60 +189,25 @@ function buildConcatArgs(concatListPath: string, targetPath: string, audioPath?:
   return [...base, "-c:v", "copy", "-movflags", "+faststart", targetPath];
 }
 
-/** Multi-core parallel video renderer using isolated Bun OS worker processes. */
-export async function renderParallelVideo(
-  opts: ParallelRenderOptions,
-): Promise<ParallelRenderSummary> {
-  const t0 = Date.now();
-  const cpuCount = Math.max(1, os.cpus().length);
-  const ranges = partitionFrameRanges(opts.totalFrames, opts.workers ?? Math.min(cpuCount, 8));
-  const threadsPerWorker = Math.max(1, Math.floor(cpuCount / ranges.length));
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-parallel-"));
-  const preset = opts.preset ?? "veryfast";
-  const crf = opts.crf ?? 18;
+/** Concatenate rendered chunk segments with optional audio mux and post-process pass. */
+export async function assembleRenderedSegments(
+  segmentPaths: readonly string[],
+  outputPath: string,
+  opts: {
+    readonly audioPath?: string;
+    readonly postProcess?: PostProcessOptions;
+    readonly ffmpegPath?: string;
+  } = {},
+): Promise<void> {
   const bin = resolveFfmpegBin(opts.ffmpegPath);
-
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-assemble-"));
   try {
-    const segmentPaths = ranges.map((_, idx) =>
-      path.join(tmpDir, `seg_${String(idx).padStart(3, "0")}.mp4`),
-    );
-
-    await Promise.all(
-      ranges.map(async (range, workerIndex) => {
-        const payloadPath = path.join(tmpDir, `payload_${workerIndex}.json`);
-        const resultPath = path.join(tmpDir, `result_${workerIndex}.json`);
-        const payload: ParallelWorkerPayload = {
-          workerIndex,
-          startFrame: range.startFrame,
-          endFrame: range.endFrame,
-          totalFrames: opts.totalFrames,
-          width: opts.width,
-          height: opts.height,
-          fps: opts.fps,
-          segmentPath: segmentPaths[workerIndex]!,
-          preset,
-          crf,
-          threads: threadsPerWorker,
-          sceneData: opts.sceneData ?? null,
-        };
-        fs.writeFileSync(payloadPath, JSON.stringify(payload), "utf8");
-        const result = await runWorkerProcess(
-          opts.workerScriptPath,
-          payloadPath,
-          resultPath,
-          workerIndex,
-        );
-        opts.onWorkerDone?.(result);
-        return result;
-      }),
-    );
-
     const concatListPath = path.join(tmpDir, "segments.txt");
     const concatContent = segmentPaths.map((p) => `file '${p.replace(/'/g, "'\\''")}'`).join("\n");
     fs.writeFileSync(concatListPath, concatContent, "utf8");
 
-    fs.mkdirSync(path.dirname(opts.outputPath), { recursive: true });
-    const muxTarget = opts.postProcess ? path.join(tmpDir, "concat_muxed.mp4") : opts.outputPath;
+    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+    const muxTarget = opts.postProcess ? path.join(tmpDir, "concat_muxed.mp4") : outputPath;
     await runCheckedProcess(
       bin,
       buildConcatArgs(concatListPath, muxTarget, opts.audioPath),
@@ -194,17 +215,76 @@ export async function renderParallelVideo(
     );
 
     if (opts.postProcess) {
-      await applyPostProcessPass(muxTarget, opts.outputPath, {
+      await applyPostProcessPass(muxTarget, outputPath, {
         ...opts.postProcess,
         ffmpegPath: opts.ffmpegPath,
       });
     }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+/** Multi-core parallel (or custom distributed) video renderer. */
+export async function renderParallelVideo(
+  opts: ParallelRenderOptions,
+): Promise<ParallelRenderSummary> {
+  const t0 = Date.now();
+  const cpuCount = Math.max(1, os.cpus().length);
+  const workerCount = opts.workers ?? Math.min(cpuCount, 8);
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clipyk-parallel-"));
+  const threadsPerWorker = Math.max(1, Math.floor(cpuCount / Math.max(1, workerCount)));
+  const plan = createDistributedRenderPlan({
+    totalFrames: opts.totalFrames,
+    width: opts.width,
+    height: opts.height,
+    fps: opts.fps,
+    chunks: workerCount,
+    segmentDir: tmpDir,
+    preset: opts.preset,
+    crf: opts.crf,
+    threadsPerChunk: threadsPerWorker,
+    sceneData: opts.sceneData,
+  });
+
+  try {
+    const results = await Promise.all(
+      plan.chunks.map(async (payload) => {
+        if (opts.dispatchChunk) {
+          const result = await opts.dispatchChunk(payload);
+          opts.onWorkerDone?.(result);
+          return result;
+        }
+        const payloadPath = path.join(tmpDir, `payload_${payload.workerIndex}.json`);
+        const resultPath = path.join(tmpDir, `result_${payload.workerIndex}.json`);
+        fs.writeFileSync(payloadPath, JSON.stringify(payload), "utf8");
+        const result = await runWorkerProcess(
+          opts.workerScriptPath,
+          payloadPath,
+          resultPath,
+          payload.workerIndex,
+        );
+        opts.onWorkerDone?.(result);
+        return result;
+      }),
+    );
+
+    results.sort((a, b) => a.workerIndex - b.workerIndex);
+    await assembleRenderedSegments(
+      results.map((r) => r.segmentPath),
+      opts.outputPath,
+      {
+        audioPath: opts.audioPath,
+        postProcess: opts.postProcess,
+        ffmpegPath: opts.ffmpegPath,
+      },
+    );
 
     const elapsedMs = Date.now() - t0;
     return {
       outputPath: opts.outputPath,
       totalFrames: opts.totalFrames,
-      workersUsed: ranges.length,
+      workersUsed: plan.chunks.length,
       elapsedMs,
       effectiveFps: Number((opts.totalFrames / Math.max(0.001, elapsedMs / 1000)).toFixed(2)),
     };

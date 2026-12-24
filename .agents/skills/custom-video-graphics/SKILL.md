@@ -124,6 +124,14 @@ await encodeFramesWithFfmpeg(
   ve memory save-graphic <script-or-spec> --render <out.mov|mp4> --title "<title>" --tags "<csv>" --prompt "<short prompt>"
   ```
 
+- **Parity Graphics Engines (`@clipyk/renderer`):**
+  - `vector-math`: `interpolate`, `interpolateColors`, `noise2D`, `noise3D`, `fbm2D`, SVG path math (`getPathLength`, `getPointAtLength`, `getTangentAtLength`, `evolvePath`, `cutPath`, `interpolatePath`, `warpPath`), and procedural shapes (`makeCircle`, `makeRect`, `makeTriangle`, `makePolygon`, `makeStar`, `makePie`).
+  - `scene3d-shaders`: Perspective 3D projection and lit Skia mesh renderer (`projectPoint3D`, `createBoxMesh`, `createPlaneMesh`, `createCylinderMesh`, `renderMesh3D`), per-pixel fragment shader runner (`applyFragmentShader`), and 12 deterministic transitions (`renderTransitionFrame`).
+  - `animation-runtimes`: GSAP-compatible fluent timeline (`createMotionTimeline`), deterministic CSS `@keyframes` evaluator (`parseCssKeyframes`, `evaluateCssKeyframes`), and browserless Lottie JSON Skia renderer (`parseLottieAnimation`, `drawLottieFrame`).
+  - `audio-tts`: Audio waveform & spectrum visualizers (`visualizeAudioWaveform`, `createSmoothSvgPath`, `visualizeAudioBars`, `drawAudioSpectrum`) and pluggable TTS (`synthesizeSpeech` / `ve tts`).
+  - `animation-inspector`: Deterministic `.motion` animation-map inspector (`inspectMotionScene` / `ve motion inspect`) with ASCII Gantt, dead-zone, offscreen, collision, and pacing checks.
+  - Multi-format pipe encoding (`format: "mp4" | "mov" | "webm" | "gif" | "png-sequence" | "hls"`, `codec: "h264" | "h265" | "av1" | "vp8" | "vp9" | "prores" | "qtrle"`, `chroma444`) and portable distributed render plans (`createDistributedRenderPlan`, `assembleRenderedSegments`, `dispatchChunk`).
+
 ## Gotchas
 
 - **Exact renderer API signatures**:

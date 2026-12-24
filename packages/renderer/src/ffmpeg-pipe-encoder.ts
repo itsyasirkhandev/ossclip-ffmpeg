@@ -1,10 +1,17 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdir, rename, unlink } from "node:fs/promises";
-import { dirname, resolve } from "node:path";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
 import type { Canvas } from "@napi-rs/canvas";
+import sharp from "sharp";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 
 export type RawPipeFrameInput = Canvas | Uint8Array | Buffer;
+
+export type OutputFormat = "mp4" | "mov" | "webm" | "gif" | "png-sequence" | "hls";
+
+export type VideoCodec = "h264" | "h265" | "av1" | "vp8" | "vp9" | "prores" | "qtrle" | "gif";
+
+export type ProResProfile = "4444" | "4444xq" | "hq" | "422" | "lt" | "proxy";
 
 export interface FfmpegPipeRunOptions {
   readonly ffmpegBin: string;
@@ -14,29 +21,42 @@ export interface FfmpegPipeRunOptions {
   readonly cwd?: string;
 }
 
+export interface MultiFormatPipeArgsOptions {
+  readonly width: number;
+  readonly height: number;
+  readonly fps: number;
+  readonly outPath: string;
+  readonly format?: OutputFormat;
+  readonly codec?: VideoCodec;
+  readonly preset?: string;
+  readonly crf?: number;
+  readonly holdTailFrames?: number;
+  readonly alpha?: boolean;
+  readonly threads?: number;
+  readonly proresProfile?: ProResProfile;
+  readonly chroma444?: boolean;
+  readonly gifLoop?: number;
+  readonly hlsSegmentDurationSec?: number;
+}
+
 export interface EncodeFramesFfmpegOptions {
   readonly width: number;
   readonly height: number;
   readonly fps: number;
   readonly totalFrames: number;
   readonly outputPath: string;
-  /** H.264 preset (default: "veryfast"). */
+  readonly format?: OutputFormat;
+  readonly codec?: VideoCodec;
+  readonly proresProfile?: ProResProfile;
+  readonly chroma444?: boolean;
+  readonly gifLoop?: number;
+  readonly hlsSegmentDurationSec?: number;
   readonly preset?: string;
-  /** Constant Rate Factor quality (default: 18). */
   readonly crf?: number;
-  /** Optional FFmpeg encoder thread limit (recommended when running parallel workers). */
   readonly threads?: number;
-  /** Number of settled tail frames to clone via FFmpeg `tpad` instead of piping. */
   readonly holdTailFrames?: number;
-  /** Encode transparent alpha MOV (`qtrle` ARGB) instead of H.264 MP4. */
   readonly alpha?: boolean;
-  /** Optional FFmpeg binary override. */
   readonly ffmpegPath?: string;
-  /**
-   * Optional frame-state key function. When consecutive frames return the same
-   * non-undefined key, `renderFrame` is skipped and the previous pixel buffer is
-   * reused directly (avoiding redundant Skia drawing and pixel readback).
-   */
   readonly frameKey?: (frameIndex: number, timeSec: number) => string | number | undefined;
 }
 
@@ -63,12 +83,7 @@ interface BunSubprocessLike {
 interface BunGlobalLike {
   spawn(
     cmd: string[],
-    options: {
-      stdin: "pipe";
-      stdout: "ignore";
-      stderr: "pipe";
-      cwd?: string;
-    },
+    options: { stdin: "pipe"; stdout: "ignore"; stderr: "pipe"; cwd?: string },
   ): BunSubprocessLike;
 }
 
@@ -104,11 +119,8 @@ export function pumpFramesToStream(
       settled = true;
       stdin.off("drain", pump);
       stdin.off("error", onError);
-      if (err) {
-        rejectDone(err);
-      } else {
-        resolveDone();
-      }
+      if (err) rejectDone(err);
+      else resolveDone();
     };
     const onError = (err: Error): void => finish(err);
     const pump = (): void => {
@@ -184,8 +196,7 @@ function pumpAsyncFramesToStream(
 async function readReadableStreamTail(stream: ReadableStream<Uint8Array> | null): Promise<string> {
   if (!stream) return "";
   try {
-    const text = await new Response(stream).text();
-    return text.slice(-2000);
+    return (await new Response(stream).text()).slice(-2000);
   } catch {
     return "";
   }
@@ -253,9 +264,9 @@ function waitForChildExit(
   getStderr: () => string,
 ): Promise<void> {
   return new Promise<void>((resolveExit, rejectExit) => {
-    child.once("error", (err) => {
-      rejectExit(new Error(`${ffmpegBin} failed to start: ${err.message}`));
-    });
+    child.once("error", (err) =>
+      rejectExit(new Error(`${ffmpegBin} failed to start: ${err.message}`)),
+    );
     child.once("close", (code) => {
       if (code !== 0) {
         rejectExit(
@@ -284,7 +295,6 @@ async function runWithNodeSpawn(opts: FfmpegPipeRunOptions): Promise<void> {
   child.stdin.on("error", (err) => {
     writeError = err;
   });
-
   try {
     await pumpAsyncFramesToStream(
       child.stdin,
@@ -307,8 +317,213 @@ async function runWithNodeSpawn(opts: FfmpegPipeRunOptions): Promise<void> {
  */
 export function runFfmpegFramePipe(opts: FfmpegPipeRunOptions): Promise<void> {
   const bun = getBunRuntime();
-  if (bun) return runWithBunFileSink(bun, opts);
-  return runWithNodeSpawn(opts);
+  return bun ? runWithBunFileSink(bun, opts) : runWithNodeSpawn(opts);
+}
+
+const PRORES_PROFILE_MAP: Readonly<Record<ProResProfile, string>> = {
+  proxy: "0",
+  lt: "1",
+  "422": "2",
+  hq: "3",
+  "4444": "4",
+  "4444xq": "5",
+};
+
+function makeHoldArgs(pixFmt: string, holdTailFrames: number): string[] {
+  return holdTailFrames > 0
+    ? ["-vf", `format=${pixFmt},tpad=stop_mode=clone:stop=${holdTailFrames}`]
+    : [];
+}
+
+function buildGifArgs(opts: MultiFormatPipeArgsOptions, holdTailFrames: number): string[] {
+  const holdPrefix = holdTailFrames > 0 ? `tpad=stop_mode=clone:stop=${holdTailFrames},` : "";
+  const loop = Math.max(0, Math.min(65535, Math.round(opts.gifLoop ?? 0)));
+  return [
+    "-vf",
+    `${holdPrefix}split[s0][s1];[s0]palettegen=stats_mode=diff[p];[s1][p]paletteuse=dither=bayer:bayer_scale=3`,
+    "-loop",
+    String(loop),
+    opts.outPath,
+  ];
+}
+
+function buildWebmArgs(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  const codec = opts.codec === "vp8" ? "libvpx" : "libvpx-vp9";
+  const pixFmt = opts.alpha ? "yuva420p" : "yuv420p";
+  const vpArgs =
+    codec === "libvpx-vp9"
+      ? ["-b:v", "0", "-crf", String(opts.crf ?? 28), "-deadline", "good", "-cpu-used", "4"]
+      : ["-b:v", "2M", "-crf", String(opts.crf ?? 10)];
+  return [
+    ...makeHoldArgs(pixFmt, holdTailFrames),
+    "-c:v",
+    codec,
+    "-pix_fmt",
+    pixFmt,
+    ...(opts.alpha ? ["-auto-alt-ref", "0"] : []),
+    ...vpArgs,
+    ...threadArgs,
+    opts.outPath,
+  ];
+}
+
+function buildProresArgs(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  const profile = opts.proresProfile ?? (opts.alpha ? "4444" : "hq");
+  const isAlphaProfile = profile === "4444" || profile === "4444xq";
+  const pixFmt = opts.alpha && isAlphaProfile ? "yuva444p10le" : "yuv422p10le";
+  const alphaArgs = isAlphaProfile ? ["-alpha_bits", opts.alpha ? "8" : "0"] : [];
+  return [
+    ...makeHoldArgs(pixFmt, holdTailFrames),
+    "-c:v",
+    "prores_ks",
+    "-profile:v",
+    PRORES_PROFILE_MAP[profile],
+    "-pix_fmt",
+    pixFmt,
+    ...alphaArgs,
+    "-vendor",
+    "apl0",
+    ...threadArgs,
+    opts.outPath,
+  ];
+}
+
+function buildMovArgs(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  if (opts.codec === "prores") return buildProresArgs(opts, holdTailFrames, threadArgs);
+  return [
+    ...makeHoldArgs("argb", holdTailFrames),
+    ...threadArgs,
+    "-c:v",
+    "qtrle",
+    "-pix_fmt",
+    "argb",
+    opts.outPath,
+  ];
+}
+
+function buildHlsArgs(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  const segDur = Math.max(1, Math.round(opts.hlsSegmentDurationSec ?? 4));
+  return [
+    ...makeHoldArgs("yuv420p", holdTailFrames),
+    "-c:v",
+    "libx264",
+    "-pix_fmt",
+    "yuv420p",
+    "-preset",
+    opts.preset ?? "veryfast",
+    "-crf",
+    String(opts.crf ?? 18),
+    ...threadArgs,
+    "-f",
+    "hls",
+    "-hls_time",
+    String(segDur),
+    "-hls_playlist_type",
+    "vod",
+    "-hls_segment_filename",
+    join(dirname(opts.outPath), "seg_%03d.ts"),
+    opts.outPath,
+  ];
+}
+
+function buildAv1Args(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  return [
+    ...makeHoldArgs("yuv420p", holdTailFrames),
+    "-c:v",
+    "libsvtav1",
+    "-pix_fmt",
+    "yuv420p",
+    "-crf",
+    String(opts.crf ?? 30),
+    "-preset",
+    "8",
+    ...threadArgs,
+    "-movflags",
+    "+faststart",
+    opts.outPath,
+  ];
+}
+
+function buildMp4Args(
+  opts: MultiFormatPipeArgsOptions,
+  holdTailFrames: number,
+  threadArgs: readonly string[],
+): string[] {
+  if (opts.codec === "av1") return buildAv1Args(opts, holdTailFrames, threadArgs);
+  const isHevc = opts.codec === "h265";
+  const pixFmt = opts.chroma444 ? "yuv444p" : "yuv420p";
+  const defaultCrf = isHevc ? 23 : 18;
+  return [
+    ...makeHoldArgs(pixFmt, holdTailFrames),
+    "-c:v",
+    isHevc ? "libx265" : "libx264",
+    ...(isHevc ? ["-tag:v", "hvc1"] : []),
+    "-pix_fmt",
+    pixFmt,
+    "-preset",
+    opts.preset ?? "veryfast",
+    "-crf",
+    String(opts.crf ?? defaultCrf),
+    ...threadArgs,
+    "-movflags",
+    "+faststart",
+    opts.outPath,
+  ];
+}
+
+/**
+ * Build FFmpeg CLI args for piping raw RGBA frames into MP4 (H.264/H.265/AV1),
+ * MOV (ProRes 4444/HQ/422 or lossless ARGB qtrle), WebM (VP9/VP8 with optional alpha),
+ * animated palette GIF, or HLS VOD playlists.
+ */
+export function buildMultiFormatPipeArgs(opts: MultiFormatPipeArgsOptions): string[] {
+  const format: OutputFormat = opts.format ?? (opts.alpha ? "mov" : "mp4");
+  const holdTailFrames = Math.max(0, Math.round(opts.holdTailFrames ?? 0));
+  const inputArgs = [
+    "-y",
+    "-f",
+    "rawvideo",
+    "-vcodec",
+    "rawvideo",
+    "-pix_fmt",
+    "rgba",
+    "-s",
+    `${opts.width}x${opts.height}`,
+    "-r",
+    String(opts.fps),
+    "-i",
+    "pipe:0",
+  ];
+  const threadArgs =
+    opts.threads !== undefined && opts.threads >= 1
+      ? ["-threads", String(Math.floor(opts.threads))]
+      : [];
+
+  if (format === "gif") return [...inputArgs, ...buildGifArgs(opts, holdTailFrames)];
+  if (format === "webm") return [...inputArgs, ...buildWebmArgs(opts, holdTailFrames, threadArgs)];
+  if (format === "mov") return [...inputArgs, ...buildMovArgs(opts, holdTailFrames, threadArgs)];
+  if (format === "hls") return [...inputArgs, ...buildHlsArgs(opts, holdTailFrames, threadArgs)];
+  return [...inputArgs, ...buildMp4Args(opts, holdTailFrames, threadArgs)];
 }
 
 /** Build FFmpeg CLI args for raw RGBA stdin piping to H.264 MP4 or lossless ARGB MOV. */
@@ -323,60 +538,125 @@ export function buildFfmpegRawPipeArgs(
   alpha = false,
   threads?: number,
 ): string[] {
-  const inputArgs = [
-    "-y",
-    "-f",
-    "rawvideo",
-    "-vcodec",
-    "rawvideo",
-    "-pix_fmt",
-    "rgba",
-    "-s",
-    `${width}x${height}`,
-    "-r",
-    String(fps),
-    "-i",
-    "pipe:0",
-  ];
-  const threadArgs =
-    threads !== undefined && threads >= 1 ? ["-threads", String(Math.floor(threads))] : [];
-  if (alpha) {
-    const holdArgs =
-      holdTailFrames > 0
-        ? ["-vf", `format=argb,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
-        : [];
-    return [...inputArgs, ...holdArgs, ...threadArgs, "-c:v", "qtrle", "-pix_fmt", "argb", outPath];
-  }
-  const holdArgs =
-    holdTailFrames > 0
-      ? ["-vf", `format=yuv420p,tpad=stop_mode=clone:stop=${Math.round(holdTailFrames)}`]
-      : [];
-  return [
-    ...inputArgs,
-    ...holdArgs,
-    "-c:v",
-    "libx264",
-    "-pix_fmt",
-    "yuv420p",
-    "-preset",
-    preset,
-    "-crf",
-    String(crf),
-    ...threadArgs,
-    "-movflags",
-    "+faststart",
+  return buildMultiFormatPipeArgs({
+    width,
+    height,
+    fps,
     outPath,
-  ];
+    format: alpha ? "mov" : "mp4",
+    preset,
+    crf,
+    holdTailFrames,
+    alpha,
+    threads,
+  });
 }
 
 function frameInputToBuffer(input: RawPipeFrameInput): Buffer | Uint8Array {
-  if (input instanceof Uint8Array) return input;
-  return input.data();
+  return input instanceof Uint8Array ? input : input.data();
+}
+
+async function encodePngSequence(
+  opts: EncodeFramesFfmpegOptions,
+  width: number,
+  height: number,
+  fps: number,
+  totalFrames: number,
+  resolvedOut: string,
+  renderFrame: (
+    frameIndex: number,
+    timeSec: number,
+  ) => RawPipeFrameInput | Promise<RawPipeFrameInput>,
+): Promise<EncodeFramesFfmpegResult> {
+  const t0 = Date.now();
+  await mkdir(resolvedOut, { recursive: true });
+  let renderedFrames = 0;
+  let lastKey: string | number | undefined;
+  let lastPng: Buffer | undefined;
+
+  for (let frameIndex = 0; frameIndex < totalFrames; frameIndex += 1) {
+    const timeSec = frameIndex / fps;
+    const key = opts.frameKey?.(frameIndex, timeSec);
+    let pngBuf: Buffer;
+    if (key !== undefined && lastPng !== undefined && key === lastKey) {
+      pngBuf = lastPng;
+    } else {
+      renderedFrames += 1;
+      const out = await renderFrame(frameIndex, timeSec);
+      pngBuf =
+        out instanceof Uint8Array
+          ? await sharp(out, { raw: { width, height, channels: 4 } })
+              .png({ compressionLevel: 6 })
+              .toBuffer()
+          : await out.encode("png");
+      if (key !== undefined) {
+        lastKey = key;
+        lastPng = pngBuf;
+      }
+    }
+    await writeFile(
+      join(resolvedOut, `frame_${String(frameIndex + 1).padStart(6, "0")}.png`),
+      pngBuf,
+    );
+  }
+  return {
+    outputPath: resolvedOut,
+    frames: totalFrames,
+    renderedFrames,
+    elapsedMs: Date.now() - t0,
+  };
+}
+
+function extensionForFormat(format: OutputFormat): string {
+  if (format === "mov") return "mov";
+  if (format === "webm") return "webm";
+  if (format === "gif") return "gif";
+  if (format === "hls") return "m3u8";
+  return "mp4";
+}
+
+function createCachedFrameRenderer(
+  opts: EncodeFramesFfmpegOptions,
+  fps: number,
+  renderFrame: (
+    frameIndex: number,
+    timeSec: number,
+  ) => RawPipeFrameInput | Promise<RawPipeFrameInput>,
+): {
+  readonly nextFrame: (frameIndex: number) => Buffer | Uint8Array | Promise<Buffer | Uint8Array>;
+  readonly getRenderedCount: () => number;
+} {
+  let renderedFrames = 0;
+  let lastKey: string | number | undefined;
+  let lastBuf: Buffer | Uint8Array | undefined;
+  return {
+    getRenderedCount: () => renderedFrames,
+    nextFrame(frameIndex) {
+      const timeSec = frameIndex / fps;
+      if (opts.frameKey) {
+        const key = opts.frameKey(frameIndex, timeSec);
+        if (key !== undefined && lastBuf !== undefined && key === lastKey) return lastBuf;
+        lastKey = key;
+      }
+      renderedFrames += 1;
+      const out = renderFrame(frameIndex, timeSec);
+      if (isThenable(out)) {
+        return out.then((resolved) => {
+          const buf = frameInputToBuffer(resolved);
+          if (opts.frameKey) lastBuf = buf;
+          return buf;
+        });
+      }
+      const buf = frameInputToBuffer(out);
+      if (opts.frameKey) lastBuf = buf;
+      return buf;
+    },
+  };
 }
 
 /**
- * Render and encode a frame sequence directly to MP4 (or alpha MOV) by piping
- * raw RGBA frames into FFmpeg via Bun's native `FileSink` (or Node streams).
+ * Render and encode a frame sequence to MP4 (H.264/H.265/AV1), MOV (ProRes/qtrle),
+ * WebM (VP9/VP8 alpha), animated GIF, lossless PNG sequence, or HLS VOD.
  */
 export async function encodeFramesWithFfmpeg(
   opts: EncodeFramesFfmpegOptions,
@@ -390,68 +670,50 @@ export async function encodeFramesWithFfmpeg(
   const height = Math.max(2, Math.round(opts.height / 2) * 2);
   const fps = Math.max(1, opts.fps);
   const totalFrames = Math.max(1, Math.round(opts.totalFrames));
-  const holdTail = Math.max(0, Math.min(totalFrames - 1, Math.round(opts.holdTailFrames ?? 0)));
-  const activeFrames = totalFrames - holdTail;
+  const format: OutputFormat = opts.format ?? (opts.alpha ? "mov" : "mp4");
   const resolvedOut = resolve(opts.outputPath);
-  await mkdir(dirname(resolvedOut), { recursive: true });
 
-  const ext = opts.alpha ? "mov" : "mp4";
-  const tmpPath = `${resolvedOut}.tmp.${process.pid}.${ext}`;
-  const ffmpegBin = resolveFfmpegBin(opts.ffmpegPath);
-  const args = buildFfmpegRawPipeArgs(
+  if (format === "png-sequence") {
+    return encodePngSequence(opts, width, height, fps, totalFrames, resolvedOut, renderFrame);
+  }
+
+  const holdTail = Math.max(0, Math.min(totalFrames - 1, Math.round(opts.holdTailFrames ?? 0)));
+  await mkdir(dirname(resolvedOut), { recursive: true });
+  const useDirectTarget = format === "hls";
+  const tmpPath = useDirectTarget
+    ? resolvedOut
+    : `${resolvedOut}.tmp.${process.pid}.${extensionForFormat(format)}`;
+  const args = buildMultiFormatPipeArgs({
+    ...opts,
     width,
     height,
     fps,
-    tmpPath,
-    opts.preset ?? "veryfast",
-    opts.crf ?? 18,
-    holdTail,
-    opts.alpha ?? false,
-    opts.threads,
-  );
-
-  let renderedFrames = 0;
-  let lastKey: string | number | undefined;
-  let lastBuf: Buffer | Uint8Array | undefined;
+    outPath: tmpPath,
+    format,
+    preset: opts.preset ?? "veryfast",
+    crf: opts.crf ?? 18,
+    holdTailFrames: holdTail,
+    alpha: opts.alpha ?? false,
+  });
+  const cached = createCachedFrameRenderer(opts, fps, renderFrame);
 
   try {
     await runFfmpegFramePipe({
-      ffmpegBin,
+      ffmpegBin: resolveFfmpegBin(opts.ffmpegPath),
       args,
-      totalFrames: activeFrames,
-      renderFrame: (frameIndex) => {
-        const timeSec = frameIndex / fps;
-        if (opts.frameKey) {
-          const key = opts.frameKey(frameIndex, timeSec);
-          if (key !== undefined && lastBuf !== undefined && key === lastKey) {
-            return lastBuf;
-          }
-          lastKey = key;
-        }
-        renderedFrames += 1;
-        const out = renderFrame(frameIndex, timeSec);
-        if (isThenable(out)) {
-          return out.then((resolved) => {
-            const buf = frameInputToBuffer(resolved);
-            if (opts.frameKey) lastBuf = buf;
-            return buf;
-          });
-        }
-        const buf = frameInputToBuffer(out);
-        if (opts.frameKey) lastBuf = buf;
-        return buf;
-      },
+      totalFrames: totalFrames - holdTail,
+      renderFrame: cached.nextFrame,
     });
-    await rename(tmpPath, resolvedOut);
+    if (!useDirectTarget) await rename(tmpPath, resolvedOut);
   } catch (err) {
-    await unlink(tmpPath).catch(() => undefined);
+    if (!useDirectTarget) await unlink(tmpPath).catch(() => undefined);
     throw err;
   }
 
   return {
     outputPath: resolvedOut,
     frames: totalFrames,
-    renderedFrames,
+    renderedFrames: cached.getRenderedCount(),
     elapsedMs: Date.now() - t0,
   };
 }

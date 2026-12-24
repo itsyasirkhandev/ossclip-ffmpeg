@@ -49,13 +49,18 @@ export {
   type RenderIsometricDiagramOptions,
 } from "./isometric-diagram-render";
 export {
+  buildMultiFormatPipeArgs,
   encodeFramesWithFfmpeg,
   pumpFramesToStream,
   runFfmpegFramePipe,
   type EncodeFramesFfmpegOptions,
   type EncodeFramesFfmpegResult,
   type FfmpegPipeRunOptions,
+  type MultiFormatPipeArgsOptions,
+  type OutputFormat,
+  type ProResProfile,
   type RawPipeFrameInput,
+  type VideoCodec,
 } from "./ffmpeg-pipe-encoder";
 export {
   computeMotionFrameSchedule,
@@ -120,9 +125,12 @@ export {
   type PostProcessOptions,
 } from "./post-process";
 export {
+  assembleRenderedSegments,
+  createDistributedRenderPlan,
   partitionFrameRanges,
   readParallelWorkerArgs,
   renderParallelVideo,
+  type DistributedRenderPlan,
   type ParallelRenderOptions,
   type ParallelRenderSummary,
   type ParallelWorkerPayload,
@@ -192,5 +200,92 @@ export {
   type InProcessMp4Encoder,
   type WebCodecsMp4Options,
 } from "./webcodecs-encoder";
+
+// Remotion & HyperFrames Parity: Vector Math/Paths/Shapes, 3D/Shaders/Transitions,
+// Animation Runtimes (Lottie/GSAP-timeline/CSS keyframes), Audio Visualizers/TTS, Inspector
+export {
+  fbm2D,
+  interpolate,
+  interpolateColors,
+  noise2D,
+  noise3D,
+  type ExtrapolateMode,
+  type FbmOptions,
+  type InterpolateOptions,
+} from "./vector-math";
+export {
+  cutPath,
+  evolvePath,
+  getPathLength,
+  getPointAtLength,
+  getTangentAtLength,
+  interpolatePath,
+  makeCircle,
+  makePie,
+  makePolygon,
+  makeRect,
+  makeStar,
+  makeTriangle,
+  warpPath,
+  type Point2D,
+  type VectorShape,
+} from "./svg-paths-shapes";
+export {
+  applyFragmentShader,
+  createBoxMesh,
+  createCylinderMesh,
+  createPlaneMesh,
+  projectPoint3D,
+  renderMesh3D,
+  renderTransitionFrame,
+  type Light3D,
+  type Mesh3D,
+  type MeshFace3D,
+  type PerspectiveCamera3D,
+  type PixelShaderFn,
+  type ProjectedPoint3D,
+  type Transform3D,
+  type TransitionKind,
+  type Vec3,
+} from "./scene3d-shaders";
+export {
+  createMotionTimeline,
+  drawLottieFrame,
+  evaluateCssKeyframes,
+  parseCssKeyframes,
+  parseLottieAnimation,
+  type CssKeyframeStop,
+  type DrawLottieOptions,
+  type LottieAnimation,
+  type LottieKeyframe,
+  type LottieLayer,
+  type LottieProperty,
+  type LottieShapeItem,
+  type LottieTransform,
+  type MotionTimeline,
+  type ParsedCssKeyframes,
+  type TweenValue,
+  type TweenVars,
+} from "./animation-runtimes";
+export {
+  createSmoothSvgPath,
+  drawAudioSpectrum,
+  synthesizeSpeech,
+  visualizeAudioBars,
+  visualizeAudioWaveform,
+  type DrawAudioSpectrumOptions,
+  type SynthesizeSpeechOptions,
+  type SynthesizeSpeechResult,
+  type TtsProvider,
+  type WaveformOptions,
+} from "./audio-tts";
+export {
+  inspectMotionScene,
+  type AnimationMapReport,
+  type ElementLifecycle,
+  type InspectMotionOptions,
+  type InspectionFlag,
+  type InspectionFlagKind,
+} from "./animation-inspector";
 
 export { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
