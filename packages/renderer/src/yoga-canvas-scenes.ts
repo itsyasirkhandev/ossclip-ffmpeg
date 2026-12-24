@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir, rename, unlink } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { type Canvas, createCanvas, type Image, type SKRSContext2D } from "@napi-rs/canvas";
@@ -7,7 +6,7 @@ import type { SceneComponentId, SceneCue, Theme } from "@clipyk/core/browser";
 import { fitScale, graphicSlotFor } from "@clipyk/scenes/geometry";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
 import { compensateEdits } from "./ffmpeg-scene-svg-utils";
-import { buildFfmpegRawPipeArgs } from "./isometric-diagram-render";
+import { buildFfmpegRawPipeArgs, pumpFramesToStream } from "./isometric-diagram-render";
 import {
   drawBulletList,
   drawRuleCard,
@@ -329,30 +328,30 @@ export function computeSceneFrameSchedule(
   return { totalFrames, animatedFrames, holdTailFrames: totalFrames - animatedFrames, animSec };
 }
 
-async function pipeAllSceneFrames(state: ScenePipeState): Promise<void> {
+function pipeAllSceneFrames(state: ScenePipeState): Promise<void> {
   const backdropCanvas = state.opaqueBackground
     ? buildOpaqueBackdropCanvas(state.geo.slotW, state.geo.slotH, state.theme.bg)
     : undefined;
-  for (let frameIdx = 0; frameIdx < state.animatedFrames; frameIdx += 1) {
-    const streamErr = state.getWriteError();
-    if (streamErr) throw streamErr;
-    const progress = clamp01(frameIdx / state.fps / state.animSec);
-    drawCueToContext(
-      state.ctx,
-      state.metrics,
-      state.cue,
-      state.theme,
-      state.geo,
-      progress,
-      state.opaqueBackground,
-      state.image,
-      backdropCanvas,
-    );
-    if (!state.stdin.write(state.canvas.data())) {
-      await once(state.stdin, "drain");
-    }
-  }
-  state.stdin.end();
+  return pumpFramesToStream(
+    state.stdin,
+    state.animatedFrames,
+    (frameIdx) => {
+      const progress = clamp01(frameIdx / state.fps / state.animSec);
+      drawCueToContext(
+        state.ctx,
+        state.metrics,
+        state.cue,
+        state.theme,
+        state.geo,
+        progress,
+        state.opaqueBackground,
+        state.image,
+        backdropCanvas,
+      );
+      return state.canvas.data();
+    },
+    state.getWriteError,
+  );
 }
 
 function openSceneEncoderProcess(

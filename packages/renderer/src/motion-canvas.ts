@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { type Canvas, createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
@@ -14,7 +13,7 @@ import {
   type Theme,
 } from "@clipyk/core";
 import { resolveFfmpegBin } from "./ffmpeg-bin";
-import { buildFfmpegRawPipeArgs } from "./isometric-diagram-render";
+import { buildFfmpegRawPipeArgs, pumpFramesToStream } from "./isometric-diagram-render";
 import { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";
 import { ensureCanvasFonts } from "./yoga-canvas-primitives";
 
@@ -466,7 +465,7 @@ function buildFfmpegMotionArgs(
   ];
 }
 
-async function pumpFramesToPipe(
+function pumpFramesToPipe(
   stdin: NodeJS.WritableStream,
   canvas: Canvas,
   ctx: SKRSContext2D,
@@ -476,20 +475,14 @@ async function pumpFramesToPipe(
   useStraightAlpha: boolean,
 ): Promise<void> {
   const { width, height, fps } = scene.header;
-  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx += 1) {
+  return pumpFramesToStream(stdin, totalFrames, (frameIdx) => {
     drawMotionFrame(ctx, scene, frameIdx / fps, theme);
-    let rgba: Buffer;
     if (useStraightAlpha) {
       const data = ctx.getImageData(0, 0, width, height).data;
-      rgba = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-    } else {
-      rgba = canvas.data();
+      return Buffer.from(data.buffer, data.byteOffset, data.byteLength);
     }
-    if (!stdin.write(rgba)) {
-      await once(stdin, "drain");
-    }
-  }
-  stdin.end();
+    return canvas.data();
+  });
 }
 
 export async function renderMotionVideo(

@@ -1,5 +1,4 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { createCanvas } from "@napi-rs/canvas";
@@ -113,7 +112,58 @@ function waitForFfmpegExit(
   });
 }
 
-async function pipeRawFramesToFfmpeg(
+/**
+ * Stream raw frames into an FFmpeg stdin pipe using synchronous writes with
+ * event-driven `drain` backpressure and zero per-frame Promise allocations.
+ */
+export function pumpFramesToStream(
+  stdin: NodeJS.WritableStream,
+  totalFrames: number,
+  renderFrame: (frameIdx: number) => Buffer,
+  getWriteError?: () => Error | undefined,
+): Promise<void> {
+  return new Promise((resolveDone, rejectDone) => {
+    let frame = 0;
+    let settled = false;
+    const finish = (err?: Error): void => {
+      if (settled) return;
+      settled = true;
+      stdin.off("drain", pump);
+      stdin.off("error", onError);
+      if (err) {
+        rejectDone(err);
+      } else {
+        resolveDone();
+      }
+    };
+    const onError = (err: Error): void => finish(err);
+    const pump = (): void => {
+      try {
+        while (frame < totalFrames) {
+          const streamErr = getWriteError?.();
+          if (streamErr) {
+            finish(streamErr);
+            return;
+          }
+          const buf = renderFrame(frame);
+          frame += 1;
+          if (!stdin.write(buf)) {
+            stdin.once("drain", pump);
+            return;
+          }
+        }
+        stdin.end();
+        finish();
+      } catch (err) {
+        finish(err instanceof Error ? err : new Error(String(err)));
+      }
+    };
+    stdin.once("error", onError);
+    pump();
+  });
+}
+
+function pipeRawFramesToFfmpeg(
   spec: IsometricDiagram,
   stdin: NodeJS.WritableStream,
   getWriteError: () => Error | undefined,
@@ -122,15 +172,15 @@ async function pipeRawFramesToFfmpeg(
   const ctx = canvas.getContext("2d");
   const prepared = spec.story ? undefined : prepareIsometricDiagram(spec);
   const totalFrames = Math.max(1, Math.round(spec.durationSec * spec.fps));
-  for (let frame = 0; frame < totalFrames; frame += 1) {
-    const streamErr = getWriteError();
-    if (streamErr) throw streamErr;
-    drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
-    if (!stdin.write(canvas.data())) {
-      await once(stdin, "drain");
-    }
-  }
-  stdin.end();
+  return pumpFramesToStream(
+    stdin,
+    totalFrames,
+    (frame) => {
+      drawIsometricDiagramFrame(ctx, spec, frame / spec.fps, prepared);
+      return canvas.data();
+    },
+    getWriteError,
+  );
 }
 
 async function encodeRawFramesToMp4(
