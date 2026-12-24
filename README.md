@@ -5,9 +5,9 @@
 [![Docs](https://img.shields.io/badge/docs-itsyasirkhandev.github.io%2Fclipyk-8ab4f8)](https://itsyasirkhandev.github.io/clipyk/)
 [![Live Web Editor](https://img.shields.io/badge/web%20editor-try%20live-FFE14D?labelColor=111116)](https://itsyasirkhandev.github.io/clipyk/editor.html)
 
-![Before and after: 1-minute showcase comparing a raw talking-head take beside 12 clipyk scenes including behind-speaker RVM matting, official DeepSeek X post, benchmarks, IDE walkthrough, CVSS gauge, podium compare, feature matrix, CLI terminal, and real YouTube thumbnails](./docs/site/assets/demo.gif)
+![Before and after: 12-second 24fps showcase comparing a raw talking-head take beside clipyk scenes](./docs/site/assets/demo-hero-24fps.webp)
 
-<p align="center"><em>1-minute Before vs. After — Left: raw talking-head take. Right: <code>clipyk produce</code> cycling through 12 native scenes (behind-speaker RVM alpha matting, official DeepSeek X post with animated highlight sweep, grouped-bar benchmarks, real YouTube video thumbnails, browser advisory, multi-tab IDE walkthrough, CVSS gauge, podium compare, feature matrix, and CLI terminal). Full 60s MP4: <a href="./docs/site/assets/demo.mp4"><code>docs/site/assets/demo.mp4</code></a>.</em></p>
+<p align="center"><em>12-second preview (24 fps) — Left: raw talking-head take. Right: <code>clipyk produce</code> cycling through native scenes (behind-speaker RVM alpha matting, official DeepSeek X post with animated highlight sweep, grouped-bar benchmarks, real YouTube video thumbnails, browser advisory, multi-tab IDE walkthrough, CVSS gauge, podium compare, feature matrix, and CLI terminal). Full 60s 30 fps MP4: <a href="./docs/site/assets/demo.mp4"><code>docs/site/assets/demo.mp4</code></a>.</em></p>
 
 A local-first CLI (`clipyk` / `ve`) and web editor that turns talking-head takes and screen recordings into finished videos. It cuts silence and filler words, builds word-timed kinetic captions, frames on the measured face, plans 26 Zod-typed scene components from the transcript, renders 3D isometric diagrams and `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
 
