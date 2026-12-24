@@ -5,11 +5,11 @@
 [![Docs](https://img.shields.io/badge/docs-itsyasirkhandev.github.io%2Fclipyk-8ab4f8)](https://itsyasirkhandev.github.io/clipyk/)
 [![Live Web Editor](https://img.shields.io/badge/web%20editor-try%20live-FFE14D?labelColor=111116)](https://itsyasirkhandev.github.io/clipyk/editor.html)
 
-![Before and after: raw talking-head take beside the produced short with captions, framing, and code-rendered graphics](./docs/site/assets/demo.gif)
+![Before and after: raw talking-head take beside the produced short with behind-speaker RVM matting, real X post highlight, benchmark chart, and linked YouTube video thumbnail](./docs/site/assets/demo.gif)
 
-<p align="center"><em>Left: raw take with silence and filler gaps. Right: <code>clipyk produce</code> output with cuts, face-aware framing, word-timed captions, native graphics, and the 4-stage pipeline. Full 1080p30 MP4: <a href="./docs/site/assets/demo.mp4"><code>docs/site/assets/demo.mp4</code></a>.</em></p>
+<p align="center"><em>Left: raw talking-head take. Right: <code>clipyk produce</code> output with behind-speaker RVM alpha matting, an X post card with animated highlight sweep, dimensional benchmark chart, linked YouTube video thumbnail card, and word-timed captions. Full MP4: <a href="./docs/site/assets/demo.mp4"><code>docs/site/assets/demo.mp4</code></a>.</em></p>
 
-A local-first CLI (`clipyk` / `ve`) and web editor that turns talking-head takes and screen recordings into finished videos. It cuts silence and filler words, builds word-timed kinetic captions, frames on the measured face, plans 18 Zod-typed scene components from the transcript, renders 3D isometric diagrams and `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
+A local-first CLI (`clipyk` / `ve`) and web editor that turns talking-head takes and screen recordings into finished videos. It cuts silence and filler words, builds word-timed kinetic captions, frames on the measured face, plans 26 Zod-typed scene components from the transcript, renders 3D isometric diagrams and `.motion` graphics with procedural SFX, and redacts exposed secrets and PII via OCR.
 
 Transcription runs locally via `whisper.cpp` (or opt-in remote Whisper / Groq). Rendering runs locally without headless Chrome using FFmpeg, `takumi-js`, `@napi-rs/canvas`, `@chenglou/pretext`, and `@napi-rs/webcodecs`. Network calls happen only when you opt into LLM planning or self-hosted [Postiz](https://postiz.com) publishing. Defaults to `9:16` vertical, or `16:9` / `original` with `--aspect`.
 

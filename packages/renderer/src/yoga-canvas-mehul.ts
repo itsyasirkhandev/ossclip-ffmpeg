@@ -21,6 +21,38 @@ import {
   resolveToneColor,
 } from "./yoga-canvas-mehul-shared";
 
+function drawXLogoMark(ctx: SKRSContext2D, rightX: number, topY: number, size: number): void {
+  ctx.save();
+  ctx.translate(rightX - size, topY);
+  const s = size / 24;
+  ctx.scale(s, s);
+  ctx.fillStyle = "#E7E9EA";
+  ctx.beginPath();
+  ctx.moveTo(18.244, 2.25);
+  ctx.lineTo(21.552, 2.25);
+  ctx.lineTo(14.325, 10.51);
+  ctx.lineTo(22.827, 21.75);
+  ctx.lineTo(16.17, 21.75);
+  ctx.lineTo(10.956, 14.933);
+  ctx.lineTo(4.99, 21.75);
+  ctx.lineTo(1.68, 21.75);
+  ctx.lineTo(9.41, 12.915);
+  ctx.lineTo(1.254, 2.25);
+  ctx.lineTo(8.08, 2.25);
+  ctx.lineTo(12.793, 8.481);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#0D111A";
+  ctx.beginPath();
+  ctx.moveTo(17.083, 19.77);
+  ctx.lineTo(18.916, 19.77);
+  ctx.lineTo(7.084, 4.126);
+  ctx.lineTo(5.117, 4.126);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
 function drawSocialHeader(
   ctx: SKRSContext2D,
   opts: {
@@ -164,11 +196,12 @@ export function drawSocialPostCard({
 
   beginCardEntrance(ctx, progress, 24);
   drawElevatedCard(ctx, cardX, 16, cardW, cardH, 22, {
-    fill: "#10141F",
-    stroke: "#262F42",
+    fill: "#0D111A",
+    stroke: "#2F3542",
     strokeWidth: 1.5,
   });
   drawSocialHeader(ctx, { cardX, pad, author, handle, verified, displayFamily, monoFamily, theme });
+  drawXLogoMark(ctx, cardX + cardW - pad, 16 + pad + 6, 30);
 
   const bodyStartY = 16 + pad + headerH + 34;
   const hl = highlightPhrase

@@ -1,4 +1,4 @@
-import type { SKRSContext2D } from "@napi-rs/canvas";
+import type { Image, SKRSContext2D } from "@napi-rs/canvas";
 import { asArray, asRecord, asString } from "./ffmpeg-scene-svg-utils";
 import type { YogaCanvasRenderContext } from "./yoga-canvas-cards";
 import {
@@ -289,6 +289,37 @@ export function drawIdeWalkthrough({
   return cardH + 28;
 }
 
+function drawThumbnailCover(
+  ctx: SKRSContext2D,
+  image: Image,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  radius: number,
+): void {
+  const imgW = image.width || 1;
+  const imgH = image.height || 1;
+  const scale = Math.max(w / imgW, h / imgH);
+  const drawW = imgW * scale;
+  const drawH = imgH * scale;
+  const dx = x + (w - drawW) / 2;
+  const dy = y + (h - drawH) / 2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.clip();
+  ctx.drawImage(image, dx, dy, drawW, drawH);
+  const scrim = ctx.createLinearGradient(x, y + h * 0.42, x, y + h);
+  scrim.addColorStop(0, "rgba(8, 11, 18, 0.05)");
+  scrim.addColorStop(0.6, "rgba(8, 11, 18, 0.65)");
+  scrim.addColorStop(1, "rgba(8, 11, 18, 0.92)");
+  ctx.fillStyle = scrim;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
+}
+
 /**
  * 6. LinkedVideoCard — YouTube player preview + chapter list + Full video pill + curved pointer arrow.
  */
@@ -298,6 +329,7 @@ export function drawLinkedVideoCard({
   theme,
   width,
   progress,
+  image,
 }: YogaCanvasRenderContext): number {
   const { displayFamily, monoFamily } = resolveCanvasFonts(theme);
   const title = asString(props.title) || "Full Deep-Dive Video";
@@ -317,7 +349,7 @@ export function drawLinkedVideoCard({
 
   const cardX = 20;
   const cardW = Math.max(240, width - cardX * 2);
-  const thumbH = Math.round(cardW * 0.42);
+  const thumbH = Math.round(cardW * (image ? 0.52 : 0.42));
 
   beginCardEntrance(ctx, progress, 18);
   drawElevatedCard(ctx, cardX, 16, cardW, thumbH, 20, {
@@ -325,6 +357,13 @@ export function drawLinkedVideoCard({
     stroke: "#283246",
     strokeWidth: 1.5,
   });
+  if (image) {
+    drawThumbnailCover(ctx, image, cardX, 16, cardW, thumbH, 20);
+    drawRoundedRect(ctx, cardX, 16, cardW, thumbH, 20, {
+      stroke: "#364156",
+      strokeWidth: 1.5,
+    });
+  }
 
   const playW = 86;
   const playH = 60;

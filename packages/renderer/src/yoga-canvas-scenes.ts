@@ -151,7 +151,9 @@ async function prepareSceneRenderContext(
   const canvas = createCanvas(geo.slotW, geo.slotH);
   const ctx = canvas.getContext("2d");
   const measureCtx = createMeasureContext();
-  const image = await loadOptionalImage(screenshotDataUri);
+  const thumbSrc =
+    typeof cue.props?.thumbnailSrc === "string" ? cue.props.thumbnailSrc : undefined;
+  const image = await loadOptionalImage(screenshotDataUri ?? thumbSrc);
   return { geo, canvas, ctx, measureCtx, image };
 }
 
