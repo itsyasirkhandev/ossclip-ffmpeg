@@ -3,10 +3,12 @@ import { basename, dirname, extname, join, resolve } from "node:path";
 import { parseMotionDsl, type MotionScene } from "@clipyk/core";
 import {
   encodeMonoWav16,
+  inspectMotionScene,
   rasterizeMotionPng,
   renderMotionContactSheetPng,
   renderMotionVideo,
   synthesizeMotionSfx,
+  type AnimationMapReport,
 } from "@clipyk/renderer";
 
 export interface MotionCheckResult {
@@ -51,6 +53,11 @@ export async function runMotionCheck(specPath: string): Promise<MotionCheckResul
     fps: parsed.scene.header.fps,
     duration: parsed.scene.header.duration,
   };
+}
+
+export async function runMotionInspect(specPath: string): Promise<AnimationMapReport> {
+  const scene = await loadMotionScene(specPath);
+  return inspectMotionScene(scene);
 }
 
 export async function runMotionStill(
