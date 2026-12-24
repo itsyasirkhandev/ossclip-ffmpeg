@@ -89,8 +89,21 @@ jobs:
           TAG_VER="${GITHUB_REF_NAME#v}"
           for pkg in @clipyk-cli/core @clipyk-cli/scenes @clipyk-cli/renderer clipyk; do
             echo "checking ${pkg}@${TAG_VER}…"
-            got="$(npm view "${pkg}@${TAG_VER}" version)"
-            test "$got" = "$TAG_VER"
+            found=0
+            for attempt in $(seq 1 18); do
+              got="$(npm view "${pkg}@${TAG_VER}" version 2>/dev/null || true)"
+              if [ "$got" = "$TAG_VER" ]; then
+                echo "✓ ${pkg}@${TAG_VER} is live on npm"
+                found=1
+                break
+              fi
+              echo "  waiting for npm propagation (${attempt}/18)…"
+              sleep 10
+            done
+            if [ "$found" -ne 1 ]; then
+              echo "::error::Timed out waiting for ${pkg}@${TAG_VER} on npm"
+              exit 1
+            fi
           done
 
       - name: Create GitHub release
