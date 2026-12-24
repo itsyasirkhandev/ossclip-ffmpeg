@@ -1,4 +1,5 @@
 import type {
+  AgentCliName,
   AudioEnhancePreset,
   CaptionThemeId,
   CleanupLevel,
@@ -73,6 +74,10 @@ export interface ProduceOptions {
   produce?: boolean;
   intent?: string;
   provider?: ProviderName;
+  /** Delegate the full editorial + AI graphics + render workflow to a coding CLI agent. */
+  agent?: AgentCliName;
+  /** Stage the coding-CLI brief & prompt without spawning the agent process. */
+  agentPromptOnly?: boolean;
   llmModel?: string;
   /** Model for mechanical calls; "same" sends everything to the main model. */
   llmFastModel?: string;

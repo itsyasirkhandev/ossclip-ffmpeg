@@ -23,7 +23,7 @@ bun run ve --help           # run the `ve` CLI from source (alias: `bun run clip
 First-time sandbox setup: run `bash ./scripts/agent-setup.sh` (or `bun run setup:agent`) to install dependencies cleanly, install `~/.local/bin/ve` & `~/.local/bin/clipyk` wrappers, and run `ve doctor`.
 
 - **Video Production Intake & Workflow Skill:** Whenever a user uploads a video or asks to edit/produce a video, read [`.agents/skills/produce-video/SKILL.md`](./.agents/skills/produce-video/SKILL.md) first so you acquire the video (defaulting to direct upload and asking for a direct remote URL via the interactive user input tool if upload constraints apply), inspect the media silently, and present **all** interactive CLI wizard options (Audio Workflow, Shape, Resolution, Pacing/Cuts, Graphics, Groq vs. Local Transcription, all 5 Extras categories, and Launch Mode) via the interactive user input tool.
-- Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide and flag/schema mapping. Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
+- Read [`docs/agent-workflow.md`](./docs/agent-workflow.md) for the complete `--no-llm` agent-as-the-LLM guide, coding-CLI `--agent [auto|antigravity|claude-code|codex|gemini-cli]` handoff mode, and flag/schema mapping. Read [`docs/cli-commands.md`](./docs/cli-commands.md) for full flag reference.
 
 The CLI handles every **deterministic** media step with zero internal LLM calls (`--no-llm`), while the AI agent handles **editorial taste**:
 

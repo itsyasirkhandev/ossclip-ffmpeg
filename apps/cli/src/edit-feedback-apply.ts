@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { z } from "zod/v4";
 import {
+  LlmEffortSchema,
   OverrideDocSchema,
   applyFeedbackWithProvider,
   createTieredProvider,
@@ -24,8 +24,6 @@ import type { ChunkRenderWorker } from "./edit-chunk-worker";
 import type { SendFn } from "./edit-http";
 import { binOnPath } from "./llm-detect";
 import { lastFlagValue } from "./thumbnail-panel";
-
-const LlmEffortSchema = z.enum(["low", "medium", "high"]);
 
 async function readOptionalJson(filePath: string): Promise<unknown> {
   if (!existsSync(filePath)) return null;

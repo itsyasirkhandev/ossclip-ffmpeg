@@ -1,3 +1,4 @@
+import type { LlmEffort } from "@clipyk/core";
 /**
  * What command.json must record: the argv of the parse that ACTUALLY ran
  * (§129).
@@ -51,7 +52,7 @@ export function consumeReplayArgv(): string[] | null {
 export interface RecordedProducePins {
   llm?: string;
   /** The RESOLVED §143 effort — flag or valid config, never a raw config string. */
-  llmEffort?: "low" | "medium" | "high";
+  llmEffort?: LlmEffort;
   clipWindow?: string;
   watermark?: boolean;
   /** The RESOLVED cover-overlay switch — config-dependent, so pinned both ways. */

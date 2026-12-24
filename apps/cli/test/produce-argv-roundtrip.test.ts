@@ -403,3 +403,26 @@ describe("wizard argv survives the real commander parse", () => {
     expect(audioWorkflowOptions(true).map((o) => o.value)).toEqual(["extract", "already", "sync"]);
   });
 });
+
+describe("coding-CLI agent and codex-cli roundtrip", () => {
+  it("parses --agent, --llm codex-cli, and --llm-effort xhigh through the real program", async () => {
+    const opts = await parse(
+      produceArgv(
+        answers({
+          graphics: true,
+          intent: "system design",
+          extras: {
+            agent: "codex",
+            llm: "codex-cli",
+            llmModel: "gpt-6.2-sol",
+            llmEffort: "xhigh",
+          },
+        }),
+      ),
+    );
+    expect(opts.agent).toBe("codex");
+    expect(opts.llm).toBe("codex-cli");
+    expect(opts.llmModel).toBe("gpt-6.2-sol");
+    expect(opts.llmEffort).toBe("xhigh");
+  });
+});

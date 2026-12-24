@@ -52,6 +52,8 @@ export function detectionLine(name: ProviderName): string {
       return "▸ agy CLI found — using Google Antigravity (subscription auth)";
     case "claude-cli":
       return "▸ using the Claude Code CLI (subscription auth)";
+    case "codex-cli":
+      return "▸ codex CLI found — using OpenAI Codex CLI (subscription auth)";
     case "gemini":
       return "▸ GEMINI_API_KEY found — using the Gemini API";
     case "claude":

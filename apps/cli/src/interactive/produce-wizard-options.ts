@@ -185,9 +185,15 @@ const EXTRAS = [
 
   // Engine
   {
+    value: "agent",
+    category: "Engine",
+    label: "Run full workflow in your coding CLI (Antigravity, Claude Code, Codex, Gemini CLI)",
+    hint: "--agent · uses your subscription's latest model + custom AI graphics",
+  },
+  {
     value: "llm",
     category: "Engine",
-    label: "Choose the LLM provider",
+    label: "Choose the LLM provider & model",
     hint: "--llm",
   },
 ] as const;

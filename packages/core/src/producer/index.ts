@@ -5,6 +5,7 @@ import type { ZoomRegion } from "../zoom-regions";
 import { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 import { AntigravityProvider, type LlmEffort } from "./antigravity";
 import { ClaudeCliProvider } from "./claude-cli";
+import { CodexCliProvider } from "./codex-cli";
 import { GeminiProvider, DEFAULT_GEMINI_MODEL } from "./gemini";
 import { MockProvider } from "./mock";
 import { TieredProvider } from "./tiered";
@@ -37,6 +38,7 @@ export * from "./llm-sessions";
 export * from "./proxy-video";
 export * from "./feedback-apply";
 export * from "./director-context";
+export * from "./model-discovery";
 export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // AGY_PRINT_TIMEOUT is public because the CLI SAYS it: a slow agy call looks
 // identical to a working one on screen, so the spinner names the budget it is
@@ -44,6 +46,7 @@ export { AnthropicProvider, DEFAULT_CLAUDE_MODEL } from "./anthropic";
 // rather than restated in the CLI so the number cannot drift from the flag.
 export { AntigravityProvider, AGY_PRINT_TIMEOUT, type LlmEffort } from "./antigravity";
 export { ClaudeCliProvider } from "./claude-cli";
+export { CodexCliProvider, buildCodexExecArgs } from "./codex-cli";
 export {
   GeminiProvider,
   GeminiRateLimitError,
@@ -70,8 +73,11 @@ export function createProvider(
     case "claude":
       return new AnthropicProvider(model ?? DEFAULT_CLAUDE_MODEL);
     case "claude-cli":
-      // Rides the Claude Code subscription (Pro/Max) — no API key involved.
+      // Rides the Claude Code subscription (Pro/Max/Ultra) — no API key involved.
       return new ClaudeCliProvider(model);
+    case "codex-cli":
+      // Rides the ChatGPT / Codex CLI subscription — no API key involved.
+      return new CodexCliProvider(model, undefined, { effort: opts.effort });
     case "gemini":
       return new GeminiProvider(model ?? DEFAULT_GEMINI_MODEL, undefined, undefined, {
         effort: opts.effort,
@@ -99,14 +105,14 @@ export function createProvider(
  * code has never heard of, that flag is the whole interface.
  */
 export const DEFAULT_FAST_MODEL: Partial<Record<ProviderName, string>> = {
-  claude: "claude-haiku-4-5-20251001",
-  "claude-cli": "claude-haiku-4-5-20251001",
+  claude: "claude-haiku-5-5",
+  // Floating alias so Claude Code always resolves the latest Haiku on the user's plan.
+  "claude-cli": "haiku",
+  "codex-cli": "gpt-6-luna",
   gemini: "gemini-3.5-flash-lite",
-  // Gemini 4 Hydrogen (Low) is the active fast tier offered by `agy models`
-  // (replacing the retired gemini-3.7-flash-low). Matches nothing in
-  // DEFAULT_PRICING so unpriced subscription calls stay reported as cost
-  // unknown rather than guessed.
-  antigravity: "gemini-4-hydrogen-low",
+  // Antigravity omits a hardcoded fast model by default so `agy` uses the
+  // user's active subscription default (Free/Trial Helium vs Paid Pro/Ultra Neon)
+  // unless --llm-fast-model is explicitly supplied.
 };
 
 export interface TieringOptions {
@@ -145,13 +151,14 @@ export interface TieringOptions {
  * `usage` stays a plain log and nothing wraps for no reason.
  */
 export function createTieredProvider(name: ProviderName, opts: TieringOptions = {}): LlmProvider {
-  // The §143 effort knob rides the editorial call only — see TieringOptions.
-  const agyModel = process.env.CLIPYK_AGY_MODEL ?? "gemini-4-hydrogen-low";
+  // Let Antigravity inherit the user's active subscription default unless
+  // explicitly pinned via --llm-model or CLIPYK_AGY_MODEL.
+  const agyModel = process.env.CLIPYK_AGY_MODEL;
   let editorial = createProvider(
     name,
     opts.model ?? (name === "antigravity" ? agyModel : undefined),
     {
-      effort: opts.effort ?? (name === "antigravity" ? "low" : undefined),
+      effort: opts.effort,
       onFallback: opts.onFallback,
     },
   );
@@ -198,6 +205,7 @@ export function defaultProviderName(
 ): ProviderName {
   if (hasBin(env.CLIPYK_AGY_BIN ?? "agy")) return "antigravity";
   if (hasBin(env.CLIPYK_CLAUDE_BIN ?? "claude")) return "claude-cli";
+  if (hasBin(env.CLIPYK_CODEX_BIN ?? "codex")) return "codex-cli";
   if (env.GEMINI_API_KEY) return "gemini";
   if (env.ANTHROPIC_API_KEY) return "claude";
   return "claude-cli";
@@ -220,6 +228,7 @@ export function fallbackProviderName(
 ): ProviderName | undefined {
   if (primary !== "antigravity") return undefined;
   if (hasBin(env.CLIPYK_CLAUDE_BIN ?? "claude")) return "claude-cli";
+  if (hasBin(env.CLIPYK_CODEX_BIN ?? "codex")) return "codex-cli";
   if (env.GEMINI_API_KEY) return "gemini";
   return undefined;
 }

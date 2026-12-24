@@ -3,7 +3,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { LlmCompleteRequest, LlmProvider } from "./provider";
 import type { LlmUsage } from "./usage";
 
-export const DEFAULT_CLAUDE_MODEL = "claude-opus-5";
+export const DEFAULT_CLAUDE_MODEL = "claude-opus-5-5";
 
 interface AnthropicUsagePayload {
   input_tokens: number;

@@ -36,7 +36,7 @@ Once the video is on disk, inspect it silently in the sandbox before presenting 
 Open with a **1-line summary** of what you detected (for example: *"I see a 3m 40s 16:9 4K screen recording with mic audio"*).
 
 - **Always use the interactive user input tool** (`ask_question` with clickable single-select and multi-select options) so the user can pick every option without typing long replies. Batch 2–3 questions per call (respecting tool limits such as max 5 options per question) so every CLI wizard step and category is presented cleanly without skipping or hiding options. Fall back to a compact numbered list only if no interactive input tool is available.
-- **Show all CLI options**: Present every step and every agent-applicable option from the interactive CLI wizard (only omitting `--llm` since you are the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes just like `extrasFor()` in `produce-wizard-options.ts`).
+- **Show all CLI options**: Present every step and every agent-applicable option from the interactive CLI wizard (only omitting `--llm` and `--agent` since you are already the coding agent acting as the LLM, and gating `graphicsClip`, `sfx`, and `screenTaste` on Graphics = Yes just like `extrasFor()` in `produce-wizard-options.ts`).
 - **Translate every flag into a creator outcome** and mark your recommended default where helpful.
 
 ### Stage 1 — Audio Workflow, Shape, Resolution, Pacing, Graphics & Transcription

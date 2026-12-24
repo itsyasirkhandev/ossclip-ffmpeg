@@ -154,6 +154,11 @@ export function buildProgram(): Command {
       }
       if (envFiles.length > 0) console.log(`▸ env: ${envFiles.join(", ")}`);
       const { produceOpts, render, openEditor, aspect } = parseProduceCommandOpts(opts, command);
+      if (produceOpts.agent !== undefined) {
+        const { runCodingAgentWorkflow } = await import("./agent-runner");
+        await runCodingAgentWorkflow(input, produceOpts);
+        return;
+      }
       const startedMs = Date.now();
       try {
         const result = await produce(input, produceOpts);

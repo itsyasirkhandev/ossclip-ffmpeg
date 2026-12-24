@@ -18,14 +18,15 @@ import {
 import { extractJsonObject } from "./claude-cli";
 import { agyStoreDir, deleteAgyConversations, keepLlmSessions } from "./llm-sessions";
 import { attemptFactsLine } from "./failure";
-import type { LlmCompleteRequest, LlmProvider } from "./provider";
+import type { LlmCompleteRequest, LlmEffort, LlmProvider } from "./provider";
 import { estimateTokens, type LlmUsage } from "./usage";
 
 export const AGY_PRINT_TIMEOUT = "90s";
 
 const MAX_AGY_PROMPT_BYTES = 700_000;
 const AGY_AUTH_PATTERN = /authentication|not logged in|login/i;
-const AGY_MODEL_PATTERN = /unknown model|invalid model/i;
+const AGY_MODEL_PATTERN =
+  /unknown model|invalid model|not included with your current plan|available on paid/i;
 
 function stripAbsorbableCaps(schema: unknown): unknown {
   if (Array.isArray(schema)) return schema.map(stripAbsorbableCaps);
@@ -39,7 +40,7 @@ function stripAbsorbableCaps(schema: unknown): unknown {
   return schema;
 }
 
-export type LlmEffort = "low" | "medium" | "high";
+export type { LlmEffort } from "./provider";
 
 function buildAgyArgs(
   prompt: string | undefined,

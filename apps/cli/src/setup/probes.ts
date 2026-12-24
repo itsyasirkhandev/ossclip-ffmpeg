@@ -26,6 +26,9 @@ export async function detectLlmProvider(
   if (await binRuns(env.CLIPYK_CLAUDE_BIN ?? "claude", "--version")) {
     return "claude-cli (logged-in Claude Code)";
   }
+  if (await binRuns(env.CLIPYK_CODEX_BIN ?? "codex", "--version")) {
+    return "codex-cli (logged-in OpenAI Codex CLI)";
+  }
   if (env.GEMINI_API_KEY) return "gemini (GEMINI_API_KEY is set)";
   if (env.ANTHROPIC_API_KEY) return "claude (ANTHROPIC_API_KEY is set)";
   return null;
