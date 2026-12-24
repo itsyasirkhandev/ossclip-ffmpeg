@@ -127,11 +127,17 @@ function commitElementDragPatch(
   drag: { dx: number; dy: number },
   scale: number,
 ): void {
+  if (drag.dx === 0 && drag.dy === 0) return;
   const prior = ctx.edits.doc.scenes[sel.sceneId]?.elements[sel.elementId];
   ctx.edits.patchElement(sel.sceneId, sel.elementId, {
     dx: round1((prior?.dx ?? 0) + drag.dx * scale),
     dy: round1((prior?.dy ?? 0) + drag.dy * scale),
   });
+}
+
+function resetElementDragPreview(ctx: ElementDragListenersCtx): void {
+  ctx.setDragOffset({ dx: 0, dy: 0 });
+  if (ctx.onElementPreview) ctx.onElementPreview(null);
 }
 
 export function finishElementDragUp(
@@ -143,15 +149,8 @@ export function finishElementDragUp(
   ctx.dragRef.current = null;
   cancelRafSlot(ctx.elementRafRef);
   ctx.setElDragging(false);
-  if (!drag || !sel?.elementId) return;
-  if (drag.dx !== 0 || drag.dy !== 0) {
-    commitElementDragPatch(
-      ctx,
-      { sceneId: sel.sceneId, elementId: sel.elementId },
-      drag,
-      pageToComposition(),
-    );
-  }
-  ctx.setDragOffset({ dx: 0, dy: 0 });
-  ctx.onElementPreview?.(null);
+  const elementId = sel?.elementId;
+  if (!drag || !elementId) return;
+  commitElementDragPatch(ctx, { sceneId: sel.sceneId, elementId }, drag, pageToComposition());
+  resetElementDragPreview(ctx);
 }

@@ -107,6 +107,18 @@ export function findRedactionAt(
   return null;
 }
 
+const BOX_HANDLE_DELTAS: Readonly<Record<BoxHandle, readonly [number, number, number, number]>> = {
+  move: [1, 1, 0, 0],
+  nw: [1, 1, -1, -1],
+  n: [0, 1, 0, -1],
+  ne: [0, 1, 1, -1],
+  e: [0, 0, 1, 0],
+  se: [0, 0, 1, 1],
+  s: [0, 0, 0, 1],
+  sw: [1, 0, -1, 1],
+  w: [1, 0, -1, 0],
+};
+
 /** One resize/move step, in frame fractions. */
 export function applyBoxHandle(
   start: GraphicRect,
@@ -114,23 +126,13 @@ export function applyBoxHandle(
   fdx: number,
   fdy: number,
 ): GraphicRect {
-  const r = { ...start };
-  if (handle === "move") {
-    r.x += fdx;
-    r.y += fdy;
-    return r;
-  }
-  if (handle.includes("w")) {
-    r.x += fdx;
-    r.w -= fdx;
-  }
-  if (handle.includes("e")) r.w += fdx;
-  if (handle.includes("n")) {
-    r.y += fdy;
-    r.h -= fdy;
-  }
-  if (handle.includes("s")) r.h += fdy;
-  return r;
+  const [mx, my, mw, mh] = BOX_HANDLE_DELTAS[handle];
+  return {
+    x: start.x + mx * fdx,
+    y: start.y + my * fdy,
+    w: start.w + mw * fdx,
+    h: start.h + mh * fdy,
+  };
 }
 
 /**

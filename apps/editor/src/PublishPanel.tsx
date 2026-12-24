@@ -77,6 +77,30 @@ interface PublishNetworkCommonProps {
   onToggleNotes: () => void;
 }
 
+const PublishMixedNotice: React.FC<{ network: string; mixed: boolean }> = ({ network, mixed }) =>
+  mixed ? (
+    <div data-testid={`publish-mixed-${network}`} style={{ ...subtitle, marginBottom: 6 }}>
+      These channels had different captions. Editing here sets one for every channel you pick in
+      this group.
+    </div>
+  ) : null;
+
+const PublishCaptionCounter: React.FC<{
+  network: string;
+  length: number;
+  cap: number;
+  pickedCount: number;
+}> = ({ network, length, cap, pickedCount }) => {
+  const overCapStyle = length > cap ? { color: "#FF5C5C" } : {};
+  const suffix = pickedCount > 1 ? ` · posts to ${pickedCount} channels` : "";
+  return (
+    <div data-testid={`publish-count-${network}`} style={{ ...counterText, ...overCapStyle }}>
+      {length} / {cap}
+      {suffix}
+    </div>
+  );
+};
+
 const PublishNetworkBody: React.FC<
   PublishNetworkCommonProps & {
     group: NetworkGroup;
@@ -87,18 +111,9 @@ const PublishNetworkBody: React.FC<
   }
 > = (props) => {
   const { group, ids, pickedCount, text, cap } = props;
-  const overCapStyle = text.length > cap ? { color: "#FF5C5C" } : {};
   return (
     <>
-      {group.mixed ? (
-        <div
-          data-testid={`publish-mixed-${group.network}`}
-          style={{ ...subtitle, marginBottom: 6 }}
-        >
-          These channels had different captions. Editing here sets one for every channel you pick in
-          this group.
-        </div>
-      ) : null}
+      <PublishMixedNotice network={group.network} mixed={group.mixed} />
       <textarea
         data-testid={`publish-caption-${group.network}`}
         aria-label={`${group.network} caption`}
@@ -107,13 +122,12 @@ const PublishNetworkBody: React.FC<
         onChange={(e) => props.onCaptionChange(ids, e.target.value)}
         style={captionArea}
       />
-      <div
-        data-testid={`publish-count-${group.network}`}
-        style={{ ...counterText, ...overCapStyle }}
-      >
-        {text.length} / {cap}
-        {pickedCount > 1 ? ` · posts to ${pickedCount} channels` : ""}
-      </div>
+      <PublishCaptionCounter
+        network={group.network}
+        length={text.length}
+        cap={cap}
+        pickedCount={pickedCount}
+      />
       {group.network === "youtube" ? (
         <PublishYoutubePrivacyField
           youtubePrivacy={props.youtubePrivacy}
