@@ -2,9 +2,7 @@ import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   parseRelightConfig,
@@ -12,34 +10,17 @@ import {
   type RelightConfig,
   type ResolvedRelightConfig,
 } from "@clipyk/core/browser";
+import { resolveCoreAssetScript, resolveRvmModelPath } from "./ffmpeg-matte";
 
 const execFileAsync = promisify(execFile);
 
 const RVM_MODEL_FILENAME = "rvm_mobilenetv3_fp32.onnx";
 const RELIGHT_SCRIPT_FILENAME = "rvm_relight.py";
 
-export function resolveRelightModelPath(): string | null {
-  const customDir = process.env.CLIPYK_MODEL_DIR;
-  const candidates = [
-    ...(customDir ? [join(customDir, RVM_MODEL_FILENAME)] : []),
-    join(homedir(), ".clipyk", "models", RVM_MODEL_FILENAME),
-  ];
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return null;
-}
+export const resolveRelightModelPath = resolveRvmModelPath;
 
 export function resolveRelightScriptPath(): string | null {
-  const here = dirname(fileURLToPath(import.meta.url));
-  const candidates = [
-    join(here, "..", "..", "core", "assets", RELIGHT_SCRIPT_FILENAME),
-    join(here, "..", "assets", RELIGHT_SCRIPT_FILENAME),
-  ];
-  for (const p of candidates) {
-    if (existsSync(p)) return p;
-  }
-  return null;
+  return resolveCoreAssetScript(RELIGHT_SCRIPT_FILENAME);
 }
 
 export function computeRelightCacheKey(params: {
