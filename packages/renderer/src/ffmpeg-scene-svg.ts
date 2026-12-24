@@ -523,6 +523,14 @@ const COMPONENT_RENDERERS: Readonly<Record<SceneComponentId, ComponentRenderer>>
   SplitCompare: renderSplitCompare,
   AnnotationSpotlight: renderAnnotationSpotlight,
   MetricChart: renderMetricChart,
+  SocialPostCard: ({ height }) => ({ body: "", height }),
+  BrowserDocCard: ({ height }) => ({ body: "", height }),
+  RadialGauge: ({ height }) => ({ body: "", height }),
+  LinkedVideoCard: ({ height }) => ({ body: "", height }),
+  IdeWalkthrough: ({ height }) => ({ body: "", height }),
+  FeatureMatrix: ({ height }) => ({ body: "", height }),
+  KineticHeadline: ({ height }) => ({ body: "", height }),
+  PodiumCompare: ({ height }) => ({ body: "", height }),
 };
 
 export function renderSceneGraphicSvg(

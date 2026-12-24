@@ -24,6 +24,14 @@ const DEFAULT_SFX_BY_COMPONENT: Record<SceneComponentId, SfxMatchSuggestion> = {
   SplitCompare: { soundId: "whoosh-soft", gain: 0.65 },
   AnnotationSpotlight: { soundId: "pop", gain: 0.65 },
   MetricChart: { soundId: "ding", gain: 0.65 },
+  SocialPostCard: { soundId: "pop", gain: 0.65 },
+  BrowserDocCard: { soundId: "whoosh-soft", gain: 0.6 },
+  RadialGauge: { soundId: "ding", gain: 0.65 },
+  LinkedVideoCard: { soundId: "pop", gain: 0.65 },
+  IdeWalkthrough: { soundId: "click", gain: 0.6 },
+  FeatureMatrix: { soundId: "ding", gain: 0.65 },
+  KineticHeadline: { soundId: "whoosh-fast", gain: 0.7 },
+  PodiumCompare: { soundId: "ding", gain: 0.65 },
 };
 
 const FALLBACK_SOUND_ORDER = ["pop", "ding", "click", "whoosh-soft", "whoosh-fast"] as const;

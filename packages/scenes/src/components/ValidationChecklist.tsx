@@ -2,7 +2,7 @@ import React from "react";
 import { z } from "zod/v4";
 import { ValidationChecklistProps, withStableKeys, type Theme } from "@clipyk/core/browser";
 import { pop, rise, staggerFrames, useEnter } from "../anim";
-import { editStyle, type ElementEdits, type FittedSceneProps } from "../editable";
+import { editStyle, fitFontSize, type ElementEdits, type FittedSceneProps } from "../editable";
 
 type ItemState = "check" | "cross" | "pending";
 
@@ -18,18 +18,6 @@ const STATE_COLOR: Record<ItemState, (t: Theme) => string> = {
   pending: (t) => t.muted,
 };
 
-function fittedFontSize(
-  text: string,
-  maxW: number,
-  baseFont: number,
-  minFont: number,
-  charRatio: number,
-): number {
-  const rawW = Math.max(1, text.trim().length * baseFont * charRatio);
-  if (rawW <= maxW) return baseFont;
-  return Math.max(minFont, Math.floor((baseFont * maxW) / rawW));
-}
-
 const ChecklistRow: React.FC<{
   text: string;
   state: ItemState;
@@ -41,7 +29,7 @@ const ChecklistRow: React.FC<{
   const editId = `item-${index}`;
   const p = useEnter(staggerFrames(index, 4));
   const color = STATE_COLOR[state](theme);
-  const itemFont = fittedFontSize(text, maxTextW, 32, 18, 0.62);
+  const itemFont = fitFontSize(text, maxTextW, 32, 18, 0.62);
 
   return (
     <div
@@ -100,7 +88,7 @@ export const ValidationChecklist: React.FC<
   const statusText = props.status?.trim() ?? "";
   const pillW = statusText ? Math.max(100, statusText.length * 22 * 0.62 + 28) : 0;
   const titleMaxW = Math.max(80, cardW - 72 - (statusText ? pillW + 18 : 0));
-  const titleFont = fittedFontSize(props.title.toUpperCase(), titleMaxW, 34, 16, 0.71);
+  const titleFont = fitFontSize(props.title.toUpperCase(), titleMaxW, 34, 16, 0.71);
   const rowMaxTextW = Math.max(80, cardW - 72 - 100);
 
   return (

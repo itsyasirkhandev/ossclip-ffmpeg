@@ -215,6 +215,22 @@ function fillAndStroke(s: DrawState, defaultFill: string, defaultStroke: string)
   }
 }
 
+function traceArcPath(
+  s: DrawState,
+  defaultRadius: number,
+  startAngle: number,
+  endAngle: number,
+): void {
+  s.ctx.beginPath();
+  s.ctx.arc(
+    propVal(s, "x", 0),
+    propVal(s, "y", 0),
+    Math.max(0, propVal(s, "r", defaultRadius)),
+    startAngle,
+    endAngle,
+  );
+}
+
 const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => void>> = {
   text: drawTextElement,
   rect: (s) => {
@@ -233,14 +249,7 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
     fillAndStroke(s, s.theme.cardBg, s.theme.accent);
   },
   circle: (s) => {
-    s.ctx.beginPath();
-    s.ctx.arc(
-      propVal(s, "x", 0),
-      propVal(s, "y", 0),
-      Math.max(0, propVal(s, "r", 50)),
-      0,
-      Math.PI * 2,
-    );
+    traceArcPath(s, 50, 0, Math.PI * 2);
     fillAndStroke(s, s.theme.accent, s.theme.fg);
   },
   ring: (s) => {
@@ -248,14 +257,7 @@ const ELEMENT_HANDLERS: Readonly<Record<MotionElementKind, (s: DrawState) => voi
     s.ctx.strokeStyle = resolveColor(s.el.fill ?? s.el.stroke, s.theme, s.theme.accent);
     s.ctx.lineWidth = propVal(s, "width", 8);
     s.ctx.lineCap = "round";
-    s.ctx.beginPath();
-    s.ctx.arc(
-      propVal(s, "x", 0),
-      propVal(s, "y", 0),
-      Math.max(0, propVal(s, "r", 60)),
-      startRad,
-      startRad + (propVal(s, "sweep", 360) * Math.PI) / 180,
-    );
+    traceArcPath(s, 60, startRad, startRad + (propVal(s, "sweep", 360) * Math.PI) / 180);
     s.ctx.stroke();
   },
   line: (s) => {

@@ -362,7 +362,7 @@ async function prepareStageAndMatte(
       fps: dims.fps,
       width: stageW,
       height: stageH,
-      face: props.face,
+      face: props.face ?? undefined,
       ffmpegBin: dims.ffmpegBin,
     }),
   ]);

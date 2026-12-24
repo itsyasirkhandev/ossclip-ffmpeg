@@ -6,7 +6,12 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { FaceCrop, SceneCue, TimeSpan } from "@clipyk/core/browser";
+import type { FaceCrop, SceneCue } from "@clipyk/core/browser";
+
+export interface MatteSpan {
+  start: number;
+  end: number;
+}
 import { DEFAULT_FACE, layoutSlots } from "@clipyk/scenes/geometry";
 
 const execFileAsync = promisify(execFile);
@@ -42,25 +47,27 @@ function resolveRvmScriptPath(): string | null {
   return null;
 }
 
+function isValidBehindCue(c: SceneCue): boolean {
+  return (
+    c.layout === "behind-speaker" &&
+    Number.isFinite(c.startSec) &&
+    Number.isFinite(c.endSec) &&
+    c.endSec > c.startSec
+  );
+}
+
 function collectBehindSpeakerWindows(cues: readonly SceneCue[]): Array<[number, number]> {
-  const raw: Array<[number, number]> = [];
-  for (const c of cues) {
-    if (c.layout !== "behind-speaker") continue;
-    if (!Number.isFinite(c.startSec) || !Number.isFinite(c.endSec) || c.endSec <= c.startSec) {
-      continue;
-    }
-    raw.push([c.startSec, c.endSec]);
-  }
-  if (raw.length === 0) return [];
-  raw.sort((a, b) => a[0] - b[0]);
-  const merged: Array<[number, number]> = [raw[0]!];
-  for (let i = 1; i < raw.length; i++) {
-    const prev = merged[merged.length - 1]!;
-    const cur = raw[i]!;
-    if (cur[0] <= prev[1] + 0.25) {
-      prev[1] = Math.max(prev[1], cur[1]);
+  const sorted: Array<[number, number]> = cues
+    .filter(isValidBehindCue)
+    .map((c): [number, number] => [c.startSec, c.endSec])
+    .toSorted((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of sorted) {
+    const prev = merged[merged.length - 1];
+    if (prev && start <= prev[1] + 0.25) {
+      prev[1] = Math.max(prev[1], end);
     } else {
-      merged.push([cur[0], cur[1]]);
+      merged.push([start, end]);
     }
   }
   return merged;
@@ -69,7 +76,7 @@ function collectBehindSpeakerWindows(cues: readonly SceneCue[]): Array<[number, 
 async function buildAlignedProxy(params: {
   sourcePath: string;
   proxyPath: string;
-  spans: readonly TimeSpan[];
+  spans: readonly MatteSpan[];
   matteW: number;
   matteH: number;
   fps: number;
@@ -152,9 +159,80 @@ async function buildAlignedProxy(params: {
  * Generates or reuses a cached grayscale alpha matte video (`matte.mp4`)
  * aligned 1:1 with the EDL-cut & cropped speaker timeline for `behind-speaker` cues.
  */
+async function hasCachedMatte(mattePath: string, metaPath: string, key: string): Promise<boolean> {
+  if (!existsSync(mattePath) || !existsSync(metaPath)) return false;
+  const cached = await readFile(metaPath, "utf8").catch(() => "");
+  return cached.includes(key);
+}
+
+function computeMatteCacheKey(params: {
+  sourcePath: string;
+  size: number;
+  mtimeMs: number;
+  fps: number;
+  matteW: number;
+  matteH: number;
+  spans: readonly MatteSpan[];
+  windows: Array<[number, number]>;
+}): string {
+  return createHash("sha1")
+    .update(
+      JSON.stringify({
+        src: params.sourcePath,
+        size: params.size,
+        mtimeMs: Math.round(params.mtimeMs),
+        fps: Number(params.fps.toFixed(3)),
+        matteW: params.matteW,
+        matteH: params.matteH,
+        spans: params.spans.map((s) => [Number(s.start.toFixed(3)), Number(s.end.toFixed(3))]),
+        windows: params.windows.map(([s, e]) => [Number(s.toFixed(2)), Number(e.toFixed(2))]),
+      }),
+    )
+    .digest("hex")
+    .slice(0, 12);
+}
+
+async function runRvmMatteScript(opts: {
+  scriptPath: string;
+  proxyPath: string;
+  mattePath: string;
+  modelPath: string;
+  matteW: number;
+  matteH: number;
+  fps: number;
+  ffmpegBin: string;
+  windows: Array<[number, number]>;
+}): Promise<void> {
+  await execFileAsync(
+    "python3",
+    [
+      opts.scriptPath,
+      "--input",
+      opts.proxyPath,
+      "--out",
+      opts.mattePath,
+      "--model",
+      opts.modelPath,
+      "--width",
+      String(opts.matteW),
+      "--height",
+      String(opts.matteH),
+      "--dsr",
+      "0.5",
+      "--fps",
+      String(opts.fps),
+      "--ffmpeg",
+      opts.ffmpegBin,
+      "--windows",
+      JSON.stringify(opts.windows),
+    ],
+    { maxBuffer: 10 * 1024 * 1024 },
+  );
+}
+
 export async function ensureBehindSpeakerMatte(params: {
   sourcePath: string;
-  spans: readonly TimeSpan[];
+  spans: readonly MatteSpan[];
   cues: readonly SceneCue[];
   publicDir: string;
   fps: number;
@@ -164,11 +242,9 @@ export async function ensureBehindSpeakerMatte(params: {
   ffmpegBin?: string;
 }): Promise<MatteResult | null> {
   const windows = collectBehindSpeakerWindows(params.cues);
-  if (windows.length === 0) return null;
-
   const modelPath = resolveModelPath();
   const scriptPath = resolveRvmScriptPath();
-  if (!modelPath || !scriptPath) return null;
+  if (windows.length === 0 || !modelPath || !scriptPath) return null;
 
   const st = await stat(params.sourcePath).catch(() => null);
   if (!st) return null;
@@ -176,21 +252,16 @@ export async function ensureBehindSpeakerMatte(params: {
   const isPortrait = params.height > params.width;
   const matteW = isPortrait ? 540 : 960;
   const matteH = isPortrait ? 960 : 540;
-  const key = createHash("sha1")
-    .update(
-      JSON.stringify({
-        src: params.sourcePath,
-        size: st.size,
-        mtimeMs: Math.round(st.mtimeMs),
-        fps: Number(params.fps.toFixed(3)),
-        matteW,
-        matteH,
-        spans: params.spans.map((s) => [Number(s.start.toFixed(3)), Number(s.end.toFixed(3))]),
-        windows: windows.map(([s, e]) => [Number(s.toFixed(2)), Number(e.toFixed(2))]),
-      }),
-    )
-    .digest("hex")
-    .slice(0, 12);
+  const key = computeMatteCacheKey({
+    sourcePath: params.sourcePath,
+    size: st.size,
+    mtimeMs: st.mtimeMs,
+    fps: params.fps,
+    matteW,
+    matteH,
+    spans: params.spans,
+    windows,
+  });
 
   const matteDir = join(params.publicDir, "matte");
   await mkdir(matteDir, { recursive: true });
@@ -198,11 +269,8 @@ export async function ensureBehindSpeakerMatte(params: {
   const mattePath = join(matteDir, `matte.${key}.mp4`);
   const metaPath = join(matteDir, `matte.${key}.json`);
 
-  if (existsSync(mattePath) && existsSync(metaPath)) {
-    const cached = await readFile(metaPath, "utf8").catch(() => "");
-    if (cached.includes(key)) {
-      return { mattePath, windows };
-    }
+  if (await hasCachedMatte(mattePath, metaPath, key)) {
+    return { mattePath, windows };
   }
 
   const ffmpegBin = params.ffmpegBin ?? "ffmpeg";
@@ -219,31 +287,17 @@ export async function ensureBehindSpeakerMatte(params: {
         ffmpegBin,
       });
     }
-    await execFileAsync(
-      "python3",
-      [
-        scriptPath,
-        "--input",
-        proxyPath,
-        "--out",
-        mattePath,
-        "--model",
-        modelPath,
-        "--width",
-        String(matteW),
-        "--height",
-        String(matteH),
-        "--dsr",
-        "0.5",
-        "--fps",
-        String(params.fps),
-        "--ffmpeg",
-        ffmpegBin,
-        "--windows",
-        JSON.stringify(windows),
-      ],
-      { maxBuffer: 10 * 1024 * 1024 },
-    );
+    await runRvmMatteScript({
+      scriptPath,
+      proxyPath,
+      mattePath,
+      modelPath,
+      matteW,
+      matteH,
+      fps: params.fps,
+      ffmpegBin,
+      windows,
+    });
     await writeFile(
       metaPath,
       JSON.stringify({ key, model: RVM_MODEL_FILENAME, matteW, matteH, windows }, null, 2),

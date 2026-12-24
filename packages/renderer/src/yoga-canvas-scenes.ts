@@ -28,12 +28,8 @@ import {
   drawScreenshotFrame,
   drawTerminalMock,
 } from "./yoga-canvas-diagrams";
-import {
-  drawBrowserDocCard,
-  drawPodiumCompare,
-  drawRadialGauge,
-  drawSocialPostCard,
-} from "./yoga-canvas-mehul";
+import { drawBrowserDocCard, drawRadialGauge, drawSocialPostCard } from "./yoga-canvas-mehul";
+import { drawPodiumCompare } from "./yoga-canvas-mehul-charts";
 import {
   drawFeatureMatrix,
   drawIdeWalkthrough,

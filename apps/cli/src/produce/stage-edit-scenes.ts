@@ -468,16 +468,20 @@ function localScreenshotSrc(holder: { props?: Record<string, unknown> }): string
   return src;
 }
 
+type SrcRejection = {
+  sceneId: string;
+  src: string;
+  reason: "unsafe" | "not-found" | "conflict";
+};
+type SrcCopy = { src: string; from: string; destRel: string };
+type ScenePropHolder = { id: string; component?: string; props?: Record<string, unknown> };
+
 function resolveHolderScreenshotSrc(
-  holder: { id: string; props?: Record<string, unknown> },
+  holder: ScenePropHolder,
   sideDirs: string[],
   renderPublicDirPath: string,
-  srcRejections: Array<{
-    sceneId: string;
-    src: string;
-    reason: "unsafe" | "not-found" | "conflict";
-  }>,
-  srcCopies: Array<{ src: string; from: string; destRel: string }>,
+  srcRejections: SrcRejection[],
+  srcCopies: SrcCopy[],
 ): void {
   const src = localScreenshotSrc(holder);
   if (src === null) return;
@@ -499,75 +503,98 @@ function resolveHolderScreenshotSrc(
   (holder.props as Record<string, unknown>).src = destRel;
 }
 
-function resolveHolderTechBadgeLogo(
-  holder: { id: string; component?: string; props?: Record<string, unknown> },
-  sideDirs: string[],
-  renderPublicDirPath: string,
-  srcRejections: Array<{
-    sceneId: string;
-    src: string;
-    reason: "unsafe" | "not-found" | "conflict";
-  }>,
-  srcCopies: Array<{ src: string; from: string; destRel: string }>,
+function rejectTechBadgeLogo(
+  holder: ScenePropHolder,
+  logoUrl: string,
+  reason: SrcRejection["reason"],
+  message: string,
+  srcRejections: SrcRejection[],
 ): void {
-  if (holder.component !== "TechBadge") return;
-  const raw = holder.props?.logoUrl;
-  if (typeof raw !== "string") return;
-  const logoUrl = raw.trim();
-  if (
+  console.log(`  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" ${message} — falling back to icon`);
+  delete (holder.props as Record<string, unknown>).logoUrl;
+  srcRejections.push({ sceneId: holder.id, src: logoUrl, reason });
+}
+
+function isExternalLogoUrl(logoUrl: string): boolean {
+  return (
     !logoUrl ||
     logoUrl.startsWith("data:") ||
     logoUrl.startsWith("/api/library/file") ||
     isRemoteScreenshotSrc(logoUrl)
-  ) {
-    return;
-  }
-  if (logoUrl.startsWith("/")) {
-    if (!existsSync(logoUrl)) {
-      console.log(
-        `  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" not found — falling back to icon`,
-      );
-      delete (holder.props as Record<string, unknown>).logoUrl;
-      srcRejections.push({ sceneId: holder.id, src: logoUrl, reason: "not-found" });
-    }
-    return;
-  }
+  );
+}
+
+function resolveRelativeTechBadgeLogo(
+  holder: ScenePropHolder,
+  logoUrl: string,
+  sideDirs: string[],
+  renderPublicDirPath: string,
+  srcRejections: SrcRejection[],
+  srcCopies: SrcCopy[],
+): void {
   if (!isSafeScreenshotSrc(logoUrl)) {
-    console.log(
-      `  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" is not a safe relative filename — falling back to icon`,
+    rejectTechBadgeLogo(
+      holder,
+      logoUrl,
+      "unsafe",
+      "is not a safe relative filename",
+      srcRejections,
     );
-    delete (holder.props as Record<string, unknown>).logoUrl;
-    srcRejections.push({ sceneId: holder.id, src: logoUrl, reason: "unsafe" });
     return;
   }
   if (logoUrl.includes("/")) {
-    const destAbs = join(renderPublicDirPath, logoUrl);
-    if (!existsSync(destAbs)) {
-      console.log(
-        `  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" not found in workdir — falling back to icon`,
-      );
-      delete (holder.props as Record<string, unknown>).logoUrl;
-      srcRejections.push({ sceneId: holder.id, src: logoUrl, reason: "not-found" });
+    if (!existsSync(join(renderPublicDirPath, logoUrl))) {
+      rejectTechBadgeLogo(holder, logoUrl, "not-found", "not found in workdir", srcRejections);
     }
     return;
   }
   const foundDir = sideDirs.find((dir) => existsSync(join(dir, logoUrl)));
   if (!foundDir) {
-    console.log(
-      `  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" not found beside input video — falling back to icon`,
+    rejectTechBadgeLogo(
+      holder,
+      logoUrl,
+      "not-found",
+      "not found beside input video",
+      srcRejections,
     );
-    delete (holder.props as Record<string, unknown>).logoUrl;
-    srcRejections.push({ sceneId: holder.id, src: logoUrl, reason: "not-found" });
     return;
   }
   const destRel = copySideScreenshotIfNeeded(logoUrl, foundDir, renderPublicDirPath, srcCopies);
   if (destRel === null) {
-    console.log(
-      `  ⚠ TechBadge ${holder.id}: logoUrl "${logoUrl}" conflicts with an existing file in side-images/ — falling back to icon`,
+    rejectTechBadgeLogo(
+      holder,
+      logoUrl,
+      "conflict",
+      "conflicts with an existing file in side-images/",
+      srcRejections,
     );
-    delete (holder.props as Record<string, unknown>).logoUrl;
-    srcRejections.push({ sceneId: holder.id, src: logoUrl, reason: "conflict" });
     return;
   }
   (holder.props as Record<string, unknown>).logoUrl = destRel;
+}
+
+function resolveHolderTechBadgeLogo(
+  holder: ScenePropHolder,
+  sideDirs: string[],
+  renderPublicDirPath: string,
+  srcRejections: SrcRejection[],
+  srcCopies: SrcCopy[],
+): void {
+  if (holder.component !== "TechBadge" || typeof holder.props?.logoUrl !== "string") return;
+  const logoUrl = holder.props.logoUrl.trim();
+  if (isExternalLogoUrl(logoUrl)) return;
+  if (logoUrl.startsWith("/")) {
+    if (!existsSync(logoUrl)) {
+      rejectTechBadgeLogo(holder, logoUrl, "not-found", "not found", srcRejections);
+    }
+    return;
+  }
+  resolveRelativeTechBadgeLogo(
+    holder,
+    logoUrl,
+    sideDirs,
+    renderPublicDirPath,
+    srcRejections,
+    srcCopies,
+  );
 }

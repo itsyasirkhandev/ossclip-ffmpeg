@@ -1,4 +1,4 @@
-import { drawGroupedMetricChart } from "./yoga-canvas-mehul-extra";
+import { drawGroupedMetricChart } from "./yoga-canvas-mehul-charts";
 import { createCanvas, type SKRSContext2D } from "@napi-rs/canvas";
 import type { Theme } from "@clipyk/core/browser";
 import Yoga from "yoga-layout";
@@ -500,15 +500,13 @@ function drawLineSeries(
   theme: Theme,
   axisFont: CanvasFontSpec,
 ): void {
-  const denom = Math.max(1, items.length - 1);
-  const pts = items.map((d, i) => ({
-    x:
-      items.length === 1
-        ? chartRect.left + chartRect.width / 2
-        : chartRect.left + (i / denom) * chartRect.width,
-    y: chartRect.top + chartRect.height - (d.value / maxVal) * chartRect.height * eased,
-    label: d.label,
-  }));
+  const stepX = items.length > 1 ? chartRect.width / (items.length - 1) : 0;
+  const pts = items.map((d, i) => {
+    const x =
+      items.length === 1 ? chartRect.left + chartRect.width * 0.5 : chartRect.left + i * stepX;
+    const h = (d.value / maxVal) * chartRect.height * eased;
+    return { x, y: chartRect.top + chartRect.height - h, label: d.label };
+  });
   ctx.save();
   ctx.strokeStyle = theme.accent;
   ctx.lineWidth = 5;

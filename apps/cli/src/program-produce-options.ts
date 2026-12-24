@@ -64,7 +64,7 @@ function parseAccentColor(flag: string, raw: string): string {
   );
 }
 
-function captionThemeFlag(v: string): CaptionThemeId {
+export function captionThemeFlag(v: string): CaptionThemeId {
   const parsed = CaptionThemeIdSchema.safeParse(v.trim());
   if (!parsed.success) {
     throw new InvalidArgumentError(

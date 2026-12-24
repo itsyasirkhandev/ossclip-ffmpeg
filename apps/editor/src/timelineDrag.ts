@@ -608,16 +608,20 @@ export function setupTimelineDragListeners(ctx: {
   return attachWindowDragListeners(onMove, onUp);
 }
 
+export type BlurBlockRange = { id: string; outStart: number; outEnd: number };
+export type RedactionMeta = { id: string; startSec?: number; endSec?: number };
+export type RedactionEditsApi = {
+  patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void;
+};
+
 function nudgeBlurRedaction(
-  r: { id: string; outStart: number; outEnd: number },
+  r: BlurBlockRange,
   mode: "move" | "start" | "end",
   deltaSec: number,
   durationSec: number,
-  redactions: readonly { id: string; startSec?: number; endSec?: number }[],
+  redactions: readonly RedactionMeta[],
   pinSourceSec: ((sec: number) => number) | null | undefined,
-  edits: {
-    patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void;
-  },
+  edits: RedactionEditsApi,
 ): void {
   if (durationSec <= 0) return;
   const base = redactions.find((m) => m.id === r.id);
@@ -645,14 +649,12 @@ function nudgeBlurRedaction(
 
 export function handleBlurBlockKey(
   e: { key: string; shiftKey: boolean; preventDefault: () => void; stopPropagation: () => void },
-  r: { id: string; outStart: number; outEnd: number },
+  r: BlurBlockRange,
   mode: "move" | "start" | "end",
   durationSec: number,
-  redactions: readonly { id: string; startSec?: number; endSec?: number }[],
+  redactions: readonly RedactionMeta[],
   pinSourceSec: ((sec: number) => number) | null | undefined,
-  edits: {
-    patchRedaction: (id: string, patch: { srcStart: number; srcEnd: number }, base: any) => void;
-  },
+  edits: RedactionEditsApi,
   onSelectRedaction?: (id: string) => void,
 ): void {
   if (e.key === "Enter" || e.key === " ") {

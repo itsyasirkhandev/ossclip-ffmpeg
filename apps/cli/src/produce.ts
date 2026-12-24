@@ -184,6 +184,16 @@ function logSceneEditSummary(args: {
   }
 }
 
+function buildCliThemePatch(
+  opts: ProduceOptions,
+): { accent?: string; accent2?: string } | undefined {
+  if (!opts.accent && !opts.accent2) return undefined;
+  const patch: { accent?: string; accent2?: string } = {};
+  if (opts.accent) patch.accent = opts.accent;
+  if (opts.accent2) patch.accent2 = opts.accent2;
+  return patch;
+}
+
 export async function produce(inputArg: string, opts: ProduceOptions): Promise<ProduceResult> {
   const ingest = await runIngestStage(inputArg, opts);
   const {
@@ -311,13 +321,7 @@ export async function produce(inputArg: string, opts: ProduceOptions): Promise<P
     hidden: hiddenIds,
     landedHost: pass1LandedHost,
   } = splitThenDropHidden(editedCues, overrideDoc, pass1SplitPoints(overrideDoc.splits, map));
-  const cliThemePatch =
-    opts.accent || opts.accent2
-      ? {
-          ...(opts.accent ? { accent: opts.accent } : {}),
-          ...(opts.accent2 ? { accent2: opts.accent2 } : {}),
-        }
-      : undefined;
+  const cliThemePatch = buildCliThemePatch(opts);
   const theme = resolveTheme(ingest.configBaseTheme, overrideDoc, cliThemePatch);
   const { cues: reclamped, adjusted } = reclampPinnedTiming(visibleCues);
 

@@ -258,26 +258,8 @@ export function renderValidationChecklist({
         fill: color,
         anchor: "middle",
       }),
-      renderMultilineText({
-        lines: [text],
-        x: padX + 76,
-        y:
-          y +
-          20 +
-          Math.round(
-            (32 -
-              Math.min(
-                32,
-                Math.max(
-                  18,
-                  Math.floor(
-                    (32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)),
-                  ),
-                ),
-              )) *
-              0.4,
-          ),
-        fontSize: Math.min(
+      (() => {
+        const itemFontSize = Math.min(
           32,
           Math.max(
             18,
@@ -285,13 +267,19 @@ export function renderValidationChecklist({
               (32 * Math.max(80, rowW - 92)) / Math.max(1, estimateTextWidth(text, 32, 0.62)),
             ),
           ),
-        ),
-        lineHeight: 1.1,
-        fontFamily: theme.fontDisplay,
-        fontWeight: 700,
-        fill: state === "cross" ? theme.muted : theme.fg,
-        anchor: "start",
-      }),
+        );
+        return renderMultilineText({
+          lines: [text],
+          x: padX + 76,
+          y: y + 20 + Math.round((32 - itemFontSize) * 0.4),
+          fontSize: itemFontSize,
+          lineHeight: 1.1,
+          fontFamily: theme.fontDisplay,
+          fontWeight: 700,
+          fill: state === "cross" ? theme.muted : theme.fg,
+          anchor: "start",
+        });
+      })(),
     ].join("");
     parts.push(wrapWithEdit(rowSvg, edits, editId, padX + rowW / 2, y + rowH / 2));
     y += rowH + rowGap;
