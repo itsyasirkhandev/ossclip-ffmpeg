@@ -419,17 +419,18 @@ export function renderMotionContactSheetPng(
   return sheet.toBuffer("image/png");
 }
 
+function textStaggerEndSec(el: MotionElement, from: number): number {
+  const stagger = el.props.stagger ?? 0;
+  if (stagger <= 0 || !el.text) return Math.max(from, el.props.to ?? 0);
+  const chars = Array.from(el.text).length;
+  const lstart = el.props.lstart ?? from;
+  const ldur = Math.max(0.05, el.props.ldur ?? 0.5);
+  return lstart + Math.max(0, chars - 1) * stagger + ldur;
+}
+
 function intrinsicElementEndSec(el: MotionElement): number {
   const from = el.props.from ?? 0;
-  if (el.kind === "text" && (el.props.stagger ?? 0) > 0 && el.text) {
-    const chars = Array.from(el.text).length;
-    const lstart = el.props.lstart ?? from;
-    return (
-      lstart +
-      Math.max(0, chars - 1) * (el.props.stagger ?? 0) +
-      Math.max(0.05, el.props.ldur ?? 0.5)
-    );
-  }
+  if (el.kind === "text") return textStaggerEndSec(el, from);
   if (el.kind === "burst") return from + Math.max(0.05, el.props.life ?? 0.7);
   if (el.kind === "rays") return el.props.to ?? from + 0.5;
   return Math.max(from, el.props.to ?? 0);

@@ -201,21 +201,39 @@ function encodeFrameInput(
   }
 }
 
-async function runFrameSequence(
+function runFrameSequence(
   totalFrames: number,
   fps: number,
   encoder: InProcessMp4Encoder,
   maxQueueSize: number,
   renderFrame: (frameIndex: number, timeSec: number) => FrameInput | Promise<FrameInput>,
+  startFrame = 0,
 ): Promise<void> {
-  for (let frameIndex = 0; frameIndex < totalFrames; frameIndex += 1) {
+  for (let frameIndex = startFrame; frameIndex < totalFrames; frameIndex += 1) {
     if (encoder.encodeQueueSize >= maxQueueSize) {
-      await encoder.waitForQueue();
+      return encoder
+        .waitForQueue()
+        .then(() =>
+          runFrameSequence(totalFrames, fps, encoder, maxQueueSize, renderFrame, frameIndex),
+        );
     }
     const raw = renderFrame(frameIndex, frameIndex / fps);
-    const input = isThenable(raw) ? await raw : raw;
-    encodeFrameInput(encoder, input, frameIndex);
+    if (isThenable(raw)) {
+      return raw.then((input) => {
+        encodeFrameInput(encoder, input, frameIndex);
+        return runFrameSequence(
+          totalFrames,
+          fps,
+          encoder,
+          maxQueueSize,
+          renderFrame,
+          frameIndex + 1,
+        );
+      });
+    }
+    encodeFrameInput(encoder, raw, frameIndex);
   }
+  return Promise.resolve();
 }
 
 /**

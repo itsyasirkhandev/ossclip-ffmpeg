@@ -137,33 +137,48 @@ export function pumpFramesToStream(
   });
 }
 
-async function pumpAsyncFramesToStream(
+function waitForStreamDrain(stdin: NodeJS.WritableStream): Promise<void> {
+  return new Promise<void>((resolveDrain, rejectDrain) => {
+    const onDrain = (): void => {
+      stdin.off("error", onErr);
+      resolveDrain();
+    };
+    const onErr = (err: Error): void => {
+      stdin.off("drain", onDrain);
+      rejectDrain(err);
+    };
+    stdin.once("drain", onDrain);
+    stdin.once("error", onErr);
+  });
+}
+
+function pumpAsyncFramesToStream(
   stdin: NodeJS.WritableStream,
   totalFrames: number,
   renderFrame: (frameIdx: number) => Buffer | Uint8Array | Promise<Buffer | Uint8Array>,
   getWriteError?: () => Error | undefined,
+  startFrame = 0,
 ): Promise<void> {
-  for (let frame = 0; frame < totalFrames; frame += 1) {
+  for (let frame = startFrame; frame < totalFrames; frame += 1) {
     const streamErr = getWriteError?.();
-    if (streamErr) throw streamErr;
+    if (streamErr) return Promise.reject(streamErr);
     const raw = renderFrame(frame);
-    const buf = isThenable(raw) ? await raw : raw;
-    if (!stdin.write(buf)) {
-      await new Promise<void>((resolveDrain, rejectDrain) => {
-        const onDrain = (): void => {
-          stdin.off("error", onErr);
-          resolveDrain();
-        };
-        const onErr = (err: Error): void => {
-          stdin.off("drain", onDrain);
-          rejectDrain(err);
-        };
-        stdin.once("drain", onDrain);
-        stdin.once("error", onErr);
+    if (isThenable(raw)) {
+      return raw.then((buf) => {
+        const next = stdin.write(buf) ? Promise.resolve() : waitForStreamDrain(stdin);
+        return next.then(() =>
+          pumpAsyncFramesToStream(stdin, totalFrames, renderFrame, getWriteError, frame + 1),
+        );
       });
+    }
+    if (!stdin.write(raw)) {
+      return waitForStreamDrain(stdin).then(() =>
+        pumpAsyncFramesToStream(stdin, totalFrames, renderFrame, getWriteError, frame + 1),
+      );
     }
   }
   stdin.end();
+  return Promise.resolve();
 }
 
 async function readReadableStreamTail(stream: ReadableStream<Uint8Array> | null): Promise<string> {
@@ -176,6 +191,37 @@ async function readReadableStreamTail(stream: ReadableStream<Uint8Array> | null)
   }
 }
 
+function flushBunFrame(sink: BunFileSinkLike, buf: Uint8Array): Promise<void> | undefined {
+  const written = sink.write(buf);
+  if (isThenable(written)) {
+    return written.then(() => Promise.resolve(sink.flush()).then(() => undefined));
+  }
+  const flushed = sink.flush();
+  return isThenable(flushed) ? flushed.then(() => undefined) : undefined;
+}
+
+function pumpBunFrames(
+  sink: BunFileSinkLike,
+  totalFrames: number,
+  renderFrame: (frameIdx: number) => Buffer | Uint8Array | Promise<Buffer | Uint8Array>,
+  startFrame = 0,
+): Promise<void> {
+  for (let frame = startFrame; frame < totalFrames; frame += 1) {
+    const raw = renderFrame(frame);
+    if (isThenable(raw)) {
+      return raw
+        .then((buf) => flushBunFrame(sink, buf))
+        .then(() => pumpBunFrames(sink, totalFrames, renderFrame, frame + 1));
+    }
+    const pending = flushBunFrame(sink, raw);
+    if (pending) {
+      return pending.then(() => pumpBunFrames(sink, totalFrames, renderFrame, frame + 1));
+    }
+  }
+  const ended = sink.end();
+  return isThenable(ended) ? ended.then(() => undefined) : Promise.resolve();
+}
+
 async function runWithBunFileSink(bun: BunGlobalLike, opts: FfmpegPipeRunOptions): Promise<void> {
   const proc = bun.spawn([opts.ffmpegBin, ...opts.args], {
     stdin: "pipe",
@@ -185,20 +231,10 @@ async function runWithBunFileSink(bun: BunGlobalLike, opts: FfmpegPipeRunOptions
   });
   const stderrPromise = readReadableStreamTail(proc.stderr);
   try {
-    for (let frame = 0; frame < opts.totalFrames; frame += 1) {
-      const raw = opts.renderFrame(frame);
-      const buf = isThenable(raw) ? await raw : raw;
-      const written = proc.stdin.write(buf);
-      if (isThenable(written)) await written;
-      const flushed = proc.stdin.flush();
-      if (isThenable(flushed)) await flushed;
-    }
-    const ended = proc.stdin.end();
-    if (isThenable(ended)) await ended;
+    await pumpBunFrames(proc.stdin, opts.totalFrames, opts.renderFrame);
     const code = await proc.exited;
     if (code !== 0) {
-      const stderr = await stderrPromise;
-      throw new Error(`${opts.ffmpegBin} exited with code ${code}:\n${stderr}`);
+      throw new Error(`${opts.ffmpegBin} exited with code ${code}:\n${await stderrPromise}`);
     }
   } catch (err) {
     try {
