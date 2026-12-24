@@ -195,6 +195,8 @@ export function useEdits() {
     setGraphicsHidden: (hidden: boolean) => dispatch({ type: "setGraphicsHidden", hidden }),
     setColorGrade: (value: OverrideDoc["colorGrade"], coalesce?: string) =>
       dispatch({ type: "setColorGrade", value, coalesce }),
+    setRelight: (value: OverrideDoc["relight"], coalesce?: string) =>
+      dispatch({ type: "setRelight", value, coalesce }),
     setFrameStyle: (value: OverrideDoc["frameStyle"], coalesce?: string) =>
       dispatch({ type: "setFrameStyle", value, coalesce }),
     hideScene: (sceneId: string) => dispatch({ type: "hideScene", sceneId }),

@@ -373,6 +373,7 @@ export function applyOverridesToChunkProps(
       opts?.lutsDir,
     ),
     frameStyle: resolveChunkFrameStyle(overrideDoc, opts?.workdir),
+    relight: overrideDoc.relight === false ? undefined : (overrideDoc.relight ?? rawProps.relight),
     ctaKeyword,
     ctaWindow,
     sfxCues,

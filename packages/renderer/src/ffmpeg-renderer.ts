@@ -31,6 +31,7 @@ import {
   type FfmpegStageLayoutSpec,
 } from "./ffmpeg-filtergraph";
 import { ensureBehindSpeakerMatte } from "./ffmpeg-matte";
+import { ensureRelitSourceVideo } from "./ffmpeg-relight";
 import { rasterizeSceneGraphics } from "./ffmpeg-scenes";
 import { graphicsOff, visibleSceneCues } from "./graphics-visibility";
 import { needsStageLayoutGraph, preparePipMasks } from "./ffmpeg-stage";
@@ -457,8 +458,15 @@ export async function renderProductionFfmpeg(
         overlayCues: undefined,
       }
     : rawProps;
-  const inputVideo = resolveInputVideo(props.videoFileName, opts.publicDir);
+  const rawInputVideo = resolveInputVideo(props.videoFileName, opts.publicDir);
   const dims = resolveRenderDimensions(props, opts);
+  const relitVideo = await ensureRelitSourceVideo({
+    sourcePath: rawInputVideo,
+    relight: props.relight,
+    publicDir: opts.publicDir,
+    ffmpegBin: dims.ffmpegBin,
+  });
+  const inputVideo = relitVideo ?? rawInputVideo;
   const prepared = await prepareRenderInputs(props, opts, dims, inputVideo);
 
   const graph = buildFfmpegFilterGraph({

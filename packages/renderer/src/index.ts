@@ -72,6 +72,13 @@ export {
 } from "./motion-canvas";
 export { encodeMonoWav16, synthesizeMotionSfx } from "./motion-sfx";
 export {
+  computeRelightCacheKey,
+  ensureRelitSourceVideo,
+  resolveRelightModelPath,
+  resolveRelightScriptPath,
+  runRelightVideo,
+} from "./ffmpeg-relight";
+export {
   buildLightLeakFilterSegment,
   computeLightLeakEnvelope,
   renderLightLeakFrameRgba,
