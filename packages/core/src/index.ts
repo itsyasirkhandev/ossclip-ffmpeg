@@ -29,6 +29,7 @@ export * from "./captions";
 export * from "./fonts";
 export * from "./sfx-pack";
 export * from "./color-grade";
+export * from "./relight";
 export * from "./lut-library";
 export * from "./overlay-library";
 export * from "./overlay-match";

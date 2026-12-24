@@ -23,7 +23,7 @@ export interface MatteResult {
   windows: Array<[number, number]>;
 }
 
-function resolveModelPath(): string | null {
+export function resolveRvmModelPath(): string | null {
   const customDir = process.env.CLIPYK_MODEL_DIR;
   const candidates = [
     ...(customDir ? [join(customDir, RVM_MODEL_FILENAME)] : []),
@@ -35,11 +35,11 @@ function resolveModelPath(): string | null {
   return null;
 }
 
-function resolveRvmScriptPath(): string | null {
+export function resolveCoreAssetScript(filename: string): string | null {
   const here = dirname(fileURLToPath(import.meta.url));
   const candidates = [
-    join(here, "..", "..", "core", "assets", "rvm_matte.py"),
-    join(here, "..", "assets", "rvm_matte.py"),
+    join(here, "..", "..", "core", "assets", filename),
+    join(here, "..", "assets", filename),
   ];
   for (const p of candidates) {
     if (existsSync(p)) return p;
@@ -242,8 +242,8 @@ export async function ensureBehindSpeakerMatte(params: {
   ffmpegBin?: string;
 }): Promise<MatteResult | null> {
   const windows = collectBehindSpeakerWindows(params.cues);
-  const modelPath = resolveModelPath();
-  const scriptPath = resolveRvmScriptPath();
+  const modelPath = resolveRvmModelPath();
+  const scriptPath = resolveCoreAssetScript("rvm_matte.py");
   if (windows.length === 0 || !modelPath || !scriptPath) return null;
 
   const st = await stat(params.sourcePath).catch(() => null);

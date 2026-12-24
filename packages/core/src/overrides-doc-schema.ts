@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { CaptionThemeIdSchema } from "./captions";
 import { ColorGradeSchema } from "./color-grade";
+import { RelightConfigSchema } from "./relight";
 import { FrameStyleSchema } from "./frame-style";
 import { ThemeSchema, type Theme } from "./scene-schema";
 import { OverlayEntrySnapshotSchema, OverlayPlacementSchema, RemovalReasonSchema } from "./schema";
@@ -66,6 +67,11 @@ export const OverrideDocSchema = z.object({
    * carry it through a recut untouched.
    */
   colorGrade: z.union([ColorGradeSchema, z.literal(false)]).optional(),
+  /**
+   * Doc-global local RVM studio relighting (Tier 1 Pro).
+   * Absent means inherit CLI/default (off); `false` disables relighting for this project.
+   */
+  relight: z.union([RelightConfigSchema, z.literal(false)]).optional(),
   /**
    * Captions OFF for the whole video. Doc-global like `theme`, deliberately
    * NOT a per-scene key: visibility is one decision about the output —

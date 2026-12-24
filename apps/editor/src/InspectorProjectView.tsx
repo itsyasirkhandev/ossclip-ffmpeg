@@ -1,5 +1,15 @@
 import React from "react";
-import { CAPTION_THEME_IDS, CaptionThemeIdSchema } from "@clipyk/core/browser";
+import {
+  CAPTION_THEME_IDS,
+  CaptionThemeIdSchema,
+  RELIGHT_PRESET_IDS,
+  RELIGHT_PRESETS,
+  RelightPresetIdSchema,
+  parseRelightConfig,
+  resolveRelightConfig,
+  type RelightConfig,
+  type ResolvedRelightConfig,
+} from "@clipyk/core/browser";
 import { addedSkippedHeading, type AddedSkippedRow } from "./addedGraphics";
 import {
   EMPTY_LUT_MENU,
@@ -59,6 +69,96 @@ const ProjectAddedSkippedSection: React.FC<{
           </button>
         </div>
       ))}
+    </div>
+  );
+};
+
+function activeRelightConfig(
+  raw: InspectorProps["edits"]["doc"]["relight"],
+): ResolvedRelightConfig | null {
+  const parsed = parseRelightConfig(raw);
+  return parsed ? resolveRelightConfig(parsed) : null;
+}
+
+function relightForPreset(
+  value: string,
+  prevIntensity: number | undefined,
+): RelightConfig | false | null {
+  if (value === "off") return false;
+  const parsed = RelightPresetIdSchema.safeParse(value);
+  if (!parsed.success) return null;
+  const meta = RELIGHT_PRESETS[parsed.data];
+  return {
+    preset: parsed.data,
+    intensity: prevIntensity ?? meta.defaultIntensity,
+    backgroundDim: meta.defaultBackgroundDim,
+    rimStrength: meta.defaultRimStrength,
+  };
+}
+
+const ProjectRelightSection: React.FC<{
+  edits: InspectorProps["edits"];
+}> = ({ edits }) => {
+  const active = activeRelightConfig(edits.doc.relight);
+
+  const handlePresetChange = (value: string): void => {
+    const next = relightForPreset(value, active?.intensity);
+    if (next !== null) edits.setRelight(next);
+  };
+
+  const slide = (field: "intensity" | "backgroundDim" | "rimStrength", v: number): void => {
+    if (active === null) return;
+    edits.setRelight({ ...active, [field]: v }, `relight:${field}`);
+  };
+
+  return (
+    <div style={section} data-testid="relight-section">
+      <span style={label}>Studio Lighting</span>
+      <select
+        aria-label="Studio lighting preset"
+        data-testid="relight-preset"
+        style={numberInput}
+        value={active ? active.preset : "off"}
+        onChange={(e) => handlePresetChange(e.target.value)}
+      >
+        <option value="off">Off</option>
+        {RELIGHT_PRESET_IDS.map((id) => (
+          <option key={id} value={id}>
+            {RELIGHT_PRESETS[id].label}
+          </option>
+        ))}
+      </select>
+      {active ? (
+        <>
+          <div data-testid="relight-note" style={{ fontSize: 12, color: "#9A9AA3" }}>
+            Local RVM studio relighting applies on render.
+          </div>
+          <GradeSlider
+            id="relight-intensity"
+            value={active.intensity}
+            min={0}
+            max={1}
+            step={0.01}
+            onCommit={(v) => slide("intensity", v)}
+          />
+          <GradeSlider
+            id="relight-bg-dim"
+            value={active.backgroundDim}
+            min={0}
+            max={1}
+            step={0.01}
+            onCommit={(v) => slide("backgroundDim", v)}
+          />
+          <GradeSlider
+            id="relight-rim"
+            value={active.rimStrength}
+            min={0}
+            max={1}
+            step={0.01}
+            onCommit={(v) => slide("rimStrength", v)}
+          />
+        </>
+      ) : null}
     </div>
   );
 };
@@ -159,6 +259,7 @@ const ProjectColorGradeSection: React.FC<{
         </div>
       );
     })()}
+    <ProjectRelightSection edits={edits} />
     <BackgroundFrameSection edits={edits} />
   </>
 );

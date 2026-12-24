@@ -45,6 +45,7 @@ import {
   type ZoomRegion,
   type ZoomSegment,
 } from "@clipyk/core/browser";
+import type { RelightConfig } from "@clipyk/core/browser";
 
 /**
  * Plain-JSON props, fully precomputed by the pipeline. The composition stays
@@ -197,6 +198,8 @@ export interface ProductionCompProps {
   colorGrade?: ColorGradeProps;
   /** Optional baked .cube LUT filename inside the render's public dir. */
   colorGradeLutFile?: string;
+  /** Optional local RVM Tier 1 Pro studio relighting config applied to source video before render. */
+  relight?: RelightConfig | null;
   /**
    * Frame styling (`overrides.json` -> `frameStyle`): a background plus the
    * padding/radius/shadow/border chrome around the picture.

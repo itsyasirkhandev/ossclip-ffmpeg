@@ -2,6 +2,7 @@ import type { Command } from "commander";
 import { z } from "zod/v4";
 import { AudioEnhancePresetSchema } from "@clipyk/core";
 import { runAudioCommand } from "./audio";
+import { runRelightCommand } from "./relight";
 import { writeFile } from "node:fs/promises";
 import { runDiagramCommand } from "./diagram";
 import {
@@ -65,6 +66,31 @@ export function registerVeCommands(program: Command): void {
       await runAudioCommand(input, {
         out: opts.out,
         preset,
+        json: opts.json === true,
+      });
+    });
+
+  program
+    .command("relight")
+    .description(
+      "local RVM virtual studio relighting (Tier 1 Pro): golden-hour, two-tone, or studio-portrait",
+    )
+    .argument("<input>", "input video file")
+    .option("-o, --out <path>", "output relit MP4 path")
+    .option("--preset <preset>", "golden-hour | two-tone | studio-portrait", "studio-portrait")
+    .option("--intensity <0..1>", "overall blend between raw footage and relit output", parseFloat)
+    .option("--background-dim <0..1>", "background darkening strength", parseFloat)
+    .option("--rim-strength <0..1>", "directional silhouette rim light strength", parseFloat)
+    .option("--dsr <ratio>", "RVM downsample ratio (default: 0.4)", parseFloat)
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (input: string, opts) => {
+      await runRelightCommand(input, {
+        out: opts.out,
+        preset: opts.preset,
+        intensity: opts.intensity,
+        backgroundDim: opts.backgroundDim,
+        rimStrength: opts.rimStrength,
+        dsr: opts.dsr,
         json: opts.json === true,
       });
     });

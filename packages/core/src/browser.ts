@@ -39,6 +39,18 @@ export {
   type GradePresetId,
   type SvgGradeFilterSpec,
 } from "./color-grade";
+export {
+  parseRelightConfig,
+  RELIGHT_PRESET_IDS,
+  RELIGHT_PRESETS,
+  RelightConfigSchema,
+  RelightPresetIdSchema,
+  resolveRelightConfig,
+  type RelightConfig,
+  type RelightPresetId,
+  type RelightPresetMeta,
+  type ResolvedRelightConfig,
+} from "./relight";
 export { ZOOM_MAX_SCALE, zoomScaleAt, type ZoomSegment } from "./zoom";
 export * from "./zoom-regions";
 // Pure geometry only — the ffmpeg/cache half lives in ./content-rect-detect
