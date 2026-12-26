@@ -1,7 +1,9 @@
 import type { FeedbackComment } from "./feedback";
 import type { OverrideDoc } from "./overrides";
 import type {
+  StudioAssetKind,
   StudioGraphicMeta,
+  StudioIndexedAsset,
   StudioOverrideDiff,
   StudioTaste,
   StudioVideoSummary,
@@ -10,6 +12,11 @@ import type {
 export interface StudioSceneRef {
   id?: string;
   component?: string;
+}
+
+export interface StudioTasteScanInput {
+  assets?: readonly StudioIndexedAsset[];
+  referenceThumbnailPaths?: readonly string[];
 }
 
 function colorGradeLabelFromOverride(grade: OverrideDoc["colorGrade"]): string | undefined {
@@ -176,17 +183,8 @@ function aggregateSceneStats(
   return { topSceneComponents, avoidedSceneComponents, themeTokens, feedbackRules };
 }
 
-function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
+function formatComponentNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
   const notes: string[] = [];
-  if (taste.preferredAspect) notes.push(`Default aspect ratio: ${taste.preferredAspect}`);
-  if (taste.preferredCaptionTheme) {
-    notes.push(`Preferred caption theme: ${taste.preferredCaptionTheme}`);
-  }
-  if (taste.preferredColorGrade) notes.push(`Preferred color grade: ${taste.preferredColorGrade}`);
-  if (taste.preferredSfxLevel) notes.push(`Preferred SFX level: ${taste.preferredSfxLevel}`);
-  if (taste.avgCutRatio !== undefined) {
-    notes.push(`Typical pacing trims ~${Math.round(taste.avgCutRatio * 100)}% of raw duration`);
-  }
   if (taste.topSceneComponents.length > 0) {
     const top = taste.topSceneComponents
       .slice(0, 5)
@@ -197,16 +195,45 @@ function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
   if (taste.avoidedSceneComponents.length > 0) {
     notes.push(`Frequently removed components (avoid): ${taste.avoidedSceneComponents.join(", ")}`);
   }
+  if (taste.scannedVideoCount > 0) {
+    notes.push(`Indexed ${taste.scannedVideoCount} previous video(s) from local folders`);
+  }
   return notes;
+}
+
+function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
+  const labeled: ReadonlyArray<[string, string | undefined]> = [
+    ["Default aspect ratio", taste.preferredAspect],
+    ["Preferred caption theme", taste.preferredCaptionTheme],
+    ["Preferred color grade", taste.preferredColorGrade],
+    ["Preferred SFX level", taste.preferredSfxLevel],
+  ];
+  const notes = labeled.flatMap(([label, value]) => (value ? [`${label}: ${value}`] : []));
+  if (taste.avgCutRatio !== undefined) {
+    notes.push(`Typical pacing trims ~${Math.round(taste.avgCutRatio * 100)}% of raw duration`);
+  }
+  return [...notes, ...formatComponentNotes(taste)];
+}
+
+function inferScannedAspect(assets: readonly StudioIndexedAsset[]): "9:16" | "16:9" | undefined {
+  const videoAspects = assets
+    .filter((a) => a.kind === "video")
+    .map((a) => (a.aspect === "9:16" || a.aspect === "16:9" ? a.aspect : undefined));
+  return mostFrequent(videoAspects);
 }
 
 export function distillStudioTaste(
   videos: readonly StudioVideoSummary[],
   diffsByVideoId: ReadonlyMap<string, StudioOverrideDiff> = new Map(),
   now: string = new Date().toISOString(),
+  scanInput?: StudioTasteScanInput,
 ): StudioTaste {
   const starred = videos.filter((v) => v.starred);
   const pool = starred.length > 0 ? starred : videos;
+  const scannedAssets = scanInput?.assets ?? [];
+  const scannedVideoCount = scannedAssets.filter((a) => a.kind === "video").length;
+  const referenceThumbnailPaths = (scanInput?.referenceThumbnailPaths ?? []).slice(0, 8);
+
   const cutRatios = pool
     .map((v) => v.cutRatio)
     .filter((r): r is number => typeof r === "number" && Number.isFinite(r));
@@ -215,7 +242,8 @@ export function distillStudioTaste(
       ? Number((cutRatios.reduce((acc, n) => acc + n, 0) / cutRatios.length).toFixed(3))
       : undefined;
 
-  const preferredAspect = mostFrequent(pool.map((v) => v.aspect));
+  const preferredAspect =
+    mostFrequent(pool.map((v) => v.aspect)) ?? inferScannedAspect(scannedAssets);
   const preferredCaptionTheme = mostFrequent(
     pool.map((v) => diffsByVideoId.get(v.id)?.captionThemeChanged ?? v.captionTheme),
   );
@@ -234,16 +262,20 @@ export function distillStudioTaste(
     ...(preferredColorGrade ? { preferredColorGrade } : {}),
     ...(preferredSfxLevel ? { preferredSfxLevel } : {}),
     ...(avgCutRatio !== undefined ? { avgCutRatio } : {}),
+    scannedVideoCount,
+    referenceThumbnailPaths,
     ...aggregateSceneStats(pool, diffsByVideoId),
   };
   return { ...base, styleNotes: buildStyleNotes(base) };
 }
 
 export function formatTasteMarkdown(taste: StudioTaste): string {
+  const scanSuffix =
+    taste.scannedVideoCount > 0 ? ` + ${taste.scannedVideoCount} scanned folder video(s)` : "";
   const lines: string[] = [
     "# Creator Editorial Taste Profile",
     "",
-    `Generated from ${taste.basedOnVideoIds.length} ${taste.starredOnly ? "starred " : ""}video(s) (${taste.generatedAt}).`,
+    `Generated from ${taste.basedOnVideoIds.length} ${taste.starredOnly ? "starred " : ""}video(s)${scanSuffix} (${taste.generatedAt}).`,
   ];
   if (taste.styleNotes.length > 0) {
     lines.push("", "## Preferences", ...taste.styleNotes.map((note) => `- ${note}`));
@@ -251,6 +283,13 @@ export function formatTasteMarkdown(taste: StudioTaste): string {
   const themeEntries = Object.entries(taste.themeTokens);
   if (themeEntries.length > 0) {
     lines.push("", "## Theme Tokens", ...themeEntries.map(([k, v]) => `- \`${k}\`: \`${v}\``));
+  }
+  if (taste.referenceThumbnailPaths.length > 0) {
+    lines.push(
+      "",
+      "## Reference Thumbnails",
+      ...taste.referenceThumbnailPaths.map((p) => `- \`${p}\``),
+    );
   }
   if (taste.feedbackRules.length > 0) {
     lines.push(
@@ -285,10 +324,17 @@ function scoreOverlap(haystack: string, queryTokens: ReadonlySet<string>): numbe
 export function rankStudioItems(args: {
   videos: readonly StudioVideoSummary[];
   graphics: readonly StudioGraphicMeta[];
+  assets?: readonly StudioIndexedAsset[];
   topic?: string;
   refs?: readonly string[];
+  rootId?: string;
+  assetKind?: StudioAssetKind;
   limit?: number;
-}): { videos: StudioVideoSummary[]; graphics: StudioGraphicMeta[] } {
+}): {
+  videos: StudioVideoSummary[];
+  graphics: StudioGraphicMeta[];
+  assets: StudioIndexedAsset[];
+} {
   const limit = Math.max(1, args.limit ?? 5);
   const refSet = new Set(args.refs ?? []);
   const queryTokens = tokenize(args.topic);
@@ -330,5 +376,26 @@ export function rankStudioItems(args: {
     .slice(0, limit)
     .map((item) => item.graphic);
 
-  return { videos: rankedVideos, graphics: rankedGraphics };
+  const candidateAssets = args.assetKind
+    ? (args.assets ?? []).filter((a) => a.kind === args.assetKind)
+    : (args.assets ?? []);
+
+  const rankedAssets = candidateAssets
+    .map((asset) => {
+      const text = [asset.id, asset.title, asset.relativePath, asset.folderTags.join(" ")].join(
+        " ",
+      );
+      const score =
+        (refSet.has(asset.id) ? 100 : 0) +
+        (args.rootId && asset.rootId === args.rootId ? 20 : 0) +
+        (asset.starred ? 10 : 0) +
+        (asset.kind === "thumbnail" ? 2 : 0) +
+        scoreOverlap(text, queryTokens) * 5;
+      return { asset, score };
+    })
+    .toSorted((a, b) => b.score - a.score || b.asset.mtimeMs - a.asset.mtimeMs)
+    .slice(0, limit)
+    .map((item) => item.asset);
+
+  return { videos: rankedVideos, graphics: rankedGraphics, assets: rankedAssets };
 }

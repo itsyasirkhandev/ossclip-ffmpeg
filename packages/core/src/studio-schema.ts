@@ -13,6 +13,38 @@ export const STUDIO_GRAPHIC_KINDS = [
 export const StudioGraphicKindSchema = z.enum(STUDIO_GRAPHIC_KINDS);
 export type StudioGraphicKind = z.infer<typeof StudioGraphicKindSchema>;
 
+export const STUDIO_ASSET_KINDS = ["video", "thumbnail", "image"] as const;
+export const StudioAssetKindSchema = z.enum(STUDIO_ASSET_KINDS);
+export type StudioAssetKind = z.infer<typeof StudioAssetKindSchema>;
+
+export const StudioSourceRootSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  localPath: z.string().min(1),
+  lastScannedAt: z.string().min(1),
+});
+export type StudioSourceRoot = z.infer<typeof StudioSourceRootSchema>;
+
+export const StudioIndexedAssetSchema = z.object({
+  id: z.string().min(1),
+  rootId: z.string().min(1),
+  relativePath: z.string().min(1),
+  kind: StudioAssetKindSchema,
+  title: z.string().min(1),
+  folderTags: z.array(z.string().trim().min(1)).default([]),
+  mtimeMs: z.number().nonnegative(),
+  sizeBytes: z.number().int().nonnegative(),
+  width: z.number().int().positive().optional(),
+  height: z.number().int().positive().optional(),
+  aspect: z.enum(["9:16", "16:9", "1:1", "other"]).optional(),
+  fps: z.number().positive().optional(),
+  durationSec: z.number().nonnegative().optional(),
+  styleSheetFile: z.string().min(1).optional(),
+  starred: z.boolean().default(false),
+  linkedWorkdirVideoId: z.string().min(1).optional(),
+});
+export type StudioIndexedAsset = z.infer<typeof StudioIndexedAssetSchema>;
+
 export const StudioGraphicMetaSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(1),
@@ -80,6 +112,8 @@ export const StudioCatalogSchema = z.object({
   updatedAt: z.string().min(1),
   videos: z.array(StudioVideoSummarySchema).default([]),
   graphics: z.array(StudioGraphicMetaSchema).default([]),
+  roots: z.array(StudioSourceRootSchema).default([]),
+  assets: z.array(StudioIndexedAssetSchema).default([]),
 });
 export type StudioCatalog = z.infer<typeof StudioCatalogSchema>;
 
@@ -99,6 +133,8 @@ export const StudioTasteSchema = z.object({
   avoidedSceneComponents: z.array(z.string().min(1)).default([]),
   themeTokens: z.record(z.string(), z.string()).default({}),
   feedbackRules: z.array(z.string().min(1)).default([]),
+  scannedVideoCount: z.number().int().nonnegative().default(0),
+  referenceThumbnailPaths: z.array(z.string().min(1)).default([]),
   styleNotes: z.array(z.string().min(1)).default([]),
 });
 export type StudioTaste = z.infer<typeof StudioTasteSchema>;
@@ -121,6 +157,13 @@ export const StudioContextGraphicSchema = z.object({
 });
 export type StudioContextGraphic = z.infer<typeof StudioContextGraphicSchema>;
 
+export const StudioContextAssetSchema = z.object({
+  asset: StudioIndexedAssetSchema,
+  absolutePath: z.string().min(1),
+  styleSheetPath: z.string().optional(),
+});
+export type StudioContextAsset = z.infer<typeof StudioContextAssetSchema>;
+
 export const StudioContextPackSchema = z.object({
   studioDir: z.string().min(1),
   generatedAt: z.string().min(1),
@@ -129,6 +172,7 @@ export const StudioContextPackSchema = z.object({
   taste: StudioTasteSchema.optional(),
   videos: z.array(StudioContextVideoSchema).default([]),
   graphics: z.array(StudioContextGraphicSchema).default([]),
+  assets: z.array(StudioContextAssetSchema).default([]),
   libraryDir: z.string().optional(),
 });
 export type StudioContextPack = z.infer<typeof StudioContextPackSchema>;

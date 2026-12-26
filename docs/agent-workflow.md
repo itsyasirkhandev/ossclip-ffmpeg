@@ -221,7 +221,7 @@ clipyk-studio/
 ### Two-Tier Loading Across New Chats
 
 1. **Tier 1 — Fast Boot (every chat, <2 MB):**
-   Pull/read `taste.md`, `catalog.json`, and run `ve memory context --topic "<intent>" --json`. Inspect the top 1–3 matching `style-sheet.jpg` contact sheets and matching `graphics/<id>/source/` files so you immediately adopt the creator's visual taste and reuse or fork prior graphics.
+   Pull/read `taste.md`, `catalog.json`, and run `ve memory context --topic "<intent>" --json` (pass `--from <dir>` to incrementally scan any local folder of previous videos and thumbnails in place). Inspect the top 1–3 matching `style-sheet.jpg` contact sheets, past thumbnails, and matching `graphics/<id>/source/` files so you immediately adopt the creator's visual taste, reuse/crop prior assets via `ve memory grab` / `ve memory crop`, and fork prior graphics.
 2. **Tier 2 — On-Demand Deep Inspection:**
    When the creator asks to match the exact motion pacing or transitions of a specific past video, inspect that video's `proxy.mp4` (instead of downloading a multi-GB `final.mp4` master).
 3. **End-of-Session Archive & Taste Refresh:**

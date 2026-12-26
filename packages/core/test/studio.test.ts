@@ -14,8 +14,11 @@ import {
   loadStudioCatalog,
   rankStudioItems,
   readStudioTasteMarkdown,
+  resolveStudioAssetPath,
   saveStudioGraphic,
   starStudioVideo,
+  upsertScannedRoot,
+  type StudioIndexedAsset,
   type StudioVideoSummary,
 } from "../src/index";
 
@@ -130,7 +133,38 @@ describe("studio taste & override diff", () => {
     expect(md).toContain("Keep dark cobalt theme");
   });
 
-  it("rankStudioItems boosts explicit refs, starred videos, and topic overlap", () => {
+  it("distillStudioTaste infers aspect and thumbnails from scanned assets when no clipyk videos exist", () => {
+    const assets: StudioIndexedAsset[] = [
+      {
+        id: "docker-demo-12345678",
+        rootId: "youtube",
+        relativePath: "2025/docker/demo.mp4",
+        kind: "video",
+        title: "demo",
+        folderTags: ["2025", "docker"],
+        mtimeMs: 1000,
+        sizeBytes: 5000,
+        width: 1920,
+        height: 1080,
+        aspect: "16:9",
+        starred: false,
+      },
+    ];
+    const taste = distillStudioTaste([], new Map(), "2026-12-26T00:00:00Z", {
+      assets,
+      referenceThumbnailPaths: ["/tmp/youtube/2025/docker/thumb.png"],
+    });
+    expect(taste.preferredAspect).toBe("16:9");
+    expect(taste.scannedVideoCount).toBe(1);
+    expect(taste.referenceThumbnailPaths).toEqual(["/tmp/youtube/2025/docker/thumb.png"]);
+
+    const md = formatTasteMarkdown(taste);
+    expect(md).toContain("1 scanned folder video(s)");
+    expect(md).toContain("## Reference Thumbnails");
+    expect(md).toContain("/tmp/youtube/2025/docker/thumb.png");
+  });
+
+  it("rankStudioItems boosts explicit refs, starred videos, rootId, and topic overlap", () => {
     const ranked = rankStudioItems({
       videos: [
         sampleVideo({ id: "v-old", title: "Cooking Vlog", tags: ["food"] }),
@@ -151,12 +185,38 @@ describe("studio taste & override diff", () => {
           createdAt: "2026-12-05T00:00:00Z",
         },
       ],
+      assets: [
+        {
+          id: "a-other",
+          rootId: "other",
+          relativePath: "misc/photo.png",
+          kind: "image",
+          title: "photo",
+          folderTags: ["misc"],
+          mtimeMs: 5000,
+          sizeBytes: 100,
+          starred: false,
+        },
+        {
+          id: "a-thumb",
+          rootId: "youtube",
+          relativePath: "benchmark/thumb.png",
+          kind: "thumbnail",
+          title: "thumb",
+          folderTags: ["benchmark"],
+          mtimeMs: 2000,
+          sizeBytes: 100,
+          starred: false,
+        },
+      ],
       topic: "new llm benchmark",
+      rootId: "youtube",
       limit: 3,
     });
 
     expect(ranked.videos[0]?.id).toBe("v-bench");
     expect(ranked.graphics[0]?.id).toBe("g-chart");
+    expect(ranked.assets[0]?.id).toBe("a-thumb");
   });
 });
 
@@ -237,6 +297,102 @@ describe("studio store round-trip", () => {
       expect(pack.videos.length).toBe(1);
       expect(pack.graphics.length).toBe(1);
       expect((await loadStudioCatalog(studioDir)).videos.length).toBe(1);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("upserts, prunes, resolves, and packs scanned folder assets", async () => {
+    const root = await mkdtemp(join(tmpdir(), "clipyk-core-scan-"));
+    try {
+      const studioDir = join(root, "studio");
+      const mediaRoot = join(root, "youtube");
+      const thumbPath = join(mediaRoot, "2025", "docker", "thumb.png");
+      const videoPath = join(mediaRoot, "2025", "docker", "final.mp4");
+      await mkdir(join(mediaRoot, "2025", "docker"), { recursive: true });
+      await writeFile(thumbPath, "png-bytes", "utf8");
+      await writeFile(videoPath, "mp4-bytes", "utf8");
+
+      const sourceRoot = {
+        id: "youtube",
+        label: "youtube",
+        localPath: mediaRoot,
+        lastScannedAt: "2026-12-26T00:00:00Z",
+      };
+      const assets: StudioIndexedAsset[] = [
+        {
+          id: "thumb-11111111",
+          rootId: "youtube",
+          relativePath: "2025/docker/thumb.png",
+          kind: "thumbnail",
+          title: "thumb",
+          folderTags: ["2025", "docker"],
+          mtimeMs: 1000,
+          sizeBytes: 9,
+          width: 1280,
+          height: 720,
+          aspect: "16:9",
+          starred: false,
+        },
+        {
+          id: "final-22222222",
+          rootId: "youtube",
+          relativePath: "2025/docker/final.mp4",
+          kind: "video",
+          title: "final",
+          folderTags: ["2025", "docker"],
+          mtimeMs: 2000,
+          sizeBytes: 9,
+          width: 1920,
+          height: 1080,
+          aspect: "16:9",
+          starred: false,
+        },
+      ];
+
+      const first = await upsertScannedRoot({
+        studioDir,
+        root: sourceRoot,
+        assets,
+        seenRelativePaths: new Set(assets.map((a) => a.relativePath)),
+      });
+      expect(first.added).toBe(2);
+      expect(first.skipped).toBe(0);
+
+      const second = await upsertScannedRoot({
+        studioDir,
+        root: sourceRoot,
+        assets,
+        seenRelativePaths: new Set(assets.map((a) => a.relativePath)),
+      });
+      expect(second.added).toBe(0);
+      expect(second.skipped).toBe(2);
+
+      const resolved = await resolveStudioAssetPath(studioDir, "thumb-11111111");
+      expect(resolved.path).toBe(thumbPath);
+
+      const learned = await learnStudioTaste(studioDir);
+      expect(learned.taste.scannedVideoCount).toBe(1);
+      expect(learned.taste.referenceThumbnailPaths).toEqual([thumbPath]);
+
+      const pack = await buildStudioContextPack({
+        studioDir,
+        topic: "docker",
+        assetKind: "thumbnail",
+        limit: 5,
+      });
+      expect(pack.assets.length).toBe(1);
+      expect(pack.assets[0]?.absolutePath).toBe(thumbPath);
+
+      const pruned = await upsertScannedRoot({
+        studioDir,
+        root: sourceRoot,
+        assets: [assets[0]!],
+        seenRelativePaths: new Set([assets[0]!.relativePath]),
+        prune: true,
+      });
+      expect(pruned.pruned).toBe(1);
+      expect(pruned.totalAssets).toBe(1);
     } finally {
       await rm(root, { recursive: true, force: true });
     }

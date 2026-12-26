@@ -1,13 +1,16 @@
 import type { Command } from "commander";
 import { z } from "zod/v4";
-import { StudioGraphicKindSchema } from "@clipyk/core";
+import { StudioAssetKindSchema, StudioGraphicKindSchema } from "@clipyk/core";
 import {
   runStudioArchive,
   runStudioContext,
+  runStudioCrop,
+  runStudioGrab,
   runStudioGraphics,
   runStudioInspect,
   runStudioList,
   runStudioSaveGraphic,
+  runStudioScan,
   runStudioStar,
   runStudioTaste,
 } from "./studio";
@@ -111,6 +114,75 @@ function registerSaveGraphic(studio: Command): void {
     });
 }
 
+function registerScanGrabCrop(studio: Command): void {
+  studio
+    .command("scan")
+    .description(
+      "recursively index a local folder of previous videos, thumbnails, and clipyk workdirs in place",
+    )
+    .argument("<dir>", "folder to scan recursively for previous videos, thumbnails, and images")
+    .option("--studio <dir>", "studio directory")
+    .option("--label <name>", "friendly display name for this source folder")
+    .option("--max-depth <n>", "maximum recursion depth", (v: string) => Number.parseInt(v, 10), 6)
+    .option("--no-sheets", "skip generating 4x2 style-sheet.jpg contact sheets for scanned videos")
+    .option("--prune", "remove indexed entries for files deleted from this folder", false)
+    .option("--json", "print JSON summary to stdout", false)
+    .action(async (dir: string, opts) => {
+      await runStudioScan(dir, {
+        studio: opts.studio,
+        label: opts.label,
+        maxDepth: opts.maxDepth,
+        sheets: opts.sheets !== false,
+        prune: opts.prune === true,
+        json: opts.json === true,
+      });
+    });
+
+  studio
+    .command("grab")
+    .description("extract a still frame (--at) or trimmed clip (--from/--to) from a past video")
+    .argument("<source>", "indexed studio asset id, archived video id, or direct video path")
+    .option("--studio <dir>", "studio directory")
+    .option("--at <time>", "timestamp (seconds or HH:MM:SS) to extract a single still frame")
+    .option("--from <time>", "start timestamp (seconds or HH:MM:SS) for clip extraction")
+    .option("--to <time>", "end timestamp (seconds or HH:MM:SS) for clip extraction")
+    .option("--reencode", "re-encode clip for frame-accurate cuts instead of stream copy", false)
+    .requiredOption("-o, --output <path>", "output image or video file path")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (source: string, opts) => {
+      await runStudioGrab(source, {
+        studio: opts.studio,
+        at: opts.at,
+        from: opts.from,
+        to: opts.to,
+        reencode: opts.reencode === true,
+        output: opts.output,
+        json: opts.json === true,
+      });
+    });
+
+  studio
+    .command("crop")
+    .description("crop a region from a previous thumbnail, image, or grabbed frame")
+    .argument("<source>", "indexed studio asset id or direct image path")
+    .option("--studio <dir>", "studio directory")
+    .option("--box <x,y,w,h>", "normalized 0..1 crop rectangle (x,y,w,h)")
+    .option("--px <x,y,w,h>", "pixel crop rectangle (x,y,w,h)")
+    .option("--pad <ratio>", "uniform margin expansion ratio around the crop box", parseFloat, 0)
+    .requiredOption("-o, --output <path>", "output cropped image path")
+    .option("--json", "print JSON result to stdout", false)
+    .action(async (source: string, opts) => {
+      await runStudioCrop(source, {
+        studio: opts.studio,
+        box: opts.box,
+        px: opts.px,
+        pad: opts.pad,
+        output: opts.output,
+        json: opts.json === true,
+      });
+    });
+}
+
 function registerGraphicsTasteContext(studio: Command): void {
   studio
     .command("graphics")
@@ -131,10 +203,10 @@ function registerGraphicsTasteContext(studio: Command): void {
   studio
     .command("taste")
     .description(
-      "show or distill taste.md and taste.json from archived videos and manual overrides",
+      "show or distill taste.md and taste.json from archived videos, scanned folders, and manual overrides",
     )
     .option("--studio <dir>", "studio directory")
-    .option("--learn", "recompute taste.json and taste.md from archived videos", false)
+    .option("--learn", "recompute taste.json and taste.md from studio memory", false)
     .option("--json", "print JSON to stdout", false)
     .action(async (opts) => {
       await runStudioTaste({
@@ -146,19 +218,31 @@ function registerGraphicsTasteContext(studio: Command): void {
 
   studio
     .command("context")
-    .description("export a compact LLM-ready context pack (taste, matching videos, and graphics)")
+    .description(
+      "export a compact LLM-ready context pack (taste, matching videos, graphics, and scanned assets)",
+    )
     .option("--studio <dir>", "studio directory")
-    .option("--topic <text>", "topic or intent to match relevant past videos and graphics")
-    .option("--refs <csv>", "comma-separated video ids to prioritize")
+    .option("--from <dir>", "incrementally scan this local folder and prioritize its assets")
+    .option("--topic <text>", "topic or intent to match relevant past videos, assets, and graphics")
+    .option("--refs <csv>", "comma-separated video or asset ids to prioritize")
+    .option("--kind <kind>", "filter scanned assets by kind: video | thumbnail | image")
     .option(
       "--limit <n>",
-      "max videos and graphics to include",
+      "max videos, graphics, and scanned assets to include",
       (v: string) => Number.parseInt(v, 10),
       5,
     )
     .option("--json", "print JSON to stdout", false)
     .action(async (opts) => {
-      await runStudioContext({ ...opts, json: opts.json === true });
+      await runStudioContext({
+        studio: opts.studio,
+        from: opts.from,
+        topic: opts.topic,
+        refs: opts.refs,
+        kind: opts.kind ? StudioAssetKindSchema.parse(opts.kind) : undefined,
+        limit: opts.limit,
+        json: opts.json === true,
+      });
     });
 }
 
@@ -166,10 +250,11 @@ export function registerStudioCommands(program: Command): void {
   const studio = program
     .command("memory")
     .description(
-      "portable video memory, AI graphics vault, creator taste profile, and LLM context packs",
+      "portable video memory, folder scanner, AI graphics vault, creator taste profile, and LLM context packs",
     );
   registerArchive(studio);
   registerListInspectStar(studio);
   registerSaveGraphic(studio);
+  registerScanGrabCrop(studio);
   registerGraphicsTasteContext(studio);
 }

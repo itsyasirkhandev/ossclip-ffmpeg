@@ -10,13 +10,17 @@ import {
   StudioGraphicKindSchema,
   StudioOverrideDiffSchema,
   StudioTasteSchema,
+  type StudioAssetKind,
   type StudioCatalog,
+  type StudioContextAsset,
   type StudioContextGraphic,
   type StudioContextPack,
   type StudioContextVideo,
   type StudioGraphicKind,
   type StudioGraphicMeta,
+  type StudioIndexedAsset,
   type StudioOverrideDiff,
+  type StudioSourceRoot,
   type StudioTaste,
   type StudioVideoSummary,
 } from "./studio-schema";
@@ -114,7 +118,14 @@ export async function loadStudioCatalog(studioDir: string): Promise<StudioCatalo
     await readJsonUnknown(join(studioDir, CATALOG_FILENAME)),
   );
   if (parsed.success) return parsed.data;
-  return { version: 1, updatedAt: new Date().toISOString(), videos: [], graphics: [] };
+  return {
+    version: 1,
+    updatedAt: new Date().toISOString(),
+    videos: [],
+    graphics: [],
+    roots: [],
+    assets: [],
+  };
 }
 
 export async function saveStudioCatalog(
@@ -474,6 +485,105 @@ export async function starStudioVideo(
   return updated;
 }
 
+export function resolveIndexedAssetAbsolutePath(
+  root: StudioSourceRoot,
+  relativePath: string,
+): string {
+  return resolve(root.localPath, ...relativePath.split("/"));
+}
+
+export async function upsertScannedRoot(args: {
+  studioDir: string;
+  root: StudioSourceRoot;
+  assets: readonly StudioIndexedAsset[];
+  seenRelativePaths: ReadonlySet<string>;
+  prune?: boolean;
+}): Promise<{
+  root: StudioSourceRoot;
+  added: number;
+  updated: number;
+  skipped: number;
+  pruned: number;
+  totalAssets: number;
+}> {
+  const catalog = await loadStudioCatalog(args.studioDir);
+  const otherAssets = catalog.assets.filter((a) => a.rootId !== args.root.id);
+  const existingForRoot = catalog.assets.filter((a) => a.rootId === args.root.id);
+  const existingByRel = new Map(existingForRoot.map((a) => [a.relativePath, a]));
+
+  let added = 0;
+  let updated = 0;
+  let skipped = 0;
+  const nextByRel = new Map<string, StudioIndexedAsset>();
+
+  for (const existing of existingForRoot) {
+    if (!args.prune || args.seenRelativePaths.has(existing.relativePath)) {
+      nextByRel.set(existing.relativePath, existing);
+    }
+  }
+  const pruned = args.prune ? existingForRoot.length - nextByRel.size : 0;
+
+  for (const incoming of args.assets) {
+    const prev = existingByRel.get(incoming.relativePath);
+    if (!prev) {
+      added += 1;
+      nextByRel.set(incoming.relativePath, incoming);
+    } else if (
+      prev.mtimeMs !== incoming.mtimeMs ||
+      prev.sizeBytes !== incoming.sizeBytes ||
+      prev.styleSheetFile !== incoming.styleSheetFile ||
+      prev.linkedWorkdirVideoId !== incoming.linkedWorkdirVideoId
+    ) {
+      updated += 1;
+      nextByRel.set(incoming.relativePath, { ...incoming, starred: prev.starred });
+    } else {
+      skipped += 1;
+    }
+  }
+
+  const nextRoots = [...catalog.roots.filter((r) => r.id !== args.root.id), args.root];
+  const nextAssets = [...otherAssets, ...nextByRel.values()];
+  await saveStudioCatalog(args.studioDir, {
+    ...catalog,
+    roots: nextRoots,
+    assets: nextAssets,
+  });
+  return {
+    root: args.root,
+    added,
+    updated,
+    skipped,
+    pruned,
+    totalAssets: nextByRel.size,
+  };
+}
+
+export async function resolveStudioAssetPath(
+  studioDir: string,
+  sourceOrId: string,
+): Promise<{ path: string; asset?: StudioIndexedAsset }> {
+  const direct = resolve(sourceOrId);
+  if (existsSync(direct)) return { path: direct };
+
+  const catalog = await loadStudioCatalog(studioDir);
+  const asset = catalog.assets.find((a) => a.id === sourceOrId);
+  if (asset) {
+    const root = catalog.roots.find((r) => r.id === asset.rootId);
+    if (!root) throw new Error(`Source root not found for asset: ${sourceOrId}`);
+    const abs = resolveIndexedAssetAbsolutePath(root, asset.relativePath);
+    if (!existsSync(abs)) throw new Error(`Indexed asset file missing on disk: ${abs}`);
+    return { path: abs, asset };
+  }
+
+  const video = catalog.videos.find((v) => v.id === sourceOrId);
+  if (video?.finalVideoFile) {
+    const abs = join(studioDir, video.finalVideoFile);
+    if (existsSync(abs)) return { path: abs };
+  }
+
+  throw new Error(`Studio asset or file not found: ${sourceOrId}`);
+}
+
 async function loadVideoDiff(
   studioDir: string,
   video: StudioVideoSummary,
@@ -485,6 +595,21 @@ async function loadVideoDiff(
   return parsed.success ? parsed.data : undefined;
 }
 
+function collectReferenceThumbnailPaths(catalog: StudioCatalog): string[] {
+  const rootsById = new Map(catalog.roots.map((r) => [r.id, r]));
+  return catalog.assets
+    .filter((a) => a.kind === "thumbnail")
+    .toSorted((a, b) => Number(b.starred) - Number(a.starred) || b.mtimeMs - a.mtimeMs)
+    .map((a) => {
+      const root = rootsById.get(a.rootId);
+      if (!root) return undefined;
+      const abs = resolveIndexedAssetAbsolutePath(root, a.relativePath);
+      return existsSync(abs) ? abs : undefined;
+    })
+    .filter((p): p is string => Boolean(p))
+    .slice(0, 8);
+}
+
 export async function learnStudioTaste(
   studioDir: string,
 ): Promise<{ taste: StudioTaste; jsonPath: string; mdPath: string }> {
@@ -494,7 +619,10 @@ export async function learnStudioTaste(
     const diff = await loadVideoDiff(studioDir, video);
     if (diff) diffs.set(video.id, diff);
   }
-  const taste = distillStudioTaste(catalog.videos, diffs);
+  const taste = distillStudioTaste(catalog.videos, diffs, undefined, {
+    assets: catalog.assets,
+    referenceThumbnailPaths: collectReferenceThumbnailPaths(catalog),
+  });
   const paths = await writeStudioTaste(studioDir, taste);
   return { taste, ...paths };
 }
@@ -527,10 +655,34 @@ export async function inspectStudioVideo(
   };
 }
 
+function buildContextAssets(
+  studioDir: string,
+  catalog: StudioCatalog,
+  rankedAssets: readonly StudioIndexedAsset[],
+): StudioContextAsset[] {
+  const rootsById = new Map(catalog.roots.map((r) => [r.id, r]));
+  const out: StudioContextAsset[] = [];
+  for (const asset of rankedAssets) {
+    const root = rootsById.get(asset.rootId);
+    if (!root) continue;
+    const absolutePath = resolveIndexedAssetAbsolutePath(root, asset.relativePath);
+    if (!existsSync(absolutePath)) continue;
+    const styleSheetPath = resolveIfPresent(studioDir, asset.styleSheetFile);
+    out.push({
+      asset,
+      absolutePath,
+      ...(styleSheetPath ? { styleSheetPath } : {}),
+    });
+  }
+  return out;
+}
+
 export async function buildStudioContextPack(args: {
   studioDir: string;
   topic?: string;
   refs?: readonly string[];
+  rootId?: string;
+  assetKind?: StudioAssetKind;
   limit?: number;
   libraryDir?: string;
 }): Promise<StudioContextPack> {
@@ -542,8 +694,11 @@ export async function buildStudioContextPack(args: {
   const ranked = rankStudioItems({
     videos: catalog.videos,
     graphics: catalog.graphics,
+    assets: catalog.assets,
     topic: args.topic,
     refs: args.refs,
+    rootId: args.rootId,
+    assetKind: args.assetKind,
     limit: args.limit ?? 5,
   });
 
@@ -564,6 +719,7 @@ export async function buildStudioContextPack(args: {
         .filter((p): p is string => Boolean(p)),
     };
   });
+  const assets = buildContextAssets(args.studioDir, catalog, ranked.assets);
 
   return {
     studioDir: args.studioDir,
@@ -573,6 +729,7 @@ export async function buildStudioContextPack(args: {
     ...(taste ? { taste } : {}),
     videos,
     graphics,
+    assets,
     ...(args.libraryDir && existsSync(args.libraryDir) ? { libraryDir: args.libraryDir } : {}),
   };
 }
