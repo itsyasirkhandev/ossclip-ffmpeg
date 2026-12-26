@@ -91,7 +91,7 @@ jobs:
             echo "checking ${pkg}@${TAG_VER}…"
             found=0
             for attempt in $(seq 1 18); do
-              got="$(npm view "${pkg}@${TAG_VER}" version 2>/dev/null || true)"
+              got="$(NPM_CONFIG_USERCONFIG=/dev/null npm view "${pkg}@${TAG_VER}" version 2>/dev/null || true)"
               if [ "$got" = "$TAG_VER" ]; then
                 echo "✓ ${pkg}@${TAG_VER} is live on npm"
                 found=1
