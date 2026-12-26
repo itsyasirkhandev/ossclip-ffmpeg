@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, type Dirent } from "node:fs";
 import { readdir, stat } from "node:fs/promises";
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import {
@@ -71,6 +71,15 @@ function classifyImageKind(
   return "image";
 }
 
+function classifyMediaKind(
+  isVideo: boolean,
+  relativePath: string,
+  meta: { width?: number; height?: number },
+  aspect: StudioIndexedAsset["aspect"],
+): StudioAssetKind {
+  return isVideo ? "video" : classifyImageKind(relativePath, meta.width, meta.height, aspect);
+}
+
 function extractFolderTags(relativePath: string): string[] {
   const dirPart = relativePath.includes("/")
     ? relativePath.slice(0, relativePath.lastIndexOf("/"))
@@ -116,12 +125,24 @@ async function statMediaFile(
   }
 }
 
-async function readDirSafe(dirAbs: string) {
+async function readDirSafe(dirAbs: string): Promise<Dirent[]> {
   try {
     return await readdir(dirAbs, { withFileTypes: true });
   } catch {
     return [];
   }
+}
+
+function isVisibleEntry(entry: Dirent): boolean {
+  return !entry.name.startsWith(".") || entry.name === ".clipyk";
+}
+
+function isScannableSubdir(entry: Dirent): boolean {
+  return entry.isDirectory() && isVisibleEntry(entry) && !IGNORED_DIRS.has(entry.name);
+}
+
+function isMediaFileEntry(entry: Dirent): boolean {
+  return entry.isFile() && isVisibleEntry(entry);
 }
 
 async function walkFolder(rootAbs: string, maxDepth: number): Promise<WalkResult> {
@@ -134,20 +155,33 @@ async function walkFolder(rootAbs: string, maxDepth: number): Promise<WalkResult
     if (entries.some((e) => e.isFile() && e.name === "render-props.json")) {
       workdirDirs.push(dirAbs);
     }
-    for (const entry of entries) {
-      if (entry.name.startsWith(".") && entry.name !== ".clipyk") continue;
-      const fullPath = join(dirAbs, entry.name);
-      if (entry.isDirectory()) {
-        if (!IGNORED_DIRS.has(entry.name)) await visit(fullPath, depth + 1);
-      } else if (entry.isFile()) {
-        const found = await statMediaFile(rootAbs, fullPath, extname(entry.name).toLowerCase());
-        if (found) files.push(found);
-      }
-    }
+    const foundFiles = await Promise.all(
+      entries
+        .filter(isMediaFileEntry)
+        .map((entry) =>
+          statMediaFile(rootAbs, join(dirAbs, entry.name), extname(entry.name).toLowerCase()),
+        ),
+    );
+    files.push(...foundFiles.filter((f): f is DiscoveredFile => f !== undefined));
+    const subdirs = entries.filter(isScannableSubdir).map((entry) => join(dirAbs, entry.name));
+    await Promise.all(subdirs.map((sub) => visit(sub, depth + 1)));
   }
 
   await visit(rootAbs, 0);
   return { files, workdirDirs };
+}
+
+async function archiveWorkdirSafe(studioDir: string, workAbs: string): Promise<string | undefined> {
+  try {
+    const summary = await archiveStudioVideo({
+      studioDir,
+      workdir: workAbs,
+      title: basename(workAbs),
+    });
+    return summary.id;
+  } catch {
+    return undefined;
+  }
 }
 
 async function linkNestedWorkdirs(args: {
@@ -156,39 +190,37 @@ async function linkNestedWorkdirs(args: {
   existingByWorkdir: ReadonlyMap<string, string>;
 }): Promise<Map<string, string>> {
   const linked = new Map(args.existingByWorkdir);
-  for (const workAbs of args.workdirDirs) {
-    if (linked.has(workAbs)) continue;
-    try {
-      const summary = await archiveStudioVideo({
-        studioDir: args.studioDir,
-        workdir: workAbs,
-        title: basename(workAbs),
-      });
-      linked.set(workAbs, summary.id);
-    } catch {
-      // Non-fatal: skip malformed workdirs.
-    }
-  }
+  const pending = args.workdirDirs.filter((workAbs) => !linked.has(workAbs));
+  await pending.reduce<Promise<void>>(async (chain, workAbs) => {
+    await chain;
+    const id = await archiveWorkdirSafe(args.studioDir, workAbs);
+    if (id) linked.set(workAbs, id);
+  }, Promise.resolve());
   return linked;
 }
 
-function canReuseAsset(
+function hasRequiredStyleSheet(
   prev: StudioIndexedAsset,
+  studioDir: string,
+  wantSheets: boolean,
+): boolean {
+  if (prev.kind !== "video" || !wantSheets) return true;
+  return Boolean(prev.styleSheetFile && existsSync(join(studioDir, prev.styleSheetFile)));
+}
+
+function findReusableAsset(
+  prev: StudioIndexedAsset | undefined,
   file: DiscoveredFile,
   studioDir: string,
   wantSheets: boolean,
   linkedWorkdirVideoId: string | undefined,
-): boolean {
-  if (prev.mtimeMs !== file.mtimeMs || prev.sizeBytes !== file.sizeBytes) return false;
-  if (prev.linkedWorkdirVideoId !== linkedWorkdirVideoId) return false;
-  if (
-    prev.kind === "video" &&
-    wantSheets &&
-    (!prev.styleSheetFile || !existsSync(join(studioDir, prev.styleSheetFile)))
-  ) {
-    return false;
-  }
-  return true;
+): StudioIndexedAsset | undefined {
+  if (!prev) return undefined;
+  const unchanged =
+    prev.mtimeMs === file.mtimeMs &&
+    prev.sizeBytes === file.sizeBytes &&
+    prev.linkedWorkdirVideoId === linkedWorkdirVideoId;
+  return unchanged && hasRequiredStyleSheet(prev, studioDir, wantSheets) ? prev : undefined;
 }
 
 async function maybeGenerateScannedSheet(args: {
@@ -223,6 +255,27 @@ function pickVideoFields(
   };
 }
 
+function pickDimensionFields(
+  meta: { width?: number; height?: number },
+  aspect: StudioIndexedAsset["aspect"],
+): Pick<StudioIndexedAsset, "width" | "height" | "aspect"> {
+  return {
+    ...(meta.width ? { width: meta.width } : {}),
+    ...(meta.height ? { height: meta.height } : {}),
+    ...(aspect ? { aspect } : {}),
+  };
+}
+
+function pickOptionalAssetRefs(
+  styleSheetFile: string | undefined,
+  linkedWorkdirVideoId: string | undefined,
+): Pick<StudioIndexedAsset, "styleSheetFile" | "linkedWorkdirVideoId"> {
+  return {
+    ...(styleSheetFile ? { styleSheetFile } : {}),
+    ...(linkedWorkdirVideoId ? { linkedWorkdirVideoId } : {}),
+  };
+}
+
 async function buildIndexedAsset(args: {
   studioDir: string;
   rootId: string;
@@ -233,26 +286,22 @@ async function buildIndexedAsset(args: {
   ffmpegPath: string;
   ffprobePath: string;
 }): Promise<StudioIndexedAsset> {
-  const { file, studioDir, rootId, linkedWorkdirVideoId, wantSheets } = args;
-  if (args.prev && canReuseAsset(args.prev, file, studioDir, wantSheets, linkedWorkdirVideoId)) {
-    return args.prev;
-  }
+  const { file, studioDir, rootId, linkedWorkdirVideoId, wantSheets, prev } = args;
+  const reused = findReusableAsset(prev, file, studioDir, wantSheets, linkedWorkdirVideoId);
+  if (reused) return reused;
 
   const stem = basename(file.absPath, file.ext);
-  const id = args.prev?.id ?? makeAssetId(rootId, file.relativePath, stem);
+  const id = prev?.id ?? makeAssetId(rootId, file.relativePath, stem);
   const meta = await probeMediaMeta({ ffprobePath: args.ffprobePath, mediaPath: file.absPath });
   const aspect = classifyAspect(meta.width, meta.height);
   const isVideo = STUDIO_VIDEO_EXTS.has(file.ext);
-  const kind: StudioAssetKind = isVideo
-    ? "video"
-    : classifyImageKind(file.relativePath, meta.width, meta.height, aspect);
   const styleSheetFile = await maybeGenerateScannedSheet({
     isVideo,
     wantSheets,
     studioDir,
     id,
     videoPath: file.absPath,
-    prevSheet: args.prev?.styleSheetFile,
+    prevSheet: prev?.styleSheetFile,
     ffmpegPath: args.ffmpegPath,
     ffprobePath: args.ffprobePath,
   });
@@ -261,19 +310,33 @@ async function buildIndexedAsset(args: {
     id,
     rootId,
     relativePath: file.relativePath,
-    kind,
+    kind: classifyMediaKind(isVideo, file.relativePath, meta, aspect),
     title: stem,
     folderTags: extractFolderTags(file.relativePath),
     mtimeMs: file.mtimeMs,
     sizeBytes: file.sizeBytes,
-    ...(meta.width ? { width: meta.width } : {}),
-    ...(meta.height ? { height: meta.height } : {}),
-    ...(aspect ? { aspect } : {}),
+    ...pickDimensionFields(meta, aspect),
     ...pickVideoFields(isVideo, meta),
-    ...(styleSheetFile ? { styleSheetFile } : {}),
-    starred: args.prev?.starred ?? false,
-    ...(linkedWorkdirVideoId ? { linkedWorkdirVideoId } : {}),
+    ...pickOptionalAssetRefs(styleSheetFile, linkedWorkdirVideoId),
+    starred: prev?.starred ?? false,
   };
+}
+
+async function mapInBatches<T, R>(
+  items: readonly T[],
+  batchSize: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += batchSize) {
+    chunks.push(items.slice(i, i + batchSize));
+  }
+  const results: R[] = [];
+  await chunks.reduce<Promise<void>>(async (chain, chunk) => {
+    await chain;
+    results.push(...(await Promise.all(chunk.map(fn))));
+  }, Promise.resolve());
+  return results;
 }
 
 export interface StudioScanSummary {
@@ -326,24 +389,19 @@ export async function scanStudioFolder(args: {
     catalog.assets.filter((a) => a.rootId === rootId).map((a) => [a.relativePath, a]),
   );
   const wantSheets = args.wantSheets !== false;
-  const assets: StudioIndexedAsset[] = [];
-  const seenRelativePaths = new Set<string>();
-
-  for (const file of walked.files) {
-    seenRelativePaths.add(file.relativePath);
-    const linkedWorkdirVideoId = linkedMap.get(dirname(file.absPath));
-    const item = await buildIndexedAsset({
+  const seenRelativePaths = new Set(walked.files.map((file) => file.relativePath));
+  const assets = await mapInBatches(walked.files, 4, (file) =>
+    buildIndexedAsset({
       studioDir: args.studioDir,
       rootId,
       file,
       prev: existingByRel.get(file.relativePath),
-      linkedWorkdirVideoId,
+      linkedWorkdirVideoId: linkedMap.get(dirname(file.absPath)),
       wantSheets,
       ffmpegPath: args.ffmpegPath,
       ffprobePath: args.ffprobePath,
-    });
-    assets.push(item);
-  }
+    }),
+  );
 
   const saved = await upsertScannedRoot({
     studioDir: args.studioDir,

@@ -183,17 +183,8 @@ function aggregateSceneStats(
   return { topSceneComponents, avoidedSceneComponents, themeTokens, feedbackRules };
 }
 
-function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
+function formatComponentNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
   const notes: string[] = [];
-  if (taste.preferredAspect) notes.push(`Default aspect ratio: ${taste.preferredAspect}`);
-  if (taste.preferredCaptionTheme) {
-    notes.push(`Preferred caption theme: ${taste.preferredCaptionTheme}`);
-  }
-  if (taste.preferredColorGrade) notes.push(`Preferred color grade: ${taste.preferredColorGrade}`);
-  if (taste.preferredSfxLevel) notes.push(`Preferred SFX level: ${taste.preferredSfxLevel}`);
-  if (taste.avgCutRatio !== undefined) {
-    notes.push(`Typical pacing trims ~${Math.round(taste.avgCutRatio * 100)}% of raw duration`);
-  }
   if (taste.topSceneComponents.length > 0) {
     const top = taste.topSceneComponents
       .slice(0, 5)
@@ -208,6 +199,20 @@ function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
     notes.push(`Indexed ${taste.scannedVideoCount} previous video(s) from local folders`);
   }
   return notes;
+}
+
+function buildStyleNotes(taste: Omit<StudioTaste, "styleNotes">): string[] {
+  const labeled: ReadonlyArray<[string, string | undefined]> = [
+    ["Default aspect ratio", taste.preferredAspect],
+    ["Preferred caption theme", taste.preferredCaptionTheme],
+    ["Preferred color grade", taste.preferredColorGrade],
+    ["Preferred SFX level", taste.preferredSfxLevel],
+  ];
+  const notes = labeled.flatMap(([label, value]) => (value ? [`${label}: ${value}`] : []));
+  if (taste.avgCutRatio !== undefined) {
+    notes.push(`Typical pacing trims ~${Math.round(taste.avgCutRatio * 100)}% of raw duration`);
+  }
+  return [...notes, ...formatComponentNotes(taste)];
 }
 
 function inferScannedAspect(assets: readonly StudioIndexedAsset[]): "9:16" | "16:9" | undefined {
