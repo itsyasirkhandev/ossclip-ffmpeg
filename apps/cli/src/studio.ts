@@ -11,14 +11,25 @@ import {
   loadStudioCatalog,
   readStudioTasteJson,
   readStudioTasteMarkdown,
+  resolveStudioAssetPath,
   resolveStudioDir,
   saveStudioGraphic,
   starStudioVideo,
   userLibraryDir,
+  type StudioAssetKind,
   type StudioGraphicKind,
 } from "@clipyk/core";
 import { expandHome } from "./paths";
-import { generateGraphicPreview, generateProxyVideo, generateStyleSheet } from "./studio-media";
+import {
+  cropImageBox,
+  generateGraphicPreview,
+  generateProxyVideo,
+  generateStyleSheet,
+  grabVideoClip,
+  grabVideoFrame,
+  probeMediaMeta,
+} from "./studio-media";
+import { parseCropRectCsv, scanStudioFolder } from "./studio-scan";
 
 function studioDirFrom(explicit?: string): string {
   const cfg = loadConfig();
@@ -347,18 +358,65 @@ export async function runStudioTaste(opts: {
   console.log(markdown ?? JSON.stringify(taste, null, 2));
 }
 
+export async function runStudioScan(
+  folderDir: string,
+  opts: {
+    studio?: string;
+    label?: string;
+    maxDepth?: number;
+    sheets?: boolean;
+    prune?: boolean;
+    json?: boolean;
+  },
+): Promise<void> {
+  const cfg = loadConfig();
+  const studioDir = studioDirFrom(opts.studio);
+  const summary = await scanStudioFolder({
+    studioDir,
+    folderDir: expandHome(folderDir),
+    label: opts.label,
+    maxDepth: opts.maxDepth,
+    wantSheets: opts.sheets !== false,
+    prune: opts.prune === true,
+    ffmpegPath: cfg.ffmpegPath || "ffmpeg",
+    ffprobePath: cfg.ffprobePath || "ffprobe",
+  });
+  if (opts.json) {
+    printJson(summary);
+    return;
+  }
+  console.log(
+    `✓ scanned ${summary.root.label} (${summary.totalAssets} assets: +${summary.added} added, ~${summary.updated} updated, ${summary.skipped} unchanged${summary.pruned > 0 ? `, -${summary.pruned} pruned` : ""})`,
+  );
+}
+
 export async function runStudioContext(opts: {
   studio?: string;
+  from?: string;
   topic?: string;
   refs?: string;
+  kind?: StudioAssetKind;
   limit?: number;
   json?: boolean;
 }): Promise<void> {
+  const cfg = loadConfig();
   const studioDir = studioDirFrom(opts.studio);
+  let rootId: string | undefined;
+  if (opts.from) {
+    const scanned = await scanStudioFolder({
+      studioDir,
+      folderDir: expandHome(opts.from),
+      ffmpegPath: cfg.ffmpegPath || "ffmpeg",
+      ffprobePath: cfg.ffprobePath || "ffprobe",
+    });
+    rootId = scanned.root.id;
+  }
   const pack = await buildStudioContextPack({
     studioDir,
     topic: opts.topic,
     refs: splitCsv(opts.refs),
+    rootId,
+    assetKind: opts.kind,
     limit: opts.limit ?? 5,
     libraryDir: userLibraryDir(),
   });
@@ -368,5 +426,118 @@ export async function runStudioContext(opts: {
   }
   console.log(`Studio: ${pack.studioDir}`);
   if (pack.tasteMarkdown) console.log(`\n${pack.tasteMarkdown}`);
-  console.log(`Matching videos: ${pack.videos.length} · graphics: ${pack.graphics.length}`);
+  console.log(
+    `Matching videos: ${pack.videos.length} · graphics: ${pack.graphics.length} · scanned assets: ${pack.assets.length}`,
+  );
+}
+
+async function resolveMediaToolPaths(source: string, output: string, studio?: string) {
+  const cfg = loadConfig();
+  const studioDir = studioDirFrom(studio);
+  const resolved = await resolveStudioAssetPath(studioDir, expandHome(source));
+  return {
+    sourcePath: resolved.path,
+    outAbs: resolve(expandHome(output)),
+    ffmpegPath: cfg.ffmpegPath || "ffmpeg",
+    ffprobePath: cfg.ffprobePath || "ffprobe",
+  };
+}
+
+function resolveGrabRequest(opts: {
+  at?: string;
+  from?: string;
+  to?: string;
+}): { mode: "frame"; at: string } | { mode: "clip"; from: string; to: string } {
+  const at = opts.at?.trim();
+  const from = opts.from?.trim();
+  const to = opts.to?.trim();
+  if (Boolean(at) === Boolean(from || to)) {
+    throw new Error(
+      "Specify either --at <time> (frame) OR both --from <time> and --to <time> (clip).",
+    );
+  }
+  if (at) return { mode: "frame", at };
+  if (!from || !to) throw new Error("Clip extraction requires both --from <time> and --to <time>.");
+  return { mode: "clip", from, to };
+}
+
+export async function runStudioGrab(
+  source: string,
+  opts: {
+    studio?: string;
+    at?: string;
+    from?: string;
+    to?: string;
+    reencode?: boolean;
+    output: string;
+    json?: boolean;
+  },
+): Promise<void> {
+  const req = resolveGrabRequest(opts);
+  const io = await resolveMediaToolPaths(source, opts.output, opts.studio);
+  if (req.mode === "frame") {
+    await grabVideoFrame({
+      ffmpegPath: io.ffmpegPath,
+      videoPath: io.sourcePath,
+      at: req.at,
+      outPath: io.outAbs,
+    });
+  } else {
+    await grabVideoClip({
+      ffmpegPath: io.ffmpegPath,
+      videoPath: io.sourcePath,
+      from: req.from,
+      to: req.to,
+      reencode: opts.reencode === true,
+      outPath: io.outAbs,
+    });
+  }
+  const meta = await probeMediaMeta({ ffprobePath: io.ffprobePath, mediaPath: io.outAbs });
+  const payload = {
+    sourcePath: io.sourcePath,
+    outputPath: io.outAbs,
+    mode: req.mode,
+    ...(meta.width ? { width: meta.width } : {}),
+    ...(meta.height ? { height: meta.height } : {}),
+    ...(req.mode === "clip" && meta.durationSec !== undefined
+      ? { durationSec: meta.durationSec }
+      : {}),
+  };
+  if (opts.json) {
+    printJson(payload);
+    return;
+  }
+  console.log(`✓ grabbed ${req.mode} → ${io.outAbs}`);
+}
+
+export async function runStudioCrop(
+  source: string,
+  opts: {
+    studio?: string;
+    box?: string;
+    px?: string;
+    pad?: number;
+    output: string;
+    json?: boolean;
+  },
+): Promise<void> {
+  if (Boolean(opts.box) === Boolean(opts.px)) {
+    throw new Error("Specify exactly one of --box <x,y,w,h> (normalized 0..1) or --px <x,y,w,h>.");
+  }
+  const io = await resolveMediaToolPaths(source, opts.output, opts.studio);
+  const result = await cropImageBox({
+    ffmpegPath: io.ffmpegPath,
+    ffprobePath: io.ffprobePath,
+    imagePath: io.sourcePath,
+    box: opts.box ? parseCropRectCsv(opts.box, true) : undefined,
+    px: opts.px ? parseCropRectCsv(opts.px, false) : undefined,
+    pad: opts.pad,
+    outPath: io.outAbs,
+  });
+  const payload = { sourcePath: io.sourcePath, outputPath: io.outAbs, ...result };
+  if (opts.json) {
+    printJson(payload);
+    return;
+  }
+  console.log(`✓ cropped ${result.width}x${result.height} → ${io.outAbs}`);
 }
