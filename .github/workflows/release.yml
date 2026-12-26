@@ -87,30 +87,63 @@ jobs:
         if: github.event_name == 'push'
         run: |
           TAG_VER="${GITHUB_REF_NAME#v}"
-          for pkg in @clipyk-cli/core @clipyk-cli/scenes @clipyk-cli/renderer clipyk; do
-            echo "checking ${pkg}@${TAG_VER}…"
-            found=0
-            for attempt in $(seq 1 18); do
-              got="$(NPM_CONFIG_USERCONFIG=/dev/null npm view "${pkg}@${TAG_VER}" version 2>/dev/null || true)"
-              if [ "$got" = "$TAG_VER" ]; then
-                echo "✓ ${pkg}@${TAG_VER} is live on npm"
-                found=1
-                break
-              fi
-              echo "  waiting for npm propagation (${attempt}/18)…"
-              sleep 10
-            done
-            if [ "$found" -ne 1 ]; then
-              echo "::error::Timed out waiting for ${pkg}@${TAG_VER} on npm"
-              exit 1
-            fi
-          done
+          node -e '
+            const expected = process.argv[1];
+            const pending = new Set([
+              "@clipyk-cli/core",
+              "@clipyk-cli/scenes",
+              "@clipyk-cli/renderer",
+              "clipyk",
+            ]);
+            const deadline = Date.now() + 12 * 60 * 1000;
+            const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+            (async () => {
+              let attempt = 0;
+              while (pending.size > 0 && Date.now() < deadline) {
+                attempt++;
+                for (const pkg of [...pending]) {
+                  try {
+                    const res = await fetch(
+                      `https://registry.npmjs.org/${pkg}/${encodeURIComponent(expected)}`,
+                      { headers: { "cache-control": "no-cache" } },
+                    );
+                    if (res.ok) {
+                      const body = await res.json();
+                      if (body && body.version === expected) {
+                        console.log(`✓ ${pkg}@${expected} is live on npm`);
+                        pending.delete(pkg);
+                      }
+                    }
+                  } catch {
+                    // retry on transient network error
+                  }
+                }
+                if (pending.size > 0) {
+                  console.log(
+                    `  waiting for npm propagation (attempt ${attempt}, remaining: ${[...pending].join(", ")})…`,
+                  );
+                  await sleep(15_000);
+                }
+              }
+              if (pending.size > 0) {
+                console.error(
+                  `::error::Timed out waiting for ${[...pending].join(", ")}@${expected} on npm`,
+                );
+                process.exit(1);
+              }
+            })();
+          ' "$TAG_VER"
 
       - name: Create GitHub release
         if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "✓ GitHub release ${GITHUB_REF_NAME} already exists"
+          else
+            TAG_TITLE="$(git tag -l --format='%(contents:subject)' "${GITHUB_REF_NAME}")"
+            gh release create "${GITHUB_REF_NAME}" \
+              --title "${TAG_TITLE:-${GITHUB_REF_NAME}}" \
+              --generate-notes
+          fi
