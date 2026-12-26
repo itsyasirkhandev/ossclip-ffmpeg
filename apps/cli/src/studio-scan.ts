@@ -184,6 +184,16 @@ async function archiveWorkdirSafe(studioDir: string, workAbs: string): Promise<s
   }
 }
 
+async function runSequentially<T>(
+  items: readonly T[],
+  fn: (item: T) => Promise<void>,
+  index = 0,
+): Promise<void> {
+  if (index >= items.length) return;
+  await fn(items[index]!);
+  await runSequentially(items, fn, index + 1);
+}
+
 async function linkNestedWorkdirs(args: {
   studioDir: string;
   workdirDirs: readonly string[];
@@ -191,11 +201,10 @@ async function linkNestedWorkdirs(args: {
 }): Promise<Map<string, string>> {
   const linked = new Map(args.existingByWorkdir);
   const pending = args.workdirDirs.filter((workAbs) => !linked.has(workAbs));
-  await pending.reduce<Promise<void>>(async (chain, workAbs) => {
-    await chain;
+  await runSequentially(pending, async (workAbs) => {
     const id = await archiveWorkdirSafe(args.studioDir, workAbs);
     if (id) linked.set(workAbs, id);
-  }, Promise.resolve());
+  });
   return linked;
 }
 
@@ -332,10 +341,9 @@ async function mapInBatches<T, R>(
     chunks.push(items.slice(i, i + batchSize));
   }
   const results: R[] = [];
-  await chunks.reduce<Promise<void>>(async (chain, chunk) => {
-    await chain;
+  await runSequentially(chunks, async (chunk) => {
     results.push(...(await Promise.all(chunk.map(fn))));
-  }, Promise.resolve());
+  });
   return results;
 }
 
